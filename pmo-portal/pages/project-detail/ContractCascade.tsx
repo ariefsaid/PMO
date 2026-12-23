@@ -103,9 +103,10 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const showSummary = !isCascadePending && !isCascadeError && canViewMoney && (hasReadingLayer || (
     invoices.isPending || invoices.isError || invoiceRows.length > 0 || Number(project.contract_value) > 0
   ));
-  const contractValue = hasReadingLayer
-    ? contract
-    : (billing.data?.contractNet ?? 0);
+  // Contract items are entered over time. Until they add up to the approved value (excluding tax), that value is the contract.
+  const approvedNet = billing.data?.contractNet ?? 0;
+  const itemsAreContract = hasReadingLayer && contract >= approvedNet;
+  const contractValue = itemsAreContract ? contract : approvedNet;
   const contractBasis = project.tax_treatment === 'inclusive'
     ? t('projectDetail.cascade.signedContractInclusive', 'Signed contract · including tax')
     : project.tax_treatment === 'exclusive'
@@ -264,7 +265,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
           {isCascadeError && <ListState variant="error" section={t('projectDetail.cascade.title', 'Contract')} holdClass="min-h-44" retrying={cascadeHold.retrying} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
           {showSummary && <React.Fragment key="contract-summary-content">
           <ListFigureBandFrame as="ol" framed aria-label={t('projectDetail.cascade.title', 'Contract')}>
-            <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={hasReadingLayer ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
+            <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={itemsAreContract ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
             {hasReadingLayer && hasCustomerOrders && <>
               <MoneyStep label={t('projectDetail.cascade.ordered', 'Ordered')} value={tableMoney(ordered)} percentage={percent(ordered)} detail={t('projectDetail.cascade.source.ordered', 'Source: contract allocation quantities × contract rates.')} />
               <MoneyStep label={t('projectDetail.cascade.delivered', 'Delivered')} value={tableMoney(delivered)} percentage={percent(delivered)} detail={t('projectDetail.cascade.source.delivered', 'Source: quantities accepted on confirmed BASTs × contract rates.')} />

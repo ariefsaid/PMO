@@ -109,9 +109,10 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
   const boqItems = boq.data ?? [];
   const hasBoq = boqItems.length > 0;
   const rates = new Map(boqItems.map((item) => [item.id, Number(item.rate)]));
-  const contractValue = hasBoq
-    ? boqItems.reduce((sum, item) => sum + Number(item.quantity) * Number(item.rate), 0)
-    : project.contract_value;
+  const itemsTotal = hasBoq ? boqItems.reduce((sum, item) => sum + Number(item.quantity) * Number(item.rate), 0) : null;
+  // Contract items are entered over time. Until they add up to the approved value, the approved value is the contract. Both sides exclude tax.
+  const itemsAreContract = itemsTotal !== null && itemsTotal >= billing.data.contractNet;
+  const contractValue = itemsAreContract ? itemsTotal : project.contract_value;
   const allocations = billing.data.contractLines.flatMap((line) => line.allocations);
   const ordered = hasBoq
     ? allocations.reduce((sum, allocation) => sum + allocation.quantity * (rates.get(allocation.boqItemId) ?? 0), 0)
@@ -141,7 +142,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
   );
   // C4: a figure the system cannot know is left out of the strip; the reason is said once below it.
   const steps = [
-    { key: 'contract', label: t('projectDetail.money.contract', 'Contract'), value: contractValue, source: hasBoq
+    { key: 'contract', label: t('projectDetail.money.contract', 'Contract'), value: contractValue, source: itemsAreContract
       ? t('projectDetail.money.contractSourceBoq', 'Sum of contract quantities multiplied by unit rates from the project BoQ.')
       : t('projectDetail.money.contractSourceRecord', 'Approved contract value from the project record.') },
     { key: 'ordered', label: t('projectDetail.money.ordered', 'In work orders'), value: ordered, source: t('projectDetail.money.orderedSource', 'Sum of issued work-order allocations multiplied by BoQ unit rates.') },

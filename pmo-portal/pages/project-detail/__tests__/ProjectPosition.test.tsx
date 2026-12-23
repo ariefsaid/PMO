@@ -34,7 +34,7 @@ const state = vi.hoisted(() => ({
   budgetPositionPending: false,
   budgetPositionError: false,
   budgetPositionRefetch: vi.fn(),
-  billing: { contractLines: [] as unknown[] },
+  billing: { contractLines: [] } as { contractNet?: number; contractLines: unknown[] },
   boqItems: [] as unknown[],
   tasks: [] as unknown[],
   taskReads: [] as string[],
@@ -725,6 +725,27 @@ describe('contract billing block', () => {
     expect(figure('Delivered')).toHaveTextContent(/\$400.*40% of contract/);
     expect(figure('Invoiced')).toHaveTextContent(/\$250.*25% of contract/);
     expect(figure('Paid')).toHaveTextContent(/\$200.*20% of contract.*Received \$150/);
+  });
+
+  it('keeps the approved contract value while the entered contract items add up to less', () => {
+    // Items worth 1,000 on a 7,800,000 contract once read as "Contract 1,000" with "7700% of contract" invoiced.
+    state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
+    state.billing = { contractNet: 7_800_000, contractLines: [] };
+    state.finances = { contract_invoiced: '0', invoices: [], cash_received: null, actuals: null };
+    renderMoneyPosition(project({ contract_value: 7_800_000 }));
+    expect(screen.getByTestId('contract-value-amount')).toHaveTextContent(formatCurrency(7_800_000, 'USD'));
+  });
+
+  it.each([
+    ['reach the approved value without its tax', 1_110, 1_000],
+    ['add up to more than the approved value', 900, 900],
+    ['are the only value recorded', null, 0],
+  ])('reads the contract items when they %s', (_case, contractValue, contractNet) => {
+    state.boqItems = [{ id: 'boq-1', quantity: 10, rate: 100 }];
+    state.billing = { contractNet, contractLines: [] };
+    state.finances = { contract_invoiced: '0', invoices: [], cash_received: null, actuals: null };
+    renderMoneyPosition(project({ contract_value: contractValue }));
+    expect(screen.getByTestId('contract-value-amount')).toHaveTextContent(formatCurrency(1_000, 'USD'));
   });
 
   it('AC-SET-001 #2204 Money position leaves Invoiced and Paid out when the projection has two currency buckets', async () => {

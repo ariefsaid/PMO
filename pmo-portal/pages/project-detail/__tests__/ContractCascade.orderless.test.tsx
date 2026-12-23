@@ -98,6 +98,16 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(within(section).getByText('Contract tools')).toBeInTheDocument();
   });
 
+  it.each([
+    ['below the approved value: the approved value', 100, '500,000'],
+    ['above the approved value: the item total', 6_000, '600,000'],
+  ])('states the contract value with items %s', (_case, rate, expected) => {
+    h.boq = { ...h.boq, data: [{ id: 'boq-1', quantity: 100, rate }] };
+    renderCascade();
+    const list = screen.getByRole('list', { name: 'Contract' });
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(expected);
+  });
+
   it('loads the contract summary before the lower sections on a cold opening', () => {
     const page = (ready: boolean) => <MemoryRouter><FinanceI18nTestProvider>
       <AfterFirstDataContext.Provider value={ready}>
@@ -394,9 +404,9 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     renderCascade();
     const cascade = within(screen.getByRole('list', { name: 'Contract' }));
     expect(screen.getByRole('list', { name: 'Contract' })).toHaveAttribute('data-figure-band-frame');
-    const figure = cascade.getByRole('listitem', { name: /Contract value · sum of contract lines IDR\s500,000/ });
+    const figure = cascade.getByRole('listitem', { name: /Contract value IDR\s500,000/ });
 
-    expect(within(figure).getByText('Contract value · sum of contract lines')).toBeVisible();
+    expect(within(figure).getByText('Contract value')).toBeVisible();
     expect(within(figure).getByText('IDR 500,000')).toBeVisible();
     expect(within(figure).getByText('IDR 500,000')).toHaveAttribute('data-figure-tier', 'tile');
     // Each cue is one Tab stop (the help button); nothing inside it is focusable on its own.
@@ -444,7 +454,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     renderCascade();
 
     const summary = screen.getByRole('heading', { name: 'Contract' }).closest('section')!;
-    for (const kept of ['Contract value · sum of contract lines', 'Invoiced', 'Paid', 'Overdue']) expect(within(summary).getByText(kept)).toBeInTheDocument();
+    for (const kept of ['Contract value', 'Invoiced', 'Paid', 'Overdue']) expect(within(summary).getByText(kept)).toBeInTheDocument();
     expect(summary).toHaveTextContent(/Down payment/);
     for (const dropped of ['Ordered', 'Delivered', 'Can invoice', 'Not yet ordered']) expect(within(summary).queryByText(dropped)).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Billing' })).not.toBeInTheDocument();
