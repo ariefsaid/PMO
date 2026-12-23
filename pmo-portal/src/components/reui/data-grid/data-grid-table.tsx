@@ -2683,11 +2683,10 @@ function DataGridTableRenderedRow<TData extends object>({
  * table through getters, so a click in a row that was not redrawn still reaches the newest handler.
  */
 const DataGridTableKeyedRow = memo(
-  function DataGridTableKeyedRow({ context, row, pinnedBoundary }: {
+  function DataGridTableKeyedRow<TData extends object>({ context, row, pinnedBoundary }: {
     renderKey?: readonly unknown[]
     context: ContextType<typeof DataGridContext>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- one context serves every row type
-    row: Row<DataGridFeatures, any>
+    row: Row<DataGridFeatures, TData>
     pinnedBoundary?: DataGridTablePinnedBoundary
   }) {
     return (
@@ -2700,7 +2699,12 @@ const DataGridTableKeyedRow = memo(
     previous !== undefined && next !== undefined &&
     previous.length === next.length &&
     next.every((part, index) => Object.is(part, previous[index]))
-)
+) as <TData extends object>(props: {
+  renderKey?: readonly unknown[]
+  context: ContextType<typeof DataGridContext>
+  row: Row<DataGridFeatures, TData>
+  pinnedBoundary?: DataGridTablePinnedBoundary
+}) => ReactNode
 
 function DataGridTableEmpty() {
   const { i18n, table, props } = useDataGrid()
