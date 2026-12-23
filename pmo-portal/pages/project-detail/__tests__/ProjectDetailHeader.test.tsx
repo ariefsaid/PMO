@@ -1189,3 +1189,18 @@ it('docks the actual state action on phone and keeps Edit in the menu', async ()
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
   expect(edit).toHaveBeenCalledOnce();
 });
+
+it('#3709 REQ-06: the customer name in the identity line opens the company page for a person who may open companies', () => {
+  roleBox.value = 'Project Manager';
+  render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact commitmentSource="not-tracked" ledgerBasis="erp" /></ToastProvider></MemoryRouter>);
+  const link = within(screen.getByTestId('record-header')).getByRole('link', { name: 'Open Innovate Corp' });
+  expect(link).toHaveAttribute('href', '/companies/c2');
+});
+
+it('#3709 REQ-08: a person who may not open companies sees the customer name in the identity line as plain text', () => {
+  roleBox.value = 'Engineer';
+  render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact commitmentSource="not-tracked" ledgerBasis="erp" /></ToastProvider></MemoryRouter>);
+  const identity = screen.getByTestId('project-identity-line');
+  expect(within(identity).queryByRole('link')).toBeNull();
+  expect(identity).toHaveTextContent('Innovate Corp');
+});
