@@ -143,6 +143,9 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   );
 };
 
+/** A long heading takes two lines, so the last column stays on a 1440 screen in Indonesian. */
+const wrapHeading = '[&_[id^=datatable-header-label]]:whitespace-normal';
+
 /** Site cash — one row per float with its derived position (FR-IMP-070). Reads are RLS-scoped; the list is bounded. */
 const ImprestFloatsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -186,7 +189,7 @@ const ImprestFloatsPage: React.FC = () => {
       exportValue: (r) => r.project?.name ?? '', sortValue: (r) => r.project?.name },
     { key: 'custodian', header: t('imprest:list.columns.custodian', 'Custodian'), cell: (r) => r.custodian?.full_name ?? '—',
       exportValue: (r) => r.custodian?.full_name ?? '', sortValue: (r) => r.custodian?.full_name },
-    { key: 'count', header: t('imprest:position.lastCountColumn', 'Last count'), sortable: false,
+    { key: 'count', header: t('imprest:position.lastCountColumn', 'Last count'), colClassName: wrapHeading, sortable: false,
       cell: (r) => figure(r, 'count'),
       exportValue: (r) => r.position?.last_count_variance == null ? '' : Number(r.position.last_count_variance) },
     { key: 'float', header: t('imprest:position.float', 'Limit'), align: 'num', kind: 'money',
@@ -194,10 +197,10 @@ const ImprestFloatsPage: React.FC = () => {
     { key: 'cash', header: t('imprest:position.cash', 'Cash in hand'), align: 'num', kind: 'money', sortable: false,
       cell: (r) => figure(r, 'cash_book'),
       exportValue: (r) => r.position ? Number(r.position.cash_book) : '' },
-    { key: 'advances', header: t('imprest:position.advancesOut', 'Advances given'), align: 'num', kind: 'money', sortable: false,
+    { key: 'advances', header: t('imprest:position.advancesOut', 'Advances given'), colClassName: wrapHeading, align: 'num', kind: 'money', sortable: false,
       cell: (r) => figure(r, 'advances_out'),
       exportValue: (r) => r.position ? Number(r.position.advances_out) : '' },
-    { key: 'receipts', header: t('imprest:position.receiptsWaiting', 'Receipts waiting'), align: 'num', kind: 'money', sortable: false,
+    { key: 'receipts', header: t('imprest:position.receiptsWaiting', 'Receipts waiting'), colClassName: wrapHeading, align: 'num', kind: 'money', sortable: false,
       cell: (r) => figure(r, 'receipts_waiting'),
       exportValue: (r) => r.position ? Number(r.position.receipts_waiting) : '' },
     { key: 'gap', header: t('imprest:position.gap', 'Still needed'), align: 'num', kind: 'money', sortable: false,
