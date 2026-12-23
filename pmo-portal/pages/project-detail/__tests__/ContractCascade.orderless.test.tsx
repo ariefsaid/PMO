@@ -75,7 +75,7 @@ const StatefulContractTools: React.FC = () => {
   const [reference, setReference] = React.useState('');
   return <label>Contract reference<input aria-label="Contract reference" value={reference} onChange={(event) => setReference(event.target.value)} /></label>;
 };
-const renderCascade = (initialEntry = '/', children?: React.ReactNode) => render(<MemoryRouter initialEntries={[initialEntry]}><FinanceI18nTestProvider><ContractCascade project={project}>{children}</ContractCascade><RouteSearch /></FinanceI18nTestProvider></MemoryRouter>);
+const renderCascade = (initialEntry = '/', children?: React.ReactNode, record = project) => render(<MemoryRouter initialEntries={[initialEntry]}><FinanceI18nTestProvider><ContractCascade project={record}>{children}</ContractCascade><RouteSearch /></FinanceI18nTestProvider></MemoryRouter>);
 
 describe('ContractCascade orderless invoices (AC-1402)', () => {
   beforeEach(() => {
@@ -96,6 +96,16 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     const section = screen.getByRole('region', { name: 'Contract' });
     expect(section).toHaveAttribute('data-slot', 'card');
     expect(within(section).getByText('Contract tools')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['below the approved value: the approved value', 100, '500,000'],
+    ['above the approved value: the item total', 6_000, '600,000'],
+  ])('states the contract value with items %s', (_case, rate, expected) => {
+    h.boq = { ...h.boq, data: [{ id: 'boq-1', quantity: 100, rate }] };
+    renderCascade();
+    const list = screen.getByRole('list', { name: 'Contract' });
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(expected);
   });
 
   it('loads the contract summary before the lower sections on a cold opening', () => {
@@ -280,6 +290,22 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(within(summary).getByRole('listitem', { name: /^Paid / })).toHaveAccessibleName(/^Paid IDR\s1,110,000 \d+% of IDR\s2,220,000 invoiced, including tax$/);
   });
 
+  it.each([
+    ['exclusive', 1_000_000, 110_000, '1000000.00', 1_000_000],
+    ['inclusive', 1_110_000, 110_000, '1110000.00', 1_000_000],
+    ['exclusive', 1_000_000, 110_000, '2000000.00', 2_000_000],
+  ])('a fully billed and paid %s contract of %i, tax %i, invoiced %s, items %i: Invoiced and Paid read the whole contract', (treatment, value, tax, invoiced, items) => {
+    const gross = items * 1.11;
+    h.boq = { ...h.boq, data: [{ id: 'boq-1', quantity: 1, rate: items }] };
+    h.billing = { ...h.billing, data: { ...(h.billing.data as object), contractNet: 1_000_000 } };
+    h.finances = { contract_invoiced: invoiced, remaining_to_invoice: '0.00', invoices: [bucketOf({
+      invoiced, settled: gross.toFixed(2), outstanding: '0.00', tax_basis: treatment })] };
+    renderCascade('/', undefined, { ...project, contract_value: value, tax_treatment: treatment, tax_amount: tax } as unknown as ProjectWithRefs);
+    const summary = within(screen.getByRole('list', { name: 'Contract' }));
+    expect(summary.getByRole('listitem', { name: /^Invoiced / })).toHaveTextContent('100%');
+    expect(summary.getByRole('listitem', { name: /^Paid / })).toHaveTextContent('100%');
+  });
+
   it('AC-SET-005 #2204 a fully paid tax-exclusive invoice names the gross invoiced its Paid is a part of', () => {
     h.finances = { contract_invoiced: '1000000.00', remaining_to_invoice: '0.00', invoices: [bucketOf({
       invoiced: '1000000.00', settled: '1110000.00', outstanding: '0.00', tax_basis: 'exclusive' })] };
@@ -394,9 +420,9 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     renderCascade();
     const cascade = within(screen.getByRole('list', { name: 'Contract' }));
     expect(screen.getByRole('list', { name: 'Contract' })).toHaveAttribute('data-figure-band-frame');
-    const figure = cascade.getByRole('listitem', { name: /Contract value · sum of contract lines IDR\s500,000/ });
+    const figure = cascade.getByRole('listitem', { name: /Contract value IDR\s500,000/ });
 
-    expect(within(figure).getByText('Contract value · sum of contract lines')).toBeVisible();
+    expect(within(figure).getByText('Contract value')).toBeVisible();
     expect(within(figure).getByText('IDR 500,000')).toBeVisible();
     expect(within(figure).getByText('IDR 500,000')).toHaveAttribute('data-figure-tier', 'tile');
     // Each cue is one Tab stop (the help button); nothing inside it is focusable on its own.
@@ -444,7 +470,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     renderCascade();
 
     const summary = screen.getByRole('heading', { name: 'Contract' }).closest('section')!;
-    for (const kept of ['Contract value · sum of contract lines', 'Invoiced', 'Paid', 'Overdue']) expect(within(summary).getByText(kept)).toBeInTheDocument();
+    for (const kept of ['Contract value', 'Invoiced', 'Paid', 'Overdue']) expect(within(summary).getByText(kept)).toBeInTheDocument();
     expect(summary).toHaveTextContent(/Down payment/);
     for (const dropped of ['Ordered', 'Delivered', 'Can invoice', 'Not yet ordered']) expect(within(summary).queryByText(dropped)).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Billing' })).not.toBeInTheDocument();

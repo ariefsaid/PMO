@@ -52,7 +52,7 @@
     "cascade": {
       "error": "Kontrak tidak dapat dimuat.",
       "title": "Kontrak",
-      "contract": "Nilai kontrak · jumlah baris kontrak",
+      "contract": "Nilai kontrak",
       "source": {
         "contract": "Sumber: baris kontrak berharga (kuantitas × tarif), tidak termasuk pajak.",
         "contractFallback": "Sumber: ringkasan penagihan proyek, tidak termasuk pajak.",
@@ -740,6 +740,7 @@
       "approveTooltip": "Menghitung permintaan pengadaan proyek yang menunggu persetujuan Anda."
     },
     "money": {
+      "itemsBelow": "Item kontrak baru berjumlah {{amount}}. Persentase di atas memakai nilai kontrak yang disetujui.",
       "itemsExceed": "Item kontrak berjumlah {{amount}}. Persentase di atas memakai jumlah itu.",
       "positionTitle": "Keuangan",
       "details": "Detail",
