@@ -65,7 +65,8 @@ begin
       raise exception 'AWP_DATE: an already won project needs the contract date' using errcode = 'PW002';
     end if;
     if not isfinite(new.contract_date)
-       or new.contract_date > public.org_today(coalesce(new.org_id, public.auth_org_id())) then
+       -- The caller's own organisation: the row gets its organisation in a later trigger.
+       or new.contract_date > public.org_today(public.auth_org_id()) then
       raise exception 'AWP_DATE_FUTURE: the contract date of an already won project cannot be in the future' using errcode = 'PW003';
     end if;
     new.customer_contract_ref := btrim(new.customer_contract_ref);
