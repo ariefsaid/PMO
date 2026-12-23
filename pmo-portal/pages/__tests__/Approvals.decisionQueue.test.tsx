@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -360,6 +360,21 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
       ...order,
       'procurement:p-young-huge', // younger day even with larger amount
     ]);
+  });
+
+  it('keeps the chosen kind when the search text arrives before the page has redrawn', () => {
+    state.role = 'Project Manager';
+    state.proc.data = [makeProc('p1', 'Order 1', '2026-11-10T08:00:00.000Z', 1000)];
+    renderApprovals('/approvals', 1440);
+    const chip = within(screen.getByRole('group', { name: 'Approvals scope' })).getByRole('button', { name: /Procurement cases/ });
+    const box = screen.getByRole('searchbox', { name: 'Search approvals' });
+    // One act: both writes happen before the address change is rendered, as on a slow page.
+    act(() => {
+      fireEvent.click(chip);
+      fireEvent.change(box, { target: { value: 'Order' } });
+    });
+    expect(screen.getByTestId('dq-location')).toHaveTextContent('scope=procurement');
+    expect(screen.getByTestId('dq-location')).toHaveTextContent('q=Order');
   });
 
   it('E06-REQ-04: paginates 25 per page, persists ?page=2 across reload, resets on scope/search, and clamps stale ?page=99', async () => {
