@@ -33,6 +33,16 @@ test('main lists show every column at 1440 in Indonesian', async ({ page }) => {
       custodian: { full_name: 'Diego Salvatierra' },
     }] });
   });
+  // A freshly seeded database has no work orders, so the list gets one row.
+  await page.route('**/rest/v1/work_orders?*', async (route) => {
+    if (route.request().method() !== 'GET' || !route.request().url().includes('project%3Aprojects')) return route.fallback();
+    const response = await route.fetch({ maxRetries: 2 });
+    await route.fulfill({ response, json: [{
+      id: '00000000-0000-4000-8000-0000000000f2', wo_number: 'WO-2612200001', title: 'Inverter bay cabling and earthing, Block A',
+      status: 'Issued', project_id: '00000000-0000-4000-8000-0000000000f3', start_date: '2026-11-01', end_date: '2026-12-18',
+      created_at: '2026-11-01T00:00:00Z', project: { name: 'Cascade Foods 6.0 MW Ground-Mount PV' },
+    }] });
+  });
 
   for (const path of LISTS) {
     await page.goto(path);
