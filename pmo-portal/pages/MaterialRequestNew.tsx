@@ -7,15 +7,19 @@ import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { formatDay, formatInstantTime, normalizeTypedDecimal } from '@/src/lib/format';
 import { clearMaterialRequestDraft, loadMaterialRequestDraft, saveMaterialRequestDraft, watchSignOutForMaterialRequestDrafts } from './materialRequests/materialRequestDraftStore';
 import { safeTrack, trackFormOutcome, trackFormRetried, trackFormValidationFailed, trackJobStarted } from '@/src/lib/analytics';
-import { PlanFigures } from './materialRequests/PlanFigures';
+import { PlanCell, PlanFigureGap, PlanNotes, PriorCell, TotalCell } from './materialRequests/PlanFigures';
+import { PriorRequestsList } from './materialRequests/PriorRequests';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { SheetLine, SheetLines, useSheetLayout } from '@/src/components/templates/FormLines';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { MaterialItemCombobox } from '@/src/components/stock/MaterialItemCombobox';
-import { Combobox, DateField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, DateField, NumberField, SelectField, TextArea } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { FormBar, FormErrorStrip, FormLine } from '@/src/components/blocks/form';
+import { FormBar, FormErrorStrip } from '@/src/components/blocks/form';
 import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
@@ -46,9 +50,16 @@ const newLine = (): FormLine => ({ key: crypto.randomUUID(), itemId: '', quantit
  * Raise (or amend a draft of) a material request for one work order (FR-MRQ-001/002/003). Phone-first: one column,
  * 44px targets. The plan figures are advisory; mrq_submit re-checks them and the cut-off server-side.
  */
+// #3362: columns from `md` up: Item · Plan · Requested before · Quantity · New total · Remove.
+const MRQ_COLUMNS = 'minmax(0,1fr) 7rem 9rem 9.5rem 7.5rem 2.75rem';
+const MRQ_CARD_COLUMNS = 'minmax(0,1fr) auto minmax(0,1fr)';
+
 const MaterialRequestNewPage: React.FC = () => {
   const may = usePermission();
   const { t } = useTranslation('materialRequests');
+  const sheet = useSheetLayout(MRQ_COLUMNS);
+  const [openPrior, setOpenPrior] = useState<ReadonlySet<string>>(new Set());
+  const togglePrior = (key: string) => setOpenPrior((o) => { const n = new Set(o); if (!n.delete(key)) n.add(key); return n; });
   const { toast } = useToast();
   const navigate = useNavigate();
   const { requestId } = useParams();
@@ -318,8 +329,10 @@ const MaterialRequestNewPage: React.FC = () => {
           error={touched && !neededBy ? t('form.neededByRequired', 'Choose the date you need it.') : undefined} />
       </div>
 
-        <fieldset className="min-w-0 space-y-3">
-          <legend className="mb-1 text-control font-semibold">{t('form.items', 'Items')}</legend>
+        <Card className="min-w-0 lg:col-span-2" data-testid="mrq-items">
+          <CardHead level={2} subline={t('form.itemsCount', { count: lines.length, defaultValue: '{{count}} lines' })}>{t('form.items', 'Items')}</CardHead>
+          <CardPad flush>
+          <div className="space-y-3 px-4 empty:hidden">
           {itemIds.length > 0 && itemRead.isPending && !itemRetry.visible && <ListState variant="loading" rows={2} />}
           {itemRetry.visible && <ListState variant="error" title={t('form.itemsError', 'Stock items could not be loaded.')} onRetry={itemRetry.button.onClick} retrying={itemRetry.retrying} />}
           {itemIds.length > 0 && unitRetry.visible && (
@@ -336,6 +349,16 @@ const MaterialRequestNewPage: React.FC = () => {
           ) : sectionPlans.isPending && (
             <p role="status" className="text-control text-muted-foreground">{t('form.loadingSectionPlan', 'Loading the {{section}} plan…', { section: sectionWord })}</p>
           ))}
+          </div>
+          <SheetLines layout={sheet} columns={MRQ_COLUMNS} cardColumns={MRQ_CARD_COLUMNS}
+            heads={[
+              { label: t('form.item', 'Item') },
+              { label: t('form.figures.plan', 'Plan'), numeric: true },
+              { label: t('form.figures.prior', 'Requested before'), numeric: true },
+              { label: t('form.headQuantity', 'Quantity'), numeric: true },
+              { label: t('form.figures.total', 'New total'), numeric: true },
+              { label: '' },
+            ]}>
           {lines.map((l, i) => {
             const p = planOf(l.itemId);
             const sp = sectionPlanOf(l.itemId);
@@ -352,34 +375,58 @@ const MaterialRequestNewPage: React.FC = () => {
             const unitHint = !item || unit ? undefined
               : unitRetry.visible ? t('form.unitUnavailable', 'Unit unavailable. Retry above the items.')
               : unitRead.isPending ? t('form.unitsLoading', 'Loading units…') : t('form.unitMissing', 'Unit unavailable for this item.');
+            const showFigures = Boolean(l.itemId && (p || workOrderId) && !planRetry.visible);
+            const figures = Boolean(showFigures && !plans.isPending && p);
+            const open = openPrior.has(l.key);
+            const removeButton = lines.length > 1
+              ? <Button type="button" variant="ghost" iconOnly className="size-11 sheet-card:order-2 sheet-card:-my-3.5 sheet-card:-mr-2 sheet-card:justify-self-end sheet-grid:size-8 sheet-grid:justify-self-center [@media(pointer:coarse)]:sheet-grid:size-11" aria-label={t('form.removeLine', 'Remove item')} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Icon name="trash" /></Button>
+              : null;
+            // The slots below keep a fixed position in every state (figures loading, loaded, no item), so the Quantity field is never remounted and keeps its focus and what was typed.
             return (
-              <FormLine key={l.key} className="space-y-2" data-testid="mrq-line">
-                <MaterialItemCombobox mayAddMaterial={may('create', 'stockItem')} label={t('form.item', 'Item')} required value={l.itemId || null} onChange={(v) => patch(l.key, { itemId: v })}
-                  error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined} />
-                <TextField label={t('form.quantity', 'Quantity{{unit}}', { unit: unit ? ` (${unit})` : '' })} required inputMode="decimal" helper={unitHint && <span role="status">{unitHint}</span>}
-                  value={l.quantity} onChange={(v) => patch(l.key, { quantity: v })}
-                  error={touched && extraErrors[i] === 'quantityDecimals' ? t('form.quantityDecimals', 'Use at most three decimals.')
-                    : touched && extraErrors[i] === 'wholeOnly' ? t('form.wholeOnly', 'This item is counted in whole units. Enter a whole number.')
-                    : err === 'quantityRequired' ? t('form.quantityRequired', 'Enter a quantity above zero.') : undefined} />
-                {l.itemId && (p || workOrderId) && !planRetry.visible && (plans.isPending ? <ListState variant="loading" rows={1} /> : p
-                  ? <PlanFigures workOrderId={workOrderId} itemId={l.itemId} excludeRequestId={requestId} unit={unit}
-                    plan={p.planQty} prior={p.priorQty} newTotal={st?.newTotal} overPlan={orderOver && !noPlan} noPlan={noPlan ? { project: projectRecord.data ?? null } : null}
-                    source={p.planSource ? t(`form.planSource.${p.planSource}`, { standard: 'From usage standards', adjusted: 'Adjusted by the planner', allowance: 'From material allowance', none: 'No plan' }[p.planSource]) : undefined}
-                    section={!allocationRetry.visible && sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0, newTotal: Math.round(((sp.sectionPriorQty ?? 0) + q) * 1000) / 1000, over: sectionOver } : null} />
-                  : <p className="text-control text-muted-foreground" data-testid="mrq-plan">{t('form.planUnknown', 'Plan figures unavailable')}</p>)}
-                {l.itemId && p && !plans.isPending && <UsageWarning line={{ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity) }} thresholds={usage.thresholds} />}
+              <SheetLine key={l.key} data-testid="mrq-line">
+                <span className="text-control text-muted-foreground sheet-card:order-1 sheet-card:col-span-2 sheet-grid:hidden">{t('form.lineNumber', 'Line {{n}}', { n: i + 1 })}</span>
+                {!sheet.grid && removeButton}
+                <div className="min-w-0 sheet-card:order-3 sheet-card:col-span-3">
+                  <MaterialItemCombobox mayAddMaterial={may('create', 'stockItem')} label={t('form.item', 'Item')} required hideLabel compactSelected value={l.itemId || null} onChange={(v) => patch(l.key, { itemId: v })}
+                    error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined} />
+                </div>
+                <div className="contents" data-testid={figures ? 'mrq-plan' : undefined}>
+                  {figures ? <PlanCell plan={p!.planQty} unit={unit} /> : <PlanFigureGap />}
+                  {figures ? <PriorCell prior={p!.priorQty} unit={unit} open={open} onToggle={() => togglePrior(l.key)} /> : <PlanFigureGap />}
+                  <div className="min-w-0 sheet-card:order-6 sheet-card:col-span-3">
+                    <NumberField label={t('form.quantity', 'Quantity{{unit}}', { unit: unit ? ` (${unit})` : '' })} required hideLabel={sheet.grid} suffix={unit || undefined} className="[@media(pointer:fine)]:sheet-grid:min-h-[calc(var(--control-height)-2px)]!" helper={unitHint && <span role="status">{unitHint}</span>}
+                      value={l.quantity} onChange={(v) => patch(l.key, { quantity: v })}
+                      error={touched && extraErrors[i] === 'quantityDecimals' ? t('form.quantityDecimals', 'Use at most three decimals.')
+                        : touched && extraErrors[i] === 'wholeOnly' ? t('form.wholeOnly', 'This item is counted in whole units. Enter a whole number.')
+                        : err === 'quantityRequired' ? t('form.quantityRequired', 'Enter a quantity above zero.') : undefined} />
+                  </div>
+                  {figures ? <TotalCell newTotal={st?.newTotal} unit={unit} overPlan={orderOver && !noPlan} noPlan={noPlan} /> : <PlanFigureGap />}
+                  {sheet.grid && (removeButton ?? <span aria-hidden />)}
+                  {figures && open ? <PriorRequestsList workOrderId={workOrderId} itemId={l.itemId} excludeRequestId={requestId} prior={p!.priorQty} open unit={unit} /> : null}
+                  {figures ? <PlanNotes workOrderId={workOrderId} unit={unit} noPlan={noPlan ? { project: projectRecord.data ?? null } : null}
+                    source={p!.planSource ? t(`form.planSource.${p!.planSource}`, { standard: 'From usage standards', adjusted: 'Adjusted by the planner', allowance: 'From material allowance', none: 'No plan' }[p!.planSource]) : undefined}
+                    section={!allocationRetry.visible && sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0, newTotal: Math.round(((sp.sectionPriorQty ?? 0) + q) * 1000) / 1000, over: sectionOver } : null} /> : null}
+                </div>
+                {(showFigures && plans.isPending) && <div className="min-w-0 sheet-card:order-7 sheet-card:col-span-3 sheet-grid:col-span-full"><ListState variant="loading" rows={1} /></div>}
+                {showFigures && !plans.isPending && !p && <p className="text-control text-muted-foreground sheet-card:order-7 sheet-card:col-span-3 sheet-grid:col-span-full" data-testid="mrq-plan">{t('form.planUnknown', 'Plan figures unavailable')}</p>}
+                {l.itemId && p && !plans.isPending && <div className="min-w-0 sheet-card:order-7 sheet-card:col-span-3 sheet-grid:col-span-full"><UsageWarning line={{ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity) }} thresholds={usage.thresholds} /></div>}
                 {/* A reason already typed stays visible (and editable) even before the plan figures load, so a returned request never looks like it lost it. */}
                 {(overPlan || noPlan || l.reason.trim() !== '') && (
-                  <TextArea label={noPlan ? t('form.noPlan.reason', 'Why do you need this without a plan?') : overPlan ? t('form.reason', 'Why do you need more than the plan?') : t('form.savedReason', 'Saved reason')} required={overPlan || noPlan} maxLength={500} rows={2}
-                    value={l.reason} onChange={(v) => patch(l.key, { reason: v })}
-                    error={err === 'reasonRequired' ? t('form.reasonRequired', 'Give a reason (up to 500 characters).') : err === 'reasonTooLong' ? t('form.reasonTooLong', 'Keep the reason under 500 characters.') : undefined} />
+                  <div className="min-w-0 sheet-card:order-7 sheet-card:col-span-3 sheet-grid:col-span-full">
+                    <TextArea label={noPlan ? t('form.noPlan.reason', 'Why do you need this without a plan?') : overPlan ? t('form.reason', 'Why do you need more than the plan?') : t('form.savedReason', 'Saved reason')} required={overPlan || noPlan} maxLength={500} rows={2}
+                      value={l.reason} onChange={(v) => patch(l.key, { reason: v })}
+                      error={err === 'reasonRequired' ? t('form.reasonRequired', 'Give a reason (up to 500 characters).') : err === 'reasonTooLong' ? t('form.reasonTooLong', 'Keep the reason under 500 characters.') : undefined} />
+                  </div>
                 )}
-                {lines.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>{t('form.removeLine', 'Remove item')}</Button>}
-              </FormLine>
+              </SheetLine>
             );
           })}
-          <Button type="button" variant="outline" onClick={() => setLines((ls) => [...ls, newLine()])}>{t('form.addLine', 'Add item')}</Button>
-        </fieldset>
+          </SheetLines>
+          <div className="px-4 py-4">
+            <Button type="button" variant="outline" size="sm" onClick={() => setLines((ls) => [...ls, newLine()])}><Icon name="plus" />{t('form.addLine', 'Add item')}</Button>
+          </div>
+          </CardPad>
+        </Card>
 
         <div className="min-w-0 space-y-4 lg:col-span-2">
         <TextArea label={t('form.note', 'Note (optional)')} rows={2} value={note} onChange={setNote} />

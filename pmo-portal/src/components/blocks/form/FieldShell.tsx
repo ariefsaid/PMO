@@ -21,6 +21,8 @@ export interface FieldShellProps {
   hideLabel?: boolean;
   /** Hide the helper line from view while it stays the field's accessible description (the unit already shows inside the field). */
   hideHelper?: boolean;
+  /** The message is drawn elsewhere under the id `{id}-err` (a line sheet shows its row's messages together). The field keeps `aria-invalid` and `aria-describedby`. */
+  errorElsewhere?: boolean;
   className?: string;
   /** Render-prop receives the wired control props. */
   children: (ctl: {
@@ -44,6 +46,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
   fullWidth,
   hideLabel,
   hideHelper,
+  errorElsewhere,
   className,
   children,
 }) => {
@@ -81,7 +84,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
           {helper}
         </span>
       )}
-      <FieldError id={errId}>{error}</FieldError>
+      {!errorElsewhere && <FieldError id={errId}>{error}</FieldError>}
     </div>
   );
 };

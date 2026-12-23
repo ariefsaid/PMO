@@ -45,6 +45,8 @@ export interface ComboboxOption {
   wrapLabel?: boolean;
   /** Optional non-truncating labels shown as separate badges in the option row. */
   badges?: string[];
+  /** In the closed field only: the name, then ` · sub` in grey on the same line, cut at the end (the name stays). */
+  inlineSub?: boolean;
   /** Optional 2-letter avatar for the chip/row. */
   initials?: string;
   /** The option is listed but cannot be chosen (for example a bill that is not payable yet). */
@@ -85,6 +87,10 @@ export interface ComboboxProps {
   placeholder?: string;
   required?: boolean;
   error?: React.ReactNode;
+  /** The error message is drawn elsewhere under `{id}-err`; the field keeps `aria-invalid` and `aria-describedby`. */
+  errorElsewhere?: boolean;
+  /** The id of the error message when it is drawn elsewhere (with `errorElsewhere`). */
+  errorId?: string;
   /** Context for a disabled or empty picker, announced by the trigger. */
   helper?: React.ReactNode;
   /** Search input placeholder. */
@@ -152,6 +158,8 @@ export const Combobox: React.FC<ComboboxProps> = ({
   placeholder: placeholderProp,
   required,
   error,
+  errorElsewhere,
+  errorId,
   helper,
   searchPlaceholder,
   noun: nounProp = 'option',
@@ -189,7 +197,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
   const placeholder = placeholderProp ?? t('combobox.select', 'Select…');
   const baseId = useId();
   const labelId = `${baseId}-lbl`;
-  const errId = `${baseId}-err`;
+  const errId = errorId ?? `${baseId}-err`;
   const helpId = `${baseId}-help`;
   // Both forms go into every copy string; each locale's catalogue picks the one it pluralizes with
   // (en "Search {{nounPlural}}", id "Cari {{noun}}" — Indonesian does not inflect for number).
@@ -395,7 +403,13 @@ export const Combobox: React.FC<ComboboxProps> = ({
                 {selected.initials && <Avatar name={selected.label} initials={selected.initials} size="xs" decorative />}
                 {/* #3581: the chosen record keeps what told it apart in the list. A short code sits beside the name, as in the
                     option row; a longer specification takes its own muted line, so two records with one name still differ. */}
-                {selected.sub && (selected.wrapLabel || selected.badges?.length) ? (
+                {selected.sub && selected.inlineSub ? (
+                  // The name is cut, the code never: below about 120px of name the code drops to a second line.
+                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                    <span className="min-w-0 flex-1 basis-[7.5rem] truncate">{selected.label}</span>
+                    <span className="shrink-0 text-muted-foreground"><span className="sr-only">{' · '}</span>{selected.sub}</span>
+                  </span>
+                ) : selected.sub && (selected.wrapLabel || selected.badges?.length) ? (
                   // w-0: the line is cut short to the field, never widens it (a fieldset grows to its content's width).
                   <span className="flex w-0 min-w-0 flex-1 flex-col py-0.5">
                     <span className="truncate">{selected.label}</span>
@@ -437,7 +451,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
           )}
         </div>
 
-        <FieldError id={errId}>{error}</FieldError>
+        {!errorElsewhere && <FieldError id={errId}>{error}</FieldError>}
         {helper && !error && <span id={helpId} className="text-control text-muted-foreground">{helper}</span>}
 
         {inline && <div ref={setInlineHost} data-testid="combobox-inline-host" />}

@@ -12,6 +12,9 @@
 /* Base UI sets data-orientation on separators, scrollbars and groups. The shadcn parts style it as data-horizontal and data-vertical. */
 @custom-variant data-horizontal (&[data-orientation="horizontal"]);
 @custom-variant data-vertical (&[data-orientation="vertical"]);
+/* The line sheet (FormLines.tsx) picks its layout from its own width: `sheet-grid:` and `sheet-card:` follow its data-sheet. */
+@custom-variant sheet-grid (&:where([data-sheet="grid"], [data-sheet="grid"] *));
+@custom-variant sheet-card (&:where([data-sheet="card"], [data-sheet="card"] *));
 /* Test, eval and e2e sources never ship; keep their class names out of the generated stylesheet. */
 @source not "./e2e";
 @source not "./evals";

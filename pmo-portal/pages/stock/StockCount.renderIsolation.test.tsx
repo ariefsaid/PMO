@@ -123,6 +123,9 @@ vi.mock('@/src/components/blocks/fields', async (importOriginal) => {
     ...real,
     TextField: ({ label, value, onChange }: { label: string; value: string; onChange: (next: string) => void }) =>
       <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />,
+    // #3362: the counted box is a NumberField (it shows its unit inside); same stand-in as the TextField above.
+    NumberField: ({ label, value, onChange }: { label: string; value: string; onChange: (next: string) => void }) =>
+      <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />,
     SelectField: ({ label, value, onChange, options }: { label: string; value: string; onChange: (next: string) => void; options: { value: string; label: string }[] }) =>
       <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
   };
