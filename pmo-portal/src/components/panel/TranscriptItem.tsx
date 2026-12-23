@@ -15,6 +15,7 @@ import { ArtifactSlot } from './ArtifactSlot';
 import type { ArtifactSlotPayload } from './ArtifactSlot';
 import { FeedbackControl } from './FeedbackControl';
 import { ToolChips } from './ToolChips';
+import { AnswerSources } from './SourceChips';
 import { WidgetSlot } from './widgets/WidgetSlot';
 import { QuestionChips } from './QuestionChips';
 import type { TranscriptEntry, ChipStateMap, ChipMessageMap, AnsweredMap, RunPhase } from '@/src/hooks/useAssistantPanel';
@@ -107,8 +108,8 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
       // The user's own message: plain text, never markdown-parsed (ADR-0054 §3, D-A2-8; NOT
       // primary blue, One-Blue rule). break-words so a long unbroken string wraps, not overflows.
       return (
-        <div className="flex justify-end pl-12">
-            <div className="max-w-[85%] break-words rounded-xl bg-muted px-3 py-1.5 text-panel text-foreground">
+        <div className="flex justify-end pl-14">
+            <div className="break-words rounded-xl bg-muted px-3 py-1.5 text-panel leading-[1.4] text-foreground">
             <span className="sr-only">{t('youSaid', 'You said: ')}</span>
             {event.text ?? ''}
           </div>
@@ -117,10 +118,10 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
 
     case 'assistant':
       return (
-        <div data-transcript-item className="max-w-[90%]">
+        <div data-transcript-item className="flex flex-col gap-1.5 motion-safe:animate-[fade-up-8_400ms_ease-out_both]">
           {toolCount !== undefined && (
-            <details data-testid="turn-summary" className="group mb-1">
-              <summary className="flex min-h-7 cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <details data-testid="turn-summary" className="group">
+              <summary className="flex min-h-5 cursor-pointer list-none items-center gap-1 text-xs leading-[1.3] text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                 <Icon name="chev" aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" />
                 <span className="font-medium capitalize text-foreground">{toolLabel ? t(`entities.${summarySourceKey}`, { defaultValue: summarySourceKey.replace(/_/g, ' ') }) : t('turnSummary.toolCalls', { count: toolCount, defaultValue: '{{count}} tool calls' })}</span>
                 {toolLabel && <span>{t(`toolChips.${toolVerbKey}`, { defaultValue: toolVerbKey })}{summaryRowCount !== undefined ? ` · ${t('toolChips.rowCount', { count: summaryRowCount, defaultValue: '{{count}} rows' })}` : ''}</span>}
@@ -129,10 +130,11 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
               <div className="pl-2"><ToolChips payloads={toolPayloads} compact /></div>
             </details>
           )}
-          <div data-testid="assistant-bubble" className="text-panel text-foreground">
+          <div data-testid="assistant-bubble" className="text-panel leading-[1.5] text-foreground">
             <span className="sr-only">{t('assistantSaid', 'Assistant: ')}</span>
             <StreamingText text={event.text ?? ''} streaming={streaming} />
           </div>
+          {!streaming && <AnswerSources sources={event.sources} />}
           {onRate && <FeedbackControl eventId={event.id} runId={event.runId} text={event.text ?? ''} onRate={onRate} onRetry={onRetry} />}
         </div>
       );

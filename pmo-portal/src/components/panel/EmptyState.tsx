@@ -50,27 +50,27 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ onPick }) => {
   const chips = (entityType && translatedSuggestions[entityType]) || examples;
 
   return (
-    <div className="flex min-h-full flex-col justify-end gap-2 py-2 motion-safe:animate-[fade-up_180ms_ease-out] motion-reduce:animate-none">
-      <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
-        {entityType && <span className="rounded-badge bg-muted px-2 py-1 text-xs text-foreground">{entityName || t(`entities.${entityType}`, entityType)}</span>}
-        <span>{t('visibility', 'I only see what you can see.')}</span>
-      </div>
+    <div className="flex min-h-full flex-col justify-end motion-safe:animate-[fade-up_180ms_ease-out] motion-reduce:animate-none">
+      <div className="rounded-md border border-border bg-card p-1">
+        <div className="flex items-center gap-1.5 px-2 pb-1 pt-1.5 text-xs text-muted-foreground">
+          {entityType && <span className="rounded-badge bg-muted px-2 py-0.5 text-foreground">{entityName || t(`entities.${entityType}`, entityType)}</span>}
+          <span>{t('visibility', 'I only see what you can see.')}</span>
+        </div>
 
-      <div className="w-full">
         {chips.map((q) => (
           <button
             key={q}
             type="button"
             onClick={() => onPick(q)}
-            className="flex min-h-10 w-full items-center justify-between gap-3 rounded-md border-b border-border py-2 text-left text-panel [text-wrap:pretty] text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11"
+            className="flex h-9 w-full items-center justify-between gap-2.5 rounded-badge px-2 text-left text-xs font-medium [text-wrap:pretty] text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11"
           >
             {q}
-            <span aria-hidden="true" className="shrink-0 text-muted-foreground">↵</span>
+            <span aria-hidden="true" className="shrink-0 text-xs font-normal text-muted-foreground max-sm:hidden">↵</span>
           </button>
         ))}
-      </div>
 
-      <p className="text-xs text-muted-foreground">{t('capability', 'I can find and read your data, draft requests, and submit them after you confirm.')}</p>
+        <p className="mt-px border-t border-border px-2 pb-1 pt-1.5 text-xs leading-[1.5] text-muted-foreground">{t('capability', 'I can find and read your data, draft requests, and submit them after you confirm.')}</p>
+      </div>
     </div>
   );
 };

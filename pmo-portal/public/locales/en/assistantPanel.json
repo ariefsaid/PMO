@@ -1,6 +1,10 @@
 {
   "title": "Ask your agent",
   "visibility": "I only see what you can see.",
+  "sources": {
+    "newTab": "(opens in a new tab)",
+    "label": "Sources"
+  },
   "capability": "I can find and read your data, draft requests, and submit them after you confirm.",
   "examples": {
     "projectSchedule": "Which of my projects are behind schedule?",
@@ -64,7 +68,7 @@
   "loadOlderConversations": "Load older conversations",
   "loadConversationsError": "Your conversations could not be loaded.",
   "outOfCredits": "You've used up your assistant credits for now — contact your admin to request more.",
-  "approvalAwaiting": "A write action awaits your decision",
+  "approvalAwaiting": "A write action awaits your decision.",
   "questionAwaiting": "A question awaits your answer",
   "uploadingAttachment": "Uploading attachment…",
   "attachmentsReady_one": "{{count}} attachment ready",

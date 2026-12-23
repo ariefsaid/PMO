@@ -2,7 +2,7 @@
  * AssistantPanel resizable drawer — Task D1 (RED) / D2 (GREEN).
  *
  * AC-AXP-018 — The desktop drawer is resizable and the width persists.
- * FR-AXP-024 (resizable width, clamped 320-720, default 400) / FR-AXP-026
+ * FR-AXP-024 (resizable width, clamped 320-720, default 380) / FR-AXP-026
  * (keyboard-operable slider, no focus-trap/Escape regression).
  *
  * jsdom defaults matchMedia to desktop (AssistantPanel.tsx useIsDesktop), so no
@@ -84,11 +84,11 @@ describe('AssistantPanel resizable drawer', () => {
     const slider = screen.getByRole('slider', { name: /resize/i });
     expect(slider).toHaveAttribute('aria-valuemin', '320');
     expect(slider).toHaveAttribute('aria-valuemax', '720');
-    expect(slider).toHaveAttribute('aria-valuenow', '400');
+    expect(slider).toHaveAttribute('aria-valuenow', '380');
     expect(slider).toHaveAttribute('tabIndex', '0');
 
     const panel = document.querySelector('[aria-label="Agent assistant"]') as HTMLElement;
-    expect(panel.style.width).toBe('400px');
+    expect(panel.style.width).toBe('380px');
   });
 
   it('AC-AXP-018 drawer resizable + persists: ArrowRight increases width, clamped to 720, and persists', async () => {

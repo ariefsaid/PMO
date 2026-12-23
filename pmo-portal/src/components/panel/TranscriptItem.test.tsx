@@ -25,6 +25,8 @@ vi.mock('@/src/lib/features', async (importOriginal) => {
   };
 });
 
+vi.mock('./useListPathAccess', () => ({ useListPathAccess: () => new Set(['/projects']) }));
+
 import { TranscriptItem } from './TranscriptItem';
 import type { TranscriptEntry } from '@/src/hooks/useAssistantPanel';
 import type { AgentEvent } from '@/src/lib/agent/runtime/port';
@@ -206,5 +208,26 @@ describe('TranscriptItem — question routing (FR-ATC-009)', () => {
     };
     renderItem(ev, { answeredMap: { q2: { freeText: 'Yes, urgent' } } });
     expect(screen.getByText(/yes, urgent/i)).toBeInTheDocument();
+  });
+});
+
+describe('TranscriptItem: answer sources (#3448)', () => {
+  const answer = (extra: Partial<AgentEvent> = {}): AgentEvent => ({ id: 'a1', runId: 'r1', type: 'assistant', text: 'Done.', createdAt: 'x', ...extra });
+  const sources = [{ kind: 'record' as const, key: 'tasks', title: 'Tasks' }];
+
+  it('shows the chip row between the answer and the actions row on a settled answer', () => {
+    renderItem(answer({ sources }), { onRate: () => {} });
+    const chips = screen.getByRole('group', { name: 'Sources' });
+    const copy = screen.getByRole('button', { name: 'Copy' });
+    expect(chips.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(chips).getByText('Tasks')).toBeInTheDocument();
+  });
+  it('shows no chip row for an older saved answer without sources', () => {
+    renderItem(answer(), { onRate: () => {} });
+    expect(screen.queryByRole('group', { name: 'Sources' })).toBeNull();
+  });
+  it('holds the chips back while the answer streams', () => {
+    renderItem(answer({ sources }), { streaming: true });
+    expect(screen.queryByRole('group', { name: 'Sources' })).toBeNull();
   });
 });

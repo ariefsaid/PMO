@@ -90,3 +90,28 @@ describe('buildThreadHistory — FR-AGP-021 resume-on-open mapping', () => {
     expect(buildThreadHistory([]).priorMessages).toEqual([]);
   });
 });
+
+describe('buildThreadHistory: saved answer sources (#3448)', () => {
+  const sources = [{ kind: 'record', key: 'projects', title: 'Projects' }];
+  it('restores sources from the saved payload of an assistant row', () => {
+    const history = buildThreadHistory([row({ type: 'assistant', text: 'Hi', payload: { sources } })]);
+    expect(history.transcript[0].event.sources).toEqual(sources);
+  });
+  it('leaves an older answer without sources', () => {
+    const history = buildThreadHistory([row({ type: 'assistant', text: 'Hi', payload: null })]);
+    expect(history.transcript[0].event.sources).toBeUndefined();
+  });
+  it('keeps the sources when later chunks fold into the answer', () => {
+    const history = buildThreadHistory([
+      row({ id: 'a', seq: 1, type: 'assistant', text: 'Hi ' }),
+      row({ id: 'b', seq: 2, type: 'assistant', text: 'there', payload: { sources } }),
+    ]);
+    expect(history.transcript[0].event.text).toBe('Hi there');
+    expect(history.transcript[0].event.sources).toEqual(sources);
+  });
+  it('ignores a malformed sources value', () => {
+    const history = buildThreadHistory([row({ type: 'assistant', text: 'Hi', payload: { sources: 'x' } })]);
+    expect(history.transcript[0].event.sources).toBeUndefined();
+  });
+});
+

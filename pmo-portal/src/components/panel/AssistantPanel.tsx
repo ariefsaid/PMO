@@ -81,7 +81,7 @@ interface ErrorCardProps {
 const ErrorCard: React.FC<ErrorCardProps> = ({ onRetry, reason, activityTrail = [] }) => {
   const { t } = useTranslation('assistantPanel');
   return (
-    <div role="alert" aria-live="assertive" className="mx-3 my-2 shrink-0 overflow-hidden rounded-xl border border-border bg-card text-panel shadow-xs">
+    <div role="alert" aria-live="assertive" className="shrink-0 overflow-hidden rounded-xl border border-border bg-card text-panel">
       <div className="bg-status-danger-surface px-3 py-1.5 text-xs font-medium text-destructive-text">{t('errorTitle', 'Something went wrong')}</div>
       <div className="p-3">
       <div className="flex items-start gap-2.5">
@@ -645,10 +645,10 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
         )}
 
         {/* ── Header ───────────────────────────────────────────────────── */}
-        <div className="flex h-10 flex-shrink-0 items-center justify-between border-b border-border px-2 py-1.5 max-[1279px]:h-12">
+        <div className="flex h-[39px] flex-shrink-0 items-center justify-between border-b border-border p-1.5 max-[1279px]:h-12">
           <div className="flex items-center gap-1">
             <h2 id={titleId} className="sr-only">{t('panelTitle', 'Assistant')}</h2>
-            <div className="flex items-center gap-1" role="tablist" aria-label={t('panelTabs', 'Assistant views')} onKeyDown={(event) => {
+            <div className="flex items-center" role="tablist" aria-label={t('panelTabs', 'Assistant views')} onKeyDown={(event) => {
               if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
               event.preventDefault();
               const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'));
@@ -657,7 +657,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
               next?.focus();
               next?.click();
             }}>
-            <button id="assistant-chat-tab" type="button" role="tab" aria-controls="assistant-chat-panel" tabIndex={historyOpen ? -1 : 0} aria-selected={!historyOpen} onClick={() => setHistoryOpen(false)} className={`min-h-7 rounded-badge px-2.5 py-1 text-panel font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 ${!historyOpen ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+            <button id="assistant-chat-tab" type="button" role="tab" aria-controls="assistant-chat-panel" tabIndex={historyOpen ? -1 : 0} aria-selected={!historyOpen} onClick={() => setHistoryOpen(false)} className={`min-h-[26px] rounded-badge px-2 py-[3px] text-panel font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 ${!historyOpen ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
               {t('chat', 'Chat')}
             </button>
             <button
@@ -671,14 +671,14 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
               aria-label={t('history', 'History')}
               data-testid="assistant-history"
               aria-expanded={historyOpen}
-              className={`min-h-7 rounded-badge px-2.5 py-1 text-panel font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 ${historyOpen ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`min-h-[26px] rounded-badge px-2 py-[3px] text-panel font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 ${historyOpen ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
             >
               {t('history', 'History')}
             </button>
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={handleNewConversation} aria-label={t('newConversation', 'New conversation')} title={t('newConversation', 'New conversation')} className="grid size-7 place-items-center rounded-badge text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11">
+            <button type="button" onClick={handleNewConversation} aria-label={t('newConversation', 'New conversation')} title={t('newConversation', 'New conversation')} className="grid size-6 place-items-center rounded-badge text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11">
               <Icon name="plus" />
             </button>
             <div
@@ -687,7 +687,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
                 if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOptionsOpen(false);
               }}
             >
-              <button type="button" onClick={() => setOptionsOpen((value) => !value)} aria-label={t('options', 'Options')} aria-expanded={optionsOpen} aria-controls="assistant-panel-options" className="grid size-7 place-items-center rounded-badge text-panel text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11">···</button>
+              <button type="button" onClick={() => setOptionsOpen((value) => !value)} aria-label={t('options', 'Options')} aria-expanded={optionsOpen} aria-controls="assistant-panel-options" className="grid size-6 place-items-center rounded-badge text-panel text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11">···</button>
               {optionsOpen && (
                 <div id="assistant-panel-options" role="group" aria-label={t('panelOptions', 'Assistant options')} className="absolute right-0 top-full z-20 mt-1 min-w-44 rounded-md border border-border bg-card p-1 shadow-sm">
                   {isDesktop && <button type="button" onClick={() => { handleToggleMode(); setOptionsOpen(false); }} aria-pressed={mode === 'docked'} className="flex min-h-10 w-full items-center rounded px-2 text-left text-panel text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">{mode === 'overlay' ? t('dock', 'Dock') : t('overlay', 'Overlay')}</button>}
@@ -695,7 +695,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
                 </div>
               )}
             </div>
-            <button type="button" onClick={closePanel} aria-label={t('close', 'Close assistant')} title={t('close', 'Close assistant')} className="grid size-7 place-items-center rounded-badge text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11"><Icon name="x" aria-hidden="true" /></button>
+            <button type="button" onClick={closePanel} aria-label={t('close', 'Close assistant')} title={t('close', 'Close assistant')} className="grid size-6 place-items-center rounded-badge text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11"><Icon name="x" aria-hidden="true" /></button>
           </div>
         </div>
         {/* ── History region (collapsible ThreadList, FR-AGP-020/AC-AGP-019) ── */}
@@ -766,9 +766,9 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
               role="status"
               aria-live="polite"
               aria-atomic="true"
-              className="px-4 py-1 text-panel text-muted-foreground"
+              className="px-3 pb-1.5 text-xs text-muted-foreground"
             >
-              {t('approvalAwaiting', 'A write action awaits your decision')}
+              {t('approvalAwaiting', 'A write action awaits your decision.')}
             </div>
           )}
 
@@ -810,7 +810,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
           onChange={setComposerValue}
           onSend={handleSend}
           onStop={handleStop}
-          running={phase === 'running' || phase === 'needs-approval'}
+          running={phase === 'running'}
           needsApproval={phase === 'needs-approval'}
           disabled={phase === 'out-of-credits'}
           onAttachFile={handleAttachFile}

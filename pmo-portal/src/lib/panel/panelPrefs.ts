@@ -13,7 +13,7 @@ export const PANEL_MODE_KEY = 'pmo.agentPanel.mode';
 
 export const PANEL_WIDTH_MIN = 320;
 export const PANEL_WIDTH_MAX = 720;
-export const PANEL_WIDTH_DEFAULT = 400;
+export const PANEL_WIDTH_DEFAULT = 380;
 
 /** Docked needs room: below this the panel is the full-screen sheet (and the shell reserves nothing). */
 export const PANEL_DOCK_MIN_WIDTH = 1280;

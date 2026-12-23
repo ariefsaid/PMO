@@ -44,6 +44,7 @@ test('JOB-A10 the executive asks which work orders are over plan and the assista
       {
         id: `${run}-1`, runId: run, type: 'assistant',
         text: `One work order is over plan: ${workOrder.title} (${workOrder.wo_number}).`,
+        sources: [{ kind: 'record', key: 'projects', title: 'Projects' }, { kind: 'record', key: 'work_orders', title: 'Work orders' }],
         createdAt: new Date().toISOString(),
       },
       { id: `${run}-2`, runId: run, type: 'status', payload: { status: 'completed' }, createdAt: new Date().toISOString() },
@@ -61,4 +62,11 @@ test('JOB-A10 the executive asks which work orders are over plan and the assista
 
   await expect(panel.getByText(new RegExp(workOrder.title))).toBeVisible({ timeout: 15_000 });
   await expect(panel.getByText(new RegExp(workOrder.wo_number!))).toBeVisible();
+
+  // The answer shows where it came from: a record type with a list page links to it, one without stays plain.
+  const sources = panel.getByRole('group', { name: 'Sources' });
+  await expect(sources).toBeVisible();
+  await expect(sources.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+  await expect(sources.getByText('Work orders')).toBeVisible();
+  await expect(sources.getByRole('link', { name: 'Work orders' })).toHaveCount(0);
 });
