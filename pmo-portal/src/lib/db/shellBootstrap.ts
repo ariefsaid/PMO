@@ -52,7 +52,7 @@ export async function readShellBootstrap(accessToken?: string): Promise<ShellBoo
  * an expired token first; with no stored session nothing is sent. The RPC uses that exact token, independent of subsequent session changes.
  */
 const EARLY_READ_WINDOW_MS = 3_000;
-let early: Promise<{ userId: string; accessToken: string; startedAt: number; completedAt: number; boot: ShellBootstrap | null } | null> | null = null;
+let early: Promise<{ userId: string; accessToken: string; startedAt: number; boot: ShellBootstrap | null } | null> | null = null;
 
 export function startEarlyShellBootstrap(): void {
   const startedAt = Date.now();
@@ -62,30 +62,27 @@ export function startEarlyShellBootstrap(): void {
       const accessToken = data.session?.access_token;
       if (!userId || !accessToken) return null;
       const boot = await readShellBootstrap(accessToken);
-      return { userId, accessToken, startedAt, completedAt: Date.now(), boot };
+      return { userId, accessToken, startedAt, boot };
     })
     .catch(() => null);
 }
 
 /**
- * The early answer, taken once: only when it ran recently for this user and access token AND its profile is this user. Otherwise `null`: read
- * again. In development, StrictMode's second effect therefore reads again; production runs the effect once.
+ * The early answer: only when it STARTED recently for this user and access token AND its profile is this user. Otherwise `null`: read again.
+ * It stays available until the provider drops it (profile loaded, manual refresh, sign-out), so two auth events of one page load share it.
+ * A slow answer still counts: asking a slow database the same question again only makes the wait longer.
  */
 export async function earlyShellBootstrap(userId: string, accessToken: string): Promise<ShellBootstrap | null> {
   const providerStart = Date.now();
-  const pending = early;
-  early = null;
-  const result = await pending;
+  const result = await early;
   if (!result) return null;
   const recent = result.startedAt <= providerStart
-    && providerStart - result.startedAt <= EARLY_READ_WINDOW_MS
-    && result.completedAt >= result.startedAt
-    && result.completedAt - providerStart <= EARLY_READ_WINDOW_MS;
+    && providerStart - result.startedAt <= EARLY_READ_WINDOW_MS;
   return recent && result.userId === userId && !!accessToken && result.accessToken === accessToken
     && result.boot?.profile?.id === userId ? result.boot : null;
 }
 
-/** A sign-out spends an early answer nobody took. */
+/** The early answer is spent: the profile is loaded, a manual refresh asks for the current row, or the person signed out. */
 export function dropEarlyShellBootstrap(): void {
   early = null;
 }

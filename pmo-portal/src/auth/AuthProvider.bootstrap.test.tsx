@@ -132,85 +132,23 @@ describe('shell start-up in one read', () => {
 
 describe('F4a: the read the entry code started', () => {
   const OTHER = '00000000-0000-0000-0000-0000000000b9';
+  const held = () => { let finish!: (value: unknown) => void; const promise = new Promise((resolve) => { finish = resolve; }); return { promise, finish }; };
 
-  it('does not wait for slow early labels or let them replace the fresh result', async () => {
-    let finishEarly!: (value: unknown) => void;
-    state.rpc.mockImplementationOnce(() => new Promise((resolve) => { finishEarly = resolve; }));
+  it('is the sign-in read: one request for the whole page load, with every start-up query seeded', async () => {
     startEarlyShellBootstrap();
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
     render(<AuthProvider><Probe /></AuthProvider>);
     await screen.findByText('Ana Engineer|');
-    expect(state.rpc).toHaveBeenCalledTimes(2);
-    const freshTerms = seeded(['org-terminology', ORG]);
-    expect(freshTerms).not.toBe('NOT SEEDED');
-    await act(async () => finishEarly({ data: { ...BOOT, terminology: [], stage_names: [], may_see_prices: true }, error: null }));
-    expect(seeded(['org-terminology', ORG])).toEqual(freshTerms);
-    expect(seeded(['org-stage-names', ORG])).toEqual(BOOT.stage_names);
-    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false);
-  });
-
-  it('ignores malformed optional labels while the fresh profile loads', async () => {
-    state.rpc.mockResolvedValueOnce({ data: { ...BOOT, terminology: [null] }, error: null });
-    startEarlyShellBootstrap();
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
-    render(<AuthProvider><Probe /></AuthProvider>);
-    await screen.findByText('Ana Engineer|');
+    expect(state.rpc).toHaveBeenCalledTimes(1);
+    expect(state.from).not.toHaveBeenCalled();
+    expect(seeded(['operator', 'isOperator'])).toBe(false);
     expect(seeded(['org-terminology', ORG])).not.toBe('NOT SEEDED');
     expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false);
   });
 
-  it('clears early labels when the profile fallback has an empty error message', async () => {
-    state.rpc.mockResolvedValueOnce({ data: BOOT, error: null })
-      .mockResolvedValueOnce({ data: null, error: { message: 'offline' } });
-    state.from.mockReturnValue({ select: () => ({ eq: () => ({
-      single: async () => ({ data: null, error: { code: 'PGRST116', message: '' } }),
-    }) }) });
+  it('a slow answer is waited for, never asked twice, and nothing shows before it: no organisation, role or price', async () => {
+    const early = held();
+    state.rpc.mockImplementationOnce(() => early.promise);
     startEarlyShellBootstrap();
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
-    render(<AuthProvider><Probe /></AuthProvider>);
-    await screen.findByText('|not_provisioned');
-    expect(seeded(['org-terminology', ORG])).toBe('NOT SEEDED');
-    expect(seeded(['org-stage-names', ORG])).toBe('NOT SEEDED');
-  });
-
-  it('rejects a thrown profile fallback and ignores early labels arriving afterwards', async () => {
-    let finishEarly!: (value: unknown) => void;
-    state.rpc.mockImplementationOnce(() => new Promise((resolve) => { finishEarly = resolve; }))
-      .mockResolvedValueOnce({ data: null, error: { message: 'offline' } });
-    state.from.mockReturnValue({ select: () => ({ eq: () => ({
-      single: async () => { throw new Error('offline'); },
-    }) }) });
-    startEarlyShellBootstrap();
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
-    render(<AuthProvider><Probe /></AuthProvider>);
-    await screen.findByText('|load_error');
-    await act(async () => finishEarly({ data: BOOT, error: null }));
-    expect(seeded(['org-terminology', ORG])).toBe('NOT SEEDED');
-    expect(seeded(['org-stage-names', ORG])).toBe('NOT SEEDED');
-  });
-
-  it('drops pending labels and the fresh answer after unmount', async () => {
-    let finishEarly!: (value: unknown) => void;
-    let finishFresh!: (value: unknown) => void;
-    state.rpc.mockImplementationOnce(() => new Promise((resolve) => { finishEarly = resolve; }))
-      .mockImplementationOnce(() => new Promise((resolve) => { finishFresh = resolve; }));
-    startEarlyShellBootstrap();
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
-    const { unmount } = render(<AuthProvider><Probe /></AuthProvider>);
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(2));
-    unmount();
-    await act(async () => finishEarly({ data: BOOT, error: null }));
-    await act(async () => finishFresh({ data: BOOT, error: null }));
-    expect(seeded(['org-terminology', ORG])).toBe('NOT SEEDED');
-    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
-  });
-
-  it('keeps authorisation and prices unavailable while the fresh read is pending', async () => {
-    let finishFresh: (value: unknown) => void = () => {};
-    state.rpc.mockImplementationOnce(() => Promise.resolve({ data: { ...BOOT, may_see_prices: true }, error: null }))
-      .mockImplementationOnce(() => new Promise((resolve) => { finishFresh = resolve; }));
-    startEarlyShellBootstrap();
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
     function AccessProbe() {
       const { currentUser, role, loading } = useAuth();
       usePriceVisibilitySync();
@@ -218,89 +156,69 @@ describe('F4a: the read the entry code started', () => {
       return <div>{loading ? 'loading' : 'ready'}|{currentUser?.org_id ?? 'no-org'}|{role ?? 'no-role'}|{maySeePrices ? 'prices-shown' : 'prices-hidden'}</div>;
     }
     render(<QueryClientProvider client={queryClient}><AuthProvider><AccessProbe /></AuthProvider></QueryClientProvider>);
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
     expect(screen.getByText('loading|no-org|no-role|prices-hidden')).toBeInTheDocument();
     expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
-    await act(async () => finishFresh({ data: { ...BOOT, may_see_prices: false }, error: null }));
-    await waitFor(() => expect(screen.getByText(`ready|${ORG}|Engineer|prices-hidden`)).toBeInTheDocument());
-    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false);
-  });
-
-  it('shows the normal error when a failing refresh supersedes the initial fresh read', async () => {
-    let finishFresh: (value: unknown) => void = () => {};
-    state.rpc.mockImplementationOnce(() => Promise.resolve({ data: { ...BOOT, may_see_prices: true }, error: null }))
-      .mockImplementationOnce(() => new Promise((resolve) => { finishFresh = resolve; }))
-      .mockImplementationOnce(() => Promise.resolve({ data: null, error: { message: 'offline' } }));
-    state.from.mockImplementation(() => ({ select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: { code: 'PGRST116', message: 'missing profile' } }) }) }) }));
-    startEarlyShellBootstrap();
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
-    let refresh: () => Promise<unknown> = async () => undefined;
-    function AccessProbe() {
-      const auth = useAuth();
-      refresh = auth.refreshCurrentUser;
-      return <div>{auth.loading ? 'loading' : 'ready'}|{auth.currentUser?.org_id ?? 'no-org'}|{auth.role ?? 'no-role'}|{auth.profileErrorKind ?? 'no-error'}</div>;
-    }
-    render(<AuthProvider><AccessProbe /></AuthProvider>);
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(2));
-    await act(async () => { await refresh(); });
-    expect(screen.getByText('ready|no-org|no-role|not_provisioned')).toBeInTheDocument();
-    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
-    await act(async () => finishFresh({ data: BOOT, error: null }));
-    expect(screen.getByText('ready|no-org|no-role|not_provisioned')).toBeInTheDocument();
-  });
-
-  it('uses the fresh revoked price permission before showing the shell', async () => {
-    let finishFresh: (value: unknown) => void = () => {};
-    state.boot = { ...BOOT, may_see_prices: true };
-    state.rpc.mockImplementationOnce(() => Promise.resolve({ data: state.boot, error: null }))
-      .mockImplementationOnce(() => new Promise((resolve) => { finishFresh = resolve; }));
-    startEarlyShellBootstrap();
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
-    render(<AuthProvider><Probe /></AuthProvider>);
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText('Ana Engineer|')).not.toBeInTheDocument();
-    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
-    await act(async () => finishFresh({ data: { ...BOOT, may_see_prices: false }, error: null }));
-    await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
-    await waitFor(() => expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false));
-  });
-
-  it('uses the fresh organisation and discards early labels for a different organisation', async () => {
-    const nextOrg = '00000000-0000-0000-0000-000000000002';
-    let finishFresh: (value: unknown) => void = () => {};
-    state.rpc.mockImplementationOnce(() => Promise.resolve({ data: BOOT, error: null }))
-      .mockImplementationOnce(() => new Promise((resolve) => { finishFresh = resolve; }));
-    startEarlyShellBootstrap();
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
-    function OrgProbe() { return <div>{useAuth().currentUser?.org_id}</div>; }
-    render(<AuthProvider><OrgProbe /></AuthProvider>);
-    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText(ORG)).not.toBeInTheDocument();
-    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
-    expect(seeded(['org-terminology', ORG])).not.toBe('NOT SEEDED');
-    await act(async () => finishFresh({ data: { ...BOOT, profile: { ...PROFILE, org_id: nextOrg }, may_see_prices: true }, error: null }));
-    await waitFor(() => expect(screen.getByText(nextOrg)).toBeInTheDocument());
-    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
-    expect(seeded(['org-terminology', ORG])).toBe('NOT SEEDED');
-    expect(seeded([MAY_SEE_PRICES_KEY, nextOrg, USER])).toBe(true);
-  });
-
-  it('uses the early read and follows it with a fresh shell_bootstrap', async () => {
-    startEarlyShellBootstrap();
-    render(<AuthProvider><Probe /></AuthProvider>);
-    await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
-    expect(state.rpc).toHaveBeenCalledTimes(2);
-    expect(state.rpc).toHaveBeenCalledWith('shell_bootstrap');
-    expect(seeded(['operator', 'isOperator'])).toBe(false);
+    await act(async () => early.finish({ data: BOOT, error: null }));
+    await screen.findByText(`ready|${ORG}|Engineer|prices-hidden`);
+    expect(state.rpc).toHaveBeenCalledTimes(1);
   });
 
   it('E01-REQ-03: when the early read fails, the provider reads again as today', async () => {
     state.rpc.mockImplementationOnce(() => Promise.resolve({ data: null, error: { code: '500', message: 'boom' } }));
     startEarlyShellBootstrap();
     render(<AuthProvider><Probe /></AuthProvider>);
-    await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
+    await screen.findByText('Ana Engineer|');
     expect(state.rpc).toHaveBeenCalledTimes(2);
     expect(state.from).not.toHaveBeenCalled();
+  });
+
+  it('when both reads and the plain profile read fail, the person sees the error and nothing is seeded', async () => {
+    state.rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    state.from.mockReturnValue({ select: () => ({ eq: () => ({ single: async () => { throw new Error('offline'); } }) }) });
+    startEarlyShellBootstrap();
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText('|load_error');
+    expect(seeded(['org-terminology', ORG])).toBe('NOT SEEDED');
+    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
+  });
+
+  it('an answer that arrives after unmount is dropped', async () => {
+    const early = held();
+    state.rpc.mockImplementationOnce(() => early.promise);
+    startEarlyShellBootstrap();
+    const { unmount } = render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
+    unmount();
+    await act(async () => early.finish({ data: BOOT, error: null }));
+    expect(seeded(['org-terminology', ORG])).toBe('NOT SEEDED');
+    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
+  });
+
+  it('a manual refresh asks for the current row and wins over a slower early answer', async () => {
+    const early = held();
+    state.rpc.mockImplementationOnce(() => early.promise);
+    startEarlyShellBootstrap();
+    let refresh: () => Promise<unknown> = async () => undefined;
+    function Refresher() { refresh = useAuth().refreshCurrentUser; return null; }
+    render(<AuthProvider><Probe /><Refresher /></AuthProvider>);
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
+    state.boot = { ...BOOT, may_see_prices: false };
+    await act(async () => { await refresh(); });
+    await act(async () => early.finish({ data: { ...BOOT, may_see_prices: true }, error: null }));
+    await screen.findByText('Ana Engineer|');
+    expect(state.rpc).toHaveBeenCalledTimes(2);
+    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false);
+  });
+
+  it('a later profile refresh never reuses the early read', async () => {
+    startEarlyShellBootstrap();
+    let refresh: () => Promise<unknown> = async () => undefined;
+    function Refresher() { refresh = useAuth().refreshCurrentUser; return null; }
+    render(<AuthProvider><Probe /><Refresher /></AuthProvider>);
+    await screen.findByText('Ana Engineer|');
+    await act(async () => { await refresh(); });
+    expect(state.rpc).toHaveBeenCalledTimes(2);
   });
 
   it('reads fresh permissions when the same user has a new access token', async () => {
@@ -310,7 +228,7 @@ describe('F4a: the read the entry code started', () => {
     state.accessToken = 'new-session-token';
     state.boot = { ...BOOT, may_see_prices: false };
     render(<AuthProvider><Probe /></AuthProvider>);
-    await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
+    await screen.findByText('Ana Engineer|');
     expect(state.rpc).toHaveBeenCalledTimes(2);
     expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false);
   });
@@ -323,29 +241,18 @@ describe('F4a: the read the entry code started', () => {
     state.sessionUser = OTHER;
     state.boot = { ...BOOT, profile: OTHER_PROFILE };
     render(<AuthProvider><Probe /></AuthProvider>);
-    await waitFor(() => expect(screen.getByText('Budi Other|')).toBeInTheDocument());
+    await screen.findByText('Budi Other|');
     expect(screen.queryByText(/Ana Engineer/)).toBeNull();
     expect(state.rpc).toHaveBeenCalledTimes(2);
   });
 
-  it('a later profile refresh never reuses the early read', async () => {
-    startEarlyShellBootstrap();
-    let refresh: () => Promise<unknown> = async () => undefined;
-    function Refresher() { refresh = useAuth().refreshCurrentUser; return null; }
-    render(<AuthProvider><Probe /><Refresher /></AuthProvider>);
-    await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
-    await act(async () => { await refresh(); });
-    expect(state.rpc).toHaveBeenCalledTimes(3);
-  });
-
-  it('the early read is taken once: a superseded first load leaves nothing for the next load', async () => {
-    let release: (v: unknown) => void = () => {};
-    state.rpc.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+  it('two auth events of one page load share the early read, and a sign-out spends it', async () => {
     startEarlyShellBootstrap();
     const { earlyShellBootstrap } = await import('@/src/lib/db/shellBootstrap');
-    const taken = earlyShellBootstrap(USER, 'session-token');
+    expect((await earlyShellBootstrap(USER, 'session-token'))?.profile?.id).toBe(USER);
+    expect((await earlyShellBootstrap(USER, 'session-token'))?.profile?.id).toBe(USER);
+    expect(state.rpc).toHaveBeenCalledTimes(1);
+    dropEarlyShellBootstrap();
     expect(await earlyShellBootstrap(USER, 'session-token')).toBeNull();
-    release({ data: BOOT, error: null });
-    expect((await taken)?.profile?.id).toBe(USER);
   });
 });
