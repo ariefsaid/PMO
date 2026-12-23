@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useSensor, useSensors, type DragMoveEvent } from '@dnd-kit/core';
 import { GripVerticalIcon } from 'lucide-react';
 import { Spinner } from '@/src/components/shadcn/spinner';
+import { KanbanCardSurface } from '@/src/components/blocks/Kanban';
 import { DropLine } from '@/src/components/kanban/DropLine';
 import { findDropTarget, pointerOf, type DropTarget } from '@/src/components/kanban/dropTarget';
 
@@ -55,7 +56,7 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, nameOf, onDro
         {children}
         <DropLine target={target} />
         <DragOverlay dropAnimation={null}>
-          {activeId ? <div className="rounded-md border bg-card px-3 py-2 text-sm font-medium shadow-lg">{nameOf(activeId)}</div> : null}
+          {activeId ? <KanbanCardSurface overlay><span className="block text-sm font-medium">{nameOf(activeId)}</span></KanbanCardSurface> : null}
         </DragOverlay>
       </DndContext>
     </Live.Provider>
