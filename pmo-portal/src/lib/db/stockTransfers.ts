@@ -5,6 +5,7 @@
  */
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
+import { likeAny } from '@/src/lib/postgrestLike';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
 import { readOrgColumnsStrict } from './orgSettingsBatch';
@@ -33,6 +34,10 @@ export interface StockTransfer {
   id: string; number: string; fromWarehouseId: string; toWarehouseId: string; transitWarehouseId: string; workOrderId: string | null; toUserId: string | null;
   note: string | null; status: TransferStatus; sentBy: string; sentAt: string; receivedBy: string | null; receivedAt: string | null; cancelReason: string | null;
   lines: StockTransferLine[];
+  /** 3046: the number and title of the letter it follows, as they were at sending. */
+  referenceLabel?: string | null;
+  /** Where that document opens; absent when it was deleted or the reader may not open it (the detail read only). */
+  referenceDocument?: { id: string; projectId: string };
   /** 2886: a site supervisor's count, on record for the keeper who posts the receipt (the detail read only). */
   siteCounts?: SiteCount[];
 }
@@ -42,9 +47,11 @@ export interface HandoverConfirmation {
   recordedBy: string; confirmedAt: string; goodsPhotoPath: string | null; signerPhotoPath: string | null; paperPhotoPath: string | null;
 }
 export interface SendTransferInput {
-  fromWarehouseId: string; toWarehouseId: string; toUserId: string | null; note: string;
+  fromWarehouseId: string; toWarehouseId: string; toUserId: string | null; note: string; referenceDocumentId?: string;
   lines: { itemId: string; quantity: string }[];
 }
+/** A letter or other project document a transfer can follow. */
+export interface ReferenceDocument { id: string; label: string; project: string; category: string; date: string | null; status: 'Issued' | 'Approved' }
 export interface ReceiveLineInput { lineId: string; counted: string; accepted: string; rejectReason: string; qualityResult: QualityResult | null }
 /** What the client sends as a confirmation (photos are uploaded first; the paths are linked by the RPC). */
 export type ConfirmationPayload = {
@@ -102,6 +109,7 @@ type TransferRow = {
   id: string; number: string; from_warehouse_id: string; to_warehouse_id: string; transit_warehouse_id: string; work_order_id: string | null;
   to_user_id: string | null; note: string | null; status: string; sent_by: string; sent_at: string; received_by: string | null;
   received_at: string | null; cancel_reason: string | null; stock_transfer_lines: LineRow[];
+  reference_label?: string | null; reference?: { id: string; project_id: string } | null;
   stock_transfer_site_counts?: { counted_by: string; counted_at: string; counts: unknown }[];
 };
 type LineRow = {
@@ -118,6 +126,7 @@ const mapTransfer = (t: TransferRow): StockTransfer => ({
   id: t.id, number: t.number, fromWarehouseId: t.from_warehouse_id, toWarehouseId: t.to_warehouse_id, transitWarehouseId: t.transit_warehouse_id,
   workOrderId: t.work_order_id ?? null, toUserId: t.to_user_id ?? null, note: t.note ?? null, status: t.status as TransferStatus, sentBy: t.sent_by, sentAt: t.sent_at,
   receivedBy: t.received_by ?? null, receivedAt: t.received_at ?? null, cancelReason: t.cancel_reason ?? null,
+  referenceLabel: t.reference_label ?? null, ...(t.reference ? { referenceDocument: { id: t.reference.id, projectId: t.reference.project_id } } : {}),
   lines: (t.stock_transfer_lines ?? []).map(mapLine).sort((a, b) => a.lineNo - b.lineNo),
   ...(t.stock_transfer_site_counts ? { siteCounts: t.stock_transfer_site_counts.map((c) => ({ countedBy: c.counted_by, countedAt: c.counted_at,
     lines: (c.counts as { line_id: string; counted: number; accepted: number }[]).map((x) => ({ lineId: x.line_id, counted: String(x.counted), accepted: String(x.accepted) })) })) } : {}),
@@ -131,7 +140,7 @@ export async function listStockTransfers(status?: TransferStatus): Promise<Stock
   return rows.map(mapTransfer);
 }
 export async function getStockTransfer(id: string): Promise<StockTransfer | null> {
-  const { data, error } = await supabase.from('stock_transfers').select('*, stock_transfer_lines(*), stock_transfer_site_counts(counted_by, counted_at, counts)').eq('id', id).maybeSingle();
+  const { data, error } = await supabase.from('stock_transfers').select('*, stock_transfer_lines(*), stock_transfer_site_counts(counted_by, counted_at, counts), reference:project_documents!stock_transfers_reference_document_id_fkey(id, project_id)').eq('id', id).maybeSingle();
   if (error) throw toAppError(error);
   if (!data) return null;
   const transfer = mapTransfer(data);
@@ -154,9 +163,25 @@ export async function listHandoverConfirmations(transferId: string): Promise<Han
   }));
 }
 
+const REFERENCE_LIMIT = 20;
+/**
+ * Issued or Approved project documents of every project the reader may open, newest first. Each word must be in the number or the title.
+ * ponytail: the first 20 matches only, no next page; one more word narrows the list.
+ */
+export async function searchReferenceDocuments(search: string): Promise<ReferenceDocument[]> {
+  let q = supabase.from('project_documents').select('id, code, title, category, doc_date, status, project:projects!project_documents_project_id_fkey(name)')
+    .in('status', ['Issued', 'Approved']);
+  for (const word of search.trim().split(/\s+/).filter(Boolean)) q = q.or(`code.ilike.${likeAny(word)},title.ilike.${likeAny(word)}`);
+  const { data, error } = await q.order('doc_date', { ascending: false, nullsFirst: false }).order('id').limit(REFERENCE_LIMIT);
+  if (error) throw toAppError(error);
+  return (data ?? []).map((d) => ({ id: d.id, label: [d.code, d.title].filter(Boolean).join(' · '), project: d.project?.name ?? '', category: d.category ?? '',
+    date: d.doc_date, status: d.status as ReferenceDocument['status'] }));
+}
+
 export async function sendStockTransfer(i: SendTransferInput, clientRequestId: string): Promise<string> {
   const { data, error } = await supabase.rpc('send_stock_transfer', {
-    p_header: { warehouse_id: i.fromWarehouseId, to_warehouse_id: i.toWarehouseId, to_user_id: i.toUserId ?? '', note: i.note.trim() },
+    p_header: { warehouse_id: i.fromWarehouseId, to_warehouse_id: i.toWarehouseId, to_user_id: i.toUserId ?? '', note: i.note.trim(),
+      ...(i.referenceDocumentId ? { reference_document_id: i.referenceDocumentId } : {}) },
     p_lines: i.lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity })),
     p_client_request_id: clientRequestId,
   });

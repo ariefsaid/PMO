@@ -34661,6 +34661,20 @@
           "ordinal": 19,
           "description": null,
           "select": true
+        },
+        {
+          "name": "reference_document_id",
+          "udt_name": "uuid",
+          "ordinal": 20,
+          "description": "The project document (usually a letter) this transfer follows; null = none named, or the document was deleted.",
+          "select": true
+        },
+        {
+          "name": "reference_label",
+          "udt_name": "text",
+          "ordinal": 21,
+          "description": "The number and title of the reference document when the transfer was sent.",
+          "select": true
         }
       ]
     },
