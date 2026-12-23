@@ -134,7 +134,7 @@ export const OwnerMaterialRollup: React.FC<{ sectionNavigation?: React.ReactNode
 
   // The list frame every list uses, so the Materials tab keeps the SPK tab's frame and padding.
   return (
-    <ListPage forceFrame title={terms.clientWorkOrder} sectionNavigation={sectionNavigation}
+    <ListPage forceFrame bodyInset={false} title={terms.clientWorkOrder} sectionNavigation={sectionNavigation}
       filters={(choices.data?.length ?? 0) > 1 ? (
         <div className="w-full sm:w-72">
           <ProjectSearchField label={t('rollup.project', 'Project')} hideLabel value={projectId ?? ''} noneLabel={t('rollup.chooseProjectShort', 'Choose a project')} required

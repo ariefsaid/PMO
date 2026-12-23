@@ -492,7 +492,7 @@ export const CrewTools: React.FC = () => {
   if (crewRows.length === 0) return <ListState variant="empty" title={t('crewTools:noCrews', 'No crews yet. Add a crew first.')} />;
 
   return (
-    <div className="px-4 py-4">
+    <div className="py-4">
       <div className="mb-4 max-w-sm">
         <CrewChoice label={t('crewTools:crew', 'Crew')} value={crewId ?? ''} onChange={setCrewId} crews={crewRows} />
       </div>

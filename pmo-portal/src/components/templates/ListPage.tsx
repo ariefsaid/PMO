@@ -265,6 +265,10 @@ export interface ListPageProps {
   /** Keep the list card when its current state has no toolbar or pager. */
   forceFrame?: boolean;
 
+  /** Side padding for the card's body. On by default with `forceFrame`, whose body is more than one table.
+   *  Switch it off only when a table or list must reach the card's edge, or the body pads itself. */
+  bodyInset?: boolean;
+
   /** Embedded under a page that already names the list (a switch labels it): no second title, help or count chip. */
   hideHeader?: boolean;
 
@@ -359,6 +363,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   mobileToolbarClassName,
   hideHeader = false,
   forceFrame = false,
+  bodyInset = forceFrame,
   banner,
   summaryNotice,
   keepBodyHeight = false,
@@ -872,7 +877,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         <ListFooterContext.Provider value={{ frameHasPager: hasPager || resultsPending, registerTableFooter }}>
           <EmbeddedExportTarget.Provider value={exportTarget}>
           <InsideListCard.Provider value={hasListChrome || insideListCard}>
-            <ListPhoneSortContext.Provider value={phoneSortTarget}><ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : <div ref={bodyRef} data-testid="list-page-slot" style={keepBodyHeight && bodyHeight.current ? { minHeight: bodyHeight.current } : undefined} className={cn(keepBodyHeight ? 'block' : 'contents', '[&>p]:px-3')}>{children}</div>}</ListSummaryTargetContext.Provider></ListPhoneSortContext.Provider>
+            <ListPhoneSortContext.Provider value={phoneSortTarget}><ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : <div ref={bodyRef} data-testid="list-page-slot" style={keepBodyHeight && bodyHeight.current ? { minHeight: bodyHeight.current } : undefined} className={bodyInset ? 'min-w-0 px-3 pb-3' : cn(keepBodyHeight ? 'block' : 'contents', '[&>p]:px-3')}>{children}</div>}</ListSummaryTargetContext.Provider></ListPhoneSortContext.Provider>
           </InsideListCard.Provider>
           </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>

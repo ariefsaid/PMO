@@ -226,7 +226,7 @@ export const WorkOrderRoster: React.FC = () => {
     ? <Button variant="outline" size="sm" onClick={() => setRostering(true)}><Icon name="plus" />{t('crews:rosterCrew', 'Roster a crew')}</Button>
     : undefined;
   return (
-    <div className="space-y-6 px-3 pb-3">
+    <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <WorkOrderPicker id="roster-work-order" remember value={workOrderId} onChange={(v) => setFilter('wo', v ?? '')} />
         <DateField label={t('crews:date', 'Date')} value={date} onChange={(v) => setFilter('date', v === today ? '' : v)} />

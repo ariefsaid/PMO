@@ -429,6 +429,7 @@ const SubcontractCertificatesPage: React.FC = () => {
   return (
     <ListPage
       forceFrame
+      bodyInset={false}
       title={t('subcontractCertificates:title', 'Progress certificates')}
       count={view === 'certificates' && certificatesQuery.data && !certificatesQuery.data.hasMore ? offset + certificatesQuery.data.rows.length : undefined}
       countLine={view === 'certificates' && certificatesQuery.data?.hasMore ? t('subcontractCertificates:loadedCount', { count: certificatesQuery.data.rows.length, defaultValue: '{{count}} certificates loaded, more available' }) : undefined}
