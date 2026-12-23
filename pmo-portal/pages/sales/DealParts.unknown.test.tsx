@@ -18,6 +18,18 @@ describe('unrecorded deal figures', () => {
     render(<DealFigures d={deal()} />);
     expect(figure('Value').getByText('—')).toBeInTheDocument();
   });
+  it('QA PMO-012 offers to enter or edit the estimate only to a person who may change it', () => {
+    const edit = vi.fn();
+    const { rerender } = render(<DealFigures d={deal()} onEditValue={edit} />);
+    expect(figure('Value').getByText('Not entered')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Enter estimate' }));
+    expect(edit).toHaveBeenCalledTimes(1);
+    const filled = deal();
+    rerender(<DealFigures d={{ ...filled, project: { ...filled.project, contract_value: 900 } } as DealActions} onEditValue={edit} />);
+    expect(screen.getByRole('button', { name: 'Edit value' })).toBeInTheDocument();
+    rerender(<DealFigures d={{ ...filled, project: { ...filled.project, contract_value: 900 } } as DealActions} />);
+    expect(screen.queryByRole('button', { name: 'Edit value' })).not.toBeInTheDocument();
+  });
   it('F11 shows an unknown booking amount rather than zero', () => {
     render(<DealActionsZone d={deal()} />);
     expect(screen.getByText(/Booking/)).toHaveTextContent('—');

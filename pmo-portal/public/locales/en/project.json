@@ -664,7 +664,10 @@
         "won": "Won",
         "lost": "Lost"
       },
-      "moreActions": "More actions"
+      "moreActions": "More actions",
+      "valueEmpty": "Not entered",
+      "enterEstimate": "Enter estimate",
+      "editValue": "Edit value"
     },
     "activity": {
       "notesTitle": "Notes and activity",
@@ -941,7 +944,11 @@
         "leave": "Leave",
         "keepEditing": "Keep editing",
         "stay": "Stay"
-      }
+      },
+      "changeEstimatedValue": "Edit estimated value",
+      "estimatedValue": "Estimated value",
+      "estimatedValueUpdated": "Estimated value updated",
+      "saveEstimate": "Save estimate"
     },
     "rail": {
       "contractDate": "Contract date"

@@ -31,7 +31,7 @@ const History: React.FC<{ projectId: string }> = ({ projectId }) => {
  * message, and the figures beside it. The tabs follow in ProjectDetail. On phone the header's status pill is the one stage and the one
  * next action leads, and everything else sits behind "More project details".
  */
-const DealBand: React.FC<{ project: ProjectWithRefs }> = ({ project }) => {
+const DealBand: React.FC<{ project: ProjectWithRefs; onEditValue?: () => void }> = ({ project, onEditValue }) => {
   const { t } = useTranslation('project');
   const d = useDealActions(project);
   const stageLabel = useProjectStatusLabel();
@@ -54,7 +54,7 @@ const DealBand: React.FC<{ project: ProjectWithRefs }> = ({ project }) => {
       {stepper}
     </section>
   );
-  const figures = <DealFigures d={d} className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3" />;
+  const figures = <DealFigures d={d} onEditValue={onEditValue} className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3" />;
   const outcomeItems: RecordMenuItem[] = d.isTerminal || !d.canTransition ? [] : [
     ...(d.nextStage && d.canWin ? [{ key: 'won', label: t('projectDetail.pipeline.markWon', 'Mark won'), onSelect: () => { d.setShowWonPanel(true); setDetailsOpen(true); } }] : []),
     ...(d.canLose ? [{ key: 'lost', label: t('projectDetail.pipeline.markLost', 'Mark lost'), danger: true, onSelect: () => { d.setConfirmAction('lost'); setDetailsOpen(true); } }] : []),
