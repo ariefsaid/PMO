@@ -65,13 +65,12 @@ describe('ImportWizard preview overflow (W2-11)', () => {
     const previewSummary = await screen.findByTestId('import-summary');
     expect(previewSummary).toBeInTheDocument();
 
-    // Find the table wrapper — the div immediately wrapping the <table>
-    const table = screen.getByRole('table');
-    const wrapper = table.parentElement;
-    expect(wrapper).not.toBeNull();
+    // The table engine's scroll element holds the table.
+    const wrapper = screen.getByTestId('dt-table-branch');
+    expect(wrapper).toContainElement(screen.getByRole('table'));
 
     // Must have overflow-x-auto, NOT overflow-hidden
-    expect(wrapper!.className).toContain('overflow-x-auto');
-    expect(wrapper!.className).not.toContain('overflow-hidden');
+    expect(wrapper.className).toContain('overflow-x-auto');
+    expect(wrapper.className).not.toContain('overflow-hidden');
   });
 });
