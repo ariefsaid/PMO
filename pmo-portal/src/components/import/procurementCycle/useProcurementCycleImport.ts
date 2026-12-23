@@ -17,6 +17,7 @@ import {
   type ParsedSheet,
   type RefLookup,
 } from '@/src/lib/import';
+import { useNumberReading, type NumberReadingState } from '../useNumberReading';
 import { groupRows } from '@/src/lib/import/procurementCycle/group';
 import { validateGroups } from '@/src/lib/import/procurementCycle/validate';
 import { commitGroups } from '@/src/lib/import/procurementCycle/commit';
@@ -78,6 +79,8 @@ export interface UseProcurementCycleImport {
   fileName: string | null;
   parsed: ParsedSheet | null;
   mapping: CycleMapping;
+  /** The once-per-file question about dotted numbers ("1.250") in the amount columns; the import waits while `pending`. */
+  numberReading: NumberReadingState;
   /** Whether case_ref + type are both mapped (gates Next on mapping step). */
   allRequiredMapped: boolean;
   parseError: string | null;
@@ -190,6 +193,19 @@ export function useProcurementCycleImport(
     setConflictReport(null);
   }, []);
 
+  // Only the amount columns are numbers. The choice changes the cells before validation, preview and commit.
+  const numberColumns = useMemo(
+    () => [mapping.amount, mapping.taxAmount].filter((c): c is number => c != null && c >= 0),
+    [mapping.amount, mapping.taxAmount],
+  );
+  const numberReading = useNumberReading(parsed, numberColumns);
+  const readingChanged = useRef(false);
+  const [rereview, setRereview] = useState(0);
+  const chooseReading = useCallback((reading: Parameters<NumberReadingState['setReading']>[0]) => {
+    readingChanged.current = true;
+    numberReading.setReading(reading);
+  }, [numberReading]);
+
   const allRequiredMapped = useMemo(
     () =>
       CYCLE_FIELDS.filter((f) => f.required).every(
@@ -201,14 +217,18 @@ export function useProcurementCycleImport(
   /** Build the validated groups (pure computation over parsed + mapping). */
   const validatedGroups = useMemo<ValidatedGroup[]>(() => {
     if (!parsed) return [];
-    const cycleRows = buildCycleRows(parsed.rows, mapping);
+    const cycleRows = buildCycleRows(numberReading.rows, mapping);
     const { groups } = groupRows(cycleRows);
     return validateGroups(groups, { projectLookup, vendorLookup });
-  }, [parsed, mapping, projectLookup, vendorLookup]);
+  }, [parsed, numberReading.rows, mapping, projectLookup, vendorLookup]);
 
   useEffect(() => {
     invalidatePreview();
-    if (stepRef.current === 'preview') setParseError('References changed. Retry preview before importing.');
+    if (readingChanged.current) {
+      // The person chose a number reading: the preview is read again with the new numbers, not reported as stale.
+      readingChanged.current = false;
+      if (stepRef.current === 'preview') setRereview((n) => n + 1);
+    } else if (stepRef.current === 'preview') setParseError('References changed. Retry preview before importing.');
   }, [validatedGroups, invalidatePreview]);
 
   const counts = useMemo<CycleCounts>(() => {
@@ -334,7 +354,7 @@ export function useProcurementCycleImport(
 
   const commit = useCallback(async () => {
     const validGroups = validatedGroups.filter((g) => g.valid);
-    if (!validGroups.some(group => group.rows.some(row => row.valid)) || approvedPreview.current !== previewGeneration.current || committing.current) return;
+    if (numberReading.pending || !validGroups.some(group => group.rows.some(row => row.valid)) || approvedPreview.current !== previewGeneration.current || committing.current) return;
     const generation = previewGeneration.current;
     const session = sessionGeneration.current;
     committing.current = true;
@@ -374,12 +394,18 @@ export function useProcurementCycleImport(
     } finally {
       if (session === sessionGeneration.current) committing.current = false;
     }
-  }, [invalidatePreview, validatedGroups, requestedById, projectLookup, vendorLookup]);
+  }, [invalidatePreview, validatedGroups, requestedById, projectLookup, vendorLookup, numberReading.pending]);
+
+  useEffect(() => {
+    if (rereview > 0) void goPreview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new choice re-reads the preview
+  }, [rereview]);
 
   return {
     step,
     fileName,
     parsed,
+    numberReading: { ...numberReading, setReading: chooseReading },
     mapping,
     allRequiredMapped,
     parseError,

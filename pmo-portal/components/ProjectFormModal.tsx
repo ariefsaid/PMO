@@ -308,7 +308,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   // Who may set the manager and the deputy here: the database decides (guard_project_people_fields); the form follows it.
   const people = projectPeopleRights(auth?.role ?? null, auth?.currentUser?.built_in_role, auth?.currentUser?.id,
     { existing: isEdit, managerId: isEdit ? initial?.project_manager_id : form.values.pmId });
-  const [newCompanyOpen, setNewCompanyOpen] = useState(false);
+  const [newCompanyField, setNewCompanyField] = useState<'client' | 'endCustomer' | null>(null);
   const canCreateCompany = !isEdit && can('create', 'company', { realRole: auth?.role ?? null });
   const [deputyLabel, setDeputyLabel] = useState<string | null>(null);
   // The deputy's name comes from the managers list until one is picked here.
@@ -645,7 +645,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             error={form.errors.clientId}
           />
           {canCreateCompany && (
-            <Button type="button" variant="ghost" size="sm" className="touch-target mt-1" onClick={() => setNewCompanyOpen(true)}>
+            <Button type="button" variant="ghost" size="sm" className="touch-target mt-1" onClick={() => setNewCompanyField('client')}>
               <Icon name="plus" />{t('projects:projectForm.client.new', 'New company')}
             </Button>
           )}
@@ -653,6 +653,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
 
           {/* #758: optional end customer (the company the work is ultimately for). NOT required;
               lists the org's companies; clearable back to null. Sits directly after Client. */}
+          <div className="min-w-0">
           <Combobox searchSurface="company-picker" module="projects"
             label={t('projectForm.endCustomer.label', 'End customer')}
             helper={t('projects:projectForm.endCustomer.helper', 'Optional. The company the work is finally for; leave empty when it is the client.')}
@@ -677,6 +678,17 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             noun={t('projectForm.endCustomer.noun', 'company')}
             nounPlural={t('projects:projectForm.endCustomer.nounPlural', 'companies')}
           />
+          {/* #3709: the same New company affordance the client field has, filling THIS field. The
+              dialog knows which field opened it, so a company created here becomes the end
+              customer and the client stays as it was. The aria-label keeps the two same-labelled
+              buttons distinguishable (the visible label names the action, the label names the field). */}
+          {canCreateCompany && (
+            <Button type="button" variant="ghost" size="sm" className="touch-target mt-1" onClick={() => setNewCompanyField('endCustomer')}
+              aria-label={t('projects:projectForm.endCustomer.newAria', 'New company for the end customer')}>
+              <Icon name="plus" />{t('projects:projectForm.endCustomer.new', 'New company')}
+            </Button>
+          )}
+          </div>
 
           {people.manager && <Combobox searchSurface="person-picker" module="projects"
             label={t('projectForm.pm.label', 'Project manager')}
@@ -933,9 +945,21 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
               : undefined;
 
   // Beside the project form, never inside it: a submit in a nested form also reaches the outer form's handler.
-  const newCompany = newCompanyOpen ? (
+  // #3709: the dialog knows which field opened it — the created company lands in THAT picker and
+  // the other one keeps its value.
+  const newCompany = newCompanyField ? (
     <React.Suspense fallback={null}>
-      <NewClientCompany onClose={() => setNewCompanyOpen(false)} onCreated={(c) => chooseClient(c.id, companyDisplayName(c))} />
+      <NewClientCompany
+        field={newCompanyField}
+        onClose={() => setNewCompanyField(null)}
+        onCreated={(c) => {
+          if (newCompanyField === 'client') chooseClient(c.id, companyDisplayName(c));
+          else {
+            form.setValue('endClientId', c.id);
+            setEndClientLabel(companyDisplayName(c));
+          }
+        }}
+      />
     </React.Suspense>
   ) : null;
 

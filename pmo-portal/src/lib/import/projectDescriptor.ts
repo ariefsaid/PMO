@@ -125,6 +125,7 @@ export function makeProjectImportDescriptor(
         key: 'contract_value',
         label: 'Contract value',
         required: false,
+        numeric: true,
         validate: (raw) => moneyCellError(raw, 'Contract value'),
       },
       {
@@ -140,6 +141,7 @@ export function makeProjectImportDescriptor(
         key: 'tax_amount',
         label: 'Tax amount',
         required: false,
+        numeric: true,
         validate: (raw) => moneyCellError(raw, 'Tax amount'),
       },
       { key: 'start_date', label: 'Start date', required: false, validate: () => null },

@@ -22,7 +22,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { cn } from '@/src/lib/ui/cn';
 import { overlayBackdropClassName, overlayBackdropStyle } from '@/src/components/blocks/OverlaySurface';
-import type { RefLookup } from '@/src/lib/import';
+import { isAmbiguousNumberText, type RefLookup } from '@/src/lib/import';
 import type { CycleRow, ValidatedGroup, ValidatedRow } from '@/src/lib/import/procurementCycle/types';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { formatCurrencyCents, parseNeutralMoneyInputAtScale } from '@/src/lib/format';
@@ -34,6 +34,8 @@ import {
   type CycleMapping,
   type CycleProgress,
 } from './useProcurementCycleImport';
+import { NumberReadingQuestion } from '../NumberReadingQuestion';
+import { useNumberReadingWords } from '../useNumberReading';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 
 type PendingImportExit = { kind: 'close' | 'leave'; run: () => void };
@@ -203,7 +205,8 @@ export function ProcurementCycleImportWizard({
                     variant="primary"
                     size="sm"
                     onClick={() => void wiz.commit()}
-                    disabled={validRecordCount === 0 || !wiz.conflictReport}
+                    disabled={wiz.numberReading.pending || validRecordCount === 0 || !wiz.conflictReport}
+                    aria-describedby={wiz.numberReading.pending ? 'cycle-number-reading-blocked' : undefined}
                   >
                     Import {validRecordCount} record{validRecordCount !== 1 ? 's' : ''}
                   </Button>
@@ -343,6 +346,7 @@ function CycleMappingRow({
 
 function CyclePreviewStep({ wiz }: { wiz: Wiz }) {
   const { validatedGroups, counts } = wiz;
+  const numberWords = useNumberReadingWords();
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const allCollapsed = validatedGroups.length > 0 && validatedGroups.every(vg => collapsed.has(vg.group.caseRef));
   const toggleCase = (id: string) => setCollapsed(previous => {
@@ -371,6 +375,8 @@ function CyclePreviewStep({ wiz }: { wiz: Wiz }) {
         )}
       </div>
 
+      <NumberReadingQuestion state={wiz.numberReading} />
+      {wiz.numberReading.pending && <p role="status" id="cycle-number-reading-blocked" className="text-control text-foreground">{numberWords.blocked}</p>}
       {wiz.parseError && (
         <div role="alert" className="text-control text-destructive-text">
           <p>{wiz.parseError}</p>
@@ -396,7 +402,7 @@ function CyclePreviewStep({ wiz }: { wiz: Wiz }) {
       {/* Case/record tree */}
       <div className="flex flex-col gap-2">
         {validatedGroups.map((vg) => (
-          <CaseCard key={vg.group.caseRef} vg={vg} expanded={!collapsed.has(vg.group.caseRef)} onToggle={() => toggleCase(vg.group.caseRef)} />
+          <CaseCard key={vg.group.caseRef} vg={vg} marked={wiz.numberReading.pending ? wiz.numberReading.ambiguous.cells : undefined} expanded={!collapsed.has(vg.group.caseRef)} onToggle={() => toggleCase(vg.group.caseRef)} />
         ))}
       </div>
 
@@ -408,7 +414,7 @@ function CyclePreviewStep({ wiz }: { wiz: Wiz }) {
 }
 
 /** A single case with its records (expandable). */
-function CaseCard({ vg, expanded, onToggle }: { vg: ValidatedGroup; expanded: boolean; onToggle: () => void }) {
+function CaseCard({ vg, marked, expanded, onToggle }: { vg: ValidatedGroup; marked?: ReadonlyMap<number, readonly number[]>; expanded: boolean; onToggle: () => void }) {
   // FR-L10N-020: an import PREVIEW row is a spreadsheet cell, not a stored record — there is no
   // per-row currency to read, and nothing is persisted yet. The org default is what the rows will
   // land in, so it is what the preview shows.
@@ -474,7 +480,7 @@ function CaseCard({ vg, expanded, onToggle }: { vg: ValidatedGroup; expanded: bo
       {expanded && rows.length > 0 && (
         <div className="border-t border-border">
           {rows.map((row) => (
-            <RecordRow key={row.rowNumber} row={row} source={sourceByRow.get(row.rowNumber)} currency={orgCurrency} />
+            <RecordRow key={row.rowNumber} row={row} source={sourceByRow.get(row.rowNumber)} currency={orgCurrency} marked={marked?.has(row.rowNumber - 2) ?? false} />
           ))}
         </div>
       )}
@@ -483,8 +489,9 @@ function CaseCard({ vg, expanded, onToggle }: { vg: ValidatedGroup; expanded: bo
 }
 
 /** A single record row within a case card — shows what's being imported (type, ref, amount, date). */
-function RecordRow({ row, source, currency }: { row: ValidatedRow; source: CycleRow | undefined; currency: string }) {
+function RecordRow({ row, source, currency, marked }: { row: ValidatedRow; source: CycleRow | undefined; currency: string; marked: boolean }) {
   const { t } = useTranslation('import');
+  const numberWords = useNumberReadingWords();
   // ValidatedRow carries rowNumber + valid + errors; the human-meaningful fields (what TYPE of
   // record, its ref/amount/date) live on the joined source CycleRow so the user can review what
   // they're about to import — not just a bare row number.
@@ -517,6 +524,7 @@ function RecordRow({ row, source, currency }: { row: ValidatedRow; source: Cycle
           )}
           {date && <span className="text-muted-foreground">{date}</span>}
         </div>
+        {marked && <p className="mt-0.5 text-control text-destructive">{numberWords.rowMarked([source?.amount, source?.taxAmount].map((v) => v?.trim() ?? '').find(isAmbiguousNumberText) ?? '')}</p>}
         {row.errors.length > 0 && (
           <ul className="mt-0.5 space-y-0.5">
             {row.errors.map((e, i) => (

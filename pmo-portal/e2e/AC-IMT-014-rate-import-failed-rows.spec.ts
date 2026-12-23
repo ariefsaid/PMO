@@ -4,7 +4,7 @@
  * Goal oracle: a bad row is not imported and comes back in a downloadable file with its reason; fixing it in that file and
  * importing it again adds the rate to the catalogue.
  */
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { installJobTap, expectJobEvents } from './support/jobAnalytics';
 import { signIn } from './helpers';
@@ -43,10 +43,8 @@ const fileOf = async (rows: string[][]) => {
   return { name: 'rates.xlsx', mimeType: XLSX, buffer: Buffer.from(await wb.xlsx.writeBuffer() as ArrayBuffer) };
 };
 
-test('AC-IMT-014 a rate file with one bad row imports the good row, returns the bad one with its reason, and imports once fixed', async ({ page }) => {
-  // The seeded delivery project: seed rows share one created_at, so "the oldest project" could be a pipeline deal with no billing.
-  await signIn(page, 'admin@acme.test');
-  await installJobTap(page);
+// Opens the project's rate catalogue, adds this run's location and opens the import.
+const openRateImport = async (page: Page) => {
   await page.goto(`/projects/${SEED_PROJECT_ID}/billing`);
   await page.getByRole('button', { name: /^rate catalogue$/i }).click();
   const drawer = page.getByRole('dialog', { name: /rate catalogue/i });
@@ -54,7 +52,14 @@ test('AC-IMT-014 a rate file with one bad row imports the good row, returns the 
   await drawer.getByRole('button', { name: /add location/i }).click();
   await expect(drawer.getByRole('button', { name: /^import$/i })).toBeEnabled({ timeout: 20_000 });
   await drawer.getByRole('button', { name: /^import$/i }).click();
-  const wizard = page.getByRole('dialog').last();
+  return { drawer, wizard: page.getByRole('dialog').last() };
+};
+
+test('AC-IMT-014 a rate file with one bad row imports the good row, returns the bad one with its reason, and imports once fixed', async ({ page }) => {
+  // The seeded delivery project: seed rows share one created_at, so "the oldest project" could be a pipeline deal with no billing.
+  await signIn(page, 'admin@acme.test');
+  await installJobTap(page);
+  const { drawer, wizard } = await openRateImport(page);
 
   const templateDownload = page.waitForEvent('download');
   await wizard.getByRole('button', { name: /download template/i }).click();
@@ -110,4 +115,32 @@ test('AC-IMT-014 a rate file with one bad row imports the good row, returns the 
 
   const saved = await db.from('rate_catalogue_items').select('item_code').like('item_code', `${run}%`);
   expect((saved.data ?? []).map((i) => i.item_code).sort()).toEqual([`${run}-A`, `${run}-B`]);
+});
+
+test('JOB-3698 a rate written as the text 1.250 is saved only after the person says what it means', async ({ page }, testInfo) => {
+  await signIn(page, 'admin@acme.test');
+  const { wizard } = await openRateImport(page);
+  await wizard.getByLabel(/choose an \.xlsx file/i).setInputFiles(await fileOf([
+    ['Item code', 'Description', 'Unit', 'Effective from', variant],
+    [`${run}-C`, 'Dotted rate', 'm', '2026-01-01', '1.250'],
+  ]));
+  const next = wizard.getByRole('button', { name: /^next$/i });
+  await expect(next).toBeEnabled({ timeout: 20_000 });
+  await next.click();
+
+  const question = wizard.getByLabel(/1\.250 in this file means/i);
+  await expect(question).toBeVisible({ timeout: 20_000 });
+  await expect(wizard.getByRole('button', { name: /^import \d+ /i })).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath('question-1440.png') });
+  await question.selectOption('thousands');
+  await expect(wizard.getByTestId('import-summary')).toContainText('1 valid');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(question).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('answered-390.png') });
+  await wizard.getByRole('button', { name: /import 1 /i }).click();
+  await expect(wizard.getByTestId('import-result-summary')).toContainText('1 created', { timeout: 30_000 });
+
+  const saved = await db.from('rate_catalogue_items').select('id').eq('item_code', `${run}-C`).single().throwOnError();
+  const rate = await db.from('rate_catalogue_rates').select('rate').eq('item_id', saved.data.id).single().throwOnError();
+  expect(Number(rate.data.rate)).toBe(1250);
 });

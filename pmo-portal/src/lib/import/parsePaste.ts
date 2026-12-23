@@ -36,5 +36,5 @@ export function parsePastedRows(text: string, maxRows: number = MAX_IMPORT_ROWS)
   if (rows.length > maxRows) {
     throw new ImportParseError('too_many_rows', `Too many rows: ${rows.length}. Import at most ${maxRows} rows at a time.`);
   }
-  return { headers, rows };
+  return { headers, rows, textCells: rows.map((r) => r.map(() => true)) };
 }
