@@ -161,6 +161,8 @@
     "note": "Part of the direct cost above, from approved hours at each person's cost rate."
   },
   "performance": {
+    "cpiShort": "cost index",
+    "spiShort": "schedule index",
     "title": "Cost and schedule performance",
     "basis": "Earned value is validated daily-report progress at contract rate. Planned value runs in a straight line between the work order's start and end dates. Actual cost is the direct cost recorded to the work order.",
     "projectBasis": "Work orders issued or closed, summed together. Earned value is validated progress at contract rate; the plan is calendar-linear.",

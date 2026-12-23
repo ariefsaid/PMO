@@ -56,17 +56,17 @@ begin
   execute 'set local role authenticated';
 end $$;
 
--- Seed 10 BOLT at 100 each (value 1000) and 10 NUT at 50 each (value 500) into SITE1 on 2026-11-20.
+-- Seed 10 BOLT at 100 each (value 1000) and 10 NUT at 50 each (value 500) into SITE1 four days ago.
 select pg_temp.act_as('25900000-0000-0000-0000-0000000000a1');
 select create_stock_document(
-  jsonb_build_object('kind','receive','warehouse_id','25900000-0000-0000-0000-000000002002','occurred_on','2026-11-20'),
+  jsonb_build_object('kind','receive','warehouse_id','25900000-0000-0000-0000-000000002002','occurred_on',(current_date - 4)),
   jsonb_build_array(
     jsonb_build_object('item_id','25900000-0000-0000-0000-000000001001','quantity',10,'unit_cost',100),
     jsonb_build_object('item_id','25900000-0000-0000-0000-000000001002','quantity',10,'unit_cost',50)),
   true);
 -- Seed 10 BOLT in CEN for central-warehouse refusal test.
 select create_stock_document(
-  jsonb_build_object('kind','receive','warehouse_id','25900000-0000-0000-0000-000000002001','occurred_on','2026-11-20'),
+  jsonb_build_object('kind','receive','warehouse_id','25900000-0000-0000-0000-000000002001','occurred_on',(current_date - 4)),
   jsonb_build_array(jsonb_build_object('item_id','25900000-0000-0000-0000-000000001001','quantity',10,'unit_cost',100)),
   true);
 
@@ -98,7 +98,7 @@ $$, '23514', 'COST_WO_CANCELLED: the work order is cancelled', 'AC-SCW-001 count
 
 -- AC-SCW-001: Keeper creates a draft count naming WO-1, then edits draft to WO-2, clears it, and sets back to WO-1.
 select set_config('tst.cnt1', create_stock_document(
-  jsonb_build_object('kind','count','warehouse_id','25900000-0000-0000-0000-000000002002','work_order_id','25900000-0000-0000-0000-000000000401','reason','Joint close-out count','occurred_on','2026-11-21'),
+  jsonb_build_object('kind','count','warehouse_id','25900000-0000-0000-0000-000000002002','work_order_id','25900000-0000-0000-0000-000000000401','reason','Joint close-out count','occurred_on',(current_date - 3)),
   jsonb_build_array(
     jsonb_build_object('item_id','25900000-0000-0000-0000-000000001001','counted_quantity',7),
     jsonb_build_object('item_id','25900000-0000-0000-0000-000000001002','counted_quantity',11)),
@@ -162,7 +162,7 @@ select is(
 -- Also post a count with NO work order at SITE1 (BOLT 7 -> 6, -1 loss = -100): must NOT affect WO-1 completion or WO-1 cost.
 select pg_temp.act_as('25900000-0000-0000-0000-0000000000a2');
 select set_config('tst.cnt_no_wo', create_stock_document(
-  jsonb_build_object('kind','count','warehouse_id','25900000-0000-0000-0000-000000002002','reason','General yard check','occurred_on','2026-11-21'),
+  jsonb_build_object('kind','count','warehouse_id','25900000-0000-0000-0000-000000002002','reason','General yard check','occurred_on',(current_date - 3)),
   jsonb_build_array(jsonb_build_object('item_id','25900000-0000-0000-0000-000000001001','counted_quantity',6)),
   false)::text, false);
 select pg_temp.act_as('25900000-0000-0000-0000-0000000000a3');
@@ -179,11 +179,11 @@ select is((select count(*) from stock_issue_cost_lines('25900000-0000-0000-0000-
 select is((get_project_finances('25900000-0000-0000-0000-0000000000c1')->'actuals'->>'total')::numeric, 0::numeric,
   'AC-SCW-003 with stock-issue costing off, project actuals are 0');
 
--- AC-SCW-003: Enable stock-issue costing on 2026-11-21 (same day as count).
+-- AC-SCW-003: Enable stock-issue costing three days ago (same day as count).
 -- BOLT shortage: -3 * 100 = -300 value_delta -> +300 cost.
 -- NUT gain:      +1 * 50  = +50  value_delta -> -50 cost.
 -- Net WO-1 count cost = +250. Unattributed count (-100) must NOT be included!
-select is(set_stock_issue_cost_date('2026-11-21'), '2026-11-21'::date, 'AC-SCW-003 enable stock-issue costing');
+select is(set_stock_issue_cost_date((current_date - 3)), (current_date - 3)::date, 'AC-SCW-003 enable stock-issue costing');
 select is((select sum(amount) from stock_issue_cost_lines('25900000-0000-0000-0000-0000000000c1')), 250::numeric,
   'AC-SCW-003 stock_issue_cost_lines includes WO count net variance (+300 - 50 = 250) and excludes unattributed count');
 select is((select sum(amount::numeric) from work_order_cost_amounts('25900000-0000-0000-0000-0000000000c1')
@@ -210,14 +210,14 @@ select is((select count(*) from work_order_cost_lines where record_id=current_se
  'AC-SCW-006 disabling issued-stock costing removes count record');
 select is((select count(*) from stock_issue_cost_lines('25900000-0000-0000-0000-0000000000c1')),0::bigint,
  'AC-SCW-006 disabling issued-stock costing removes count amount');
-select set_stock_issue_cost_date('2026-11-21');
+select set_stock_issue_cost_date((current_date - 3));
 select pg_temp.act_as('25900000-0000-0000-0000-0000000000a2');
 select throws_ok($$select * from work_order_cost_amounts('25900000-0000-0000-0000-0000000000c1')$$,
  '42501','not authorized','AC-SCW-006 keeper cannot read count money');
 select pg_temp.act_as('25900000-0000-0000-0000-0000000000a1');
 
--- AC-SCW-003: Effective date gate — moving effective_on to 2026-11-22 excludes the 2026-11-21 count.
-select is(set_stock_issue_cost_date('2026-11-22'), '2026-11-22'::date, 'AC-SCW-003 move effective_on after count date');
+-- AC-SCW-003: Effective date gate — moving effective_on to the day after excludes the count.
+select is(set_stock_issue_cost_date((current_date - 2)), (current_date - 2)::date, 'AC-SCW-003 move effective_on after count date');
 select is((select count(*) from stock_issue_cost_lines('25900000-0000-0000-0000-0000000000c1')), 0::bigint,
   'AC-SCW-003 count before effective_on is excluded');
 
@@ -228,7 +228,7 @@ select throws_ok($$select * from stock_issue_cost_lines('25900000-0000-0000-0000
 
 -- AC-SCW-007 paid purchase receipt, issue, shortage, gain and retained stock conserve value.
 select pg_temp.act_as('25900000-0000-0000-0000-0000000000a1');
-select set_stock_issue_cost_date('2026-11-20');
+select set_stock_issue_cost_date((current_date - 4));
 reset role;
 set local session_replication_role=replica;
 insert into procurements(id,org_id,title,project_id,requested_by_id,status,total_value,approved_total_value,currency,budget_category)
@@ -241,13 +241,13 @@ where warehouse_id='25900000-0000-0000-0000-000000002002' and kind='receive';
 set local session_replication_role=origin;
 select pg_temp.act_as('25900000-0000-0000-0000-0000000000a2');
 select set_config('tst.gain',create_stock_document(
- jsonb_build_object('kind','count','warehouse_id','25900000-0000-0000-0000-000000002002','work_order_id','25900000-0000-0000-0000-000000000401','reason','Found stock','occurred_on','2026-11-21'),
+ jsonb_build_object('kind','count','warehouse_id','25900000-0000-0000-0000-000000002002','work_order_id','25900000-0000-0000-0000-000000000401','reason','Found stock','occurred_on',(current_date - 3)),
  jsonb_build_array(jsonb_build_object('item_id','25900000-0000-0000-0000-000000001001','counted_quantity',7)),false)::text,true);
 select pg_temp.act_as('25900000-0000-0000-0000-0000000000a3');
 select post_stock_document(current_setting('tst.gain')::uuid,(select revision from stock_documents where id=current_setting('tst.gain')::uuid));
 select pg_temp.act_as('25900000-0000-0000-0000-0000000000a1');
 select set_config('tst.issue',create_stock_document(
- jsonb_build_object('kind','issue','warehouse_id','25900000-0000-0000-0000-000000002002','project_id','25900000-0000-0000-0000-0000000000c1','occurred_on','2026-11-21'),
+ jsonb_build_object('kind','issue','warehouse_id','25900000-0000-0000-0000-000000002002','project_id','25900000-0000-0000-0000-0000000000c1','occurred_on',(current_date - 3)),
  jsonb_build_array(jsonb_build_object('item_id','25900000-0000-0000-0000-000000001001','quantity',1,'boq_item_id','25900000-0000-0000-0000-000000005002')),true)::text,true);
 select set_cost_attribution('stock_document',array[current_setting('tst.issue')::uuid],'25900000-0000-0000-0000-000000000401',null);
 select is((select a.amount::numeric from work_order_cost_lines l join work_order_cost_amounts('25900000-0000-0000-0000-0000000000c1') a
