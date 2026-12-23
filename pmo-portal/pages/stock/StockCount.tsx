@@ -104,7 +104,7 @@ const CountLineCard = React.memo(function CountLineCard({
       </div>
       {kind === 'count' ? (
         <FormLineFigure stacked className="max-md:order-4" label={t('count.variance')}>
-          {varianceText !== undefined ? <span className="font-semibold" data-testid={`variance-${index}`}>{varianceText}{unitText(unitCode)}</span> : '—'}
+          {varianceText !== undefined ? <span className="font-semibold" data-testid={`variance-${index}`}>{varianceText}<span className="max-md:sr-only">{unitText(unitCode)}</span></span> : '—'}
         </FormLineFigure>
       ) : (
         <div className="min-w-0 max-md:order-4 max-md:col-span-3">

@@ -79,7 +79,7 @@ export const PlanFigures: React.FC<Props> = ({ workOrderId, itemId, excludeReque
       </FigureCell>
       <div className="min-w-0 max-md:order-5 max-md:col-span-3">{quantity}</div>
       <FigureCell label={t('form.figures.total', 'New total')} end className="max-md:order-3">
-        <div className={value} data-testid="mrq-new-total">{figure(newTotal)}</div>
+        <div className={cn(value, 'text-end')} data-testid="mrq-new-total">{figure(newTotal)}</div>
         {noPlan && <div className={caption} data-testid="mrq-no-plan">{t('form.noPlan.label', 'No plan yet')}</div>}
         {overPlan && !noPlan && <div className={caption}>{t('form.overPlan', 'Over plan')}</div>}
       </FigureCell>
