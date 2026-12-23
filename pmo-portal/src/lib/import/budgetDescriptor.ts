@@ -111,6 +111,7 @@ export function makeBudgetImportDescriptor(
         key: 'budgetedAmount',
         label: 'Budgeted amount',
         required: true,
+        numeric: true,
         validate: (raw) => {
           const n = parseBudgetedAmount(raw);
           return n !== null && n >= 0

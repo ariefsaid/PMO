@@ -92,7 +92,7 @@ export function makeWorkOrderImportDescriptor(deps: WorkOrderImportDeps, t?: TFu
   const scopeFields: ImportField<never>[] = [
     makeField<never>('workOrder', L('import:workOrders.scope.workOrder', 'Client reference'), true, () => null, { aliases: ['Client reference', 'Referensi klien', 'Work order'] }),
     makeField<never>('itemCode', L('import:workOrders.scope.itemCode', 'Item code'), true, () => null, { aliases: ['Item code', 'Kode item'] }),
-    makeField<never>('quantity', L('import:workOrders.scope.quantity', 'Quantity'), true, () => null, { aliases: ['Quantity', 'Kuantitas'] }),
+    makeField<never>('quantity', L('import:workOrders.scope.quantity', 'Quantity'), true, () => null, { aliases: ['Quantity', 'Kuantitas'], numeric: true }),
   ];
 
   return {
