@@ -38,8 +38,8 @@ export interface EarlyIdentity {
   isCurrent: () => boolean;
 }
 
-function prefetch<T>(client: QueryClient, identity: EarlyIdentity, query: { queryKey: readonly unknown[]; queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<T>; staleTime?: number }): void {
-  void client.prefetchQuery({
+function prefetch<T>(client: QueryClient, identity: EarlyIdentity, query: { queryKey: readonly unknown[]; queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<T>; staleTime?: number }): Promise<void> {
+  return client.prefetchQuery({
     ...query,
     retry: false,
     queryFn: async (context) => {
@@ -153,7 +153,13 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   }
   if (path === '/projects') prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
   else if (path === '/' && identity.role && ['company', 'manager'].includes(homeReadByRole[identity.role] ?? '')) {
-    if (homeReadByRole[identity.role] === 'company') prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) });
+    const figures = homeReadByRole[identity.role] === 'company' ? prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) }) : undefined;
+    if (figures) void import('./homeFigureReads').then(async ({ orgContextRead, companyFigureReads }) => {
+      // The first figures follow the dashboard read rather than run beside it, so the database gets one heavy read at a time.
+      await Promise.all([figures, prefetch(client, identity, orgContextRead(identity.orgId))]);
+      if (!identity.isCurrent()) return;
+      for (const query of companyFigureReads(client, identity.orgId, url.searchParams)) if (!client.getQueryState(query.queryKey)) void prefetch<unknown>(client, identity, query);
+    }).catch(() => undefined);
     // "Waits on you" is on the first screen of both homes, so it does not wait for the figures.
     prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
   }
