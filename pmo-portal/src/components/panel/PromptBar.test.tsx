@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PromptBar } from './PromptBar';
 
@@ -156,3 +156,38 @@ describe('PromptBar — focus through a run (#2047 accessibility audit)', () => 
     expect(screen.getByRole('textbox', { name: /ask a question/i })).toHaveAttribute('placeholder', 'Ask a question…');
   });
 });
+
+describe('PromptBar: Send and Stop slot (#3445)', () => {
+  it('shows Stop while an answer streams', () => {
+    render(<PromptBar value="" onChange={() => {}} running onSend={() => {}} onStop={() => {}} />);
+    expect(screen.getByRole('button', { name: /stop generating/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+  });
+
+  it('shows Send, not Stop, while a write waits for a decision, and sends nothing', async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<PromptBar value="next" onChange={() => {}} running={false} needsApproval onSend={onSend} onStop={() => {}} />);
+    expect(screen.queryByRole('button', { name: /stop generating/i })).toBeNull();
+    const send = screen.getByRole('button', { name: 'Send' });
+    expect(send).toBeDisabled();
+    await user.click(send);
+    await user.type(screen.getByRole('textbox', { name: /ask a question/i }), '{Enter}');
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('Enter while a write waits for a decision adds no blank line, and Shift+Enter still does', () => {
+    render(<PromptBar value="draft" onChange={() => {}} running={false} needsApproval onSend={() => {}} onStop={() => {}} />);
+    const field = screen.getByRole('textbox', { name: /ask a question/i });
+    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
+    expect(fireEvent.keyDown(field, { key: 'Enter', shiftKey: true })).toBe(true);
+  });
+
+  it('paints a ready Send in the foreground colour, not the brand colour', () => {
+    render(<PromptBar value="ready" onChange={() => {}} running={false} onSend={() => {}} onStop={() => {}} />);
+    const send = screen.getByRole('button', { name: 'Send' });
+    expect(send.className).toContain('bg-foreground');
+    expect(send.className).not.toContain('bg-primary');
+  });
+});
+

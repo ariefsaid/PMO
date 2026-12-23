@@ -37,7 +37,7 @@ export function mergeAssistantEvent(
     // Mutate the text in-place (same key keeps stable reference for perf).
     const merged: TranscriptEntry = {
       key: last.key,
-      event: { ...last.event, text: (last.event.text ?? '') + (ev.text ?? '') },
+      event: { ...last.event, text: (last.event.text ?? '') + (ev.text ?? ''), ...((ev.sources ?? last.event.sources) ? { sources: ev.sources ?? last.event.sources } : {}) },
     };
     return [...prev.slice(0, -1), merged];
   }

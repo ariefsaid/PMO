@@ -941,14 +941,10 @@ describe('AssistantPanel', () => {
     expect(screen.getByRole('button', { name: /approve/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /deny/i })).toBeInTheDocument();
 
-    // Composer is disabled while in needs-approval phase:
-    // either no Send button (replaced by Stop) OR Send button is disabled.
+    // While the write waits for a decision Send shows but is off, and Stop is absent (#3445).
     await waitFor(() => {
-      const sendBtn = screen.queryByRole('button', { name: /^send$/i });
-      const stopBtn = screen.queryByRole('button', { name: /stop generating/i });
-      // One of: Send absent (running=true → Stop shown) OR Send present+disabled
-      const composerDisabled = !sendBtn || stopBtn !== null;
-      expect(composerDisabled).toBe(true);
+      expect(screen.getByRole('button', { name: /^send$/i })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: /stop generating/i })).toBeNull();
     });
   });
 

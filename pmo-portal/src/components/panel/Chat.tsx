@@ -172,7 +172,7 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
     <div
       ref={containerRef}
       data-testid="chat-scroll"
-      className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 py-3 text-panel"
+      className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-3 pb-1 pt-2.5 text-panel"
       onScroll={handleScroll}
     >
       <div
@@ -180,7 +180,7 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
         aria-label={t('conversation', 'Conversation')}
         aria-live="polite"
         aria-relevant="additions"
-        className={`flex flex-col gap-3 ${transcript.length === 0 ? 'min-h-full justify-end' : ''}`}
+        className={`flex flex-col gap-2.5 ${transcript.length === 0 ? 'min-h-full justify-end' : ''}`}
       >
         {transcript.length === 0 && emptySlot}
 

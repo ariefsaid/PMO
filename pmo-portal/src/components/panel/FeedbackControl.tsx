@@ -33,7 +33,7 @@ interface FeedbackControlProps {
 }
 
 const thumbButtonClasses =
-  'grid size-7 place-items-center rounded-badge text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'grid size-6 place-items-center rounded-badge text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11';
 
 export const FeedbackControl: React.FC<FeedbackControlProps> = ({ eventId, runId, onRate, text = '', onRetry }) => {
   const { t } = useTranslation('assistantPanel');
@@ -66,8 +66,8 @@ export const FeedbackControl: React.FC<FeedbackControlProps> = ({ eventId, runId
   };
 
   return (
-    <div className="mt-1 flex flex-col gap-1" data-feedback-event={anchorId}>
-      <div className="flex items-center gap-1">
+    <div className="flex flex-col gap-1" data-feedback-event={anchorId}>
+      <div className="-ml-1.5 flex items-center gap-0.5 max-sm:-ml-2.5">
         <button type="button" onClick={handleCopy} aria-label={t('copy', 'Copy')} title={t('copy', 'Copy')} className={thumbButtonClasses}>
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
         </button>
