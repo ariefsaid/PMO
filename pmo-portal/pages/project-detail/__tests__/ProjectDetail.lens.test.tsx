@@ -353,7 +353,7 @@ describe('ProjectDetail — stage-adaptive lens (AC-IXD-PROJ-004)', () => {
     // not available until it reaches delivery.
     expect(screen.getByRole('tablist', { name: /project sections/i })).toBeInTheDocument();
     const tabs = Array.from(screen.getByRole('tablist', { name: /project sections/i }).querySelectorAll('[role="tab"]')).map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Overview', 'Budget', 'Tasks', 'Documents']);
+    expect(tabs).toEqual(['Overview', 'Tasks', 'Budget', 'Documents']);
     // the contract-value SoD editor stays delivery-only (the deal's value lives in the banner).
     expect(screen.queryByTestId('contract-value-sod')).toBeNull();
   });

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { InsideListCard } from '@/src/components/blocks/insideListCard';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SearchMini, Toolbar } from '@/src/components/templates/table/DataTable';
@@ -28,8 +29,6 @@ const Drawer = React.lazy(() => import('./Drawer').then((module) => ({ default: 
 export type { ListSummaryConfig, ListSummaryFigure };
 
 const EmbeddedExportTarget = React.createContext<HTMLElement | null>(null);
-// A list inside another list's card draws no card of its own: its square, white corners would show over the outer card's rounded ones.
-const InsideListCard = React.createContext(false);
 
 export interface ListLayoutConfig<L extends string = string> {
   options: ViewOption<L>[];
@@ -131,7 +130,7 @@ export interface ListPageProps {
   dashboardFiguresAfterOnPhone?: boolean;
   /** Optional phone-only controls and placement for a list-specific layout. */
   phoneListControls?: React.ReactNode;
-  /** On a phone the figure strip follows the list (E09-REQ-20). Default: yes, except in an embedded list on a record's tab. */
+  /** On a phone the figure strip follows the list (E09-REQ-20). Default: yes. */
   phoneSummaryAfterList?: boolean;
   /** On a phone the primary action stays at the right of the title (the default); pass false to let it drop under a long title. */
   headerActionBesideOnPhone?: boolean;
@@ -375,6 +374,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const [tableFooters, setTableFooters] = useState(0);
   const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
   const parentExportTarget = React.useContext(EmbeddedExportTarget);
+  // A list inside another list's card draws no card of its own: its square, white corners would show over the outer card's rounded ones.
   const insideListCard = React.useContext(InsideListCard);
   const [exportTarget, setExportTarget] = useState<HTMLElement | null>(null);
   const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
@@ -840,8 +840,8 @@ export const ListPage: React.FC<ListPageProps> = ({
     />
   );
 
-  // E09-REQ-20: on a phone the figure strip follows the list, except in an embedded list on a record's tab.
-  const phoneSummaryAfterList = phoneSummaryAfterListProp ?? !embedded;
+  // E09-REQ-20: on a phone the figure strip follows the list, on a record's tab too (approved project picture, 23 Dec).
+  const phoneSummaryAfterList = phoneSummaryAfterListProp ?? true;
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const bodyHeight = React.useRef(0);
   // The slot is `display: contents`, so its height is the sum of its children's.

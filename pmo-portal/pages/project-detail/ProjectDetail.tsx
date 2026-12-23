@@ -43,6 +43,7 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
 import { areaFromParam, type Area } from './projectDetailAreas';
+import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
 const DealBand = React.lazy(() => import('../sales/DealBand'));
@@ -57,6 +58,9 @@ const ProjectOrdersReadAhead: React.FC<{ projectId: string }> = ({ projectId }) 
   useProjectOrdersTable(projectId, true);
   return null;
 };
+
+/** On a phone the dates take the last row, with their label beside them, so the attention list starts higher. */
+const DATES_ON_PHONE = 'max-sm:order-last max-sm:col-span-full max-sm:flex-row max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-2';
 
 export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; /** The contract value belongs to a delivery project; a deal shows it in its own band. */ showContract: boolean; /** The held line above already names the manager. */ managerNamed?: boolean; /** Opens the contract value editor, for the roles that may change it. */ onEditValue?: () => void }> = ({ project, showContract, managerNamed = false, onEditValue }) => {
   const { ready: secondaryReady } = useBudgetFirstContent();
@@ -83,7 +87,7 @@ export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; /** The co
     manager && !managerNamed && (
       <HeaderFact stacked key="manager" label={t('projects:filterBuilder.manager', 'Project manager')} title={manager}>{manager}</HeaderFact>
     ),
-    <HeaderFact stacked key="dates" className={managerNamed ? 'max-sm:order-last max-sm:col-span-full' : undefined} label={t('projectDetail.facts.datesLabel', 'Dates')}
+    <HeaderFact stacked key="dates" className={managerNamed ? DATES_ON_PHONE : undefined} label={t('projectDetail.facts.datesLabel', 'Dates')}
       caption={lateDays !== null && lateDays > 0 ? <span className="text-warning-foreground">{t('projectDetail.header.pastEnd', { count: lateDays, defaultValue_one: '{{count}} day past end date', defaultValue_other: '{{count}} days past end date' })}</span> : undefined}>
       <span className="md:whitespace-nowrap">{dates}</span>
     </HeaderFact>,
@@ -126,7 +130,7 @@ const ProjectHeaderFactsPending: React.FC<{ managerNamed?: boolean }> = ({ manag
   const labels = [t('projects:filterBuilder.manager', 'Project manager'), t('projectDetail.facts.datesLabel', 'Dates'), t('projectDetail.facts.progress', 'Progress'), t('projectDetail.money.contract', 'Contract')].slice(managerNamed ? 1 : 0);
   return (
     <section data-testid="project-facts-pending" aria-busy="true" className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-3">
-      {labels.map((label) => <HeaderFact stacked key={label} label={label} className={managerNamed && label === labels[0] ? 'max-sm:order-last max-sm:col-span-full' : undefined}><Skeleton aria-hidden="true" className="h-5 w-24" /></HeaderFact>)}
+      {labels.map((label) => <HeaderFact stacked key={label} label={label} className={managerNamed && label === labels[0] ? DATES_ON_PHONE : undefined}><Skeleton aria-hidden="true" className="h-5 w-24" /></HeaderFact>)}
     </section>
   );
 };
@@ -208,6 +212,8 @@ const ProjectDetailBody: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [editValueRequest, setEditValueRequest] = useState(0);
   const { realRole } = useEffectiveRole();
+  /** A deal's outcomes on a phone: the band offers them, the header's one menu shows them. */
+  const [dealMenuItems, setDealMenuItems] = useState<RecordMenuItem[]>([]);
   const [plannerRequested, setPlannerRequested] = useState(false);
   const plannerOpened = useCallback(() => setPlannerRequested(false), []);
   const editRequestConsumed = useRef(false);
@@ -364,6 +370,7 @@ const ProjectDetailBody: React.FC = () => {
         facts={brief ? undefined : (showsOverview && overview.isPending) || contractBatchPending ? <ProjectHeaderFactsPending managerNamed={managerNamed} /> : <ProjectHeaderFacts project={project} showContract managerNamed={managerNamed} onEditValue={mayEditValue ? () => setEditValueRequest((n) => n + 1) : undefined} />}
         // Phone: the header is short, so Project details holds the last update, and the facts on every tab but Overview.
         detailsFacts={isPipelineRecord || !phone ? undefined : <div className="space-y-3">{brief && <ProjectHeaderFacts project={project} showContract managerNamed={managerNamed} />}<ProjectUpdated project={project} /></div>}
+        extraMenuItems={dealMenuItems}
         menuContent={(
           <>
             <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectDetailRail project={project} detailsOnly /></React.Suspense>
@@ -386,7 +393,7 @@ const ProjectDetailBody: React.FC = () => {
           setArea={setArea}
           isPipeline={isPipelineRecord}
           header={header}
-          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} onEditValue={pipelineGroup === 'pipeline' && moneyInScope && may('editContractValue', 'project', { record: { status: project.status } }) ? () => setEditValueRequest((count) => count + 1) : undefined} /></React.Suspense></div> : undefined}
+          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} onPhoneMenuItems={setDealMenuItems} onEditValue={pipelineGroup === 'pipeline' && moneyInScope && may('editContractValue', 'project', { record: { status: project.status } }) ? () => setEditValueRequest((count) => count + 1) : undefined} /></React.Suspense></div> : undefined}
           tabsEnd={isPipelineRecord ? undefined : <span className="max-sm:hidden"><ProjectUpdated project={project} /></span>}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}

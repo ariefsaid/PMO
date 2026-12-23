@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { RecordMenu, type RecordMenuItem } from '@/src/components/templates/RecordMenu';
+import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -29,9 +29,10 @@ const History: React.FC<{ projectId: string }> = ({ projectId }) => {
 /**
  * The deal page's lead band (#1426): where the deal stands and what to do next, with the win-gate
  * message, and the figures beside it. The tabs follow in ProjectDetail. On phone the header's status pill is the one stage and the one
- * next action leads, and everything else sits behind "More project details".
+ * next action leads, and everything else sits behind "More project details". The outcomes (won, lost, declined) go to
+ * the page header's one menu, so a phone never shows two menus.
  */
-const DealBand: React.FC<{ project: ProjectWithRefs; onEditValue?: () => void }> = ({ project, onEditValue }) => {
+const DealBand: React.FC<{ project: ProjectWithRefs; onEditValue?: () => void; onPhoneMenuItems?: (items: RecordMenuItem[]) => void }> = ({ project, onEditValue, onPhoneMenuItems }) => {
   const { t } = useTranslation('project');
   const d = useDealActions(project);
   const stageLabel = useProjectStatusLabel();
@@ -60,6 +61,18 @@ const DealBand: React.FC<{ project: ProjectWithRefs; onEditValue?: () => void }>
     ...(d.canLose ? [{ key: 'lost', label: t('projectDetail.pipeline.markLost', 'Mark lost'), danger: true, onSelect: () => { d.setConfirmAction('lost'); setDetailsOpen(true); } }] : []),
     ...(d.canDecline ? [{ key: 'declined', label: t('projectDetail.pipeline.markDeclined', 'Decline to bid'), danger: true, onSelect: () => { d.setConfirmAction('declined'); setDetailsOpen(true); } }] : []),
   ];
+  // The header holds the items and this component holds what they do: the header gets new items only when the
+  // offered outcomes change, and each item runs the newest handler.
+  const itemsRef = useRef(outcomeItems);
+  itemsRef.current = outcomeItems;
+  const offered = d.isDesktop ? '' : outcomeItems.map((item) => `${item.key}:${item.label}`).join('|');
+  useEffect(() => {
+    onPhoneMenuItems?.(offered === '' ? [] : itemsRef.current.map((item) => ({
+      ...item,
+      onSelect: () => itemsRef.current.find((current) => current.key === item.key)?.onSelect(),
+    })));
+    return () => onPhoneMenuItems?.([]);
+  }, [offered, onPhoneMenuItems]);
   if (!d.isDesktop) {
     return (
       <>
@@ -78,9 +91,6 @@ const DealBand: React.FC<{ project: ProjectWithRefs; onEditValue?: () => void }>
                   {t('projectDetail.pipeline.markWon', 'Mark won')}
                 </Button>
               ) : null}
-              {outcomeItems.length > 0 && (
-                <RecordMenu items={outcomeItems} ariaLabel={t('projectDetail.pipeline.moreActions', 'More actions')} />
-              )}
             </div>
           )}
         </div>

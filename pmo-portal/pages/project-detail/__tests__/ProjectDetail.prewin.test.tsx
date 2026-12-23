@@ -271,7 +271,7 @@ describe('AC-IFW-RECORD-01: pre-win detail layout — sales levers above deliver
   it('SUB-A: a pipeline deal has Overview, Budget, Tasks and Documents, with no Procurement or Contract tab', async () => {
     await renderAt('/projects/opp1');
     const tabs = within(screen.getByRole('tablist', { name: /Project sections/i })).getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Overview', 'Budget', 'Tasks', 'Documents']);
+    expect(tabs).toEqual(['Overview', 'Tasks', 'Budget', 'Documents']);
   });
 
   it.each(['/work-orders', '/procurement'])('SUB-A: a pipeline deal deep-link to %s falls back to Overview', async (area) => {

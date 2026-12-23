@@ -193,7 +193,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
               className={props.tabListClassName}
             />}
           </div>
-          {props.tabsEnd && <div className="shrink-0">{props.tabsEnd}</div>}
+          {props.tabsEnd && !(props.phonePicker && !isWide) && <div className="shrink-0">{props.tabsEnd}</div>}
           </div>
         </div>
       )}

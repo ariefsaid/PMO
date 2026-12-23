@@ -687,7 +687,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const libraryList = view === 'list';
   const stateBlock = <>
         {state === 'loading' && (
-          <ListState variant="loading" rows={5} />
+          <ListState variant="loading" rows={5} className="px-3" />
         )}
 
         {state === 'error' && (

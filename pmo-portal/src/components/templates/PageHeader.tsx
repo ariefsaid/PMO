@@ -71,7 +71,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     className={cn('flex items-center justify-between gap-3', actionBesideOnPhone ? 'flex-nowrap' : 'flex-wrap', keepActionBeside && 'sm:items-start', framed ? 'px-3 py-2.5' : 'mb-4', className)}
   >
     <div className={cn('flex min-w-0 flex-col gap-1', keepActionBeside && 'sm:flex-1 sm:basis-0', actionBesideOnPhone && 'flex-1 basis-0')}>
-    <div className={cn("flex min-w-0 gap-2", framed ? "items-start" : "items-center")}>
+    <div className={cn("flex min-w-0 gap-2", framed ? "items-start max-sm:items-center" : "items-center")}>
       <div className={cn((framed || countAsLine) && "flex flex-col gap-0.5")}>
       {headingLevel === 2 ? (
         <h2 className="text-section font-semibold">{title}</h2>
