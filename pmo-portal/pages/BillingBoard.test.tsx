@@ -50,6 +50,11 @@ describe('BillingBoard', () => {
     expect(screen.getByRole('region', { name: 'Claim steps' })).toHaveAttribute('tabindex', '0');
   });
 
+  it('keeps the board off the edges of the list frame', () => {
+    setRows([row({})]);
+    renderBoard();
+    expect(screen.getByRole('region', { name: 'Claim steps' }).parentElement).toHaveClass('p-3');
+  });
   it('shows the count of claims even when the board is empty', () => {
     renderBoard();
     expect(screen.getByTestId('billing-claim-count')).toHaveTextContent('0');
