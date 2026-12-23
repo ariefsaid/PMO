@@ -27848,6 +27848,20 @@
           "ordinal": 48,
           "description": "The project's deputy project manager: reads this project's money as its manager does (DD-R1125-15).",
           "select": true
+        },
+        {
+          "name": "recorded_as_won",
+          "udt_name": "bool",
+          "ordinal": 49,
+          "description": "#3708: created as already won (contract signed before PMO). Left out of the win rate.",
+          "select": true
+        },
+        {
+          "name": "contract_value_awaiting",
+          "udt_name": "bool",
+          "ordinal": 50,
+          "description": "#3708: the contract value was entered by someone without won-value authority and waits for a second person.",
+          "select": true
         }
       ]
     },
@@ -42700,6 +42714,13 @@
     },
     {
       "schema": "public",
+      "name": "assert_project_value_confirmed",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "assert_purchase_history_rollback_safe",
       "arguments": "",
       "argumentNames": null,
@@ -45032,6 +45053,16 @@
         "p_generation"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "confirm_project_contract_value",
+      "arguments": "p_id uuid, p_value numeric",
+      "argumentNames": [
+        "p_id",
+        "p_value"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
