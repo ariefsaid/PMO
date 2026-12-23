@@ -24,8 +24,7 @@ test('a manager and an engineer see who can issue the draft', async ({ page }) =
       await user.signIn(page);
       await page.goto(`/work-orders/${order.id}`);
       const line = page.getByTestId('record-header').getByTestId('wo-issue-waiting');
-      // First content after a cold load; a slow runner names the holder after 5 s.
-      await expect(line).toContainText('Journey project_manager', { timeout: 15_000 });
+      await expect(line).toContainText('Journey project_manager');
       await expect(line).toContainText('Next: issue work order.');
       if (user === engineer) await expect(page.getByTestId('record-header').getByRole('button', { name: /^Issue/ })).toHaveCount(0);
     }

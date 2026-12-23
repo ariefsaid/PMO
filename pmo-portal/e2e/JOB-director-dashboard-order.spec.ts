@@ -138,8 +138,7 @@ test('Finance reads the figures first, then project health beside what waits', a
   await signIn(page, 'finance@acme.test');
   await openAppPath(page, '/');
   await waitForFonts(page);
-  // First content after a cold load; a slow runner draws it after 5 s.
-  await expect(page.getByTestId('project-health')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('project-health')).toBeVisible();
   const blocks = await layout(page, [FIGURES, byId('project-health'), byId('waits-on-you')]);
   const waits = blocks[byId('waits-on-you')];
   const health = blocks[byId('project-health')];
