@@ -594,7 +594,6 @@
       "sheet": "Count sheet"
     },
     "counted": "Counted",
-    "unitAfterItem": "The unit shows once you pick the item.",
     "externalRef": "Client form number (optional)",
     "externalRefHelp": "The number printed on the client's joint-count form.",
     "signedCopy": "Signed copy (optional)",
@@ -609,6 +608,7 @@
       "confirm": "Replace lines"
     },
     "reason": "Reason",
+    "reasonForDifference": "Reason for the difference",
     "reasonHelp": "For example: damaged, lost, found in the yard.",
     "direction": "Direction",
     "out": "Remove stock",
@@ -650,7 +650,23 @@
     "workOrderEmpty": "This project has no open work orders.",
     "workOrderHelp": "Optional: book any counted difference to this work order.",
     "postCount_one": "Post count of {{count}} item",
-    "postCount_other": "Post count of {{count}} items"
+    "postCount_other": "Post count of {{count}} items",
+    "lineNumber": "Line {{n}}",
+    "inSystem": "In system",
+    "costNeededBecause": "Needed because the book shows none.",
+    "costOnFileShort": "cost on file",
+    "unitCostEnterOnly": "Unit cost (enter only)",
+    "reasonPlaceholder": "Why do the counts differ from the book?",
+    "reasonNeeded_one": "Needed because {{count}} line differs.",
+    "reasonNeeded_other": "Needed because {{count}} lines differ.",
+    "sheet": {
+      "lines_one": "{{count}} line",
+      "lines_other": "{{count}} lines",
+      "differ_one": "{{count}} differs from the book",
+      "differ_other": "{{count}} differ from the book",
+      "noneDiffer": "none differ from the book"
+    },
+    "fillShort": "Fill from stock"
   },
   "consumption": {
     "from": "From month",

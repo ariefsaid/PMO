@@ -1,15 +1,16 @@
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React from 'react';
 import { Figure } from '@/src/components/blocks/figures';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { useTranslation } from 'react-i18next';
 import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 import { LateText } from '@/src/components/blocks/LateText';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 import { deriveArDueDate } from '@/src/lib/repositories/revenueDisplay';
-import { formatCurrency, formatDay } from '@/src/lib/format';
-import { currencyLines } from '@/src/lib/finance/currencyFigures';
+import { formatCurrency, formatDayYear, formatShortMoney, formatTileMoney } from '@/src/lib/format';
+import { currencyEntries, currencyLines } from '@/src/lib/finance/currencyFigures';
 import { invoiceGross, invoiceNumber, isPartlyPaid } from '@/src/lib/revenue/nativeInvoice';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 
@@ -39,6 +40,7 @@ export const FinanceAttention: React.FC<FinanceAttentionProps> = ({
   position, scope, canAct, isPending, isError, onRetry, withLayout, orgCurrency, showOverdueUnknownCount = true, projects = new Map(),
 }) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const draftsToApprove = canAct ? position.drafts.canApprove.length : position.drafts.all.length;
   const oldestAge = position.payables.find((payable) => payable.ageDays != null)?.ageDays;
   const unknownBalance = t('financeHub:hub.fix.finding.unknownBalance', 'Balance unknown');
@@ -86,6 +88,49 @@ export const FinanceAttention: React.FC<FinanceAttentionProps> = ({
   const overdueCount = position.overdue.length;
   const overdueRows = position.overdue.slice(0, 5);
   const overdueCurrencyLines = currencyLines(position.overdueTotals, orgCurrency);
+  const [leadCurrency, leadCents] = currencyEntries(position.overdueTotals, orgCurrency)[0] ?? [];
+  const leadCompact = leadCurrency && leadCents !== undefined ? formatTileMoney(leadCents / 100, leadCurrency) : null;
+  const clientOf = (entry: typeof overdueRows[number]) => entry.invoice.customer_name ?? t('finance:area.unknownClient', 'Unknown client');
+  const projectOf = (entry: typeof overdueRows[number]) => {
+    const project = entry.invoice.project_id ? projects.get(entry.invoice.project_id) : undefined;
+    return project ? projectDisplayName(project) : t('financeHub:hub.fix.overdue.unknownProject', 'Project unavailable');
+  };
+  const dueDateOf = (entry: typeof overdueRows[number]) => deriveArDueDate(entry.invoice.invoice_date, entry.invoice.erp_payment_terms_days, entry.invoice.erp_due_date, entry.invoice.received_date);
+  const dueOf = (entry: typeof overdueRows[number]) => t('financeHub:hub.fix.overdue.due', { defaultValue: 'Due {{date}}', date: dueDateOf(entry) ? formatDayYear(dueDateOf(entry) as string) : '—' });
+  const lateText = (entry: typeof overdueRows[number]) => isPartlyPaid(entry.invoice)
+    ? t('finance:receivables.statusPartlyPaidLate', { count: entry.daysOverdue, n: String(entry.daysOverdue), defaultValue_one: 'Partly paid · {{n}} day overdue', defaultValue_other: 'Partly paid · {{n}} days overdue' })
+    : t('status:age.overdue', { count: entry.daysOverdue, n: String(entry.daysOverdue), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' });
+  const overdueHref = (entry: typeof overdueRows[number]) => withLayout(`/finance/receivables?open=${encodeURIComponent(entry.invoice.id)}`);
+  const overdueLabel = (entry: typeof overdueRows[number]) => t('financeHub:hub.fix.overdue.openInvoice', { defaultValue: 'Open {{client}} invoice {{number}}', client: clientOf(entry), number: invoiceNumber(entry.invoice) ?? '—' });
+  // One line per row at desktop: long names are cut and carry the full name on hover.
+  const cut = (text: string) => <span className="block overflow-hidden text-ellipsis whitespace-nowrap" title={text}>{text}</span>;
+  const overdueColumns: Column<typeof overdueRows[number]>[] = [
+    {
+      key: 'client', header: t('financeHub:hub.fix.overdue.colClient', 'Client · invoice'), sortable: false,
+      cell: (entry) => (
+        <span className="flex min-w-0 gap-1" title={`${clientOf(entry)} · ${invoiceNumber(entry.invoice) ?? '—'}`}>
+          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{clientOf(entry)}</span>
+          <span className="record-id shrink-0 whitespace-nowrap">· {invoiceNumber(entry.invoice) ?? '—'}</span>
+        </span>
+      ),
+    },
+    { key: 'project', header: t('financeHub:hub.fix.overdue.colProject', 'Project'), sortable: false, cell: (entry) => <span className="text-muted-foreground">{cut(projectOf(entry))}</span> },
+    { key: 'due', header: t('financeHub:hub.fix.overdue.colDue', 'Due'), sortable: false, cell: (entry) => { const due = dueDateOf(entry); return due ? formatDayYear(due) : '—'; } },
+    {
+      key: 'late', header: t('financeHub:hub.fix.overdue.colOverdue', 'Overdue'), sortable: false, size: 230, minSize: 200,
+      cell: (entry) => <LateText className="whitespace-nowrap" emphasis={isMostUrgentLateRow(overdueRows, entry)}>{isPartlyPaid(entry.invoice) ? lateText(entry) : t('financeHub:hub.fix.overdue.daysShort', { count: entry.daysOverdue, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' })}</LateText>,
+    },
+    {
+      key: 'outstanding', header: t('financeHub:hub.fix.overdue.colOutstanding', 'Outstanding'), kind: 'money', align: 'num', sortable: false,
+      // C4: an unknown balance is left out here; the heading counts it once ("· 1 balance unknown").
+      cell: (entry) => entry.outstanding == null ? null : <Figure className="whitespace-nowrap font-semibold text-foreground">{formatCurrency(entry.outstanding / 100, entry.invoice.currency)}</Figure>,
+    },
+    {
+      key: 'total', header: t('financeHub:hub.fix.overdue.colTotal', 'Invoice total'), kind: 'money', align: 'num', sortable: false,
+      cell: (entry) => { const gross = invoiceGross(entry.invoice); return gross == null ? null : <span className="whitespace-nowrap tabular text-muted-foreground">{formatCurrency(gross, entry.invoice.currency)}</span>; },
+    },
+  ];
+
   if (overdueCount === 0 && waiting.length === 0) {
     return <p className="py-2 text-sm text-muted-foreground">{t('finance:area.nothingWaiting', 'Nothing overdue or waiting.')}</p>;
   }
@@ -94,45 +139,39 @@ export const FinanceAttention: React.FC<FinanceAttentionProps> = ({
     <section aria-label={t('finance:area.attention', 'Finance attention')} className="@container grid min-w-0 grid-cols-1 gap-0">
       {overdueCount > 0 && (
         <div>
-          <h2 className="mb-0 text-group font-semibold text-foreground">
+          <h2 className="mb-2.5 text-group font-semibold text-foreground">
               <span className="text-destructive-text">{t('financeHub:hub.fix.overdue.headingCount', { defaultValue: overdueCount === 1 ? 'Overdue · {{count}} invoice' : 'Overdue · {{count}} invoices', count: overdueCount })}</span>
-              {overdueCurrencyLines[0] && <span className="font-normal"> · {overdueCurrencyLines[0]}</span>}
+              {overdueCurrencyLines[0] && <span className="font-normal max-sm:block" title={overdueCurrencyLines[0]}><span className="max-sm:hidden"> · </span>{t('financeHub:hub.fix.overdue.outstandingTotal', { defaultValue: '{{amount}} outstanding', amount: leadCompact ?? overdueCurrencyLines[0] })}</span>}
               {showOverdueUnknownCount && position.overdueUnknownCount > 0 && <span className="font-normal text-muted-foreground">{t('financeHub:hub.fix.overdue.unknownCount', { defaultValue: position.overdueUnknownCount === 1 ? ' · {{count}} balance unknown' : ' · {{count}} balances unknown', count: position.overdueUnknownCount })}</span>}
           </h2>
           {overdueCurrencyLines.slice(1).map((amount) => <p key={amount} className="mb-2 text-sm text-muted-foreground">{amount}</p>)}
-          <div className="divide-y divide-border">
-            {overdueRows.map((entry) => {
-              const { invoice, daysOverdue, outstanding } = entry;
-              const isUrgent = isMostUrgentLateRow(overdueRows, entry);
-              const project = invoice.project_id ? projects.get(invoice.project_id) : undefined;
-              const client = invoice.customer_name ?? t('finance:area.unknownClient', 'Unknown client');
-              const dueDate = deriveArDueDate(invoice.invoice_date, invoice.erp_payment_terms_days, invoice.erp_due_date, invoice.received_date);
-              const partlyPaid = isPartlyPaid(invoice);
-              const gross = invoiceGross(invoice);
-              const href = withLayout(`/finance/receivables?open=${encodeURIComponent(invoice.id)}`);
+          <div className="max-sm:-mx-[var(--table-cell-inset)]"><DataTable
+            rows={overdueRows}
+            columns={overdueColumns}
+            rowKey={(entry) => entry.invoice.id}
+            rowHref={(entry) => overdueHref(entry)}
+            onActivate={(entry) => navigate(overdueHref(entry))}
+            rowLabel={(entry) => overdueLabel(entry)}
+            mobileCardTitle={(entry) => {
+              const gross = invoiceGross(entry.invoice);
+              const full = entry.outstanding != null ? formatCurrency(entry.outstanding / 100, entry.invoice.currency) : '';
               return (
-                <Link
-                  key={invoice.id}
-                  to={href}
-                  aria-label={t('financeHub:hub.fix.overdue.openInvoice', { defaultValue: 'Open {{client}} invoice {{number}}', client, number: invoiceNumber(invoice) ?? '—' })}
-                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 max-sm:grid-cols-1 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <span className="min-w-0 break-words"><span className="font-normal">{client}</span>{' '}<span className="record-id max-sm:block"><span className="max-sm:hidden">· </span>{invoiceNumber(invoice) ?? '—'}</span>
-                  <LateText className="block" emphasis={isUrgent}>{partlyPaid
-                        ? t('finance:receivables.statusPartlyPaidLate', { count: daysOverdue, n: String(daysOverdue), defaultValue_one: 'Partly paid · {{n}} day overdue', defaultValue_other: 'Partly paid · {{n}} days overdue' })
-                        : t('status:age.overdue', { count: daysOverdue, n: String(daysOverdue), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' })}</LateText>
-                  <span className="block break-words text-control text-muted-foreground">{project ? projectDisplayName(project) : t('financeHub:hub.fix.overdue.unknownProject', 'Project unavailable')} · {t('financeHub:hub.fix.overdue.due', { defaultValue: 'Due {{date}}', date: dueDate ? formatDay(dueDate) : '—' })}</span></span>
-                  <span className="min-w-0 self-end text-right max-sm:flex max-sm:items-baseline max-sm:gap-2 max-sm:self-start max-sm:text-left">
-                    {/* C4: an unknown balance is left out here; the heading counts it once ("· 1 balance unknown"). */}
-                    {outstanding != null && (
-                      <Figure className="whitespace-nowrap text-foreground">{formatCurrency(outstanding / 100, invoice.currency)}</Figure>
-                    )}
-                    {outstanding != null && gross != null && <span className="block whitespace-nowrap tabular text-control text-muted-foreground max-sm:inline">{t('financeHub:hub.fix.overdue.ofGross', { defaultValue: 'of {{amount}}', amount: formatCurrency(gross, invoice.currency) })}</span>}
-                  </span>
-                </Link>
+                <span className="flex min-w-0 items-baseline justify-between gap-3 font-normal">
+                  <span className="flex min-w-0 gap-1"><span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{clientOf(entry)}</span><span className="record-id shrink-0 whitespace-nowrap">· {invoiceNumber(entry.invoice) ?? '—'}</span></span>
+                  {entry.outstanding != null && <Figure className="shrink-0 whitespace-nowrap text-foreground" title={gross != null ? `${full} · ${t('financeHub:hub.fix.overdue.ofGross', { defaultValue: 'of {{amount}}', amount: formatCurrency(gross, entry.invoice.currency) })}` : full}>{formatShortMoney(entry.outstanding / 100, entry.invoice.currency)}</Figure>}
+                </span>
               );
-            })}
-          </div>
+            }}
+            mobileCardDetails={(entry) => (
+              <span className="block min-w-0 text-control text-muted-foreground max-sm:text-label">
+                {projectOf(entry)} · {dueOf(entry)} · <LateText className="max-sm:text-label" emphasis={isMostUrgentLateRow(overdueRows, entry)}>{lateText(entry)}</LateText>
+              </span>
+            )}
+            accessibleName={t('financeHub:hub.fix.overdue.tableName', 'Overdue invoices')}
+            tableId="finance-hub-overdue"
+            embedded
+            sortable={false}
+          /></div>
           {overdueCount > 5 && (
             <Link className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary-text underline-offset-2 hover:underline" to={withLayout('/finance/receivables?overdue=true')}>
               {t('finance:area.showAllOverdue', 'Show all {{count}} overdue', { count: overdueCount })}
@@ -142,7 +181,7 @@ export const FinanceAttention: React.FC<FinanceAttentionProps> = ({
       )}
 
       {waiting.length > 0 && (
-        <div>
+        <div className={overdueCount > 0 ? 'mt-4' : undefined}>
           {canAct && <h2 className="mb-1 text-group font-semibold text-foreground">{t('finance:area.waitingOnYou', 'Waiting on you')}</h2>}
           <div className="divide-y divide-border">
             {waiting.map((item) => (

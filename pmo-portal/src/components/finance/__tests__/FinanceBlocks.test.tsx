@@ -107,16 +107,14 @@ describe('Finance blocks', () => {
     );
 
     expect(screen.getByRole('link', { name: /Northstar Client.*INV-104/ })).toHaveAttribute('href', '/finance/receivables?open=invoice-1');
-    // Client · number on the first line; project · due date on the second; no initials avatar.
-    expect(screen.getByText(/North delivery · Due /)).toBeInTheDocument();
-    const row = screen.getByRole('link', { name: /Northstar Client.*INV-104/ });
+    // Intended layout change (#3358): one table row. Client · number, project, due, days, outstanding and invoice total are separate cells.
+    expect(screen.getByText('North delivery')).toBeInTheDocument();
+    expect(screen.getByText('15 Jul 2026')).toBeInTheDocument();
     const late = screen.getByText('Partly paid · 104 days overdue');
     expect(late).toHaveClass('text-destructive-text');
-    expect(row).toContainElement(late);
     const amount = screen.getByText('IDR 625,000');
     expect(amount).toHaveAttribute('data-figure-tier', 'table');
-    expect(row).toHaveClass('grid-cols-[minmax(0,1fr)_auto]');
-    expect(screen.getByText(/of IDR/)).toBeInTheDocument();
+    expect(screen.getByText(/1,110,000/)).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'Alex Rivera' })).toBeNull();
   });
 

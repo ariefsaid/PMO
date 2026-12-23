@@ -27,6 +27,11 @@ export const JUST_OPENED_MS = 15_000;
 export const UPDATE_CHECK_MIN_GAP_MS = 60_000;
 /** The first server check waits until the opening screen has had its data requests; the browser already checks the worker file on every navigation. */
 export const INITIAL_CHECK_DELAY_MS = 3_000;
+/**
+ * A browser that keeps nothing yet installs the worker this long after the page loaded. Installing downloads every build
+ * file and then takes over each file request, so it must not compete with the first screen.
+ */
+export const FIRST_INSTALL_DELAY_MS = 6_000;
 export const VERSION_SIGNAL_URL = '/version.json';
 export const APP_CACHE_PREFIX = 'pmo-app-';
 
@@ -240,10 +245,14 @@ export function registerServiceWorker(): void {
     }
   };
 
+  const start = (): void => {
+    if (navigator.serviceWorker.controller) register();
+    else setTimeout(register, FIRST_INSTALL_DELAY_MS);
+  };
   if (document.readyState === 'complete') {
-    register();
+    start();
   } else {
-    window.addEventListener('load', register);
+    window.addEventListener('load', start);
   }
 }
 

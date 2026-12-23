@@ -41,6 +41,7 @@ vi.mock('@/src/hooks/useProjectPosition', () => ({
   useProjectAttention: () => ({ items: [], isPending: false, error: null, myVisibleTaskKeys: new Set() }),
 }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
+vi.mock('../OverviewReadAhead', () => ({ OverviewReadAhead: () => null }));
 
 const project = {
   id: 'p1', name: 'Alpha', code: 'A-1', status: 'Ongoing Project', currency: 'IDR',

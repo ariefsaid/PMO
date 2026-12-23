@@ -35,6 +35,15 @@ export async function searchReceivingOrders({ query, offset }: { query: string; 
   return { rows: rows.slice(0, RECEIVING_ORDER_PAGE_SIZE), hasMore: rows.length > RECEIVING_ORDER_PAGE_SIZE };
 }
 
+export type OrderToReceive = Omit<Database['public']['Functions']['list_orders_to_receive']['Returns'][number], 'total_count'>;
+/** Orders with quantity left to receive: the newest few and the total. An empty answer means none, receiving off or no right to receive. */
+export async function listOrdersToReceive(limit: number): Promise<{ rows: OrderToReceive[]; total: number }> {
+  const { data, error } = await supabase.rpc('list_orders_to_receive', { p_limit: limit });
+  if (error) throw toAppError(error);
+  const found = data ?? [];
+  return { rows: found.map(({ total_count: _total, ...row }) => row), total: Number(found[0]?.total_count ?? 0) };
+}
+
 export async function getReceivingOrderById(orderId: string): Promise<ReceivingOrderChoice | null> {
   const { data, error } = await supabase.rpc('search_receiving_orders', { p_order_id: orderId });
   if (error) throw toAppError(error);

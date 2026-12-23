@@ -4,6 +4,18 @@ import userEvent from '@testing-library/user-event';
 import { ListFilterChips } from './ListFilterChips';
 
 describe('ListFilterChips', () => {
+  it('opens the values as soon as a field is chosen, because each field has one condition (#3488)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<ListFilterChips defs={[{ key: 'status', label: 'Status', kind: 'select', options: [{ value: 'c', label: 'Cancelled' }] }]} values={{}} onChange={onChange} />);
+
+    await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
+    await user.click(await screen.findByRole('option', { name: 'Status' }));
+    await user.click(await screen.findByRole('option', { name: 'Cancelled' }));
+
+    expect(onChange).toHaveBeenCalledWith({ status: 'c' });
+  });
+
   it('lets a person enter a date value and returns it to the page filter state', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -11,7 +23,6 @@ describe('ListFilterChips', () => {
 
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     await user.click(await screen.findByRole('option', { name: 'From' }));
-    await user.click(await screen.findByRole('option', { name: 'is on or after' }));
 
     const date = await screen.findByLabelText('From');
     expect(date).toHaveAttribute('type', 'date');
@@ -27,7 +38,6 @@ describe('ListFilterChips', () => {
 
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     await user.click(await screen.findByRole('option', { name: 'From' }));
-    await user.click(await screen.findByRole('option', { name: 'is on or after' }));
 
     expect(await screen.findByLabelText('From')).toHaveAttribute('max', '2026-12-01');
   });

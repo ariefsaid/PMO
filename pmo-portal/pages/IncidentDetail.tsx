@@ -25,7 +25,8 @@ import { useIncident, useIncidentMutations, useIncidentFiles, useIncidentEvidenc
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
-import { useProjectOptions } from '@/src/hooks/useFkOptions';
+import { useProject } from '@/src/hooks/useProjects';
+import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { severityVariant } from '@/src/lib/status/statusVariants';
 import { statusLabel } from '@/src/lib/status/statusMap';
@@ -66,9 +67,8 @@ const IncidentDetail: React.FC = () => {
   const { data: assigneeOptions } = useAssigneeOptions();
   // The project's work orders name the issue's own work order; an issue with none reads no list.
   const workOrders = useProjectWorkOrders(query.data?.work_order_id ? query.data.project_id ?? '' : '');
-  // Project FK options (cached, org-scoped) resolve the linked project's display name for the
-  // click-to-open link (ADR-0028). org_id is never threaded — RLS scopes the list.
-  const { data: projectOptions } = useProjectOptions();
+  // One read by id names the linked project for its click-to-open link (ADR-0028); the whole project list is not read.
+  const { data: linkedProject } = useProject(query.data?.project_id ?? undefined);
 
   const [editOpen, setEditOpen] = useState(false);
   const [rootCauseOpen, setRootCauseOpen] = useState(false);
@@ -165,10 +165,9 @@ const IncidentDetail: React.FC = () => {
   const closerRoles = closerNames.length > 1 ? `${closerNames.slice(0, -1).join(', ')} ${t('nextSteps.and', 'and')} ${closerNames[closerNames.length - 1]}` : (closerNames[0] ?? '');
   const transitionCopy = transitionTo ? getTransitionCopy(t, transitionTo) : null;
 
-  // Resolve the linked project's name from the cached FK options (falls back to a generic
-  // label until the list loads — the link still targets the correct /projects/:id).
+  // A generic label shows until the project's name loads; the link already targets the correct /projects/:id.
   const linkedProjectName = incident.project_id
-    ? projectOptions?.find((o) => o.value === incident.project_id)?.label ?? t('detail.viewProject', 'View project')
+    ? (linkedProject ? projectDisplayName(linkedProject) : null) ?? t('detail.viewProject', 'View project')
     : null;
 
   const onMutationError = (err: unknown) => {

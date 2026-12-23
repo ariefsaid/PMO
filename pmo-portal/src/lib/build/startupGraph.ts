@@ -20,8 +20,8 @@ export const routeTableModules = new Set<string>();
  * not use one only a few kilobytes.
  */
 export const pageCommonModules = new Set<string>();
-/** The share of lazy pages that must reach a module. 0.5 (22 Dec) halves app-common, so every page loads fewer bytes; 0.25 gave a median of 20.5 files per page for 46 KB more script; 0.08 gave 17.5 for 220 KB more (20 Dec). */
-export const PAGE_COMMON_SHARE = 0.5;
+/** The share of lazy pages that must reach a module. Fewer files beat fewer bytes on a slow phone: 0.25 gave a median of 20.5 files per page for 46 KB more script; 0.08 gave 17.5 for 220 KB more (20 Dec). 0.5 (22 Dec) added files and showed no gain, so it went back. */
+export const PAGE_COMMON_SHARE = 0.25;
 /** Largest module source, in bytes, that may join the common chunk. */
 export const PAGE_COMMON_MAX_MODULE_BYTES = 8000;
 

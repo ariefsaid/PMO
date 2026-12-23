@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 /** Text is sampled from this many rows. ponytail: an estimate for sharing width, so later rows may still wrap. */
 const TEXT_ROWS = 50;
@@ -34,12 +34,17 @@ export function useUnwrappedColumnWidths(
   offset = 0,
 ): MeasuredWidths {
   const [widths, setWidths] = useState<MeasuredWidths>({ least: {}, natural: {}, word: {} });
+  const measured = useRef<string | null>(null);
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
     let frame: number | null = null;
     const measure = () => {
       frame = null;
+      // A redraw with the same text needs the same widths. Reading every cell again is slow, and its answer could differ.
+      const shown = `${offset}|${columns.map((column) => `${column.key}${column.unwrapped ? '!' : ''}`).join()}|${scroller.querySelectorAll('tbody tr').length}|${scroller.querySelectorAll('button, [role=button], [data-slot]').length}|${scroller.textContent}`;
+      if (shown === measured.current) return;
+      measured.current = shown;
       const next: Record<string, number> = {};
       const natural: Record<string, number> = {};
       const word: Record<string, number> = {};
@@ -163,12 +168,13 @@ export function useUnwrappedColumnWidths(
     scheduleMeasure();
     const observer = new MutationObserver(scheduleMeasure);
     observer.observe(scroller, { childList: true, subtree: true });
-    window.addEventListener('resize', scheduleMeasure);
-    document.fonts?.addEventListener('loadingdone', scheduleMeasure);
+    const measureAgain = () => { measured.current = null; scheduleMeasure(); };
+    window.addEventListener('resize', measureAgain);
+    document.fonts?.addEventListener('loadingdone', measureAgain);
     return () => {
       observer.disconnect();
-      window.removeEventListener('resize', scheduleMeasure);
-      document.fonts?.removeEventListener('loadingdone', scheduleMeasure);
+      window.removeEventListener('resize', measureAgain);
+      document.fonts?.removeEventListener('loadingdone', measureAgain);
       if (frame !== null) cancelAnimationFrame(frame);
     };
   }, [scrollerRef, columns, content, language, offset]);

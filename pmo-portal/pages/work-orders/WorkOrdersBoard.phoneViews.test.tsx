@@ -51,7 +51,6 @@ describe('SPK status views on a phone', () => {
     await userEvent.click(screen.getByRole('button', { name: /Filters/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Add filter' }, { timeout: 5000 }));
     await userEvent.click(await screen.findByRole('option', { name: 'Status' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'is' }));
     expect(await screen.findByRole('option', { name: 'All 3' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('option', { name: 'Cancelled 1' }));
     expect(screen.getByTestId('route-search').textContent).toContain('status=Cancelled');

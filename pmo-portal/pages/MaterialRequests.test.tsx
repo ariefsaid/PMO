@@ -176,7 +176,6 @@ describe('material requests list', () => {
 
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     await user.click(await screen.findByRole('option', { name: 'Needed from' }));
-    await user.click(await screen.findByRole('option', { name: 'is on or after' }));
     const date = await screen.findByLabelText('Needed from');
     await user.type(date, '2026-11-20');
     await user.keyboard('{Enter}');

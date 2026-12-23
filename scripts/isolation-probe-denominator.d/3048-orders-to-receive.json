@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "list_orders_to_receive(integer)"
+  ]
+}

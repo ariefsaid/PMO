@@ -79,7 +79,7 @@ export interface InvoiceProjectOption extends ComboboxOption {
 }
 
 /** Every project with its client and VAT setting, for the sales-invoice form and the invoice approval preview (#784). */
-export function useInvoiceProjectOptions() {
+export function useInvoiceProjectOptions(opts?: { enabled?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   // Same query as `useProjects` (one network read per session); this hook only reshapes the cached rows.
@@ -87,7 +87,7 @@ export function useInvoiceProjectOptions() {
     queryKey: projectKeys.all(orgId),
     queryFn: () => repositories.project.list(),
     select: selectInvoiceProjectOptions,
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && opts?.enabled !== false,
     staleTime: FK_STALE_MS,
   });
 }

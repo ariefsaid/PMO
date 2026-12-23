@@ -12,6 +12,9 @@
 /* Base UI sets data-orientation on separators, scrollbars and groups. The shadcn parts style it as data-horizontal and data-vertical. */
 @custom-variant data-horizontal (&[data-orientation="horizontal"]);
 @custom-variant data-vertical (&[data-orientation="vertical"]);
+/* The line sheet (FormLines.tsx) picks its layout from its own width: `sheet-grid:` and `sheet-card:` follow its data-sheet. */
+@custom-variant sheet-grid (&:where([data-sheet="grid"], [data-sheet="grid"] *));
+@custom-variant sheet-card (&:where([data-sheet="card"], [data-sheet="card"] *));
 /* Test, eval and e2e sources never ship; keep their class names out of the generated stylesheet. */
 @source not "./e2e";
 @source not "./evals";
@@ -709,6 +712,15 @@
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
+}
+/* Assistant rows rise 8px; source chips only fade (#3445, #3448). Always used under motion-safe. */
+@keyframes fade-up-8 {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* One framed section answers one question on the canvas. The quiet hairline works with

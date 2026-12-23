@@ -255,6 +255,14 @@ describe('useProcurementMutations', () => {
     ).toBe(true);
   });
 
+  it('#3358 (hook): a recorded receipt marks the Finance hub list of orders to receive stale', async () => {
+    const { qc, Wrapper } = makeWrapper();
+    const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
+    const { result } = renderHook(() => useProcurementMutations('proc-1'), { wrapper: Wrapper });
+    await act(async () => { await result.current.createReceipt.mutateAsync({ status: 'Complete', receiptDate: '2026-06-04' }); });
+    expect(invalidateSpy.mock.calls.map((c) => JSON.stringify(c[0]))).toContain(JSON.stringify({ queryKey: ['orders-to-receive', 'org-1'] }));
+  });
+
   it('AC-OPP-030 (hook): entered receipt quantities reach the repository; without them the call keeps its exact shape', async () => {
     const { Wrapper } = makeWrapper();
     const { result } = renderHook(() => useProcurementMutations('proc-1'), { wrapper: Wrapper });

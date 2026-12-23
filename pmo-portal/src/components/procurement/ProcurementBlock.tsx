@@ -836,7 +836,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
 
   // The columns that do not fit leave first: Raised by, then Project. The width read is the list's own layout width,
   // so it already follows the person's text size.
-  const [listWidth, setListWidth] = useState(0);
+  // The table waits for the first read, which runs before the first paint: without it every row is drawn once with all the
+  // columns and at once again without those that do not fit.
+  const [listWidth, setListWidth] = useState<number | null>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const el = listRef.current;
@@ -850,7 +852,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   }, []);
   const shownHidden = useMemo(() => {
     const hidden = new Set(hiddenColumns ?? []);
-    if (listWidth === 0) return hidden;
+    if (!listWidth) return hidden;
     return hideColumnsThatDoNotFit(columns, hidden, listWidth);
   }, [columns, hiddenColumns, listWidth]);
   const exportColumns = columns;
@@ -1004,7 +1006,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       {!maySeePrices && data && <WithheldPrice />}
       {partialTotal === undefined && (summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand)}
       <div ref={listRef} className="min-w-0">
-      <ProcurementList
+      {listWidth !== null && <ProcurementList
         label={heading}
         rows={pageRows}
         total={partialTotal ?? filteredRows.length}
@@ -1132,7 +1134,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           )}
         </div>}
 
-      </ProcurementList>
+      </ProcurementList>}
       </div>
 
       <Drawer

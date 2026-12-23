@@ -1,5 +1,6 @@
 import React from 'react';
-import { cn } from '@/src/lib/ui/cn';
+import { cn } from '@/src/components/shadcn/cn';
+import type { SheetLayout } from './sheetLayout';
 
 // ---------------------------------------------------------------------------
 // FormLines: the priced-lines group of a form dialog (reference: the invoice builder's line table).
@@ -64,4 +65,80 @@ export const FormLineControl: React.FC<{ label: React.ReactNode; unit: React.Rea
     {children}
     <span className="text-muted-foreground">{unit}</span>
   </label>
+);
+
+// ---------------------------------------------------------------------------
+// The line sheet (stock count, material request): one grid under tinted column heads when its OWN card is wide
+// enough for a real Item column, one card per line below that. The switch follows the width of the sheet (not the
+// window), and one measured value drives both the layout classes (`sheet-grid:` / `sheet-card:`, set on the
+// sheet's `data-sheet`) and the caller's `grid` flag (which labels to hide).
+// ---------------------------------------------------------------------------
+
+export interface SheetLinesProps {
+  layout: SheetLayout;
+  /** Grid columns when the sheet is a grid, e.g. `2rem minmax(0,1fr) 6.5rem 2.75rem`. The `minmax` track is the Item column. */
+  columns: string;
+  /** Grid columns of one card (when the sheet is cards), e.g. `4rem minmax(0,1fr) 4.75rem`. */
+  cardColumns: string;
+  heads: FormLinesHead[];
+  children: React.ReactNode;
+  className?: string;
+}
+
+/** The sheet: tinted column heads over the lines (grid), or just the lines as cards. Each control keeps its own accessible name. */
+export const SheetLines: React.FC<SheetLinesProps> = ({ layout, columns, cardColumns, heads, children, className }) => (
+  <div
+    ref={layout.ref}
+    data-sheet={layout.grid ? 'grid' : 'card'}
+    className={cn('px-4', className)}
+    style={{ ['--form-lines-cols' as string]: columns, ['--sheet-card-cols' as string]: cardColumns }}
+  >
+    {layout.grid && (
+      <div
+        aria-hidden
+        className="-mx-4 grid gap-x-4 border-y border-border bg-secondary/50 px-4 py-2 text-control font-medium text-muted-foreground [grid-template-columns:var(--form-lines-cols)]"
+      >
+        {heads.map((h, i) => (
+          <span key={i} className={cn(h.numeric && 'text-right')}>{h.label}</span>
+        ))}
+      </div>
+    )}
+    {children}
+  </div>
+);
+
+/** One line of the sheet. A grid row (full-width rules, centred cells) or a bordered card of three columns. */
+export const SheetLine: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ children, className, ...rest }) => (
+  <div
+    {...rest}
+    className={cn(
+      'grid grid-cols-1 gap-2 border-b border-border py-2.5',
+      'sheet-grid:-mx-4 sheet-grid:items-start sheet-grid:gap-x-4 sheet-grid:px-4 sheet-grid:py-3.5 sheet-grid:[grid-template-columns:var(--form-lines-cols)]',
+      'sheet-card:mb-3 sheet-card:gap-x-2 sheet-card:rounded-md sheet-card:border sheet-card:border-border sheet-card:bg-card sheet-card:p-3 sheet-card:[grid-template-columns:var(--sheet-card-cols)]',
+      className,
+    )}
+  >
+    {children}
+  </div>
+);
+
+/** A computed figure of a line. In the grid it sits level with a field's text under its head; on a card its label stands above it. */
+export const SheetFigure: React.FC<{ label: React.ReactNode; children: React.ReactNode; className?: string }> = ({ label, children, className }) => (
+  <div className={cn('flex min-w-0 flex-col gap-1 sheet-grid:min-h-[var(--control-height)] sheet-grid:items-end sheet-grid:justify-center sheet-grid:gap-0 [@media(pointer:coarse)]:sheet-grid:min-h-11', className)}>
+    <span className="text-control text-muted-foreground sheet-grid:sr-only">{label}</span>
+    <span className="flex min-h-11 items-center text-control tabular-nums sheet-grid:min-h-0 sheet-grid:text-end">{children}</span>
+  </div>
+);
+
+/** Rows that open under a line and run on the grid's own columns (earlier requests under a request line). */
+export const SheetSubRows: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ children, className, ...rest }) => (
+  <div
+    {...rest}
+    className={cn(
+      'min-w-0 border-y border-border bg-secondary/40 sheet-card:rounded-md sheet-card:border sheet-card:bg-transparent sheet-card:p-3 sheet-grid:col-span-full sheet-grid:-mx-4 sheet-grid:px-4',
+      className,
+    )}
+  >
+    {children}
+  </div>
 );

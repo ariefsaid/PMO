@@ -36,6 +36,7 @@ import { formatMonthYearShort } from '@/src/lib/format';
 import { groupUnknownOverdueReceivablesByAge } from '@/src/lib/finance/financePosition';
 import { usePayablesPosition } from '@/src/lib/finance/payablesPosition';
 import { useSetupWorkflows } from '@/src/hooks/useSetupWorkflows';
+import { OrdersToReceiveCard } from '@/src/components/finance/OrdersToReceiveCard';
 
 /**
  * #3392: the monthly revenue chart is its own chunk. It pulls the chart library (recharts) into
@@ -69,6 +70,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
   const { canView, canAct } = useFinanceAccess();
   const hasRevenue = useFeature('revenue');
   const hasProcurement = useFeature('procurement');
+  const hasStock = useFeature('stock');
   const hasManagementPack = useFeature('management_pack');
   const figures = useFinanceHubFigures(canView);
   const [firstContentPainted, setFirstContentPainted] = React.useState(false);
@@ -204,15 +206,15 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       <Link to="/approvals" className="font-medium text-primary-text underline-offset-4 hover:underline">{t('financeHub:hub.waitingAllBare', 'All approvals')}</Link>
     </p>
   ) : (
-    <Card role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting" className="bg-waiting-surface">
+    <Card role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting" className="flex flex-col bg-waiting-surface">
       <CardHead id="finance-hub-waiting">{t('financeHub:hub.waitingForYou', 'Waiting for your decision')}{waiting.count !== undefined && ` (${waiting.count})`}</CardHead>
-      <CardPad>
+      <CardPad className="flex flex-1 flex-col">
         {waitingHold.failed ? (
           <ListState variant="error" quiet section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} holdClass="min-h-24" retrying={waitingHold.retrying} onRetry={waiting.refetch} />
         ) : waitingHold.pending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} holdClass="min-h-24" />
           : (
             <>
-              <ul className="divide-y divide-border">{<ApprovalItems entries={waiting.entries} limit={5} />}</ul>
+              <ul className="flex flex-1 flex-col divide-y divide-border [&>[data-testid=approval-items-more]]:mt-auto">{<ApprovalItems entries={waiting.entries} limit={5} />}</ul>
               {/* The list itself ends in "Open all N approvals" once it passes five rows: one link, not two. */}
               {waiting.entries.length <= 5 && <Link to="/approvals" className="mt-2 inline-block text-control font-medium text-primary-text hover:underline">
                 {t('financeHub:hub.waitingAll', { count: waiting.entries.length, defaultValue_one: 'All {{count}} approval', defaultValue_other: 'All {{count}} approvals' })}
@@ -244,12 +246,12 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
           <div>
             {receivablesError ? (
               <ListState variant="error" quiet section={t('financeHub:hub.receivables', 'Receivables')} holdClass="min-h-24" retrying={receivablesHold.retrying} onRetry={finance.retry} />
-            ) : receivablesPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.receivables', 'Receivables')} holdClass="min-h-24" /> : <AgeingStrip kind="receivables" heading={t('financeHub:hub.receivables', 'Receivables')} values={finance.position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={finance.position.receivablesNoDueDateCounts} unknownTotal={receivablesUnknownWithoutAge} />}
+            ) : receivablesPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.receivables', 'Receivables')} holdClass="min-h-24" /> : <AgeingStrip kind="receivables" cells heading={t('financeHub:hub.receivablesByAge', 'Receivables by age')} caption={t('financeHub:hub.receivablesByAgeCaption', 'Days past the due date, tax included')} values={finance.position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={finance.position.receivablesNoDueDateCounts} unknownTotal={receivablesUnknownWithoutAge} />}
           </div>
           <div>
             {payablesRegionError ? (
               <ListState variant="error" quiet section={t('financeHub:hub.payables', 'Payables')} holdClass="min-h-24" retrying={payablesHold.retrying} onRetry={finance.retry} />
-            ) : payablesRegionPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.payables', 'Payables')} holdClass="min-h-24" /> : <AgeingStrip kind="payables" heading={t('financeHub:hub.payables', 'Payables')} values={finance.position.payablesAgeing} unknownCounts={payablesUnknownAgeing} />}
+            ) : payablesRegionPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.payables', 'Payables')} holdClass="min-h-24" /> : <AgeingStrip kind="payables" cells heading={t('financeHub:hub.payablesByAge', 'Payables by age')} caption={t('financeHub:hub.payablesByAgeCaption', 'Days since the supplier invoice was recorded or last updated')} values={finance.position.payablesAgeing} unknownCounts={payablesUnknownAgeing} />}
           </div>
         </div>
       </CardPad>
@@ -273,7 +275,6 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         actionBesideOnPhone
         className="items-start"
         title={t('financeHub:hub.title', 'Finance')}
-        subtitleLine={<FigureHiddenLine compact />}
         help={<>
           <p>{t('financeHub:hub.helpAges', 'Client balances by age count days past due, tax included. Waiting to pay counts days since the supplier invoice was recorded, or last updated.')}</p>
         </>}
@@ -284,22 +285,23 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
           </MobileActionBar>
         ) : null}</div>}
       />
+      {/* The line naming unknown figures takes the full width under the title, also beside the phone's action. */}
+      <div className="-mt-3 mb-4 flex flex-wrap items-center gap-x-2 text-label text-muted-foreground empty:m-0"><FigureHiddenLine compact /></div>
       {/* ECA-5: Finance accepts invoice pairs here. Receivables is hidden while an ERP owns revenue, so this is the page Finance can always reach; self-hides when there is nothing to review. */}
       {firstContentPainted && <InvoicePairReview orgId={currentUser?.org_id} />}
       {firstContentPainted && <BudgetDraftReview />}
       {firstContentPainted && deferredAccounting}
 </>}
     >
-        {/* Key figure cards first, above the fold (epic-ux-hub-order story 11.3), then what waits for Finance, what is off track, and the links last. */}
+        {/* Key figure cards first, above the fold (epic-ux-hub-order story 11.3), then one row with what waits for Finance beside the orders to receive, what is off track, and the links last. Waiting never waits for the orders block, which holds its place with its own skeleton and needs the procurement and stock features (its links open the receiving page). */}
         <div data-first-content={figures.isPending ? 'pending' : 'ready'}>{tiles}</div>
-        <div data-testid="finance-hub-first-row">
-          <div className="min-w-0 space-y-[var(--space-panel-gap)]">
-            {waitingForYou}
-            <div>
-              <GroupLabel id="off-track">{t('financeHub:hub.groupOffTrack', 'Off track')}</GroupLabel>
-              {attention}
-            </div>
-          </div>
+        <div data-testid="finance-hub-first-row" className="grid min-w-0 items-stretch gap-[var(--space-panel-gap)] min-[1100px]:has-[[data-testid=finance-hub-to-receive]]:grid-cols-2">
+          <div className="min-w-0 [&>*]:h-full">{waitingForYou}</div>
+          {hasProcurement && hasStock && <OrdersToReceiveCard listEnabled={firstContentPainted} />}
+        </div>
+        <div>
+          <GroupLabel id="off-track">{t('financeHub:hub.groupOffTrack', 'Off track')}</GroupLabel>
+          {attention}
         </div>
         <div className="min-w-0 space-y-[var(--space-panel-gap)]">
             {hasRevenue && firstContentPainted ? <React.Suspense fallback={<FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} />}>

@@ -191,6 +191,11 @@ export async function insertEvent(
   journal?: ToolJournal,
 ): Promise<void> {
   try {
+    // A final answer's sources travel in the saved payload (no schema change), so a reopened
+    // conversation can show its chips. They hold record-type and page titles and paths only.
+    const payload = ev.type === 'assistant' && ev.sources?.length
+      ? { ...((ev.payload as Record<string, unknown> | null | undefined) ?? {}), sources: ev.sources }
+      : ev.payload ?? null;
     const { error } = await deps.supabase
       .from('agent_events')
       .insert({
@@ -199,7 +204,7 @@ export async function insertEvent(
         seq,
         type: ev.type,
         text: ev.text ?? null,
-        payload: ev.payload ?? null,
+        payload,
         ...(journal
           ? { tool_name: journal.toolName, tool_args_hash: journal.argsHash, tool_status: journal.status }
           : {}),
