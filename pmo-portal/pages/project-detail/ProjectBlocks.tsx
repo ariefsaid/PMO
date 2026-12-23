@@ -480,7 +480,10 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; planner?
   useEffect(() => {
     if (!requested) return;
     setManaging(true);
-    document.getElementById('pd-delivery')?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' });
+    // Only the page scrolls: scrollIntoView also moves the app frame around it, which hides the phone's bottom bar.
+    const heading = document.getElementById('pd-delivery');
+    const page = heading?.closest('main');
+    if (heading && page) page.scrollBy?.({ top: heading.getBoundingClientRect().top - page.getBoundingClientRect().top - 88, behavior: scrollBehavior() });
     onOpened?.();
   }, [requested, onOpened]);
   const q = useMilestones(projectId);
