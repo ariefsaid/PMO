@@ -2,7 +2,7 @@
 -- REQ-02/03/06/07/08/11/12/13/14/15/16/18, asserted as each caller through plain SQL, not through the app.
 begin;
 create extension if not exists pgtap;
-select plan(43);
+select plan(51);
 
 insert into organizations (id, name, default_timezone) values
   ('30470000-0000-0000-0000-000000000001','AW Org','Asia/Jakarta'),
@@ -55,6 +55,7 @@ select throws_ok($$ select pg_temp.record_won(9, 'CPO-1', null) $$, 'PW002', nul
 select throws_ok($$ select pg_temp.record_won(9, 'CPO-1', public.org_today('30470000-0000-0000-0000-000000000001') + 1) $$,
   'PW003', null, 'REQ-03 a contract date of tomorrow is refused');
 select throws_ok($$ select pg_temp.record_won(9, 'CPO-1', '-infinity') $$, 'PW003', null, 'REQ-03 a date that is no day is refused');
+select throws_ok($$ select pg_temp.record_won(9, 'CPO-1', 'infinity') $$, 'PW003', null, 'REQ-03 a date without an end is refused');
 select throws_ok($$ select pg_temp.record_won(9, p_status => 'Close Out') $$, 'P0001', null, 'REQ-12 any other first status is refused');
 select throws_ok($$ select pg_temp.record_won(9, p_marker => false) $$, 'P0001', null, 'ADR-0020 a won status without the mark is still refused');
 select throws_ok($$ select pg_temp.record_won(9, p_status => 'Leads', p_marker => false) $$, 'P0001', null,
@@ -102,6 +103,15 @@ select lives_ok($$ insert into tasks (org_id, project_id, name) values ('3047000
 select lives_ok($$ insert into work_orders (project_id, title, order_value, tax_treatment, tax_amount)
   values (pg_temp.pid(1), 'AW WO', 10, 'exclusive', 0) $$,
   'REQ-16 a project whose value does not wait takes a work order');
+-- Moved by its project, not created on it. The caller is a person, the grants are not what refuses.
+reset role;
+insert into sales_invoices (id, org_id, project_id, amount, tax_treatment, tax_amount)
+  values ('30470000-0000-0000-0000-0000000000d1','30470000-0000-0000-0000-000000000001', pg_temp.pid(4), 10, 'exclusive', 0);
+select throws_ok($$ update sales_invoices set project_id = pg_temp.pid(2) where id = '30470000-0000-0000-0000-0000000000d1' $$,
+  'PW004', null, 'REQ-16 an invoice cannot be moved onto a project whose value waits');
+select throws_ok($$ update work_orders set project_id = pg_temp.pid(2) where project_id = pg_temp.pid(1) $$,
+  '42501', null, 'REQ-16 a work order cannot be moved onto a project whose value waits: a work order never changes project');
+select pg_temp.as_user(1);
 
 -- ── Who confirms (REQ-14, REQ-15) ──────────────────────────────────────────────────────────────
 select throws_ok($$ select confirm_project_contract_value(pg_temp.pid(2), 1000) $$, '42501', null, 'REQ-14 the author cannot confirm');
@@ -109,12 +119,16 @@ select throws_ok($$ select set_project_contract_value(pg_temp.pid(2), 1000, 'exc
   'REQ-14 the author cannot confirm by setting the value again');
 select pg_temp.as_user(2);
 select throws_ok($$ select confirm_project_contract_value(pg_temp.pid(2), 1000) $$, '42501', null, 'REQ-14 a supervisor who is a Project Manager cannot confirm');
+select throws_ok($$ select set_project_contract_value(pg_temp.pid(2), 900, 'exclusive', 0) $$, '42501', null,
+  'REQ-14 nor change the waiting value, though not its author');
 select pg_temp.as_user(6);
 select throws_ok($$ select confirm_project_contract_value(pg_temp.pid(2), 1000) $$, '42501', null, 'REQ-14 an Engineer cannot confirm');
 select pg_temp.as_user(7);
 select throws_ok($$ select confirm_project_contract_value(pg_temp.pid(2), 1000) $$, 'P0002', null, 'REQ-14 Finance of another organisation cannot confirm');
+select throws_ok($$ select set_project_contract_value(pg_temp.pid(2), 900, 'exclusive', 0) $$, '42501', null,
+  'REQ-14 nor change the waiting value');
 select pg_temp.as_user(8);
-select throws_ok($$ select confirm_project_contract_value(pg_temp.pid(2), 1000) $$, null, null, 'REQ-14 a disabled Finance person cannot confirm');
+select throws_ok($$ select confirm_project_contract_value(pg_temp.pid(2), 1000) $$, '42501', null, 'REQ-14 a disabled Finance person cannot confirm');
 -- The author is promoted: their own figure still needs somebody else.
 reset role;
 update profiles set role = 'Finance' where id = '30470000-0000-0000-0000-0000000000a1';
@@ -137,6 +151,15 @@ select pg_temp.as_user(1);
 select lives_ok($$ insert into work_orders (project_id, title, order_value, tax_treatment, tax_amount)
   values (pg_temp.pid(2), 'AW WO', 10, 'exclusive', 0) $$,
   'REQ-16 a confirmed project takes a work order');
+select throws_ok($$ select set_project_contract_value(pg_temp.pid(2), 900, 'exclusive', 0) $$, '42501', null,
+  'REQ-15 a Project Manager cannot change the value after it is confirmed');
+select pg_temp.record_won(7, p_value => 300);
+select pg_temp.record_won(8, p_value => 400);
+select pg_temp.as_user(4);
+select lives_ok($$ select confirm_project_contract_value(pg_temp.pid(7), 300) $$, 'REQ-14 an Executive confirms a waiting value');
+select pg_temp.as_user(5);
+select lives_ok($$ select confirm_project_contract_value(pg_temp.pid(8), 400) $$, 'REQ-14 an Admin confirms a waiting value');
+select pg_temp.as_user(1);
 
 -- Finance enters another figure: that figure stands on its own.
 select lives_ok($$ select pg_temp.record_won(6, p_value => 500) $$, 'a second value waits');

@@ -9,9 +9,13 @@ begin
   end if;
   for p in select * from (values
     ('public.set_project_contract_value(uuid,numeric,text,numeric,numeric,text,integer,integer,boolean)',
-     '
-    if exists (select 1 from public.projects w where w.id=p_id and w.contract_value_awaiting and w.contract_value_set_by is not distinct from auth.uid()) then
-      raise exception ''AWP_CONFIRM_AUTHOR: the person who entered this contract value cannot confirm it'' using errcode=''42501''; end if;', ''),
+     '  if exists (select 1 from public.projects w where w.id=p_id and w.contract_value_awaiting) then
+    if not coalesce(public.holds_won_value_authority(v_role), false) then
+      raise exception ''AWP_CONFIRM_ROLE: only Admin, Executive or Finance can confirm this contract value'' using errcode=''42501''; end if;
+    if exists (select 1 from public.projects w where w.id=p_id and w.contract_value_set_by is not distinct from auth.uid()) then
+      raise exception ''AWP_CONFIRM_AUTHOR: the person who entered this contract value cannot confirm it'' using errcode=''42501''; end if;
+  end if;
+', ''),
     ('public.set_project_contract_value(uuid,numeric,text,numeric,numeric,text,integer,integer,boolean)',
      'contract_value=p_value, contract_value_awaiting=false,', 'contract_value=p_value,'),
     ('public.get_win_rate(date,date)', 'where not recorded_as_won

@@ -126,7 +126,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
   onUpdate,
   project,
 }) => {
-  const { t } = useTranslation('project');
+  const { t } = useTranslation(['project', 'refusals']);
   const isEdit = !!workOrder;
   const needsProject = !isEdit && Boolean(project);
 

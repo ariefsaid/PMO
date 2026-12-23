@@ -106,13 +106,14 @@ declare
   v public.projects%rowtype;
 begin
   perform public.assert_not_light();
-  select * into v from public.projects where id = p_id for update;
-  if not found or v.org_id is distinct from public.auth_org_id() then
-    raise exception 'project not found' using errcode = 'P0002';
-  end if;
+  -- Before the row is read or locked: a caller without the authority learns nothing and holds nothing.
   if not public.is_active_member()
      or not coalesce(public.holds_won_value_authority(public.auth_role()), false) then
     raise exception 'AWP_CONFIRM_ROLE: only Admin, Executive or Finance can confirm this contract value' using errcode = '42501';
+  end if;
+  select * into v from public.projects where id = p_id for update;
+  if not found or v.org_id is distinct from public.auth_org_id() then
+    raise exception 'project not found' using errcode = 'P0002';
   end if;
   if not v.contract_value_awaiting then
     raise exception 'AWP_NOT_WAITING: this contract value is not awaiting confirmation' using errcode = 'PW005';
@@ -166,12 +167,16 @@ declare
   v_def text;
 begin
   for p in select * from (values
-    -- Changing the value is also a confirmation, so the author cannot do that either.
+    -- Changing a waiting value is also a confirmation, so the same two rules hold, whatever the status.
     ('public.set_project_contract_value(uuid,numeric,text,numeric,numeric,text,integer,integer,boolean)',
-     'raise exception ''changing the contract value on a won project requires Executive or Finance'' using errcode=''42501''; end if;',
-     'raise exception ''changing the contract value on a won project requires Executive or Finance'' using errcode=''42501''; end if;
-    if exists (select 1 from public.projects w where w.id=p_id and w.contract_value_awaiting and w.contract_value_set_by is not distinct from auth.uid()) then
-      raise exception ''AWP_CONFIRM_AUTHOR: the person who entered this contract value cannot confirm it'' using errcode=''42501''; end if;'),
+     '  if v_status::text=any(v_on_hand) then',
+     '  if exists (select 1 from public.projects w where w.id=p_id and w.contract_value_awaiting) then
+    if not coalesce(public.holds_won_value_authority(v_role), false) then
+      raise exception ''AWP_CONFIRM_ROLE: only Admin, Executive or Finance can confirm this contract value'' using errcode=''42501''; end if;
+    if exists (select 1 from public.projects w where w.id=p_id and w.contract_value_set_by is not distinct from auth.uid()) then
+      raise exception ''AWP_CONFIRM_AUTHOR: the person who entered this contract value cannot confirm it'' using errcode=''42501''; end if;
+  end if;
+  if v_status::text=any(v_on_hand) then'),
     ('public.set_project_contract_value(uuid,numeric,text,numeric,numeric,text,integer,integer,boolean)',
      'update public.projects set contract_value=p_value,',
      'update public.projects set contract_value=p_value, contract_value_awaiting=false,'),

@@ -10,7 +10,7 @@ import { useFeature } from '@/src/auth/useFeature';
 import { useProjectMutations } from '@/src/hooks/useProjects';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
-import { parseRefusal } from '@/src/lib/refusals';
+import { refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 
 /**
@@ -25,6 +25,7 @@ const ProjectNew: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { create } = useProjectMutations();
+  const refusalText = useRefusalText();
   const { returnToList } = useListReturn({ list: 'projects' });
   const leadsInPipeline = useFeature('sales_pipeline');
   const [dirty, setDirty] = useState(false);
@@ -69,7 +70,9 @@ const ProjectNew: React.FC = () => {
         onError={(err) => {
           // FR-PLN-011 / AC-PLN-010: the plan's active-project cap (migration 0535, typed PL002)
           // refuses the create. Localised copy — never the DB's English sentence on screen.
-          const refusal = parseRefusal(err);
+          // The reason stays on the form, beside the entries it is about (#3708), and not in a toast that leaves.
+          const refusal = refusalText(err);
+          if (refusal.known) return refusalLine(refusal);
           const { headline, detail } = classifyMutationError(err, {
             PL002: t('projects:create.limitReached', "You've reached your plan's active-project limit"),
           }, {
@@ -82,8 +85,7 @@ const ProjectNew: React.FC = () => {
               ),
             },
           });
-          // The reason stays on the form, beside the entries it is about (#3708), and not in a toast that leaves.
-          return refusal ? detail : joinSentences(headline, detail);
+          return joinSentences(headline, detail);
         }}
       />
       <UnsavedChangesDialog
