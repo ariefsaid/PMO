@@ -955,7 +955,8 @@
       "changeEstimatedValue": "Edit estimated value",
       "estimatedValue": "Estimated value",
       "estimatedValueUpdated": "Estimated value updated",
-      "saveEstimate": "Save estimate"
+      "saveEstimate": "Save estimate",
+      "estimateTaxHint": "State the tax treatment and the tax amount for this estimate. Enter 0 if there is no tax."
     },
     "rail": {
       "contractDate": "Contract date"

@@ -955,7 +955,8 @@
       "changeEstimatedValue": "Ubah perkiraan nilai",
       "estimatedValue": "Perkiraan nilai",
       "estimatedValueUpdated": "Perkiraan nilai diperbarui",
-      "saveEstimate": "Simpan perkiraan"
+      "saveEstimate": "Simpan perkiraan",
+      "estimateTaxHint": "Isi perlakuan pajak dan jumlah pajak untuk perkiraan ini. Isi 0 jika tidak ada pajak."
     },
     "rail": {
       "contractDate": "Tanggal kontrak"

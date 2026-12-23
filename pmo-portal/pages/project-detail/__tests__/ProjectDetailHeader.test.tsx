@@ -542,6 +542,12 @@ describe('ProjectDetailHeader — contract_value SoD treatment', () => {
       expect(await findToastAnnouncement('status', /Estimated value updated/)).toBeInTheDocument();
     });
 
+    it('a request from the page opens the editor and puts the cursor in it', async () => {
+      roleBox.value = 'Project Manager';
+      render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={preWin} compact editValueRequest={1} commitmentSource="not-tracked" ledgerBasis="erp" /></ToastProvider></MemoryRouter>);
+      expect(await screen.findByRole('textbox', { name: 'Estimated value' })).toHaveFocus();
+    });
+
     it.each(['Finance', 'Engineer'])('%s gets no way to change it', async (role) => {
       lead(role);
       const menu = screen.queryByRole('button', { name: /project actions|more/i });
