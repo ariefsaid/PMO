@@ -245,7 +245,6 @@ const CompanyDetail: React.FC = () => {
       headerCard
       sidePanel={knownTab === 'overview' ? <div><AccountActivityCard companyId={company.id} onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined} /></div> : undefined}
       parentInBreadcrumb={canOpenBreadcrumbParent('/companies', breadcrumbRole)}
-      backOnPhone
       trail={[{ label: t('companyDetail.backToCompanies', 'Companies'), href: '/companies' }, { label: companyDisplayName(company) }]}
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
