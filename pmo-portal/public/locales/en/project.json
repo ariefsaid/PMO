@@ -664,7 +664,10 @@
         "won": "Won",
         "lost": "Lost"
       },
-      "moreActions": "More actions"
+      "moreActions": "More actions",
+      "valueEmpty": "Not entered",
+      "enterEstimate": "Enter estimate",
+      "editValue": "Edit value"
     },
     "activity": {
       "notesTitle": "Notes and activity",
@@ -948,7 +951,12 @@
         "leave": "Leave",
         "keepEditing": "Keep editing",
         "stay": "Stay"
-      }
+      },
+      "changeEstimatedValue": "Edit estimated value",
+      "estimatedValue": "Estimated value",
+      "estimatedValueUpdated": "Estimated value updated",
+      "saveEstimate": "Save estimate",
+      "estimateTaxHint": "State the tax treatment and the tax amount for this estimate. Enter 0 if there is no tax."
     },
     "rail": {
       "contractDate": "Contract date"

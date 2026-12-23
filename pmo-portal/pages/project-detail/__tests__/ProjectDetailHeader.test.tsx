@@ -517,6 +517,51 @@ describe('ProjectDetailHeader — contract_value SoD treatment', () => {
     expect(screen.queryByText('On-hand margin')).not.toBeInTheDocument();
   });
 
+  describe('QA PMO-012: a lead keeps an editable estimated value', () => {
+    const lead = (role: string, project = preWin) => {
+      roleBox.value = role;
+      return render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={project} compact commitmentSource="not-tracked" ledgerBasis="erp" /></ToastProvider></MemoryRouter>);
+    };
+    const openMenu = async () => userEvent.click(screen.getByRole('button', { name: /project actions|more/i }));
+
+    it('a project manager changes it from the menu, with its tax basis and no audit confirm', async () => {
+      projectMutations.setContractValue.mutateAsync.mockResolvedValue(undefined);
+      lead('Project Manager');
+      await openMenu();
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit estimated value' }));
+      const value = screen.getByRole('textbox', { name: 'Estimated value' });
+      expect(value).toHaveValue('5,000,000');
+      await userEvent.clear(value);
+      await userEvent.type(value, '6000000');
+      const save = screen.getByRole('button', { name: 'Save estimate' });
+      expect(save).toBeDisabled();
+      await userEvent.selectOptions(screen.getByLabelText(/tax treatment/i), 'exclusive');
+      await userEvent.type(screen.getByLabelText(/tax amount/i), '660000');
+      await userEvent.click(save);
+      expect(projectMutations.setContractValue.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', value: 6000000, taxTreatment: 'exclusive', taxAmount: 660000 }));
+      expect(await findToastAnnouncement('status', /Estimated value updated/)).toBeInTheDocument();
+    });
+
+    it('a request from the page opens the editor and puts the cursor in it', async () => {
+      roleBox.value = 'Project Manager';
+      render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={preWin} compact editValueRequest={1} commitmentSource="not-tracked" ledgerBasis="erp" /></ToastProvider></MemoryRouter>);
+      expect(await screen.findByRole('textbox', { name: 'Estimated value' })).toHaveFocus();
+    });
+
+    it.each(['Finance', 'Engineer'])('%s gets no way to change it', async (role) => {
+      lead(role);
+      const menu = screen.queryByRole('button', { name: /project actions|more/i });
+      if (menu) await userEvent.click(menu);
+      expect(screen.queryByRole('menuitem', { name: 'Edit estimated value' })).not.toBeInTheDocument();
+    });
+
+    it('a lost deal keeps its value as it was', async () => {
+      lead('Project Manager', { ...preWin, status: 'Loss Tender' } as ProjectWithRefs);
+      await openMenu();
+      expect(screen.queryByRole('menuitem', { name: 'Edit estimated value' })).not.toBeInTheDocument();
+    });
+  });
+
   it('CMP-010: route leave warns on changed contract value and tax basis, and Stay keeps both drafts', async () => {
     setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' });
     roleBox.value = 'Finance';

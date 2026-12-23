@@ -664,7 +664,10 @@
         "won": "Menang",
         "lost": "Kalah"
       },
-      "moreActions": "Tindakan lainnya"
+      "moreActions": "Tindakan lainnya",
+      "valueEmpty": "Belum diisi",
+      "enterEstimate": "Isi perkiraan",
+      "editValue": "Ubah nilai"
     },
     "activity": {
       "notesTitle": "Catatan dan aktivitas",
@@ -948,7 +951,12 @@
         "leave": "Tinggalkan",
         "keepEditing": "Lanjut mengedit",
         "stay": "Tetap di sini"
-      }
+      },
+      "changeEstimatedValue": "Ubah perkiraan nilai",
+      "estimatedValue": "Perkiraan nilai",
+      "estimatedValueUpdated": "Perkiraan nilai diperbarui",
+      "saveEstimate": "Simpan perkiraan",
+      "estimateTaxHint": "Isi perlakuan pajak dan jumlah pajak untuk perkiraan ini. Isi 0 jika tidak ada pajak."
     },
     "rail": {
       "contractDate": "Tanggal kontrak"
