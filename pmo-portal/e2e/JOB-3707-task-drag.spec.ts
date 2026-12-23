@@ -91,6 +91,8 @@ test('JOB-3707 REQ-01, REQ-03: the third task dragged to the top of the List sta
 });
 
 test('JOB-3707: a task dropped after a parent with an open subtask shows the line below the subtask and lands there', async ({ page }) => {
+  // The button also names the level, for screen readers.
+  const SUB = 'Subtask, level 1. A-sub';
   const id = crypto.randomUUID();
   ids.push(id);
   const { error } = await admin.from('tasks').insert({
@@ -98,7 +100,7 @@ test('JOB-3707: a task dropped after a parent with an open subtask shows the lin
   });
   if (error) throw new Error(`JOB-3707 seed subtask failed: ${error.message}`);
   await openTasks(page, 'list');
-  await expect.poll(() => listNames(page)).toEqual(['A', 'A-sub', 'B', 'C', 'D']);
+  await expect.poll(() => listNames(page)).toEqual(['A', SUB, 'B', 'C', 'D']);
   const grip = await listRow(page, 'D').getByTestId('task-drag-grip').boundingBox();
   const parent = await page.locator(`tr[data-row-id="${ids[0]}"]`).boundingBox();
   const sub = await page.locator(`tr[data-row-id="${id}"]`).boundingBox();
@@ -110,9 +112,9 @@ test('JOB-3707: a task dropped after a parent with an open subtask shows the lin
   const line = await page.getByTestId('drop-line').boundingBox();
   expect(Math.abs(line!.y - (sub.y + sub.height))).toBeLessThan(6);
   await page.mouse.up();
-  await expect.poll(() => listNames(page)).toEqual(['A', 'A-sub', 'D', 'B', 'C']);
+  await expect.poll(() => listNames(page)).toEqual(['A', SUB, 'D', 'B', 'C']);
   await page.reload();
-  await expect.poll(() => listNames(page)).toEqual(['A', 'A-sub', 'D', 'B', 'C']);
+  await expect.poll(() => listNames(page)).toEqual(['A', SUB, 'D', 'B', 'C']);
 });
 
 test('JOB-3707 REQ-02, REQ-03: the last To Do card dragged to the top of its column stays first after a reload, before those tasks in the List', async ({ page }) => {
