@@ -382,7 +382,8 @@ export function DataTableGrid<Row>({
       const hint = headerProps?.title;
       const sortable = sortableColumn(col);
       // A tooltip or a header of several lines is drawn as the caller wrote it. Its own text names the column.
-      const ownHeader = col.caveat !== undefined || (React.isValidElement(col.header) && (!sortable || typeof col.header.type !== 'string'));
+      const ownHeader = col.caveat !== undefined || (React.isValidElement(col.header) && (!sortable || typeof col.header.type !== 'string'
+        || React.Children.toArray((col.header.props as { children?: React.ReactNode }).children).some(React.isValidElement)));
       // The mark sits beside the name and outside it. The note below the table explains the mark.
       const caveatMark = col.caveat ? <span aria-hidden="true" className="ml-0.5 shrink-0 text-warning-foreground">*</span> : null;
       const labelId = `datatable-header-label-${instanceId}-${col.key}`;
