@@ -235,7 +235,7 @@ export async function readWorkbookGrid(
             ? raw
             : null;
       const held = formula ? cell.result : raw;
-      const isText = typeof held === 'string' || (typeof held === 'object' && held !== null && ('richText' in held || 'hyperlink' in held));
+      const isText = typeof held === 'string' || (typeof held === 'object' && held !== null && ('richText' in held || ('hyperlink' in held && typeof (held.text as unknown) !== 'number')));
       cells.push({ text: String(cell.text ?? '').trim(), value, formula, isText });
     }
     rows.push(cells);
