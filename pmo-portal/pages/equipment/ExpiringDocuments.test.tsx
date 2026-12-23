@@ -76,7 +76,6 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Add filter' }));
     await user.click(await screen.findByRole('option', { name: 'Subject' }));
-    await user.click(await screen.findByRole('option', { name: 'is' }));
     await user.click(await screen.findByRole('option', { name: 'Equipment' }));
     expect(screen.queryByText('Person One')).not.toBeInTheDocument();
     expect(screen.getByText('Crane One')).toBeInTheDocument();

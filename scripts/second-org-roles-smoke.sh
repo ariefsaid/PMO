@@ -127,7 +127,7 @@ patch tasks "$T1" '{"status":"In Progress"}' "own task → In Progress"
 get "timesheets?select=week_start_date&user_id=eq.$ENG" 0 "existing timesheets"
 used=$(jq -r '.[].week_start_date' "$body"); while echo "$used" | grep -qx "$MON"; do MON=$(date -j -v-7d -f %F "$MON" +%F 2>/dev/null || date -d "$MON -7 days" +%F); done
 post timesheets "{\"user_id\":\"$ENG\",\"week_start_date\":\"$MON\"}" "timesheet (week $MON)"; TS=$LAST_ID
-rpc save_timesheet_week "{\"p_timesheet_id\":\"$TS\",\"p_week_start_date\":\"$MON\",\"p_upserts\":[{\"project_id\":\"$PROJ\",\"entry_date\":\"$MON\",\"hours\":8,\"notes\":\"$tag\"}],\"p_delete_ids\":[]}" "timesheet entries saved"
+rpc save_timesheet_week "{\"p_timesheet_id\":\"$TS\",\"p_week_start_date\":\"$MON\",\"p_upserts\":[{\"project_id\":\"$PROJ\",\"work_order_id\":\"$WO\",\"entry_date\":\"$MON\",\"hours\":8,\"notes\":\"$tag\"}],\"p_delete_ids\":[]}" "timesheet entries saved"
 get "timesheet_entries?select=id,org_id&timesheet_id=eq.$TS" 1 "entries read back"
 [ "$(jq -r '.[0].org_id' "$body")" = "$ORG" ] || fail "timesheet entry landed in $(jq -r '.[0].org_id' "$body")"
 rpc transition_timesheet "{\"p_timesheet_id\":\"$TS\",\"p_to\":\"Submitted\",\"p_notes\":null}" "timesheet Submitted"

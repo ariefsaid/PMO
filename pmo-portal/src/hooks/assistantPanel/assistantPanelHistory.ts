@@ -6,7 +6,7 @@
  * useAssistantPanel performs the adoption (runtime.adoptRun) and state updates from
  * the returned history.
  */
-import type { AgentEvent } from '../../lib/agent/runtime/port';
+import type { AgentEvent, AnswerSource } from '../../lib/agent/runtime/port';
 import type { AgentEventRow } from '../../lib/repositories';
 import { makeKey, mergeAssistantEvent, type TranscriptEntry } from './assistantPanelEvents';
 
@@ -22,6 +22,16 @@ export interface ThreadHistory {
   lastEventAt: string | null;
 }
 
+/** The answer sources saved in an assistant row's payload (#3448). Older rows and malformed values give none. */
+function savedSources(payload: unknown): Pick<AgentEvent, 'sources'> {
+  const list = (payload as { sources?: unknown } | null)?.sources;
+  if (!Array.isArray(list)) return {};
+  const sources = list.filter((s): s is AnswerSource => !!s && typeof s === 'object'
+    && ((s as AnswerSource).kind === 'record' || (s as AnswerSource).kind === 'guide')
+    && typeof (s as AnswerSource).key === 'string' && typeof (s as AnswerSource).title === 'string');
+  return sources.length ? { sources } : {};
+}
+
 /**
  * Build the restored transcript + adoption seed from a run's persisted event rows.
  * Folding consecutive assistant rows through the SAME mergeAssistantEvent reducer the
@@ -35,6 +45,7 @@ export function buildThreadHistory(rows: AgentEventRow[]): ThreadHistory {
     type: row.type as AgentEvent['type'],
     text: row.text ?? undefined,
     payload: row.payload ?? undefined,
+    ...(row.type === 'assistant' ? savedSources(row.payload) : {}),
     createdAt: row.created_at,
   }));
 

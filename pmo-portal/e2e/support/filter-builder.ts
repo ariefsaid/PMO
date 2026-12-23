@@ -9,7 +9,12 @@ export async function addBuilderFilter(
   // Keep attribute selection in the filter builder: list pages may also expose the same label in
   // their Group by select, and a field label can appear twice when two filters share a caption.
   await dialog.getByRole('listbox', { name: 'Attributes' }).getByRole('option', { name: field, exact: true }).first().click();
-  await dialog.getByRole('option', { name: opts.operator ?? 'is', exact: true }).first().click();
+  // A field with one condition goes straight to its value; only a field with a choice asks for the condition.
+  await dialog.getByRole('listbox', { name: 'Attributes' }).waitFor({ state: 'hidden' });
+  const condition = dialog.getByRole('option', { name: opts.operator ?? 'is', exact: true });
+  const value = opts.option !== undefined ? dialog.getByRole('option', { name: opts.option, exact: true }) : dialog.getByRole('textbox');
+  await condition.or(value).first().waitFor();
+  if (await condition.first().isVisible()) await condition.first().click();
   if (opts.option !== undefined) await dialog.getByRole('option', { name: opts.option, exact: true }).first().click();
   if (opts.text !== undefined) {
     // The value editor opens by itself after the condition; open it by hand only when it did not.

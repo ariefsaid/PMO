@@ -300,7 +300,6 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
 
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     await user.click(await screen.findByRole('option', { name: 'From' }));
-    await user.click(await screen.findByRole('option', { name: 'is on or after' }));
     const fromInput = await screen.findByLabelText('From');
     expect(fromInput).toHaveAttribute('type', 'date');
     await user.type(fromInput, '2026-11-15');
