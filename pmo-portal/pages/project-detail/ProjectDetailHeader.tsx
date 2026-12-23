@@ -17,7 +17,7 @@ import { NumberField, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
-import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { StatusDotProvider, StatusPill } from '@/src/components/blocks/StatusPill';
 import { Popover, PopoverContent } from '@/src/components/shadcn/popover';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
@@ -119,6 +119,8 @@ export interface ProjectDetailHeaderProps {
   secondaryAction?: React.ReactNode;
   /** Existing project detail content mounted from the header's single overflow menu. */
   menuContent?: React.ReactNode;
+  /** Actions another part of the page offers in the header's one menu (a deal's outcomes on a phone). */
+  extraMenuItems?: RecordMenuItem[];
   /** The key-facts row (manager, dates, progress, updated), rendered inside the header band. */
   facts?: React.ReactNode;
   /** Existing phone-only facts which are loaded on opening project details. */
@@ -316,6 +318,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   holder,
   secondaryAction,
   menuContent,
+  extraMenuItems,
   facts,
   detailsFacts,
 }) => {
@@ -612,8 +615,9 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     </Button>
   ) : undefined;
   // Keep the state action mounted even when it resolves to nothing, so the fallback can change with its reads.
-  const headerPrimary = primaryAction ? <><span ref={primarySlotRef} className="inline-flex w-full sm:w-auto">{primaryAction}</span>{phasesButton ?? editButton}</> : phasesButton ?? editButton;
+  const headerPrimary = primaryAction ? <><span ref={primarySlotRef} className="inline-flex w-full empty:hidden sm:w-auto">{primaryAction}</span>{phasesButton ?? editButton}</> : phasesButton ?? editButton;
   const menuItems: RecordMenuItem[] = [
+    ...(extraMenuItems ?? []).filter((item) => !item.danger),
     ...(compact ? [{ key: 'copy-link', label: t('projectDetail.header.copyLink', 'Copy link'), onSelect: () => void copyProjectLink() }] : []),
     ...(canEdit && onUpdatePhases && primaryRendered ? [{ key: 'phases', label: t('projectDetail.delivery.manage', 'Update phases'), onSelect: onUpdatePhases }] : []),
     ...(editInMenu ? [{ key: 'edit', label: t('projectDetail.header.action.edit', 'Edit'), onSelect: () => onEditProject?.() }] : []),
@@ -621,6 +625,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     ...(compact && canChangeValue ? [{ key: 'change-value', label: isLead ? t('projectDetail.header.changeEstimatedValue', 'Edit estimated value') : t('projectDetail.header.changeContractValue', 'Change contract value'), onSelect: () => beginValueEdit() }] : []),
     ...(incidentsHref ? [{ key: 'incidents', label: t('projectDetail.projectIncidents', 'Project incidents'), onSelect: () => navigate(incidentsHref) }] : []),
     ...(canArchive ? [{ key: 'archive', label: t('projectDetail.header.action.archive', 'Archive'), onSelect: () => setArchiveOpen(true) }] : []),
+    ...(extraMenuItems ?? []).filter((item) => item.danger),
     ...(canDelete ? [{ key: 'delete', label: t('projectDetail.header.action.delete', 'Delete'), onSelect: () => setDeleteOpen(true), danger: true }] : []),
   ];
   const taxLabel = canViewMoney && project.tax_treatment;
@@ -672,7 +677,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // The days past the end date sit under the project's dates in the facts row, not in a second pill.
   const statusWithEndDate = statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !(phone && !facts) && <span>{orderReference}</span>}</div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{phone && <StatusDotProvider>{statusPill}</StatusDotProvider>}{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !(phone && !facts) && <span>{orderReference}</span>}</div>
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
   const sodRow = isDelivery || (isLead && canEditValue) ? (
@@ -802,7 +807,8 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         iconColor={projectIconColor()}
         name={<span title={project.name}>{projectDisplayName(project)}</span>}
         recordNumber={compact ? undefined : project.code}
-        status={statusWithEndDate}
+        // On a phone the pill shares the identity row, as in the approved picture.
+        status={compact && phone ? undefined : statusWithEndDate}
         meta={compact ? compactMeta : plainMeta}
         metaFullWidth={compact}
         actionsOnTitleRow

@@ -1,4 +1,5 @@
 {
+  "urlInvalid": "Enter a full web address, for example https://example.com.",
   "purchaseDraftHeld": "Unsaved changes are held until this setting is available again, or you reset them.",
   "printSettingsConflict": "Purchase order print settings changed. Reset to review the latest values.",
   "listChange": {

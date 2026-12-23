@@ -189,8 +189,10 @@ async function checkTabWork(
     await expect(summaryRemainingLabel).toBeVisible();
     await expect(summaryRemaining).toBeVisible();
   } else if (tab === 'procurement') {
-    // Current compact entry point for the old Procurement heading.
-    work = panel.getByRole('region', { name: 'Procurement stages', exact: true });
+    // On a phone the purchases come first and the stage strip follows them, so the whole first purchase is the target.
+    work = (page.viewportSize()?.width ?? 1440) < 768
+      ? panel.getByRole('list', { name: 'Project procurement', exact: true }).locator('[data-record-row]').first()
+      : panel.getByRole('region', { name: 'Procurement stages', exact: true });
   } else if (tab === 'orders') {
     // Keep the same above-fold geometry oracle on the first actual SPK record as the list replaces
     // the former per-order selector. On a phone the figure band is always open (no "Summary" fold) and

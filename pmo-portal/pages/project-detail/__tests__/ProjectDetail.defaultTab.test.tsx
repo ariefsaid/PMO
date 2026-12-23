@@ -219,7 +219,7 @@ describe('AC-IXD-PROJ-W5-C3-A: role-invariant default tab (CW-7, supersedes OD-W
     await renderAs('Engineer', '/projects/p1');
     const tabs = Array.from(screen.getByRole('tablist', { name: /project sections/i }).querySelectorAll('[role="tab"]'))
       .map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Overview', 'Work order', 'Procurement', 'Tasks', 'Issues', 'Materials', 'Documents']);
+    expect(tabs).toEqual(['Overview', 'Tasks', 'Work order', 'Procurement', 'Issues', 'Materials', 'Documents']);
   });
 
   // ── All other roles ALSO default to Overview (unchanged) ───────────────────

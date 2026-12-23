@@ -89,6 +89,15 @@ describe('ListPage shell', () => {
     expect(screen.getByTestId('list-body')).toBeInTheDocument();
   });
 
+  it('pads the body of a framed page by default, and lets a page that draws to the edge switch it off', () => {
+    const { rerender } = render(<ListPage title="Roster" forceFrame><input aria-label="Work order" /></ListPage>);
+    expect(screen.getByTestId('list-page-slot')).toHaveClass('px-3');
+    rerender(<ListPage title="Roster" forceFrame bodyInset={false}><input aria-label="Work order" /></ListPage>);
+    expect(screen.getByTestId('list-page-slot')).not.toHaveClass('px-3');
+    rerender(<ListPage title="Roster"><input aria-label="Work order" /></ListPage>);
+    expect(screen.getByTestId('list-page-slot')).not.toHaveClass('px-3');
+  });
+
   it('can inset a form body while keeping it in the page frame', () => {
     render(<ListPage title="Move stock" forceFrame bodyClassName="p-3"><form aria-label="Move stock"><input aria-label="Quantity" /></form></ListPage>);
     const body = screen.getByRole('form', { name: 'Move stock' });

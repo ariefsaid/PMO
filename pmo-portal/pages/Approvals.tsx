@@ -1097,6 +1097,7 @@ const ApprovalsPageBody: React.FC = () => {
       {canShowInvoices && <InvoiceProjectNamesLoader onStateChange={setInvoiceProjectsState} />}
       <ListPage
         forceFrame
+        bodyInset={false}
         title={t('approvals.title', 'Approvals')}
         countLine={!allScopePending && decisionWaitingCount !== undefined ? t('approvalInbox:countLine', { count: decisionWaitingCount, defaultValue: '{{count}} approvals waiting' }) : undefined}
         searchConfig={!allCaughtUp ? {

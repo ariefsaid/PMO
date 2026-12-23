@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/src/lib/ui/cn";
 import { Icon } from "@/src/components/blocks/Icon";
 import { FieldShell, formControlInvalid } from "@/src/components/blocks/form/FieldShell";
@@ -78,6 +79,12 @@ export const TextField: React.FC<TextFieldProps> = ({
   const isSecret = type === 'password';
   const [revealed, setRevealed] = React.useState(false);
   const effectiveType = isSecret && revealed ? 'text' : type;
+  // The browser refuses a wrong e-mail or web address before the form's own check runs. Say it at the field, not in the browser's bubble.
+  const { t } = useTranslation();
+  const [wrongFormat, setWrongFormat] = React.useState(false);
+  const shownError = error || (wrongFormat && (type === 'email'
+    ? t('admin.users.inviteForm.emailInvalid', 'Enter a valid email address.')
+    : t('administration:urlInvalid', 'Enter a full web address, for example https://example.com.')));
   const monthParts = type === 'month' && /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value);
   const monthDisplay = monthParts ? formatMonthYear(new Date(Number(monthParts[1]), Number(monthParts[2]) - 1, 1)) : null;
 
@@ -87,7 +94,7 @@ export const TextField: React.FC<TextFieldProps> = ({
       label={label}
       required={required}
       helper={helper}
-      error={error}
+      error={shownError}
       fullWidth={fullWidth}
       hideLabel={hideLabel || titleField}
       className={wrapperClassName}
@@ -106,10 +113,19 @@ export const TextField: React.FC<TextFieldProps> = ({
             autoCorrect={rest.autoCorrect ?? (code ? 'off' : undefined)}
             autoCapitalize={rest.autoCapitalize ?? (code ? 'off' : undefined)}
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => { setWrongFormat(false); onChange(e.target.value); }}
+            onInvalid={(e) => {
+              rest.onInvalid?.(e);
+              const input = e.currentTarget;
+              if (!input.validity.typeMismatch) return;
+              e.preventDefault();
+              setWrongFormat(true);
+              const first = Array.from(input.form?.elements ?? []).find((el) => 'validity' in el && !(el as HTMLInputElement).validity.valid);
+              if (first === input) input.focus();
+            }}
             className={cn(
               formControlShell,
-              error && formControlInvalid,
+              shownError && formControlInvalid,
               isSecret && 'pr-8',
               titleField && 'h-auto border-transparent bg-transparent px-0 py-1 text-page font-semibold hover:enabled:border-transparent',
               monthDisplay && 'peer text-transparent [&::-webkit-datetime-edit]:text-transparent focus:text-foreground focus:[&::-webkit-datetime-edit]:text-foreground',

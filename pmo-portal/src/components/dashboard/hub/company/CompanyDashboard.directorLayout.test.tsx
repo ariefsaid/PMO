@@ -1,7 +1,7 @@
 /**
  * Story 11.1 rework (epic-ux-hub-order, approved picture 21 Dec 2026): Admin and Executive desktop show the
  * four KPI cards first, then Project health (two thirds) beside "Waits on you" (one third), then Billing.
- * A phone keeps waits, then project health, then the KPI cards. Finance is unchanged.
+ * A phone keeps waits, then project health, then the KPI cards. Finance has the same order.
  */
 import React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -280,9 +280,7 @@ describe('quiet group labels (hub order)', () => {
     expect(position.tagName).not.toMatch(/^H\d$/);
     expect(position.className).toContain('uppercase');
     expect(position.className).toContain('text-muted-foreground');
-    // Finance reads the waiting block first; the director reads the figure tiles first, with the waits beside Project health.
     inOrder(
-      ...(role === 'Finance' ? [() => screen.getByTestId('waits-on-you')] : []),
       () => position,
       () => screen.getByRole('region', { name: 'Company figures' }),
       () => screen.getByTestId('billing'),
@@ -293,10 +291,10 @@ describe('quiet group labels (hub order)', () => {
   });
 });
 
-describe('director dashboard, phone order (AC-4)', () => {
-  it('on a phone the waits card comes first, then the finding chips, then Project health, then the KPI cards', async () => {
+describe('company dashboard, phone order (AC-4)', () => {
+  it.each(['Executive', 'Finance'] as const)('%s: on a phone the waits card comes first, then the finding chips, then Project health, then the KPI cards', async (role) => {
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
-    renderDashboard('Executive');
+    renderDashboard(role);
     const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
     // The row dissolves below 1100px so each block takes its own place in the phone order.
     expect(classOf(screen.getByTestId('health-waits-row'))).toContain('max-[1099px]:contents');
@@ -308,16 +306,18 @@ describe('director dashboard, phone order (AC-4)', () => {
   });
 });
 
-describe('Finance dashboard is unchanged (AC-5)', () => {
-  it('keeps waits, project health, the figures, then billing, with no shared row', async () => {
+describe('Finance dashboard follows the director order', () => {
+  it('shows its five figures, project health beside the waits, then billing, and keeps its own lists', async () => {
     h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
     renderDashboard('Finance');
     const health = await screen.findByTestId('project-health', {}, { timeout: 15_000 });
-    expect(screen.queryByTestId('health-waits-row')).toBeNull();
+    const row = screen.getByTestId('health-waits-row');
+    expect(row).toContainElement(health);
+    expect(row).toContainElement(screen.getByTestId('waits-on-you'));
     inOrder(
-      () => screen.getByTestId('waits-on-you'),
-      () => health,
       () => screen.getByRole('region', { name: 'Company figures' }),
+      () => health,
+      () => screen.getByTestId('waits-on-you'),
       () => screen.getByTestId('billing'),
     );
   });
