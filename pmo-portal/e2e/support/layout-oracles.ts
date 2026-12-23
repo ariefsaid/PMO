@@ -1,5 +1,5 @@
 import { expect, type Page, type Locator } from '@playwright/test';
-import { pinEnglishLocale, signIn, waitForFonts, openProjectDetails } from '../helpers';
+import { openPhasePlanner, pinEnglishLocale, signIn, waitForFonts, openProjectDetails } from '../helpers';
 import { VISUALLY_HIDDEN_SRC } from './visually-hidden';
 
 export async function findBleeders(page: Page, vw: number) {
@@ -1145,7 +1145,7 @@ export async function assertStepperFocusRingNotClipped(page: Page) {
 
 /** Open the milestone card grid on a project overview (the seeded phase-editor surface). */
 export async function openMilestoneCardGrid(page: Page) {
-  await page.getByRole('button', { name: 'Update phases', exact: true }).first().click();
+  await openPhasePlanner(page);
   await expect(page.getByTestId('milestone-card-grid')).toBeVisible({ timeout: 20_000 });
   await waitForFonts(page);
 }
