@@ -21,6 +21,7 @@ import { StatusDotProvider, StatusPill } from '@/src/components/blocks/StatusPil
 import { Popover, PopoverContent } from '@/src/components/shadcn/popover';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
+import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useProjectMutations } from '@/src/hooks/useProjects';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
@@ -399,10 +400,16 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const canEditValue = may('editContractValue', 'project', { record: { status } });
   const canSetVat = may('setVatFlag', 'project');
   const canViewMoney = useMayViewProjectMoney();
+  const canOpenCompany = may('view', 'company');
+  const customerName = project.client ? companyDisplayName(project.client) : null;
+  // #3709: the client's name opens its company page wherever it stands on the project page (the
+  // list already links it); a role that may not open companies keeps the plain text.
+  const customerValue = canOpenCompany && project.client ? (
+    <CompanyNameLink companyId={project.client_id} name={customerName} className="inline font-normal text-primary-text" />
+  ) : customerName;
   const taxDetailsNeeded = project.tax_rate == null
     || (project.tax_base_numerator ?? 1) !== 1 || (project.tax_base_denominator ?? 1) !== 1;
 
-  const customerName = project.client ? companyDisplayName(project.client) : null;
   const orderReference = project.customer_contract_ref
     ? project.contract_date
       ? t('projectDetail.header.poWithDate', 'PO {{ref}} ({{date}})', {
@@ -416,12 +423,12 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // A separator never starts or ends a line: each item carries its dot on its left, and the row sits 16px left of
   // an overflow-hidden box, so the dot of whichever item starts a line falls in the clipped gutter.
   const identityItem = 'relative min-w-0 break-words pl-4 before:absolute before:left-[5px] before:text-muted-foreground before:content-["·"]';
-  const identityLine = customerName ? (
+  const identityLine = customerValue ? (
     <span data-testid="project-identity-line" className="block min-w-0 overflow-hidden text-control text-muted-foreground">
       <span className="-ml-4 flex min-w-0 flex-wrap items-baseline">
-        {customerName && (
-          <span title={customerName} className={identityItem}>
-            <span className="sr-only">{t('projects:filterBuilder.customer', 'Customer')} </span>{customerName}
+        {customerValue && (
+          <span title={customerName ?? undefined} className={identityItem}>
+            <span className="sr-only">{t('projects:filterBuilder.customer', 'Customer')} </span>{customerValue}
           </span>
         )}
       </span>
@@ -429,7 +436,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   ) : null;
   const plainMeta = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {customerName && <span className="font-medium text-foreground">{customerName}</span>}
+      {customerValue && <span className="font-medium text-foreground">{customerValue}</span>}
       {orderReference && <span>{orderReference}</span>}
     </div>
   );
