@@ -1391,7 +1391,9 @@
       },
       "action": {
         "addSubtask": "Tambah subtugas",
-        "move": "Pindahkan…"
+        "move": "Pindahkan…",
+        "moveDown": "Turunkan",
+        "moveUp": "Naikkan"
       },
       "toast": {
         "moved": "Tugas dipindahkan"
