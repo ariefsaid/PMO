@@ -13,6 +13,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { ReferenceDocumentField, type ReferenceChoice } from '@/src/components/stock/ReferenceDocumentField';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -57,12 +58,13 @@ const StockTransferSend: React.FC = () => {
   const [receiver, setReceiver] = useState<string | null>(null);
   const supervisor = useDestinationSupervisor(enabled ? to : '');
   const [note, setNote] = useState('');
+  const [reference, setReference] = useState<ReferenceChoice | null>(null);
   const [lines, setLines] = useState<LineState[]>([{ key: 1, itemId: null, quantity: '' }]);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pendingLeave, setPendingLeave] = useState<{leave: () => void; stay: () => void} | null>(null);
   const [saved, setSaved] = useState(false);
-  const dirty = !saved && Boolean(from || to || (receiver ?? '') || note || lines.some((l) => l.itemId || l.quantity));
+  const dirty = !saved && Boolean(from || to || (receiver ?? '') || note || reference || lines.some((l) => l.itemId || l.quantity));
   const guardLeave = useUnsavedChangesGuard({dirty, guardHistory: true, onBlocked: (leave, stay) => setPendingLeave({leave, stay})});
   const [busy, setBusy] = useState(false);
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
@@ -167,7 +169,7 @@ const StockTransferSend: React.FC = () => {
     if (Object.keys(next).length > 0) return;
     setBusy(true); setError('');
     try {
-      const id = await stockTransfersRepository.send({ fromWarehouseId: from, toWarehouseId: to, toUserId: receiverValue || null, note, lines: lines.map((l) => ({ itemId: l.itemId!, quantity: readQuantity(l.quantity) })) }, requestId.current);
+      const id = await stockTransfersRepository.send({ fromWarehouseId: from, toWarehouseId: to, toUserId: receiverValue || null, note, referenceDocumentId: reference?.id, lines: lines.map((l) => ({ itemId: l.itemId!, quantity: readQuantity(l.quantity) })) }, requestId.current);
       await refresh();
       toast(t('transfers.sentToast'), '', 'success');
       setSaved(true);
@@ -218,7 +220,10 @@ const StockTransferSend: React.FC = () => {
           <Button variant="outline" className="mt-3" onClick={() => setLines((ls) => [...ls, { key: nextKey.current++, itemId: null, quantity: '' }])}>{t('form.addLine')}</Button>
         </FormSection>
         <FormSection legend={t('form.sections.details')}>
-          <TextField label={t('form.note')} value={note} onChange={setNote} helper={t('transfers.noteHelp', 'Write the reference letter number, its date and the reason. Example: Letter 014/LOG/XII/2026, 22 Dec 2026, pipe for work order 12.')} />
+          <div className="space-y-4">
+            <ReferenceDocumentField value={reference} onChange={setReference} />
+            <TextField label={t('form.note')} value={note} onChange={setNote} helper={t('transfers.noteHelp')} />
+          </div>
         </FormSection>
       </div>
         <FormBar placement="card" submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={Boolean(barReason)} reason={barReason} />
@@ -231,6 +236,7 @@ const StockTransferSend: React.FC = () => {
         description={<>
           <span className="block">{t('transfers.sendConfirm.where', 'From {{from}} to {{to}}', { from: placeName(from), to: placeName(to) })}</span>
           <ul className="mt-2 list-disc pl-5">{summary.map((line, i) => <li key={i}>{line}</li>)}</ul>
+          {reference && <span className="mt-2 block">{t('transfers.reference.line', { document: reference.label })}</span>}
           <span className="mt-2 block">{t('transfers.sendConfirm.undo', 'The stock leaves the source now; the receiver counts it on arrival.')}</span>
         </>}
         confirmLabel={t('transfers.sendConfirm.confirm', 'Send transfer')}

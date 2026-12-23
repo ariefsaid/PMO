@@ -507,6 +507,17 @@ describe('StockTransferDetail record header', () => {
     expect(within(header).getByText(/Received by Dest Keeper/)).toBeVisible();
   });
 
+  it('QA PMO-014: the reference letter links to the document, and is plain text for a reader who may not open it', () => {
+    h.transfer = transfer({ referenceLabel: 'SK-014 · Pipe move order', referenceDocument: { id: 'd1', projectId: 'p1' } });
+    const view = renderPage();
+    expect(within(screen.getByTestId('record-header')).getByRole('link', { name: 'SK-014 · Pipe move order' })).toHaveAttribute('href', '/projects/p1/documents?open=d1');
+    view.unmount();
+    h.transfer = transfer({ referenceLabel: 'SK-014 · Pipe move order' });
+    renderPage();
+    expect(within(screen.getByTestId('record-header')).getByText(/Reference document: SK-014 · Pipe move order/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: /SK-014/ })).not.toBeInTheDocument();
+  });
+
   it('draws no hidden-figure line: a transfer carries no figure that a role can hide', () => {
     renderPage();
     expect(within(screen.getByTestId('record-header')).queryByTestId('record-header-hidden-line')).toBeNull();

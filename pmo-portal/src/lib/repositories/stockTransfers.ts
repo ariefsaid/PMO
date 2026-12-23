@@ -3,7 +3,7 @@ import * as db from '@/src/lib/db/stockTransfers';
 import { wrap } from './repositoryErrors';
 
 export type {
-  TransferSettings, TransferMode, ProofTiming, HandoverScope, ProofRule, StockTransfer, StockTransferLine, HandoverConfirmation, SendTransferInput, ReceiveLineInput,
+  TransferSettings, TransferMode, ProofTiming, HandoverScope, ProofRule, StockTransfer, StockTransferLine, HandoverConfirmation, SendTransferInput, ReferenceDocument, ReceiveLineInput,
   ConfirmationPayload, ShortReasonCode, ProofStatusRow, TransferStatus, ShortResolution, QualityResult, SignerKind, HandoverProofType, HandoverStage,
 } from '@/src/lib/db/stockTransfers';
 
@@ -20,6 +20,7 @@ export const stockTransfersRepository = {
   list: (status?: db.TransferStatus) => wrap(() => db.listStockTransfers(status)),
   get: (id: string) => wrap(() => db.getStockTransfer(id)),
   confirmations: (transferId: string) => wrap(() => db.listHandoverConfirmations(transferId)),
+  referenceDocuments: (search: string) => wrap(() => db.searchReferenceDocuments(search)),
   send: (i: db.SendTransferInput, requestId: string) => wrap(() => db.sendStockTransfer(i, requestId)),
   receive: (id: string, lines: db.ReceiveLineInput[], confirmation: db.ConfirmationPayload | null) => wrap(() => db.receiveStockTransfer(id, lines, confirmation)),
   recall: (id: string, reason: string) => wrap(() => db.recallStockTransfer(id, reason)),
