@@ -491,6 +491,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // QA PMO-009: the manual order. A column sort or a time view has its own order, so no move is offered there.
   const [sort, setSort] = useState<SortState | undefined>(undefined);
   const { mutateAsync: reorderAsync, isPending: reordering } = useReorderTasks(projectId);
+  // Only the List has a column sort. The Board keeps its manual order, whatever the List was sorted by.
+  const sorted = view === 'list' && !!sort;
   const canReorder = canStructure && routeKnown && !externallyOwned && (view === 'board' || view === 'list');
   const boardTasks = useMemo(() => boardOrder(leafTasks), [leafTasks]);
   // The same places the list draws: under a parent, else the group or phase (or the work order), finished apart.
@@ -522,7 +524,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const [failedId, setFailedId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const onDropTask = useCallback(async (id: string, anchor: string, edge: 'before' | 'after') => {
-    const ids = sort ? [] : moves?.drop(id, anchor, edge);
+    const ids = sorted ? [] : moves?.drop(id, anchor, edge);
     if (!ids?.length) return;
     setReorderingId(id);
     setFailedId(null);
@@ -545,15 +547,19 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     } finally {
       setReorderingId(null);
     }
-  }, [all, classifyWriteError, listPlaces, moves, reorderAsync, sort, t, toast, view]);
+  }, [all, classifyWriteError, listPlaces, moves, reorderAsync, sorted, t, toast, view]);
   const onReorder = useCallback(async (task: ProjectTabTask, step: -1 | 1) => {
     const ids = moves?.order(task.id, step);
     if (!ids?.length) return;
+    setReorderingId(task.id);
+    setFailedId(null);
     try {
       await reorderAsync(ids);
     } catch (err) {
       const { headline, detail } = classifyWriteError(err);
       toast(headline, detail, 'warning');
+    } finally {
+      setReorderingId(null);
     }
   }, [classifyWriteError, moves, reorderAsync, toast]);
 
@@ -581,8 +587,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       });
     if (moves && task.archived_at == null)
       items.push(
-        { label: t('projectDetail.tasks.action.moveUp', 'Move up'), onClick: () => void onReorder(task, -1), disabled: reordering || !!sort || !moves.neighbour(task.id, -1) },
-        { label: t('projectDetail.tasks.action.moveDown', 'Move down'), onClick: () => void onReorder(task, 1), disabled: reordering || !!sort || !moves.neighbour(task.id, 1) },
+        { label: t('projectDetail.tasks.action.moveUp', 'Move up'), onClick: () => void onReorder(task, -1), disabled: reordering || sorted || !moves.neighbour(task.id, -1) },
+        { label: t('projectDetail.tasks.action.moveDown', 'Move down'), onClick: () => void onReorder(task, 1), disabled: reordering || sorted || !moves.neighbour(task.id, 1) },
       );
     if (canArchive && !externallyOwned) {
       items.push({
@@ -600,7 +606,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         danger: true,
       });
     return items;
-  }, [canArchive, canCreate, canDelete, canEditTask, externallyOwned, moves, onArchive, onReorder, openTask, reordering, sort, t]);
+  }, [canArchive, canCreate, canDelete, canEditTask, externallyOwned, moves, onArchive, onReorder, openTask, reordering, sorted, t]);
 
   // Stable per-group "Add task" seam (#2104): the grouped table's memo compares this prop.
   const onAddTaskInGroup = useCallback(
@@ -873,7 +879,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           statusBusy={updateStatus.isPending}
           externallyOwned={externallyOwned}
           reorderingId={reorderingId}
-          onReorder={moves ? (id, anchor, edge) => void onDropTask(id, anchor, edge) : undefined}
+          failedId={failedId}
+          onReorder={moves && !reorderingId ? (id, anchor, edge) => void onDropTask(id, anchor, edge) : undefined}
           pendingPushByTask={pendingPushByTask}
           orgId={currentUser?.org_id}
           projectId={projectId}

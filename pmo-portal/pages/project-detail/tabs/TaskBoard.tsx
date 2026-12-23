@@ -50,9 +50,11 @@ interface TaskBoardProps {
   today: string;
   statusBusy: boolean;
   externallyOwned: boolean;
-  /** #3707: drop a card between two cards of its own column. Absent when the person may not reorder. */
   /** The card whose new position is being saved. */
   reorderingId?: string | null;
+  /** The card whose new position was refused. */
+  failedId?: string | null;
+  /** #3707: drop a card between two cards of its own column. Absent when the person may not reorder, and while a new position is saved. */
   onReorder?: (id: string, anchorId: string, edge: 'before' | 'after') => void;
   pendingPushByTask: Record<string, PendingPushState>;
   orgId: string | undefined;
@@ -76,6 +78,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
   externallyOwned,
   onReorder,
   reorderingId = null,
+  failedId = null,
   pendingPushByTask,
   orgId,
   projectId,
@@ -144,7 +147,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
             totals={<HelpPopover subject={s} ariaLabel={t('projectDetail.tasks.board.countHelp', 'Explain status count')}>{t('projectDetail.tasks.board.countTooltip', 'Count of current filtered project tasks in this status. Source: the current task list and filters.')}</HelpPopover>}
           >
             {col.map((task) => <DraggableCard key={task.id} id={task.id} place={s} disabled={!canSetStatus(task)} moveState={reorderingId === task.id ? 'saving' : moves.stateOf(task.id)}>
-            <KanbanCardSurface onClick={() => onActivate(task)}>
+            <KanbanCardSurface onClick={() => onActivate(task)} className={failedId === task.id ? 'border-destructive/40 bg-destructive/5' : undefined}>
               <div className="flex items-start justify-between gap-2">
                 <button type="button" aria-label={t('projectDetail.tasks.openTask', 'Open task {{name}}', { name: task.name })} onClick={(event) => { event.stopPropagation(); onActivate(task); }} className="min-w-0 text-left text-sm font-semibold leading-snug hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <span className="block whitespace-normal break-words">{task.name}</span>

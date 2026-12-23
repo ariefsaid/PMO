@@ -24,7 +24,7 @@ const { listState, profilesState, milestoneState, mutations, seam } = vi.hoisted
     archive: { mutateAsync: vi.fn(), isPending: false },
   },
   seam: {
-    list: null as null | { placeOf: (id: string) => string | undefined; onDrop: (id: string, a: string, e: 'before' | 'after') => void },
+    list: null as null | { placeOf: (id: string) => string | undefined; savingId: string | null; onDrop: (id: string, a: string, e: 'before' | 'after') => void },
     board: null as null | { onReorder?: (id: string, a: string, e: 'before' | 'after') => void },
   },
 }));
@@ -68,7 +68,7 @@ const renderTab = (url = '/projects/p1/tasks?scope=all') => render(
 );
 const phone = (on: boolean) => {
   window.matchMedia = ((query: string) => ({
-    matches: on && query.includes('max-width: 767px'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    matches: on ? query.includes('max-width: 767px') : query.includes('min-width'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(),
     addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn(),
   })) as unknown as typeof window.matchMedia;
 };
@@ -105,7 +105,7 @@ describe('TasksTab — drag a task to its place (#3707)', () => {
     renderTab();
     await act(async () => { seam.list!.onDrop('c', 'a', 'before'); });
     expect((await screen.findAllByText('The order was not saved')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Row level security refused the write The task is back where it was\./).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Row level security refused the write\. The task is back where it was\./).length).toBeGreaterThan(0);
     const names = within(screen.getByRole('table', { name: 'Project tasks' })).getAllByRole('button', { name: /^Open task/ }).map((b) => b.textContent);
     expect(names).toEqual(['First', 'Second', 'Third']);
   });
@@ -147,6 +147,26 @@ describe('TasksTab — drag a task to its place (#3707)', () => {
     await waitFor(() => expect(screen.queryByTestId('task-drag-sort-notice')).toBeNull());
   });
 
+  it('REQ-02: a sort of the List does not stop a drop on the Board', async () => {
+    listState.data = [t('a', 'First', { end_date: '2026-02-01' }), t('b', 'Second', { end_date: '2026-03-01' })];
+    renderTab();
+    await userEvent.click(within(screen.getByRole('table', { name: 'Project tasks' })).getByRole('button', { name: /^Due/ }));
+    await screen.findByTestId('task-drag-sort-notice');
+    await userEvent.click(screen.getByRole('button', { name: /^board$/i }));
+    await act(async () => { seam.board!.onReorder!('b', 'a', 'before'); });
+    expect(reorder).toHaveBeenCalledWith(['b', 'a']);
+  });
+
+  it('offers no second reorder while the first one is being saved', async () => {
+    let finish!: () => void;
+    reorder.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    renderTab('/projects/p1/tasks?view=board&scope=all');
+    await act(async () => { seam.board!.onReorder!('c', 'a', 'before'); });
+    expect(seam.board!.onReorder).toBeUndefined();
+    await act(async () => { finish(); });
+    expect(seam.board!.onReorder).toBeDefined();
+  });
+
   it('announces the new position to screen readers after a save', async () => {
     renderTab();
     await act(async () => { seam.list!.onDrop('c', 'a', 'before'); });
@@ -169,6 +189,16 @@ describe('TasksTab — drag a task to its place (#3707)', () => {
     expect(screen.queryByText('Press and hold a task, then drag.')).toBeNull();
     first.unmount();
     renderTab();
+    expect(screen.queryByText('Press and hold a task, then drag.')).toBeNull();
+  });
+
+  it('REQ-16: a closed hint stays closed when the project\'s task tool is known only after the first draw', async () => {
+    phone(true);
+    localStorage.setItem('pmo.taskDragHint.pm-1', '1');
+    clearOwnershipCache();
+    renderTab();
+    await act(async () => { setTaskOwnership([]); setProjectBindings([]); });
+    await waitFor(() => expect(seam.list).not.toBeNull());
     expect(screen.queryByText('Press and hold a task, then drag.')).toBeNull();
   });
 

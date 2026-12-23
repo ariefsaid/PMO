@@ -654,8 +654,10 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   </DataGrid>;
 
   const hintKey = `pmo.taskDragHint.${reorder?.userId ?? ''}`;
-  const [hintGone, setHintGone] = useState(() => { try { return localStorage.getItem(hintKey) === '1'; } catch { return false; } });
-  const closeHint = useCallback(() => { setHintGone(true); try { localStorage.setItem(hintKey, '1'); } catch { /* the hint then shows again next visit */ } }, [hintKey]);
+  // The person is known only after the first draw, so the stored answer is read again when the key changes.
+  const [closedKey, setClosedKey] = useState<string | null>(null);
+  const hintGone = useMemo(() => { if (closedKey === hintKey) return true; try { return localStorage.getItem(hintKey) === '1'; } catch { return false; } }, [closedKey, hintKey]);
+  const closeHint = useCallback(() => { setClosedKey(hintKey); try { localStorage.setItem(hintKey, '1'); } catch { /* the hint then shows again next visit */ } }, [hintKey]);
   const sortHeader = sort ? taskColumns.find((c) => (c.sortKey ?? c.key) === sort.key)?.header ?? sort.key : '';
   const byId = useMemo(() => new Map(tasks.map((x) => [x.id, x])), [tasks]);
   const dragged = useCallback((id: string, anchor: string, edge: 'before' | 'after') => { closeHint(); reorder?.onDrop(id, anchor, edge); }, [closeHint, reorder]);

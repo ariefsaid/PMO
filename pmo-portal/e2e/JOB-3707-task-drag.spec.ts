@@ -101,6 +101,29 @@ test('JOB-3707 REQ-02, REQ-03: the last To Do card dragged to the top of its col
   await expect.poll(() => listNames(page)).toEqual(['D', 'A', 'B', 'C']);
 });
 
+test('JOB-3707 REQ-02, REQ-04: two cards dropped one after the other in the empty space below the last card both stay last', async ({ page }) => {
+  await openTasks(page, 'board');
+  await expect.poll(() => boardNames(page)).toEqual(['A', 'B', 'C', 'D']);
+  const dropBelow = async (letter: string, last: string) => {
+    const a = await boardCard(page, letter).boundingBox();
+    const b = await page.locator('[data-drop-id]').filter({ hasText: nameOf(last) }).boundingBox();
+    if (!a || !b) throw new Error('dropBelow: not visible');
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2, { steps: 3 });
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height + 4, { steps: 15 });
+    await expect(page.getByTestId('drop-line')).toBeVisible();
+    await page.mouse.up();
+  };
+  await dropBelow('A', 'D');
+  await expect.poll(() => boardNames(page)).toEqual(['B', 'C', 'D', 'A']);
+  await expect(page.getByTestId('task-col-To Do').locator('[aria-busy]')).toHaveCount(0);
+  await dropBelow('B', 'A');
+  await expect.poll(() => boardNames(page)).toEqual(['C', 'D', 'A', 'B']);
+  await page.reload();
+  await expect.poll(() => boardNames(page)).toEqual(['C', 'D', 'A', 'B']);
+});
+
 test('JOB-3707 REQ-05, REQ-14: with the list filtered to the manager, the newest task dragged to the top is first in the List and the Board after a reload', async ({ page }) => {
   await openTasks(page, 'list', 'mine');
   await expect.poll(() => listNames(page)).toEqual(['A', 'D']);

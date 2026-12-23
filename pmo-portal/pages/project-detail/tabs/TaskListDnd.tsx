@@ -70,7 +70,7 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, taskOf, onDro
   const [activeId, setActiveId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
-  // The lifted copy is as wide as the row it copies, not as wide as the grip that started the drag.
+  // The lifted copy runs from the grip or the name to the end of the row, so it stays on a phone screen.
   const [rowWidth, setRowWidth] = useState<number>();
   const [pointer] = useState(() => new PointerTracker());
   useEffect(() => () => pointer.stop(), [pointer]);
@@ -84,10 +84,10 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, taskOf, onDro
     setTarget(hit);
     setBlocked(point && !hit ? blockedHeading(point, String(e.active.id), placeOf) : null);
   };
-  const origin = (id: string, on: boolean) => {
+  const origin = (id: string, on: boolean, left?: number) => {
     // The whole row is the dashed slot. The data grid owns the row element, so the mark is set on it directly.
     const tr = document.querySelector(`tr[data-row-id="${CSS.escape(id)}"]`);
-    if (on) { setRowWidth(tr?.getBoundingClientRect().width || undefined); tr?.setAttribute('data-drag-origin', ''); } else tr?.removeAttribute('data-drag-origin');
+    if (on) { const row = tr?.getBoundingClientRect(); setRowWidth(row ? row.right - (left ?? row.left) || undefined : undefined); tr?.setAttribute('data-drag-origin', ''); } else tr?.removeAttribute('data-drag-origin');
   };
   const stop = () => {
     pointer.stop();
@@ -99,7 +99,7 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, taskOf, onDro
     <Live.Provider value={{ dragOn, savingId, activeId, blocked }}>
       <DndContext
         sensors={sensors}
-        onDragStart={(e) => { pointer.start(e.activatorEvent); setActiveId(String(e.active.id)); origin(String(e.active.id), true); }}
+        onDragStart={(e) => { pointer.start(e.activatorEvent); setActiveId(String(e.active.id)); origin(String(e.active.id), true, (e.activatorEvent.target as Element | null)?.closest('[data-testid="task-drag-grip"],[data-testid="task-press-handle"]')?.getBoundingClientRect().left); }}
         onDragMove={aim}
         onDragEnd={(e) => {
           const hit = target;
@@ -156,5 +156,5 @@ export const DragGrip: React.FC<{ taskId: string }> = ({ taskId }) => {
 export const RowPressHandle: React.FC<{ taskId: string; children: React.ReactNode }> = ({ taskId, children }) => {
   const { dragOn, savingId } = useContext(Live);
   const { setNodeRef, listeners } = useDraggable({ id: taskId, disabled: !dragOn || savingId !== null });
-  return <div ref={setNodeRef} {...(dragOn && savingId === null ? listeners : {})} data-testid="task-press-handle">{children}</div>;
+  return <div ref={setNodeRef} {...(dragOn && savingId === null ? listeners : {})} data-testid="task-press-handle" className="select-none [-webkit-touch-callout:none]">{children}</div>;
 };

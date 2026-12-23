@@ -33,13 +33,15 @@ export class PointerTracker {
 
 /**
  * The boundary under `point`, or null when the pointer is not over a task of the same place as `activeId`.
- * `attr` is the data attribute that holds a row's or card's task id.
+ * `attr` is the data attribute that holds a row's or card's task id. With `nearest`, a pointer between two cards or
+ * below the last one takes the nearest card above or below it.
  */
 export function findDropTarget(
   point: { x: number; y: number },
   attr: string,
   activeId: string,
   placeOf: (id: string) => string | undefined,
+  nearest = false,
 ): DropTarget | null {
   if (typeof document.elementsFromPoint !== 'function') return null;
   const place = placeOf(activeId);
@@ -49,9 +51,21 @@ export function findDropTarget(
     const id = holder?.getAttribute(attr);
     if (!holder || !id) continue;
     if (id === activeId || placeOf(id) !== place) return null;
-    const rect = holder.getBoundingClientRect();
-    const edge = point.y < rect.top + rect.height / 2 ? 'before' : 'after';
-    return { anchorId: id, edge, top: edge === 'before' ? rect.top : rect.bottom, left: rect.left, width: rect.width };
+    return boundary(id, holder.getBoundingClientRect(), point.y);
   }
-  return null;
+  if (!nearest) return null;
+  let best: { id: string; rect: DOMRect; distance: number } | null = null;
+  for (const holder of document.querySelectorAll(`[${attr}]`)) {
+    const id = holder.getAttribute(attr)!;
+    const rect = holder.getBoundingClientRect();
+    if (placeOf(id) !== place || point.x < rect.left || point.x > rect.right) continue;
+    const distance = Math.max(rect.top - point.y, point.y - rect.bottom);
+    if (!best || distance < best.distance) best = { id, rect, distance };
+  }
+  return best && best.id !== activeId ? boundary(best.id, best.rect, point.y) : null;
+}
+
+function boundary(anchorId: string, rect: DOMRect, y: number): DropTarget {
+  const edge = y < rect.top + rect.height / 2 ? 'before' : 'after';
+  return { anchorId, edge, top: edge === 'before' ? rect.top : rect.bottom, left: rect.left, width: rect.width };
 }

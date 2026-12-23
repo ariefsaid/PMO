@@ -44,7 +44,8 @@ export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverla
   const placeOf = (id: string) => document.querySelector(`[data-drop-id="${id}"]`)?.getAttribute('data-drop-place') ?? undefined;
   const aim = (e: DragMoveEvent) => {
     const point = onReorder ? pointer.point : null;
-    setTarget(point ? findDropTarget(point, 'data-drop-id', String(e.active.id), placeOf) : null);
+    const id = String(e.active.id);
+    setTarget(point ? findDropTarget(point, 'data-drop-id', id, placeOf, !!e.over && isHome(id, String(e.over.id))) : null);
   };
   const end = (e: DragEndEvent) => {
     const hit = target;
