@@ -1,0 +1,2 @@
+# The finance hub lists purchase orders with quantity left to receive (3048). Order-receiving purchasers only; no price returned.
+list_orders_to_receive
