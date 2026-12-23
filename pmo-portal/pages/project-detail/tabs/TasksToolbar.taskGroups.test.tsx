@@ -1,12 +1,16 @@
 /** AC-TGM-010 (#2679): the Tasks header offers "Task groups" only when the tab passes the manager
  *  handler; Add group offers each structure the role may create (#2807). */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { TasksHeaderMenus } from './TasksToolbar';
+
+const width = vi.hoisted(() => ({ desktop: true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => width.desktop }));
+beforeEach(() => { width.desktop = true; });
 
 const t = ((_key: string, defaultValue?: string) => defaultValue ?? _key) as never;
 
@@ -55,6 +59,17 @@ describe('TasksHeaderMenus', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add group' }));
     expect(screen.getByRole('menuitem', { name: 'Phase' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Task group' })).toBeNull();
+  });
+
+  it('on a phone offers Add group inside the more menu', async () => {
+    width.desktop = false;
+    const onNewPhase = vi.fn();
+    render(<Harness {...baseProps()} onNewGroup={vi.fn()} onNewPhase={onNewPhase} />);
+    expect(screen.queryByRole('button', { name: 'Add group' })).toBeNull();
+    await openMore();
+    expect(screen.getByRole('menuitem', { name: 'Task group' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Phase' }));
+    expect(onNewPhase).toHaveBeenCalled();
   });
 
   it('hides Add group when the role may create neither', () => {

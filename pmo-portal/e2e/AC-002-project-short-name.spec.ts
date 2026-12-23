@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — creates a uniquely named Lead project and deletes only its exact contractual-name prefix in the seed org.
 import { createClient } from '@supabase/supabase-js';
 import { test, expect } from '@playwright/test';
-import { login, pickComboboxOption, requireServiceRoleKey, stubErpProjectSync } from './helpers';
+import { openProjectEdit, login, pickComboboxOption, requireServiceRoleKey, stubErpProjectSync } from './helpers';
 
 const SEED_ORG = '00000000-0000-0000-0000-000000000001';
 const NAME_PREFIX = 'E2E short-name ';
@@ -78,7 +78,7 @@ test('AC-002 #1325: create, find, edit, reload and clear a project alias without
     await openDeal.click();
     await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/u);
-    await page.getByRole('button', { name: /^Edit$/i }).click();
+    await openProjectEdit(page);
     const editDialog = page.getByRole('dialog');
     await expect(editDialog.getByLabel(/project name/i)).toHaveValue(contractualName);
     await expect(editDialog.getByLabel(/short name/i)).toHaveValue(initialAlias);
@@ -89,7 +89,7 @@ test('AC-002 #1325: create, find, edit, reload and clear a project alias without
     await expect(page.getByRole('heading', { name: editedAlias }).locator('[title]')).toHaveAttribute('title', contractualName);
 
     // Explicitly clearing the alias restores the contractual fallback; it does not clear the project.
-    await page.getByRole('button', { name: /^Edit$/i }).click();
+    await openProjectEdit(page);
     const clearDialog = page.getByRole('dialog');
     await clearDialog.getByLabel(/short name/i).fill('');
     await clearDialog.getByRole('button', { name: /save project/i }).click();

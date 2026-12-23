@@ -18,7 +18,14 @@
   "actual": {
     "restrictedTag": "Restricted excluded"
   },
+  "empty": {
+    "leadsElsewhere": "Leads and tenders are not in this list. Look for them in <1>Sales Pipeline</1>."
+  },
+  "actions": {
+    "viewTasks": "View tasks"
+  },
   "create": {
+    "leadListed": "{{name}} is listed in Sales Pipeline until it is won.",
     "accessDenied": "You can't create projects",
     "leave": "Leave",
     "stay": "Stay",
@@ -121,6 +128,10 @@
   "sharedManagerNote": "Project manager: {{name}}",
   "contractBasisNote": "Contract {{basis}}",
   "projectForm": {
+    "stage": {
+      "helper": "A lead is listed in Sales Pipeline until it is won. An internal project is listed in Projects."
+    },
+    "valueNote": "The contract value is changed from Project actions, Change contract value. Quantities and unit rates are changed on the Contract tab, Edit lines.",
     "deputy": {
       "label": "Deputy manager",
       "placeholder": "Assign a deputy…",
@@ -128,10 +139,12 @@
     },
     "endDateBeforeStart": "Expected end date must be on or after the start date.",
     "client": {
+      "new": "New company",
       "nounPlural": "companies"
     },
     "clientCode": {
-      "helper": "Optional code your organization uses for this client project."
+      "helper": "Optional code your organization uses for this client project.",
+      "duplicate": "Another project already uses the Client Project Code {{code}}. Enter a different code."
     },
     "projectNumber": {
       "assignedOnChooseClient": "Assigned automatically once you choose a client.",

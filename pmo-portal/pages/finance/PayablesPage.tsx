@@ -149,7 +149,7 @@ const PayablesPage: React.FC = () => {
       key: 'procurement',
       header: t('financeHub:hub.fix.payables.procurement', 'Procurement'),
       kind: 'text',
-      size: 124, minSize: 110, maxSize: 150,
+      size: 124, minSize: 110, maxSize: 140,
       cell: (row) => <div className="min-w-0 max-w-[11rem]"><div className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium" title={row.procurement.title}>{row.procurement.title}</div><div className={row.procurement.code ? 'record-id' : 'text-control text-muted-foreground'}>{procurementReference(row)}</div></div>,
       exportValue: (row) => `${row.procurement.title} · ${procurementReference(row)}`,
     },

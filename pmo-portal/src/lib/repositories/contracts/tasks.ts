@@ -36,6 +36,8 @@ export interface TaskRepository {
   /** Update structure fields (name/assignee/dates/status) — managers. */
   update(id: string, patch: TaskPatch, projectId?: string): Promise<void>;
   /** Move a task and its whole branch in one all-or-nothing write; `patch` holds parent_task_id / milestone_id / task_group_id. */
+  /** Sets the manual order: every id given takes its position in the array. */
+  reorder(ids: string[]): Promise<void>;
   moveBranch(id: string, patch: Pick<TaskPatch, 'parent_task_id' | 'milestone_id' | 'task_group_id'>): Promise<void>;
   /** Update ONLY the status column — the assignee (Engineer own-task) path. */
   updateStatus(id: string, status: TaskStatus, projectId?: string | null): Promise<void>;

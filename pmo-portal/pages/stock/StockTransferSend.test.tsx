@@ -41,6 +41,11 @@ beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.realRole = 'Engineer'
 const renderPage = () => render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><StockTransferSend /></MemoryRouter></ToastProvider></QueryClientProvider>);
 
 describe('StockTransferSend (AC-TST-023)', () => {
+  it('QA PMO-014: the note says what to write and gives an example', () => {
+    renderPage();
+    expect(screen.getByLabelText('Note')).toHaveAccessibleDescription(/reference letter number.*Example: Letter 014/);
+  });
+
   it('disables sending and links the missing-field reason', () => {
     renderPage();
     const bar = screen.getByTestId('form-bar');

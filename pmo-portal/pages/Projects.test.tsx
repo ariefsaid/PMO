@@ -93,6 +93,7 @@ const canonicalPosition = (overrides: Partial<CanonicalBudgetReading> = {}): Can
 // FR-L10N-020: this component reads useOrgCurrency for its ACROSS-record aggregates. Pinned here
 // rather than left to a real query. ⚑ At LINE-START on purpose — inserted inside a neighbouring
 // vi.mock call it parses as a syntax error and hides every real error beneath it.
+vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 // #758: the end-customer filter + form list ALL the org's companies via useCompanies().
 const { companiesState } = vi.hoisted(() => ({

@@ -192,7 +192,7 @@ interface DataTablePropsBase<Row> {
   /** Drawn at the start of the standalone column chooser strip, so search and Columns share one toolbar row. */
   toolbarStart?: React.ReactNode;
   emptyTitle?: string;
-  emptySub?: string;
+  emptySub?: React.ReactNode;
   emptyAction?: { label: string; onClick: () => void };
   /** Select outline when the page header already carries the create action. */
   emptyActionVariant?: ButtonVariant;

@@ -323,17 +323,22 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
 
-  it('S04: puts canonical before-tax budget use and separate spending in the desktop project facts row', async () => {
+  it('S04: puts progress in the project facts row and canonical before-tax budget use in the Budget total row', async () => {
     projectsState.data = [{ ...seed[0], last_update: '2026-11-01T00:00:00Z' } as ProjectWithRefs];
+    budgetVersionsBox.value = [{ id: 'bv1', status: 'Active', total: 100, line_items: [{ id: 'li1', category: 'Labor', budgeted_amount: 100 }] }];
     milestoneBox.value = [{ weight: 1, effective_pct: 50 }];
     await renderAt('/projects/p1');
     const facts = screen.getByRole('region', { name: 'Project facts' });
-    const figures = within(facts).getByTestId('project-budget-figures');
+    const budget = screen.getByRole('region', { name: 'Budget' });
 
-    await waitFor(() => expect(figures).toHaveTextContent('Budget used 50%'));
-    expect(figures).not.toHaveTextContent('90%');
-    expect(figures).toHaveAttribute('title', 'Spent as a share of budget, before tax');
-    expect(facts).toHaveTextContent(/Progress.*Budget used 50%/u);
+    // Spending is 50 of 100; the open orders (40) are named apart and never raise it to 90.
+    const total = within(budget).getByTestId('budget-total-row');
+    expect(total).toHaveTextContent('$50 of $100');
+    expect(total).toHaveTextContent('50%');
+    expect(budget).toHaveTextContent('Committed $40');
+    expect(total).not.toHaveTextContent(/90%|\$90/u);
+    expect(facts).toHaveTextContent(/Progress.*50%/u);
+    expect(facts).not.toHaveTextContent('Budget used');
     // "Updated" sits at the end of the section tab row, not in a row of its own under the facts.
     expect(within(screen.getByTestId('project-section-tabs')).getByText(/^Updated /u)).toBeInTheDocument();
   });
@@ -348,7 +353,8 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(identity).toHaveTextContent(/Innovate Corp$/u);
     expect(screen.getByText('PRJ-001')).toBeInTheDocument();
     expect(identity.querySelector('.sr-only')).toHaveTextContent('Customer');
-    expect(within(facts).getByText('Alice Manager')).toBeInTheDocument();
+    expect(within(header).getByTestId('record-holder-line')).toHaveTextContent('Alice Manager');
+    expect(facts).not.toHaveTextContent('Alice Manager');
     expect(facts).not.toHaveTextContent(/Updated/u);
     expect(within(screen.getByTestId('project-section-tabs')).getByText(/^Updated /u)).toBeInTheDocument();
     // Document order is the reading order: name, identity, facts.
@@ -378,12 +384,14 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(within(line).getByRole('button', { name: 'History' })).toBeInTheDocument();
   });
 
-  it('on a phone the last update sits on the identity line, not in the tab row', async () => {
+  it('on a phone the last update sits in Project details, not in the header or the tab row', async () => {
     projectsState.data = [{ ...seed[0], last_update: '2026-11-01T00:00:00Z' } as ProjectWithRefs];
+    desktopBox.value = false;
     await renderAt('/projects/p1');
-    const header = screen.getByTestId('record-header');
-    expect(within(within(header).getByTestId('project-updated-phone')).getByText(/^Updated /u)).toBeInTheDocument();
-    expect(within(screen.getByTestId('project-section-tabs')).getByText(/^Updated /u).closest('.max-sm\\:hidden')).not.toBeNull();
+    expect(within(screen.getByTestId('record-header')).queryByText(/^Updated /u)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
+    await waitFor(() => expect(screen.getAllByText(/^Updated /u).some((node) => !node.closest('.max-sm\\:hidden'))).toBe(true));
   });
 
   it('keeps the project incidents link in the header menu, with no row of links under the facts', async () => {
@@ -419,13 +427,33 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(screen.queryByRole('heading', { name: 'Phase timeline' })).not.toBeInTheDocument();
   });
 
-  it('UX-002: mobile keeps Edit docked and record-wide transitions discoverable', async () => {
+  it('phone: a tab other than Overview shows the name, status and tabs only, so its work starts on the first screen', async () => {
+    desktopBox.value = false;
+    await renderAt('/projects/p1/documents');
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(within(header).queryByText(/^PO /)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('project-facts-line')).not.toBeInTheDocument();
+    expect(within(header).queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('record-mobile-primary')).not.toBeInTheDocument();
+  });
+
+  it('phone: Overview keeps every fact and names the project manager once', async () => {
+    desktopBox.value = false;
+    await renderAt('/projects/p1');
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByRole('button', { name: 'History' })).toBeInTheDocument();
+    expect(within(header).getByText('Dates')).toBeInTheDocument();
+    expect(within(header).queryByText('Project manager')).not.toBeInTheDocument();
+  });
+
+  it('UX-002: mobile keeps Edit and record-wide transitions discoverable in the menu', async () => {
     desktopBox.value = false;
     await renderAt('/projects/p1/documents');
 
-    expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Edit' })).toBeVisible();
     expect(await within(screen.getByRole('tabpanel')).findByText('Document register', undefined, { timeout: LAZY_TAB_TIMEOUT })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     expect(await screen.findByRole('button', { name: /change status/i })).toBeInTheDocument();
   });
@@ -440,9 +468,11 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(within(tabs).getByRole('tab', { name: 'Tasks' })).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('opens the project edit form from the single header Edit action', async () => {
+  it('opens the project edit form from the header menu, beside the filled Update phases action', async () => {
     await renderAt('/projects/p1');
-    await userEvent.click(within(screen.getByTestId('record-header-actions')).getByRole('button', { name: /^Edit$/i }));
+    expect(within(screen.getByTestId('record-header-actions')).getByRole('button', { name: 'Update phases' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByDisplayValue('Innovate Corp HQ Fit-Out')).toBeInTheDocument();
   });
@@ -464,8 +494,7 @@ describe('ProjectDetail shell (decomposition)', () => {
 
     expect(screen.queryByText('PMO purchase orders')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Budget' })).toBeInTheDocument();
-    expect(screen.getByText(/Spent \$2,350,000 of \$4,700,000/)).toBeInTheDocument();
-    expect(screen.getByText(/Spent \$2,350,000 of \$4,700,000/)).toBeInTheDocument();
+    expect(screen.getByTestId('budget-total-row')).toHaveTextContent('$2,350,000 of $4,700,000');
     expect(screen.getByText(/Committed \$2,350,000/)).toBeInTheDocument();
   });
 
@@ -485,7 +514,7 @@ describe('ProjectDetail shell (decomposition)', () => {
     } };
     await renderAt('/projects/p1');
 
-    const contractAmount = within(screen.getByRole('region', { name: 'Money position' })).getByTestId('contract-value-amount');
+    const contractAmount = within(screen.getByRole('region', { name: 'Project facts' })).getByTestId('contract-value-amount');
     expect(contractAmount).toBeVisible();
     const budgetActual = screen.getByRole('region', { name: 'Budget' });
     expect(screen.getByRole('region', { name: 'Money position' })).toHaveTextContent('USD · excl. tax');
@@ -695,7 +724,7 @@ describe('ProjectDetail shell (decomposition)', () => {
 
 });
 
-it('keeps the four header facts as waiting blocks and names the waiting sections while the overview read runs', async () => {
+it('keeps the header facts as waiting blocks and names the waiting sections while the overview read runs', async () => {
  statementStartup.overview.isLoading = true;
  (statementStartup.overview as { isPending?: boolean }).isPending = true;
  roleBox.value = 'Finance';
@@ -703,7 +732,7 @@ it('keeps the four header facts as waiting blocks and names the waiting sections
  const panel = await screen.findByTestId('project-detail-panel-loading');
  expect(within(panel).getByRole('heading', { name: 'Money position' })).toBeInTheDocument();
  expect(within(panel).getByRole('heading', { name: 'Budget' })).toBeInTheDocument();
- expect(screen.getByTestId('project-facts-pending').querySelectorAll('[data-slot="skeleton"]')).toHaveLength(4);
+ expect(screen.getByTestId('project-facts-pending').querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
  delete (statementStartup.overview as { isPending?: boolean }).isPending;
 });
 
