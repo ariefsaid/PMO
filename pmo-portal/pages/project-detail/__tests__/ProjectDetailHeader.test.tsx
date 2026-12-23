@@ -1112,11 +1112,13 @@ describe('ProjectDetailHeader — compact strip (AC-RD-HDR-001)', () => {
   });
 });
 
-it('places project facts and fallback Edit in the phone header layout', () => {
+it('places project facts in the phone header and Edit in its menu, with no bar over the page', async () => {
   desktopBox.value = false;
   render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact onEditProject={vi.fn()} facts={<span>Project facts visible</span>} menuContent={<span>Sales history</span>} /></ToastProvider></MemoryRouter>);
   expect(within(screen.getByTestId('record-header')).getByText('Project facts visible')).toBeVisible();
-  expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Edit' })).toBeVisible();
+  expect(screen.queryByTestId('record-mobile-primary')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
 });
 
 it('opens the project details from the project action menu', async () => {

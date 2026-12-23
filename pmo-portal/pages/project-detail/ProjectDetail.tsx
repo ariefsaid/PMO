@@ -37,6 +37,7 @@ import { HeaderFact } from './HeaderFact';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
 import { useFeature } from '@/src/auth/useFeature';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
@@ -56,7 +57,7 @@ const ProjectOrdersReadAhead: React.FC<{ projectId: string }> = ({ projectId }) 
   return null;
 };
 
-export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures: boolean }> = ({ project, showBudgetFigures }) => {
+export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures: boolean; /** The held line above already names the manager (phone). */ managerNamed?: boolean }> = ({ project, showBudgetFigures, managerNamed = false }) => {
   const { ready: secondaryReady } = useBudgetFirstContent();
   const { t } = useTranslation('project');
   const orgToday = useOrgToday();
@@ -78,10 +79,10 @@ export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudget
   // "Updated" is system information, so it sits at the right end.
   const lateDays = projectLateDays(project, orgToday);
   const facts = [
-    manager && (
+    manager && !managerNamed && (
       <HeaderFact stacked key="manager" label={t('projects:filterBuilder.manager', 'Project manager')} title={manager}>{manager}</HeaderFact>
     ),
-    <HeaderFact stacked key="dates" label={t('projectDetail.facts.datesLabel', 'Dates')}
+    <HeaderFact stacked key="dates" className={managerNamed ? 'col-span-full' : undefined} label={t('projectDetail.facts.datesLabel', 'Dates')}
       caption={lateDays !== null && lateDays > 0 ? <span className="text-warning-foreground">{t('projectDetail.header.pastEnd', { count: lateDays, defaultValue_one: '{{count}} day past end date', defaultValue_other: '{{count}} days past end date' })}</span> : undefined}>
       <span className="md:whitespace-nowrap">{dates}</span>
     </HeaderFact>,
@@ -107,12 +108,12 @@ export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudget
 };
 
 /** The four header facts as waiting blocks, so the header keeps its height while the overview read runs. */
-const ProjectHeaderFactsPending: React.FC = () => {
+const ProjectHeaderFactsPending: React.FC<{ managerNamed?: boolean }> = ({ managerNamed = false }) => {
   const { t } = useTranslation('project');
-  const labels = [t('projects:filterBuilder.manager', 'Project manager'), t('projectDetail.facts.datesLabel', 'Dates'), t('projectDetail.facts.progress', 'Progress'), t('projects:columns.budgetUsed', 'Budget used')];
+  const labels = [t('projects:filterBuilder.manager', 'Project manager'), t('projectDetail.facts.datesLabel', 'Dates'), t('projectDetail.facts.progress', 'Progress'), t('projects:columns.budgetUsed', 'Budget used')].slice(managerNamed ? 1 : 0);
   return (
     <section data-testid="project-facts-pending" aria-busy="true" className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-4">
-      {labels.map((label) => <HeaderFact stacked key={label} label={label}><Skeleton aria-hidden="true" className="h-5 w-24" /></HeaderFact>)}
+      {labels.map((label) => <HeaderFact stacked key={label} label={label} className={managerNamed && label === labels[0] ? 'col-span-full' : undefined}><Skeleton aria-hidden="true" className="h-5 w-24" /></HeaderFact>)}
     </section>
   );
 };
@@ -167,6 +168,7 @@ const ProjectDetailBody: React.FC = () => {
   const { ready: budgetContentReady } = useBudgetFirstContent();
   const may = usePermission();
   const incidentsOn = useFeature('incidents');
+  const phone = !useIsDesktop(640);
   const { projectId = '', tab: tabParam } = useParams<{ projectId: string; tab?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -328,11 +330,16 @@ const ProjectDetailBody: React.FC = () => {
 
   // One header band (#design-1115): title, status and late pill, the facts row and the actions,
   // with the tabs directly under it. Sales history sits in the Project details panel.
+  // Phone: the facts, the held line and the last update stay on Overview. Every other tab keeps the name, the status
+  // and the tabs, so its own work starts on the first screen.
+  const holderName = isPipelineRecord ? undefined : project.pm?.full_name?.trim() || undefined;
+  const brief = phone && !showsOverview;
+  const managerNamed = phone && Boolean(holderName);
   const header = (
     <>
-      <ProjectDetailHeader project={project} metaEnd={isPipelineRecord ? undefined : <span className="sm:hidden" data-testid="project-updated-phone"><ProjectUpdated project={project} /></span>} holder={isPipelineRecord || !project.pm?.full_name?.trim() ? undefined : <RecordHolderLine holder={project.pm.full_name.trim()} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={() => setActivityOpen(true)} />} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
+      <ProjectDetailHeader project={project} metaEnd={isPipelineRecord || brief ? undefined : <span className="sm:hidden" data-testid="project-updated-phone"><ProjectUpdated project={project} /></span>} holder={!holderName || brief ? undefined : <RecordHolderLine holder={holderName} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={() => setActivityOpen(true)} />} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
         primaryAction={primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
-        facts={(showsOverview && overview.isPending) || contractBatchPending ? <ProjectHeaderFactsPending /> : <ProjectHeaderFacts project={project} showBudgetFigures />}
+        facts={brief ? undefined : (showsOverview && overview.isPending) || contractBatchPending ? <ProjectHeaderFactsPending managerNamed={managerNamed} /> : <ProjectHeaderFacts project={project} showBudgetFigures managerNamed={managerNamed} />}
         detailsFacts={undefined}
         menuContent={(
           <>
