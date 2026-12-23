@@ -36039,6 +36039,17 @@ export type Database = {
         }[]
       }
       list_journals: { Args: { p_from: string; p_to: string }; Returns: Json }
+      list_orders_to_receive: {
+        Args: { p_limit?: number }
+        Returns: {
+          id: string
+          number: string
+          project_name: string
+          supplier_name: string
+          title: string
+          total_count: number
+        }[]
+      }
       list_receiving_orders: { Args: never; Returns: Json }
       list_record_history: {
         Args: {
