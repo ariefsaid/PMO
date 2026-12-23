@@ -31,12 +31,13 @@ test('JOB-W3 the coordinator picks a contract line past the 1,000th from the rea
       title: `Many contract lines ${sfx}`, wo_number: number, status: 'Issued', issued_at: new Date().toISOString(),
       order_value: 10000, tax_treatment: 'exclusive', tax_amount: 0, currency: project.currency }));
     // 1,050 contract items and their allocations to this work order, in one statement each (the app reads them 25 at a time).
+    // The app sorts by creation time, so each line gets its own: with one shared time the order was random and line 1,040 could be on the first page.
     sqlAsOwner(`
       insert into boq_items (org_id, project_id, item_code, description, unit, quantity, rate)
         select '${project.org_id}', '${SEED_PROJECT_ID}', 'W3-${sfx}-' || lpad(n::text, 4, '0'), 'Contract line ' || n || ' ${sfx}', 'm3', 10, 5
         from generate_series(1, ${LINES}) n;
-      insert into work_order_lines (org_id, work_order_id, boq_item_id, quantity)
-        select org_id, '${workOrderId}', id, 10 from boq_items where project_id = '${SEED_PROJECT_ID}' and item_code like 'W3-${sfx}-%';`);
+      insert into work_order_lines (org_id, work_order_id, boq_item_id, quantity, created_at)
+        select org_id, '${workOrderId}', id, 10, now() + right(item_code, 4)::int * interval '1 millisecond' from boq_items where project_id = '${SEED_PROJECT_ID}' and item_code like 'W3-${sfx}-%';`);
     const count = await svc.from('work_order_lines').select('id', { count: 'exact', head: true }).eq('work_order_id', workOrderId);
     expect(count.count).toBe(LINES);
     const unit = need('stock unit', await admin.from('stock_units')
