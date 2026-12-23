@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { can } from '@/src/auth/policy';
+import { can, listsPurchaseDocuments } from '@/src/auth/policy';
 import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
@@ -25,7 +25,7 @@ export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, p
   const may = (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => can(action, entity, { realRole: profileRole, builtInRoleKey });
   if (area === 'procurement') {
     // The section reads its rows for every role that opens it; an Engineer's list shows no accounting documents.
-    return [projectProcurementsQuery(orgId, projectId, true), ...(profileRole === 'Engineer' ? [] : [erpPurchasesQuery(orgId, projectId)])];
+    return [projectProcurementsQuery(orgId, projectId, true), ...(listsPurchaseDocuments(profileRole) ? [erpPurchasesQuery(orgId, projectId)] : [])];
   }
   if (area === 'issues') {
     if (ISSUE_PARAMS.some((key) => params.get(key))) return [];
