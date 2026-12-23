@@ -80,10 +80,8 @@ const statusOptionNames = async () => {
   const nonSelectOptions = async (name?: string | RegExp) =>
     (await screen.findAllByRole('option', name ? { name } : undefined)).filter((el) => !el.closest('select'));
   await user.click((await nonSelectOptions(/^Status$/))[0]);
-  const op = (await nonSelectOptions(/^is$/i).catch(() => []))[0];
-  if (op) await user.click(op);
-  else await user.click(await screen.findByRole('button', { name: /^select…$/i }));
-  if (op) await waitFor(() => expect(screen.queryByRole('option', { name: /^is$/i })).not.toBeInTheDocument());
+  // Status has one condition, so its values open at once.
+  await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Attributes' })).not.toBeInTheDocument());
   const names = (await nonSelectOptions()).map((option) => option.textContent);
   await user.keyboard('{Escape}');
   return names;

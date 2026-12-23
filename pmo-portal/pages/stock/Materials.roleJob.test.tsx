@@ -131,7 +131,6 @@ describe('JOB-STK-MATERIALS: a storekeeper finds a material by its code', () => 
     // And the list narrows to the materials that need one, on the server.
     await user.click(screen.getByRole('button', { name: /^Add filter$/ }));
     await user.click(await screen.findByRole('option', { name: 'Needs heat number' }));
-    await user.click(await screen.findByRole('option', { name: 'is' }));
     await user.click(await screen.findByRole('option', { name: 'Required' }));
     await vi.waitFor(() => expect(h.master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ needsHeatNumber: true })));
   });
