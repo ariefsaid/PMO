@@ -12,10 +12,12 @@ export interface ItemPickerProps {
   required?: boolean;
   /** Keep the label as the accessible name only (a picker inside a table cell under its column header). */
   hideLabel?: boolean;
+  /** The closed field shows the name first and the code after it in grey (the options keep `code - name`). */
+  nameFirst?: boolean;
 }
 
 /** Active items only; the search matches the code or the name (Combobox filters label and sub). */
-export const ItemPicker: React.FC<ItemPickerProps> = ({ label, value, onChange, error, id, required, hideLabel }) => {
+export const ItemPicker: React.FC<ItemPickerProps> = ({ label, value, onChange, error, id, required, hideLabel, nameFirst }) => {
   const { t } = useTranslation('stock');
   const items = useStockItems(false);
   const load = useCallback(async (): Promise<ComboboxOption[]> => {
@@ -25,7 +27,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({ label, value, onChange, 
   const picked = value ? (items.data ?? []).find((i) => i.id === value) : undefined;
   return (
     <Combobox searchSurface="stock-item-picker" module="stock"
-      selectedOption={picked ? { value: picked.id, label: `${picked.code} - ${picked.name}` } : null}
+      selectedOption={picked ? (nameFirst ? { value: picked.id, label: picked.name, sub: picked.code, inlineSub: true } : { value: picked.id, label: `${picked.code} - ${picked.name}` }) : null}
       id={id}
       label={label}
       hideLabel={hideLabel}

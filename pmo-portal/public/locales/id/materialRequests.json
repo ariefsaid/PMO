@@ -206,7 +206,8 @@
     },
     "priorNeeded": "Dibutuhkan pada {{date}}",
     "priorSentLabel": "Stok yang sudah dikirim ke $t(common:terms.clientWorkOrder) ini",
-    "itemsCount_one": "{{count}} baris"
+    "itemsCount_one": "{{count}} baris",
+    "lineNumber": "Baris {{n}}"
   },
   "inbox": {
     "scope": "Permintaan material",

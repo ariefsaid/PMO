@@ -272,6 +272,16 @@ describe('raise a material request on a section (#2576)', () => {
     await pick(/^work order/i, 'WO-1 · Slab');
     await pickItem('i1');
     expect(screen.queryByTestId('mrq-prior-list')).toBeNull();
+    // #3362: the figure carries a chevron (right closed, down open) and stays a keyboard button
+    const toggle = screen.getByTestId('mrq-prior-toggle');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle.querySelector('svg')).not.toHaveClass('rotate-90');
+    toggle.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle.querySelector('svg')).toHaveClass('rotate-90');
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByTestId('mrq-prior-list')).toBeNull();
     await userEvent.click(screen.getByTestId('mrq-prior-toggle'));
     const list = screen.getByTestId('mrq-prior-list');
     // #3362: rows on the line grid's columns: number and status, needed-by, quantity

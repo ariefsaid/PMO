@@ -44,9 +44,9 @@ const NoPlanHint: React.FC<{ workOrderId: string; project: object | null }> = ({
 };
 
 /** One figure under its column head. On a phone the head shows above the figure (three figures share a card row); from `md` up the grid's head row is the label. */
-const FigureCell: React.FC<{ label: React.ReactNode; className?: string; children: React.ReactNode }> = ({ label, className, children }) => (
-  <div className={cn('flex min-w-0 flex-col gap-1 max-md:justify-between md:items-end md:gap-0', className)}>
-    <span className="text-control text-muted-foreground md:sr-only">{label}</span>
+const FigureCell: React.FC<{ label: React.ReactNode; className?: string; end?: boolean; children: React.ReactNode }> = ({ label, className, end, children }) => (
+  <div className={cn('flex min-w-0 flex-col gap-1 md:items-end md:gap-0', end && 'max-md:items-end', className)}>
+    <span className="whitespace-nowrap text-control text-muted-foreground md:sr-only">{label}</span>
     {children}
   </div>
 );
@@ -65,8 +65,8 @@ export const PlanFigures: React.FC<Props> = ({ workOrderId, itemId, excludeReque
   // #3589: the number never breaks, but a long unit wraps under it inside its own column instead of running into the next one.
   const figure = (n: number | undefined) => n === undefined ? '—' : <span className="min-w-0 break-words" data-testid="mrq-figure">
     <span className="whitespace-nowrap">{formatQuantity(String(n), loc)}</span>{unit && <span className="text-muted-foreground"> {unit}</span>}</span>;
-  const value = 'flex min-h-11 min-w-0 items-center text-control tabular-nums text-foreground md:justify-end';
-  const caption = 'text-control font-medium text-warning-foreground';
+  const value = 'flex min-h-11 min-w-0 items-center text-control tabular-nums text-foreground md:min-h-[var(--control-height)] md:justify-end';
+  const caption = 'whitespace-nowrap text-control font-medium text-warning-foreground';
   return (
     <div className="contents" data-testid="mrq-plan">
       <FigureCell label={t('form.figures.plan', 'Plan')} className="max-md:order-3">
@@ -78,7 +78,7 @@ export const PlanFigures: React.FC<Props> = ({ workOrderId, itemId, excludeReque
         </div>
       </FigureCell>
       <div className="min-w-0 max-md:order-5 max-md:col-span-3">{quantity}</div>
-      <FigureCell label={t('form.figures.total', 'New total')} className="max-md:order-3">
+      <FigureCell label={t('form.figures.total', 'New total')} end className="max-md:order-3">
         <div className={value} data-testid="mrq-new-total">{figure(newTotal)}</div>
         {noPlan && <div className={caption} data-testid="mrq-no-plan">{t('form.noPlan.label', 'No plan yet')}</div>}
         {overPlan && !noPlan && <div className={caption}>{t('form.overPlan', 'Over plan')}</div>}

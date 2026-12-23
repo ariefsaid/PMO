@@ -440,7 +440,7 @@ describe('StockCount', () => {
     renderAt('/stock/documents/d1/edit');
     const counted = await screen.findByLabelText(/^Counted/);
     expect(counted).toHaveValue('92');
-    expect(await screen.findByRole('combobox', { name: /^Item/ })).toHaveTextContent('CAB - Cable 4mm'); // the reopened line names its item
+    expect(await screen.findByRole('combobox', { name: /^Item/ })).toHaveTextContent('Cable 4mm · CAB'); // the reopened line names its item: the name, then the code
     await userEvent.clear(counted);
     await userEvent.type(counted, '100');
     await userEvent.click(await screen.findByRole('button', { name: /^Post count/ }));
@@ -690,6 +690,6 @@ describe('#3362 count sheet grid', () => {
     await screen.findByLabelText(/^Warehouse/);
     const sheet = await screen.findByTestId('count-sheet');
     const heads = Array.from(sheet.querySelectorAll('[aria-hidden="true"].md\\:grid > span')).map((e) => e.textContent);
-    expect(heads).toEqual(['#', 'Item', 'In system', 'Quantity', 'Direction', 'Unit cost (IDR)', '']);
+    expect(heads).toEqual(['#', 'Item', 'In system', 'Quantity', 'Direction', 'Unit cost', '']);
   });
 });

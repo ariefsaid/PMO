@@ -206,7 +206,8 @@
       "quantity": "Quantity"
     },
     "priorNeeded": "Needed by {{date}}",
-    "priorSentLabel": "Stock already sent to this work order"
+    "priorSentLabel": "Stock already sent to this work order",
+    "lineNumber": "Line {{n}}"
   },
   "inbox": {
     "scope": "Material requests",

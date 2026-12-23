@@ -1,5 +1,6 @@
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { cn } from '@/src/lib/ui/cn';
+import { Icon } from '@/src/components/blocks/Icon';
 import { FormLineSubRows } from '@/src/components/templates/FormLines';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,9 +21,10 @@ export const PriorRequestsToggle: React.FC<{ prior: number; open: boolean; onTog
   const { t } = useTranslation('materialRequests');
   return (
     <button type="button" aria-expanded={open} onClick={onToggle} aria-label={t('form.priorToggle', { defaultValue: 'already requested {{prior}}', prior })}
-      className="touch-target inline-flex min-h-11 items-center gap-1 underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className="touch-target inline-flex min-h-11 items-center gap-1 md:min-h-[var(--control-height)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       data-testid="mrq-prior-toggle">
       {children}
+      <Icon name="chev" aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
     </button>
   );
 };
@@ -40,7 +42,7 @@ export const PriorRequestsList: React.FC<Props & { open: boolean; unit?: string 
   const requested = (list.data ?? []).reduce((sum, r) => sum + r.quantity, 0);
   const sent = Math.max(0, Math.round((prior - requested) * 1000) / 1000);
   const qty = (n: number) => <>{quantityText(n)}{unit && <span className="text-muted-foreground"> {unit}</span>}</>;
-  const row = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 border-b border-border py-2.5 last:border-b-0 md:items-center md:[grid-template-columns:var(--form-lines-cols)]';
+  const row = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 border-b border-border py-2.5 last:border-b-0 max-md:first:pt-0 max-md:last:pb-0 md:items-center md:[grid-template-columns:var(--form-lines-cols)]';
   const qtyCell = 'col-start-2 row-start-1 text-right tabular-nums md:col-start-3';
   return (
     <FormLineSubRows role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} data-testid="mrq-prior-list" className="text-control text-foreground">

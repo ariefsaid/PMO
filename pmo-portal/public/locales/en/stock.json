@@ -665,7 +665,8 @@
       "differ_one": "{{count}} differs from the book",
       "differ_other": "{{count}} differ from the book",
       "noneDiffer": "none differ from the book"
-    }
+    },
+    "fillShort": "Fill from stock"
   },
   "consumption": {
     "from": "From month",

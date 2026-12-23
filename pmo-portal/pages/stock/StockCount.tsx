@@ -11,6 +11,7 @@ import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dia
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
 import { FormLine, FormLineFigure, FormLines } from '@/src/components/templates/FormLines';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
+import { cn } from '@/src/lib/ui/cn';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Combobox, NumberField, SelectField, TextArea, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
@@ -41,6 +42,8 @@ const blank = (key: number, itemId: string | null = null): Line => ({ key, itemI
 const COUNTED = /^\d+(\.\d{1,3})?$/;
 
 // #3362: one grid for the sheet. Columns from `md` up: # · Item · In system · Counted (Quantity) · Difference (Direction) · Unit cost · Remove.
+// From `md` up a field's message sits under the row, in one line, ending at its own column (it never wraps inside a narrow cell).
+const ERROR_UNDER_ROW = 'md:[&_[id$=-err]]:absolute md:[&_[id$=-err]]:right-0 md:[&_[id$=-err]]:top-full md:[&_[id$=-err]]:mt-1 md:[&_[id$=-err]]:whitespace-nowrap md:[&_[id$=-err]]:text-right';
 const SHEET_COLUMNS = '2rem minmax(0,1fr) 6.5rem 9rem 7.5rem 9rem 2.75rem';
 
 /**
@@ -80,21 +83,22 @@ const CountLineCard = React.memo(function CountLineCard({
   const unitText = (u: string) => (u ? <span className="text-muted-foreground"> {u}</span> : null);
   const varianceText = variance === undefined ? undefined : variance === '0' || variance.startsWith('-') ? quantityText(variance) : `+${quantityText(variance)}`;
   return (
-    <FormLine data-testid={`count-line-${index}`}
-      phoneCard>
-      <span className="text-control text-muted-foreground max-md:order-1 max-md:col-span-2 md:pt-2 md:tabular-nums">
+    <FormLine data-testid={`count-line-${index}`} phoneCard className={cn('max-md:grid-cols-[4rem_minmax(0,1fr)_4.75rem] max-md:gap-x-2', (qtyError || costError) && 'md:pb-9')}>
+      <span className="text-control text-muted-foreground max-md:order-1 max-md:col-span-2 md:flex md:min-h-[var(--control-height)] md:items-center md:tabular-nums">
         <span className="md:hidden">{t('count.lineNumber', 'Line {{n}}', { n: index })}</span>
         <span className="hidden md:inline">{index}</span>
       </span>
       <div className="min-w-0 max-md:order-3 max-md:col-span-3">
-        <ItemPicker label={`${t('form.item')}${number}`} required hideLabel value={line.itemId} onChange={(id) => onPatch(line.key, { itemId: id })} error={itemError} />
+        <ItemPicker label={`${t('form.item')}${number}`} required hideLabel nameFirst value={line.itemId} onChange={(id) => onPatch(line.key, { itemId: id })} error={itemError} />
       </div>
       <FormLineFigure stacked className="max-md:order-4" label={t('count.inSystem', 'In system')}>
         {system !== undefined ? <span data-testid={`system-${index}`}>{quantityText(system)}{unitText(unitCode)}</span> : '—'}
       </FormLineFigure>
-      <div className="min-w-0 max-md:order-4">
-        <NumberField label={`${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`} required hideLabel={wide} autoComplete="off"
-          suffix={unitShown || undefined} hideHelper
+      <div className={cn('flex min-w-0 flex-col gap-1 max-md:order-4', ERROR_UNDER_ROW, 'md:relative')}>
+        {/* The phone shows the plain word; the field's own label (with the line number) stays its accessible name. */}
+        <span aria-hidden className="text-control text-muted-foreground md:hidden">{t(kind === 'count' ? 'count.counted' : 'form.quantity')}</span>
+        <NumberField label={`${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`} required hideLabel autoComplete="off"
+          suffix={unitShown || undefined} hideHelper style={wide ? { minHeight: 'calc(var(--control-height) - 2px)' } : undefined}
           value={kind === 'count' ? line.counted : line.quantity} onChange={(x) => onPatch(line.key, kind === 'count' ? { counted: x } : { quantity: x })} error={qtyError}
           helper={unitCode ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: unitShown }) : undefined} />
       </div>
@@ -103,23 +107,23 @@ const CountLineCard = React.memo(function CountLineCard({
           {varianceText !== undefined ? <span className="font-semibold" data-testid={`variance-${index}`}>{varianceText}{unitText(unitCode)}</span> : '—'}
         </FormLineFigure>
       ) : (
-        <div className="min-w-0 max-md:order-4">
+        <div className="min-w-0 max-md:order-4 max-md:col-span-3">
           <SelectField label={`${t('count.direction')}${number}`} required hideLabel={wide} value={line.direction} onChange={(d) => onPatch(line.key, { direction: d as 'in' | 'out' })}
             options={[{ value: 'out', label: t('count.out') }, { value: 'in', label: t('count.in') }]} />
         </div>
       )}
       {needsCost ? (
-        <div className="min-w-0 max-md:order-5 max-md:col-span-3">
+        <div className={cn('min-w-0 max-md:order-5 max-md:col-span-3', ERROR_UNDER_ROW, 'md:relative')}>
           <NumberField label={costLabel} required={system === '0' && !line.costOnFile} hideLabel={wide} hideHelper={wide} prefix={currency} autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
             helper={line.costOnFile ? t('count.costOnFile') : system === '0' ? t('count.costNeededBecause', 'Needed because the book shows none.') : t('count.costDefault')} error={costError} />
         </div>
       ) : line.costOnFile ? (
-        <span className="text-control text-muted-foreground max-md:order-5 max-md:col-span-3 md:pt-2 md:text-right">{t('count.costOnFileShort', 'cost on file')}</span>
+        <span className="text-control text-muted-foreground max-md:order-5 max-md:col-span-3 md:flex md:min-h-[var(--control-height)] md:items-center md:justify-end">{t('count.costOnFileShort', 'cost on file')}</span>
       ) : (
-        <span aria-hidden className="hidden text-control text-muted-foreground md:block md:pt-2 md:text-right">—</span>
+        <span aria-hidden className="hidden text-control text-muted-foreground md:flex md:min-h-[var(--control-height)] md:items-center md:justify-end">—</span>
       )}
       {showRemove ? (
-        <Button type="button" variant="ghost" iconOnly className="size-11 max-md:order-2 max-md:justify-self-end md:justify-self-center"
+        <Button type="button" variant="ghost" iconOnly className="size-11 max-md:order-2 max-md:-my-3.5 max-md:-mr-2 max-md:justify-self-end md:size-8 md:justify-self-center"
           aria-label={`${t('form.removeLine')}${number}`} onClick={() => onRemove(line.key)}>
           <Icon name="trash" />
         </Button>
@@ -438,9 +442,12 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
           </div>
 
           <Card data-testid="count-sheet">
-            <CardHead level={2} subline={sheetSummary}
+            <CardHead level={2} className="flex-nowrap" subline={sheetSummary}
               actions={kind === 'count' && linesSettled && warehouseId && onHand.data ? (
-                <Button type="button" variant="outline" size="sm" onClick={fillFromOnHand}>{t('count.fill')}</Button>
+                <Button type="button" variant="outline" size="sm" aria-label={t('count.fill')} onClick={fillFromOnHand}>
+                  <span className="max-md:hidden">{t('count.fill')}</span>
+                  <span aria-hidden className="md:hidden">{t('count.fillShort', 'Fill from stock')}</span>
+                </Button>
               ) : undefined}>
               {t(kind === 'count' ? 'count.sections.sheet' : 'form.sections.lines')}
             </CardHead>
@@ -451,7 +458,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
             {warehouseId && onHand.isError && (
               <div className="px-4 pb-3"><ListState variant="error" title={t('count.onHandFailed')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void onHand.refetch()} /></div>
             )}
-            <FormLines className="mb-0 max-md:px-4 md:[&>*]:px-4"
+            <FormLines tinted className="mb-0 max-md:px-4 md:[&>*]:px-4"
               columns={SHEET_COLUMNS}
               heads={[
                 { label: '#' },
@@ -459,7 +466,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
                 { label: t('count.inSystem', 'In system'), numeric: true },
                 { label: t(kind === 'count' ? 'count.counted' : 'form.quantity'), numeric: true },
                 { label: t(kind === 'count' ? 'count.variance' : 'count.direction'), numeric: kind === 'count' },
-                { label: canSeeCost ? `${t('form.unitCost')}${currency ? ` (${currency})` : ''}` : t('count.unitCostEnterOnly', 'Unit cost (enter only)'), numeric: true },
+                { label: canSeeCost ? t('form.unitCost') : t('count.unitCostEnterOnly', 'Unit cost (enter only)'), numeric: true },
                 { label: '' },
               ]}>
               {lines.map((l, idx) => {
@@ -489,7 +496,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
                 );
               })}
             </FormLines>
-            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3 px-4 py-4">
               <Button type="button" variant="outline" size="sm" onClick={() => setLines((ls) => [...ls, blank(nextKey.current++)])}>
                 <Icon name="plus" />
                 {t('form.addLine')}

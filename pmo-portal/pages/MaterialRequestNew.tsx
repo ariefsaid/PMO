@@ -347,7 +347,7 @@ const MaterialRequestNewPage: React.FC = () => {
             <p role="status" className="text-control text-muted-foreground">{t('form.loadingSectionPlan', 'Loading the {{section}} plan…', { section: sectionWord })}</p>
           ))}
           </div>
-          <FormLines className="mb-0 max-md:px-4 md:[&>*]:px-4" columns={MRQ_COLUMNS}
+          <FormLines tinted className="mb-0 max-md:px-4 md:[&>*]:px-4" columns={MRQ_COLUMNS}
             heads={[
               { label: t('form.item', 'Item') },
               { label: t('form.figures.plan', 'Plan'), numeric: true },
@@ -373,7 +373,7 @@ const MaterialRequestNewPage: React.FC = () => {
               : unitRetry.visible ? t('form.unitUnavailable', 'Unit unavailable. Retry above the items.')
               : unitRead.isPending ? t('form.unitsLoading', 'Loading units…') : t('form.unitMissing', 'Unit unavailable for this item.');
             const quantityField = (
-              <NumberField label={t('form.quantity', 'Quantity{{unit}}', { unit: unit ? ` (${unit})` : '' })} required hideLabel={wide} suffix={unit || undefined} helper={unitHint && <span role="status">{unitHint}</span>}
+              <NumberField label={t('form.quantity', 'Quantity{{unit}}', { unit: unit ? ` (${unit})` : '' })} required hideLabel={wide} suffix={unit || undefined} style={wide ? { minHeight: 'calc(var(--control-height) - 2px)' } : undefined} helper={unitHint && <span role="status">{unitHint}</span>}
                 value={l.quantity} onChange={(v) => patch(l.key, { quantity: v })}
                 error={touched && extraErrors[i] === 'quantityDecimals' ? t('form.quantityDecimals', 'Use at most three decimals.')
                   : touched && extraErrors[i] === 'wholeOnly' ? t('form.wholeOnly', 'This item is counted in whole units. Enter a whole number.')
@@ -381,10 +381,10 @@ const MaterialRequestNewPage: React.FC = () => {
             );
             const showFigures = Boolean(l.itemId && (p || workOrderId) && !planRetry.visible);
             return (
-              <FormLine key={l.key} data-testid="mrq-line"
-                phoneCard>
-                <div className="min-w-0 max-md:order-1 max-md:col-span-2">
-                  <MaterialItemCombobox mayAddMaterial={may('create', 'stockItem')} label={t('form.item', 'Item')} required hideLabel value={l.itemId || null} onChange={(v) => patch(l.key, { itemId: v })}
+              <FormLine key={l.key} data-testid="mrq-line" phoneCard className="max-md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                <span className="text-control text-muted-foreground max-md:order-1 max-md:col-span-2 md:hidden">{t('form.lineNumber', 'Line {{n}}', { n: i + 1 })}</span>
+                <div className="min-w-0 max-md:order-3 max-md:col-span-3">
+                  <MaterialItemCombobox mayAddMaterial={may('create', 'stockItem')} label={t('form.item', 'Item')} required hideLabel compactSelected value={l.itemId || null} onChange={(v) => patch(l.key, { itemId: v })}
                     error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined} />
                 </div>
                 {showFigures && !plans.isPending && p
@@ -394,7 +394,7 @@ const MaterialRequestNewPage: React.FC = () => {
                     section={!allocationRetry.visible && sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0, newTotal: Math.round(((sp.sectionPriorQty ?? 0) + q) * 1000) / 1000, over: sectionOver } : null} />
                   : <PlanFigureGap quantity={quantityField} />}
                 {lines.length > 1
-                  ? <Button type="button" variant="ghost" iconOnly className="size-11 max-md:order-2 max-md:justify-self-end md:col-start-6 md:row-start-1 md:justify-self-center" aria-label={t('form.removeLine', 'Remove item')} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Icon name="trash" /></Button>
+                  ? <Button type="button" variant="ghost" iconOnly className="size-11 max-md:order-2 max-md:-my-3.5 max-md:-mr-2 max-md:justify-self-end md:col-start-6 md:row-start-1 md:size-8 md:justify-self-center" aria-label={t('form.removeLine', 'Remove item')} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Icon name="trash" /></Button>
                   : <span aria-hidden className="hidden md:col-start-6 md:row-start-1 md:block" />}
                 {(showFigures && plans.isPending) && <div className="min-w-0 max-md:order-6 max-md:col-span-3 md:col-span-full"><ListState variant="loading" rows={1} /></div>}
                 {showFigures && !plans.isPending && !p && <p className="text-control text-muted-foreground max-md:order-6 max-md:col-span-3 md:col-span-full" data-testid="mrq-plan">{t('form.planUnknown', 'Plan figures unavailable')}</p>}
@@ -411,7 +411,7 @@ const MaterialRequestNewPage: React.FC = () => {
             );
           })}
           </FormLines>
-          <div className="px-4 py-3">
+          <div className="px-4 py-4">
             <Button type="button" variant="outline" size="sm" onClick={() => setLines((ls) => [...ls, newLine()])}><Icon name="plus" />{t('form.addLine', 'Add item')}</Button>
           </div>
           </CardPad>

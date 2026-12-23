@@ -45,6 +45,8 @@ export interface ComboboxOption {
   wrapLabel?: boolean;
   /** Optional non-truncating labels shown as separate badges in the option row. */
   badges?: string[];
+  /** In the closed field only: the name, then ` · sub` in grey on the same line, cut at the end (the name stays). */
+  inlineSub?: boolean;
   /** Optional 2-letter avatar for the chip/row. */
   initials?: string;
   /** The option is listed but cannot be chosen (for example a bill that is not payable yet). */
@@ -395,7 +397,9 @@ export const Combobox: React.FC<ComboboxProps> = ({
                 {selected.initials && <Avatar name={selected.label} initials={selected.initials} size="xs" decorative />}
                 {/* #3581: the chosen record keeps what told it apart in the list. A short code sits beside the name, as in the
                     option row; a longer specification takes its own muted line, so two records with one name still differ. */}
-                {selected.sub && (selected.wrapLabel || selected.badges?.length) ? (
+                {selected.sub && selected.inlineSub ? (
+                  <span className="min-w-0 flex-1 truncate">{selected.label}<span className="text-muted-foreground"> · {selected.sub}</span></span>
+                ) : selected.sub && (selected.wrapLabel || selected.badges?.length) ? (
                   // w-0: the line is cut short to the field, never widens it (a fieldset grows to its content's width).
                   <span className="flex w-0 min-w-0 flex-1 flex-col py-0.5">
                     <span className="truncate">{selected.label}</span>

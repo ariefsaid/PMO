@@ -665,7 +665,8 @@
       "lines_one": "{{count}} baris",
       "differ_one": "{{count}} berbeda dari buku"
     },
-    "reasonNeeded_one": "Wajib diisi karena {{count}} baris berbeda."
+    "reasonNeeded_one": "Wajib diisi karena {{count}} baris berbeda.",
+    "fillShort": "Isi dari stok"
   },
   "consumption": {
     "from": "Dari bulan",
