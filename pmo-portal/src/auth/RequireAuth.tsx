@@ -73,7 +73,7 @@ const ProfileErrorPage: React.FC<{ onRetry: () => void; retrying: boolean }> = (
           <Icon name="alert" className="size-5 shrink-0 text-destructive" />
           <div className="min-w-0 flex-1">
             <h1 className="text-page font-semibold text-foreground">
-              {t('auth:profileLoadError.title', 'Unable to load your profile.')}
+              {t('auth:profileLoadError.title', 'Your profile could not be loaded.')}
             </h1>
             <p className="mt-px text-control text-muted-foreground">
               {t('auth:profileLoadError.body', 'Check your connection and try again.')}
