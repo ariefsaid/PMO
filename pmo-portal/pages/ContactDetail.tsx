@@ -198,7 +198,6 @@ const ContactDetail: React.FC = () => {
           <CardPad><ContactActivityPanel contactId={contact.id} canLog={canLog} logFormOpen={logFormOpen} onLogFormOpenChange={setLogFormOpen} /></CardPad>
         </Card>}
         parentInBreadcrumb={canOpenBreadcrumbParent('/contacts', breadcrumbRole)}
-        backOnPhone
         trail={[{ label: t('contactDetail.backToContacts', 'Contacts'), href: '/contacts' }, { label: contact.full_name }]}
         back={{ label: t('contactDetail.backToContacts', 'Contacts'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
         header={<RecordHeader

@@ -1427,7 +1427,9 @@ function DataGridTableHeadRowCell<TData extends object>({
         props.tableLayout?.cellSelection ? firstLeaf.getIndex() + 1 : undefined
       }
       // pmo: the header's name is its title, never the resize handle's label inside it.
-      aria-label={column.columnDef.meta?.headerAriaLabel ?? column.columnDef.meta?.headerTitle}
+      aria-label={column.columnDef.meta?.headerLabelledBy ? undefined : column.columnDef.meta?.headerAriaLabel ?? column.columnDef.meta?.headerTitle}
+      aria-labelledby={column.columnDef.meta?.headerLabelledBy}
+      aria-describedby={column.columnDef.meta?.headerDescribedBy}
       data-col-id={column.id}
       data-col-key={column.id} // pmo: the hand-built table's header key, read by list tests and the layout proof
       data-header-id={header.id}
@@ -1628,6 +1630,7 @@ function DataGridTableHeadRowCellResize<TData extends object>({
       table.options.columnResizeMode
     ) === "onEnd"
   const stopResizeSessionRef = useRef<(() => void) | undefined>(undefined)
+  const keyboardStartRef = useRef<number | undefined>(undefined)
 
   // End a live drag if the handle unmounts mid-resize so document listeners
   // and the app-wide col-resize cursor don't outlive the grid.
@@ -1680,7 +1683,7 @@ function DataGridTableHeadRowCellResize<TData extends object>({
     <span
       data-slot="data-grid-table-resize-handle"
       // pmo: keyboard resizing (the hand-built table's AC-TBL-RESIZE-001 contract): a focusable
-      // separator; arrows step 16px, Home/End jump to the column's bounds.
+      // separator; arrows step 16px (64px with Shift), Home/End jump to the column's bounds.
       role="separator"
       aria-orientation="vertical"
       aria-label={i18n.labels.resizeColumn(getColumnHeaderLabel(column))}
@@ -1688,13 +1691,30 @@ function DataGridTableHeadRowCellResize<TData extends object>({
       aria-valuemax={column.columnDef.maxSize}
       aria-valuenow={header.getSize()}
       tabIndex={0}
+      onFocus={() => { keyboardStartRef.current = header.getSize() }}
       onKeyDown={(event) => {
+        // Enter puts the default width back; Escape puts back the width the handle had when it took focus.
+        if (event.key === "Enter") {
+          event.preventDefault()
+          event.stopPropagation()
+          column.resetSize()
+          keyboardStartRef.current = column.columnDef.size
+          return
+        }
+        if (event.key === "Escape") {
+          const start = keyboardStartRef.current
+          if (start === undefined) return
+          event.preventDefault()
+          table.setColumnSizing((sizing) => ({ ...sizing, [column.id]: start }))
+          return
+        }
+        const step = event.shiftKey ? 64 : 16
         const min = column.columnDef.minSize ?? 20
         const max = column.columnDef.maxSize ?? 900
         const current = header.getSize()
         const next =
-          event.key === "ArrowLeft" ? current - 16
-            : event.key === "ArrowRight" ? current + 16
+          event.key === "ArrowLeft" ? current - step
+            : event.key === "ArrowRight" ? current + step
               : event.key === "Home" ? min
                 : event.key === "End" ? max
                   : undefined
@@ -1957,7 +1977,16 @@ function DataGridTableFoot({ children }: { children: ReactNode }) {
   )
 }
 
-function DataGridTableFootRow({ children }: { children: ReactNode }) {
+function DataGridTableFootRow({
+  children,
+  className,
+  fillCell = true,
+}: {
+  children: ReactNode
+  className?: string
+  /** pmo: false when the caller places DataGridTableFillFootCell itself, before end-pinned cells. */
+  fillCell?: boolean
+}) {
   const { props, table } = useDataGrid()
   const footRowBottomBorderClasses = "[&:not(:last-child)>td]:border-b"
 
@@ -1977,11 +2006,12 @@ function DataGridTableFootRow({ children }: { children: ReactNode }) {
           props.tableLayout?.columnsResizable &&
           (props.tableLayout?.columnsPinnable ||
             !hasDataGridTableRightPinnedColumns(table)) &&
-          "[&>td:has(+td[data-slot=data-grid-table-fill-foot-cell])]:border-e-0"
+          "[&>td:has(+td[data-slot=data-grid-table-fill-foot-cell])]:border-e-0",
+        className
       )}
     >
       {children}
-      <DataGridTableFillFootCell />
+      {fillCell ? <DataGridTableFillFootCell /> : null}
     </tr>
   )
 }
@@ -1990,18 +2020,25 @@ function DataGridTableFootRowCell({
   children,
   colSpan,
   className,
+  columnId,
 }: {
   children?: ReactNode
   colSpan?: number
   className?: string
+  /** pmo: the column this cell belongs to, so it stays with a pinned column while the table scrolls. */
+  columnId?: string
 }) {
-  const { props } = useDataGrid()
+  const { props, table } = useDataGrid()
+  const column = columnId === undefined ? undefined : table.getColumn(columnId)
+  const isPinned = column?.getIsPinned()
   const spacing = footerCellSpacingVariants({
     size: props.tableLayout?.dense ? "dense" : "default",
   })
   return (
     <td
       colSpan={colSpan}
+      style={column && isPinned ? getPinningStyles(column) : undefined}
+      data-pinned={isPinned || undefined}
       className={cn(
         "text-secondary-foreground/80 align-middle font-medium",
         spacing,
@@ -2120,8 +2157,10 @@ function DataGridTableBodyRow<TData extends object>({
   const isRowPinned = row.getIsPinned()
   const rowStatus = props.getRowStatus?.(row.original)
   const clickable = !!props.onRowClick && (props.canClickRow?.(row.original) ?? true)
+  const domId = props.getRowDomId?.(row.original)
 
-  const bodyRowBottomBorderClasses = "[&:not(:last-child)>td]:border-b"
+  // pmo: a row header cell is a `th`; it carries the same rule as its row.
+  const bodyRowBottomBorderClasses = "[&:not(:last-child)>:is(td,[data-row-header])]:border-b"
 
   return (
     <tr
@@ -2136,7 +2175,11 @@ function DataGridTableBodyRow<TData extends object>({
           : undefined
       }
       data-index={dataIndex}
-      id={context.props.getRowDomId?.(row.original)}
+      id={domId}
+      // pmo: a row with a DOM id is a place a route scrolls to and focuses.
+      tabIndex={domId ? -1 : undefined}
+      data-testid={context.props.getRowTestId?.(row.original) || undefined}
+      data-current={context.props.isCurrentRow?.(row.original) || undefined}
       data-row-id={row.id}
       data-depth={row.depth || undefined}
       data-row-pinned={isRowPinned || undefined}
@@ -2166,8 +2209,8 @@ function DataGridTableBodyRow<TData extends object>({
            background instead, the row-status treatment. Pinning used only as
            an ordering lock leaves cells transparent, so the premix would paint
            a second, different hover colour: gate it on the same flag. */
-        props.tableLayout?.columnsPinnable && "data-[state=selected]:[&>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--data-grid-surface,var(--data-grid-card-surface,var(--background))))]",
-        clickable && props.tableLayout?.columnsPinnable && "hover:[&>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--data-grid-surface,var(--data-grid-card-surface,var(--background))))]",
+        props.tableLayout?.columnsPinnable && "data-[state=selected]:[&>[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--data-grid-surface,var(--data-grid-card-surface,var(--background))))]",
+        clickable && props.tableLayout?.columnsPinnable && "hover:[&>[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--data-grid-surface,var(--data-grid-card-surface,var(--background))))]",
         // Optional CRUD indications, active only when getRowStatus is
         // wired; the warning-muted defaults yield to tableClassNames
         // overrides per status. Pinned cells must stay OPAQUE (they hide
@@ -2298,13 +2341,18 @@ function DataGridTableBodyRowCell<TData extends object>({
   // renderer call prototype APIs that were never assigned.
   const cellSelectionOn =
     !!props.tableLayout?.cellSelection && table.atoms.cellSelection != null
+  // pmo: `meta.rowHeader` makes this cell the row's header for assistive technology.
+  const rowHeader = column.columnDef.meta?.rowHeader
+  const isRowHeader = typeof rowHeader === "function" ? rowHeader(row.original) : !!rowHeader
+  const CellTag = isRowHeader ? "th" : "td"
   const rangeSelectionOn =
     cellSelectionOn && props.tableLayout?.cellSelectionMode !== "single"
 
   const renderTd = (
     selection: ReturnType<typeof getDataGridCellSelectionCellAttrs> | null
   ) => (
-    <td
+    <CellTag
+      {...(isRowHeader ? { scope: "row", "data-row-header": true } : null)}
       ref={dndRef}
       // The id is what the controller's aria-activedescendant points at, so
       // a screen reader tracks the focused cell through the container-focus
@@ -2466,7 +2514,7 @@ function DataGridTableBodyRowCell<TData extends object>({
             )}
           />
         )}
-    </td>
+    </CellTag>
   )
 
   if (!cellSelectionOn) return renderTd(null)
@@ -3139,6 +3187,7 @@ export {
   DataGridTableBodyRowSkeletonCell,
   DataGridTableEmpty,
   DataGridTableFillBodyCell,
+  DataGridTableFillFootCell,
   DataGridTableFillHeadCell,
   DataGridTableFoot,
   DataGridTableFootRow,

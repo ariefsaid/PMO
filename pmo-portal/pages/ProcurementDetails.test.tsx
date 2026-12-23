@@ -630,16 +630,13 @@ describe('ProcurementDetails — Batch-A cleanup (E4 / H2 / G5)', () => {
     expect(within(tracker).getByText('Pay')).toBeInTheDocument();
   });
 
-  it('H2: the success render has no ALWAYS-VISIBLE BackBar; the mobile BackBar (≤920px) is CSS-hidden on desktop', () => {
+  it('H2: the success render has no ALWAYS-VISIBLE BackBar; the mobile BackBar is CSS-hidden on desktop', () => {
     renderPage();
     // The record is loaded; the RecordHeader heading is present.
     expect(screen.getByRole('heading', { name: /Workstations for HQ/i })).toBeInTheDocument();
     // C-IMP-1 (AC-S6-3): a mobile BackBar IS in the DOM for mobile back-nav (≤920px),
-    // but it is wrapped in `hidden max-[920px]:block` — CSS-only, single render.
-    // The wrapper must carry `hidden` to keep desktop unchanged (I7 intent preserved).
-    const mobileBackBarWrapper = screen.getByTestId('mobile-back-bar');
-    expect(mobileBackBarWrapper).toBeInTheDocument();
-    expect(mobileBackBarWrapper.className).toContain('hidden');
+    // but it is `hidden` above 1100px, where the top bar shows the parent — CSS-only, single render.
+    expect(within(screen.getByTestId('mobile-back-bar')).getByRole('button').parentElement).toHaveClass('hidden');
   });
 
   it('E4: the success render has no disabled "Audit trail" stub action', () => {

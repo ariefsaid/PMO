@@ -285,12 +285,10 @@ describe('AC-S6-3 (C-IMP-1): BackBar present in success render DOM for mobile ba
     expect(backBtn).toBeInTheDocument();
   });
 
-  it('AC-S6-3: the mobile BackBar carries max-[920px]:block and hidden classes (CSS-only show/hide)', () => {
+  it('AC-S6-3: the mobile BackBar carries max-[1100px]:flex and hidden classes (CSS-only show/hide)', () => {
     renderPage();
-    const mobileBackBar = screen.getByTestId('mobile-back-bar');
-    // Must be hidden on desktop (hidden = display:none by default) and block on mobile.
-    expect(mobileBackBar.className).toContain('hidden');
-    expect(mobileBackBar.className).toContain('max-[920px]:block');
+    // Hidden on desktop, shown at every width where the top bar drops the parent link.
+    expect(screen.getByTestId('mobile-back-bar').querySelector('button')!.parentElement).toHaveClass('hidden', 'max-[1100px]:flex');
   });
 
   it('AC-S6-3: clicking the mobile BackBar navigates to /procurement', async () => {

@@ -179,7 +179,10 @@ const PayablesPage: React.FC = () => {
       key: 'status',
       header: t('financeHub:hub.fix.payables.statusHeader', 'Status'),
       kind: 'status',
-      size: 130,
+      // Wide enough for the whole state word ("Menunggu pembayaran") on one line.
+      size: 172,
+      minSize: 172,
+      maxSize: 172,
       cell: (row) => {
         const status = statusOf(row);
         const variant = status === 'held' ? 'lost' : status === 'scheduled' ? 'warn' : 'neutral';
