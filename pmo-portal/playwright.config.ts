@@ -67,9 +67,6 @@ export default defineConfig({
   // No retries anywhere: a real failure runs once (not 3x), and a flake fails instead of being
   // retried green — which is also why no lane passes --fail-on-flaky-tests any more.
   retries: 0,
-  // A project page loads about 200 script files; a busy CI runner draws it after more than 5 s (23 Dec 2026, two full runs).
-  // CI waits 10 s for content. Put this back to the default when the page files are grouped.
-  expect: { timeout: process.env.CI ? 10_000 : 5_000 },
   // #306: session-injection removes the per-spec bcrypt that forced workers:1. If CI surfaces
   // shared-DB DATA-race flakes (not auth), revert to `process.env.CI ? 1` — the auth-reuse win
   // stands regardless; DB data isolation is a separate follow-up.
