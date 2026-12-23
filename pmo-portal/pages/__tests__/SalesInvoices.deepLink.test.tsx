@@ -21,6 +21,8 @@ const hoisted = vi.hoisted(() => ({
   incomingPaymentsArgs: undefined as unknown[] | undefined,
   salesInvoicesArgs: undefined as unknown[] | undefined,
   getInvoice: vi.fn(),
+  getProject: vi.fn(),
+  projectOptionsArgs: undefined as unknown[] | undefined,
   projectOptions: [{ value: 'project-1', label: 'Northwind Build', contractualName: 'Northwind Build', sub: 'NW-1', clientId: 'cust-1', subjectToVat: false, taxRate: null, archived: false, customerContractRef: 'CLIENT-PO-1' }],
   incomingPaymentsState: {
     data: [{
@@ -153,7 +155,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 
 vi.mock('@/src/lib/repositories', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/lib/repositories')>();
-  return { ...actual, repositories: { ...actual.repositories, revenue: { ...actual.repositories.revenue, getInvoice: hoisted.getInvoice } } };
+  return { ...actual, repositories: { ...actual.repositories, revenue: { ...actual.repositories.revenue, getInvoice: hoisted.getInvoice }, project: { ...actual.repositories.project, getWithRefs: hoisted.getProject } } };
 });
 vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({
   routeDomainWrite: vi.fn(() => 'pmo'),
@@ -170,7 +172,7 @@ vi.mock('@/src/hooks/useOdooRevenue', async (orig) => ({ ...(await orig<Record<s
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => hoisted.revenueMode }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-16', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useInvoiceProjectOptions: () => ({ data: hoisted.projectOptions }),
+  useInvoiceProjectOptions: (...args: unknown[]) => { hoisted.projectOptionsArgs = args; return { data: hoisted.projectOptions }; },
   useClientCompanyOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [] }) }));
@@ -271,6 +273,14 @@ describe('SalesInvoices — a paired PMO copy by direct link (ECA-5 M10)', () =>
     renderAt('/sales-invoices/inv-paired');
     expect(await screen.findByText('Sales invoices could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('Invoice not found')).not.toBeInTheDocument();
+  });
+  it('a record address names its project by id and leaves the whole project list unread', async () => {
+    hoisted.getInvoice.mockReset();
+    hoisted.getInvoice.mockResolvedValue({ ...SEED_INVOICES[1], project_id: 'project-9' });
+    hoisted.getProject.mockReset().mockResolvedValue({ id: 'project-9', name: 'Harbour Works' });
+    renderAt('/sales-invoices/inv-2');
+    await waitFor(() => expect(hoisted.getProject).toHaveBeenCalledWith('project-9'));
+    expect(hoisted.projectOptionsArgs?.[0]).toEqual({ enabled: false });
   });
   it('a record address reads its one invoice by id and leaves the whole list unread', async () => {
     hoisted.getInvoice.mockReset();

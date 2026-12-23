@@ -49,13 +49,14 @@ vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-self', org_id: 'org-1' } }) }));
 
-// Project FK options back the project-link display name on the detail page.
-const { projectOptions } = vi.hoisted(() => ({
-  projectOptions: { data: [] as { value: string; label: string }[] },
-}));
-vi.mock('@/src/hooks/useFkOptions', () => ({
-  useProjectOptions: () => projectOptions,
-}));
+// One project read by id backs the project-link display name on the detail page.
+const { linkedProject, useProject } = vi.hoisted(() => {
+  const linkedProject = { data: undefined as { id: string; name: string } | undefined };
+  return { linkedProject, useProject: vi.fn((_id: string | undefined) => linkedProject) };
+});
+vi.mock('@/src/hooks/useProjects', () => ({ useProject }));
+// Only the edit form lists projects.
+vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [] }) }));
 
 let realRole: Role = 'Admin';
 vi.mock('@/src/auth/impersonation', () => ({
@@ -99,7 +100,8 @@ beforeEach(() => {
   detailState.isPending = false;
   detailState.isError = false;
   detailState.error = null;
-  projectOptions.data = [];
+  linkedProject.data = undefined;
+  useProject.mockClear();
   evidenceState.data = [];
   linkedTaskState.data = { project_id: 'p1' };
   mutations.update.mutateAsync.mockClear().mockResolvedValue(undefined);
@@ -361,10 +363,11 @@ describe('IncidentDetail', () => {
 
   it('AC-IN-PROJ-010: a linked incident renders a click-to-open Project link to /projects/:id', () => {
     detailState.data = { ...incident, project_id: 'p1' };
-    projectOptions.data = [{ value: 'p1', label: 'Eastfield Phase 2' }];
+    linkedProject.data = { id: 'p1', name: 'Eastfield Phase 2' };
     renderPage('Admin');
     const link = screen.getByRole('link', { name: /open eastfield phase 2/i });
     expect(link).toHaveAttribute('href', '/projects/p1');
+    expect(useProject).toHaveBeenCalledWith('p1');
   });
 
   it('AC-IN-PROJ-010: an unlinked incident shows the Project field em-dash, no link', () => {
@@ -491,7 +494,7 @@ describe('IncidentDetail record header', () => {
 
   it('shows project, location, person in charge and fix-by date as key facts', () => {
     assigneeState.data = [{ value: 'u-boss', label: 'Pak Budi' }];
-    projectOptions.data = [{ value: 'p1', label: 'Tower A' }];
+    linkedProject.data = { id: 'p1', name: 'Tower A' };
     detailState.data = { ...incident, assignee_id: 'u-boss', project_id: 'p1', due_at: '2026-03-30T00:00:00Z' };
     renderPage('Admin');
     const header = screen.getByTestId('record-header');
