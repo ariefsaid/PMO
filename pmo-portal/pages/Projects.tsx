@@ -3,6 +3,7 @@ import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
 import { LeadsInPipelineHint } from './projects/LeadsInPipelineHint';
 import { ProjectsFinding } from './projects/ProjectsFinding';
+import { useNavigate } from 'react-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FigureScope, FigureHiddenLine, useFigureReport } from '@/src/components/blocks/figures';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -119,6 +120,7 @@ const Projects: React.FC = () => {
       byProjectId: new Map<string, boolean>(all.map((project) => [project.id, isAtRiskActual(project)] as const)),
     };
   }, [all, currentUser?.id, isAtRiskActual, moneyError, moneyPending]);
+  const navigate = useNavigate();
   const { openRecord } = useListReturn({ list: 'projects', contentReady: !isPending && !isError });
   const { updateHeader, archive } = useProjectMutations();
 
@@ -151,7 +153,7 @@ const Projects: React.FC = () => {
   // Mirrors Companies.tsx:141-147 pattern. Gated by the same can() checks the
   // detail-header uses (edit | archive project). ARCHIVE_ROLES = Admin·Exec.
   const rowMenu = (p: ProjectWithRefs): RowMenuItem[] => {
-    const items: RowMenuItem[] = [{ label: t('projects:actions.viewTasks', 'View tasks'), onClick: () => openRecord(`/projects/${p.id}/tasks`) }];
+    const items: RowMenuItem[] = [{ label: t('projects:actions.viewTasks', 'View tasks'), onClick: () => navigate(`/projects/${p.id}/tasks`) }];
     if (canEdit)
       items.push({ label: t('projects.actions.edit', 'Edit'), onClick: () => { setActionsRequested(true); setEditTarget(p); } });
     if (canArchive)
