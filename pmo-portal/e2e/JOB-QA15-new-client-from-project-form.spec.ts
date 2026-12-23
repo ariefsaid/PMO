@@ -21,7 +21,8 @@ test('JOB-QA15 a project manager adds a new client without leaving the project f
   await stubErpProjectSync(page);
   await page.goto('/projects/new');
   await page.getByLabel(/project name/i).fill(project);
-  await page.getByRole('button', { name: 'New company' }).click();
+  // #3709 added a second New company button beside the End customer field; exact picks the client's.
+  await page.getByRole('button', { name: 'New company', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'New company' });
   await dialog.getByLabel(/^Company name/).fill(client);
   await dialog.getByRole('button', { name: 'Create company' }).click();
