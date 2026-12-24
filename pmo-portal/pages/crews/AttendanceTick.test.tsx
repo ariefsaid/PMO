@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
   placements: { isError: false, isPending: false, refetch: vi.fn() },
   workers: { isError: false, isPending: false, refetch: vi.fn() },
   workerReads: [] as Array<{ ids: string[]; enabled: boolean }>, placementReads: [] as Array<{ date: string; enabled: boolean }>,
+  batch: vi.fn(<T,>(run: () => Promise<T>) => run()),
   record: vi.fn(), upload: vi.fn(), generate: vi.fn(), decide: vi.fn(), clear: vi.fn(),
 }));
 vi.mock('@/src/hooks/useCrews', () => ({
@@ -52,6 +53,7 @@ vi.mock('@/src/hooks/useCrews', () => ({
   },
   useCrewWorkOrders: () => ({ data: [{ id: 'wo1', wo_number: 'WO-1', title: 'Pipe rack' }], isLoading: false, isError: false, refetch: vi.fn() }),
   useAttendanceMutations: () => ({
+    batch: h.batch,
     record: { mutateAsync: h.record }, uploadPhoto: { mutateAsync: h.upload },
     generateWeek: { mutateAsync: h.generate }, decideWeek: { mutateAsync: h.decide }, clearFollow: { mutateAsync: h.clear },
   }),
@@ -412,6 +414,29 @@ describe('attendance tick screen (#2528)', () => {
     await user.click(screen.getByRole('button', { name: 'Send the week for approval' }));
     await waitFor(() => expect(h.generate).toHaveBeenCalledTimes(6));
     expect(h.generate.mock.calls.map((c) => c[0])).toContainEqual({ workerId: 'w4', weekStart: '2026-11-16' });
+  });
+
+  it('sending the week runs four people at a time, refreshes once, and still names each refusal', async () => {
+    const user = userEvent.setup();
+    h.batch.mockClear();
+    h.day.data = people.map((_, i) => ({ id: `a${i}`, worker_id: `w${i + 1}`, status: 'present', hours: 8, overtime_hours: null, reason: null }));
+    let live = 0; let peak = 0;
+    h.generate = vi.fn(async (v: { workerId: string }) => {
+      live += 1; peak = Math.max(peak, live);
+      await new Promise((r) => setTimeout(r, 10));
+      live -= 1;
+      if (v.workerId === 'w2') throw new Error('ATT_WEEK_EMPTY');
+      if (v.workerId === 'w3') throw new Error('refused here');
+      return { mode: 'timesheet', timesheet_id: 't', changed: true };
+    });
+    renderAt();
+    await user.click(screen.getByRole('button', { name: 'Send the week for approval' }));
+    await waitFor(() => expect(h.generate).toHaveBeenCalledTimes(6));
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(4);
+    expect(h.batch).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/Citra: .*refused here/)).toBeInTheDocument();
+    expect(screen.queryByText(/Budi:/)).toBeNull();
   });
 
   it('AC-CRW-014 a user who is not the crew\'s field controller cannot save', () => {

@@ -4,6 +4,7 @@ import {
   type AttendanceRowInput, type CrewInput, type CrewWorkerInput, type PlacementInput, type RosterInput, type StandardRoleInput,
 } from '@/src/lib/repositories/crews';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
+import { useBatchedRefresh } from '@/src/hooks/useBatchedRefresh';
 
 /**
  * Crews, roster and attendance (#2528) over the repository seam (ADR-0017). Keys carry org_id (tenant scope).
@@ -114,8 +115,11 @@ export function useAwaitingAttendance(enabled: boolean) {
 
 export function useAttendanceMutations() {
   const invalidate = useInvalidate([...ATTENDANCE_QUERY_ROOTS, 'timesheets', 'approvals']);
-  const after = { onSuccess: () => { void invalidate(); } };
+  // `batch` holds the per-person refreshes of a fan-out ("Send the week") and refreshes once after the last.
+  const { refresh, batch } = useBatchedRefresh(invalidate);
+  const after = { onSuccess: () => { refresh(); } };
   return {
+    batch,
     record: useMutation({
       mutationFn: (v: { workOrderId: string; date: string; rows: AttendanceRowInput[] }) =>
         attendanceRepository.record(v.workOrderId, v.date, 'roster_tick', v.rows),
