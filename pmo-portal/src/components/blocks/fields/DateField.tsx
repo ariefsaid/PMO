@@ -1,6 +1,5 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Calendar } from '@/src/components/shadcn/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
 import { formatIsoDay } from '@/src/lib/format';
 import { getDateLocale } from '@/src/lib/locale/activeLocale';
@@ -10,6 +9,12 @@ import { cn } from '@/src/lib/ui/cn';
 import { FieldShell, compactControlShell, formControlInvalid } from '@/src/components/blocks/form/FieldShell';
 import { formControlShell } from '@/src/components/shadcn/input';
 import { Icon } from '@/src/components/blocks/Icon';
+
+// The calendar (and react-day-picker) loads when a popover first opens, not with every form page.
+const Calendar = React.lazy(() => import('./DateFieldCalendar'));
+
+// Same box as a month grid (7 day cells of 1.75rem + padding), so the popover does not jump when the calendar arrives.
+const CalendarPlaceholder = () => <div data-testid="date-field-calendar-loading" className="h-[17.5rem] w-[13.25rem]" aria-hidden="true" />;
 
 // The one date field. Value contract: an ISO `yyyy-mm-dd` string in and out ('' = no date).
 // Desktop: a typed field ("16 Nov 2026") with a calendar popover. Phone (coarse pointer): the operating
@@ -211,6 +216,7 @@ export const DateField: React.FC<DateFieldProps> = ({
               finalFocus={inputRef}
             >
               <div ref={calendarRef}>
+                <Suspense fallback={<CalendarPlaceholder />}>
                 <Calendar
                   mode="single"
                   autoFocus
@@ -228,6 +234,7 @@ export const DateField: React.FC<DateFieldProps> = ({
                     setOpen(false);
                   }}
                 />
+                </Suspense>
               </div>
             </PopoverContent>
           </Popover>
