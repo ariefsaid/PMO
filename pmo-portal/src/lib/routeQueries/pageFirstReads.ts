@@ -14,6 +14,10 @@ import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyColl
 import { crewsKey } from './listFirstReads';
 import { orgSwitchQuery } from './useOrgSwitch';
 import { subjectDocumentsQuery } from './recordDetails';
+import { erpPurchasesQuery, salesInvoicesQuery } from './projectArea';
+import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
+import { EXPIRY_WINDOW_DAYS } from '@/src/lib/db/documentExpiry';
+import { isPriceVisibilityResolved } from '@/src/lib/priceReadPath';
 import { addDays, addMonths } from '@/src/lib/reports/months';
 
 /**
@@ -53,6 +57,22 @@ type PageReads = (context: { params: URLSearchParams; client: QueryClient; ident
 
 const stockWarehouses = (orgId: string): FirstRead => ({ queryKey: ['stock-warehouses', orgId, 'all'], queryFn: () => repositories.stock.master.listWarehouses(true) });
 
+// These rows carry prices, so they start only once the price answer is known.
+const receivables: Page = {
+  feature: 'revenue',
+  reads: ({ identity: { orgId }, start, may }) => {
+    if (!may('view', 'finance') || !isPriceVisibilityResolved()) return;
+    void start(salesInvoicesQuery(orgId));
+    void start({ queryKey: ['incomingPayments', orgId, 'all', 'all-invoices'], queryFn: () => repositories.revenue.listPayments({}) });
+  },
+};
+const workInHandReads: PageReads = ({ identity: { orgId }, start, may }) => {
+  if (may('view', 'workInHand') && isPriceVisibilityResolved()) void start({ queryKey: ['work-in-hand', orgId], queryFn: ({ signal }) => repositories.workInHand.get(undefined, signal), staleTime: 60_000 });
+};
+const expiringDocuments: Page = {
+  reads: ({ identity: { orgId }, start }) => void start({ queryKey: ['document-expiry', orgId, EXPIRY_WINDOW_DAYS], queryFn: () => repositories.documentExpiry.listExpiring(EXPIRY_WINDOW_DAYS) }),
+};
+
 interface Page { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: PageReads }
 const PAGES: Record<string, Page> = {
   '/calendar': {
@@ -74,6 +94,35 @@ const PAGES: Record<string, Page> = {
     feature: 'management_pack',
     reads: ({ identity: { orgId }, start, may }) => {
       if (may('view', 'finance')) void start({ queryKey: ['managementPack', orgId, 'default', 'default'], queryFn: () => repositories.reports.managementPack({}) });
+    },
+  },
+  '/finance/payables': {
+    feature: 'procurement',
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (!may('view', 'finance') || !isPriceVisibilityResolved()) return;
+      void start({ queryKey: [...procurementsKey(orgId, false, false, true), 'Vendor Invoiced'], queryFn: ({ signal }) => repositories.procurement.list({ signal, lean: true, status: 'Vendor Invoiced' }) });
+      void start(erpPurchasesQuery(orgId));
+    },
+  },
+  '/finance/receivables': receivables,
+  '/finance/receivables/invoices': receivables,
+  '/finance/receivables/payments': receivables,
+  // The two old addresses forward to Receivables.
+  '/sales-invoices': receivables,
+  '/incoming-payments': receivables,
+  '/projects/work-in-hand': { reads: workInHandReads },
+  '/finance/work-in-hand': { feature: 'revenue', reads: workInHandReads },
+  '/sales': {
+    feature: 'sales_pipeline',
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (may('transition', 'project') && isPriceVisibilityResolved()) void start({ queryKey: ['sales-pipeline', orgId], queryFn: () => repositories.dashboard.salesPipeline() });
+    },
+  },
+  '/expiring-documents': expiringDocuments,
+  '/equipment/expiring': expiringDocuments,
+  '/administration/integrations': {
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (may('manage', 'integration')) void start({ queryKey: ['integrations', 'bindings', orgId], queryFn: () => repositories.integrations.listBindings(orgId) });
     },
   },
   '/incidents/closing-time': {

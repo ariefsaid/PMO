@@ -32,7 +32,9 @@ const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> 
 const projectManagerRole = 'Project Manager';
 
 /** Pages whose first reads are in routeQueries/pageFirstReads. That file loads only for them. */
-const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment', '/finance/reports', '/calendar', '/incidents/closing-time'];
+const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment', '/finance/reports', '/calendar', '/incidents/closing-time',
+  '/finance/payables', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/sales-invoices', '/incoming-payments', '/projects/work-in-hand', '/finance/work-in-hand', '/sales',
+  '/expiring-documents', '/equipment/expiring', '/administration/integrations'];
 /** Record pages whose first reads are in that file too. */
 const RECORD_FIRST_READ = /^\/(?:(?:companies|contacts)\/[^/]+(?:\/[^/]+)?|(?:equipment\/assets|expenses|imprest|views)\/(?!new$)[^/]+)$/;
 

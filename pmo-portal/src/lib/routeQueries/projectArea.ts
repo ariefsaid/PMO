@@ -21,6 +21,12 @@ export const erpPurchasesQuery = (orgId: string | undefined, projectId?: string)
   queryFn: () => repositories.erpPurchases.list(projectId),
 });
 
+/** Materials used by one project over the given days. The server leaves the values out for a person who may not see prices. */
+export const projectConsumptionQuery = (orgId: string | undefined, projectId: string, from: string, to: string) => ({
+  queryKey: ['stock-consumption', orgId, projectId, from, to],
+  queryFn: () => repositories.stock.consumption.report(projectId, from, to),
+});
+
 /** The accounting documents that are in no purchase (set-aside ones left out). */
 export const erpOrphansQuery = (orgId: string | undefined, projectId?: string) => ({
   queryKey: ['erp-purchases', orgId, projectId ?? null, 'orphans'],

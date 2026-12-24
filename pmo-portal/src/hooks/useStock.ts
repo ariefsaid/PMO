@@ -1,4 +1,5 @@
 import { readStockItemTags, STOCK_DOCUMENTS_PAGE_SIZE, STOCK_LEDGER_PAGE_SIZE } from '@/src/lib/routeQueries/pageFirstReads';
+import { projectConsumptionQuery } from '@/src/lib/routeQueries/projectArea';
 import { stockOnHandPageQuery } from '@/src/lib/routeQueries/useStockOnHand';
 import { useMemo } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -329,8 +330,7 @@ export function useStockDocumentMutations() {
 export function useProjectConsumption(projectId: string | undefined, from: string, to: string) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['stock-consumption', orgId, projectId, from, to],
-    queryFn: () => repositories.stock.consumption.report(projectId as string, from, to),
+    ...projectConsumptionQuery(orgId, projectId as string, from, to),
     enabled: Boolean(orgId && projectId),
   });
 }
