@@ -9,6 +9,7 @@ import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from '@/src/lib/features
 import { orderProjectList, type ProjectListHealth } from '@/src/lib/projects/projectListOrder';
 import { LIST_STALE_TIME, SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 import { repositories } from '@/src/lib/repositories';
+import type { IntegrationBinding } from '@/src/lib/repositories/types';
 import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
 import { crewsKey } from './listFirstReads';
@@ -121,8 +122,16 @@ const PAGES: Record<string, Page> = {
   '/expiring-documents': expiringDocuments,
   '/equipment/expiring': expiringDocuments,
   '/administration/integrations': {
-    reads: ({ identity: { orgId }, start, may }) => {
-      if (may('manage', 'integration')) void start({ queryKey: ['integrations', 'bindings', orgId], queryFn: () => repositories.integrations.listBindings(orgId) });
+    reads: async ({ client, identity, start, may }) => {
+      if (!may('manage', 'integration')) return;
+      const { orgId } = identity;
+      const key = ['integrations', 'bindings', orgId];
+      await start({ queryKey: key, queryFn: () => repositories.integrations.listBindings(orgId) });
+      if (!identity.isCurrent()) return;
+      // The page checks each connection that is on, and the accounting setup, only after the connections are known.
+      const on = (client.getQueryData<IntegrationBinding[]>(key) ?? []).filter((binding) => binding.status === 'active').map((binding) => binding.tier);
+      for (const tier of ['clickup', 'erpnext'] as const) if (on.includes(tier)) void start({ queryKey: ['integrations', 'health', orgId, tier], queryFn: () => repositories.integrations.getIntegrationHealth(orgId, tier) });
+      if (on.includes('erpnext')) void start({ queryKey: ['integrations', 'setup', orgId], queryFn: () => repositories.integrations.getErpSetup() });
     },
   },
   '/incidents/closing-time': {

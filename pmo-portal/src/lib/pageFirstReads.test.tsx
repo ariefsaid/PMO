@@ -9,14 +9,14 @@ const r = vi.hoisted(() => ({
   projects: vi.fn(), health: vi.fn(), delivery: vi.fn(), money: vi.fn(), wip: vi.fn(),
   totals: vi.fn(), usage: vi.fn(), costing: vi.fn(), allocations: vi.fn(), papers: vi.fn(), company: vi.fn(), companyNames: vi.fn(), contact: vi.fn(), companyContacts: vi.fn(), contactMeetings: vi.fn(),
   calendar: vi.fn(), phases: vi.fn(), expense: vi.fn(), expenseLines: vi.fn(), float: vi.fn(), floatPart: vi.fn(), pack: vi.fn(), terms: vi.fn(), view: vi.fn(), closingSettings: vi.fn(), closing: vi.fn(), register: vi.fn(),
-  purchases: vi.fn(), erpPurchases: vi.fn(), invoices: vi.fn(), payments: vi.fn(), pipeline: vi.fn(), expiring: vi.fn(), bindings: vi.fn(), consumption: vi.fn(),
+  purchases: vi.fn(), erpPurchases: vi.fn(), invoices: vi.fn(), payments: vi.fn(), pipeline: vi.fn(), expiring: vi.fn(), bindings: vi.fn(), connectionHealth: vi.fn(), accountingSetup: vi.fn(), consumption: vi.fn(),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1', role: 'Admin', built_in_role: null } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   profile: { listUsersPage: r.users, countActiveAdminsByOrg: r.admins, listOrgProfiles: r.profiles },
   project: { listPickerOptions: r.picker, list: r.projects, getWithRefs: vi.fn().mockResolvedValue(null) },
   stock: { master: { listItems: r.items, listItemTagNames: r.tags, listWarehouses: r.warehouses }, reports: { ledgerPage: r.ledger }, documents: { list: r.documents, count: vi.fn() }, consumption: { report: r.consumption } },
-  procurement: { list: r.purchases }, erpPurchases: { list: r.erpPurchases }, revenue: { listInvoices: r.invoices, listPayments: r.payments }, dashboard: { salesPipeline: r.pipeline }, integrations: { listBindings: r.bindings },
+  procurement: { list: r.purchases }, erpPurchases: { list: r.erpPurchases }, revenue: { listInvoices: r.invoices, listPayments: r.payments }, dashboard: { salesPipeline: r.pipeline }, integrations: { listBindings: r.bindings, getIntegrationHealth: r.connectionHealth, getErpSetup: r.accountingSetup },
   equipment: { listAssets: r.assets, countAssets: vi.fn(), listUsageTotals: r.totals, listUsage: r.usage, listCosting: r.costing, listAllocations: r.allocations },
   equipmentAvailability: { listRentalTerms: r.terms }, userView: { get: r.view }, issueClosingReport: { getSettings: r.closingSettings, getReport: r.closing }, document: { listRegisterPage: r.register },
   documentExpiry: { listForSubject: r.papers, listExpiring: r.expiring }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts }, meeting: { listForContact: r.contactMeetings },
@@ -41,6 +41,7 @@ import { useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { useIncomingPayments, useSalesInvoices } from '@/src/hooks/useRevenue';
 import { useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useIntegrations } from '@/src/hooks/useIntegrations';
+import { useIntegrationsHealth } from '@/src/components/integrations/useIntegrationsHealth';
 import { useActiveAdminCounts, useUsersPage } from '@/src/hooks/useUsers';
 import { useMaterialRequestHeaders, useMaterialRequestPages, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
 import { useProjectPickerOptions, useProjectsMilestoneDates } from '@/src/hooks/useProjects';
@@ -311,8 +312,19 @@ it.each(['/expiring-documents', '/equipment/expiring'])('expiring documents: %s 
   expect(await lateKeys(path, 1, () => { useExpiringDocuments(); })).toEqual([]);
 });
 
-it('integrations: the page finds the connections already read', async () => {
+it('integrations: the page finds the connections, and the checks of the ones that are on, already read', async () => {
+  r.bindings.mockResolvedValue([{ tier: 'erpnext', status: 'active' }, { tier: 'clickup', status: 'disconnected' }]);
+  r.connectionHealth.mockResolvedValue({}); r.accountingSetup.mockResolvedValue({});
+  const client = fresh();
+  expect(await lateKeys('/administration/integrations', 3, () => { const page = useIntegrations({ loadCompanies: false }); useIntegrationsHealth('org-1', ['erpnext'], page.getHealth); }, client)).toEqual([]);
+  expect(r.connectionHealth).toHaveBeenCalledExactlyOnceWith('org-1', 'erpnext');
+  expect(client.getQueryState(['integrations', 'setup', 'org-1'])?.status).toBe('success');
+});
+
+it('integrations: with no connection on, no check starts', async () => {
   expect(await lateKeys('/administration/integrations', 1, () => { useIntegrations({ loadCompanies: false }); })).toEqual([]);
+  expect(r.connectionHealth).not.toHaveBeenCalled();
+  expect(r.accountingSetup).not.toHaveBeenCalled();
 });
 
 it('the money pages start nothing for a role without them, for a feature that is off, or before the price answer is known', async () => {
