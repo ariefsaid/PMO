@@ -15,7 +15,7 @@ import { AppError } from '../../../pmo-portal/src/lib/appError.ts';
 import { findOutboxRowByKey } from './outboxRows.ts';
 import { ERPNEXT_EXPENSES_DOMAIN } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/adapter.ts';
 import { backstopPassResult } from './expensePostingBackstop.ts';
-import { featureDisabled, type OrgBinding, listRetryPendingForPass, listCandidatesForPass, moneyRowsStopped } from './sweepShared.ts';
+import { featureDisabled, type OrgBinding, listRetryPendingLive, listCandidatesLive, moneyRowsStopped } from './sweepShared.ts';
 import { buildReconcileDepsLive, dispatchMoneyWrite, buildMoneyWriteDepsLive } from './moneyWriteLive.ts';
 import { expenseResolveDepsLive, expenseOutboxHoldReason } from './expensePostingBackstopLive.ts';
 
@@ -199,10 +199,10 @@ export async function reconcileOrgImprestPostingsLive(
   // whole off interval. Only NEW transfers are held.
   const held = featureDisabled(org, 'imprest');
   try {
-    const eligibleOutbox = (await listCandidatesForPass(serviceClient, org)).filter((c) => c.domain === ERPNEXT_EXPENSES_DOMAIN);
+    const eligibleOutbox = (await listCandidatesLive(serviceClient)(org.orgId)).filter((c) => c.domain === ERPNEXT_EXPENSES_DOMAIN);
     const result = await reconcileOrgImprestPostings(
       imprestPostingBackstopDepsLive(serviceClient, org, eligibleOutbox, cache,
-        await listRetryPendingForPass(serviceClient, org), held),
+        await listRetryPendingLive(serviceClient, org.orgId), held),
       { orgId: org.orgId },
     );
     for (const e of result.errors) {

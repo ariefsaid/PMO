@@ -19,7 +19,7 @@ import { memoiseExpenseResolveReads, resolveExpensePosting, type ExpenseResolveD
 import { EXPENSE_POSTING_KEY_PREFIX, expenseOutboxIdentity, expensePostingIdentity, expensePostingKey, type ExpensePosting } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/expensePostingKey.ts';
 import type { ErpAccountFacts } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/expenseAccountRules.ts';
 import { reconcileOrgExpensePostings, backstopPassResult, type ExpenseBackstopDeps, type ExpenseIntentRow, type ExpenseOutcome } from './expensePostingBackstop.ts';
-import { type OrgBinding, listRetryPendingForPass, listCandidatesForPass, orgErpTransport, moneyRowsStopped } from './sweepShared.ts';
+import { type OrgBinding, listRetryPendingLive, listCandidatesLive, orgErpTransport, moneyRowsStopped } from './sweepShared.ts';
 import { buildReconcileDepsLive, dispatchMoneyWrite, buildMoneyWriteDepsLive } from './moneyWriteLive.ts';
 
 // ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -272,9 +272,9 @@ export async function reconcileOrgExpensePostingsLive(
 ): Promise<{ driven: number; error?: string }> {
   if (!org.ownedDomains.includes(ERPNEXT_EXPENSES_DOMAIN)) return { driven: 0 };
   try {
-    const eligibleOutbox = (await listCandidatesForPass(serviceClient, org)).filter((c) => c.domain === ERPNEXT_EXPENSES_DOMAIN);
+    const eligibleOutbox = (await listCandidatesLive(serviceClient)(org.orgId)).filter((c) => c.domain === ERPNEXT_EXPENSES_DOMAIN);
     const result = await reconcileOrgExpensePostings(
-      expensePostingBackstopDepsLive(serviceClient, org, eligibleOutbox, cache, await listRetryPendingForPass(serviceClient, org)),
+      expensePostingBackstopDepsLive(serviceClient, org, eligibleOutbox, cache, await listRetryPendingLive(serviceClient, org.orgId)),
       { orgId: org.orgId },
     );
     for (const e of result.errors) {

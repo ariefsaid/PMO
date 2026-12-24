@@ -33,13 +33,6 @@ export function featureDisabled(
 }
 
 /** A loaded per-org ERPNext binding (the external_org_bindings row, PMO-shaped). */
-/** The outbox lists found EMPTY earlier in this run for this org. Only an empty answer is kept: a list with rows in it is
- *  never reused, and `runErpSweepCycle` clears the memo after any pass that did work or failed. */
-export interface OutboxIdleMemo {
-  candidatesEmpty?: boolean;
-  retryPendingEmpty?: boolean;
-}
-
 export interface OrgBinding {
   orgId: string;
   /** Present on live bindings; optional only for backward-compatible legacy test fixtures. */
@@ -78,9 +71,6 @@ export interface OrgBinding {
   /** 0642: when this org's native statement pass last PUBLISHED (its own marker, independent of the
    *  full run); null = never / unknown. Optional so existing cycle fixtures stay byte-for-byte. */
   lastStatementPassAt?: string | null;
-  /** This run only (set by `runErpSweepCycle`): what the first outbox list reads found, so the recovery passes after it
-   *  skip a read that would find nothing again. Absent ⇒ every pass reads for itself. */
-  outboxIdle?: OutboxIdleMemo;
   /** #2149, this tick only: an ERP request for this org failed or its answer stopped part-way (set by `orgErpFetch`). */
   erpUnanswered?: boolean;
   /** #2149, this tick only (set by `runErpSweepCycle`): true once the money passes must start no new row for this
@@ -311,24 +301,6 @@ export async function listRetryPendingLive(serviceClient: SupabaseClient, orgId:
   const { data, error } = await serviceClient.rpc('outbox_retry_pending', { p_org_id: orgId });
   if (error) throw new AppError(error.message, error.code);
   return new Set(((data as unknown[] | null) ?? []).map(String));
-}
-
-/** The retry list for one recovery pass: the same answer as `listRetryPendingLive`, except that a list this run already
- *  found empty (and nothing has happened since, see `OutboxIdleMemo`) is not read again. */
-export async function listRetryPendingForPass(serviceClient: SupabaseClient, org: OrgBinding): Promise<ReadonlySet<string>> {
-  if (org.outboxIdle?.retryPendingEmpty) return new Set();
-  const ids = await listRetryPendingLive(serviceClient, org.orgId);
-  if (org.outboxIdle && ids.size === 0) org.outboxIdle.retryPendingEmpty = true;
-  return ids;
-}
-
-/** The waiting list for one recovery pass: the same answer as `listCandidatesLive`, except that a list this run already
- *  found empty (and nothing has happened since) is not read again. */
-export async function listCandidatesForPass(serviceClient: SupabaseClient, org: OrgBinding): Promise<OutboxRow[]> {
-  if (org.outboxIdle?.candidatesEmpty) return [];
-  const rows = await listCandidatesLive(serviceClient)(org.orgId);
-  if (org.outboxIdle && rows.length === 0) org.outboxIdle.candidatesEmpty = true;
-  return rows;
 }
 
 /** The outbox-recovery listCandidates RPC wrapper (camelCase → OutboxRow). */
