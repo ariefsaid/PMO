@@ -155,6 +155,31 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     }
     return;
   }
+  if (path === '/incidents' || path === '/site-reports' || path === '/crews' || path === '/meetings') {
+    const entity = path === '/incidents' ? 'incident' : path === '/site-reports' ? 'dailySiteReport' : path === '/crews' ? 'crew' : 'meeting';
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    if (path === '/incidents' && (!features || !(features.display.incidents ?? FEATURE_ENV_DEFAULT.incidents))) return;
+    if (!can('view', entity, { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
+    // Only the unfiltered first page starts here: any address filter changes the page's key.
+    const filtered = (keys: string[]) => keys.some((key) => url.searchParams.has(key));
+    void import('./routeQueries/listFirstReads').then(async (reads) => {
+      if (!identity.isCurrent()) return;
+      if (path === '/incidents' && !filtered(['q', 'status', 'due', 'page', 'project', 'pageSize', 'groupBy'])) {
+        const { incidentsPageQuery } = await import('./routeQueries/projectArea');
+        const { INCIDENTS_PAGE_SIZE } = await import('./db/incidentsPageSize');
+        prefetch(client, identity, incidentsPageQuery(identity.orgId, { page: 1, pageSize: INCIDENTS_PAGE_SIZE }));
+      } else if (path === '/site-reports' && !filtered(['crew', 'status', 'page', 'pageSize'])) {
+        prefetch(client, identity, reads.siteReportsListQuery(identity.orgId, {}, 0));
+      } else if (path === '/crews' && !url.searchParams.has('view')) {
+        prefetch(client, identity, { queryKey: reads.crewsKey(identity.orgId), queryFn: () => import('./repositories/crews').then(({ crewRepository }) => crewRepository.list()) });
+      } else if (path === '/meetings' && !filtered(['q', 'project', 'archived'])) {
+        const pagesRead = reads.meetingsPagesQuery(identity.orgId);
+        void client.prefetchInfiniteQuery({ ...pagesRead, pages: 1, retry: false, queryFn: (context) => { if (!identity.isCurrent()) throw new Error('Session changed'); return pagesRead.queryFn(context as never); } });
+        prefetch(client, identity, reads.meetingsCountQuery(identity.orgId));
+      }
+    }).catch(() => undefined);
+    return;
+  }
   if (path === '/projects') prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
   else if (path === '/' && identity.role && ['company', 'manager'].includes(homeReadByRole[identity.role] ?? '')) {
     const figures = homeReadByRole[identity.role] === 'company' ? prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) }) : undefined;

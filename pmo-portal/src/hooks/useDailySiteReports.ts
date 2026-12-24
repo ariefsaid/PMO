@@ -1,3 +1,4 @@
+import { siteReportsListQuery } from '@/src/lib/routeQueries/listFirstReads';
 import { siteReportQuery } from '@/src/lib/routeQueries/recordDetails';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
@@ -23,7 +24,7 @@ const repo = () => repositories.dailySiteReport;
 
 export function useDailySiteReports(filter: DsrListFilter, page: number) {
   const orgId = useOrg();
-  return useQuery({ queryKey: dsrKeys.list(orgId, filter, page), queryFn: () => repo().list(filter, page), enabled: Boolean(orgId) });
+  return useQuery({ ...siteReportsListQuery(orgId, filter, page), enabled: Boolean(orgId) });
 }
 
 /** Only a complete first page across every status can answer all four tabs for this crew. */
