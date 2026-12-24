@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
@@ -145,6 +146,7 @@ const CalendarPage: React.FC = () => {
     () => countLate(inScope.tasks, inScope.phases, today, period),
     [inScope.tasks, inScope.phases, today, period],
   );
+  const scopeHelp = t('scope', 'Shows tasks and phases that have a date. Meetings are not shown.');
   const findingReady = !tasks.isError && Boolean(tasks.data) && !phone;
 
   const filters = useMemo<WorkCalendarFilters>(() => ({
@@ -225,16 +227,20 @@ const CalendarPage: React.FC = () => {
 
   return (
     <div>
+      {/* On a phone the app bar already names the page: the heading stays for screen readers only and the help
+          sits beside the period in the calendar's own toolbar. */}
       <PageHeader
-        title={t('title', 'Calendar')}
-        help={t('scope', 'Shows tasks and phases that have a date. Meetings are not shown.')}
+        title={phone ? <span className="sr-only">{t('title', 'Calendar')}</span> : t('title', 'Calendar')}
+        help={phone ? undefined : scopeHelp}
         subtitleLine={finding}
+        className={phone ? 'mb-0' : undefined}
       />
       {/* C5 (DS calendar #1/#3): the month must not read as the whole plan. Phases come from two
           further reads (the project list, then the milestone dates), so a failure there silently
           deletes every phase from a complete-looking grid — name it and offer the retry. */}
       {phasesUnavailable && (
         <StatusNotice tone="warning" density="roomy" className="mb-3 flex-row flex-wrap items-center gap-2 text-foreground">
+          <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
           <p className="min-w-0 flex-1">
             {t(
               'phasesUnavailable',
@@ -275,6 +281,7 @@ const CalendarPage: React.FC = () => {
           filters={filters}
           noMatch={noMatch}
           drawer
+          help={phone ? scopeHelp : undefined}
           canMoveTask={canMoveTask}
           onMoveTask={async (task, patch) => {
             await move.mutateAsync({ task, patch });

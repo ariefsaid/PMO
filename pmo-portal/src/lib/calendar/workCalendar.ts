@@ -20,8 +20,8 @@ export type WorkTask = CalendarTask;
  * not late, or no org day was given) and whether it is finished. Computed once here so no view reads a clock.
  */
 export type WorkItem =
-  | { kind: 'task'; id: string; projectId: string | null; task: WorkTask; date: string; name: string; projectName: string | null; assigneeName: string | null; lateDays: number | null; done: boolean }
-  | { kind: 'milestone'; id: string; projectId: string; task?: undefined; date: string; name: string; projectName: string | null; assigneeName: null; lateDays: number | null; done: boolean };
+  | { kind: 'task'; id: string; projectId: string | null; task: WorkTask; date: string; name: string; projectName: string | null; phaseName: string | null; assigneeName: string | null; lateDays: number | null; done: boolean }
+  | { kind: 'milestone'; id: string; projectId: string; task?: undefined; date: string; name: string; projectName: string | null; phaseName: null; assigneeName: null; lateDays: number | null; done: boolean };
 
 const TASK_DONE = 'Done';
 
@@ -72,13 +72,12 @@ export function toWorkEvents(
       allDay: true,
       readOnly: !canMove(task),
       color: done ? 'var(--color-mark-neutral)' : 'var(--color-primary)',
-      data: { kind: 'task', id: task.id, projectId: task.project_id, task, date: task.end_date, name: task.name, projectName, assigneeName: task.assignee_name ?? null, lateDays, done },
+      data: { kind: 'task', id: task.id, projectId: task.project_id, task, date: task.end_date, name: task.name, projectName, phaseName: task.milestone_name ?? null, assigneeName: task.assignee_name ?? null, lateDays, done },
     };
   });
   const milestoneEvents = milestones.map((m): CalendarEvent<WorkItem> => {
     const start = parseLocalDate(m.targetDate);
-    // A phase is late only when its own row says it is unfinished: the date read carries no completion yet,
-    // so `done` absent means unknown and nothing is claimed.
+    // A phase is late only when its row says it is unfinished. A row with no value (`done` absent) claims nothing.
     const lateDays = m.done === false ? daysLate(m.targetDate, opts.today) : null;
     const projectName = opts.projectName?.(m.projectId) ?? null;
     const title = [m.name, ...(lateDays !== null && opts.late ? [opts.late(lateDays)] : []), ...(opts.withProject && projectName ? [projectName] : [])].join(' · ');
@@ -91,7 +90,7 @@ export function toWorkEvents(
       readOnly: true,
       priority: 1,
       color: 'var(--color-warning)',
-      data: { kind: 'milestone', id: m.id, projectId: m.projectId, date: m.targetDate, name: m.name, projectName, assigneeName: null, lateDays, done: m.done === true },
+      data: { kind: 'milestone', id: m.id, projectId: m.projectId, date: m.targetDate, name: m.name, projectName, phaseName: null, assigneeName: null, lateDays, done: m.done === true },
     };
   });
   return [...milestoneEvents, ...taskEvents];

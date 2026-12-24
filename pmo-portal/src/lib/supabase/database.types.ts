@@ -35090,8 +35090,9 @@ export type Database = {
         }[]
       }
       get_projects_milestone_dates: {
-        Args: { p_ids: string[] }
+        Args: { p_from?: string; p_ids: string[]; p_to?: string }
         Returns: {
+          done: boolean
           id: string
           name: string
           project_id: string

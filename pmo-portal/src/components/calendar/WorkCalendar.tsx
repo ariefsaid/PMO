@@ -110,6 +110,8 @@ export interface WorkCalendarProps {
    * and what it leaves out. The host supplies the words; nothing is read for it.
    */
   scopeNote?: string;
+  /** The page's help text, carried beside the period on a phone. */
+  help?: React.ReactNode;
 }
 
 /** The empty period of a month: say so, point at the nearest loaded item, and give the host's action. */
@@ -172,7 +174,7 @@ const DayView: React.FC = () => <WorkDaysView view="day" />;
 export const WorkCalendar: React.FC<WorkCalendarProps> = ({
   tasks, milestones, loading, initialDate, withProject, projectName, today, canMoveTask, onMoveTask, onWindowChange, onOpenItem,
   onMoveError, onMoveBlocked, onMoveIntent, onMoveSettled, emptyMonth, noMatch, filters, drawer, view: viewProp, onViewChange, date: dateProp,
-  onDateChange, scopeNote,
+  onDateChange, scopeNote, help,
 }) => {
   const { t } = useTranslation('calendar');
   const phone = useIsNarrow();
@@ -191,6 +193,12 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
     setInnerDate(settled);
     onDateChange?.(settled);
   }, [onDateChange, view]);
+
+  // The weekend columns are narrower: the real weekend days of the locale's week, not the last two columns.
+  const workColumns = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => ([0, 6].includes((weekStartsOn + i) % 7) ? 'minmax(0,.72fr)' : 'minmax(0,1fr)')).join(' '),
+    [weekStartsOn],
+  );
 
   const allDay = t('lib.allDay', 'All day');
   const taskKindLabel = t('eventKind.task', 'Task');
@@ -359,13 +367,16 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
               continues: t('lib.continues', 'continues'),
             },
           }}
+          fixedWeeks={false}
+          style={{ '--ec-work-cols': workColumns } as React.CSSProperties}
           className={cn(
             'text-control! [&_*]:border-border [&_[data-weekend=true]]:bg-muted/50',
-            view === 'month' && !phone && 'min-h-[34rem] flex-1',
+            view === 'month' && !phone && 'min-h-[34rem] flex-1 has-[[data-testid=work-calendar-empty-month]]:min-h-0 has-[[data-testid=work-calendar-no-match]]:min-h-0',
           )}
           classNames={{
-            monthRow: 'min-h-28 grid-cols-[repeat(5,minmax(0,1fr))_repeat(2,minmax(0,.72fr))]!',
-            monthHeader: 'grid-cols-[repeat(5,minmax(0,1fr))_repeat(2,minmax(0,.72fr))]! bg-muted/40 text-muted-foreground',
+            monthView: 'border-t-0',
+            monthRow: 'min-h-28 grid-cols-(--ec-work-cols)!',
+            monthHeader: 'grid-cols-(--ec-work-cols)! bg-muted/40 text-muted-foreground',
             moreIndicator: 'text-primary-text hover:text-primary-text hover:underline',
             morePopover: 'w-72!',
           }}
@@ -378,7 +389,7 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
           renderMoreContent={({ day, segments }) => <WorkMoreContent day={day} segments={segments as never} />}
         >
           <div className={cn('flex min-h-0 flex-1 flex-col', !phone && 'overflow-hidden rounded-card border border-border bg-card')}>
-            <WorkToolbar view={view} onView={changeView} today={today} phone={phone} filters={filters} scopeNote={scopeNote} />
+            <WorkToolbar view={view} onView={changeView} today={today} phone={phone} filters={filters} scopeNote={scopeNote} help={help} />
             <Content
               settled={settled}
               emptyMonth={emptyMonth}

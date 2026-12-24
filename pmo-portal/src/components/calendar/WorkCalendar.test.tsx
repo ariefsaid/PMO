@@ -1,4 +1,5 @@
 import React from 'react';
+import { setActiveLocale, resetActiveLocale } from '@/src/lib/locale/activeLocale';
 import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -80,7 +81,7 @@ describe('WorkCalendar (#1982)', () => {
     renderCal({ withProject: true, projectName: () => 'Tower A' });
     const chip = chipOf('Handover');
     expect(chip.textContent).toBe('HandoverPhase · Tower A');
-    expect(chip).toHaveClass('inset-ring-input');
+    expect(chip).toHaveClass('inset-ring-input-subtle');
   });
 
   it('uses localized kind labels in event accessible names', async () => {
@@ -185,6 +186,21 @@ describe('WorkCalendar (#1982)', () => {
       expect(screen.getByRole('button', { name: 'Sebelumnya' })).toBeTruthy();
     } finally {
       await act(async () => { await i18next.changeLanguage('en'); });
+    }
+  });
+
+  it('narrows the real weekend days, not the last two columns', async () => {
+    const cols = (c: HTMLElement) => (c.querySelector('[style*="--ec-work-cols"]') as HTMLElement).style.getPropertyValue('--ec-work-cols').split(' ');
+    const { container } = renderCal();
+    // English starts on Sunday: Sunday and Saturday are the first and last columns.
+    expect(cols(container).map((c) => c.includes('.72'))).toEqual([true, false, false, false, false, false, true]);
+    setActiveLocale({ locale: 'id-ID', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    try {
+      const idr = renderCal();
+      // Indonesian starts on Monday: Saturday and Sunday are the last two columns.
+      expect(cols(idr.container).map((c) => c.includes('.72'))).toEqual([false, false, false, false, false, true, true]);
+    } finally {
+      resetActiveLocale();
     }
   });
 });
@@ -306,6 +322,14 @@ describe('WorkCalendar — approved redraw', () => {
     await waitFor(() => expect(document.activeElement).toBe(chipOf('Check drawing')));
     expect(dayOf('Check drawing')).toEqual(new Date(2026, 10, 20));
     void opener;
+  });
+
+  it('shows the phase the task belongs to in the drawer', async () => {
+    asked();
+    renderCal({ tasks: [{ ...late, milestone_name: 'Foundation' }], drawer: true });
+    fireEvent.click(chipOf('Check drawing'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Foundation')).toBeInTheDocument();
   });
 
   it('keeps the start date out of the move and refuses a due date before it', async () => {

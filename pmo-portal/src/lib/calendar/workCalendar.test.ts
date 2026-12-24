@@ -87,6 +87,14 @@ describe('toWorkEvents — C13 chip facts (DS calendar #4)', () => {
   });
 });
 
+describe('toWorkEvents — phase name', () => {
+  it('carries the phase a task belongs to, null when it has none', () => {
+    const [a, b] = toWorkEvents([task({ milestone_name: 'Pondasi' }), task({ id: 't2' })], []);
+    expect(a.data).toMatchObject({ phaseName: 'Pondasi' });
+    expect(b.data).toMatchObject({ phaseName: null });
+  });
+});
+
 describe('daysLate', () => {
   it('counts whole calendar days past the org day', () => {
     expect(daysLate('2026-12-17', '2026-12-24')).toBe(7);

@@ -13,6 +13,7 @@ import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { SelectField } from '@/src/components/blocks/fields/SelectField';
 import { Drawer } from '@/src/components/templates/Drawer';
+import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
 import { cn } from '@/src/components/shadcn/cn';
 import { parseLocalDate } from '@/src/lib/calendar/monthMatrix';
@@ -43,9 +44,11 @@ export interface WorkToolbarProps {
   phone: boolean;
   filters?: WorkCalendarFilters;
   scopeNote?: string;
+  /** The page's one help text; on a phone it sits beside the period, where the hidden page title would have carried it. */
+  help?: React.ReactNode;
 }
 
-const ProjectPick: React.FC<{ filters: WorkCalendarFilters; className?: string; phone?: boolean }> = ({ filters, className, phone }) => {
+const ProjectPick: React.FC<{ filters: WorkCalendarFilters; className?: string; phone?: boolean }> = ({ filters, className }) => {
   const { t } = useTranslation('calendar');
   const options = useMemo<ComboboxOption[]>(
     () => [{ value: '', label: t('filters.allProjects') }, ...filters.projects],
@@ -57,7 +60,7 @@ const ProjectPick: React.FC<{ filters: WorkCalendarFilters; className?: string; 
     <Combobox
       label={t('filters.projectLabel')}
       hideLabel
-      compact={!phone}
+      compact={false}
       value={filters.project || null}
       selectedOption={selected}
       placeholder={t('filters.allProjects')}
@@ -91,6 +94,7 @@ const FilterSheet: React.FC<{ filters: WorkCalendarFilters; open: boolean; onClo
     <Drawer
       open={open}
       onClose={onClose}
+      sheetOnPhone
       title={t('filters.title')}
       footer={(
         <div className="grid w-full grid-cols-2 gap-2">
@@ -102,7 +106,7 @@ const FilterSheet: React.FC<{ filters: WorkCalendarFilters; open: boolean; onClo
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <span className="font-medium">{t('filters.whose')}</span>
-          <ScopeToggle filters={filters} className="grid w-full grid-cols-2 [&>button]:min-h-11" />
+          <ScopeToggle filters={filters} className="grid h-11 w-full grid-cols-2 items-stretch [&>button]:h-full [&>button]:min-h-0 [&>button]:justify-center" />
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="font-medium">{t('filters.projectLabel')}</span>
@@ -122,7 +126,7 @@ const FilterSheet: React.FC<{ filters: WorkCalendarFilters; open: boolean; onClo
   );
 };
 
-export const WorkToolbar: React.FC<WorkToolbarProps> = ({ view, onView, today, phone, filters, scopeNote }) => {
+export const WorkToolbar: React.FC<WorkToolbarProps> = ({ view, onView, today, phone, filters, scopeNote, help }) => {
   const { t } = useTranslation('calendar');
   const nav = useEventCalendarNavigation();
   const [sheet, setSheet] = useState(false);
@@ -154,9 +158,12 @@ export const WorkToolbar: React.FC<WorkToolbarProps> = ({ view, onView, today, p
 
   if (phone) {
     return (
-      <div data-testid="work-calendar-toolbar" data-phone className="px-4 pt-4">
+      <div data-testid="work-calendar-toolbar" data-phone className="pt-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="min-w-0 text-page font-semibold" aria-live="polite">{title}</h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="min-w-0 text-page font-semibold" aria-live="polite">{title}</h2>
+            {help && <HelpPopover subject={t('title', 'Calendar')}>{help}</HelpPopover>}
+          </div>
           {nextPrev}
         </div>
         <div className="mt-3 flex items-center gap-2">
@@ -185,7 +192,7 @@ export const WorkToolbar: React.FC<WorkToolbarProps> = ({ view, onView, today, p
   return (
     <div data-testid="work-calendar-toolbar" className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
       <div className="flex items-center gap-1">
-        <Button variant="outline" size="sm" onClick={goToday}>{t('today', 'Today')}</Button>
+        <Button variant="outline" className="h-8" onClick={goToday}>{t('today', 'Today')}</Button>
         {nextPrev}
       </div>
       <h2 className="min-w-0 flex-1 truncate px-2 text-base font-semibold text-foreground" aria-live="polite">{title}</h2>

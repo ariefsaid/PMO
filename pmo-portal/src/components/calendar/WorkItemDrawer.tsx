@@ -72,10 +72,12 @@ export const WorkItemDrawer: React.FC<WorkItemDrawerProps> = ({ item, task, canM
     { label: t('drawer.due'), value: formatDay(task.end_date) },
     ...(task.start_date ? [{ label: t('drawer.start'), value: formatDay(task.start_date) }] : []),
     ...(task.assignee_name ? [{ label: t('drawer.assignee'), value: task.assignee_name }] : []),
+    ...(item?.phaseName ? [{ label: t('drawer.phase'), value: item.phaseName }] : []),
   ] : item ? [{ label: t('drawer.due'), value: formatDay(item.date) }] : [];
   return (
     <Drawer
       open={item !== null}
+      sheetOnPhone
       onClose={close}
       loading={saving}
       title={item?.name ?? ''}

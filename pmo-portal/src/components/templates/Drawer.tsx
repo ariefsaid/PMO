@@ -3,6 +3,7 @@ import { Drawer as BaseDrawer } from '@base-ui/react/drawer';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
 import { Icon } from '@/src/components/blocks/Icon';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { RecordHeader } from './RecordHeader';
 import { overlayBackdropClassName, overlayBackdropStyle } from '@/src/components/blocks/OverlaySurface';
@@ -69,6 +70,12 @@ export interface DrawerProps {
   /** Override the icon-only close control for a route-backed panel (e.g. Back). */
   closeLabel?: string;
   closeIcon?: React.ReactNode;
+  /**
+   * Opt in: on a phone (under 640px) the drawer is a bottom sheet instead of a full-height side panel: a handle on top,
+   * its height follows its content up to about 90% of the screen, the body scrolls, and the footer clears the home bar.
+   * From 640px up, and for every drawer that does not opt in, nothing changes.
+   */
+  sheetOnPhone?: boolean;
   children: React.ReactNode;
 }
 
@@ -88,9 +95,11 @@ export const Drawer: React.FC<DrawerProps> = ({
   headerContent,
   closeLabel,
   closeIcon,
+  sheetOnPhone = false,
   children,
 }) => {
   const { t } = useTranslation();
+  const sheet = useIsNarrow() && sheetOnPhone;
   const titleId = useId();
   const subId = useId();
   const stackToken = useRef({});
@@ -135,14 +144,14 @@ export const Drawer: React.FC<DrawerProps> = ({
   const useCustomHeader = headerContent != null;
 
   return (
-    <BaseDrawer.Root open={open} onOpenChange={handleOpenChange} swipeDirection="right">
+    <BaseDrawer.Root open={open} onOpenChange={handleOpenChange} swipeDirection={sheet ? 'down' : 'right'}>
       <BaseDrawer.Portal>
         <BaseDrawer.Backdrop
           data-testid="drawer-scrim"
           className={cn('fixed inset-0 z-[780]', overlayBackdropClassName)}
           style={overlayBackdropStyle}
         />
-        <BaseDrawer.Viewport className="fixed inset-0 z-[790] flex items-stretch justify-end">
+        <BaseDrawer.Viewport className={cn('fixed inset-0 z-[790] flex justify-end', sheet ? 'items-end' : 'items-stretch')}>
           <BaseDrawer.Popup
             // Shared-toast placement seam (issue 1816): marks this overlay as an
             // edge-anchored drawer so ToastProvider tucks toasts below the header
@@ -160,11 +169,16 @@ export const Drawer: React.FC<DrawerProps> = ({
             className={cn(
               // Edge-anchored: full-height right panel, square against the viewport
               // edge (inner cards keep their own radius); the left border is the only seam.
-              'drawer-sheet flex h-full flex-col border-l border-border bg-popover outline-none',
-              'max-md:w-full',
-              width === 'lg' ? 'md:w-[min(560px,92vw)]' : 'md:w-[min(420px,92vw)]',
+              sheet
+                ? 'drawer-sheet-bottom flex max-h-[90dvh] w-full flex-col rounded-t-overlay border-t border-border bg-popover pb-[env(safe-area-inset-bottom)] outline-none'
+                : cn(
+                  'drawer-sheet flex h-full flex-col border-l border-border bg-popover outline-none',
+                  'max-md:w-full',
+                  width === 'lg' ? 'md:w-[min(560px,92vw)]' : 'md:w-[min(420px,92vw)]',
+                ),
             )}
           >
+            {sheet && <div aria-hidden data-drawer-handle className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border" />}
             {/* Header */}
             <div data-drawer-header className="flex items-start gap-2 border-b border-border px-[var(--space-content-inset)] py-3">
               {useCustomHeader ? (
@@ -221,7 +235,7 @@ export const Drawer: React.FC<DrawerProps> = ({
 
             {/* Optional footer action row */}
             {footer && (
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-secondary/50 px-[var(--space-content-inset)] py-3">
+              <div className={cn('flex flex-wrap items-center justify-end gap-2 border-t border-border bg-secondary/50 px-[var(--space-content-inset)] py-3', sheet && 'bg-transparent [&>*]:flex-1')}>
                 {footer}
               </div>
             )}

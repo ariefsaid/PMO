@@ -358,6 +358,27 @@ describe('Calendar — move 1: an empty month says so, a failed read retries', (
     expect(screen.queryByText(/No tasks or phases in/)).not.toBeInTheDocument();
   });
 
+  it('puts an icon on the phases-failed notice', () => {
+    calendarState.projectsError = true;
+    renderPage();
+    const notice = screen.getByText(/Phases could not be loaded/i).closest('div') as HTMLElement;
+    expect(notice.querySelector('svg')).not.toBeNull();
+  });
+
+  it('on a phone hides the page title visually and puts the help beside the period', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('max-width: 639px'), media: q, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      renderPage();
+      const h1 = screen.getByRole('heading', { level: 1 });
+      expect(h1.querySelector('.sr-only')).not.toBeNull();
+      expect(screen.getAllByRole('button', { name: /help|about/i }).length).toBeGreaterThan(0);
+    } finally { window.matchMedia = original; }
+  });
+
   it('shows nothing once the month holds an item', () => {
     calendarState.tasks = [{
       id: 't1', name: 'Pour slab', status: 'To Do', project_id: 'p1', project_name: 'Tower A',

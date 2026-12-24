@@ -33,7 +33,7 @@ import type { WorkItem } from '@/src/lib/calendar/workCalendar';
  * and red is left for late alone. A phase is outlined, a finished item is greyed text on the same grey.
  */
 const CHIP = 'h-auto items-start gap-0 rounded-md bg-muted px-2 py-1 inset-ring-0 hover:bg-muted/70 dark:bg-muted dark:hover:bg-muted/70 data-selected:bg-muted data-selected:ring-2 data-selected:ring-ring';
-const PHASE_CHIP = 'bg-card inset-ring inset-ring-input hover:bg-card dark:bg-card dark:hover:bg-card data-selected:bg-card';
+const PHASE_CHIP = 'bg-card inset-ring inset-ring-input-subtle hover:bg-card dark:bg-card dark:hover:bg-card data-selected:bg-card';
 const chipClass = (item: WorkItem | undefined) => cn(CHIP, item?.kind === 'milestone' && PHASE_CHIP);
 
 /** The words of one item: name first, then how late, then the phase mark and project, then (wide views) who. */
@@ -47,7 +47,7 @@ export const WorkChipBody: React.FC<{ item: WorkItem; showWho?: boolean }> = ({ 
         {item.done && <><span aria-hidden>✓ </span><span className="sr-only">{t('item.done')}</span></>}
         {item.name}
       </span>
-      {late && <LateText tone="destructive" className="block max-w-full font-medium">{late}</LateText>}
+      {late && <LateText tone="destructive" className="block max-w-full text-xs! font-medium">{late}</LateText>}
       {where && <span className="block max-w-full text-xs text-muted-foreground wrap-anywhere group-data-[multi=true]/work-cell:truncate">{where}</span>}
       {showWho && item.assigneeName && <span className="block max-w-full text-xs text-muted-foreground wrap-anywhere">{item.assigneeName}</span>}
     </span>
@@ -112,7 +112,8 @@ export const WorkMoreContent: React.FC<{ day: Date; segments: EventCalendarSegme
 // Week and day: columns of whole-day items, no hours.
 // ---------------------------------------------------------------------------
 
-const WEEK_COLUMNS = 'grid-cols-[repeat(5,minmax(0,1fr))_repeat(2,minmax(0,.72fr))]';
+// The weekend columns are narrower; WorkCalendar sets --ec-work-cols from the real weekend days of the locale.
+const WEEK_COLUMNS = 'grid-cols-(--ec-work-cols)';
 
 const DayColumn: React.FC<{ day: Date }> = ({ day }) => {
   const settings = useEventCalendarSettings();
@@ -196,7 +197,7 @@ const AgendaRow: React.FC<{ row: Row; phone?: boolean; lateInSub?: boolean }> = 
       data-slot="work-agenda-row"
       aria-label={[kind, row.occurrence.event.title].join(', ')}
       onClick={(event) => open(row.item, event.currentTarget)}
-      className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-md py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:min-h-11"
+      className="flex min-h-14 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 max-sm:min-h-11"
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={cn('font-medium wrap-anywhere', row.item.done && 'text-muted-foreground')}>{row.item.name}</span>
@@ -229,7 +230,7 @@ const DesktopAgenda: React.FC<{ rows: Row[] }> = ({ rows }) => {
         const day = new Date(`${iso}T00:00:00`);
         return (
           <section key={iso} className="grid grid-cols-[8.25rem_minmax(0,1fr)] border-t border-border first:border-t-0">
-            <h3 className="py-3 font-semibold">
+            <h3 className="py-2 font-semibold">
               {dayMonthShort(day)}
               <span className="block font-normal text-muted-foreground">{weekdayShort(day)}</span>
             </h3>
@@ -251,7 +252,7 @@ const PhoneList: React.FC<{ rows: Row[]; lateInSub?: boolean }> = ({ rows, lateI
 );
 
 const GroupHead: React.FC<{ label: string; count: number }> = ({ label, count }) => (
-  <h3 className="mb-2 mt-4 flex items-baseline justify-between font-semibold first:mt-0">
+  <h3 className="mb-2 flex items-baseline justify-between font-semibold">
     {label}
     <span className="font-normal text-muted-foreground">{count}</span>
   </h3>
@@ -261,7 +262,7 @@ const GroupHead: React.FC<{ label: string; count: number }> = ({ label, count })
 const WeekStrip: React.FC<{ days: Date[]; marks: Set<string>; selected: string; onSelect: (iso: string) => void }> = ({ days, marks, selected, onSelect }) => {
   const { t } = useTranslation('calendar');
   return (
-    <div role="group" aria-label={t('phone.weekAria')} className="mb-4 grid grid-cols-7 rounded-card border border-border bg-card p-1">
+    <div role="group" aria-label={t('phone.weekAria')} className="grid grid-cols-7 rounded-card border border-border bg-card p-1">
       {days.map((day) => {
         const iso = toIso(day);
         const on = iso === selected;
@@ -305,10 +306,10 @@ const PhoneAgenda: React.FC<{ rows: Row[] }> = ({ rows }) => {
   const lateShown = showAllLate ? late : late.slice(0, 2);
   if (rows.length === 0) return <Empty />;
   return (
-    <div data-slot="work-agenda-phone" className="px-4 pb-4 pt-4">
+    <div data-slot="work-agenda-phone" className="pb-4 pt-4">
       <WeekStrip days={stripDays} marks={marks} selected={selected} onSelect={setPicked} />
       {late.length > 0 && (
-        <section aria-label={t('phone.late')}>
+        <section aria-label={t('phone.late')} className="mt-6">
           <GroupHead label={t('phone.late')} count={late.length} />
           <div className="divide-y divide-border/70 rounded-card border border-border bg-card px-4">
             {lateShown.map((row) => <AgendaRow key={row.occurrence.key} row={row} phone lateInSub />)}
@@ -324,7 +325,7 @@ const PhoneAgenda: React.FC<{ rows: Row[] }> = ({ rows }) => {
         const day = new Date(`${iso}T00:00:00`);
         const label = iso === today ? t('phone.today', { date: dayMonthShort(day) }) : weekdayLongDayMonth(day);
         return (
-          <section key={iso} aria-label={label}>
+          <section key={iso} aria-label={label} className="mt-6">
             <GroupHead label={label} count={list.length} />
             <PhoneList rows={list} />
           </section>
@@ -369,7 +370,7 @@ export const WorkPhoneMonthView: React.FC = () => {
   const heads = days.slice(0, 7).map((day) => weekdayShort(day));
   const selectedDate = new Date(`${selected}T00:00:00`);
   return (
-    <div data-slot="work-phone-month" className="px-4 pb-4 pt-4">
+    <div data-slot="work-phone-month" className="pb-4 pt-4">
       <div role="group" aria-label={t('phone.monthAria')} className="mb-4 rounded-card border border-border bg-card p-2">
         <div className="grid grid-cols-7 text-center text-xs text-muted-foreground">
           {heads.map((head) => <span key={head} className="flex h-7 items-center justify-center">{head}</span>)}
