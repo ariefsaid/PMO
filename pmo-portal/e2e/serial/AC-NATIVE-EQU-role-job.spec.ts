@@ -37,7 +37,7 @@ test('AC-NATIVE-EQU project control records crane hours and sees their native co
     for (const [index, hours] of ['3'].entries()) {
       await page.getByRole('button', { name: 'Add row', exact: true }).click();
       await pickComboboxOption(page, page, /^Equipment/, new RegExp(run));
-      await pickComboboxOption(page, page, /^Project/, new RegExp(run));
+      await pickComboboxOption(page, page, /^Project/, new RegExp(run), run);
       await pickComboboxOption(page, page, /^Work order/, new RegExp(setup.workOrders[index].title));
       await page.getByRole('button', { name: 'Add', exact: true }).click();
       const row = page.getByRole('row').filter({ hasText: setup.workOrders[index].number });
