@@ -45498,6 +45498,19 @@
     },
     {
       "schema": "public",
+      "name": "count_daily_reports_by_status",
+      "arguments": "p_crew_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_crew_id",
+        "draft",
+        "submitted",
+        "returned",
+        "validated"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "create_budget_draft_from_erp",
       "arguments": "p_project_id uuid, p_erp_budget_name text, p_lines jsonb",
       "argumentNames": [
@@ -61105,10 +61118,61 @@
     },
     {
       "schema": "public",
+      "name": "stock_issue_cost_lines_core_set",
+      "arguments": "p_projects uuid[]",
+      "argumentNames": [
+        "p_projects",
+        "project_id",
+        "record_id",
+        "work_order_id",
+        "discipline_id",
+        "occurred_on",
+        "reference",
+        "currency",
+        "amount"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "stock_issue_cost_lines_scoped",
       "arguments": "p_project uuid",
       "argumentNames": [
         "p_project",
+        "record_id",
+        "work_order_id",
+        "discipline_id",
+        "occurred_on",
+        "reference",
+        "currency",
+        "amount"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "stock_issue_cost_lines_scoped_set",
+      "arguments": "p_projects uuid[]",
+      "argumentNames": [
+        "p_projects",
+        "project_id",
+        "record_id",
+        "work_order_id",
+        "discipline_id",
+        "occurred_on",
+        "reference",
+        "currency",
+        "amount"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "stock_issue_cost_lines_set",
+      "arguments": "p_projects uuid[]",
+      "argumentNames": [
+        "p_projects",
+        "project_id",
         "record_id",
         "work_order_id",
         "discipline_id",
@@ -63026,6 +63090,15 @@
       "arguments": "p_work_order_id uuid",
       "argumentNames": [
         "p_work_order_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "work_order_cost_projects",
+      "arguments": "",
+      "argumentNames": [
+        "project_id"
       ],
       "execute": true
     },
