@@ -671,7 +671,11 @@ export async function resolveProgressClaimInvoice(deps: ErpDispatchFactoryDeps, 
   const precisionRead = progressLines ? readErpPrecision(client, binding.version_major, claim.currency) : null;
   const needsNegativeRates = Number(claim.dp_recovery_amount) > 0;
   const negativeRatesRead = needsNegativeRates ? negativeRatesAllowedOrAction(client) : null;
+  // The tax template is asked for beside them and judged last. A binding without a company reads no template.
+  const company = binding.config?.company;
+  const taxRowsRead = subjectToVat && typeof company === 'string' && company ? resolveSalesTaxRows(client, company, fraction) : null;
   precisionRead?.catch(() => undefined);
+  taxRowsRead?.catch(() => undefined);
   negativeRatesRead?.catch(() => undefined);
   if (progressLines) {
     record.items = reshapeProgressLines(progressLines, await precisionRead, claim.currency);
@@ -685,9 +689,8 @@ export async function resolveProgressClaimInvoice(deps: ErpDispatchFactoryDeps, 
   // DD-PBL-12b: ERPNext does not expand a template named over REST, so the tax rows are sent explicitly.
   // OD-TAX-4: a project that is not subject to VAT sends no tax rows and reads no template (the flag is read above, server-side).
   if (subjectToVat) {
-    const company = binding.config?.company;
-    if (typeof company !== 'string' || !company) throw new AppError(MISSING_TAX_SETUP, 'config-rejected');
-    record.taxes = requireTaxRows(await resolveSalesTaxRows(client, company, fraction));
+    if (!taxRowsRead) throw new AppError(MISSING_TAX_SETUP, 'config-rejected');
+    record.taxes = requireTaxRows(await taxRowsRead);
   } else {
     delete record.taxes;
   }

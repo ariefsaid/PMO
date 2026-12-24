@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resolveErpDispatchAdapter, type DispatchServiceClient } from './dispatchFactory.ts';
 import { siFromDoc, siToBody } from './bodies/salesInvoice.ts';
+import { countWaits } from './countWaits.fixture.ts';
 import type { AdapterCommand } from '../contract.ts';
 import { canonicalCommandDigest } from '../../../../../supabase/functions/adapter-dispatch/moneyOutboxDeps.ts';
 
@@ -106,6 +107,18 @@ describe('ordinary sales invoice tax rows (#856)', () => {
     await adapter.commit(cmd);
     expect(erp.writes[0]).toMatchObject({ currency: 'IDR', taxes: [{ charge_type: 'On Net Total', account_head: 'VAT - SC', description: 'VAT', rate: 12 }] });
     expect(reads).toHaveLength(1);
+  });
+
+  it('#2117 an ordinary invoice waits at most three times for the accounting system before it is created', async () => {
+    const cmd = command();
+    const erp = countWaits(erpFetch().fetchImpl);
+    await resolveErpDispatchAdapter({
+      serviceClient: serviceClient(TAXED), orgId: ORG, command: cmd,
+      fetchImpl: erp.fetchImpl, apiKey: 'synthetic-key', apiSecret: 'synthetic-secret',
+      doctypeBodies: { 'sales-invoice': { toBody: siToBody, fromDoc: siFromDoc } },
+    });
+    expect(erp.reads.length).toBeGreaterThanOrEqual(3);
+    expect(erp.waits()).toBeLessThanOrEqual(3);
   });
 
   it('#2117 refuses an unverifiable VAT flag without writing an invoice', async () => {

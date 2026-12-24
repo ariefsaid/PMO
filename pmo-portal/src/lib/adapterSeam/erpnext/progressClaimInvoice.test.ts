@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveErpDispatchAdapter, type DispatchServiceClient } from './dispatchFactory.ts';
 import { siFromDoc, siToBody } from './bodies/salesInvoice.ts';
+import { countWaits } from './countWaits.fixture.ts';
 import type { AdapterCommand } from '../contract.ts';
 import { canonicalCommandDigest } from '../../../../../supabase/functions/adapter-dispatch/moneyOutboxDeps.ts';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
@@ -800,6 +801,30 @@ describe('billing claim invoice (AC-PB-006)', () => {
       expect(a.started.sort()).toEqual([PRECISION, RATES].sort());
       expect(a.bodyText).not.toBe('');
       expect(b.bodyText).toBe(a.bodyText);
+    });
+
+    it('waits at most three times for the accounting system before it creates the invoice', async () => {
+      const cmd = command({});
+      const erp = countWaits(erpFetch().fetchImpl);
+      await resolveErpDispatchAdapter({
+        serviceClient: serviceClient(CLAIM), orgId: ORG, command: cmd,
+        fetchImpl: erp.fetchImpl, apiKey: 'synthetic-key', apiSecret: 'synthetic-secret',
+        doctypeBodies: { 'sales-invoice': { toBody: siToBody, fromDoc: siFromDoc } },
+      });
+      expect(erp.reads.length).toBeGreaterThan(3);
+      expect(erp.waits()).toBeLessThanOrEqual(3);
+    });
+
+    it('names the negative-rates problem first when the tax template cannot be read either', async () => {
+      const { fetchImpl } = erpFetch({ negativeRates: false });
+      const cmd = command({});
+      await expect(resolveErpDispatchAdapter({
+        serviceClient: serviceClient(CLAIM), orgId: ORG, command: cmd,
+        fetchImpl: (async (url: RequestInfo | URL, init?: RequestInit) => decodeURIComponent(String(url)).includes('Sales Taxes and Charges Template')
+          ? Response.json({ exc_type: 'PermissionError' }, { status: 403 }) : fetchImpl(url, init)) as typeof fetch,
+        apiKey: 'synthetic-key', apiSecret: 'synthetic-secret',
+        doctypeBodies: { 'sales-invoice': { toBody: siToBody, fromDoc: siFromDoc } },
+      })).rejects.toMatchObject({ message: expect.stringContaining('does not allow negative rates') });
     });
 
     it('still refuses with the Selling Settings message when that read fails', async () => {
