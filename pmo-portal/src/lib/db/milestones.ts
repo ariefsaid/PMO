@@ -182,9 +182,12 @@ export interface MilestoneDate {
  * NEVER sent from the client. Empty ids short-circuit to [] (no round-trip). Milestones
  * with a null target_date are excluded server-side (OBS-CAL-001).
  */
-export async function getProjectsMilestoneDates(ids: string[]): Promise<MilestoneDate[]> {
+export async function getProjectsMilestoneDates(ids: string[], range?: { from: string; to: string }): Promise<MilestoneDate[]> {
   if (ids.length === 0) return [];
-  const data = await fetchAllPages((from, to) => supabase.rpc('get_projects_milestone_dates', { p_ids: ids })
+  // The calendar asks only for the days it shows; the filter runs on the function's result rows.
+  const data = await fetchAllPages((from, to) => (range
+    ? supabase.rpc('get_projects_milestone_dates', { p_ids: ids }).gte('target_date', range.from).lte('target_date', range.to)
+    : supabase.rpc('get_projects_milestone_dates', { p_ids: ids }))
     .order('target_date', { ascending: true }).order('id', { ascending: true }).range(from, to));
   const rows = (data ?? []) as Array<{
     id: string;

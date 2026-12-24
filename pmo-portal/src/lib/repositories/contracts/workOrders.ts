@@ -47,7 +47,7 @@ export interface MilestoneRepository {
   deliverySummaryForProjects: (ids: string[], signal?: AbortSignal) => Promise<Record<string, ProjectDeliverySummary>>;
   managementOverviewForProjects: (ids: string[]) => Promise<Record<string, ProjectMilestoneOverview>>;
   /** Dated milestones for a set of projects — the read-only calendar view (one batched read). */
-  milestoneDatesForProjects: (ids: string[]) => Promise<MilestoneDate[]>;
+  milestoneDatesForProjects: (ids: string[], range?: { from: string; to: string }) => Promise<MilestoneDate[]>;
   create: (input: MilestoneInput, projectId: string) => Promise<MilestoneRow>;
   update: (id: string, patch: MilestonePatch) => Promise<void>;
   delete: (id: string) => Promise<void>;
