@@ -19,6 +19,7 @@ test('a project manager previews a filtered paged work order and returns to the 
     await signIn(page, 'pm@acme.test');
     await page.goto('/work-orders');
     await page.getByRole('searchbox', { name: 'Search by number, title or project' }).fill(run);
+    await expect(page).toHaveURL(/[?&]q=/); // the typed word reaches the address after a pause and starts at page 1
     await expect(page.getByRole('button', { name: 'Next page' })).toBeEnabled();
     await page.getByRole('button', { name: 'Next page' }).click();
     await expect(page).toHaveURL(/page=2/);
