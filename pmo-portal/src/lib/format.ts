@@ -3,6 +3,13 @@
 // ~770 ms/file under Vitest per-file isolation (measured 2026-10-31, #1584).
 import { parseISO } from 'date-fns/parseISO';
 import { getActiveLocale, getDateLocale, getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { formatterCache, numberFormatterFor, dateFormatterFor } from '@/src/lib/formatterCache';
+import { numberSymbols, parseMoneyDraft, fitsMoneyScale, parseMoneyInputAtScale, parseNeutralMoneyInputAtScale } from '@/src/lib/moneyInput';
+import { readWallTimeParts, instantToZonedDatetimeLocal } from '@/src/lib/zonedDatetime';
+import type { WallTimeParts } from '@/src/lib/zonedDatetime';
+
+// Re-exported so every existing importer keeps working.
+export { numberSymbols, parseMoneyInputAtScale, parseNeutralMoneyInputAtScale, instantToZonedDatetimeLocal };
 
 /**
  * The app's SINGLE display-formatting seam (#468/#477, FR-L10N-010/011). Every Intl formatter in
@@ -19,41 +26,6 @@ import { getActiveLocale, getDateLocale, getNumberLocale } from '@/src/lib/local
  *  ⚑ This is a CURRENCY pin, NOT a locale pin — its digits still group per the viewer's number
  *  locale, so do not "stabilise" its call sites by pinning them to en-US. */
 export const PLATFORM_CURRENCY = 'USD';
-
-// ── The one formatter cache ────────────────────────────────────────────────────────────────
-// ⛔ THE LOCALE IS PART OF THE KEY. Without it the FIRST locale rendered poisons every later
-// render of the same shape+currency: a language switch then produces the old locale's output with
-// no error and nothing thrown. `format.locale.test.ts` plants exactly that mutation.
-const formatterCache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat | Intl.ListFormat>();
-
-function numberFormatterFor(
-  shape: string,
-  locale: string,
-  currency: string | undefined,
-  opts: Intl.NumberFormatOptions,
-): Intl.NumberFormat {
-  const key = `n|${locale}|${shape}|${currency ?? ''}`;
-  let formatter = formatterCache.get(key) as Intl.NumberFormat | undefined;
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, opts);
-    formatterCache.set(key, formatter);
-  }
-  return formatter;
-}
-
-function dateFormatterFor(
-  shape: string,
-  locale: string,
-  opts: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  const key = `d|${locale}|${shape}|${opts.timeZone ?? ''}`;
-  let formatter = formatterCache.get(key) as Intl.DateTimeFormat | undefined;
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat(locale, opts);
-    formatterCache.set(key, formatter);
-  }
-  return formatter;
-}
 
 /** ISO calendar day for an instant in an explicitly supplied organization timezone. */
 export function formatCalendarDayInTimeZone(instant: Date, timezone: string): string {
@@ -142,19 +114,6 @@ export function formatExactMoney(
  * - does NOT apply a min/sign rule — callers add `>= 0` (optional value) or `> 0` (required qty/rate/total).
  */
 /**
- * The decimal and grouping symbols of a number locale (`id-ID` → `,` and `.`; `en-US` → `.` and
- * `,`). The one place money entry learns a convention, so the parser, the draft mask, and the
- * input's caret mapping can never disagree about which character is which.
- */
-export function numberSymbols(locale = getNumberLocale()): { decimal: string; group: string | undefined } {
-  const parts = numberFormatterFor('symbols', locale, undefined, {}).formatToParts(12_345.6);
-  return {
-    decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
-    group: parts.find((part) => part.type === 'group')?.value,
-  };
-}
-
-/**
  * A plain decimal string (`-1234.5`) shown with the viewer's grouping and decimal marks and exactly two decimals, no currency
  * symbol. Exact: nothing passes through a float. Anything that is not a plain decimal comes back as given.
  */
@@ -166,58 +125,6 @@ export function formatExactDecimal(value: string, locale = getNumberLocale()): s
   const grouped = numberFormatterFor('exact-decimal-whole', locale, undefined, { maximumFractionDigits: 0 }).format(BigInt(whole));
   const negative = sign === '-' && (BigInt(whole) !== 0n || cents !== '00');
   return `${negative ? '−' : ''}${grouped}${numberSymbols(locale).decimal}${cents}`;
-}
-
-interface ParsedMoneyDraft {
-  value: number;
-  normalized: string;
-}
-
-function parseMoneyDraft(raw: string, locale: string): ParsedMoneyDraft | null {
-  const trimmed = raw.trim();
-  if (trimmed === '') return null;
-
-  // Keep Number()'s existing machine-number forms: the original money parser deliberately
-  // accepted exponent notation and hexadecimal. These contain no locale separators.
-  if (/^0[xX][0-9a-fA-F]+$/.test(trimmed) || /^0[bB][01]+$/.test(trimmed) || /^0[oO][0-7]+$/.test(trimmed)) {
-    const value = Number(trimmed);
-    // Normalize to decimal so the scale check sees an integer rather than an unparseable token.
-    return Number.isFinite(value) ? { value, normalized: String(value) } : null;
-  }
-
-  const { decimal, group } = numberSymbols(locale);
-
-  const exponentMatch = trimmed.match(/([eE][+-]?\d+)$/);
-  const exponent = exponentMatch?.[0] ?? '';
-  const base = exponent ? trimmed.slice(0, -exponent.length) : trimmed;
-  if (/[eE]/.test(base) || (exponent && !/^[eE][+-]?\d+$/.test(exponent))) return null;
-
-  const sign = /^[+-]/.test(base) ? base[0] : '';
-  const unsigned = sign ? base.slice(1) : base;
-  const decimalParts = unsigned.split(decimal);
-  if (decimalParts.length > 2) return null;
-  const integerPart = decimalParts[0];
-  const fractionPart = decimalParts.length === 2 ? decimalParts[1] : undefined;
-  if (fractionPart !== undefined && !/^\d*$/.test(fractionPart)) return null;
-
-  let integerDigits: string;
-  if (group && integerPart.includes(group)) {
-    const groups = integerPart.split(group);
-    if (
-      groups.length < 2
-      || !/^\d{1,3}$/.test(groups[0])
-      || groups.slice(1).some((chunk) => !/^\d{3}$/.test(chunk))
-    ) return null;
-    integerDigits = groups.join('');
-  } else {
-    if (!/^\d*$/.test(integerPart)) return null;
-    integerDigits = integerPart;
-  }
-
-  if (integerDigits === '' && (fractionPart === undefined || fractionPart === '')) return null;
-  const normalized = `${sign}${integerDigits || '0'}${fractionPart === undefined ? '' : `.${fractionPart}`}${exponent}`;
-  const value = Number(normalized);
-  return Number.isFinite(value) ? { value, normalized } : null;
 }
 
 /**
@@ -244,24 +151,6 @@ export function parseTypedMoneyAtScale(raw: string, scale = 2, locale = getNumbe
 /** `normalizeLocalizedDecimal` for text a person typed: no exponent or hex/binary/octal forms. */
 export function normalizeTypedDecimal(raw: string, scale: number, locale = getNumberLocale()): string | null {
   return hasLetter(raw) ? null : normalizeLocalizedDecimal(raw, scale, locale);
-}
-
-/**
- * Whether a normalized decimal can be represented at the requested fractional scale without
- * rounding. Trailing zeros do not consume scale (`1.2300` fits scale 2), and exponent notation is
- * interpreted exactly from its decimal digits (`1e-2` fits, `1e-3` does not).
- */
-function fitsMoneyScale(normalized: string, scale: number): boolean {
-  if (!Number.isInteger(scale) || scale < 0) return false;
-  const match = normalized.match(/^[+-]?(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
-  if (!match) return false;
-
-  const fraction = match[2] ?? '';
-  const exponent = BigInt(match[3] ?? '0');
-  const coefficient = `${match[1]}${fraction}`;
-  const trailingZeros = coefficient.match(/0+$/)?.[0].length ?? 0;
-  const effectiveScale = BigInt(fraction.length - trailingZeros) - exponent;
-  return effectiveScale <= BigInt(scale);
 }
 
 /**
@@ -303,17 +192,6 @@ export function normalizeLocalizedDecimal(
   return `${sign}${integer}${fraction ? `.${fraction}` : ''}`;
 }
 
-/** Parse screen input using its viewer convention and reject values that require target rounding. */
-export function parseMoneyInputAtScale(
-  raw: string,
-  scale = 2,
-  locale = getNumberLocale(),
-): number | null {
-  const parsed = parseMoneyDraft(raw, locale);
-  if (!parsed || !fitsMoneyScale(parsed.normalized, scale)) return null;
-  return parsed.value;
-}
-
 /**
  * Why a money input string at `scale` failed to parse — a genuine SEPARATOR/GROUPING mistake
  * ('format', e.g. `1,234.56` typed under `id-ID`, or a pasted `1234567.89` whose grouping doesn't
@@ -338,50 +216,6 @@ export function moneyInputErrorKind(
   return fitsMoneyScale(parsed.normalized, scale) ? null : 'precision';
 }
 
-/**
- * The import convention: dot decimal with optional correctly placed ASCII comma grouping. It is
- * the `en-US` grammar by definition, pinned here so a viewer's display preference can never change
- * how a spreadsheet/CSV cell is read.
- */
-const NEUTRAL_NUMBER_LOCALE = 'en-US';
-
-function parseNeutralMoneyDraft(raw: string): ParsedMoneyDraft | null {
-  return parseMoneyDraft(raw, NEUTRAL_NUMBER_LOCALE);
-}
-
-/**
- * DD-I18N-10 — binary float noise from a spreadsheet formula cell is not user precision.
- * `=1234.5+0.06` reaches the importer as `1234.5600000000002` (the double's shortest round-trip
- * string). A value within max(ABS, REL × |value|) of a value at the target scale snaps to it.
- * ABS covers small amounts generously; REL (≈2.25 machine epsilons, i.e. 2–4.5 ULPs) covers large
- * ones, where one formula's noise already exceeds any flat bound (`=10000000.1*3` is 3.7e-9 off).
- * At the numeric(14,2) ceiling (|value| < 1e12) REL × |value| < 5e-4, well under the ~0.001 a
- * genuine third decimal sits from its nearest cent — so `1234.567` is still rejected.
- */
-const IMPORT_FLOAT_NOISE_ABS = 1e-9;
-const IMPORT_FLOAT_NOISE_REL = 5e-16;
-
-function snapImportFloatNoise(value: number, scale: number): number | null {
-  if (!Number.isInteger(scale) || scale < 0) return null;
-  const factor = 10 ** scale;
-  const snapped = Math.round(value * factor) / factor;
-  const tolerance = Math.max(IMPORT_FLOAT_NOISE_ABS, Math.abs(value) * IMPORT_FLOAT_NOISE_REL);
-  if (!Number.isFinite(snapped) || Math.abs(value - snapped) > tolerance) return null;
-  // `+ 0` folds a negative-zero snap (a tiny negative residue) to a clean 0.
-  return snapped + 0;
-}
-
-/**
- * Locale-independent import parser with a target fractional-scale guard. A value that fits the
- * scale exactly is returned as parsed; otherwise only float noise (DD-I18N-10) is accepted,
- * normalised to the scale value. On-screen entry never gets this tolerance.
- */
-export function parseNeutralMoneyInputAtScale(raw: string, scale = 2): number | null {
-  const parsed = parseNeutralMoneyDraft(raw);
-  if (!parsed) return null;
-  if (fitsMoneyScale(parsed.normalized, scale)) return parsed.value;
-  return snapImportFloatNoise(parsed.value, scale);
-}
 
 /**
  * Group a valid in-progress money draft without changing its decimal digits or interpreting an
@@ -819,38 +653,6 @@ export function formatMoneyLines(
 // Instant -> wall time is a direct `formatToParts` read; wall time -> instant samples nearby
 // offsets and validates the requested value by formatting each candidate back through the zone.
 
-interface WallTimeParts {
-  year: number;
-  month: number;
-  day: number;
-  hour: number;
-  minute: number;
-  second: number;
-}
-
-function readWallTimeParts(instant: Date, timeZone: string, withSeconds: boolean): WallTimeParts {
-  const parts = dateFormatterFor(withSeconds ? 'wallTimeSec' : 'wallTime', 'en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(withSeconds ? { second: '2-digit' as const } : {}),
-  }).formatToParts(instant);
-  const map: Record<string, string> = {};
-  for (const part of parts) if (part.type !== 'literal') map[part.type] = part.value;
-  return {
-    year: Number(map.year),
-    month: Number(map.month),
-    day: Number(map.day),
-    hour: Number(map.hour),
-    minute: Number(map.minute),
-    second: withSeconds ? Number(map.second) : 0,
-  };
-}
-
 /** The UTC offset (ms) in effect for `instant` in `timeZone`; positive when the zone is ahead of UTC. */
 function wallTimeOffsetMs(instant: Date, timeZone: string): number {
   const p = readWallTimeParts(instant, timeZone, true);
@@ -863,13 +665,6 @@ function wallPartsAsUtcMs(parts: WallTimeParts): number {
   wall.setUTCFullYear(parts.year, parts.month - 1, parts.day);
   wall.setUTCHours(parts.hour, parts.minute, parts.second, 0);
   return wall.getTime();
-}
-
-/** Format an instant as the wall-clock value a `datetime-local` input shows, in `timeZone`. */
-export function instantToZonedDatetimeLocal(instant: Date, timeZone = getActiveLocale().timezone): string {
-  const p = readWallTimeParts(instant, timeZone, false);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 }
 
 const DATETIME_LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
