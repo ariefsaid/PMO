@@ -2,7 +2,7 @@
 -- history comes newest first and still hides work order money; and the manager's projects are read once, not once per row.
 begin;
 create extension if not exists pgtap;
-select plan(9);
+select plan(13);
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled, default_timezone) values
   ('30620000-0000-0000-0000-00000000000a', 'LS Org',   'IDR', true, 'Asia/Jakarta'),
@@ -91,6 +91,20 @@ select is(pg_temp.as_user('30620000-0000-0000-0000-0000000000a6', $q$select chan
   '{"title": 1}', 'a project manager does not read the money of a work order outside their projects');
 select is(pg_temp.as_user('30620000-0000-0000-0000-0000000000a1', $q$select changes::text from record_changes where entity_type = 'work_order' and entity_id = '30620000-0000-0000-0000-000000000401'$q$),
   '{"title": 1}', 'a field account reads the change of its own work order without the money');
+
+select is(pg_temp.as_user('30620000-0000-0000-0000-0000000000a4', $q$select string_agg(c.n, ',') from (select changes->>'n' as n from record_changes where entity_type = 'project' and entity_id = '30620000-0000-0000-0000-0000000000d3') c$q$),
+  '5,4,3,2,1', 'the view itself gives the newest first, so a page of it stops early');
+insert into auth.users (id, email) values ('30620000-0000-0000-0000-0000000000a8', 'hs-fin@example.com'), ('30620000-0000-0000-0000-0000000000a9', 'hs-om@example.com');
+insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
+  ('30620000-0000-0000-0000-0000000000a8', '30620000-0000-0000-0000-00000000000a', 'HS Fin', 'hs-fin@example.com', 'Finance', 'active', null),
+  ('30620000-0000-0000-0000-0000000000a9', '30620000-0000-0000-0000-00000000000a', 'HS OM', 'hs-om@example.com', 'Project Manager', 'active', 'operational_manager');
+select is(pg_temp.as_user('30620000-0000-0000-0000-0000000000a8', $q$select changes->>'order_value' from record_changes where entity_type = 'work_order' and entity_id = '30620000-0000-0000-0000-000000000401'$q$),
+  '2', 'Finance reads the money of the work order');
+select is(pg_temp.as_user('30620000-0000-0000-0000-0000000000a9', $q$select changes->>'order_value' from record_changes where entity_type = 'work_order' and entity_id = '30620000-0000-0000-0000-000000000401'$q$),
+  '2', 'an operational manager is not limited to their own projects');
+update projects set project_manager_id = '30620000-0000-0000-0000-0000000000a6' where id = '30620000-0000-0000-0000-0000000000d1';
+select is(pg_temp.as_user('30620000-0000-0000-0000-0000000000a6', $q$select changes->>'order_value' from record_changes where entity_type = 'work_order' and entity_id = '30620000-0000-0000-0000-000000000401'$q$),
+  '2', 'a project manager reads the money once the project is theirs');
 
 -- No rule calls its helper once per row.
 select is((select count(*)::int from pg_policies where schemaname = 'public' and qual like '%project_money_in_scope(%'), 0, 'no rule reads the manager''s projects once per row');
