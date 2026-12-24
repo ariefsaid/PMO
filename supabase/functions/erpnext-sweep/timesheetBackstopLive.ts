@@ -13,7 +13,7 @@ import { reconcileOrgTimesheetPushes, type TimesheetBackstopDeps, type Timesheet
 // drifted keys means the outbox 4-tuple does not collide and the client is billed a DUPLICATED WEEK of
 // hours. (This is why the key was moved out of `repositories/index.ts`, which no edge fn can load.)
 import { timesheetPushKey } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/timesheetPushKey.ts';
-import { featureDisabled, type OrgBinding, listRetryPendingLive, listCandidatesLive, stampQueueAttempt, moneyRowsStopped } from './sweepShared.ts';
+import { featureDisabled, type OrgBinding, listRetryPendingForPass, listCandidatesForPass, stampQueueAttempt, moneyRowsStopped } from './sweepShared.ts';
 import { buildReconcileDepsLive, dispatchMoneyWrite } from './moneyWriteLive.ts';
 
 // ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -454,11 +454,11 @@ export async function reconcileOrgTimesheetPushesLive(serviceClient: SupabaseCli
     // The SoT eligibility set (0131), fetched ONCE per pass — the backstop may only re-drive a row this
     // RPC still admits. Scoped to the timesheets domain; other domains' candidates are irrelevant here.
     const { eligibleOutboxIds, recoverable } = timesheetEligibility(
-      await listCandidatesLive(serviceClient)(org.orgId), held,
+      await listCandidatesForPass(serviceClient, org), held,
     );
     const result = await reconcileOrgTimesheetPushes(
       timesheetBackstopDepsLive(serviceClient, org, eligibleOutboxIds,
-        await listRetryPendingLive(serviceClient, org.orgId), recoverable ?? undefined),
+        await listRetryPendingForPass(serviceClient, org), recoverable ?? undefined),
       { orgId: org.orgId },
     );
     // NEW-3: per-row throws are contained so the queue drains, but they are NEVER silent — a row that

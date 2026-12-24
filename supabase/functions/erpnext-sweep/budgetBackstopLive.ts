@@ -20,7 +20,7 @@ import { budgetPushKey } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/b
 import { encodeFiscalYear } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/fiscalYearEncoding.ts';
 import { budgetAccountArchiveKey, budgetAccountIdentity, budgetAccountPushKey, budgetLegacyArchiveKey, budgetLegacyIdentity, budgetRangeIdentity } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/budgetAccountIdentity.ts';
 import { ERPNEXT_BUDGET_DOMAIN } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/adapter.ts';
-import { type OrgBinding, listRetryPendingLive, listCandidatesLive, stampQueueAttempt, byQueueFairness, moneyRowsStopped } from './sweepShared.ts';
+import { type OrgBinding, listRetryPendingForPass, listCandidatesForPass, stampQueueAttempt, byQueueFairness, moneyRowsStopped } from './sweepShared.ts';
 import { bareBudgetVersionId, fiscalYearOfIdentity, toFiscalYearOfIdentity, accountOfIdentity, budgetDedupKey, findBudgetOutboxRow, readBudgetArchiveLifecycleLive, budgetArchiveTargetStillLiveAndOwnedLive } from './budgetOutboxFacts.ts';
 import { buildReconcileDepsLive, dispatchMoneyWrite, buildMoneyWriteDepsLive } from './moneyWriteLive.ts';
 
@@ -611,7 +611,7 @@ export async function reconcileOrgBudgetPushesLive(serviceClient: SupabaseClient
   try {
     // The SoT eligibility set (0131), fetched ONCE per pass — the backstop may only re-drive a row this
     // RPC still admits. Scoped to the budget domain; any other domain's candidates are irrelevant here.
-    const eligibleBudgetCandidates = (await listCandidatesLive(serviceClient)(org.orgId))
+    const eligibleBudgetCandidates = (await listCandidatesForPass(serviceClient, org))
       .filter((c) => c.domain === ERPNEXT_BUDGET_DOMAIN)
       // LOW-1: the canonical the dispatch recorded is the ONLY in-DB statement of an outbox-only
       // orphan's fiscal year. It is carried, never derived (a derived year would mis-scope the budget
@@ -627,7 +627,7 @@ export async function reconcileOrgBudgetPushesLive(serviceClient: SupabaseClient
           : toFiscalYearOfIdentity(c.pmoRecordId),
         budget_intent: (c.canonical as Record<string, unknown> | null)?.budget_intent === 'remove' ? 'remove' as const : 'ensure' as const,
       }));
-    const retryPendingIds = await listRetryPendingLive(serviceClient, org.orgId);
+    const retryPendingIds = await listRetryPendingForPass(serviceClient, org);
     const result = await reconcileOrgBudgetPushes(
       budgetBackstopDepsLive(
         serviceClient, org, eligibleBudgetCandidates, retryPendingIds,

@@ -592,6 +592,13 @@ export async function runErpSweepCycle(
       return result;
     };
     try {
+    // The outbox lists the recovery passes read: an empty answer is reused by the passes after it, until a pass does work or
+    // fails (`settleOutboxIdle`). Rows can only appear in the lists through a pass or another writer, and both are covered:
+    // a pass that did work clears the memo, and another writer's row waits for the next run, as it would after a read.
+    org.outboxIdle = {};
+    const settleOutboxIdle = (r?: { driven?: number; error?: string }) => {
+      if (r === undefined || r.error || (r.driven ?? 0) > 0) org.outboxIdle = {};
+    };
     // (1) outbox recovery FIRST.
     let reconcile: ReconcileOrgOutboxResult | null = null;
     try {
@@ -606,8 +613,10 @@ export async function runErpSweepCycle(
     if (deps.reconcileOrgBudgetPushes && moneyOpen()) {
       try {
         const r = await deps.reconcileOrgBudgetPushes(org);
+        settleOutboxIdle(r);
         if (r.error) errors.push(`budget:${r.error}`);
       } catch (err) {
+        settleOutboxIdle();
         errors.push(`budget:${err instanceof Error ? err.message : String(err)}`);
       }
     }
@@ -616,8 +625,10 @@ export async function runErpSweepCycle(
     if (deps.reconcileOrgTimesheetPushes && moneyOpen()) {
       try {
         const r = await deps.reconcileOrgTimesheetPushes(org);
+        settleOutboxIdle(r);
         if (r.error) errors.push(`timesheet:${r.error}`);
       } catch (err) {
+        settleOutboxIdle();
         errors.push(`timesheet:${err instanceof Error ? err.message : String(err)}`);
       }
     }
@@ -626,8 +637,10 @@ export async function runErpSweepCycle(
     if (deps.reconcileOrgExpensePostings && moneyOpen()) {
       try {
         const r = await deps.reconcileOrgExpensePostings(org);
+        settleOutboxIdle(r);
         if (r.error) errors.push(`expenses:${r.error}`);
       } catch (err) {
+        settleOutboxIdle();
         errors.push(`expenses:${err instanceof Error ? err.message : String(err)}`);
       }
     }
@@ -636,8 +649,10 @@ export async function runErpSweepCycle(
     if (deps.reconcileOrgImprestPostings && moneyOpen()) {
       try {
         const r = await deps.reconcileOrgImprestPostings(org);
+        settleOutboxIdle(r);
         if (r.error) errors.push(`imprest:${r.error}`);
       } catch (err) {
+        settleOutboxIdle();
         errors.push(`imprest:${err instanceof Error ? err.message : String(err)}`);
       }
     }
@@ -827,6 +842,7 @@ export async function runErpSweepCycle(
     // resolution failure can't leave a stale org resident for a later org's passes.
     cache?.delete(org.orgId);
     } finally {
+      delete org.outboxIdle;
       delete org.stopNewMoneyRows;
       delete org.sweepBudget;
       delete org.sweepBudgetStopped;
@@ -1664,7 +1680,12 @@ export function buildErpSweepCycleDeps(args: ErpSweepCycleDepsArgs): ErpSweepCyc
     // job_run and, past STALE_STATEMENT_PUBLISH_HOURS (or never published), raises the DEDUPED operator
     // action — the database-durable record that statements stopped publishing. Observability only.
     checkStatementFreshness: (org) => statementPublishAgeHoursLive(serviceClient, org.orgId),
-    reconcileOrgOutbox: (org) => reconcileOrgOutbox(listCandidates, org, (row) => buildReconcileDepsLive(serviceClient, org, row, erpAuth, runTrace)),
+    // The first outbox list of the run: an empty answer is remembered on the org so the passes after it skip a second read.
+    reconcileOrgOutbox: (org) => reconcileOrgOutbox(async (orgId) => {
+      const rows = await listCandidates(orgId);
+      if (org.outboxIdle && rows.length === 0) org.outboxIdle.candidatesEmpty = true;
+      return rows;
+    }, org, (row) => buildReconcileDepsLive(serviceClient, org, row, erpAuth, runTrace)),
     sweepOrgDoctypes: (org) => sweepOrgDoctypesLive(serviceClient, org, erpAuth, tickBudget),
     repairOrgLinks: (org) => repairOrgLinksLive(serviceClient, org, erpAuth),
     feedOrgLedgers: (org) => feedOrgLedgersLive(serviceClient, org, erpAuth),
