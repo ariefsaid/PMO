@@ -180,7 +180,7 @@ export const Drawer: React.FC<DrawerProps> = ({
           >
             {sheet && <div aria-hidden data-drawer-handle className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border" />}
             {/* Header */}
-            <div data-drawer-header className="flex items-start gap-2 border-b border-border px-[var(--space-content-inset)] py-3">
+            <div data-drawer-header className={cn('flex items-start gap-2 border-b border-border px-[var(--space-content-inset)] py-3', sheet && !useCustomHeader && !useRecordHeader && !subtitle && 'items-center')}>
               {useCustomHeader ? (
                 <div className="flex min-w-0 flex-1 items-start gap-2">
                   <span id={titleId} className="sr-only">{title}</span>
