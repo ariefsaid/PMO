@@ -57,11 +57,17 @@ describe('first-paint implementation hints', () => {
 
 describe('every signed-in page names its own files early', () => {
   const list = readFileSync('routePreload.ts', 'utf8');
+  const tabs = readFileSync('pages/project-detail/lazyProjectChunks.ts', 'utf8');
 
   it('reads the page list the app uses, in its own rule order', () => {
-    const hints = pageHintSources(list);
+    const hints = pageHintSources(list, tabs);
     expect(hints['/procurement/:procurementId']).toEqual(['routePreload.ts', 'appRoutes.tsx', 'pages/ProcurementDetails.tsx']);
     expect(hints['/projects/:projectId']).toContain('pages/project-detail/OverviewContent.tsx');
+    // A project tab names its own files, before the general project rule that would also match it.
+    expect(hints['/projects/:projectId/tasks']).toEqual(['routePreload.ts', 'appRoutes.tsx', 'pages/project-detail/ProjectDetail.tsx', 'pages/project-detail/tabs/TasksTab.tsx']);
+    expect(hints['/projects/:projectId/orders']).toContain('pages/work-orders/WorkOrdersBoard.tsx');
+    expect(hints['/projects/:projectId/billing']).toEqual(hints['/projects/:projectId/contract']);
+    expect(Object.keys(hints).indexOf('/projects/:projectId/tasks')).toBeLessThan(Object.keys(hints).indexOf('/projects/:projectId/:tab'));
     expect(hints).not.toHaveProperty('/login');
     expect(hints).not.toHaveProperty(['*']); // the not-found rule is not a pattern the start page can match
     const literal = [...list.matchAll(/^\s*\{ path: '([^']+)', chunks: \[/gm)].map((match) => match[1]);
