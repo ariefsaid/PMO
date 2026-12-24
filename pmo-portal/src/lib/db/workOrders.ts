@@ -215,6 +215,25 @@ export async function listProjectWorkOrders(projectId: string): Promise<WorkOrde
   return attachIssueEligibility(rows);
 }
 
+/**
+ * The status of every work order on several projects, in ONE paged read, for a screen that only needs to know
+ * whether a project has an order it can use. Per project, newest first (the order `listProjectWorkOrders` gives).
+ * Every asked project has an entry, `[]` when it has no order. RLS scopes the rows.
+ */
+export async function listWorkOrderStatusesByProject(projectIds: string[]): Promise<Record<string, Array<{ id: string; status: string }>>> {
+  type Raw = { id: string; status: string; project_id: string; created_at: string };
+  const byProject: Record<string, Array<{ id: string; status: string }>> = Object.fromEntries(projectIds.map((id) => [id, []]));
+  if (projectIds.length === 0) return byProject;
+  const rows = await fetchAllRowsByKeyset<Raw>(async (afterId, limit) => {
+    let q = supabase.from('work_orders').select('id, status, project_id, created_at').in('project_id', projectIds).order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit) as unknown as PromiseLike<{ data: Raw[] | null; error: { message: string; code?: string } | null }>;
+  });
+  rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+  for (const row of rows) byProject[row.project_id]?.push({ id: row.id, status: row.status });
+  return byProject;
+}
+
 /** A work order as the cross-project list shows it: no money, just what to find and open it by. */
 export interface WorkOrderListRow {
   id: string;

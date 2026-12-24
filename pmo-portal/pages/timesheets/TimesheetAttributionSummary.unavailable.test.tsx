@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 const { list } = vi.hoisted(() => ({ list: vi.fn() }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { workOrder: { list } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { workOrder: { list, listStatusesByProject: (ids: string[]) => list(ids).then((rows: unknown) => Object.fromEntries(ids.map((id) => [id, rows]))) } } }));
 vi.mock('@/src/components/workOrders/CostAttributionFields', () => ({ CostAttributionFields: ({ requireWorkOrder }: { requireWorkOrder: boolean }) => <span>{requireWorkOrder ? 'Work order required' : 'Project level available'}</span> }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
 import { useTimesheetSpkRequirements } from './useTimesheetSpkRequirements';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
@@ -24,6 +24,7 @@ import { useInboxQueryFn } from './inboxQueryFn';
 import { draftInvoicesOf } from '@/src/lib/approvals/inboxMappers';
 import { nativeDraftInvoicesKey } from './approvalsQueryKeys';
 import { MONEY_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
+import { invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 
 export { nativeDraftInvoicesKey } from './approvalsQueryKeys';
 
@@ -105,6 +106,32 @@ export function useSalesInvoiceEvidence(id: string | undefined, enabled: boolean
     queryFn: () => getSalesInvoiceEvidence(id!),
     enabled: Boolean(orgId && id && enabled),
     retry: false,
+  });
+}
+
+/** One receipt, for its record page: the list is never read. Under `['incomingPayment', orgId]`, which every revenue write invalidates. */
+export function useIncomingPayment(id: string | undefined) {
+  const { currentUser } = useAuth();
+  const orgId = currentUser?.org_id;
+  return useQuery<IncomingPaymentRow | null>({
+    queryKey: ['incomingPayment', orgId, id],
+    queryFn: () => repositories.revenue.getPayment(id!),
+    enabled: Boolean(orgId && id),
+    ...MONEY_QUERY_OPTIONS,
+  });
+}
+
+/** The numbers of just these invoices (id to number), each read once and shared with the invoice record page's cache. */
+export function useSalesInvoiceNumbers(ids: string[]): Map<string, string | null> {
+  const { currentUser } = useAuth();
+  const orgId = currentUser?.org_id;
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['salesInvoice', orgId, id],
+      queryFn: () => repositories.revenue.getInvoice(id),
+      enabled: Boolean(orgId),
+    })),
+    combine: (results) => new Map(results.flatMap((r, i) => (r.data ? [[ids[i], invoiceNumber(r.data)] as const] : []))),
   });
 }
 

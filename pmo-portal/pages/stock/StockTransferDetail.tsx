@@ -27,7 +27,7 @@ import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useProfileNames } from '@/src/hooks/useProfileNames';
-import { useMyStockLocations, useMySupervisedSites, useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
+import { useMyStockLocations, useMySupervisedSites, useStockItemsByIds, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
@@ -72,7 +72,8 @@ const StockTransferDetail: React.FC = () => {
   const proof = useProofStatus();
   const settings = useTransferSettings();
   const deliveryNotes = useDeliveryNoteSettings();
-  const items = useStockItems(true);
+  // Only the items on this transfer's lines are read, not the whole catalogue.
+  const items = useStockItemsByIds((q.data?.lines ?? []).map((l) => l.itemId));
   const tags = useStockTags(true);
   const warehouses = useStockWarehouses(true);
   const units = useStockUnits(true);

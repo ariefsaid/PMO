@@ -203,6 +203,16 @@ describe('listProcurements', () => {
     expect(rpcSpy).toHaveBeenCalledWith('get_procurement_approval_routes', { p_ids: ['r1'] });
   });
 
+  it('narrow reads send only their columns and never read commitments or approval routes', async () => {
+    for (const [narrow, cols] of [['search', 'id,title,code,pr_number'], ['link', 'id,title,status,currency,project_id,vendor:companies(name)']] as const) {
+      rpcSpy.mockClear();
+      makeBuilder({ data: [{ id: 'r1', status: 'Requested' }], error: null });
+      await listProcurements({ narrow });
+      expect(mockSelect.mock.calls.at(-1)![0]).toBe(cols);
+      expect(rpcSpy).not.toHaveBeenCalled();
+    }
+  });
+
   it('sends no org_id (RLS scopes it) (FR-DAL-PROC-001)', async () => {
     makeBuilder({ data: [], error: null });
     await listProcurements();

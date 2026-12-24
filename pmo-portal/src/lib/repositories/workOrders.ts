@@ -4,6 +4,7 @@ import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
   listWorkOrderClaimDocuments,
   listProjectWorkOrders,
+  listWorkOrderStatusesByProject,
   getWorkOrder,
   createWorkOrder,
   importWorkOrders,
@@ -67,6 +68,7 @@ export { milestoneRepository } from './milestones';
 export const workOrderRepository: WorkOrderRepository = {
   claimDocuments: (id) => wrap(() => listWorkOrderClaimDocuments(id)),
   list: (projectId) => wrap(() => listProjectWorkOrders(projectId)),
+  listStatusesByProject: (projectIds) => wrap(() => listWorkOrderStatusesByProject(projectIds)),
   listAll: () => wrap(() => listAllWorkOrders()),
   listOpenForHome: () => wrap(listOpenWorkOrdersForHome),
   get: (id) => wrap(() => getWorkOrder(id)),

@@ -18,7 +18,7 @@ export { procurementsKey } from './approvalsQueryKeys';
  * adds the batched money/stage inputs needed by the shared procurement block under a third cache key.
  * `status: 'Requested'` is the approvals queue (Approvals page, nav count, approval tiles): the default row, server-filtered, under its own key.
  */
-export function useProcurements(opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: 'Requested' | 'Vendor Invoiced'; enabled?: boolean; scopeUserId?: string }) {
+export function useProcurements(opts?: { narrow?: 'search' | 'link'; withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: 'Requested' | 'Vendor Invoiced'; enabled?: boolean; scopeUserId?: string }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const withRefs = opts?.withRefs === true;
@@ -27,13 +27,13 @@ export function useProcurements(opts?: { withRefs?: boolean; withSharedDetails?:
   const requested = opts?.status === 'Requested';
   // Payables: the lean rows of vendor-invoiced purchases only, the one status a payable can have.
   const leanInvoiced = lean && opts?.status === 'Vendor Invoiced';
-  const ownRead = (context?: { signal?: AbortSignal }) => repositories.procurement.list({ signal: context?.signal, ...(opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : leanInvoiced ? { lean: true, status: 'Vendor Invoiced' } : lean ? { lean: true } : withSharedDetails
+  const ownRead = (context?: { signal?: AbortSignal }) => repositories.procurement.list({ signal: context?.signal, ...(opts?.narrow ? { narrow: opts.narrow } : opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : leanInvoiced ? { lean: true, status: 'Vendor Invoiced' } : lean ? { lean: true } : withSharedDetails
     ? { withRefs: true, withSharedDetails: true, ...(opts?.scopeUserId ? { scope: { userId: opts.scopeUserId } } : {}) }
     : withRefs ? { withRefs: true } : {}) });
   // N7: on the Approvals page the Requested queue comes from the one shared inbox read.
   const inboxRead = useInboxQueryFn(ownRead, requestedProcurementsOf);
   return useQuery<ProcurementWithRefs[]>({
-    queryKey: opts?.homeReadyToPay ? ['procurements', orgId, 'home-ready-to-pay'] : requested ? requestedProcurementsKey(orgId) : leanInvoiced ? [...procurementsKey(orgId, false, false, true), 'Vendor Invoiced'] : procurementsKey(orgId, withRefs, withSharedDetails, lean, opts?.scopeUserId),
+    queryKey: opts?.narrow ? ['procurements', orgId, 'narrow', opts.narrow] : opts?.homeReadyToPay ? ['procurements', orgId, 'home-ready-to-pay'] : requested ? requestedProcurementsKey(orgId) : leanInvoiced ? [...procurementsKey(orgId, false, false, true), 'Vendor Invoiced'] : procurementsKey(orgId, withRefs, withSharedDetails, lean, opts?.scopeUserId),
     queryFn: requested ? inboxRead : ownRead,
     enabled: Boolean(orgId) && opts?.enabled !== false,
   });

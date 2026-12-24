@@ -9,12 +9,13 @@ import stockEn from '@/public/locales/en/stock.json';
 
 import i18nextRuntime from 'i18next';
 import { orgTermsPlugin } from '@/src/lib/i18n';
-const h = vi.hoisted(() => ({ error: false, retry: vi.fn(), enabled: true, blocks: ['Dispatched by', 'Received by'] }));
+const h = vi.hoisted(() => ({ error: false, retry: vi.fn(), enabled: true, blocks: ['Dispatched by', 'Received by'], itemIdsAsked: [] as string[][] }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({ useDeliveryNoteSettings: () => ({ isPending: false, data: { enabled: h.enabled, signatureBlocks: h.blocks } }) }));
 vi.mock('@/src/hooks/useOrgName', () => ({ useOrgName: () => 'Acme' }));
 vi.mock('@/src/hooks/useStockTransfers', () => ({ useStockTransfer: () => ({ isPending: false, isError: false, data: { id: 't1', number: 'TST-1', fromWarehouseId: 'w1', toWarehouseId: 'w2', note: null, referenceLabel: 'SK-014 · Pipe move order', sentAt: '2026-11-20T08:00:00Z', lines: [{ id: 'l1', lineNo: 1, itemId: 'i1', qtySent: '10' }] }, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useStock', () => ({
-  useStockItems: () => ({ isError: h.error, refetch: h.retry, data: [{ id: 'i1', code: 'PIPE', name: 'Pipe', unit_id: 'u1' }] }), useStockUnits: () => ({ isError: h.error, refetch: h.retry, data: [{ id: 'u1', code: 'm' }] }),
+  useStockItems: () => { throw new Error('the whole catalogue must not be read'); },
+  useStockItemsByIds: (ids: string[]) => { h.itemIdsAsked.push(ids); return { isError: h.error, isLoading: false, refetch: h.retry, data: [{ id: 'i1', code: 'PIPE', name: 'Pipe', unit_id: 'u1' }] }; }, useStockUnits: () => ({ isError: h.error, refetch: h.retry, data: [{ id: 'u1', code: 'm' }] }),
   useStockWarehouses: () => ({ isError: h.error, refetch: h.retry, data: [{ id: 'w1', code: 'CEN', name: 'Central store' }, { id: 'w2', code: 'S1', name: 'Site one' }] }),
 }));
 import StockTransferPrint from './StockTransferPrint';
@@ -34,6 +35,8 @@ describe('StockTransferPrint (#1122 item 7)', () => {
     expect(screen.getByText('CEN · Central store')).toBeInTheDocument();
     expect(screen.getByText('SK-014 · Pipe move order')).toBeInTheDocument();
     expect(screen.getByText('Received by')).toBeInTheDocument();
+    // Only the transfer's own item is asked for, never the catalogue.
+    expect(h.itemIdsAsked.at(-1)).toEqual(['i1']);
   });
   it('AC-TR-010 shows a renamed term in the title and a renamed role on the signature line', () => {
     h.enabled = true;

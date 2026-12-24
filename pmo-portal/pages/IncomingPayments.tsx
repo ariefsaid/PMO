@@ -31,7 +31,6 @@ import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
 import { odooOwnsRevenueTier } from '@/src/lib/adapterSeam/odoo/ownership';
 import { invoiceNumber, isPartlyPaid, receiptNumber } from '@/src/lib/revenue/nativeInvoice';
 import { salesInvoiceStatusLabel } from './sales-invoices/salesInvoiceListModel';
-import { useRecordContext } from '@/src/hooks/useRecordContext';
 import { nativeRevenueHeadlines } from '@/src/lib/revenue/nativeRevenueErrors';
 import { useCommandIntentMap } from '@/src/hooks/useCommandIntent';
 import { displayAllocations, knownUnappliedCash } from '@/src/lib/revenue/receiptAllocation';
@@ -40,7 +39,7 @@ import { monthWindowFromParams, monthWindowExclusiveEnd } from '@/src/lib/financ
 import { OdooReceiptStatus } from './incoming-payments/OdooReceiptStatus';
 import { IncomingPaymentFormModal } from './incoming-payments/IncomingPaymentFormModal';
 import { ApplyReceiptForm } from './incoming-payments/ApplyReceiptForm';
-import { ReceiptRecord } from './incoming-payments/ReceiptRecord';
+import { ReceiptRecordPage } from './incoming-payments/ReceiptRecordPage';
 import { BulkBar } from '@/src/components/finance/receivables/BulkBar';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
@@ -65,15 +64,13 @@ interface IncomingPaymentsProps {
   onPaidFromInvoice?: () => void;
 }
 
-const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, secondaryAction: _secondaryAction, selectedKeys, onSelectionChange, onPaidFromInvoice }) => {
+const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = false, secondaryAction: _secondaryAction, selectedKeys, onSelectionChange, onPaidFromInvoice }) => {
   const { t } = useTranslation();
   const isDesktop = useIsDesktop();
   const may = usePermission();
   const { realRole } = useEffectiveRole();
   const navigate = useNavigate();
-  const { receiptId } = useParams<{ receiptId: string }>();
   const location = useLocation();
-  const recordContext = useRecordContext('/incoming-payments', receiptId);
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
   const { data, isPending, isError, refetch } = useIncomingPayments();
@@ -325,45 +322,6 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
 
   const invoiceNumberOf = (invoiceId: string) => invoiceNumberById.get(invoiceId) ?? null;
 
-  if (receiptId) {
-    const record = all.find((p) => p.id === receiptId);
-    if (state === 'loading') return <main className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6"><ListState variant="loading" shape="table" rows={3} /></main>;
-    if (state === 'error') {
-      return (
-        <main className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6">
-          <Button variant="ghost" onClick={recordContext.closeRecord} className="mb-4 -ml-3">
-            <Icon name="back" className="size-4" />
-            {t('uxs06.backToReceipts', 'Back to Incoming Payments')}
-          </Button>
-          <ListState
-            variant="error"
-            title={t('financeCopy.incomingPaymentsLoadFailed', 'Incoming payments could not be loaded.')}
-            onRetry={() => void refetch()}
-            retryLabel={t('ui.listState.retry', 'Retry')}
-          />
-        </main>
-      );
-    }
-    if (!record) {
-      return (
-        <main className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6">
-          <Button variant="ghost" onClick={recordContext.closeRecord} className="mb-4 -ml-3">
-            <Icon name="back" className="size-4" />
-            {t('uxs06.backToReceipts', 'Back to Incoming Payments')}
-          </Button>
-          <ListState
-            variant="empty"
-            icon="doc"
-            title={t('uxs06.receiptNotFound', "We couldn't find this receipt")}
-            sub={t('uxs06.receiptNotFoundBody', 'It may have been removed, or you may not have access to it.')}
-          />
-        </main>
-      );
-    }
-    return <ReceiptRecord receipt={record} allocations={displayAllocations(record, invoiceNumberOf)} onBack={recordContext.closeRecord} odoo={odoo} />;
-  }
-
-
   const notReported = t('uxs06.notReported', 'Not reported');
 
   const builtRowMenu = (p: IncomingPaymentRow): RowMenuItem[] => {
@@ -437,9 +395,9 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
 
   return (
     <ListPage
-      title={receiptId ? t('financeHub:nav.paymentRecord', 'Payment record') : embedded ? t('finance:area.paymentsList', 'Payments received') : t('financeCopy.incomingPayments', "Incoming Payments")}
+      title={embedded ? t('finance:area.paymentsList', 'Payments received') : t('financeCopy.incomingPayments', "Incoming Payments")}
       count={data ? filtered.length : undefined}
-      toolbarCount={!embedded && !receiptId && data && !isError && !isPending ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: filtered.length, total: all.length }) : undefined}
+      toolbarCount={!embedded && data && !isError && !isPending ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: filtered.length, total: all.length }) : undefined}
       total={data ? all.length : undefined}
       headingLevel={embedded ? 2 : 1}
       hideHeader={embedded}
@@ -720,6 +678,12 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
       </Drawer>
     </ListPage>
   );
+};
+
+/** A receipt record reads its own receipt; the list screen (and its list reads) never mounts for it. */
+const IncomingPayments: React.FC<IncomingPaymentsProps> = (props) => {
+  const { receiptId } = useParams<{ receiptId: string }>();
+  return receiptId ? <ReceiptRecordPage receiptId={receiptId} embedded={props.embedded} /> : <IncomingPaymentsList {...props} />;
 };
 
 export default IncomingPayments;

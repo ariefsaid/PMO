@@ -111,8 +111,9 @@ const StockOnHand: React.FC = () => {
     const all = (full.data ?? []).filter((r) => !belowOnly || low.has(`${r.itemId}:${r.warehouseId}`));
     // A level set on a never-stocked pair is on the worklist but has no balance row: show it at 0 so the two screens agree.
     if (belowOnly) {
+      const warehouseById = new Map((warehouses.data ?? []).map((x) => [x.id, x]));
       for (const b of below.data ?? []) {
-        const w = (warehouses.data ?? []).find((x) => x.id === b.warehouseId);
+        const w = warehouseById.get(b.warehouseId);
         if (have.has(`${b.itemId}:${b.warehouseId}`) || !w || (warehouseId && warehouseId !== b.warehouseId)) continue;
         all.push({ itemId: b.itemId, itemCode: b.itemCode, itemName: b.itemName, unitCode: b.unitCode, wholeOnly: false,
           warehouseId: b.warehouseId, warehouseCode: b.warehouseCode, warehouseName: w.name, warehouseKind: w.kind as 'central' | 'site' | 'vendor', qtyOnHand: b.qtyOnHand,
@@ -197,10 +198,11 @@ const StockOnHand: React.FC = () => {
     }
     // Only in the below-level view: a restock request is for an item at or below its level.
     if (belowOnly && canRequest) {
+      const belowByPair = new Map((below.data ?? []).map((x) => [`${x.itemId}:${x.warehouseId}`, x]));
       cols.push({
         key: 'request', header: t('requestPurchase.column'), align: 'num',
         cell: (r) => {
-          const b = (below.data ?? []).find((x) => x.itemId === r.itemId && x.warehouseId === r.warehouseId);
+          const b = belowByPair.get(`${r.itemId}:${r.warehouseId}`);
           return b ? <Button variant="outline" size="sm" aria-label={t('requestPurchase.rowLabel', { item: r.itemCode })} onClick={() => requestPurchase(b, maySeePrices ? r.avgCost : undefined)}>{t('requestPurchase.action')}</Button> : null;
         },
       });
