@@ -173,11 +173,12 @@ select is((select count(*) filter (where import_identity_facts is not null)::int
 -- 2911: the overhead rule (opm_no_overhead) is on these tables and in the views (actor_sees_spend / actor_sees_procurement).
 -- 2912: the Project Administrator's project-only fence on procurements, procurement_items, purchase_orders and purchase_requests,
 -- carried into procurements_masked, procurement_items_masked, purchase_orders_masked and purchase_requests_masked.
+-- 3060: the blind receiving rule on procurement_items asks order_receiving_blind() first, in the table and in the view.
 select is((select md5(string_agg(tablename || '|' || policyname || '|' || permissive || '|' || roles::text || '|' || cmd || '|' || coalesce(qual, ''),
                                  E'\n' order by tablename, policyname))
              from pg_policies where schemaname = 'public' and cmd in ('SELECT', 'ALL') and policyname <> 'price_hidden_deny'
               and tablename in ('procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines','po_variations','po_variation_lines','equipment_plans','equipment_plan_lines')),
-  '78ea80e9b99721721a6a9473c5874417', 'AC-HPG-006 the read rules the masked views copy are unchanged (policy hash of the nine tables)');
+  '2368273bb4fbd8f722003d6419c8d258', 'AC-HPG-006 the read rules the masked views copy are unchanged (policy hash of the nine tables)');
 
 -- Every table that carries a price the ruling names refuses a person who may not see prices.
 select is_empty($$ select t from unnest(array['procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines',
