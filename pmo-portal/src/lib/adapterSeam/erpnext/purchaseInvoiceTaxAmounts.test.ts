@@ -212,3 +212,34 @@ describe('supplier invoice tax entered as amounts (#876 slice 2)', () => {
       .toBe(await canonicalCommandDigest({ domain: first.command.domain, operation: first.command.operation, record: first.command.record }));
   });
 });
+
+describe('entered tax accounts are checked together (#2117)', () => {
+  const accountReads = (erp: ReturnType<typeof erpFetch>) => erp.fetchImpl.mock.calls.map(([url]) => decodeURIComponent(new URL(String(url)).pathname)).filter((path) => path.startsWith('/api/resource/Account/'));
+
+  it('asks for the VAT and the PPh account before either answers, and sends the same rows', async () => {
+    const cmd = command({ vatAmount: 22, withheldAmount: 4, pphType: 'pph23' });
+    const erp = erpFetch();
+    const inner = erp.fetchImpl.getMockImplementation()!;
+    const open = new Set<string>(); // the client retries a failed read: a retry is not a second question
+    let release!: () => void;
+    const both = new Promise<void>((done) => { release = done; });
+    erp.fetchImpl.mockImplementation(async (url, init) => {
+      if (decodeURIComponent(String(url)).includes('/api/resource/Account/')) {
+        open.add(String(url));
+        if (open.size === 2) release();
+        await Promise.race([both, new Promise((_, reject) => setTimeout(() => reject(new Error('the accounts were read one after another')), 300))]);
+      }
+      return inner(url, init);
+    });
+    await resolve(cmd, erp);
+    expect(cmd.record.taxes).toEqual([VAT_ROW, PPH23_ROW]);
+  });
+
+  it('names the VAT account first when both accounts are unusable, and reads nothing when the VAT account is not set', async () => {
+    const both = { ...SETTINGS, input_vat_account: 'Duties and Taxes - SC', pph23_payable_account: 'Foreign PPh - OC' };
+    await expect(resolve(command({ vatAmount: 22, withheldAmount: 4, pphType: 'pph23' }), erpFetch(), both)).rejects.toMatchObject({ message: expect.stringContaining('Input VAT account') });
+    const erp = erpFetch();
+    await expect(resolve(command({ vatAmount: 22, withheldAmount: 4, pphType: 'pph23' }), erp, { ...SETTINGS, input_vat_account: null })).rejects.toMatchObject({ message: expect.stringContaining('Set the Input VAT account') });
+    expect(accountReads(erp)).toEqual([]);
+  });
+});
