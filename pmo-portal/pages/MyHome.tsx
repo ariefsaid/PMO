@@ -9,6 +9,7 @@ import { MySection } from '@/src/components/my/MySection';
 import { DashboardPage } from '@/src/components/templates/DashboardPage';
 import { AbsentTodaySection, ClockInSection, DeliveriesSection, MyIssues, MyNotices, MyTasks, MyWorkOrders } from '@/src/components/my';
 import { CrewRoster } from './myHome/CrewRoster';
+import { formatWeekdayLongDayMonth } from '@/src/lib/format';
 
 function HomeDeliveries() {
   const { t } = useTranslation('myHome');
@@ -38,7 +39,7 @@ const MyHome: React.FC = () => {
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-4 p-4" aria-label={t('myHome:title', 'My work')}>
-      <DashboardPage header={<h1 className="text-page font-semibold tracking-[-0.01em]">{t('myHome:title', 'My work')}</h1>} figuresLabel={t('myHome:title', 'My work')} tiles={[]}>
+      <DashboardPage header={<div><h1 className="text-page font-semibold tracking-[-0.01em]">{t('myHome:title', 'My work')}</h1>{home.data?.today && <p className="text-control text-muted-foreground" data-testid="my-home-date">{formatWeekdayLongDayMonth(new Date(`${home.data.today}T12:00:00Z`))}</p>}</div>} figuresLabel={t('myHome:title', 'My work')} tiles={[]}>
       <div className="space-y-4">
       <ReadState query={home} loading={{ rows: 4 }} errorTitle={t('myHome:error', 'Your work could not be loaded.')}>
         {(data) => (

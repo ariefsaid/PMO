@@ -43,3 +43,14 @@ export function hardNavigateForGeolocation(workOrderId: string, nav: { assign: (
   return true;
 }
 export function clearResumeGuard(): void { try { window.sessionStorage.removeItem(RESUME_KEY); } catch { /* storage unavailable */ } }
+
+/**
+ * Does THIS document's permissions policy allow the camera (#3237)? Same rule as geolocation: the policy is per loaded document, so a
+ * page loaded before the camera was allowed has to be loaded afresh once. Where the browser cannot say, assume yes.
+ */
+export function documentAllowsCamera(doc: Document = document): boolean {
+  const d = doc as Document & { permissionsPolicy?: PolicyLike; featurePolicy?: PolicyLike };
+  const policy = d.permissionsPolicy ?? d.featurePolicy;
+  if (policy && typeof policy.allowsFeature === 'function') return policy.allowsFeature('camera');
+  return true;
+}
