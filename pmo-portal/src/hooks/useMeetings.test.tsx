@@ -50,6 +50,14 @@ beforeEach(() => {
 });
 
 describe('useMeetings', () => {
+  it('reads only the count, not a page of rows, when the caller wants the total alone', async () => {
+    repoMock.meeting.count.mockResolvedValue(12);
+    const { result } = renderHook(() => useMeetingsPages({ includeArchived: false }, { totalOnly: true }), { wrapper });
+    await waitFor(() => expect(result.current.total).toBe(12));
+    expect(repoMock.meeting.count).toHaveBeenCalledTimes(1);
+    expect(repoMock.meeting.listPage).not.toHaveBeenCalled();
+  });
+
   it('C8 meetings.ts:84,168,196 loads the next page at the number of rows already shown', async () => {
     repoMock.meeting.listPage
       .mockResolvedValueOnce({ rows: Array.from({ length: 25 }, (_, i) => ({ id: `m${i}` })), hasMore: true })

@@ -60,7 +60,7 @@ const Meetings: React.FC = () => {
   });
   // While a filter narrows the list, the denominator stays the UNFILTERED total: the reader sees
   // "0 of 12", not "0 of …", so a zero-match narrow reads as narrowing, not as an empty world.
-  const unfiltered = useMeetingsPages({ includeArchived: showArchived });
+  const unfiltered = useMeetingsPages({ includeArchived: showArchived }, { totalOnly: true });
   const rows = useMemo(() => data?.pages.flatMap((page) => page.rows) ?? [], [data]);
   // A search whose full-text leg failed loaded only the substring matches: an exact count would
   // promise rows this list cannot reach, so the pager uses "x loaded, more available" instead.
