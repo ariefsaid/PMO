@@ -8,7 +8,7 @@ const r = vi.hoisted(() => ({
   crews: vi.fn(), target: vi.fn(), requests: vi.fn(), items: vi.fn(), tags: vi.fn(), warehouses: vi.fn(), ledger: vi.fn(), documents: vi.fn(), assets: vi.fn(),
   projects: vi.fn(), health: vi.fn(), delivery: vi.fn(), money: vi.fn(), wip: vi.fn(),
   totals: vi.fn(), usage: vi.fn(), costing: vi.fn(), allocations: vi.fn(), papers: vi.fn(), company: vi.fn(), companyNames: vi.fn(), contact: vi.fn(), companyContacts: vi.fn(), contactMeetings: vi.fn(),
-  expense: vi.fn(), expenseLines: vi.fn(), float: vi.fn(), floatPart: vi.fn(), pack: vi.fn(),
+  calendar: vi.fn(), phases: vi.fn(), expense: vi.fn(), expenseLines: vi.fn(), float: vi.fn(), floatPart: vi.fn(), pack: vi.fn(),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1', role: 'Admin', built_in_role: null } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
@@ -19,7 +19,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: {
   documentExpiry: { listForSubject: r.papers }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts }, meeting: { listForContact: r.contactMeetings },
   expenseClaim: { get: r.expense, lines: r.expenseLines }, reports: { managementPack: r.pack },
   imprest: { getFloat: r.float, listFloatChanges: r.floatPart, listPlans: r.floatPart, getPosition: r.floatPart, listReplenishments: r.floatPart, listCounts: r.floatPart, listFloatClaims: r.floatPart, listPostingStates: r.floatPart },
-  milestone: { deliverySummaryForProjects: r.delivery },
+  milestone: { deliverySummaryForProjects: r.delivery, milestoneDatesForProjects: r.phases }, task: { listCalendar: r.calendar },
   projectMoney: { collection: r.money }, workInHand: { get: r.wip },
 } }));
 vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepository: { waitingForMe: r.waiting, page: r.page, count: r.count, headers: r.headers } }));
@@ -33,7 +33,11 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: {}, createSessionReadCli
 import { prefetchPrimaryRoute } from './earlyPrimaryRead';
 import { useActiveAdminCounts, useUsersPage } from '@/src/hooks/useUsers';
 import { useMaterialRequestHeaders, useMaterialRequestPages, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
-import { useProjectPickerOptions } from '@/src/hooks/useProjects';
+import { useProjectPickerOptions, useProjectsMilestoneDates } from '@/src/hooks/useProjects';
+import { useCalendarTasks } from '@/src/hooks/useWorkCalendar';
+import { loadWindowFor, localeWeekStart } from '@/src/lib/calendar/workCalendar';
+import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
+import { orgDayDate } from '@/src/hooks/useOrgToday';
 import { useCrews } from '@/src/hooks/useCrews';
 import { useAttendanceTarget } from '@/src/hooks/useAttendanceRate';
 import { useCheckInRequests } from '@/src/hooks/usePhoneCheckIn';
@@ -84,7 +88,7 @@ beforeEach(() => {
   r.items.mockResolvedValue([]); r.warehouses.mockResolvedValue([]); r.ledger.mockResolvedValue({ rows: [], nextBeforeSeq: null }); r.documents.mockResolvedValue([]);
   r.assets.mockResolvedValue({ rows: [], truncated: false }); r.health.mockResolvedValue({}); r.delivery.mockResolvedValue({}); r.money.mockResolvedValue({}); r.wip.mockResolvedValue({ rows: [], asOf: '2026-12-24' });
   for (const list of [r.totals, r.usage, r.allocations, r.contactMeetings]) list.mockResolvedValue({ rows: [], truncated: false, hasMore: false });
-  for (const list of [r.costing, r.papers, r.companyNames, r.companyContacts, r.expenseLines, r.floatPart]) list.mockResolvedValue([]);
+  for (const list of [r.calendar, r.phases, r.costing, r.papers, r.companyNames, r.companyContacts, r.expenseLines, r.floatPart]) list.mockResolvedValue([]);
   for (const one of [r.company, r.contact, r.expense, r.float]) one.mockResolvedValue({ id: 'x' });
   r.pack.mockResolvedValue({});
 });
@@ -217,4 +221,19 @@ it('a record page starts nothing for a role without it, for a feature that is of
   prefetchPrimaryRoute(fresh(), '/expenses/new', identity);
   await new Promise((done) => setTimeout(done, 50));
   for (const read of [r.company, r.contact, r.float, r.pack, r.expense]) expect(read).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['/calendar', undefined],
+  ['/calendar?date=2027-02-15&view=week&scope=mine&project=p1', new Date(2027, 1, 15)],
+  ['/calendar?date=2027-02-31', undefined],
+])('the calendar at %s: the page finds its tasks, projects and phases already read', async (path, day) => {
+  r.picker.mockResolvedValue([{ id: 'p1' }, { id: 'p2' }]);
+  const range = loadWindowFor(day ?? orgDayDate(), localeWeekStart(getDateFnsLocale()));
+  expect(await lateKeys(path, 3, () => { useCalendarTasks(range); useProjectPickerOptions(); useProjectsMilestoneDates(['p1', 'p2'], true, range); })).toEqual([]);
+});
+
+it('the calendar: with no project, no phase read starts', async () => {
+  expect(await lateKeys('/calendar', 2, () => { useProjectPickerOptions(); })).toEqual([]);
+  expect(r.phases).not.toHaveBeenCalled();
 });

@@ -1,7 +1,7 @@
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
 import type { Role } from '@/src/auth/AuthContext';
 import { can } from '@/src/auth/policy';
-import { orgDayNow } from '@/src/hooks/useOrgToday';
+import { orgDayDate, orgDayNow } from '@/src/hooks/useOrgToday';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { USER_DIRECTORY_PAGE_SIZE } from '@/src/lib/db/adminUsers';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -49,12 +49,27 @@ const firstPage = (queryKey: QueryKey, read: () => Promise<unknown>, pageParam?:
   queryFn: async (): Promise<InfiniteData<unknown>> => ({ pages: [await read()], pageParams: [pageParam] }),
 });
 
-type PageReads = (context: { client: QueryClient; identity: FirstReadIdentity; start: Start; may: (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => boolean }) => void | Promise<void>;
+type PageReads = (context: { params: URLSearchParams; client: QueryClient; identity: FirstReadIdentity; start: Start; may: (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => boolean }) => void | Promise<void>;
 
 const stockWarehouses = (orgId: string): FirstRead => ({ queryKey: ['stock-warehouses', orgId, 'all'], queryFn: () => repositories.stock.master.listWarehouses(true) });
 
 interface Page { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: PageReads }
 const PAGES: Record<string, Page> = {
+  '/calendar': {
+    reads: async ({ params, client, identity, start }) => {
+      const { orgId } = identity;
+      const pickerKey = [...projectKeys.all(orgId), 'picker'];
+      const picker = client.getQueryData(projectKeys.all(orgId)) ? undefined : start({ queryKey: pickerKey, queryFn: () => repositories.project.listPickerOptions() });
+      const [{ loadWindowFor, localeWeekStart, parseWorkDate }, { getDateFnsLocale }] = await Promise.all([import('@/src/lib/calendar/workCalendar'), import('@/src/lib/locale/dateFnsLocale')]);
+      if (!identity.isCurrent()) return;
+      // Every view and filter of the page loads the month grid of its day.
+      const range = loadWindowFor(parseWorkDate(params.get('date')) ?? orgDayDate(), localeWeekStart(getDateFnsLocale()));
+      void start({ queryKey: ['calendar-tasks', orgId, 'all', range.from, range.to], queryFn: () => repositories.task.listCalendar({ ...range, projectId: undefined }) });
+      await picker;
+      const ids = client.getQueryData<{ id: string }[]>(pickerKey)?.map((row) => row.id);
+      if (ids?.length && identity.isCurrent()) void start({ queryKey: projectKeys.milestoneDates(orgId, ids, range), queryFn: () => repositories.milestone.milestoneDatesForProjects(ids, range) });
+    },
+  },
   '/finance/reports': {
     feature: 'management_pack',
     reads: ({ identity: { orgId }, start, may }) => {
@@ -203,7 +218,7 @@ function recordPage(path: string): Page | undefined {
   return { feature: RECORDS[base].feature, reads: (context) => RECORDS[base].reads(id, context) };
 }
 
-export async function startPageFirstReads(client: QueryClient, identity: FirstReadIdentity, path: string, start: Start): Promise<void> {
+export async function startPageFirstReads(client: QueryClient, identity: FirstReadIdentity, path: string, start: Start, params = new URLSearchParams()): Promise<void> {
   const page = PAGES[path] ?? recordPage(path);
   if (!page || !identity.isCurrent()) return;
   if (page.feature) {
@@ -212,5 +227,5 @@ export async function startPageFirstReads(client: QueryClient, identity: FirstRe
   }
   const may = (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => can(action, entity, { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null });
   // Only a page's first read starts here; its own hook owns every later one.
-  await page.reads({ client, identity, may, start: (query) => client.getQueryState(query.queryKey)?.data === undefined ? start(query) : Promise.resolve() });
+  await page.reads({ params, client, identity, may, start: (query) => client.getQueryState(query.queryKey)?.data === undefined ? start(query) : Promise.resolve() });
 }

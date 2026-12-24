@@ -32,7 +32,7 @@ const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> 
 const projectManagerRole = 'Project Manager';
 
 /** Pages whose first reads are in routeQueries/pageFirstReads. That file loads only for them. */
-const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment', '/finance/reports'];
+const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment', '/finance/reports', '/calendar'];
 /** Record pages whose first reads are in that file too. */
 const RECORD_FIRST_READ = /^\/(?:(?:companies|contacts)\/[^/]+(?:\/[^/]+)?|(?:equipment\/assets|expenses|imprest)\/(?!new$)[^/]+)$/;
 
@@ -70,8 +70,9 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
   const startPageReads = () => {
-    if (url.search) return;
-    void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query))).catch(() => undefined);
+    // The Calendar reads the same month whatever its filters are; every other page here starts only without filters.
+    if (url.search && path !== '/calendar') return;
+    void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query), url.searchParams)).catch(() => undefined);
   };
   if (path === '/expenses') {
     if (!can('view', 'expenseClaim', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
