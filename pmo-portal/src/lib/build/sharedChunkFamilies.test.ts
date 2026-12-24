@@ -52,6 +52,11 @@ describe('opening a route does not load tools it only offers on request (#3526)'
     }
   });
 
+  it.each(['pages/Companies.tsx', 'pages/Contacts.tsx'])('%s does not load the xlsx XML parser (saxes) until a file is read', (page) => {
+    const loaders = [...closure(page)].filter((f) => staticImports(f).includes('saxes'));
+    expect(loaders).toEqual([]);
+  });
+
   it('the rail loads the overdue badge without the revenue write actions', () => {
     const files = [...closure('src/components/shell/Rail.tsx')];
     expect(files.some((f) => f.endsWith('/src/hooks/useRevenue.ts'))).toBe(false);
