@@ -30,6 +30,8 @@
           var stored = localStorage.getItem('sb-' + new URL(url).hostname.split('.')[0] + '-auth-token');
           var session = stored && JSON.parse(stored);
           if (!session || !session.access_token || !(session.expires_at * 1000 > Date.now() + 60000)) return;
+          var limit = new AbortController();
+          setTimeout(function () { limit.abort(); }, 8000);
           window.__earlySignIn = {
             token: session.access_token,
             startedAt: Date.now(),
@@ -38,7 +40,7 @@
               headers: { apikey: '%VITE_SUPABASE_ANON_KEY%', Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
               body: '{}',
               // A stalled connection must not hold the start screen: after this the app reads it itself.
-              signal: AbortSignal.timeout(8000),
+              signal: limit.signal,
             }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
           };
         } catch (e) {
