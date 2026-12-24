@@ -481,7 +481,7 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     await user.click(screen.getByRole('button', { name: 'Add row' }));
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
     await user.click(screen.getByRole('combobox', { name: 'Equipment' }));
-    await user.click(await screen.findByRole('option', { name: /EQU-1 · Loader 1/ }));
+    await user.click(await screen.findByRole('option', { name: /Loader 1 · EQU-1/ }));
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
     await user.click(screen.getByRole('combobox', { name: 'Project' }));
     await user.click(await screen.findByRole('option', { name: /^EQU P1$/ }));
@@ -501,7 +501,7 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     const first = renderPage();
     await user.click(screen.getByRole('button', { name: 'Add row' }));
     await user.click(screen.getByRole('combobox', { name: 'Equipment' }));
-    await user.click(await screen.findByRole('option', { name: /EQU-1 · Loader 1/ }));
+    await user.click(await screen.findByRole('option', { name: /Loader 1 · EQU-1/ }));
     await user.click(screen.getByRole('combobox', { name: 'Project' }));
     await user.click(await screen.findByRole('option', { name: /^EQU P1$/ }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
@@ -629,7 +629,7 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Add row' }));
     await user.click(screen.getByRole('combobox', { name: 'Equipment' }));
-    const option = await screen.findByRole('option', { name: /EQU-1 · Loader 1/ });
+    const option = await screen.findByRole('option', { name: /Loader 1 · EQU-1/ });
     expect(option).toHaveTextContent('Broken');
     await user.click(option);
     await user.click(screen.getByRole('combobox', { name: 'Project' }));

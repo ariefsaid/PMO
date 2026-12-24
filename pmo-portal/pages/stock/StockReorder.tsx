@@ -158,7 +158,7 @@ const StockReorder: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- q follows loc
   }, [t, loc, canEdit, canRequest, requestPurchase]);
 
-  const whOption = (w: { id: string; code: string; name: string }) => ({ value: w.id, label: `${w.code} - ${w.name}` });
+  const whOption = (w: { id: string; code: string; name: string }) => ({ value: w.id, label: `${w.name} · ${w.code}` });
   const columnVisibility = useColumnVisibility('stock-reorder', columns);
   const filterDefs = [{ key: 'warehouse', label: t('reorder.worklist.columns.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map(whOption) }];
 
@@ -288,7 +288,7 @@ const StockReorder: React.FC = () => {
                   ? <Button size="sm" variant="outline" onClick={() => startEdit(s.current?.reorderLevel ?? s.suggestion!.reorderLevel, s.current ? s.current.reorderQuantity : s.suggestion!.reorderQuantity)}>{t('reorder.panel.edit')}</Button>
                   : <Button size="sm" variant="outline" onClick={() => startEdit(s.current?.reorderLevel ?? '', s.current?.reorderQuantity ?? null)}>{t('reorder.panel.setManually')}</Button>}
                 {s.current && (
-                  <Button size="sm" variant="ghost" onClick={() => setClearTarget({ warehouseId, itemId, label: item ? `${item.code} - ${item.name}` : '', warehouseCode: (warehouses.data ?? []).find((w) => w.id === warehouseId)?.code ?? '' })}>{t('reorder.panel.clear')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setClearTarget({ warehouseId, itemId, label: item ? `${item.name} · ${item.code}` : '', warehouseCode: (warehouses.data ?? []).find((w) => w.id === warehouseId)?.code ?? '' })}>{t('reorder.panel.clear')}</Button>
                 )}
               </div>
             )}

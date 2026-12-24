@@ -52,7 +52,7 @@ export const SimilarItemNotice: React.FC<SimilarItemNoticeProps> = ({ matches, c
                 rel="noreferrer"
                 className="touch-target inline-flex min-h-9 max-w-full min-w-0 items-center gap-1 rounded-sm font-medium text-warning-foreground underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <span className="truncate">{match.code} · {match.name}</span>
+                <span className="truncate">{match.name} · {match.code}</span>
               </Link>
             </li>
           ))}

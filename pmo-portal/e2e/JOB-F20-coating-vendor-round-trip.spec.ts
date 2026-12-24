@@ -45,7 +45,7 @@ test('JOB-F20 the storekeeper sends pipe to the coating vendor and back, leaving
     await expect(leg(site, '+')).toHaveCount(1);
     await expectOnHand(page, site, item.code, '20');
     await page.goto('/stock');
-    await addBuilderFilter(page, 'Warehouse', { option: `${vendor.code} - ${vendor.name}` });
+    await addBuilderFilter(page, 'Warehouse', { option: `${vendor.name} · ${vendor.code}` });
     await expect(page.getByRole('row', { name: new RegExp(item.code) }).getByRole('cell', { name: /^20\s+\S+$/ })).toHaveCount(0);
     // And the zero is shown: with zero balances listed, the vendor holds 0 of the item.
     const views = page.getByRole('combobox', { name: 'Views' });

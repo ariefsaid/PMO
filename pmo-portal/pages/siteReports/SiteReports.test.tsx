@@ -58,7 +58,7 @@ describe('site reports list', () => {
     expect(h.calls.at(-1)).toEqual([{ crewId: 'c1' }, 0]);
     expect(screen.getByTestId('dsr-crew')).toHaveTextContent('Crew Pipe crew');
     expect(screen.getAllByTestId('dsr-crew')).toHaveLength(1);
-    expect(screen.getByTestId('dsr-filter-chips')).toHaveTextContent('CR-1 · Pipe crew');
+    expect(screen.getByTestId('dsr-filter-chips')).toHaveTextContent('Pipe crew · CR-1');
   });
 
   it('AC-SRC-006 the list identifies a named person separately from the report author', () => {

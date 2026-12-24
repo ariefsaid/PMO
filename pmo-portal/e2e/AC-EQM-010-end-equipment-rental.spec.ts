@@ -47,7 +47,7 @@ test('AC-EQM-010 equipment manager ends an open rental and the invoice check sto
     await expect(metric.getByText('3 of 3 days', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Rental invoice check', exact: true }).click();
-    await pickComboboxOption(page, page, /^Rented machine$/, exactly(`${code} · Crane ${run}`), code);
+    await pickComboboxOption(page, page, /^Rented machine$/, exactly(`Crane ${run} · ${code}`), code);
     await page.getByLabel('Invoice period from').fill('2026-09-01');
     await page.getByLabel('Invoice period to').fill('2026-09-05');
     await page.getByRole('button', { name: 'Check invoice' }).click();

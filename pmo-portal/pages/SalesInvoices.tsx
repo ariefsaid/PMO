@@ -419,19 +419,12 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         || [projectOptionsById.get(inv.project_id ?? '')].some((o) => o && (o.label.toLowerCase().includes(q) || o.contractualName?.toLowerCase().includes(q))));
   }, [all, canApproveDraft, currentUser?.id, search, organizationToday, projectOptionsById, searchParams, statusFilter]);
 
-  // FIN-S1: "Overdue only" is also the oldest-overdue-first view, so it needs no separate sort control.
-  const sortedInvoicesBase = useMemo(() => {
-    if (searchParams.get('overdue') !== 'true') return filtered;
-    return filtered
-      .map((invoice, index) => ({
-        invoice,
-        index,
-        // #1457: the one shared overdue rule also provides the oldest-first sort age.
-        age: clientInvoiceOverdueDays(invoice, organizationToday) ?? 0,
-      }))
-      .sort((a, b) => b.age - a.age || a.index - b.index)
-      .map(({ invoice }) => invoice);
-  }, [filtered, organizationToday, searchParams]);
+  // The oldest overdue invoice comes first in every view (DS-7); the rest keep the server's order.
+  const sortedInvoicesBase = useMemo(() => filtered
+    // #1457: the one shared overdue rule also provides the oldest-first sort age.
+    .map((invoice, index) => ({ invoice, index, age: Math.max(0, clientInvoiceOverdueDays(invoice, organizationToday) ?? 0) }))
+    .sort((a, b) => b.age - a.age || a.index - b.index)
+    .map(({ invoice }) => invoice), [filtered, organizationToday]);
   // C6: the Amount header states the basis most listed amounts share, once; only rows on another basis carry their own.
   const sharedTaxBasis = useMemo(() => {
     if (!embedded) return null;

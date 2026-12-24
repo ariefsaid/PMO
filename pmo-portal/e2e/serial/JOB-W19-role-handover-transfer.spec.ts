@@ -66,8 +66,8 @@ test('JOB-W19 storekeeper sends a transfer to a field user who confirms handover
 
     // 1. Storekeeper sends 1 unit addressed to the field user.
     await page.goto('/stock/transfers/new');
-    await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
-    await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+    await chooseOption(page, page, /From warehouse/, `${source.name} · ${source.code}`, source.name);
+    await chooseOption(page, page, /To warehouse/, `${dest.name} · ${dest.code}`, dest.name);
     await pickComboboxOption(page, page, /Receiver/, exactly(receiverRun));
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);

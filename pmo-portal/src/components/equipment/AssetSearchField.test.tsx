@@ -63,7 +63,7 @@ describe('AssetSearchField (ux3551)', () => {
     expect(screen.queryByRole('option', { name: /Excavator/ })).not.toBeInTheDocument();
     await user.click(option);
     expect(onValue).toHaveBeenCalledWith('a-77');
-    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('RD-77 · Roller 77');
+    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('Roller 77 · RD-77');
   });
 
   it('finds by code', async () => {
@@ -119,7 +119,7 @@ describe('AssetSearchField (ux3551)', () => {
     const far = await screen.findByRole('option', { name: /Eligible far/ });
     expect(screen.queryByText(/No machine matches/)).not.toBeInTheDocument();
     await user.click(far);
-    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('EL-1 · Eligible far');
+    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('Eligible far · EL-1');
   });
 
   it('shows a machine\'s extra line (its live down status) on the option', async () => {
@@ -137,7 +137,7 @@ describe('AssetSearchField (ux3551)', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Machine' }));
     await userEvent.type(await searchBox(), 'zombie');
     await screen.findByRole('option', { name: /Zombie crane/ });
-    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('EX-1 · Excavator');
+    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('Excavator · EX-1');
   });
 
   it('names a saved id with one narrow identity read when it is not on the page, and says it is loading meanwhile', async () => {
@@ -147,7 +147,7 @@ describe('AssetSearchField (ux3551)', () => {
     expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('Loading machine…');
     expect(screen.getByRole('combobox', { name: 'Machine' })).not.toHaveTextContent('No machine');
     release([{ id: 'a9', code: 'GR-9', name: 'Grader 9' }]);
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('GR-9 · Grader 9'));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('Grader 9 · GR-9'));
     expect(identities).toHaveBeenCalledTimes(1);
     expect(identities).toHaveBeenCalledWith(['a9']);
   });
@@ -158,7 +158,7 @@ describe('AssetSearchField (ux3551)', () => {
     expect(await screen.findByText(/This machine's name could not be loaded/)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('Machine name not loaded');
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('GR-9 · Grader 9'));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('Grader 9 · GR-9'));
     expect(identities).toHaveBeenCalledTimes(2);
   });
 
@@ -172,7 +172,7 @@ describe('AssetSearchField (ux3551)', () => {
     const onValue = vi.fn();
     renderField({ initial: 'old', selected: { id: 'old', code: 'OL-1', name: 'Old unit' }, onValue });
     const trigger = screen.getByRole('combobox', { name: 'Machine' });
-    expect(trigger).toHaveTextContent('OL-1 · Old unit');
+    expect(trigger).toHaveTextContent('Old unit · OL-1');
     expect(search).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Clear machine' }));
     expect(onValue).toHaveBeenCalledWith(null);
@@ -182,7 +182,7 @@ describe('AssetSearchField (ux3551)', () => {
 
   it('a required picker offers no clear', async () => {
     renderField({ initial: 'old', selected: { id: 'old', code: 'OL-1', name: 'Old unit' }, required: true });
-    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('OL-1 · Old unit');
+    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('Old unit · OL-1');
     expect(screen.queryByRole('button', { name: 'Clear machine' })).not.toBeInTheDocument();
   });
 

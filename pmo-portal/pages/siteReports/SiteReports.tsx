@@ -81,7 +81,7 @@ const SiteReports: React.FC = () => {
   // The list's one description (columns, view pills, chip fields, group options) lives in one module so the
   // block's toolbar and this table read the same definition (#3284).
   const crewOptions = useMemo(
-    () => (crews.data ?? []).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })),
+    () => (crews.data ?? []).map((c) => ({ value: c.id, label: `${c.name} · ${c.code}` })),
     [crews.data],
   );
   const columns = useMemo(() => siteReportColumns(t, stockFlags, { groupedByWorkOrder: groupMode === 'workOrder', queue }), [t, stockFlags, groupMode, queue]);

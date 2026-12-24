@@ -266,7 +266,7 @@ const AdjustForm: React.FC<{
   });
   const f = { item: form.fieldProps('itemId'), qty: form.fieldProps('qty'), reason: form.fieldProps('reason') };
   const choices = (items.data ?? []).filter((i) => !existing.has(i.id) || i.id === line?.itemId);
-  const itemChoices = choices.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}`, wrapLabel: true }));
+  const itemChoices = choices.map((i) => ({ value: i.id, label: `${i.name} · ${i.code}`, wrapLabel: true }));
   const summary = (['itemId', 'qty', 'reason'] as const).filter((k) => form.errors[k]).map((k) => ({ fieldId: form.fieldProps(k).id, message: form.errors[k] as string }));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

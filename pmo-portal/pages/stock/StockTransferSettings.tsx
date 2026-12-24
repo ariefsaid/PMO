@@ -94,7 +94,7 @@ export const StockTransferSettings: React.FC<{ deferred?: boolean; readOnly?: bo
             <div className={deferred ? 'px-4 py-4' : 'space-y-2'}>
               <h3 className={deferred ? 'text-control font-semibold text-foreground' : 'text-sm font-semibold'}>{t('transferSettings.qualityItems')}</h3>
               <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">{(items.data ?? []).filter((item) => twoStep || qualityDrafts.has(item.id)).map((i) => (
-                <QualityRow trackDraft={trackDraft} key={i.id} id={i.id} name={`${i.code} - ${i.name}`} checked={(i as { needs_quality_check?: boolean }).needs_quality_check === true} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} />))}</ul>
+                <QualityRow trackDraft={trackDraft} key={i.id} id={i.id} name={`${i.name} · ${i.code}`} checked={(i as { needs_quality_check?: boolean }).needs_quality_check === true} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} />))}</ul>
             </div>)}
           {error && <p role="alert" className={deferred ? 'px-4 py-3 text-control text-destructive-text' : undefined}>{error}</p>}
         </Frame>)}

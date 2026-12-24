@@ -151,7 +151,7 @@ const StockTransferSend: React.FC = () => {
     setErrors(next);
     if (Object.keys(next).length === 0) setConfirming(true);
   };
-  const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.code} - ${w.name}` : ''; };
+  const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.name} · ${w.code}` : ''; };
   const unitCodeOf = (itemId: string | null) => {
     const item = itemId ? itemById.get(itemId) : undefined;
     return item ? (units.data ?? []).find((u) => u.id === item.unit_id)?.code ?? '' : '';
@@ -159,7 +159,7 @@ const StockTransferSend: React.FC = () => {
   // What the guard names: each line's item with its quantity and unit; the description carries both locations.
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
-    return `${item ? `${item.code} - ${item.name}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOf(l.itemId)}`.trim();
+    return `${item ? `${item.name} · ${item.code}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOf(l.itemId)}`.trim();
   });
 
   const submit = async () => {

@@ -47,7 +47,7 @@ test('AC-HRE-004 Officer disputes an hourly rental invoice and the saved check k
     await officer.signIn(page);
     await page.goto('/equipment/availability');
     await page.getByRole('button', { name: 'Rental invoice check', exact: true }).click();
-    await pickComboboxOption(page, page, /^Rented machine$/, exactly(`${fx.code} · Hourly crane`), fx.code);
+    await pickComboboxOption(page, page, /^Rented machine$/, exactly(`Hourly crane · ${fx.code}`), fx.code);
     await page.getByLabel('Invoice period from').fill('2026-09-01');
     await page.getByLabel('Invoice period to').fill('2026-09-30');
     await page.getByLabel('Hourly rental', { exact: true }).check();
@@ -71,7 +71,7 @@ test('AC-HRE-004 Officer disputes an hourly rental invoice and the saved check k
     expect(saved.result.state).toBe('disputed'); expect(saved.created_by).toBe(officer.id);
     await page.reload();
     await page.getByRole('button', { name: 'Rental invoice check', exact: true }).click();
-    await pickComboboxOption(page, page, /^Rented machine$/, exactly(`${fx.code} · Hourly crane`), fx.code);
+    await pickComboboxOption(page, page, /^Rented machine$/, exactly(`Hourly crane · ${fx.code}`), fx.code);
     await page.getByLabel('Hourly rental', { exact: true }).check();
     await expect(page.getByRole('region', { name: 'Saved rental checks' }).getByRole('alert')).toContainText('Supplier billed the 40 broken hours');
   } finally { await fx.cleanup(); }

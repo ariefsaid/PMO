@@ -281,7 +281,7 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
     <Card>
       <CardHead actions={<span className="text-sm text-muted-foreground" data-testid="attendance-present-count">
         {t('crews:presentOf', '{{present}} of {{total}} present', { present: presentCount, total: rows.length })}</span>}>
-        {crew.crew_code} · {crew.crew_name}
+        {crew.crew_name} · {crew.crew_code}
       </CardHead>
       <CardPad>
         {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}

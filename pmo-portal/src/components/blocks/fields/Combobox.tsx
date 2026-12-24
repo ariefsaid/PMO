@@ -192,6 +192,19 @@ export const Combobox: React.FC<ComboboxProps> = ({
     task: t('combobox.noun.task', 'task'),
     invoice: t('combobox.noun.invoice', 'invoice'),
     'ERP item': t('combobox.noun.erpItem', 'ERP item'),
+    account: t('ui:pickerNoun.account', 'account'),
+    area: t('ui:pickerNoun.area', 'area'),
+    company: t('ui:pickerNoun.company', 'company'),
+    contact: t('ui:pickerNoun.contact', 'contact'),
+    crew: t('ui:pickerNoun.crew', 'crew'),
+    document: t('ui:pickerNoun.document', 'document'),
+    group: t('ui:pickerNoun.group', 'group'),
+    item: t('ui:pickerNoun.item', 'item'),
+    journal: t('ui:pickerNoun.journal', 'journal'),
+    line: t('ui:pickerNoun.line', 'line'),
+    'purchase order': t('ui:pickerNoun.purchaseOrder', 'purchase order'),
+    'work item': t('ui:pickerNoun.workItem', 'work item'),
+    'work order': t('ui:pickerNoun.workOrder', 'work order'),
   };
   const noun = NOUNS[nounProp] ?? nounProp;
   const placeholder = placeholderProp ?? t('combobox.select', 'Select…');

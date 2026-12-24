@@ -55,8 +55,8 @@ test('JOB-W6 the receiver is refused without the signed paper, and later the one
     const send = async () => {
       await sender.signIn(page);
       await page.goto('/stock/transfers/new');
-      await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
-      await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+      await chooseOption(page, page, /From warehouse/, `${source.name} · ${source.code}`, source.name);
+      await chooseOption(page, page, /To warehouse/, `${dest.name} · ${dest.code}`, dest.name);
       await pickComboboxOption(page, page, /Receiver/, exactly(receiverRun));
       await chooseItem(page, item.code);
       await page.getByLabel(/^Quantity/).fill('2');

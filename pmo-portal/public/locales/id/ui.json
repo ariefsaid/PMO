@@ -1,4 +1,19 @@
 {
+  "pickerNoun": {
+    "account": "akun",
+    "area": "wilayah",
+    "company": "perusahaan",
+    "contact": "kontak",
+    "crew": "kru",
+    "document": "dokumen",
+    "group": "kelompok",
+    "item": "barang",
+    "journal": "jurnal",
+    "line": "baris",
+    "purchaseOrder": "pesanan pembelian",
+    "workItem": "item pekerjaan",
+    "workOrder": "SPK"
+  },
   "back": "Kembali",
   "filters": "Filter",
   "tabs": {

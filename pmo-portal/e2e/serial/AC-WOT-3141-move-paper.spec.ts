@@ -68,7 +68,7 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
     await pickComboboxOption(page, page, /From work order/, exactly(a.label));
     await pickComboboxOption(page, page, /To work order/, exactly(b.label));
     await pickComboboxOption(page, page, /Where the material is/, exactly(site.name));
-    await chooseOption(page, page, /Item 1/, `${item.code} - ${item.name}`, item.code, item.code);
+    await chooseOption(page, page, /Item 1/, `${item.name} · ${item.code}`, item.code, item.code);
     await page.getByRole('textbox', { name: /Quantity 1/ }).fill('4');
     await page.getByLabel('Signed handover paper').setInputFiles(photo('signed.jpg'));
     await page.getByRole('button', { name: 'Move to the other work order' }).click();

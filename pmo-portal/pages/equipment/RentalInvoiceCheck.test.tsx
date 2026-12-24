@@ -82,13 +82,13 @@ describe('rental invoice check', () => {
     await user.click(machine);
     const picker = within(await screen.findByRole('dialog', { name: 'Rented machine' }));
     await user.type(picker.getByRole('combobox', { name: /^search /i }), 'far');
-    await user.click(await picker.findByRole('option', { name: /EQU-FAR · Far machine/ }));
+    await user.click(await picker.findByRole('option', { name: /Far machine · EQU-FAR/ }));
 
-    expect(machine).toHaveTextContent('EQU-FAR · Far machine');
+    expect(machine).toHaveTextContent('Far machine · EQU-FAR');
     h.reset.mockClear();
     view.rerender(<RentalInvoiceCheck {...props} assets={[later]} />);
     view.rerender(<RentalInvoiceCheck {...props} assets={[]} />);
-    expect(machine).toHaveTextContent('EQU-FAR · Far machine');
+    expect(machine).toHaveTextContent('Far machine · EQU-FAR');
     expect(invoiceAmount).toHaveValue('42');
     expect(h.reset).not.toHaveBeenCalled();
     await user.click(checkInvoice);
@@ -113,7 +113,7 @@ describe('rental invoice check', () => {
   });
   it('requires a reason before including unproven downtime', async () => {
     h.unproven = true; renderCheck();
-    await pickMachine(/EQU-1 · Machine/);
+    await pickMachine(/Machine · EQU-1/);
     const include = screen.getByRole('button', { name: 'Include unproven days' });
     expect(include).toBeDisabled();
     await userEvent.type(screen.getByLabelText('Reason to include unproven days'), 'Vendor confirmed');
@@ -132,13 +132,13 @@ describe('rental invoice check', () => {
     const view = renderCheck();
     await userEvent.click(screen.getByRole('combobox', { name: 'Rented machine' }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^search /i }), 'far');
-    await userEvent.click(await screen.findByRole('option', { name: /EQU-FAR · Far machine/ }));
-    expect(screen.getByRole('combobox', { name: 'Rented machine' })).toHaveTextContent('EQU-FAR · Far machine');
+    await userEvent.click(await screen.findByRole('option', { name: /Far machine · EQU-FAR/ }));
+    expect(screen.getByRole('combobox', { name: 'Rented machine' })).toHaveTextContent('Far machine · EQU-FAR');
     h.reset.mockClear();
     // The loaded pages change (the parent re-reads its register) — the chosen machine is not on either of them.
     view.rerender(<RentalInvoiceCheck assets={[{ id: 'b', code: 'EQU-2', name: 'Other' }]} today="2026-09-30" monthFrom="2026-09-01" statusLabel={() => 'Broken'} />);
     expect(h.reset).not.toHaveBeenCalled();
-    expect(screen.getByRole('combobox', { name: 'Rented machine' })).toHaveTextContent('EQU-FAR · Far machine');
+    expect(screen.getByRole('combobox', { name: 'Rented machine' })).toHaveTextContent('Far machine · EQU-FAR');
     expect(screen.getByRole('button', { name: 'Check invoice' })).toBeEnabled();
   });
 
@@ -146,7 +146,7 @@ describe('rental invoice check', () => {
   describe('#2618 invoice amount is read in the viewer\'s number convention', () => {
     const run = async (typed: string) => {
       renderCheck();
-      await pickMachine(/EQU-1 · Machine/);
+      await pickMachine(/Machine · EQU-1/);
       await userEvent.type(screen.getByLabelText('Vendor invoice amount'), typed);
       await userEvent.click(screen.getByRole('button', { name: 'Check invoice' }));
     };
