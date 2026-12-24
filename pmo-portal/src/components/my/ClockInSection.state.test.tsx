@@ -97,10 +97,10 @@ describe('clock-in result state', () => {
   });
   it('a send that the database makes a request shows the distance when it answered with one', async () => {
     h.checkIn.mockResolvedValue({ status: 'pending', outcome: 'outside', distance_m: 240.4 });
-    mount([wo()]);
+    mount([wo({ has_area: true, area: { lat: 0, lng: 0, radius_m: 100 } })]);
     await userEvent.click(screen.getByRole('button', { name: 'Clock in' }));
     await slideToEnd();
-    expect(await screen.findByTestId('clock-in-state')).toHaveTextContent('240 m outside the work area.');
+    expect(await screen.findByTestId('clock-in-state')).toHaveTextContent('140 m outside the work area.');   // beyond the 100 m limit, not from the centre
   });
   it('two work orders: each has its own button and the form opens for the one tapped', async () => {
     mount([wo(), wo({ work_order_id: 'w2', title: 'Valve change' })]);

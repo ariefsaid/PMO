@@ -317,13 +317,18 @@
     "noPhoto": "No photo: the camera was blocked on their phone.",
     "sentAt": "Time of clock-in",
     "position": "Position",
-    "limit": "Limit {{limit}} m, accuracy {{acc}} m",
     "schedule": "Today's roster",
     "rosteredYes": "Yes, {{crew}}",
     "rosteredNo": "Not on today's roster",
     "approveFor": "Approve {{name}}",
     "approveNote": "Approving records {{name}} as present. Working hours stay with the daily report.",
-    "finding": "{{count}} waiting for you, the longest {{longest}}"
+    "longestWait": "Longest wait {{longest}}",
+    "positionNoArea": "This work order has no check-in area yet",
+    "positionNone": "No position",
+    "positionOutside": "{{m}} m outside the area",
+    "positionInside": "Inside the area",
+    "limitOnly": "Limit {{limit}} m",
+    "accuracyOnly": "accuracy {{acc}} m"
   },
   "release": {
     "error": "Medical releases could not be loaded.",

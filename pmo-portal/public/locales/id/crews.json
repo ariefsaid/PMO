@@ -317,13 +317,18 @@
     "noPhoto": "Tanpa foto: kamera diblokir di ponselnya.",
     "sentAt": "Waktu absen",
     "position": "Posisi",
-    "limit": "Batas {{limit}} m, akurasi {{acc}} m",
     "schedule": "Jadwal hari ini",
     "rosteredYes": "Ya, {{crew}}",
     "rosteredNo": "Tidak ada di daftar hari ini",
     "approveFor": "Setujui absen {{name}}",
     "approveNote": "Menyetujui mencatat {{name}} hadir. Jam kerja tetap dari laporan harian.",
-    "finding": "{{count}} absen menunggu Anda, paling lama {{longest}}"
+    "longestWait": "Paling lama {{longest}}",
+    "positionNoArea": "Perintah kerja ini belum punya area absen",
+    "positionNone": "Tanpa posisi",
+    "positionOutside": "{{m}} m di luar area",
+    "positionInside": "Di dalam area",
+    "limitOnly": "Batas {{limit}} m",
+    "accuracyOnly": "akurasi {{acc}} m"
   },
   "release": {
     "error": "Pelepasan medis tidak dapat dimuat.",

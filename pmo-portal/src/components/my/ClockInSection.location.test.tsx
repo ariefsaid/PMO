@@ -93,12 +93,12 @@ describe('AC-PCI-014 clock-in location', () => {
     expect(screen.getByText(/Waiting for your supervisor to approve/)).toBeInTheDocument();
   });
 
-  it('outside the area: the distance from the centre, who approves, a new read, and the slide asks for approval; the database answer stays final', async () => {
+  it('outside the area: the distance beyond the limit, who approves, a new read, and the slide asks for approval; the database answer stays final', async () => {
     geo.getCurrentPosition.mockImplementation((ok: PositionCallback) => ok({ coords: { latitude: 0.005, longitude: 0, accuracy: 12 } } as GeolocationPosition));
     h.checkIn.mockResolvedValue({ status: 'recorded', outcome: 'inside' });
     mount([withArea]);
     await userEvent.click(screen.getByRole('button', { name: 'Clock in' }));
-    expect(await screen.findByText('556 m outside the work area')).toBeInTheDocument();
+    expect(await screen.findByText('456 m outside the work area')).toBeInTheDocument();
     expect(screen.getByText('Your supervisor has to approve this clock-in')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Read position again' })).toBeInTheDocument();
     expect(screen.getByText('Slide to ask for approval')).toBeInTheDocument();

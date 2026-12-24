@@ -55,11 +55,26 @@ describe('AC-PCI-015 check-in decision queue', () => {
     const photo = await screen.findByAltText(/Photo taken at clock-in by Sari Dewi/);
     expect(photo).toHaveAttribute('src', 'https://signed/o1/u1/a.jpg');
     expect(screen.getByRole('heading', { name: 'Check-ins waiting for you' })).toBeInTheDocument();
-    expect(screen.getAllByText('222 m outside the area').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('122 m outside the area').length).toBeGreaterThan(0);   // 222 m from the centre, 100 m limit
     expect(screen.getByText('Limit 100 m, accuracy 10 m')).toBeInTheDocument();
     expect(screen.getByText('Yes, Crew 1')).toBeInTheDocument();
     expect(screen.queryByText('Hours')).not.toBeInTheDocument();
-    expect(screen.getByTestId('checkin-finding')).toHaveTextContent(/2 waiting for you, the longest/);
+    expect(screen.getByTestId('checkin-finding')).toHaveTextContent(/Longest wait/);
+    expect(screen.getByRole('region', { name: 'Check-ins waiting for you' })).toHaveTextContent(/Check-ins waiting for you2/);   // the count follows the title once
+  });
+  it.each([
+    ['inside', { distance_m: 20, accuracy_m: 12 }, 'Inside the area', 'Limit 100 m, accuracy 12 m'],
+    ['outside', { distance_m: 240, accuracy_m: 12 }, '140 m outside the area', 'Limit 100 m, accuracy 12 m'],
+    ['no position', { distance_m: null, accuracy_m: null, outcome: 'no_position' }, 'No position', 'Limit 100 m'],
+    ['no area', { distance_m: null, accuracy_m: null, area_radius_m: null, area_lat: null, area_lng: null }, 'This work order has no check-in area yet', null],
+  ])('the Position row states the position only (%s), never the waiting reason', async (_n, over, text, figures) => {
+    h.requests.mockResolvedValue([{ ...row, outcome: 'no_photo', photo_path: null, rostered: false, ...over }]);
+    mount();
+    const dd = (await screen.findByText('Position')).nextElementSibling as HTMLElement;
+    expect(dd).toHaveTextContent(text);
+    expect(dd).not.toHaveTextContent(/No photo|roster/i);
+    if (figures) expect(dd).toHaveTextContent(figures);
+    else expect(dd.querySelector('span')).toBeNull();
   });
   it('signs only the open request photo and the next one, in one call', async () => {
     h.requests.mockResolvedValue([row, row2, row3]);

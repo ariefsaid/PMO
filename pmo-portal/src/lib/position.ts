@@ -64,3 +64,13 @@ export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
   return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
+
+/**
+ * How far outside the area a position is, for the person's words: the distance from the centre minus the radius, rounded, at least 1.
+ * The database stores and returns the distance from the centre; only the wording changes. Null when the radius is not known (the
+ * words then say "outside the area" with no number).
+ */
+export function metresOutside(distanceFromCentre: number | null | undefined, radius: number | null | undefined): number | null {
+  if (distanceFromCentre == null || radius == null || !Number.isFinite(distanceFromCentre) || !Number.isFinite(radius)) return null;
+  return Math.max(1, Math.round(distanceFromCentre - radius));
+}

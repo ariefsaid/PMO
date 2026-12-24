@@ -11,6 +11,7 @@ import {
   clearResumeGuard, documentAllowsCamera, documentAllowsGeolocation, hardNavigateForGeolocation,
 } from '@/src/lib/position';
 import { formatInstantTime, formatNumberMax2 } from '@/src/lib/format';
+import { metresOutside } from '@/src/lib/position';
 
 // The form (camera, slide, position) loads when someone opens it, so the phone home does not carry it.
 const ClockInForm = React.lazy(() => import('./ClockInForm'));
@@ -81,14 +82,14 @@ export const ClockInSection: React.FC<{
   }, [workOrders]);
 
   const stateOf = (wo: MyHomeWorkOrder): Seen | null => seen[keyOf(wo)] ?? wo.check_in ?? null;
-  const whyWaits = (c: Seen) => c.outcome === 'not_rostered' ? t('myHome:clockIn.pendingNotRostered', "You are not on this work order's roster today.")
-    : c.outcome === 'outside' ? (c.distance_m != null
-      ? t('myHome:clockIn.pendingOutside', '{{m}} m outside the work area.', { m: formatNumberMax2(Math.round(Number(c.distance_m))) })
+  const whyWaits = (c: Seen, wo: MyHomeWorkOrder) => c.outcome === 'not_rostered' ? t('myHome:clockIn.pendingNotRostered', "You are not on this work order's roster today.")
+    : c.outcome === 'outside' ? (metresOutside(c.distance_m, wo.area?.radius_m) !== null
+      ? t('myHome:clockIn.pendingOutside', '{{m}} m outside the work area.', { m: formatNumberMax2(metresOutside(c.distance_m, wo.area?.radius_m) as number) })
       : t('myHome:clockIn.pendingOutsideShort', 'You are outside the work area.'))
       : c.outcome === 'no_photo' ? t('myHome:clockIn.pendingNoPhoto', 'No photo.')
         : c.outcome === 'no_position' ? t('myHome:clockIn.pendingNoPosition', 'No position.') : '';
 
-  const stateRow = (c: Seen) => {
+  const stateRow = (c: Seen, wo: MyHomeWorkOrder) => {
     if (c.state === 'clocked_in') {
       return (
         <StateRow data-testid="clock-in-state" icon={<CheckIcon className="size-5 text-success-text" aria-hidden="true" />}
@@ -100,7 +101,7 @@ export const ClockInSection: React.FC<{
       return (
         <StateRow data-testid="clock-in-state" icon={<ClockIcon className="size-5 text-warning-icon" aria-hidden="true" />}
           title={t('myHome:clockIn.sentAt', 'Sent at {{time}}', { time: timeText(c.at) })}
-          sub={`${whyWaits(c)} ${t('myHome:clockIn.waitingFor', 'Waiting for {{who}} to approve.', { who })}`.trim()} />
+          sub={`${whyWaits(c, wo)} ${t('myHome:clockIn.waitingFor', 'Waiting for {{who}} to approve.', { who })}`.trim()} />
       );
     }
     return (
@@ -130,7 +131,7 @@ export const ClockInSection: React.FC<{
                     title={t('myHome:clockIn.reportedAbsentTitle', 'You reported not coming in today')}
                     sub={t('myHome:clockIn.reportedAbsentSub', 'Ask your foreman to record your attendance if you do come.')} />
                 )}
-                {!reportedAbsent && c && stateRow(c)}
+                {!reportedAbsent && c && stateRow(c, wo)}
                 {!wo.my_worker_id && (
                   <p className="text-control">{t('myHome:clockIn.noPersonHere', 'You are not in the workforce list yet, so you cannot clock in. Ask your supervisor to add you.')}</p>
                 )}

@@ -12,7 +12,7 @@ import { usePhoneCheckIn, useUploadCheckInPhoto } from '@/src/hooks/usePhoneChec
 import { useRefusalText } from '@/src/lib/refusals';
 import { parseRefusal } from '@/src/lib/refusals';
 import { isNoReplyError } from '@/src/lib/classifyMutationError';
-import { distanceMeters, PositionError, readPositionOnce, type Fix, type PositionFailure } from '@/src/lib/position';
+import { distanceMeters, metresOutside, PositionError, readPositionOnce, type Fix, type PositionFailure } from '@/src/lib/position';
 import { formatInstantTime, formatNumberMax2 } from '@/src/lib/format';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import type { CheckInOutcome } from '@/src/lib/repositories/phoneCheckIn';
@@ -169,7 +169,7 @@ export const ClockInForm: React.FC<ClockInFormProps> = ({ workOrder: wo, locatio
     if (pos.state === 'ok' && metres !== null) {
       const accuracy = t('myHome:clockIn.form.accuracy', 'Accuracy about {{m}} m', { m: Math.round(pos.fix.accuracy) });
       return outside
-        ? <PosRow tone="warn" title={t('myHome:clockIn.form.outside', '{{m}} m outside the work area', { m: formatNumberMax2(Math.round(metres)) })}
+        ? <PosRow tone="warn" title={t('myHome:clockIn.form.outside', '{{m}} m outside the work area', { m: formatNumberMax2(metresOutside(metres, wo.area?.radius_m) ?? 1) })}
             sub={t('myHome:clockIn.form.outsideSub', 'Your supervisor has to approve this clock-in')}
             action={<Button variant="outline" className="min-h-11 min-w-11 px-0" aria-label={t('myHome:clockIn.form.readAgain', 'Read position again')} onClick={() => void readPosition()}><RefreshCwIcon className="size-4" aria-hidden="true" /></Button>} />
         : <PosRow tone="ok" title={t('myHome:clockIn.form.inside', 'Inside the work area')} sub={accuracy}
@@ -268,7 +268,7 @@ export const ClockInForm: React.FC<ClockInFormProps> = ({ workOrder: wo, locatio
           </div>
         </DialogPopup>
       </DialogPortal>
-      <ConfirmDialog open={confirming} actionsInlineOnMobile
+      <ConfirmDialog open={confirming} plainSheetOnMobile
         title={willAsk ? t('myHome:clockIn.form.confirmAskTitle', 'Send this clock-in for approval now?') : t('myHome:clockIn.form.confirmTitle', 'Record your clock-in now?')}
         description={t('myHome:clockIn.form.confirmBody', '{{title}}, at {{time}}, {{where}}.', { title: wo.title, time: nowText, where })}
         confirmLabel={willAsk ? t('myHome:clockIn.form.confirmAsk', 'Ask for approval') : t('myHome:clockIn.form.confirm', 'Clock in')}
