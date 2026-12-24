@@ -195,6 +195,13 @@ describe('useProjectProcurements (AC-OVERFETCH-002)', () => {
     expect(listProcurements).not.toHaveBeenCalled();
   });
 
+  it('the list rows read leaves out the open commitments, so the rows do not wait for them', async () => {
+    vi.mocked(listProcurementsByProject).mockClear();
+    const { result } = renderHook(() => useProjectProcurements('proj-1', { openCommitments: false }), { wrapper: wrap });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(listProcurementsByProject).toHaveBeenCalledExactlyOnceWith('proj-1', expect.any(AbortSignal), { openCommitments: false });
+  });
+
   it('is disabled (no fetch) without a project id', () => {
     vi.mocked(listProcurementsByProject).mockClear();
     const { result } = renderHook(() => useProjectProcurements(undefined), { wrapper: wrap });

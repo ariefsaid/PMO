@@ -333,7 +333,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const builtInRoleKey = useBuiltInRoleKey();
   const listScope = useProcurementListScope(providedRows === undefined && !projectId && listsOwnProjectsOnly(realRole, builtInRoleKey));
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: providedRows === undefined && !projectId && listScope.ready });
-  const projectQuery = useProjectProcurements(projectId);
+  const projectQuery = useProjectProcurements(projectId, { openCommitments: false });
   const procurementQuery = projectId ? projectQuery : companyQuery;
   const { data, isPending, isError, refetch } = providedRows === undefined ? procurementQuery : { data: providedRows, isPending: false, isError: false, refetch: procurementQuery.refetch };
   React.useEffect(() => {

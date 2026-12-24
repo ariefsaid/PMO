@@ -106,8 +106,7 @@ export async function listIncidents(params?: { status?: IncidentStatus; search?:
   });
 }
 
-/** One server page of the Incidents register. 50 matches the other server-paged lists. */
-export const INCIDENTS_PAGE_SIZE = 50;
+export { INCIDENTS_PAGE_SIZE } from './incidentsPageSize';
 
 /**
  * ONE server page of the register (#1991): the optional status filter and the type/location

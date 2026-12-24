@@ -12,6 +12,7 @@ import {
   pendingPushAfterWrite,
   type PendingPushState,
 } from '@/src/lib/adapterSeam/pendingPush';
+import { salesInvoicesQuery } from '@/src/lib/routeQueries/projectArea';
 import type { SalesInvoiceRow, IncomingPaymentRow, RevenueByProjectRow, PaidPaymentFact } from '@/src/lib/db/revenue';
 import type { SalesInvoiceEvidence } from '@/src/lib/adapterSeam/erpnext/invoiceEvidence';
 import { getSalesInvoiceEvidence } from '@/src/lib/repositories/invoiceEvidence';
@@ -36,10 +37,8 @@ export function useSalesInvoices(projectId?: string, { enabled = true }: { enabl
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<SalesInvoiceRow[]>({
-    queryKey: ['salesInvoices', orgId, projectId ?? 'all'],
-    queryFn: () => repositories.revenue.listInvoices(projectId ? { projectId } : undefined),
+    ...salesInvoicesQuery(orgId, projectId),
     enabled: enabled && Boolean(orgId),
-    ...MONEY_QUERY_OPTIONS,
   });
 }
 

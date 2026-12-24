@@ -198,15 +198,15 @@ describe('preloadsForPath (#1834 route-entry preload rules)', () => {
     expect(detail[1].preload).toBe(create[1].preload);
   });
 
-  it('project detail navigation starts Overview and Tasks together', () => {
-    expect(preloadsForPath('/projects/41000000-0000-0000-0000-000000000001')).toEqual([ProjectDetail, OverviewContent, TasksTab]);
+  it('project detail navigation starts Overview without the Tasks code', () => {
+    expect(preloadsForPath('/projects/41000000-0000-0000-0000-000000000001')).toEqual([ProjectDetail, OverviewContent]);
   });
 
   it('a deep-linked lazy tab pulls the tab chunks in the same batch', () => {
-    expect(preloadsForPath('/projects/p1/budget')).toEqual([ProjectDetail, BudgetTab, TasksTab]);
+    expect(preloadsForPath('/projects/p1/budget')).toEqual([ProjectDetail, BudgetTab]);
     expect(preloadsForPath('/projects/p1/tasks')).toEqual([ProjectDetail, TasksTab]);
     // Contract renders cascade + billing tools + work orders together.
-    expect(preloadsForPath('/projects/p1/contract')).toEqual([ProjectDetail, ContractCascade, BillingTab, WorkOrdersTab, TasksTab]);
+    expect(preloadsForPath('/projects/p1/contract')).toEqual([ProjectDetail, ContractCascade, BillingTab, WorkOrdersTab]);
   });
 
   it('literal routes beat params: /projects/new is the create page, not the detail bundle', () => {

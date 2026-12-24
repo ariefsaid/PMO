@@ -5,6 +5,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { IncidentRow, IncidentDetailRow, IncidentStatus, IncidentInput, IncidentFileRow, IncidentFileKind } from '@/src/lib/db/incidents';
 import { useAuth } from '@/src/auth/useAuth';
 import { withTimeout } from '@/src/lib/withTimeout';
+import { incidentsCountQuery, incidentsPageQuery } from '@/src/lib/routeQueries/projectArea';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { invalidateWorkOrderRecord } from '@/src/lib/routeQueries/useWorkOrderRecord';
 
@@ -44,14 +45,12 @@ export function useIncidentsPage(args: { page: number; pageSize: number; status?
   const orgId = currentUser?.org_id;
   const filtered = Boolean(args.status || args.search || args.overdue || args.projectId || args.workOrderId);
   const list = useQuery({
-    queryKey: ['incidents', orgId, 'page', args.status ?? 'all', args.search ?? '', args.overdue ? 'overdue' : 'any', args.projectId ?? '', args.workOrderId ?? '', args.page, args.pageSize],
-    queryFn: () => repositories.incident.listPage(args),
+    ...incidentsPageQuery(orgId, args),
     enabled: Boolean(orgId) && enabled,
     placeholderData: keepPreviousData,
   });
   const all = useQuery({
-    queryKey: ['incidents', orgId, 'count', args.projectId ?? '', args.workOrderId ?? ''],
-    queryFn: () => repositories.incident.count({ projectId: args.projectId, workOrderId: args.workOrderId }),
+    ...incidentsCountQuery(orgId, args),
     enabled: Boolean(orgId) && filtered && enabled,
   });
   return { list, allTotal: filtered ? all.data : list.data?.total };

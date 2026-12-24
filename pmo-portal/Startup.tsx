@@ -4,11 +4,12 @@ import { LoadingFallback } from './components/LoadingFallback';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { I18nProvider } from './src/lib/i18n/I18nProvider';
 import { InitialHomeRead } from './src/lib/InitialHomeRead';
+import { InitialRouteRead } from './src/lib/InitialRouteRead';
 
 const StartupApp = lazy(() => import('./startupApp'));
 
 // The boundary sits above the lazy import: a chunk that fails twice (the one guarded reload already
 // spent) shows the recoverable error screen, never a blank page.
 export default function Startup() {
-  return <ErrorBoundary><AppProviders><InitialHomeRead /><I18nProvider><Suspense fallback={<LoadingFallback />}><StartupApp /></Suspense></I18nProvider></AppProviders></ErrorBoundary>;
+  return <ErrorBoundary><AppProviders><InitialHomeRead /><InitialRouteRead /><I18nProvider><Suspense fallback={<LoadingFallback />}><StartupApp /></Suspense></I18nProvider></AppProviders></ErrorBoundary>;
 }

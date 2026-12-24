@@ -188,7 +188,6 @@ vi.mock('../ProjectDetailRail', () => ({
 vi.mock('../../sales/DealBand', () => { routeChunkState.dealLoads++; return { default: () => <div>Pipeline details ready</div> }; });
 vi.mock('../StageHistory', () => { routeChunkState.historyLoads++; return { default: () => <div>Sales history ready</div> }; });
 vi.mock('../ProjectErpLink', () => ({ ProjectErpLink: () => null }));
-vi.mock('../OverviewReadAhead', () => ({ OverviewReadAhead: () => null }));
 vi.mock('../ProjectIssuesLink', () => ({ ProjectIssuesLink: () => null }));
 vi.mock('../ProjectProfitLossSection', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
