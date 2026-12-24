@@ -17,7 +17,7 @@ export const MyWorkOrders: React.FC<{ workOrders: MyHomeWorkOrder[] }> = ({ work
       {unique.length === 0 ? <p className="text-control text-muted-foreground">{t('myHome:workOrders.empty', 'You are not on a work order today')}</p> : (
         <ul className="space-y-2">
           {unique.map((w) => (
-            <li key={w.work_order_id} className="rounded-md border border-border p-3">
+            <li key={w.work_order_id} className="rounded-card border border-border bg-card p-4">
               <p className="text-control font-semibold">{w.title}</p>
               <p className="text-control text-muted-foreground">{w.project_name} · {w.crew_name}</p>
             </li>

@@ -211,7 +211,7 @@ export const ClockInForm: React.FC<ClockInFormProps> = ({ workOrder: wo, locatio
                 <b className="block text-base font-semibold leading-6">{wo.title}</b>
                 <span className="text-control text-muted-foreground">{[wo.project_name, wo.crew_name].filter(Boolean).join(' · ')}</span>
               </DialogDescription>
-              <div className="relative grid h-80 place-items-center overflow-hidden rounded-card border border-dashed border-input bg-card data-[has=true]:border-0 data-[has=true]:bg-muted"
+              <div className="relative grid h-80 [@media(max-height:700px)]:h-40 place-items-center overflow-hidden rounded-card border border-dashed border-input bg-card data-[has=true]:border-0 data-[has=true]:bg-muted"
                 data-has={Boolean(photo) || camera.state === 'live'}>
                 {photo && <img src={photo.url} alt={t('myHome:clockIn.form.photoAlt', 'Your photo')} className="absolute inset-0 size-full object-cover" />}
                 {!photo && camera.state === 'live' && <video ref={camera.attach} playsInline muted autoPlay aria-label={t('myHome:clockIn.form.cameraAlt', 'Camera view')} className="absolute inset-0 size-full -scale-x-100 object-cover" />}
@@ -236,14 +236,18 @@ export const ClockInForm: React.FC<ClockInFormProps> = ({ workOrder: wo, locatio
                   </div>
                 )}
                 {!photo && camera.state === 'live' && (
-                  <Button variant="primary" className="absolute bottom-3 left-1/2 min-h-12 -translate-x-1/2 text-base" onClick={() => void take()}>
-                    <CameraIcon className="size-4" aria-hidden="true" />{t('myHome:clockIn.form.takePhoto', 'Take photo')}
-                  </Button>
+                  <div className="absolute inset-x-0 bottom-3 flex justify-center">
+                    <Button variant="primary" className="min-h-12 text-base" onClick={() => void take()}>
+                      <CameraIcon className="size-4" aria-hidden="true" />{t('myHome:clockIn.form.takePhoto', 'Take photo')}
+                    </Button>
+                  </div>
                 )}
                 {photo && (
-                  <Button variant="outline" className="absolute bottom-3 right-3 min-h-11 bg-card" disabled={sending} onClick={retake}>
-                    <CameraIcon className="size-4" aria-hidden="true" />{t('myHome:clockIn.form.retake', 'Retake')}
-                  </Button>
+                  <div className="absolute bottom-3 right-3">
+                    <Button variant="outline" className="min-h-11 bg-card" disabled={sending} onClick={retake}>
+                      <CameraIcon className="size-4" aria-hidden="true" />{t('myHome:clockIn.form.retake', 'Retake')}
+                    </Button>
+                  </div>
                 )}
               </div>
               <div className="rounded-card border border-border bg-card px-4 py-3" data-testid="clock-in-position">{posCard}</div>

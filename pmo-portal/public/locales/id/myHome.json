@@ -7,7 +7,8 @@
     "title": "Tugas saya",
     "empty": "Tidak ada tugas untuk Anda",
     "start": "Mulai",
-    "done": "Tandai selesai"
+    "done": "Tandai selesai",
+    "dueToday": "Tenggat hari ini"
   },
   "clockIn": {
     "title": "Absen masuk",

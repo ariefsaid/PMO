@@ -7,7 +7,8 @@
     "title": "My tasks",
     "empty": "No tasks assigned to you",
     "start": "Start",
-    "done": "Mark done"
+    "done": "Mark done",
+    "dueToday": "Due today"
   },
   "clockIn": {
     "title": "Clock in",

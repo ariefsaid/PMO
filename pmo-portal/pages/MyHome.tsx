@@ -46,12 +46,12 @@ const MyHome: React.FC = () => {
           <>
             <ClockInSection today={data.today} workOrders={data.work_orders} deciderRole={data.decider_role} />
             <MyNotices />
-            <MyTasks tasks={data.tasks} busyId={status.isPending ? (status.variables?.id ?? null) : null}
+            <MyTasks today={data.today} tasks={data.tasks} busyId={status.isPending ? (status.variables?.id ?? null) : null}
               onSetStatus={(id, s) => status.mutate({ id, status: s })} />
             {data.work_orders.length === 0 && <MyWorkOrders workOrders={data.work_orders} />}
-            {data.work_orders.some((wo) => wo.my_worker_id) && <HomeSection className="empty:absolute [&>section:first-child]:border-t [&>section:first-child]:pt-4">{(near) => near ? <AbsentTodaySection today={data.today} workOrders={data.work_orders} /> : null}</HomeSection>}
-            {isForeman && <HomeSection className="empty:absolute [&>section:first-child]:border-t [&>section:first-child]:pt-4">{(near) => near ? <CrewRoster today={data.today} workOrders={data.work_orders} /> : null}</HomeSection>}
-            <HomeSection className="empty:absolute [&>section:first-child]:border-t [&>section:first-child]:pt-4">{(near) => near ? <HomeDeliveries /> : null}</HomeSection>
+            {data.work_orders.some((wo) => wo.my_worker_id) && <HomeSection className="empty:absolute">{(near) => near ? <AbsentTodaySection today={data.today} workOrders={data.work_orders} /> : null}</HomeSection>}
+            {isForeman && <HomeSection className="empty:absolute">{(near) => near ? <CrewRoster today={data.today} workOrders={data.work_orders} /> : null}</HomeSection>}
+            <HomeSection className="empty:absolute">{(near) => near ? <HomeDeliveries /> : null}</HomeSection>
             <MyIssues issues={data.issues} />
           </>
         )}
