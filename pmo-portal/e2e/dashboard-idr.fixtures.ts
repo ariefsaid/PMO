@@ -236,7 +236,8 @@ export async function installIdrDashboardFixture(page: Page) {
         const scaled = toIdr(body);
         const url = new URL(route.request().url());
         if (url.pathname.endsWith('/sales_invoices') && !url.searchParams.has('project_id')
-            && !url.searchParams.has('status') && !url.searchParams.has('pmo_native')) return financeInvoiceFixture(scaled);
+            // The finance home asks for the invoices that are not settled yet; the fixture invoice is one of them.
+            && [null, 'not.in.(Paid,Cancelled)'].includes(url.searchParams.get('status')) && !url.searchParams.has('pmo_native')) return financeInvoiceFixture(scaled);
         if ((url.pathname.endsWith('/procurements') || url.pathname.endsWith('/procurements_masked')) && !url.searchParams.has('project_id')
             && !url.searchParams.has('vendor_id')) return financeProcurementFixture(scaled);
         if (url.pathname.endsWith('/rpc/get_management_pack')) return reportFactsFixture(scaled);
