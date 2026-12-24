@@ -192,7 +192,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
         categoryQuantity={<BreakdownQuantity rows={[...p.lines, ...p.unplanned].map((line) => ({ unit: line.unitCode, value: line.priorQty }))} />}
         quantityLabel={t('plan.col.requested', 'Requested')} showAllLabel={t('plan.activityShowAll', 'Show all requests')}
         testId="consumable-breakdown" items={[...p.lines, ...p.unplanned].map((line) => ({
-          key: line.itemId, label: `${line.itemCode} · ${line.itemName} (${line.unitCode})`, quantity: `${qty(line.priorQty)} ${line.unitCode}`,
+          key: line.itemId, label: `${line.itemName} · ${line.itemCode} (${line.unitCode})`, quantity: `${qty(line.priorQty)} ${line.unitCode}`,
           detail: may('view', 'materialRequest', ctx) ? <RequestDetails workOrderId={workOrderId} itemId={line.itemId} unit={line.unitCode} /> : t('plan.activityUnavailable', 'Request details are unavailable.'),
         }))} />}
       {p.noStandard.length > 0 && (

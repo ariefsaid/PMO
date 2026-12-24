@@ -352,9 +352,9 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
 
 it('AC-SITE-009 an addressed receiver supplies quality even when master items are unavailable', async () => {
  h.items=[];
- h.transfer=transfer({toUserId:'me',fromWarehouseName:'Bound origin',toWarehouseName:'Bound site',lines:[line({itemName:'QC - Delivery goods',needsQualityCheck:true})]});
+ h.transfer=transfer({toUserId:'me',fromWarehouseName:'Bound origin',toWarehouseName:'Bound site',lines:[line({itemName:'Delivery goods · QC',needsQualityCheck:true})]});
  renderPage();
- expect(screen.getByText('QC - Delivery goods')).toBeVisible();
+ expect(screen.getByText('Delivery goods · QC')).toBeVisible();
  expect(screen.getByText(/Bound origin/)).toBeVisible();
  expect(screen.getByText(/Bound site/)).toBeVisible();
  expect(screen.getByRole('button',{name:'Confirm receipt'})).toBeDisabled();

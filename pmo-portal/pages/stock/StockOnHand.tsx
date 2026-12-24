@@ -404,7 +404,7 @@ const StockOnHand: React.FC = () => {
       )}
       </div>
       {reserving && (
-        <ReservationForm itemId={reserving.itemId} itemLabel={`${reserving.itemCode} - ${reserving.itemName}`} warehouseId={reserving.warehouseId}
+        <ReservationForm itemId={reserving.itemId} itemLabel={`${reserving.itemName} · ${reserving.itemCode}`} warehouseId={reserving.warehouseId}
           warehouseLabel={reserving.warehouseName}
           freeQty={figureOf.get(`${reserving.itemId}:${reserving.warehouseId}`)?.freeQty} unitCode={reserving.unitCode} onClose={() => setReserving(null)} />
       )}

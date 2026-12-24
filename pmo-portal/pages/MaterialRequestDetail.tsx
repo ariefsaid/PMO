@@ -113,7 +113,7 @@ const MaterialRequestDetailPage: React.FC = () => {
   const canEdit = may('edit', 'materialRequest', ctx);
   const canWithdraw = may('withdraw', 'materialRequest', ctx);
   const needsSource = open?.position === last;
-  const itemName = (l: RequestLine) => (l.itemCode ? `${l.itemCode} · ${l.itemName}` : '—');
+  const itemName = (l: RequestLine) => (l.itemCode ? `${l.itemName} · ${l.itemCode}` : '—');
   const qty = (n: number | null | undefined, l: RequestLine, over = false) => n === null || n === undefined
     ? <span className="text-muted-foreground">—</span>
     : <span className={cn('whitespace-nowrap tabular-nums', over && 'font-medium text-warning-foreground')}>{formatQuantity(String(n), getNumberLocale())}{l.unitCode && <span className="font-normal text-muted-foreground"> {l.unitCode}</span>}</span>;
