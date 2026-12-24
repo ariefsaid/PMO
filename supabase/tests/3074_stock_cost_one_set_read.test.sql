@@ -2,7 +2,7 @@
 -- Migration under test: 3074_stock_cost_one_set_read.sql.
 begin;
 create extension if not exists pgtap;
-select plan(13);
+select plan(16);
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values
   ('30740000-0000-0000-0000-000000000001', '3074 org', 'IDR', true);
@@ -84,6 +84,12 @@ select set_config('request.jwt.claims', '{"sub":"30740000-0000-0000-0000-0000000
 select throws_ok($$select * from stock_issue_cost_lines_set((select ids from all_projects))$$, '42501', null, 'a light account is refused');
 select set_config('request.jwt.claims', '{"sub":"30740000-0000-0000-0000-0000000000a4","role":"authenticated"}', true);
 select throws_ok($$select * from stock_issue_cost_lines_set((select ids from all_projects))$$, '42501', null, 'an Engineer is refused');
+
+-- The project spend read answers an Engineer and a light account with no rows, as before. It must not pass on the refusal of the set read.
+select is_empty($$select * from project_pmo_positions((select ids from all_projects))$$, 'an Engineer still gets an empty project spend, not an error');
+select is_empty($$select * from project_pmo_positions(null)$$, 'the same without a project list');
+select set_config('request.jwt.claims', '{"sub":"30740000-0000-0000-0000-0000000000a3","role":"authenticated"}', true);
+select is_empty($$select * from project_pmo_positions((select ids from all_projects))$$, 'a light account still gets an empty project spend');
 
 -- The spend of the project list read: the issued materials of each project, as the per-project reads add them.
 select set_config('request.jwt.claims', '{"sub":"30740000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
