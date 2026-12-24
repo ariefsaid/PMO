@@ -38,6 +38,7 @@ const { moveTask, calendarState } = vi.hoisted(() => {
       milestonesLoading: false,
       /** Every id list the milestone read was rendered with, so a test can see a disabled read. */
       milestoneIds: [] as string[][],
+      milestoneReads: [] as { active: boolean; range?: { from: string; to: string } }[],
       tasksError: false,
       tasksFetching: false,
       /** Every argument `useCalendarTasks` was rendered with, so a test can count the request keys. */
@@ -60,8 +61,9 @@ vi.mock('@/src/hooks/useProjects', () => ({
     isFetching: calendarState.projectsFetching,
     refetch: calendarState.projectsRefetch,
   }),
-  useProjectsMilestoneDates: (ids: string[]) => {
+  useProjectsMilestoneDates: (ids: string[], active = true, range?: { from: string; to: string }) => {
     calendarState.milestoneIds.push(ids);
+    calendarState.milestoneReads.push({ active, range });
     return {
       data: calendarState.milestonesError || calendarState.milestonesLoading ? undefined : calendarState.milestones,
       isError: calendarState.milestonesError,
@@ -117,6 +119,7 @@ const resetReads = () => {
   calendarState.milestonesFetching = false;
   calendarState.milestonesLoading = false;
   calendarState.milestoneIds.length = 0;
+  calendarState.milestoneReads.length = 0;
 };
 
 /** The distinct task-read keys the page asked for (one key = one request). */
@@ -346,6 +349,15 @@ describe('Calendar — move 1: an empty month says so, a failed read retries', (
     renderPage();
     expect(taskWindowKeys().size).toBe(1);
     expect(calendarState.refetch).not.toHaveBeenCalled();
+  });
+
+  it('asks for milestones only inside the visible window, and only once the window is known', () => {
+    renderPage();
+    const reads = calendarState.milestoneReads;
+    const last = reads[reads.length - 1];
+    expect(last.active).toBe(true);
+    expect(last.range).toEqual(calendarState.taskWindows.filter((w) => w !== null).at(-1));
+    expect(reads.filter((r) => r.active).every((r) => r.range !== undefined)).toBe(true);
   });
 
   it('a failed read offers Retry, which re-runs the same read', () => {

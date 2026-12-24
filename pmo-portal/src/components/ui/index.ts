@@ -2,7 +2,7 @@ export { cn } from '@/src/lib/ui/cn';
 export { useIsNarrow } from '@/src/hooks/useIsNarrow';
 export { Icon, type IconProps } from '@/src/components/blocks/Icon';
 export { ICON_PATHS, type IconName } from '@/src/components/blocks/Icon/iconPaths';
-export { chartTheme } from './chartTheme';
+export { chartTheme } from '@/src/components/blocks/figures/chartTheme';
 export { Kanban, KanbanColumn, KanbanCard, type KanbanColumnProps, type KanbanCardProps, type DropState } from '@/src/components/blocks/Kanban';
 export { KanbanStageIndicator, type KanbanStageItem, type KanbanStageIndicatorProps } from '@/src/components/blocks/KanbanStageIndicator';
 export { Avatar, type AvatarProps, type AvatarSize } from '@/src/components/blocks/Avatar';
@@ -10,17 +10,17 @@ export { Checkbox, type CheckboxProps } from '@/src/components/blocks/Checkbox';
 export { Switch, type SwitchProps } from '@/src/components/blocks/Switch';
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from '@/src/components/blocks/ActionButton';
 export { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-export { TaxBasisLabel, type TaxBasisLabelProps } from './TaxBasisLabel';
+export { TaxBasisLabel, type TaxBasisLabelProps } from '@/src/components/blocks/figures/TaxBasisLabel';
 export { RecordReference, type RecordReferenceProps } from '@/src/components/blocks/RecordReference';
 export { Card, CardHead, CardPad, type CardProps, type CardHeadingLevel } from '../blocks/Card';
-export { KPITile, KPIRow, type KPIRowProps, type KPITileProps, type KPITone, type KPIDelta } from './KPITile';
+export { KPITile, KPIRow, type KPIRowProps, type KPITileProps, type KPITone, type KPIDelta } from '@/src/components/blocks/figures/KPITile';
 export { LateText, type LateTextProps } from '@/src/components/blocks/LateText';
-export { isMostUrgentLateRow } from './lateTextRows';
+export { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 export { FilterBar, type FilterBarProps, type FilterBarFilter } from '@/src/components/blocks/FilterBar';
 export { sortTableRows, cycleSort } from '@/src/components/templates/table/dataTableSort';
 export { ViewToggle, type ViewOption, type ViewToggleProps } from '@/src/components/blocks/ViewToggle';
 export { ColumnChooser, type ColumnChooserProps } from '@/src/components/templates/table/ColumnChooser';
-export { ProgressBar, type ProgressBarProps, type ProgressTone } from './ProgressBar';
+export { ProgressBar, type ProgressBarProps, type ProgressTone } from '@/src/components/blocks/figures/ProgressBar';
 export { WhenNearViewport, type WhenNearViewportProps } from '@/src/components/blocks/WhenNearViewport';
 export { Tooltip, TOOLTIP_OPEN_DELAY_MS, type TooltipProps } from '@/src/components/blocks/Tooltip';
 export { ToastProvider, useToast, type ToastKind } from '../blocks/Toast';
@@ -36,16 +36,16 @@ export { RecordHeader, type RecordHeaderProps, type PageStat } from '../template
 export { RecordShell, type RecordShellProps, type RecordTrailPart, type RecordPanelOptions } from '../templates/RecordShell';
 export { ReasonDialog, type ReasonDialogProps, type ReasonKind } from '@/src/components/blocks/dialogs';
 export { RecordSection, RecordStack, type RecordSectionProps } from '../blocks/RecordSection';
-export { FigureScope, FigureHiddenLine, FigureHelpList } from './FigureScope';
+export { FigureScope, FigureHiddenLine, FigureHelpList } from '@/src/components/blocks/figures/FigureScope';
 export { HelpPopover, type HelpPopoverProps } from '@/src/components/blocks/HelpPopover';
-export { useFigureScope, useFigureReport, type HiddenFigure, type FigureHelpEntry } from './useFigureScope';
+export { useFigureScope, useFigureReport, type HiddenFigure, type FigureHelpEntry } from '@/src/components/blocks/figures/useFigureScope';
 export { RecordMenu, type RecordMenuItem, type RecordMenuProps } from '../templates/RecordMenu';
 export { SectionHeader, type SectionHeaderProps } from '../blocks/SectionHeader';
 export { MobileToolbarDisclosure, type MobileToolbarDisclosureProps } from '@/src/components/blocks/MobileToolbarDisclosure';
 export { ListBody, CardGrid } from '../templates/ListBody';
-export { tabId, tabPanelId } from './tabIds';
+export { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 export { Tabs, type TabItem, type TabsProps } from '@/src/components/blocks/Tabs';
-export { StatTiles, type StatTile, type StatTilesProps } from './StatTiles';
+export { StatTiles, type StatTile, type StatTilesProps } from '@/src/components/blocks/figures/StatTiles';
 export { ErrBanner, type ErrBannerProps } from '@/src/components/blocks/ErrBanner';
 export { ReturnedBanner, type ReturnedBannerProps } from '@/src/components/blocks/ReturnedBanner';
 export { ApprovalRow, type ApprovalRowProps } from '@/src/components/blocks/ApprovalRow';
@@ -63,10 +63,10 @@ export { TextArea, type TextAreaProps } from '@/src/components/blocks/fields/Tex
 export { SelectField, type SelectFieldProps, type SelectOption } from '@/src/components/blocks/fields/SelectField';
 export { DateField, type DateFieldProps } from '@/src/components/blocks/fields/DateField';
 export { Combobox, type ComboboxProps, type ComboboxOption } from '@/src/components/blocks/fields/Combobox';
-export { useMoneyInputMask } from './useMoneyInputMask';
-export { useUrlFilters } from './useUrlFilters';
-export { parsePageParam, useClampPage } from './usePageParam';
-export { useIsDesktop } from './useIsDesktop';
+export { useMoneyInputMask } from '@/src/components/blocks/fields/useMoneyInputMask';
+export { useUrlFilters } from '@/src/hooks/useUrlFilters';
+export { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+export { useIsDesktop } from '@/src/hooks/useIsDesktop';
 // Shared primitive library — single import surface for the 6 program surfaces.
 
 export {
@@ -97,7 +97,7 @@ export {
   type ReadQueryLike,
   type ReadStatePhase,
   type ResolveReadStateOptions,
-} from './readStateModel';
+} from '@/src/lib/ui/readStateModel';
 export {
   ConfirmDialog,
   type ConfirmDialogProps,

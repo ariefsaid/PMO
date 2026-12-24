@@ -1,3 +1,4 @@
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
@@ -29,12 +30,14 @@ export interface ExpenseLinesCardProps {
   lines: ExpenseClaimLineRow[];
   isPending: boolean;
   isError: boolean;
+  onRetry: () => void;
   currency: string;
   editable: boolean;
 }
 
-export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lines, isPending, isError, currency, editable }) => {
+export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lines, isPending, isError, onRetry, currency, editable }) => {
   const { t } = useTranslation();
+  const hold = useHeldFailure(isError, isPending, { identity: claimId });
   const { toast } = useToast();
   const isNarrow = useIsNarrow();
   const { addLine, updateLine, removeLine } = useExpenseClaimMutations();
@@ -85,10 +88,10 @@ export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lin
         )
       }
     >
-      {isPending ? (
+      {hold.pending ? (
         <ListState variant="loading" rows={2} />
-      ) : isError ? (
-        <p role="alert" className="text-sm text-destructive">{t('expenses.lines.error', 'The lines could not be loaded.')}</p>
+      ) : hold.failed ? (
+        <ListState variant="error" quiet title={t('expenses.lines.error', 'The lines could not be loaded.')} retrying={hold.retrying} onRetry={onRetry} />
       ) : lines.length === 0 ? (
         <ListState variant="empty" quiet title={t('expenses.lines.empty', 'No lines yet. Add one per receipt.')} />
       ) : isNarrow ? (

@@ -3,7 +3,8 @@ import { render, screen, fireEvent, waitFor, within, act } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import i18n from 'i18next';
-import idCatalogue from '../../public/locales/id/common.json';
+import idCatalogueCommon from '../../public/locales/id/common.json';
+import idCataloguePages from '../../public/locales/id/commonPages.json';
 
 const h = vi.hoisted(() => ({
   rows: [] as Array<Record<string, unknown>>,
@@ -49,6 +50,8 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'use
 
 import { ProcurementMicrosoftReferences } from './ProcurementMicrosoftReferences';
 import { matchingReferencePairs } from '@/src/hooks/useProcurementMicrosoftReferences';
+// `commonPages` is `common`'s second fallback namespace: the Microsoft documents copy lives there.
+const idCatalogue = { ...idCatalogueCommon, ...idCataloguePages };
 
 const msRow = (over: Record<string, unknown> = {}) => ({
   id: 'ms-1', procurement_id: 'case-1', type: 'Microsoft reference', status: 'Draft', reference_number: 'REF-9', date: '2026-10-01',

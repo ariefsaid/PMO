@@ -118,10 +118,17 @@ export function useStepPins(projectId: string | undefined) {
   return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'step-pins', projectId], queryFn: () => repo.stepPins(projectId as string), enabled: Boolean(orgId) && Boolean(projectId) });
 }
 
+/** Reads that fill long lists or plan figures; a save does not wait for them. */
+const BACKGROUND_READS: ReadonlySet<string> = new Set(['list', 'pages', 'count', 'waiting', 'headers', 'plans', 'prior', 'purchase-lines', 'installed-usage-warnings']);
+
 export function useMaterialRequestMutations() {
   const qc = useQueryClient();
   const orgId = useOrgId();
-  const refresh = () => qc.invalidateQueries({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId] });
+  // A save waits for the record and settings the screen shows. The long lists and plan reads refresh on their own.
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId], predicate: (q) => BACKGROUND_READS.has(String(q.queryKey[2])) });
+    return qc.invalidateQueries({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId], predicate: (q) => !BACKGROUND_READS.has(String(q.queryKey[2])) });
+  };
   const opts = { onSuccess: refresh };
   return {
     saveDraft: useMutation({

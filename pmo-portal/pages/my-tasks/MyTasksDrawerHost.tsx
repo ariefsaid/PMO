@@ -12,6 +12,7 @@ import { useTaskRouteState } from '@/src/hooks/useOwnershipCacheSync';
 import { useMilestones } from '@/src/hooks/useMilestones';
 import { useTaskGroups } from '@/src/hooks/useTaskGroups';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
+import { saveDependencyEdges } from '@/src/lib/saveDependencyEdges';
 import { useTask, useTaskMutations, useTasks } from '@/src/hooks/useTasks';
 import type { MyTask } from '@/src/hooks/useMyTasks';
 import type { ProjectTabTask, TaskWithRefs } from '@/src/lib/db/tasks';
@@ -69,6 +70,7 @@ export const MyTasksDrawerHost: React.FC<MyTasksDrawerHostProps> = ({
     updateStatus,
     remove,
     archive,
+    batch,
     addDependency,
     removeDependency,
     pendingPushByTask,
@@ -264,12 +266,7 @@ export const MyTasksDrawerHost: React.FC<MyTasksDrawerHostProps> = ({
               };
               await createTree.mutateAsync([null, task.id, subtasks, place]);
             }
-            for (const depId of deps.add) {
-              await addDependency.mutateAsync({ taskId: targetId, dependsOnId: depId });
-            }
-            for (const depId of deps.remove) {
-              await removeDependency.mutateAsync({ taskId: targetId, dependsOnId: depId });
-            }
+            await saveDependencyEdges(batch, deps, (depId) => addDependency.mutateAsync({ taskId: targetId, dependsOnId: depId }), (depId) => removeDependency.mutateAsync({ taskId: targetId, dependsOnId: depId }));
             toast(
               t('projectDetail.tasks.toast.updated', 'Task updated'),
               patch.name ?? t('projectDetail.tasks.fallbackName', 'Task'),

@@ -76,16 +76,18 @@ export { usePrefetchProject } from './usePrefetchProject';
  * id set so the cache is tenant-scoped and stable across re-renders.
  *
  * @param ids     Project IDs to fetch milestone dates for.
+ * @param range   Only milestones dated inside it (the calendar's visible days). Omit for all dates.
  * @param active  Pass `false` (e.g. when the calendar view is not shown) to skip the RPC entirely
  *                and avoid a wasted round-trip on every Projects page load. Defaults to `true` for
  *                backwards compatibility, but callers SHOULD pass `view === 'calendar'`.
  */
-export function useProjectsMilestoneDates(ids: string[], active = true) {
+export function useProjectsMilestoneDates(ids: string[], active = true, range?: { from: string; to: string }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
-    queryKey: projectKeys.milestoneDates(orgId, ids),
-    queryFn: () => repositories.milestone.milestoneDatesForProjects(ids),
+    queryKey: projectKeys.milestoneDates(orgId, ids, range),
+    queryFn: () => (range ? repositories.milestone.milestoneDatesForProjects(ids, range) : repositories.milestone.milestoneDatesForProjects(ids)),
+    placeholderData: range ? (previous) => previous : undefined, // keep the grid painted while the next window loads
     enabled: active && Boolean(orgId) && ids.length > 0,
   });
 }

@@ -1,9 +1,11 @@
 /** Incident repository contract. */
-import type { IncidentDetailRow, IncidentRow, IncidentInput, IncidentStatus, IncidentFileRow, IncidentFileKind } from '@/src/lib/db/incidents';
+import type { IncidentSearchRow, IncidentDetailRow, IncidentRow, IncidentInput, IncidentStatus, IncidentFileRow, IncidentFileKind } from '@/src/lib/db/incidents';
 
 export interface IncidentRepository {
   /** All incidents in the org (newest first), optionally filtered by workflow status. */
   list(params?: { status?: IncidentStatus; search?: string; overdue?: boolean; projectId?: string; workOrderId?: string }): Promise<IncidentRow[]>;
+  /** Every incident as id and type only, for the search palette. */
+  listForSearch(): Promise<IncidentSearchRow[]>;
   /** One server page (status filter + type/location search applied before the range) with the filtered total. */
   listPage(params: { page: number; pageSize: number; status?: IncidentStatus; search?: string; overdue?: boolean; projectId?: string; workOrderId?: string }): Promise<{ rows: IncidentRow[]; total: number }>;
   /** Exact count of every readable incident (head request). */

@@ -1,3 +1,4 @@
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordMenu } from '@/src/components/templates/RecordMenu';
@@ -27,6 +28,7 @@ export const ExpenseReceiptsCard: React.FC<ExpenseReceiptsCardProps> = ({ claimI
   const inputRef = useRef<HTMLInputElement>(null);
   const [pendingRemove, setPendingRemove] = useState<ExpenseReceiptRow | null>(null);
   const files = list.data ?? [];
+  const hold = useHeldFailure(list.isError, list.isPending, { identity: claimId });
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -79,10 +81,10 @@ export const ExpenseReceiptsCard: React.FC<ExpenseReceiptsCardProps> = ({ claimI
         )
       }
     >
-      {list.isPending ? (
+      {hold.pending ? (
         <p className="text-sm text-muted-foreground">{t('expenses.receipts.loading', 'Loading receipts…')}</p>
-      ) : list.isError ? (
-        <p role="alert" className="text-sm text-destructive">{t('expenses.receipts.error', 'Receipts could not be loaded.')}</p>
+      ) : hold.failed ? (
+        <ListState variant="error" quiet title={t('expenses.receipts.error', 'Receipts could not be loaded.')} retrying={hold.retrying} onRetry={() => void list.refetch()} />
       ) : files.length === 0 ? (
         <ListState variant="empty" quiet title={t('expenses.receipts.empty', 'No receipts attached.')} />
       ) : (

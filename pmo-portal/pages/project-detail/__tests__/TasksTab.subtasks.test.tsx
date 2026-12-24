@@ -36,10 +36,13 @@ const { listState, profilesState, mutations, milestoneState } = vi.hoisted(() =>
   },
 }));
 
+// The hook's `batch` runs the fan-out and refreshes once; here it only passes the run through.
+function passBatch<T>(run: () => Promise<T>) { return run(); }
+const mutationsWithBatch = new Proxy({} as Record<string, unknown>, { get: (_t, k) => (k === 'batch' ? passBatch : (mutations as Record<string | symbol, unknown>)[k]) });
 vi.mock('@/src/hooks/useTasks', () => ({
   useTasks: () => listState,
   useAssignableProfiles: () => profilesState,
-  useTaskMutations: () => mutations,
+  useTaskMutations: () => mutationsWithBatch,
 }));
 vi.mock('@/src/hooks/useMilestones', () => ({
   useMilestones: () => milestoneState,

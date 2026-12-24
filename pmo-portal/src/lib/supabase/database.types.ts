@@ -38779,6 +38779,12 @@ export type Database = {
         Returns: boolean
       }
       purchase_types_enabled: { Args: { p_org: string }; Returns: boolean }
+      purchases_costed_as_stock: {
+        Args: { p_purchase_ids: string[] }
+        Returns: {
+          purchase_id: string
+        }[]
+      }
       purge_error_events: {
         Args: { p_retention_days?: number }
         Returns: number
@@ -41905,6 +41911,19 @@ export type Database = {
         Returns: boolean
       }
       timesheet_push_key_witness: { Args: { p_key: string }; Returns: string }
+      timesheet_review_page: {
+        Args: {
+          p_from?: string
+          p_page?: number
+          p_person?: string
+          p_project?: string
+          p_search?: string
+          p_sheet?: string
+          p_size?: number
+          p_to?: string
+        }
+        Returns: Json
+      }
       tm_assert_amounts_reader: {
         Args: { p_project: string }
         Returns: undefined

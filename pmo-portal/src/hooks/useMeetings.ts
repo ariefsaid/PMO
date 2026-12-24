@@ -20,7 +20,7 @@ import { useAuth } from '@/src/auth/useAuth';
  * tenant-scoped (FR-QRY).
  */
 /** Paged Meetings index read; the shared table footer owns the visible continuation action. */
-export function useMeetingsPages(params?: MeetingListParams) {
+export function useMeetingsPages(params?: MeetingListParams, options?: { totalOnly?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const pages = useInfiniteQuery({
@@ -30,7 +30,8 @@ export function useMeetingsPages(params?: MeetingListParams) {
     getNextPageParam: (lastPage, pages) => lastPage.hasMore
       ? pages.reduce((loaded, page) => loaded + page.rows.length, 0)
       : undefined,
-    enabled: Boolean(orgId),
+    // `totalOnly`: the caller wants the count alone (the unfiltered denominator), so no rows are read.
+    enabled: Boolean(orgId) && options?.totalOnly !== true,
     // Preserve the existing index behavior while filters/search resolve; the page gates its
     // continuation control until the new query has settled.
     placeholderData: (previous) => previous,

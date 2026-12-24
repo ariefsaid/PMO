@@ -72,7 +72,9 @@ const MaterialRequestsPage: React.FC = () => {
   const nothingWaits = !waiting.isPending && !waiting.isError && (waiting.data ?? []).length === 0;
   const view: View = chosenView ?? (nothingWaits ? 'all' : 'waiting');
   const list = useMaterialRequestPages(filter, page, view === 'all', pageSize === MATERIAL_REQUEST_PAGE_SIZE ? undefined : pageSize);
-  const workOrdersQuery = useAllWorkOrders(view === 'all');
+  // The work order choices are read when the filter menu is first touched, or when the address already holds a work order filter (its chip needs the label).
+  const [filterMenuTouched, setFilterMenuTouched] = useState(false);
+  const workOrdersQuery = useAllWorkOrders(view === 'all' && (filterMenuTouched || Boolean(workOrderId)));
   const projectsQuery = useProjectPickerOptions();
   const workOrderOptions = useMemo(() => (workOrdersQuery.data ?? []).map((workOrder) => ({
     value: workOrder.id,
@@ -177,6 +179,7 @@ const MaterialRequestsPage: React.FC = () => {
         ], value: view, onChange: setView, ariaLabel: t('list.viewsLabel', 'Request views'), semantics: 'tabs',
       }}
       filterBuilder={view === 'all' ? <>
+        <div onPointerDownCapture={() => setFilterMenuTouched(true)} onKeyDownCapture={() => setFilterMenuTouched(true)}>
         <ListFilterChips
           defs={[
             { key: 'status', label: t('list.columns.status', 'Status'), kind: 'select', options: STATUSES.map((value) => ({ value, label: labels.status[value] })) },
@@ -187,6 +190,7 @@ const MaterialRequestsPage: React.FC = () => {
           values={{ ...(status ? { status } : {}), ...(workOrderId ? { workOrderId } : {}), ...(neededFrom ? { neededFrom } : {}), ...(neededTo ? { neededTo } : {}) }}
           onChange={(next) => setFilters({ status: next.status ?? '', workOrderId: next.workOrderId ?? '', neededFrom: next.neededFrom ?? '', neededTo: next.neededTo ?? '', page: '' })}
         />
+        </div>
         {workOrdersQuery.isError && <ListState quiet variant="error" title={t('list.workOrdersFilterError', "Couldn't load work-order filters")} onRetry={() => void workOrdersQuery.refetch()} />}
         {projectsQuery.isError && <ListState quiet variant="error" title={t('list.projectNamesError', 'Project names could not be loaded.')} onRetry={() => void projectsQuery.refetch()} />}
       </> : undefined}

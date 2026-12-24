@@ -106,6 +106,15 @@ export async function listIncidents(params?: { status?: IncidentStatus; search?:
   });
 }
 
+/** The two fields the search palette shows for an incident. */
+export type IncidentSearchRow = Pick<IncidentRow, 'id' | 'type'>;
+
+/** The whole register as id and type only: the search palette never shows the long text columns. */
+export async function listIncidentSearchRows(): Promise<IncidentSearchRow[]> {
+  return fetchAllPages((from, to) => supabase.from('incident_reports').select('id, type')
+    .order('incident_date', { ascending: false }).order('id', { ascending: true }).range(from, to)) as Promise<IncidentSearchRow[]>;
+}
+
 export { INCIDENTS_PAGE_SIZE } from './incidentsPageSize';
 
 /**

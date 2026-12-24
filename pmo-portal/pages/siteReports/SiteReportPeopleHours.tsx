@@ -164,7 +164,7 @@ export const SiteReportPeopleHours: React.FC<{ reportId: string; workOrderId: st
         </Button>
       ) : undefined}
     >
-      {q.isError ? <ListState variant="error" onRetry={() => void q.refetch()} /> : null}
+      {q.isError ? <ListState variant="error" section={t('people.byPerson', 'Hours by person')} onRetry={() => void q.refetch()} /> : null}
       {data ? (
         workers.length === 0 ? (
           <p className="text-muted-foreground">{t('people.empty', 'No one is rostered on this work order for this day. Roster a crew on the Crews page.')}</p>

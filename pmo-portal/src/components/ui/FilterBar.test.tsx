@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
-import { FilterBar } from './FilterBar';
+import { FilterBar } from '@/src/components/blocks/FilterBar';
 import { BahasaProvider } from '@/test/bahasa';
 
 const base = {

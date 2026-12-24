@@ -77,7 +77,7 @@ export function useRecordSearch(
   // returned nothing before. Both are already-cached, RLS-scoped lists; reads only the cache.
   const companies = useCompanyOptions({ enabled: enabled && mayViewCompanies });
   const contacts = useContacts({ enabled: enabled && mayViewContacts });
-  const incidents = useIncidents(undefined, { enabled: enabled && incidentsEnabled });
+  const incidents = useIncidents(undefined, { enabled: enabled && incidentsEnabled, narrow: 'search' });
 
   const records = useMemo<PaletteItem[]>(() => {
     if (!enabled) return [];

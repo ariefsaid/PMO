@@ -16,7 +16,7 @@ import { ExpenseLinesCard } from './ExpenseLinesCard';
 
 const LINE = { id: 'l1', claim_id: 'c1', org_id: 'o', expense_date: '2026-10-01', expense_type: 'Travel', description: 'Taxi', amount: 150000, created_at: '' };
 const renderCard = (editable: boolean, lines: unknown[] = []) =>
-  render(<ToastProvider><ExpenseLinesCard claimId="c1" lines={lines as never} isPending={false} isError={false} currency="IDR" editable={editable} /></ToastProvider>);
+  render(<ToastProvider><ExpenseLinesCard claimId="c1" lines={lines as never} isPending={false} isError={false} onRetry={vi.fn()} currency="IDR" editable={editable} /></ToastProvider>);
 
 beforeEach(() => {
   h.addLine.mutateAsync.mockReset().mockResolvedValue({ id: 'l2' });
@@ -57,7 +57,7 @@ describe('ExpenseLinesCard', () => {
     expect(within(table).getByText('Taxi')).toBeInTheDocument();
   });
   it('D4: renders USD cents on both an expense line and its transaction total', () => {
-    render(<ToastProvider><ExpenseLinesCard claimId="c1" lines={[{ ...LINE, amount: 12.5 }] as never} isPending={false} isError={false} currency="USD" editable={false} /></ToastProvider>);
+    render(<ToastProvider><ExpenseLinesCard claimId="c1" lines={[{ ...LINE, amount: 12.5 }] as never} isPending={false} isError={false} onRetry={vi.fn()} currency="USD" editable={false} /></ToastProvider>);
     expect(screen.getByTestId('lines-total')).toHaveTextContent('$12.50');
     expect(within(screen.getByRole('table')).getAllByText('$12.50')).toHaveLength(2);
   });

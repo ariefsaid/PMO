@@ -26,7 +26,7 @@
  * OWN treatment via `TaxBasisLabel`.
  */
 import type { TaxTreatment } from '@/src/lib/db/procurementLifecycle';
-import { parseMoneyInputAtScale, parseNeutralMoneyInputAtScale } from '@/src/lib/format';
+import { parseMoneyInputAtScale, parseNeutralMoneyInputAtScale } from '@/src/lib/moneyInput';
 import { decimalUnits, divRoundHalfAwayFromZero, isTaxTreatment, normalizeTaxAmount } from './taxNormalize';
 export { isTaxTreatment, normalizeTaxAmount };
 

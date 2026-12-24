@@ -1,4 +1,4 @@
-import { instantToZonedDatetimeLocal } from '@/src/lib/format';
+import { instantToZonedDatetimeLocal } from '@/src/lib/zonedDatetime';
 /**
  * When a prompted survey may appear (#1532 S9). Pure rules; `SurveyHost` feeds them a snapshot.
  * The 30-day cap is PostHog's own wait period (survey setting), not decided here.

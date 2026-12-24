@@ -42,9 +42,9 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import TimeAndMaterials from '@/pages/project-detail/TimeAndMaterials';
 import { RequireAuth } from '@/src/auth/RequireAuth';
-import { EntityFormModal } from '@/src/components/ui/EntityFormModal';
+import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { TextField } from '@/src/components/ui/FormFields';
-import { useEntityForm } from '@/src/components/ui/useEntityForm';
+import { useEntityForm } from '@/src/components/blocks/form/useEntityForm';
 // The shell's organisation-defaults wait is proved in RequireAuth.orgDay.test.tsx; here the organisation is taken as known.
 vi.mock('@/src/hooks/useResolvedLocale', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useResolvedLocale')>()), useOrgDefaultsReady: () => true }));
 

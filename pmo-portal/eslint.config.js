@@ -229,6 +229,7 @@ export default tseslint.config(
     ignores: [
       'src/auth/**',
       'src/lib/format.ts',
+      'src/lib/formatterCache.ts',
       'src/lib/export/**',
       'e2e/**',
       '**/__tests__/**',
@@ -245,6 +246,7 @@ export default tseslint.config(
     files: ['src/auth/**/*.{ts,tsx}', ...LEGACY_ROLE_LITERAL_FILES],
     ignores: [
       'src/lib/format.ts',
+      'src/lib/formatterCache.ts',
       'src/lib/export/**',
       'e2e/**',
       '**/__tests__/**',
@@ -257,7 +259,7 @@ export default tseslint.config(
   },
   // 3. Format and export files: exempt from locale drift, but obey role literal comparisons.
   {
-    files: ['src/lib/format.ts', 'src/lib/export/**/*.{ts,tsx}'],
+    files: ['src/lib/format.ts', 'src/lib/formatterCache.ts', 'src/lib/export/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': restrictSyntax(ROLE_LITERAL_RESTRICTIONS),
     },

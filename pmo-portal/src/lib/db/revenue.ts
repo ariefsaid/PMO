@@ -223,7 +223,7 @@ export function toSalesInvoiceRow(row: Record<string, unknown>): SalesInvoiceRow
 }
 
 export async function listSalesInvoices(
-  params?: { projectId?: string; status?: SalesInvoiceStatus; nativeOnly?: boolean; includePaired?: boolean },
+  params?: { projectId?: string; status?: SalesInvoiceStatus; unsettled?: boolean; nativeOnly?: boolean; includePaired?: boolean },
 ): Promise<SalesInvoiceRow[]> {
   const build = (from: number, to: number) => {
     let query = supabase
@@ -231,6 +231,8 @@ export async function listSalesInvoices(
       .select(SALES_INVOICE_SELECT);
     if (params?.projectId) query = query.eq('project_id', params.projectId);
     if (params?.status) query = query.eq('status', params.status);
+    // The finance figures count drafts and open invoices only; settled history would grow this read forever.
+    if (params?.unsettled) query = query.not('status', 'in', '(Paid,Cancelled)');
     if (params?.nativeOnly) query = query.eq('pmo_native', true);
     // ECA-5 (PD-ECA-11): a PMO copy paired to an ERP invoice counts through the ERP invoice only, so it leaves every list
     // that feeds a figure. Only the pairing screen asks for it back.

@@ -1,6 +1,6 @@
 // 3069: polling runs only while the tab is visible and the user has used it recently, and restarts on the next touch.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IDLE_AFTER_MS, POLLED_META, pollWhileActive, resetActivityForTests } from './activePolling';
+import { ELIGIBILITY_REFRESH_MS, IDLE_AFTER_MS, POLLED_META, pollEligibility, pollWhileActive, resetActivityForTests } from './activePolling';
 import { queryClient } from './queryClient';
 
 const flush = () => vi.dynamicImportSettled();
@@ -66,5 +66,16 @@ describe('pollWhileActive', () => {
     document.dispatchEvent(new Event('pointerdown'));
     await flush();
     expect(refetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('pollEligibility', () => {
+  it('is the one 60 s poll the eligibility reads share, parked while hidden or idle', () => {
+    expect(ELIGIBILITY_REFRESH_MS).toBe(60_000);
+    const { refetchInterval, meta } = pollEligibility();
+    expect(meta).toBe(POLLED_META);
+    expect((refetchInterval as () => number | false)()).toBe(60_000);
+    setVisibility('hidden');
+    expect((refetchInterval as () => number | false)()).toBe(false);
   });
 });

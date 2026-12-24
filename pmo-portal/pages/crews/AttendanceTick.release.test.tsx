@@ -24,6 +24,7 @@ vi.mock('@/src/hooks/useCrews', () => ({
   useCrewWorkersByIds: () => ({ data: [], isPending: false }),
   useCrewWorkOrders: () => ({ data: [{ id: 'wo1', wo_number: 'WO-1', title: 'Pipe rack' }], isLoading: false, isError: false, refetch: vi.fn() }),
   useAttendanceMutations: () => ({
+    batch: <T,>(run: () => Promise<T>) => run(),
     record: { mutateAsync: h.record }, uploadPhoto: { mutateAsync: vi.fn() }, generateWeek: { mutateAsync: vi.fn() }, decideWeek: { mutateAsync: vi.fn() },
   }),
 }));

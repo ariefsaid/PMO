@@ -34,7 +34,7 @@ select has_index('payments', 'payments_org_id_idx', array['org_id'],
   'AC-PERF-001: payments (org_id) index exists');
 
 -- ── procurement_status_events: RLS org_id predicate (append-only log) ──────────────────────────
-select has_index('procurement_status_events', 'procurement_status_events_org_id_idx', array['org_id'],
+select has_index('procurement_status_events', 'procurement_status_events_org_procurement_idx', array['org_id', 'procurement_id'],
   'AC-PERF-001: procurement_status_events (org_id) index exists');
 
 -- ── timesheets: listTimesheetsAwaitingApproval() org+status + ORDER BY week_start_date desc ────

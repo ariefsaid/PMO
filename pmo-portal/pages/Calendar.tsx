@@ -51,7 +51,7 @@ const CalendarPage: React.FC = () => {
   const tasks = useCalendarTasks(window);
   const projects = useProjectPickerOptions();
   const projectIds = useMemo(() => (projects.data ?? []).map((p) => p.id), [projects.data]);
-  const milestones = useProjectsMilestoneDates(projectIds);
+  const milestones = useProjectsMilestoneDates(projectIds, window !== null, window ?? undefined);
   const move = useMoveCalendarTask();
   // C5: the phase reads are a chain (projects → milestone dates); either failure empties the grid's
   // phases without an error of its own.

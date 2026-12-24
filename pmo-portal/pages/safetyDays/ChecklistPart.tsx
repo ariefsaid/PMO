@@ -5,6 +5,7 @@ import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useSafetyMutations } from '@/src/hooks/useSafetyDays';
+import { settleLimited } from '@/src/lib/settleLimited';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { SafetyChecklistAnswer, SafetyDayDetail } from '@/src/lib/db/safetyDays';
 
@@ -25,14 +26,13 @@ export const ChecklistPart: React.FC<{ detail: SafetyDayDetail; editable: boolea
   if (detail.checklist.length === 0) {
     return <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('checklist.title', 'Pre-work checklist')} data-testid="safety-checklist"><p className="text-muted-foreground">{t('checklist.none', 'No checklist is set up yet. An Admin adds the items under Safety records in Project setup.')}</p></RecordSection>;
   }
-  // Quality Q3: the fan-out answers one question at a time, the button shows its pending state, and
+  // Quality Q3: the fan-out answers four questions at a time, the button shows its pending state, and
   // whatever failed comes back as ONE summary sentence — never one toast per question.
   const allYes = () => void (async () => {
     setAnsweringAll(true);
-    let failed = 0;
-    for (const c of detail.checklist.filter((c) => c.answer !== 'yes')) {
-      try { await m.answerChecklist.mutateAsync({ id: c.id, answer: 'yes', note: c.note }); } catch { failed += 1; }
-    }
+    // Four writes at a time, each keeping the row's own note, then one refresh.
+    const results = await m.batch(() => settleLimited(detail.checklist.filter((c) => c.answer !== 'yes'), 4, (c) => m.answerChecklist.mutateAsync({ id: c.id, answer: 'yes', note: c.note })));
+    const failed = results.filter((r) => r.status === 'rejected').length;
     setAnsweringAll(false);
     if (failed > 0) toast(t('checklist.allYesPartial', { count: failed, defaultValue: 'Could not answer {{count}} questions. Try again.' }), undefined, 'warning');
   })();
