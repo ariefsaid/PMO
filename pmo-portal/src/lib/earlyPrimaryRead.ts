@@ -8,6 +8,7 @@ import { homeNeedsQuery } from './routeQueries/useHomeNeeds';
 import { wrap } from './repositories/repositoryErrors';
 import { financeHubKey } from './finance/financeHubKey';
 import { inboxKey } from './approvals/inboxKey';
+import { CompanyDashboard, EngineerDashboard } from '@/src/components/dashboard/roleHomes';
 import { myTasksQuery } from './routeQueries/useMyTasks';
 import { timesheetVisibleRange, timesheetWeek, timesheetWindowFloor, timesheetsQuery } from './routeQueries/useTimesheets';
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
@@ -71,6 +72,9 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   if (url.pathname === '/erp-purchases') url = new URL('/procurement?tab=orphans', url);
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
+  // The home page holds one file per kind of home, so the role picks which one starts here.
+  if (path === '/' && identity.role && homeReadByRole[identity.role] === 'company') CompanyDashboard.preload().catch(() => undefined);
+  if (path === '/' && identity.role && homeReadByRole[identity.role] === 'engineer') EngineerDashboard.preload().catch(() => undefined);
   const startMyTasks = () => prefetch(client, identity, { ...myTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listByAssignee(sessionClient(), identity.userId)) });
   const startPageReads = () => {
     // The Calendar reads the same month whatever its filters are; every other page here starts only without filters.
