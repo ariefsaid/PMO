@@ -1,0 +1,14 @@
+{
+  "definer_functions": [
+    "checkin_photo_clear(uuid,text)",
+    "checkin_photo_purge_tick()",
+    "checkin_photos_due(integer)",
+    "phone_check_in(uuid,uuid,double precision,double precision,double precision,numeric,boolean,text)"
+  ],
+  "edge_functions": [
+    "checkin-photo-purge"
+  ],
+  "buckets": [
+    "checkin-photos"
+  ]
+}

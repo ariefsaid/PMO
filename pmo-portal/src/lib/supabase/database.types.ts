@@ -16160,6 +16160,7 @@ export type Database = {
           lng: number | null
           org_id: string
           outcome: string
+          photo_path: string | null
           requester_id: string
           status: string
           work_date: string
@@ -16181,6 +16182,7 @@ export type Database = {
           lng?: number | null
           org_id?: string
           outcome: string
+          photo_path?: string | null
           requester_id: string
           status: string
           work_date: string
@@ -16202,6 +16204,7 @@ export type Database = {
           lng?: number | null
           org_id?: string
           outcome?: string
+          photo_path?: string | null
           requester_id?: string
           status?: string
           work_date?: string
@@ -31988,6 +31991,15 @@ export type Database = {
         Args: { p_week_start: string; p_worker_id: string }
         Returns: Json
       }
+      attendance_hours_not_set: {
+        Args: {
+          p_hours: number
+          p_phone_hours: number
+          p_source: string
+          p_tick_hours: number
+        }
+        Returns: boolean
+      }
       attendance_rate_by_crew: {
         Args: { p_from: string; p_to: string }
         Returns: {
@@ -32652,6 +32664,19 @@ export type Database = {
       check_stock_wo_transfer_pair: {
         Args: { p_wot: string }
         Returns: undefined
+      }
+      checkin_photo_clear: {
+        Args: { p_id: string; p_path: string }
+        Returns: undefined
+      }
+      checkin_photo_purge_tick: { Args: never; Returns: undefined }
+      checkin_photos_due: {
+        Args: { p_limit?: number }
+        Returns: {
+          id: string
+          kind: string
+          path: string
+        }[]
       }
       claim_connect_sends: {
         Args: { p_limit: number; p_org_id: string; p_tier: string }
@@ -37982,6 +38007,7 @@ export type Database = {
           p_lat: number
           p_lng: number
           p_no_position?: boolean
+          p_photo_path?: string
           p_work_order_id: string
         }
         Returns: Json
@@ -38009,6 +38035,8 @@ export type Database = {
           hours: number
           id: string
           outcome: string
+          photo_path: string
+          rostered: boolean
           work_date: string
           work_order_id: string
           work_order_title: string
