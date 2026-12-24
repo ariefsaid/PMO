@@ -97,7 +97,7 @@ export const repositories: Repositories = {
   thirdPartyInspection: lazyRepository(() => import('./thirdPartyInspections').then((module) => module.thirdPartyInspectionRepository),
     { listForWorkOrder: true, costs: true, prerequisites: true, create: true, raisePurchase: true, recordInvitation: true, recordExecution: true, recordReport: true, waive: true, cancel: true, listFilesBatch: true, addFile: true, fileUrl: true }),
   incident: lazyRepository(() => import('./incidents').then((module) => module.incidentRepository),
-    { list: true, listPage: true, count: true, get: true, create: true, update: true, transition: true, listFiles: true, uploadFile: true, fileUrl: true, createTask: true, addTask: true, mayTaskIncident: true, setRootCause: true, delete: true }),
+    { list: true, listForSearch: true, listPage: true, count: true, get: true, create: true, update: true, transition: true, listFiles: true, uploadFile: true, fileUrl: true, createTask: true, addTask: true, mayTaskIncident: true, setRootCause: true, delete: true }),
   issueClosingReport: lazyRepository(() => import('./issueClosingReport').then((module) => module.issueClosingReportRepository),
     { getSettings: true, updateSettings: true, listDepartmentGroups: true, saveDepartmentGroup: true, deleteDepartmentGroup: true, getReport: true, getEffectiveHours: true }),
   incidentType: lazyRepository(() => import('./incidentTypes').then((module) => module.incidentTypeRepository),

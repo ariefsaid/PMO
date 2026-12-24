@@ -1,8 +1,8 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { repositories } from '@/src/lib/repositories';
-import type { IncidentRow, IncidentDetailRow, IncidentStatus, IncidentInput, IncidentFileRow, IncidentFileKind } from '@/src/lib/db/incidents';
+import type { IncidentRow, IncidentSearchRow, IncidentDetailRow, IncidentStatus, IncidentInput, IncidentFileRow, IncidentFileKind } from '@/src/lib/db/incidents';
 import { useAuth } from '@/src/auth/useAuth';
 import { withTimeout } from '@/src/lib/withTimeout';
 import { incidentsCountQuery, incidentsPageQuery } from '@/src/lib/routeQueries/projectArea';
@@ -14,12 +14,15 @@ import { invalidateWorkOrderRecord } from '@/src/lib/routeQueries/useWorkOrderRe
  * org_id so the cache is tenant-scoped (FR-QRY); an optional `status` narrows to one
  * workflow state (Open / Investigating / Closed). Rows are returned newest-first by the DAL.
  */
-export function useIncidents(status?: IncidentStatus, opts?: { enabled?: boolean }) {
+export function useIncidents(status?: IncidentStatus, opts?: { enabled?: boolean }): UseQueryResult<IncidentRow[]>;
+/** `narrow: 'search'` reads id and type only (the search palette); it shares the plain list's cache key, so use one form per screen. */
+export function useIncidents(status: undefined, opts: { enabled?: boolean; narrow: 'search' }): UseQueryResult<IncidentSearchRow[]>;
+export function useIncidents(status?: IncidentStatus, opts?: { enabled?: boolean; narrow?: 'search' }): UseQueryResult<IncidentRow[] | IncidentSearchRow[]> {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
-  return useQuery<IncidentRow[]>({
+  return useQuery<IncidentRow[] | IncidentSearchRow[]>({
     queryKey: ['incidents', orgId, status ?? 'all'],
-    queryFn: () => repositories.incident.list(status ? { status } : undefined),
+    queryFn: () => opts?.narrow === 'search' ? repositories.incident.listForSearch() : repositories.incident.list(status ? { status } : undefined),
     enabled: Boolean(orgId) && opts?.enabled !== false,
   });
 }
