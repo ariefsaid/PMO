@@ -121,6 +121,18 @@ describe('useProjectsMilestoneDates', () => {
     expect(milestoneDatesForProjects).toHaveBeenCalledWith(['p1']);
   });
 
+  it('passes the visible range to the read, and a new range is a new read', async () => {
+    milestoneDatesForProjects.mockClear();
+    const { result, rerender } = renderHook(
+      ({ range }) => useProjectsMilestoneDates(['p1'], true, range),
+      { wrapper: makeWrapper(), initialProps: { range: { from: '2026-06-01', to: '2026-07-12' } } },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(milestoneDatesForProjects).toHaveBeenCalledWith(['p1'], { from: '2026-06-01', to: '2026-07-12' });
+    rerender({ range: { from: '2026-07-01', to: '2026-08-09' } });
+    await waitFor(() => expect(milestoneDatesForProjects).toHaveBeenCalledWith(['p1'], { from: '2026-07-01', to: '2026-08-09' }));
+  });
+
   it('does NOT call the RPC when ids are empty even if active=true (short-circuit)', async () => {
     milestoneDatesForProjects.mockClear();
     const { result } = renderHook(

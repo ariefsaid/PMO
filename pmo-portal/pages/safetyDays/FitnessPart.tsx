@@ -5,6 +5,7 @@ import { Combobox, SelectField, TextField, personOption, personText } from '@/sr
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
+import { settleLimited } from '@/src/lib/settleLimited';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { RosterWorker, SafetyDayDetail, SafetyFitnessCheck } from '@/src/lib/db/safetyDays';
 import { workerIdentity } from './partHelpers';
@@ -20,6 +21,7 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
   const [typeId, setTypeId] = useState('');
   const [result, setResult] = useState<SafetyFitnessCheck['result']>('fit');
   const [note, setNote] = useState('');
+  const [markingAll, setMarkingAll] = useState(false);
   const dayId = detail.day.id;
   const fail = (err: unknown) => { const { headline, detail: d } = classifyMutationError(err); toast(headline, d, 'warning'); };
   const typeLabel = (id: string | null) => types.data?.find((x) => x.id === id)?.label;
@@ -40,9 +42,12 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
 
   // One tap for the usual morning: every rostered worker not yet checked is fit (the chosen check, if any); a not-fit is then added one by one.
   const allFit = async () => {
-    try {
-      for (const w of pickable) await m.saveFitness.mutateAsync({ dayId, workerId: w.worker_id, visitorName: null, checkTypeId: typeId || null, result: 'fit', note: '' });
-    } catch (err) { fail(err); }
+    setMarkingAll(true);
+    // Four writes at a time, one refresh after the last; a failed row shows one warning and the saved rows still refresh.
+    const results = await m.batch(() => settleLimited(pickable, 4, (w) => m.saveFitness.mutateAsync({ dayId, workerId: w.worker_id, visitorName: null, checkTypeId: typeId || null, result: 'fit', note: '' })));
+    setMarkingAll(false);
+    const firstFail = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (firstFail) fail(firstFail.reason);
   };
 
   return (
@@ -64,7 +69,7 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
       {editable && (
         <>
         {seePeople && pickable.length > 0 && (
-          <Button type="button" variant="outline" className="mt-4" disabled={m.saveFitness.isPending} onClick={() => void allFit()}>{t('fitness.allFit', 'Mark all crew members fit')}</Button>
+          <Button type="button" variant="outline" className="mt-4" disabled={markingAll || m.saveFitness.isPending} onClick={() => void allFit()}>{t('fitness.allFit', 'Mark all crew members fit')}</Button>
         )}
         <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (canAdd) void add(); }}>
           {seePeople && pickable.length > 0 && (

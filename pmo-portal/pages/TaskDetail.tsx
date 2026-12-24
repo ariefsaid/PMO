@@ -9,6 +9,7 @@ import { BackBar } from '@/src/components/shell';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { can as authCan } from '@/src/auth/policy';
+import { saveDependencyEdges } from '@/src/lib/saveDependencyEdges';
 import { useTask, useTaskMutations, useTasks } from '@/src/hooks/useTasks';
 import { useProject } from '@/src/hooks/useProjects';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
@@ -78,6 +79,7 @@ const TaskDetail: React.FC = () => {
     updateStatus,
     remove,
     archive,
+    batch,
     addDependency,
     removeDependency,
     pendingPushByTask,
@@ -358,12 +360,7 @@ const TaskDetail: React.FC = () => {
               };
               await createTree.mutateAsync([null, task.id, subtasks, place]);
             }
-            for (const depId of deps.add) {
-              await addDependency.mutateAsync({ taskId: targetId, dependsOnId: depId });
-            }
-            for (const depId of deps.remove) {
-              await removeDependency.mutateAsync({ taskId: targetId, dependsOnId: depId });
-            }
+            await saveDependencyEdges(batch, deps, (depId) => addDependency.mutateAsync({ taskId: targetId, dependsOnId: depId }), (depId) => removeDependency.mutateAsync({ taskId: targetId, dependsOnId: depId }));
             toast(
               t('projectDetail.tasks.toast.updated', 'Task updated'),
               patch.name ?? t('projectDetail.tasks.fallbackName', 'Task'),

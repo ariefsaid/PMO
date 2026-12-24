@@ -20,15 +20,17 @@ import type { SubtaskDraft, TaskInput } from '@/src/lib/db/tasks';
 import { MoveTaskDialog, NewGroupingDialog } from './TaskOutlineDialogs';
 import { boardOrder, compareTaskOrder, placePatch, taskMoves } from './taskViewModel';
 import { useReorderTasks } from '@/src/hooks/useReorderTasks';
+import { saveDependencyEdges } from '@/src/lib/saveDependencyEdges';
+import { settleLimited } from '@/src/lib/settleLimited';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { classifyExternalError } from '@/src/lib/adapterSeam/pendingPush';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { useTaskRouteState } from '@/src/hooks/useOwnershipCacheSync';
 import { IDLE_PENDING_PUSH, type PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { recordLinkOf, type ProjectTabTask, type TaskStatus, type TaskPatch } from '@/src/lib/db/tasks';
-import ProjectGantt from '../ProjectGantt';
 
-// The ReUI calendar is ~100 KB; only the Calendar view pays for it.
+// The Gantt chart and the ReUI calendar (~100 KB) are heavy; only their own views pay for them.
+const ProjectGantt = React.lazy(() => import('../ProjectGantt'));
 const TaskCalendarView = React.lazy(() => import('./TaskCalendarView').then((m) => ({ default: m.TaskCalendarView })));
 import TaskBoard from './TaskBoard';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
@@ -110,7 +112,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }, [data, isError, isPending, onCountChange, workOrderId]);
   const { data: assignableProfiles, isPending: profilesPending, isError: profilesError, refetch: refetchProfiles } =
     useAssignableProfiles({ enabled: afterFirstData || formTarget !== null });
-  const { create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
+  const { batch, create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
   // #2104: the mutation objects are re-created every render but `mutateAsync` is not, so the write
   // callbacks below depend on the function and keep their identity.
@@ -439,7 +441,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
 
     setBulkPending(true);
     try {
-      const results = await Promise.allSettled(targets.map((task) => {
+      const results = await batch(() => settleLimited(targets, 4, (task) => {
         if (bulkAction === 'status') return updateStatus.mutateAsync({ id: task.id, status: bulkStatus as TaskStatus });
         if (bulkAction === 'assignee') return update.mutateAsync({ id: task.id, patch: { assignee_id: bulkAssignee === BULK_UNASSIGNED ? null : bulkAssignee } });
         if (bulkAction === 'due') return update.mutateAsync({ id: task.id, patch: { end_date: bulkClearDueDate ? null : bulkDueDate || null } });
@@ -646,7 +648,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     if (recovery.failed.length) {
       const ids = recovery.failed;
       const patch = recovery.patch;
-      const results = await Promise.allSettled(ids.map((id) => update.mutateAsync({ id, patch })));
+      const results = await batch(() => settleLimited(ids, 4, (id) => update.mutateAsync({ id, patch })));
       recovery.failed = ids.filter((_, index) => results[index].status === 'rejected');
       recovery.moved += ids.length - recovery.failed.length;
       setMoveRecovery({ ...recovery });
@@ -657,7 +659,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     setMoveRecovery(null);
     toast(t('projectDetail.tasks.toast.moved', 'Task moved'), task.name, 'success');
     setMoveTarget(null);
-  }, [all, canStructure, externallyOwned, moveBranch, moveRecovery, t, toast, update]);
+  }, [all, batch, canStructure, externallyOwned, moveBranch, moveRecovery, t, toast, update]);
 
   // #3278: the list block's configuration. Everything below is data the block renders; the page
   // keeps its reads, its permissions and its dialogs.
@@ -888,6 +890,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       )}
 
       {state === undefined && view === 'timeline' && (
+        <React.Suspense fallback={<ListState variant="loading" rows={5} loadingRole="status"
+          loadingAriaLabel={t('projectDetail.tasks.view.timeline', 'Timeline')} />}>
         <ProjectGantt
           tasks={filteredTasks}
           allTasks={all}
@@ -899,6 +903,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           canReschedule={canEditTask}
           onReschedule={onReschedule}
         />
+        </React.Suspense>
       )}
 
       {state === undefined && view === 'calendar' && (
@@ -988,9 +993,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
             await update.mutateAsync({ id, patch });
             if (subtasks.length && formTarget.task) await saveSubtasks(null, formTarget.task, subtasks);
             // Reconcile dependency edges (add new, remove dropped).
-            for (const d of deps.add) await addDependency.mutateAsync({ taskId: id, dependsOnId: d });
-            for (const d of deps.remove)
-              await removeDependency.mutateAsync({ taskId: id, dependsOnId: d });
+            await saveDependencyEdges(batch, deps, (d) => addDependency.mutateAsync({ taskId: id, dependsOnId: d }), (d) => removeDependency.mutateAsync({ taskId: id, dependsOnId: d }));
             toast(
               t('projectDetail.tasks.toast.updated', 'Task updated'),
               patch.name ?? t('projectDetail.tasks.fallbackName', 'Task'),

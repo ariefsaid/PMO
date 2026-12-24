@@ -24,12 +24,13 @@ const h = vi.hoisted(() => {
       submitDay: mutation(), correctDay: mutation(), uploadTalkPhoto: mutation(),
     },
     photoUrl: vi.fn(async () => 'https://signed'),
+    batch: vi.fn(<T,>(run: () => Promise<T>) => run()),
   };
 });
 vi.mock('@/src/hooks/useSafetyDays', () => ({
   useSafetyRoster: () => ({ data: h.roster }),
   useSafetyList: (kind: string) => ({ data: h.lists[kind] ?? [] }),
-  useSafetyMutations: () => h.m,
+  useSafetyMutations: () => ({ ...h.m, batch: h.batch }),
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { safetyDay: { photoUrl: (...a: unknown[]) => h.photoUrl(...(a as [])) } } }));
 
@@ -65,6 +66,7 @@ beforeEach(() => {
   act(() => { sonnerToast.dismiss(); }); // Sonner's store replays still-active toasts into the next Toaster — clear them.
   Object.values(h.m).forEach((x) => x.mutateAsync.mockReset().mockResolvedValue(undefined));
   h.photoUrl.mockClear();
+  h.batch.mockClear();
 });
 
 describe('partHelpers.workerName', () => {
@@ -98,6 +100,14 @@ describe('FitnessPart', () => {
     await user.click(screen.getByTestId('safety-fitness-add'));
     await waitFor(() => expect(h.m.saveFitness.mutateAsync).toHaveBeenCalledWith({ dayId: 'sd1', workerId: 'w1', visitorName: null, checkTypeId: 'ct1', result: 'fit', note: '' }));
     expect(screen.getByRole('combobox', { name: 'Worker on the roster' })).toHaveTextContent('Choose a worker');
+  });
+
+  it('Mark all fit saves the rows together and refreshes once for the run', async () => {
+    const user = userEvent.setup();
+    view(<FitnessPart detail={base} roster={h.roster} editable seePeople />);
+    await user.click(screen.getByRole('button', { name: 'Mark all crew members fit' }));
+    await waitFor(() => expect(h.m.saveFitness.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(h.batch).toHaveBeenCalledTimes(1);
   });
 
   it('F23 one tap marks every rostered worker not yet checked as fit, with the chosen check', async () => {
@@ -388,6 +398,20 @@ describe('ChecklistPart', () => {
     expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c3', answer: 'yes', note: 'Missing' });
   });
 
+  it('All yes writes at most four answers at a time and refreshes once for the whole run', async () => {
+    const user = userEvent.setup();
+    let live = 0; let peak = 0; const release: (() => void)[] = [];
+    h.m.answerChecklist.mutateAsync.mockImplementation(() => new Promise<void>((res) => { live += 1; peak = Math.max(peak, live); release.push(() => { live -= 1; res(); }); }));
+    const checklist = Array.from({ length: 9 }, (_, i) => ({ id: `c${i}`, label: `Item ${i}`, position: i, answer: null, note: `n${i}` }));
+    view(<ChecklistPart detail={{ ...base, checklist }} editable />);
+    await user.click(screen.getByRole('button', { name: 'Answer all yes' }));
+    await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledTimes(4));
+    while (h.m.answerChecklist.mutateAsync.mock.calls.length < 9 || release.length) { release.splice(0).forEach((r) => r()); await new Promise((r) => setTimeout(r, 0)); if (h.m.answerChecklist.mutateAsync.mock.calls.length >= 9 && !release.length) break; }
+    expect(peak).toBe(4);
+    expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c7', answer: 'yes', note: 'n7' });
+    expect(h.batch).toHaveBeenCalledTimes(1);
+  });
+
   it('#3127 a read-only viewer gets no All yes button', () => {
     view(<ChecklistPart detail={{ ...base, checklist: [{ id: 'c1', label: 'x', position: 1, answer: null, note: null }] }} editable={false} />);
     expect(screen.queryByRole('button', { name: 'Answer all yes' })).not.toBeInTheDocument();
@@ -407,7 +431,7 @@ describe('ChecklistPart', () => {
     }
   });
 
-  it('#3127 All yes answers one question at a time and reports every failure as ONE summary sentence', async () => {
+  it('#3127 All yes reports every failure as ONE summary sentence', async () => {
     const user = userEvent.setup();
     h.m.answerChecklist.mutateAsync.mockRejectedValue(new Error('boom'));
     const checklist = [
@@ -416,7 +440,6 @@ describe('ChecklistPart', () => {
     ];
     view(<ChecklistPart detail={{ ...base, checklist }} editable />);
     await user.click(screen.getByRole('button', { name: 'Answer all yes' }));
-    // the fan-out is sequential: the second answer starts only after the first settled
     await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledTimes(2));
     // ONE summary toast (its sentence renders visually and in the assertive mirror region), never one per failed answer
     expect(await screen.findAllByText('Could not answer 2 questions. Try again.')).toHaveLength(2);

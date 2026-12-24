@@ -19,7 +19,7 @@ export const milestoneRepository: MilestoneRepository = {
   deliveryForProjects: (ids) => wrap(() => getProjectsDelivery(ids)),
   deliverySummaryForProjects: (ids, signal) => wrap(() => getProjectsDeliverySummary(ids, signal)),
   managementOverviewForProjects: (ids) => wrap(() => getProjectMilestoneOverview(ids)),
-  milestoneDatesForProjects: (ids) => wrap(() => getProjectsMilestoneDates(ids)),
+  milestoneDatesForProjects: (ids, range) => wrap(() => (range ? getProjectsMilestoneDates(ids, range) : getProjectsMilestoneDates(ids))),
   create: (input, projectId) => wrap(() => createMilestone(input, projectId)),
   update: (id, patch) => wrap(() => updateMilestone(id, patch)),
   delete: (id) => wrap(() => deleteMilestone(id)),

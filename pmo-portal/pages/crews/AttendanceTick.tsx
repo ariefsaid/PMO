@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
+import { settleLimited } from '@/src/lib/settleLimited';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { resolveReadState } from '@/src/lib/ui/readStateModel';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
@@ -44,7 +45,7 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
   const { t } = useTranslation('crews');
   const writeError = useCrewErrorText();
   const { toast } = useToast();
-  const { record, uploadPhoto, generateWeek, clearFollow } = useAttendanceMutations();
+  const { record, uploadPhoto, generateWeek, clearFollow, batch } = useAttendanceMutations();
   const [undoing, setUndoing] = useState<RosterMember | null>(null);
   // Only the placements in force that day, and only those people's names (not every person and every placement).
   const placements = useCrewPlacementsOn(date, canRecord);
@@ -162,14 +163,15 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
     setBusy(true);
     const weekStart = isoWeekStart(date);
     const refused: string[] = [];
-    for (const m of crew.members) {
-      try { await generateWeek.mutateAsync({ workerId: m.worker_id, weekStart }); } catch (err) {
-        // A person with no present day that week has nothing to send; that is not a refusal.
-        if (!String((err as { message?: string })?.message ?? '').startsWith('ATT_WEEK_EMPTY')) {
-          refused.push(`${m.display_name}: ${writeError(err)}`);
-        }
+    // Four people at a time, one refresh after the last; each refusal is still reported by name, in crew order.
+    const results = await batch(() => settleLimited(crew.members, 4, (m) => generateWeek.mutateAsync({ workerId: m.worker_id, weekStart })));
+    results.forEach((r, i) => {
+      if (r.status !== 'rejected') return;
+      // A person with no present day that week has nothing to send; that is not a refusal.
+      if (!String((r.reason as { message?: string })?.message ?? '').startsWith('ATT_WEEK_EMPTY')) {
+        refused.push(`${crew.members[i].display_name}: ${writeError(r.reason)}`);
       }
-    }
+    });
     setBusy(false);
     if (refused.length > 0) setProblem(refused.join(' · '));
     else toast(t('crews:weekSent', 'Week sent for approval'), undefined, 'success');
