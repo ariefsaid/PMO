@@ -352,3 +352,17 @@ it('project materials: the tab finds the last months already read, and nothing s
   await new Promise((done) => setTimeout(done, 40));
   expect(r.consumption).toHaveBeenCalledTimes(1);
 });
+
+it('a Billing Officer may not open Payables or Receivables, so neither starts a read', async () => {
+  for (const path of ['/finance/payables', '/finance/receivables']) prefetchPrimaryRoute(fresh(), path, { ...identity, role: 'Finance', profileRole: 'Finance', builtInRoleKey: 'billing_officer' });
+  await new Promise((done) => setTimeout(done, 60));
+  for (const read of [r.purchases, r.erpPurchases, r.invoices, r.payments]) expect(read).not.toHaveBeenCalled();
+  // The same person without that built-in role may, so the test would see a read.
+  prefetchPrimaryRoute(fresh(), '/finance/receivables', { ...identity, role: 'Finance', profileRole: 'Finance' });
+  await waitFor(() => expect(r.invoices).toHaveBeenCalledTimes(1));
+});
+
+it('a Project Manager opens Work in hand for their own projects, so its read starts', async () => {
+  prefetchPrimaryRoute(fresh(), '/finance/work-in-hand', { ...identity, role: 'Project Manager', profileRole: 'Project Manager' });
+  await waitFor(() => expect(r.wip).toHaveBeenCalledTimes(1));
+});
