@@ -215,6 +215,18 @@ export async function listProjectWorkOrders(projectId: string): Promise<WorkOrde
   return attachIssueEligibility(rows);
 }
 
+/** What a screen needs to name an order: its number and title. */
+export type WorkOrderName = { id: string; wo_number: string | null; title: string };
+
+/** One project's orders as names only: no money, no author join and no eligibility lookup. Order is not promised. */
+export async function listProjectWorkOrderNames(projectId: string): Promise<WorkOrderName[]> {
+  return fetchAllRowsByKeyset<WorkOrderName>(async (afterId, limit) => {
+    let q = supabase.from('work_orders').select('id, wo_number, title').eq('project_id', projectId).order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit) as unknown as PromiseLike<{ data: WorkOrderName[] | null; error: { message: string; code?: string } | null }>;
+  });
+}
+
 /**
  * The status of every work order on several projects, in ONE paged read, for a screen that only needs to know
  * whether a project has an order it can use. Per project, newest first (the order `listProjectWorkOrders` gives).

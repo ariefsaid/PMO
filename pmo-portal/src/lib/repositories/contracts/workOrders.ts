@@ -70,6 +70,8 @@ export interface MilestoneRepository {
 export interface WorkOrderRepository {
   claimDocuments(id: string): Promise<string[]>;
   list(projectId: string): Promise<WorkOrderRow[]>;
+  /** One project's orders as id, number and title only (no money or joins), for a screen that names an order. */
+  listNames(projectId: string): Promise<Array<{ id: string; wo_number: string | null; title: string }>>;
   /** Id and status of every order on several projects in one read, newest first within each project. */
   listStatusesByProject(projectIds: string[]): Promise<Record<string, Array<{ id: string; status: string }>>>;
   /** Every work order the reader may see across projects (RLS-scoped; no money). */
