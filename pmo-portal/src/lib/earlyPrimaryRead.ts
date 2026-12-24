@@ -51,17 +51,23 @@ export interface EarlyIdentity {
   isCurrent: () => boolean;
 }
 
-function prefetch<T>(client: QueryClient, identity: EarlyIdentity, query: { queryKey: readonly unknown[]; queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<T>; staleTime?: number }): Promise<void> {
-  return client.prefetchQuery({
-    ...query,
+export function prefetch<T>(client: QueryClient, identity: Pick<EarlyIdentity, 'isCurrent'>, query: { queryKey: readonly unknown[]; queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<T>; staleTime?: number; initialPageParam?: unknown }): Promise<void> {
+  const { initialPageParam, ...plain } = query;
+  const options = {
+    ...plain,
     retry: false,
-    queryFn: async (context) => {
+    queryFn: async (context: { signal: AbortSignal; client: QueryClient }) => {
       if (!identity.isCurrent()) throw new Error('Session changed');
       const result = await query.queryFn(context);
       if (!identity.isCurrent()) throw new Error('Session changed');
       return result;
     },
-  });
+  };
+  // A paged list must start as one: the library wraps the answer in its page list, and wraps a ready-made page list twice
+  // when the page's hook created the query first.
+  return 'initialPageParam' in query
+    ? client.prefetchInfiniteQuery({ ...options, initialPageParam })
+    : client.prefetchQuery(options);
 }
 
 export function prefetchPrimaryRoute(client: QueryClient, href: string, identity: EarlyIdentity | undefined): void {

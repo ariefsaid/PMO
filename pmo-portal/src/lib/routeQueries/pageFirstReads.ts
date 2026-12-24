@@ -1,4 +1,4 @@
-import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { Role } from '@/src/auth/AuthContext';
 import { can } from '@/src/auth/policy';
 import { orgDayDate, orgDayNow } from '@/src/hooks/useOrgToday';
@@ -27,7 +27,7 @@ import { addDays, addMonths } from '@/src/lib/reports/months';
  * finds the read already running. Only the page as it opens without address filters starts here.
  */
 export interface FirstReadIdentity { userId: string; orgId: string; role: Role | null; profileRole: Role; builtInRoleKey?: string | null; isCurrent: () => boolean }
-interface FirstRead { queryKey: QueryKey; queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<unknown>; staleTime?: number; gcTime?: number }
+interface FirstRead { queryKey: QueryKey; queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<unknown>; staleTime?: number; gcTime?: number; initialPageParam?: unknown }
 type Start = (query: FirstRead) => Promise<void>;
 
 /** Tag names of the tagged items. The item list's rows carry their tag's name, so a running or finished list answers. */
@@ -49,11 +49,8 @@ export const readStockItemTags = (client: QueryClient, orgId: string | undefined
 export const STOCK_LEDGER_PAGE_SIZE = 100;
 export const STOCK_DOCUMENTS_PAGE_SIZE = 50;
 
-/** The first page of an infinite list, stored in the shape its hook reads. */
-const firstPage = (queryKey: QueryKey, read: () => Promise<unknown>, pageParam?: unknown): FirstRead => ({
-  queryKey,
-  queryFn: async (): Promise<InfiniteData<unknown>> => ({ pages: [await read()], pageParams: [pageParam] }),
-});
+/** The first page of an infinite list. `initialPageParam` makes it start as a paged read, like its hook. */
+const firstPage = (queryKey: QueryKey, read: () => Promise<unknown>, initialPageParam?: unknown): FirstRead => ({ queryKey, queryFn: read, initialPageParam });
 
 type PageReads = (context: { params: URLSearchParams; client: QueryClient; identity: FirstReadIdentity; start: Start; may: (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => boolean }) => void | Promise<void>;
 
