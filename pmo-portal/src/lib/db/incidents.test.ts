@@ -53,6 +53,7 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, storage:
 
 import {
   listIncidents,
+  listIncidentSearchRows,
   listIncidentsPage,
   countIncidents,
   getIncident,
@@ -110,6 +111,17 @@ describe('AC-IN-001 listIncidents (org-scoped, newest first)', () => {
     h.result.value = { data: null, error: { message: 'denied', code: '42501' } };
     await expect(listIncidents()).rejects.toMatchObject({ message: 'denied', code: '42501' });
     await expect(listIncidents()).rejects.toBeInstanceOf(AppError);
+  });
+});
+
+describe('listIncidentSearchRows (the search palette reads only what it shows)', () => {
+  it('selects id and type alone, not the whole incident row', async () => {
+    h.result.value = { data: [{ id: 'i1', type: 'Near Miss' }], error: null };
+    const result = await listIncidentSearchRows();
+    expect(h.calls.from).toContain('incident_reports');
+    expect(h.calls.select).toContain('id, type');
+    expect(h.calls.select).not.toContain('*');
+    expect(result).toEqual([{ id: 'i1', type: 'Near Miss' }]);
   });
 });
 

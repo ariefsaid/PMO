@@ -13,4 +13,19 @@ describe('work order claim documents', () => {
     expect(reads).toHaveBeenCalledWith(expect.objectContaining({ table: 'tm_claims', column: 'work_order_id', value: 'wo' }));
     expect(reads).toHaveBeenCalledWith(expect.objectContaining({ table: 'progress_claim_evidence', column: 'progress_claims.work_order_id', value: 'wo' }));
   });
+
+  it('starts both reads together, so the second does not wait for the first', async () => {
+    let releaseFirst: () => void = () => {};
+    const started: string[] = [];
+    reads.mockImplementation(({ table }: { table: string }) => {
+      started.push(table);
+      const rows = table === 'tm_claims' ? [{ id: '1', document_id: 'tm' }] : [{ id: '2', document_id: 'progress' }];
+      return table === 'tm_claims' ? new Promise((resolve) => { releaseFirst = () => resolve({ data: rows, error: null }); }) : { data: rows, error: null };
+    });
+    const result = listWorkOrderClaimDocuments('wo');
+    await Promise.resolve(); await Promise.resolve();
+    expect(started).toEqual(['tm_claims', 'progress_claim_evidence']);
+    releaseFirst();
+    expect(await result).toEqual(['tm', 'progress']);
+  });
 });

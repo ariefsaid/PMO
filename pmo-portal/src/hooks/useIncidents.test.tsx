@@ -8,6 +8,7 @@ const { incident, auth } = vi.hoisted(() => ({
   auth: { id: 'u1', org_id: 'org-1', role: 'Admin' },
   incident: {
     list: vi.fn(),
+    listForSearch: vi.fn(),
     listPage: vi.fn(),
     count: vi.fn(),
     get: vi.fn(),
@@ -93,6 +94,26 @@ describe('useIncidents', () => {
     const { result } = renderHook(() => useIncidents('Investigating'), { wrapper: wrap(freshClient()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(incident.list).toHaveBeenCalledWith({ status: 'Investigating' });
+  });
+});
+
+describe('useIncidents narrow search read', () => {
+  it('reads the id and type rows only, and never the whole register', async () => {
+    incident.listForSearch.mockResolvedValue([{ id: 'i1', type: 'Near Miss' }]);
+    const { result } = renderHook(() => useIncidents(undefined, { narrow: 'search' }), { wrapper: wrap(freshClient()) });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toEqual([{ id: 'i1', type: 'Near Miss' }]);
+    expect(incident.listForSearch).toHaveBeenCalledTimes(1);
+    expect(incident.list).not.toHaveBeenCalled();
+  });
+  it('keeps the full list whole when the palette has already read the short one', async () => {
+    incident.listForSearch.mockResolvedValue([{ id: 'i1', type: 'Near Miss' }]);
+    incident.list.mockResolvedValue(seed);
+    const client = freshClient();
+    const short = renderHook(() => useIncidents(undefined, { narrow: 'search' }), { wrapper: wrap(client) });
+    await waitFor(() => expect(short.result.current.isSuccess).toBe(true));
+    const full = renderHook(() => useIncidents(), { wrapper: wrap(client) });
+    await waitFor(() => expect(full.result.current.data).toEqual(seed));
   });
 });
 
