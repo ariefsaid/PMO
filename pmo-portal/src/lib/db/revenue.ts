@@ -323,9 +323,11 @@ async function receiptPushCommands(paymentIds: string[]): Promise<Map<string, {
   const commands = new Map<string, {
     state: string; createdAt: string; updatedAt: string; externalRecordId: string | null; matchedPaymentRefs: string[] | null;
   }>();
-  // Bound PostgREST URL size even when the incoming-payment list spans many pages.
-  for (let i = 0; i < paymentIds.length; i += 500) {
-    const ids = paymentIds.slice(i, i + 500);
+  // Bound PostgREST URL size even when the incoming-payment list spans many pages. The groups hold different ids, so they
+  // read together: the result is the same as reading them one after another.
+  const groups: string[][] = [];
+  for (let i = 0; i < paymentIds.length; i += 500) groups.push(paymentIds.slice(i, i + 500));
+  await Promise.all(groups.map(async (ids) => {
     for (let from = 0; ; from += 500) {
       const { data, error } = await supabase
         .from('external_command_outbox')
@@ -355,7 +357,7 @@ async function receiptPushCommands(paymentIds: string[]): Promise<Map<string, {
       }
       if (rows.length < 500) break;
     }
-  }
+  }));
   return commands;
 }
 
