@@ -15,6 +15,7 @@ import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
 import { can, listsOwnProjectsOnly } from '@/src/auth/policy';
 import { expensePageQuery } from './routeQueries/useExpenseClaims';
 import { stockOnHandPageQuery } from './routeQueries/useStockOnHand';
+import { projectListHealthQuery } from './routeQueries/projectListHealth';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, procurementHeadlineKey } from './procurement/procurementHeadline';
@@ -180,7 +181,11 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     }).catch(() => undefined);
     return;
   }
-  if (path === '/projects') prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
+  if (path === '/projects') {
+    prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
+    // The risk flags gate the rows' money cells, so they start with the list rather than at page mount.
+    prefetch(client, identity, projectListHealthQuery(identity.orgId, identity.userId, identity.profileRole, identity.builtInRoleKey));
+  }
   else if (path === '/' && identity.role && ['company', 'manager'].includes(homeReadByRole[identity.role] ?? '')) {
     const figures = homeReadByRole[identity.role] === 'company' ? prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) }) : undefined;
     if (figures) void import('./homeFigureReads').then(async ({ orgContextRead, companyFigureReads }) => {
@@ -189,6 +194,8 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
       if (!identity.isCurrent()) return;
       for (const query of companyFigureReads(client, identity.orgId, url.searchParams)) if (!client.getQueryState(query.queryKey)) void prefetch<unknown>(client, identity, query);
     }).catch(() => undefined);
+    // The company home's portfolio chain starts from this switch, so it is read with the figures.
+    if (homeReadByRole[identity.role] === 'company') void import('./routeQueries/useOrgSwitch').then(({ orgSwitchQuery }) => { if (identity.isCurrent()) void prefetch(client, identity, orgSwitchQuery(identity.orgId, 'managementViews')); }).catch(() => undefined);
     // "Waits on you" is on the first screen of both homes, so it does not wait for the figures.
     prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
   }
