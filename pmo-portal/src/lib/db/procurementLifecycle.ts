@@ -198,6 +198,10 @@ const detailSelect = (includeQuotations: boolean) => [
  * org_id is NEVER sent — RLS scopes via auth_org_id().
  */
 export async function getProcurementDetail(id: string, opts?: { lean?: boolean }): Promise<ProcurementDetail> {
+  // The plan-purchase read needs only the id, so it starts with the row read (the record page only).
+  const planRead = opts?.lean ? null : getPlanPurchaseSubmitContext(id);
+  // If the row read fails first, this read's own failure must not surface as an unhandled rejection.
+  planRead?.catch(() => undefined);
   await waitForPriceVisibility(undefined, true);
   const pricesHidden = arePricesHidden();
   const { data, error } = await supabase
@@ -214,7 +218,7 @@ export async function getProcurementDetail(id: string, opts?: { lean?: boolean }
   const [[withRoute], withCeiling, planPurchaseContext] = await Promise.all([
     attachApprovalRoutes([base]),
     attachPaymentCeiling(base),
-    getPlanPurchaseSubmitContext(id),
+    planRead!,
   ]);
   return { ...withRoute, ...withCeiling, planPurchaseContext };
 }
