@@ -18,8 +18,10 @@ export function useM365OrgApp(enabled: boolean) {
   const key = m365OrgAppQueryKey(orgId);
   const query = useQuery({ queryKey: key, queryFn: getM365OrgApp, enabled: enabled && !!orgId, retry: false });
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: key });
-    await queryClient.invalidateQueries({ queryKey: ['m365-connection'] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: key }),
+      queryClient.invalidateQueries({ queryKey: ['m365-connection'] }),
+    ]);
   };
   const save = useMutation({ mutationFn: (input: M365OrgAppInput) => saveM365OrgApp(input), onSuccess: refresh });
   const clear = useMutation({ mutationFn: () => clearM365OrgApp(), onSuccess: refresh });
