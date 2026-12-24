@@ -15,13 +15,13 @@ import { invalidateWorkOrderRecord } from '@/src/lib/routeQueries/useWorkOrderRe
  * workflow state (Open / Investigating / Closed). Rows are returned newest-first by the DAL.
  */
 export function useIncidents(status?: IncidentStatus, opts?: { enabled?: boolean }): UseQueryResult<IncidentRow[]>;
-/** `narrow: 'search'` reads id and type only (the search palette); it shares the plain list's cache key, so use one form per screen. */
+/** `narrow: 'search'` reads id and type only (the search palette). It has its own cache key: the palette opens over any page, also over the full list. */
 export function useIncidents(status: undefined, opts: { enabled?: boolean; narrow: 'search' }): UseQueryResult<IncidentSearchRow[]>;
 export function useIncidents(status?: IncidentStatus, opts?: { enabled?: boolean; narrow?: 'search' }): UseQueryResult<IncidentRow[] | IncidentSearchRow[]> {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<IncidentRow[] | IncidentSearchRow[]>({
-    queryKey: ['incidents', orgId, status ?? 'all'],
+    queryKey: ['incidents', orgId, opts?.narrow ?? status ?? 'all'],
     queryFn: () => opts?.narrow === 'search' ? repositories.incident.listForSearch() : repositories.incident.list(status ? { status } : undefined),
     enabled: Boolean(orgId) && opts?.enabled !== false,
   });

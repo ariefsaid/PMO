@@ -106,6 +106,15 @@ describe('useIncidents narrow search read', () => {
     expect(incident.listForSearch).toHaveBeenCalledTimes(1);
     expect(incident.list).not.toHaveBeenCalled();
   });
+  it('keeps the full list whole when the palette has already read the short one', async () => {
+    incident.listForSearch.mockResolvedValue([{ id: 'i1', type: 'Near Miss' }]);
+    incident.list.mockResolvedValue(seed);
+    const client = freshClient();
+    const short = renderHook(() => useIncidents(undefined, { narrow: 'search' }), { wrapper: wrap(client) });
+    await waitFor(() => expect(short.result.current.isSuccess).toBe(true));
+    const full = renderHook(() => useIncidents(), { wrapper: wrap(client) });
+    await waitFor(() => expect(full.result.current.data).toEqual(seed));
+  });
 });
 
 describe('useIncident', () => {
