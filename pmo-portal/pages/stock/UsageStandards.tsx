@@ -132,7 +132,7 @@ const UsageStandards: React.FC = () => {
 
   const columnVisibility = useColumnVisibility('stock-usage-standards', columns);
   const filterDefs = [
-    { key: 'item', label: t('filters.item', 'Item'), kind: 'select' as const, options: (items.data ?? []).map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` })) },
+    { key: 'item', label: t('filters.item', 'Item'), kind: 'select' as const, options: (items.data ?? []).map((i) => ({ value: i.id, label: `${i.name} · ${i.code}` })) },
     { key: 'unit', label: t('filters.workUnit', 'Work unit'), kind: 'text' as const },
     { key: 'archived', label: t('filters.showArchived', 'Show archived'), kind: 'select' as const, options: [{ value: 'true', label: t('filters.showArchived', 'Show archived') }] },
   ];
@@ -247,7 +247,7 @@ const StandardForm: React.FC<{
     validate, idPrefix: 'usage-standard-form', requiredFields: ['itemId', 'workUnit', 'qtyPerUnit'], module: 'stock',
   });
   const f = { item: form.fieldProps('itemId'), unit: form.fieldProps('workUnit'), prefix: form.fieldProps('boqCodePrefix'), qty: form.fieldProps('qtyPerUnit'), margin: form.fieldProps('marginPct') };
-  const itemChoices = items.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}`, wrapLabel: true }));
+  const itemChoices = items.map((i) => ({ value: i.id, label: `${i.name} · ${i.code}`, wrapLabel: true }));
   const chosen = items.find((i) => i.id === form.values.itemId);
   const summary = (['itemId', 'workUnit', 'boqCodePrefix', 'qtyPerUnit', 'marginPct'] as const).filter((k) => form.errors[k]).map((k) => ({ fieldId: form.fieldProps(k).id, message: form.errors[k] as string }));
   const submit = (e: React.FormEvent) => {

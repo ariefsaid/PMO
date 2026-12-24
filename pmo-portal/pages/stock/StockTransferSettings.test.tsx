@@ -36,7 +36,7 @@ describe('StockTransferSettings (AC-TST-026, AC-TST-033)', () => {
     expect(tag).toHaveValue('paper');                                                                       // a legacy paper_required tag reads as paper
     await userEvent.selectOptions(tag, 'confirmation');
     await waitFor(() => expect(h.setTagProof).toHaveBeenCalledWith('g1', 'confirmation'));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'PIPE - Pipe' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pipe · PIPE' }));
     await waitFor(() => expect(h.setItemQuality).toHaveBeenCalledWith('i1', true));
   });
 });

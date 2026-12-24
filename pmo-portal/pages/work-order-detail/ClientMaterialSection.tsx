@@ -167,7 +167,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const draftInitial = (r: ClientRequisitionRow): { clientReference: string; lines: RequisitionDraftLine[] } => ({
     clientReference: r.clientReference ?? '',
     lines: data.lines.filter((l) => l.requisitionId === r.id).map((l) => ({
-      stockItemId: l.itemId, itemLabel: l.unit ? `${l.itemCode} · ${l.itemName} (${l.unit})` : `${l.itemCode} · ${l.itemName}`,
+      stockItemId: l.itemId, itemLabel: l.unit ? `${l.itemName} · ${l.itemCode} (${l.unit})` : `${l.itemName} · ${l.itemCode}`,
       takeoff: l.takeoffQuantity, requested: l.requestedQuantity === l.takeoffQuantity ? '' : l.requestedQuantity, allocationId: l.workOrderLineId ?? '',
     })),
   });
@@ -254,7 +254,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
                       return (
                         <li key={l.id} className="flex flex-col gap-2 py-2" data-testid={`csr-line-${l.id}`}>
                           <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                            <span>{l.itemCode} · {l.itemName} <span className="text-muted-foreground">({l.unit})</span></span>
+                            <span>{l.itemName} · {l.itemCode} <span className="text-muted-foreground">({l.unit})</span></span>
                             <span className="text-control tabular-nums text-muted-foreground" data-testid="csr-line-figures">
                               {t('clientMaterial.lineFigures', 'Requested {{requested}} · reserved {{reserved}} · collected {{collected}} · still to collect {{still}}', {
                                 requested: formatNumberExact(Number(f.requested)), reserved: formatNumberExact(Number(f.reserved)),

@@ -789,7 +789,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
         {rows.length > 0 && <div className="flex flex-wrap items-end gap-2 px-[var(--panel-inset)] pt-4">
           <Combobox searchSurface="order-filter-picker" module="workOrders"
             label={t('projectDetail.workOrders.filter.orders', 'Order')}
-            noun="order"
+            noun="work order"
             value={orderFilter === 'all' ? null : orderFilter}
             selectedOption={orderChoices.find((o) => o.value === orderFilter) ?? null}
             placeholder={t('projectDetail.workOrders.filter.allOrders', 'All orders')}

@@ -257,8 +257,8 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   if (embedded) return body;
   const filterValues = { item: itemId, warehouse: warehouseId, from, to, document: documentId };
   const filterDefs = [
-    { key: 'item', label: t('ledger.filters.item'), kind: 'select' as const, options: (items.data ?? []).map((i) => ({ value: i.id, label: `${i.code} - ${i.name}` })) },
-    { key: 'warehouse', label: t('ledger.filters.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` })) },
+    { key: 'item', label: t('ledger.filters.item'), kind: 'select' as const, options: (items.data ?? []).map((i) => ({ value: i.id, label: `${i.name} · ${i.code}` })) },
+    { key: 'warehouse', label: t('ledger.filters.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} · ${w.code}` })) },
     { key: 'from', label: t('ledger.filters.from'), kind: 'date' as const },
     { key: 'to', label: t('ledger.filters.to'), kind: 'date' as const },
     { key: 'document', label: t('ledger.filters.oneDocument'), kind: 'text' as const },

@@ -55,12 +55,12 @@ test('JOB-WOEQ1 the equipment manager records the client reference and pass, the
   await openWorkOrderArea(page, 'material');
   const section = page.getByTestId('wo-equipment');
   await expect(section).toBeVisible({ timeout: 20_000 });
-  await pickComboboxOption(section, page, /Machine to put on this work order/, exactly(`${code} · Site excavator`), code);
+  await pickComboboxOption(section, page, /Machine to put on this work order/, exactly(`Site excavator · ${code}`), code);
   await section.getByRole('button', { name: 'Put on order' }).click();
   await expect(section.getByText('Machine put on the work order')).toBeVisible({ timeout: 15_000 });
 
   const list = section.getByRole('list', { name: 'Equipment on this work order' });
-  await expect(list.getByText(`${code} · Site excavator`)).toBeVisible();
+  await expect(list.getByText(`Site excavator · ${code}`)).toBeVisible();
   await expect(list.getByText(clientRef)).toBeVisible();
   await expect(list.getByText('Approved')).toBeVisible();
 });

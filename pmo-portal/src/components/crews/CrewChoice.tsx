@@ -20,9 +20,9 @@ export interface CrewChoiceProps {
   className?: string;
 }
 
-/** ONE searchable crew choice (#3560): the code leads the name, both are searchable, the stored value is the crew id. */
+/** ONE searchable crew choice (#3560): the name leads the code, both are searchable, the stored value is the crew id. */
 export const CrewChoice: React.FC<CrewChoiceProps> = ({ crews, value, onChange, optional = false, ...rest }) => {
-  const options = useMemo<ComboboxOption[]>(() => crews.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}`, wrapLabel: true, searchTerms: [c.code, c.name] })), [crews]);
+  const options = useMemo<ComboboxOption[]>(() => crews.map((c) => ({ value: c.id, label: `${c.name} · ${c.code}`, wrapLabel: true, searchTerms: [c.code, c.name] })), [crews]);
   return (
     <Combobox searchSurface="crew-picker" module="crews" {...rest} value={value || null} selectedOption={options.find((o) => o.value === value) ?? null}
       onChange={onChange} loadOptions={() => Promise.resolve(options)} clearable={optional} onClear={() => onChange('')} noun="crew" />

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-export const label = (w: { code: string; name: string }) => `${w.code} - ${w.name}`;
+export const label = (w: { code: string; name: string }) => `${w.name} · ${w.code}`;
 
 export async function chooseItem(page: Page, code: string) {
   await page.getByRole('combobox', { name: /^Item/ }).click();

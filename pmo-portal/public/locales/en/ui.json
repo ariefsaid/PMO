@@ -1,4 +1,19 @@
 {
+  "pickerNoun": {
+    "account": "account",
+    "area": "area",
+    "company": "company",
+    "contact": "contact",
+    "crew": "crew",
+    "document": "document",
+    "group": "group",
+    "item": "item",
+    "journal": "journal",
+    "line": "line",
+    "purchaseOrder": "purchase order",
+    "workItem": "work item",
+    "workOrder": "work order"
+  },
   "back": "Back",
   "filters": "Filters",
   "tabs": {

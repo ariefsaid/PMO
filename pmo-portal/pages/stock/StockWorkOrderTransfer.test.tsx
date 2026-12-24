@@ -53,7 +53,7 @@ const fill = async (qty: string) => {
   await pickOption(screen.getByRole('combobox', { name: /From work order/ }), /WO-1/);
   await pickOption(screen.getByRole('combobox', { name: /To work order/ }), /WO-2/);
   await pickOption(screen.getByRole('combobox', { name: /Where the material is/ }), /Site one/);
-  await pickOption(screen.getByRole('combobox', { name: /Item 1/ }), /^PIPE - Pipe/);
+  await pickOption(screen.getByRole('combobox', { name: /Item 1/ }), /^Pipe · PIPE(?!-)/);
   await userEvent.type(screen.getByRole('textbox', { name: /Quantity 1/ }), qty);
 };
 
@@ -239,12 +239,12 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     renderPage();
     await fill('2');
     const item = screen.getByRole('combobox', { name: /Item 1/ });
-    expect((await optionNames(item)).join('|')).toMatch(/PIPE - Pipe.*pc.*PIPE-B - Pipe.*m/);
+    expect((await optionNames(item)).join('|')).toMatch(/Pipe · PIPE.*pc.*Pipe · PIPE-B.*m/);
     await userEvent.click(item);
     await userEvent.type(await screen.findByRole('combobox', { name: /search/i }).catch(() => document.activeElement as HTMLElement), 'PIPE-B');
-    expect(await screen.findByRole('option', { name: /PIPE-B - Pipe/ })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: /^PIPE - Pipe/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('option', { name: /PIPE-B - Pipe/ }));
+    expect(await screen.findByRole('option', { name: /Pipe · PIPE-B/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /^Pipe · PIPE(?!-)/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: /Pipe · PIPE-B/ }));
     expect(screen.getByRole('textbox', { name: /Quantity 1/ })).toHaveValue('2');
     await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move to the other work order' }));

@@ -37,7 +37,7 @@ const MaterialAllowanceModal: React.FC<MaterialAllowanceModalProps> = ({ project
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
 
   const mine = (list.data ?? []).filter((a) => a.boqItemId === workItem.id);
-  const label = (id: string) => { const i = (items.data ?? []).find((x) => x.id === id); return i ? `${i.code} - ${i.name}` : id; };
+  const label = (id: string) => { const i = (items.data ?? []).find((x) => x.id === id); return i ? `${i.name} · ${i.code}` : id; };
   const existing = itemId ? mine.find((a) => a.itemId === itemId) : undefined;
 
   const pickItem = (id: string) => {

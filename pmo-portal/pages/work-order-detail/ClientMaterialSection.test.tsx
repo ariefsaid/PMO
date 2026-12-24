@@ -562,7 +562,7 @@ describe('requisition form choices (#3546)', () => {
     const view = await openDraft();
     const dialog = within(await screen.findByRole('dialog'));
     const item = dialog.getByRole('combobox', { name: /Item/ }) as HTMLSelectElement;
-    expect(item).toHaveTextContent('CEM · Cement (BAG)');
+    expect(item).toHaveTextContent('Cement · CEM (BAG)');
     await userEvent.click(dialog.getByRole('button', { name: 'Try again' }));
     h.items = ok([{ id: 'i1', code: 'CEM', name: 'Cement bulk', unit_id: 'un1', tag_id: 't1' }]);
     view.rerender(section());

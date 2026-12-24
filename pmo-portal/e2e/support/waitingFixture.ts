@@ -38,7 +38,7 @@ export async function submittedOverPlanRequest(who: string, stepRole: 'Engineer'
 
   return {
     sfx, projectId: fx.projectId, woIds: fx.workOrders.map((w) => w.id), boqId, requestId: id, requestNumber: number, chainBefore: before,
-    workOrderLabel: `${wo.number} · ${wo.title}`, project: `${who}-${sfx} project`, itemLabel: `${item.code} · ${item.name}`,
+    workOrderLabel: `${wo.number} · ${wo.title}`, project: `${who}-${sfx} project`, itemLabel: `${item.name} · ${item.code}`,
     restore: async () => {
       // A request's history is append-only, so it cannot be deleted: withdraw it so it leaves every approver's waiting list.
       await user.rpc('mrq_cancel', { p_request_id: id, p_reason: 'e2e cleanup' });

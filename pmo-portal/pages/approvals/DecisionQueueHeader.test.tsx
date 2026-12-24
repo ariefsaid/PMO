@@ -55,6 +55,16 @@ it('shows a row as title and amount on one line, then requester, code, kind and 
   expect(within(meta).getByTestId('queue-row-age')).toHaveTextContent('21 days');
 });
 
+it('leaves out the requester and the amount of a decision that has neither, and keeps the dash for an unknown amount of money', () => {
+  const leave: DecisionQueueItem = { ...row, kind: 'leave', kindLabel: 'Leave requests', requester: null, code: null, amount: null, amountLabel: null };
+  const { rerender } = render(<DecisionQueueRow item={leave} selected={false} onSelect={vi.fn()} emphasizeWait={false} />);
+  expect(screen.queryByTestId('queue-row-amount')).toBeNull();
+  expect(screen.queryByTestId('queue-row-requester')).toBeNull();
+  expect(screen.getByTestId('queue-row-meta').textContent).toBe('Leave requests21 days');
+  rerender(<DecisionQueueRow item={{ ...row, amount: null, amountLabel: null }} selected={false} onSelect={vi.fn()} emphasizeWait={false} />);
+  expect(screen.getByTestId('queue-row-amount')).toHaveTextContent('—');
+});
+
 it('tints the chosen row with the pale blue fill', () => {
   render(<DecisionQueueRow item={row} selected onSelect={vi.fn()} emphasizeWait={false} />);
   expect(screen.getByTestId('queue-row-head').closest('div[class*="bg-primary/10"]')).not.toBeNull();

@@ -9,6 +9,7 @@ const h = vi.hoisted(() => {
         end_date: '2026-11-12', assignee_id: 'u1', created_by: 'u2',
         assignee: { full_name: 'Sam Member' },
         project: { name: 'Tower A', short_name: null },
+        milestone_name: 'Foundation',
       }], error: null }));
   const from = vi.fn();
   return { state, rpc, from };
@@ -29,6 +30,8 @@ describe('listCalendarTasks (#1982)', () => {
       start_date: null, end_date: '2026-11-12', assignee_id: 'u1', created_by: 'u2',
       // C13 (DS calendar #4): the chip can say whose task it is — the read carries the assignee's name.
       assignee_name: 'Sam Member',
+      // 3094: the phase the task belongs to rides on the same read.
+      milestone_name: 'Foundation',
     }]);
   });
   it('scopes to one project when asked', async () => {

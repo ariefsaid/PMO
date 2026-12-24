@@ -187,7 +187,7 @@ export const SchedulePickupDialog: React.FC<{
 };
 
 const LineHeading: React.FC<{ line: ClientRequisitionLineRow; note: string }> = ({ line, note }) => (
-  <p className="mb-3 text-sm tabular-nums [overflow-wrap:anywhere]" data-testid="csr-dialog-line">{line.requisitionNumber} · {line.itemCode} · {line.itemName} ({line.unit}) — {note}</p>
+  <p className="mb-3 text-sm tabular-nums [overflow-wrap:anywhere]" data-testid="csr-dialog-line">{line.requisitionNumber} · {line.itemName} · {line.itemCode} ({line.unit}) — {note}</p>
 );
 
 export const ReservationDialog: React.FC<LineDialogProps & {
