@@ -43,7 +43,7 @@ vi.mock('@/src/hooks/useIncidentLinkedTask', () => ({ useIncidentLinkedTask: () 
 vi.mock('@/src/hooks/useIncidentTypes', () => ({
   useIncidentTypes: () => ({ data: [{ id: 't1', label: 'Near Miss', archived_at: null }, { id: 't2', label: 'Spill', archived_at: null }] }),
 }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => woState }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrderNames: () => woState, useProjectWorkOrders: () => woState }));
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 
 
