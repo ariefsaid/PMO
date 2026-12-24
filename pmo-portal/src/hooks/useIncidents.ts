@@ -1,3 +1,4 @@
+import { incidentQuery } from '@/src/lib/routeQueries/recordDetails';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
@@ -77,8 +78,7 @@ export function useIncident(id: string | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<IncidentDetailRow | null>({
-    queryKey: ['incident', orgId, id],
-    queryFn: () => repositories.incident.get(id!),
+    ...incidentQuery(orgId, id),
     enabled: Boolean(orgId && id),
   });
 }

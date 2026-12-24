@@ -27,7 +27,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
   useIncidentFiles: () => ({ data: [] }),
 }));
 vi.mock('@/src/hooks/useIncidentLinkedTask', () => ({ useIncidentLinkedTask: () => ({ data: { project_id: 'p1' } }) }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrderNames: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => ({ data: undefined }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: auth.id, org_id: 'org-1' } }) }));
 let realRole: Role = 'Project Manager';

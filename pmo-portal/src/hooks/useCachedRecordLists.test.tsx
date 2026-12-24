@@ -47,6 +47,13 @@ describe('AC-OVERFETCH-001 shell breadcrumb reads the cache and never triggers a
     },
   );
 
+  it('names a contact from the palette\'s name list, which has its own key apart from full contact rows', async () => {
+    const { qc, result } = setup('/contacts/k1');
+    act(() => { qc.setQueryData(['contacts', 'org-1', 'names'], [{ id: 'k1', full_name: 'Sari Dewi' }]); });
+    await waitFor(() => expect(recordLabelForPath('/contacts/k1', result.current.lists)).toBe('Sari Dewi'));
+    expect(qc.getQueryData(['contacts', 'org-1'])).toBeUndefined();
+  });
+
   it('#3093 names a safety day by its work order once the day and the work order are cached', async () => {
     const { qc, result } = setup('/safety-days/sd1');
     expect(result.current.resolved).toBe(false);

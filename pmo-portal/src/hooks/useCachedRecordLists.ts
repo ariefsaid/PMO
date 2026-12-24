@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { hashKey, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
+import { contactNamesKey } from '@/src/hooks/contactQueryKeys';
 import type { RecordLists } from '@/src/components/shell/routeMatch';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
@@ -166,7 +167,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
       ['lost-deals', orgId],
       ['incidents', orgId, 'all'],
       ['companies', orgId, 'all'],
-      ['contacts', orgId],
+      contactNamesKey(orgId),
       ['meetings', orgId, 'all', ''],
       ['user_views', orgId],
       // The register is read in pages (`useEquipmentAssetPages`): the label comes from every page loaded so far.

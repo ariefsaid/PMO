@@ -1,3 +1,4 @@
+import { personQuery, subjectDocumentsQuery } from '@/src/lib/routeQueries/recordDetails';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
@@ -20,8 +21,7 @@ import type { SubjectKind, ExpiryDocumentFields, CreateExpiryDocumentInput } fro
 export function useSubjectDocuments(kind: SubjectKind, subjectId: string) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['document-expiry', orgId, 'subject', kind, subjectId],
-    queryFn: () => repositories.documentExpiry.listForSubject(kind, subjectId),
+    ...subjectDocumentsQuery(orgId, kind, subjectId),
     enabled: Boolean(orgId && subjectId),
   });
 }
@@ -36,8 +36,7 @@ export function useDocumentTypes(kind: SubjectKind) {
 export function usePerson(personId: string) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['people', orgId, personId],
-    queryFn: () => repositories.documentExpiry.getPerson(personId),
+    ...personQuery(orgId, personId),
     enabled: Boolean(orgId && personId),
   });
 }

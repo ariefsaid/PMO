@@ -42,8 +42,10 @@ export function useConsumablePlanMutations(workOrderId: string) {
   const orgId = useOrgId();
   // A plan change moves the figure a request form shows, so the request plan reads are refreshed too (never the snapshots).
   const refresh = async () => {
-    await qc.invalidateQueries({ queryKey: [USAGE_STANDARD_QUERY_ROOT, orgId] });
-    await qc.invalidateQueries({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'plans'] });
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: [USAGE_STANDARD_QUERY_ROOT, orgId] }),
+      qc.invalidateQueries({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'plans'] }),
+    ]);
   };
   const opts = { onSuccess: refresh };
   return {

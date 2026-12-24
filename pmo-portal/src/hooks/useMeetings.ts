@@ -1,3 +1,5 @@
+import { meetingsCountQuery, meetingsPagesQuery } from '@/src/lib/routeQueries/listFirstReads';
+import { meetingQuery } from '@/src/lib/routeQueries/recordDetails';
 import { invalidateTaskProjections } from './taskQueryKeys';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -24,9 +26,7 @@ export function useMeetingsPages(params?: MeetingListParams, options?: { totalOn
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const pages = useInfiniteQuery({
-    queryKey: ['meetings-pages', orgId, params?.projectId ?? 'all', params?.search ?? '', params?.includeArchived ? 'archived' : 'active'],
-    queryFn: ({ pageParam }) => repositories.meeting.listPage(params, pageParam),
-    initialPageParam: 0,
+    ...meetingsPagesQuery(orgId, params),
     getNextPageParam: (lastPage, pages) => lastPage.hasMore
       ? pages.reduce((loaded, page) => loaded + page.rows.length, 0)
       : undefined,
@@ -37,14 +37,7 @@ export function useMeetingsPages(params?: MeetingListParams, options?: { totalOn
     placeholderData: (previous) => previous,
   });
   const count = useQuery({
-    queryKey: ['meetings-count', orgId, params?.projectId ?? 'all', params?.search ?? '', params?.includeArchived ? 'archived' : 'active'],
-    queryFn: async () => {
-      try {
-        return await repositories.meeting.count(params);
-      } catch {
-        return undefined;
-      }
-    },
+    ...meetingsCountQuery(orgId, params),
     enabled: Boolean(orgId),
   });
   return { ...pages, total: count.data, isPartial: Boolean(pages.data?.pages.some((page) => page.partial)) };
@@ -55,8 +48,7 @@ export function useMeeting(id: string | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<MeetingWithRefs | null>({
-    queryKey: ['meeting', orgId, id],
-    queryFn: () => repositories.meeting.get(id!),
+    ...meetingQuery(orgId, id),
     enabled: Boolean(orgId && id),
   });
 }

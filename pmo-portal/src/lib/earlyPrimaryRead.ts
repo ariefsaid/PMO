@@ -15,6 +15,7 @@ import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
 import { can, listsOwnProjectsOnly } from '@/src/auth/policy';
 import { expensePageQuery } from './routeQueries/useExpenseClaims';
 import { stockOnHandPageQuery } from './routeQueries/useStockOnHand';
+import { projectListHealthQuery } from './routeQueries/projectListHealth';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, procurementHeadlineKey } from './procurement/procurementHeadline';
@@ -128,9 +129,13 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     const match = url.searchParams.get('week')?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     const date = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined;
     if (date && Number.isNaN(date.getTime())) return;
-    const range = date ? timesheetVisibleRange(timesheetWeek(date)) : undefined;
-    const opts = range ?? {};
-    prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, range?.fromWeek, range?.toWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, opts)) });
+    const start = (day: Date) => {
+      const range = timesheetVisibleRange(timesheetWeek(day));
+      prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, range.fromWeek, range.toWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, range)) });
+    };
+    // No ?week= : the page shows the organisation's current week, so the read uses the same window (not the whole history).
+    if (date) start(date);
+    else void import('@/src/hooks/useOrgToday').then(({ orgDayDate }) => { if (identity.isCurrent()) start(orgDayDate()); });
     return;
   }
   if (path === '/companies' || path === '/contacts') {
@@ -151,7 +156,36 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     }
     return;
   }
-  if (path === '/projects') prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
+  if (path === '/incidents' || path === '/site-reports' || path === '/crews' || path === '/meetings') {
+    const entity = path === '/incidents' ? 'incident' : path === '/site-reports' ? 'dailySiteReport' : path === '/crews' ? 'crew' : 'meeting';
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    if (path === '/incidents' && (!features || !(features.display.incidents ?? FEATURE_ENV_DEFAULT.incidents))) return;
+    if (!can('view', entity, { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
+    // Only the unfiltered first page starts here: any address filter changes the page's key.
+    const filtered = (keys: string[]) => keys.some((key) => url.searchParams.has(key));
+    void import('./routeQueries/listFirstReads').then(async (reads) => {
+      if (!identity.isCurrent()) return;
+      if (path === '/incidents' && !filtered(['q', 'status', 'due', 'page', 'project', 'pageSize', 'groupBy'])) {
+        const { incidentsPageQuery } = await import('./routeQueries/projectArea');
+        const { INCIDENTS_PAGE_SIZE } = await import('./db/incidentsPageSize');
+        prefetch(client, identity, incidentsPageQuery(identity.orgId, { page: 1, pageSize: INCIDENTS_PAGE_SIZE }));
+      } else if (path === '/site-reports' && !filtered(['crew', 'status', 'page', 'pageSize'])) {
+        prefetch(client, identity, reads.siteReportsListQuery(identity.orgId, {}, 0));
+      } else if (path === '/crews' && !url.searchParams.has('view')) {
+        prefetch(client, identity, { queryKey: reads.crewsKey(identity.orgId), queryFn: () => import('./repositories/crews').then(({ crewRepository }) => crewRepository.list()) });
+      } else if (path === '/meetings' && !filtered(['q', 'project', 'archived'])) {
+        const pagesRead = reads.meetingsPagesQuery(identity.orgId);
+        void client.prefetchInfiniteQuery({ ...pagesRead, pages: 1, retry: false, queryFn: (context) => { if (!identity.isCurrent()) throw new Error('Session changed'); return pagesRead.queryFn(context as never); } });
+        prefetch(client, identity, reads.meetingsCountQuery(identity.orgId));
+      }
+    }).catch(() => undefined);
+    return;
+  }
+  if (path === '/projects') {
+    prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
+    // The risk flags gate the rows' money cells, so they start with the list rather than at page mount.
+    prefetch(client, identity, projectListHealthQuery(identity.orgId, identity.userId, identity.profileRole, identity.builtInRoleKey));
+  }
   else if (path === '/' && identity.role && ['company', 'manager'].includes(homeReadByRole[identity.role] ?? '')) {
     const figures = homeReadByRole[identity.role] === 'company' ? prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) }) : undefined;
     if (figures) void import('./homeFigureReads').then(async ({ orgContextRead, companyFigureReads }) => {
@@ -160,6 +194,8 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
       if (!identity.isCurrent()) return;
       for (const query of companyFigureReads(client, identity.orgId, url.searchParams)) if (!client.getQueryState(query.queryKey)) void prefetch<unknown>(client, identity, query);
     }).catch(() => undefined);
+    // The company home's portfolio chain starts from this switch, so it is read with the figures.
+    if (homeReadByRole[identity.role] === 'company') void import('./routeQueries/useOrgSwitch').then(({ orgSwitchQuery }) => { if (identity.isCurrent()) void prefetch(client, identity, orgSwitchQuery(identity.orgId, 'managementViews')); }).catch(() => undefined);
     // "Waits on you" is on the first screen of both homes, so it does not wait for the figures.
     prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
   }

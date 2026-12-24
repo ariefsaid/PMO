@@ -10,7 +10,7 @@ import { useProjects } from '@/src/hooks/useProjects';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
-import { useContacts } from '@/src/hooks/useContacts';
+import { useContactNames } from '@/src/hooks/useContacts';
 import { useIncidents } from '@/src/hooks/useIncidents';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
@@ -76,7 +76,7 @@ export function useRecordSearch(
   // CW-7: index master data (Companies + Contacts) too — searching a company/contact name
   // returned nothing before. Both are already-cached, RLS-scoped lists; reads only the cache.
   const companies = useCompanyOptions({ enabled: enabled && mayViewCompanies });
-  const contacts = useContacts({ enabled: enabled && mayViewContacts });
+  const contacts = useContactNames({ enabled: enabled && mayViewContacts });
   const incidents = useIncidents(undefined, { enabled: enabled && incidentsEnabled, narrow: 'search' });
 
   const records = useMemo<PaletteItem[]>(() => {

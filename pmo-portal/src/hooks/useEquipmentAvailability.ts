@@ -1,10 +1,20 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import type { EquipmentStatus } from '@/src/lib/equipmentMetrics';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
 /** Equipment availability (#2526) over the repository seam (ADR-0017). Keys carry org_id (tenant scope). */
 const KEY = 'equipment-availability';
+
+/**
+ * A save waits for the status, record and proof reads the next step shows. The month metrics cover up to 200 machines
+ * in a card below the list, so they refresh on their own. A key is `[KEY, orgId, name, ...]`.
+ */
+function refreshAvailability(qc: QueryClient) {
+  const isMetrics = (query: Query) => query.queryKey[2] === 'metrics';
+  void qc.invalidateQueries({ queryKey: [KEY], predicate: isMetrics });
+  return qc.invalidateQueries({ queryKey: [KEY], predicate: (query) => !isMetrics(query) });
+}
 
 export function useSavedRentalChecks(assetId?: string, procurementId?: string) {
   return useOrgQuery([KEY, 'saved-checks', assetId, procurementId], () => repositories.equipmentAvailability.savedRentalChecks(assetId, procurementId), { enabled: Boolean(assetId || procurementId) });
@@ -38,7 +48,7 @@ export function useSetStatusBulk() {
   return useMutation({
     mutationFn: (v: { date: string; items: { asset_id: string; status: EquipmentStatus; note?: string }[] }) =>
       repositories.equipmentAvailability.setStatusBulk(v.date, v.items),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [KEY] }),
+    onSuccess: () => refreshAvailability(qc),
   });
 }
 export function useAttachProof() {
@@ -48,7 +58,7 @@ export function useAttachProof() {
       const { path } = await repositories.equipmentAvailability.addProof(v.assetId, v.date, v.file.name, v.note);
       await repositories.equipmentAvailability.uploadProof(path, v.file);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: [KEY] }),
+    onSuccess: () => refreshAvailability(qc),
   });
 }
 export function useRentalTermHistory(assetId: string, enabled: boolean) {
@@ -57,7 +67,7 @@ export function useRentalTermHistory(assetId: string, enabled: boolean) {
 export function useRentalTerms() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: repositories.equipmentAvailability.saveRentalTerm,
-    onSuccess: async () => { await Promise.all([qc.invalidateQueries({ queryKey: [KEY] }), qc.invalidateQueries({ queryKey: ['equipment-assets'] })]); } });
+    onSuccess: async () => { await Promise.all([refreshAvailability(qc), qc.invalidateQueries({ queryKey: ['equipment-assets'] })]); } });
 }
 
 export function useEndRentalTerm() {
@@ -65,7 +75,7 @@ export function useEndRentalTerm() {
   return useMutation({
     mutationFn: ({ termId, date }: { termId: string; date: string }) =>
       repositories.equipmentAvailability.endRentalTerm(termId, date),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [KEY] }),
+    onSuccess: () => refreshAvailability(qc),
   });
 }
 
@@ -77,12 +87,12 @@ export function useEquipmentOwnership() {
 export function useChangeRentalRate() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (v: { assetId: string; date: string; rate: string }) => repositories.equipmentAvailability.changeRentalRate(v.assetId, v.date, v.rate),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [KEY] }) });
+    onSuccess: () => refreshAvailability(qc) });
 }
 
 export function useEquipmentWorkingHours() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: repositories.equipmentAvailability.setWorkingHours, onSuccess: () => qc.invalidateQueries({ queryKey: [KEY] }) });
+  return useMutation({ mutationFn: repositories.equipmentAvailability.setWorkingHours, onSuccess: () => refreshAvailability(qc) });
 }
 
 export function useRentalCheck() {

@@ -24,7 +24,7 @@ import { isLightAccount } from '@/src/auth/lightAccount';
 import { useIncident, useIncidentMutations, useIncidentFiles, useIncidentEvidenceMutations, useAssigneeOptions, useSupervisorMayTask } from '@/src/hooks/useIncidents';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
-import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
+import { useProjectWorkOrderNames } from '@/src/hooks/useWorkOrders';
 import { useProject } from '@/src/hooks/useProjects';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -66,7 +66,7 @@ const IncidentDetail: React.FC = () => {
   const files = useIncidentFiles(incidentId);
   const { data: assigneeOptions } = useAssigneeOptions();
   // The project's work orders name the issue's own work order; an issue with none reads no list.
-  const workOrders = useProjectWorkOrders(query.data?.work_order_id ? query.data.project_id ?? '' : '');
+  const workOrders = useProjectWorkOrderNames(query.data?.work_order_id ? query.data.project_id ?? '' : '');
   // One read by id names the linked project for its click-to-open link (ADR-0028); the whole project list is not read.
   const { data: linkedProject } = useProject(query.data?.project_id ?? undefined);
 

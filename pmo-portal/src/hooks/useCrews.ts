@@ -21,7 +21,7 @@ function useInvalidate(roots: readonly string[]) {
 }
 
 export function useCrews(enabled = true) {
-  return useOrgQuery(['crews'], () => crewRepository.list(), { enabled });
+  return useOrgQuery(['crews'], () => crewRepository.list(), { enabled }); // key: crewsKey(orgId)
 }
 
 /** Every placement with its dates, for "who is in a crew now". Read only when asked for (`enabled`). */

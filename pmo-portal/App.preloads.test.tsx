@@ -400,3 +400,28 @@ it('does not preload project reconciliation when billing is not visible', () => 
     prefetch.mockRestore();
   }
 });
+
+it.each([
+  ['/procurement/r1', ['procurement', 'org', 'r1', 'u1', 'Finance']],
+  ['/procurement/r1/lines', ['procurement', 'org', 'r1', 'u1', 'Finance']],
+  ['/meetings/r1', ['meeting', 'org', 'r1']],
+  ['/meetings/r1/minutes', ['meeting', 'org', 'r1']],
+  ['/incidents/r1', ['incident', 'org', 'r1']],
+  ['/incidents/r1/actions', ['incident', 'org', 'r1']],
+  ['/site-reports/r1', ['daily-site-reports', 'org', 'detail', 'r1']],
+  ['/equipment/people/r1', ['people', 'org', 'r1']],
+])('a detail page %s starts its record read under the page key', (path, key) => {
+  const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+  preloadForPath(path, { orgId: 'org', client, viewer: { id: 'u1', role: 'Finance' } as never });
+  expect(prefetch.mock.calls.map(([query]) => query.queryKey)).toContainEqual(key);
+  client.clear();
+});
+
+it('a person record starts its documents read with the person', () => {
+  const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+  preloadForPath('/equipment/people/r1', { orgId: 'org', client });
+  expect(prefetch.mock.calls.map(([query]) => query.queryKey)).toContainEqual(['document-expiry', 'org', 'subject', 'person', 'r1']);
+  client.clear();
+});

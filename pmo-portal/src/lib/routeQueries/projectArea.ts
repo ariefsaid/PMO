@@ -38,3 +38,26 @@ export const incidentsCountQuery = (orgId: string | undefined, scope: { projectI
   queryKey: ['incidents', orgId, 'count', scope.projectId ?? '', scope.workOrderId ?? ''],
   queryFn: () => repositories.incident.count({ projectId: scope.projectId, workOrderId: scope.workOrderId }),
 });
+
+/** The Tasks tab's task read, under its own key (the page's `useTasks(..., { tab: true })`). */
+export const projectTasksTabQuery = (orgId: string | undefined, projectId: string) => ({
+  queryKey: ['tasks', orgId, projectId, 'tab'] as const,
+  queryFn: () => repositories.task.listTab(projectId),
+});
+
+export const milestonesQuery = (orgId: string | undefined, projectId: string) => ({
+  queryKey: ['milestones', orgId, projectId] as const,
+  queryFn: () => repositories.milestone.list(projectId),
+});
+
+/** The Budget tab's two reads. They carry prices: start them only where the page does. */
+export const budgetKey = (orgId: string | undefined, projectId: string) => ['budget', orgId, projectId] as const;
+export const budgetVersionsKey = (orgId: string | undefined, projectId: string) => ['budget-versions', orgId, projectId] as const;
+export const projectBudgetQuery = (orgId: string | undefined, projectId: string) => ({
+  queryKey: budgetKey(orgId, projectId),
+  queryFn: () => repositories.budget.deriveProjectBudget(projectId),
+});
+export const budgetVersionsQuery = (orgId: string | undefined, projectId: string) => ({
+  queryKey: budgetVersionsKey(orgId, projectId),
+  queryFn: () => repositories.budget.listVersions(projectId),
+});

@@ -4,6 +4,7 @@ import { invalidateTaskProjections } from './taskQueryKeys';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectTasksQuery } from '@/src/lib/projectRouteQueries';
+import { projectTasksTabQuery } from '@/src/lib/routeQueries/projectArea';
 import { repositories } from '@/src/lib/repositories';
 import type { TaskWithRefs, TaskInput, TaskPatch, TaskStatus } from '@/src/lib/db/tasks';
 import type { ProfileRow } from '@/src/lib/db/profiles';
@@ -33,10 +34,7 @@ export function useTasks(projectId: string, options?: { tab?: boolean; enabled?:
   const orgId = currentUser?.org_id;
   const query = useQuery<TaskWithRefs[] | ProjectTaskTabRead>({
     ...projectTasksQuery(orgId, projectId),
-    ...(options?.tab ? {
-      queryKey: ['tasks', orgId, projectId, 'tab'],
-      queryFn: () => repositories.task.listTab(projectId),
-    } : {}),
+    ...(options?.tab ? projectTasksTabQuery(orgId, projectId) : {}),
     enabled: Boolean(orgId) && Boolean(projectId) && options?.enabled !== false,
   });
   const related = query.data && !Array.isArray(query.data) ? query.data : undefined;
