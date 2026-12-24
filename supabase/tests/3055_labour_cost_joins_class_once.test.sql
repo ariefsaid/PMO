@@ -1,7 +1,7 @@
 -- 3055: labour cost by class uses exactly the class and rate that labour_class_for and labour_class_rate_for return for each day.
 begin;
 create extension if not exists pgtap;
-select plan(7);
+select plan(8);
 insert into organizations (id, name, default_currency) values ('30550000-0000-0000-0000-00000000000a', '3055 org', 'IDR');
 insert into auth.users (id, email) values ('30550000-0000-0000-0000-0000000000a1', '3055-admin@example.test');
 insert into profiles (id, org_id, full_name, email, role, status) values
@@ -71,5 +71,7 @@ select set_eq(
 select results_eq(
   $$select occurred_on, quantity, amount from labour_cost_class_lines('30550000-0000-0000-0000-0000000000d2')$$,
   $$values ('2026-01-12'::date, 9::numeric, 100.00::numeric)$$, 'a day on another site that a timesheet already counts does not turn this day into overtime');
+update labour_cost_settings set enabled = false where org_id = '30550000-0000-0000-0000-00000000000a';
+select is((select count(*) from labour_cost_class_lines('30550000-0000-0000-0000-0000000000d1')), 0::bigint, 'with labour cost switched off there are no rows');
 select * from finish();
 rollback;
