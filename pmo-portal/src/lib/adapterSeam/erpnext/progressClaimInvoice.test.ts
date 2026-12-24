@@ -764,4 +764,47 @@ describe('billing claim invoice (AC-PB-006)', () => {
     const { body } = await push({});
     expect(body.items).toBeDefined();
   });
+  describe('#2117 the independent ERP reads before the create start together', () => {
+    const PRECISION = '/api/resource/System Settings/System Settings';
+    const RATES = '/api/resource/Selling Settings/Selling Settings';
+    /** Holds the two reads until both have been asked for, then answers them in the chosen order. */
+    async function gatedPush(answerRatesFirst: boolean) {
+      const cmd = command({});
+      const { sent, fetchImpl } = erpFetch();
+      const held = new Map<string, () => void>();
+      const started: string[] = [];
+      const gated = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+        const path = decodeURIComponent(new URL(String(url)).pathname);
+        if (path !== PRECISION && path !== RATES) return fetchImpl(url, init);
+        started.push(path);
+        const release = new Promise<void>((resolve) => held.set(path, resolve));
+        if (held.size === 2) {
+          const order = answerRatesFirst ? [RATES, PRECISION] : [PRECISION, RATES];
+          for (const key of order) held.get(key)?.();
+        }
+        await release;
+        return fetchImpl(url, init);
+      });
+      const adapter = await resolveErpDispatchAdapter({
+        serviceClient: serviceClient(CLAIM, EVIDENCE, {}, {}, {}, undefined), orgId: ORG, command: cmd,
+        fetchImpl: gated as typeof fetch, apiKey: 'synthetic-key', apiSecret: 'synthetic-secret',
+        doctypeBodies: { 'sales-invoice': { toBody: siToBody, fromDoc: siFromDoc } },
+      });
+      await adapter.commit(cmd);
+      return { started, bodyText: sent.bodyText };
+    }
+
+    it('asks for the precision and the negative-rates setting before either answers, and sends the same bytes whichever answers first', async () => {
+      const a = await gatedPush(false);
+      const b = await gatedPush(true);
+      expect(a.started.sort()).toEqual([PRECISION, RATES].sort());
+      expect(a.bodyText).not.toBe('');
+      expect(b.bodyText).toBe(a.bodyText);
+    });
+
+    it('still refuses with the Selling Settings message when that read fails', async () => {
+      const { attempt } = refused(command({}), CLAIM, EVIDENCE, { settingsDenied: true });
+      await expect(attempt).rejects.toMatchObject({ message: expect.stringContaining('read Selling Settings') });
+    });
+  });
 });
