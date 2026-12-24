@@ -45,7 +45,9 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
   if (isDeliveryRole(profileRole) && (area === 'budget' || (area === 'contract' && !may('view', 'progressClaim')))) return deliveryOverviewReads(orgId, projectId);
   if (area === 'procurement') {
     // The section reads its rows for every role that opens it; an Engineer's list shows no accounting documents.
-    return [projectProcurementsQuery(orgId, projectId, true), ...(listsPurchaseDocuments(profileRole) ? [erpPurchasesQuery(orgId, projectId)] : [])];
+    // A Project Manager has the section only on a project in their money scope, so their reads wait for that answer.
+    const afterMoneyScope = moneyScoped(profileRole, builtInRoleKey);
+    return [projectProcurementsQuery(orgId, projectId, true), ...(listsPurchaseDocuments(profileRole) ? [erpPurchasesQuery(orgId, projectId)] : [])].map((read) => ({ ...read, afterMoneyScope }));
   }
   if (area === 'tasks') {
     // Neither read carries a price. The tab's own hooks use these keys, so they find the read already started.

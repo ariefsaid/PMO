@@ -17,6 +17,10 @@ describe('the reads a project section needs start with the navigation', () => {
   it('(P) Procurement starts its rows and their accounting documents together', () => {
     expect(keys('Finance', 'procurement')).toEqual([['procurements', 'o1', 'by-project-rows', 'p1'], ['erp-purchases', 'o1', 'p1']]);
   });
+  it('(P) the purchase reads of a Project Manager wait for the scope answer, so they never run on a project outside it', () => {
+    expect(keys('Project Manager', 'procurement', '', 'inScope').map((key) => key[0])).toEqual(['money-projects', 'procurements', 'erp-purchases']);
+    expect(keys('Project Manager', 'procurement', '', 'outOfScope').map((key) => key[0])).toEqual(['money-projects', 'tasks', 'milestones']);
+  });
   it('(N) an Engineer starts no accounting documents', () => {
     expect(keys('Engineer', 'procurement')).toEqual([['procurements', 'o1', 'by-project-rows', 'p1']]);
   });
