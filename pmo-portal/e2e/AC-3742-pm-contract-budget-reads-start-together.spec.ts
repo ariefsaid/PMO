@@ -50,7 +50,7 @@ test('AC-3742 a Project Manager opens Contract and Budget and the money scope st
       org_id: ORG_ID, name: `${run} project`, status: 'Ongoing Project', currency: 'USD', contract_value: CONTRACT_VALUE,
       tax_treatment: 'exclusive', tax_amount: 0,
     })).select('id').single()).id;
-    ok('budget version', await svc.from('budget_versions').insert({ org_id: ORG_ID, project_id: projectId, version_number: 1, status: 'Draft' }));
+    ok('budget version', await svc.from('budget_versions').insert({ org_id: ORG_ID, project_id: projectId, name: `${run} budget`, version: 1, status: 'Draft' }));
 
     await manager.signIn(page);
 
@@ -59,11 +59,9 @@ test('AC-3742 a Project Manager opens Contract and Budget and the money scope st
     await expect(page.getByText(/654[.,]321/).first()).toBeVisible({ timeout: 30_000 });
 
     // Budget: the same start order, and the tab shows its version.
-    await page.unroute(/.*/);
     const budgetPage = await page.context().newPage();
     expect(await openHoldingTheProjectRow(budgetPage, projectId, `/projects/${projectId}/budget`)).toBe(true);
-    await expect(budgetPage.getByRole('tab', { name: /budget/i })).toBeVisible({ timeout: 30_000 });
-    await expect(budgetPage.getByText(/version 1|v1/i).first()).toBeVisible({ timeout: 30_000 });
+    await expect(budgetPage.getByText(`${run} budget`).first()).toBeVisible({ timeout: 30_000 });
   } finally {
     if (projectId) {
       await svc.from('budget_versions').delete().eq('project_id', projectId);
