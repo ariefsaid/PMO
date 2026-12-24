@@ -48,6 +48,25 @@ describe('useRunHeartbeat — FR-AGP-022 polling + staleness', () => {
     expect(getHeartbeat).toHaveBeenCalledTimes(3);
   });
 
+  it('does not poll while the tab is hidden, and polls at once when it is shown again', async () => {
+    const setVisibility = (state: 'hidden' | 'visible') => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    renderHook(() => useRunHeartbeat({ phase: 'running', runId: 'run-1', hasPendingQuestion: false }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(getHeartbeat).toHaveBeenCalledTimes(1);
+
+    setVisibility('hidden');
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(getHeartbeat).toHaveBeenCalledTimes(1);
+
+    setVisibility('visible');
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(getHeartbeat).toHaveBeenCalledTimes(2);
+    delete (document as unknown as Record<string, unknown>).visibilityState;
+  });
+
   it('does not poll when inactive or runId is null', async () => {
     renderHook(() => useRunHeartbeat({ phase: 'idle', runId: 'run-1', hasPendingQuestion: false }));
     await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
