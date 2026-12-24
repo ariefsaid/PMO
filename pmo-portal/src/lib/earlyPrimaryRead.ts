@@ -33,7 +33,7 @@ const projectManagerRole = 'Project Manager';
 
 /** Pages whose first reads are in routeQueries/pageFirstReads. That file loads only for them. */
 const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment', '/finance/reports', '/calendar', '/incidents/closing-time',
-  '/finance/payables', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/sales-invoices', '/incoming-payments', '/projects/work-in-hand', '/finance/work-in-hand', '/sales',
+  '/finance/payables', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/projects/work-in-hand', '/finance/work-in-hand', '/sales',
   '/expiring-documents', '/equipment/expiring', '/administration/integrations'];
 /** Record pages whose first reads are in that file too. */
 const RECORD_FIRST_READ = /^\/(?:(?:companies|contacts)\/[^/]+(?:\/[^/]+)?|(?:equipment\/assets|expenses|imprest|views)\/(?!new$)[^/]+)$/;
@@ -249,6 +249,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
             if (identity.isCurrent() && !client.getQueryState(register.queryKey)) void prefetch(client, identity, register);
           }).catch(() => undefined);
         }
+        if (project[2] === 'materials') startPageReads();
         const reads = projectAreaReads(client, identity, id, project[2], url.searchParams);
         for (const query of reads) {
           // Only the first read of a section starts here; its own hook owns every later one.

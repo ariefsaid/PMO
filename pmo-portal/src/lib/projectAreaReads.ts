@@ -2,14 +2,11 @@ import type { QueryClient } from '@tanstack/react-query';
 import { can, isDeliveryRole, listsPurchaseDocuments, moneyScoped, seesEveryProjectBudget } from '@/src/auth/policy';
 import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import type { EarlyIdentity } from './earlyPrimaryRead';
-import { orgDayNow } from '@/src/hooks/useOrgToday';
-import type { ResolvedFeatureSet } from './features';
-import { defaultMonthRange, monthRangeDates } from './stockFormat';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
 import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
-import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectOrdersTableQuery, projectConsumptionQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
+import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectOrdersTableQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
 interface AreaRead {
   queryKey: readonly unknown[];
@@ -86,12 +83,6 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     // see this tab with the money lens. A Project Manager's lens depends on the project row, so that role waits for it.
     if (!isPriceVisibilityResolved() || !seesEveryProjectBudget(profileRole)) return [];
     return [budgetVersionsQuery(orgId, projectId)];
-  }
-  if (area === 'materials') {
-    if (!client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', orgId])?.display.stock) return [];
-    const { fromMonth, toMonth } = defaultMonthRange(orgDayNow());
-    const { from, to } = monthRangeDates(fromMonth, toMonth);
-    return [projectConsumptionQuery(orgId, projectId, from, to)];
   }
   if (area === 'issues') {
     if (ISSUE_PARAMS.some((key) => params.get(key))) return [];

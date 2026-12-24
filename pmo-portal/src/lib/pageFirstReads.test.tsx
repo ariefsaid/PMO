@@ -296,7 +296,7 @@ it('payables: the page finds the invoiced purchases and the accounting purchases
   expect(await lateKeys('/finance/payables', 2, () => { useProcurements({ lean: true, status: 'Vendor Invoiced' }); useErpPurchases(); })).toEqual([]);
 });
 
-it.each(['/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/sales-invoices', '/incoming-payments'])('receivables: %s finds the invoices and payments already read', async (path) => {
+it.each(['/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments'])('receivables: %s finds the invoices and payments already read', async (path) => {
   expect(await lateKeys(path, 2, () => { useSalesInvoices(); useIncomingPayments(); })).toEqual([]);
 });
 

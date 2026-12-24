@@ -15,7 +15,8 @@ import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyColl
 import { crewsKey } from './listFirstReads';
 import { orgSwitchQuery } from './useOrgSwitch';
 import { subjectDocumentsQuery } from './recordDetails';
-import { erpPurchasesQuery, salesInvoicesQuery } from './projectArea';
+import { erpPurchasesQuery, projectConsumptionQuery, salesInvoicesQuery } from './projectArea';
+import { defaultMonthRange, monthRangeDates } from '@/src/lib/stockFormat';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { EXPIRY_WINDOW_DAYS } from '@/src/lib/db/documentExpiry';
 import { isPriceVisibilityResolved } from '@/src/lib/priceReadPath';
@@ -108,9 +109,6 @@ const PAGES: Record<string, Page> = {
   '/finance/receivables': receivables,
   '/finance/receivables/invoices': receivables,
   '/finance/receivables/payments': receivables,
-  // The two old addresses forward to Receivables.
-  '/sales-invoices': receivables,
-  '/incoming-payments': receivables,
   '/projects/work-in-hand': { reads: workInHandReads },
   '/finance/work-in-hand': { feature: 'revenue', reads: workInHandReads },
   '/sales': {
@@ -130,8 +128,11 @@ const PAGES: Record<string, Page> = {
       if (!identity.isCurrent()) return;
       // The page checks each connection that is on, and the accounting setup, only after the connections are known.
       const on = (client.getQueryData<IntegrationBinding[]>(key) ?? []).filter((binding) => binding.status === 'active').map((binding) => binding.external_tier);
-      for (const tier of ['clickup', 'erpnext'] as const) if (on.includes(tier)) void start({ queryKey: ['integrations', 'health', orgId, tier], queryFn: () => repositories.integrations.getIntegrationHealth(orgId, tier) });
-      if (on.includes('erpnext')) void start({ queryKey: ['integrations', 'setup', orgId], queryFn: () => repositories.integrations.getErpSetup() });
+      const more: Record<string, () => void> = { clickup: () => undefined, erpnext: () => void start({ queryKey: ['integrations', 'setup', orgId], queryFn: () => repositories.integrations.getErpSetup() }) };
+      for (const tier of on) if (more[tier]) {
+        void start({ queryKey: ['integrations', 'health', orgId, tier], queryFn: () => repositories.integrations.getIntegrationHealth(orgId, tier) });
+        more[tier]();
+      }
     },
   },
   '/incidents/closing-time': {
@@ -241,6 +242,15 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       if (!may('view', 'equipmentCosting')) return;
       void start({ queryKey: ['equipment-costing', orgId, false], queryFn: () => repositories.equipment.listCosting(false) });
       void start({ queryKey: ['equipment-allocations', orgId, usage], queryFn: () => repositories.equipment.listAllocations(usage) });
+    },
+  },
+  // The project page asks for this only on its Materials tab.
+  '/projects/': {
+    feature: 'stock',
+    reads: (id, { identity: { orgId }, start }) => {
+      const { fromMonth, toMonth } = defaultMonthRange(orgDayNow());
+      const { from, to } = monthRangeDates(fromMonth, toMonth);
+      void start(projectConsumptionQuery(orgId, id, from, to));
     },
   },
   '/companies/': {
