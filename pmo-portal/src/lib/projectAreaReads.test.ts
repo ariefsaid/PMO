@@ -66,15 +66,15 @@ describe('the reads a project section needs start with the navigation', () => {
   });
   it('(P) Contract starts the money scope and then the contract summary for a Project Manager, after the price answer', () => {
     pricesKnown();
-    expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects', 'project-overview-read']);
+    expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects', 'project-overview-read', 'salesInvoices', 'work-order-billing']);
     setHidePricesActive(null);
     expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects']);
   });
-  it('(P) Contract starts the contract summary at once for the roles that see every project\'s money', () => {
+  it('(P) Contract starts the contract summary, invoices and order billing at once for the roles that see every project\'s money', () => {
     pricesKnown();
     for (const role of ['Admin', 'Executive', 'Finance'] as const) {
       const reads = projectAreaReads(new QueryClient(), identity(role), 'p1', 'contract', new URLSearchParams());
-      expect(reads.map((read) => [read.queryKey, Boolean(read.afterMoneyScope)])).toEqual([[['project-overview-read', 'o1', 'p1', { money: true, commitments: false, budget: false }], false]]);
+      expect(reads.map((read) => [read.queryKey, Boolean(read.afterMoneyScope)])).toEqual([[['project-overview-read', 'o1', 'p1', { money: true, commitments: false, budget: false }], false], [['salesInvoices', 'o1', 'p1'], false], [['work-order-billing', 'o1', 'p1'], false]]);
     }
   });
   it('(N) Contract starts nothing before the price answer', () => {
@@ -86,7 +86,10 @@ describe('the reads a project section needs start with the navigation', () => {
     expect(keys('Admin', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Admin', true, true]]);
     expect(keys('Engineer', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Engineer', false, false]]);
     const manager = projectAreaReads(new QueryClient(), identity('Project Manager'), 'p1', 'orders', new URLSearchParams());
-    expect(manager.map((read) => Boolean(read.afterMoneyScope))).toEqual([false, true]);
+    // On a project outside their scope the same table starts without the money figures.
+    expect(manager.map((read) => [read.queryKey.slice(-2), Boolean(read.afterMoneyScope), Boolean(read.outsideMoneyScope)])).toEqual([
+      [['money-projects', 'u1'], false, false], [[true, true], true, false], [[false, false], false, true],
+    ]);
   });
   it('(N) Orders starts nothing before the price answer', () => {
     setHidePricesActive(null);

@@ -33,7 +33,6 @@ import type {
   DocStatus,
 } from '@/src/lib/db/documents';
 import { toCsv } from '@/src/lib/export/toCsv';
-import { statusLabel } from '@/src/lib/status/statusMap';
 import { createDocumentRegisterCells } from './documentRegisterCells';
 import { buildDocumentRegisterColumns, buildDocumentMobileCardDetails } from './documentRegisterColumns';
 import { buildDocumentRowMenu } from './documentRowMenu';
@@ -41,12 +40,12 @@ import DocumentsToolbar, { type DocumentAddOption, type DocumentsView } from './
 import { LinkedFolderTree, type FolderTreeRoot } from '@/src/components/m365/LinkedFolderTree';
 import DocumentsBulkBar from './DocumentsBulkBar';
 import { documentCategoryLabel } from '@/src/lib/documentCategories';
+import { DOCUMENT_PAGE_SIZE, documentCategoryNames, documentStatusNames } from '@/src/lib/documents/registerFirstPage';
 import DocumentsDialogs, { transitionActionLabel } from './DocumentsDialogs';
 
 import { DataTable, TableFrame, type DataTableSelection, type SortState } from '@/src/components/templates/table';
 import { usePageSize } from '@/src/hooks/usePageSize';
 /** Rows per register page (the shared list pager's page size). */
-const DOCUMENT_PAGE_SIZE = 50;
 
 export interface DocumentsTabProps {
   projectId: string;
@@ -132,14 +131,8 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const [revisionParent, setRevisionParent] = useState<ProjectDocumentRow | null>(null);
   const [revisionError, setRevisionError] = useState<{ headline: string; detail: string } | null>(null);
 
-  const categoryLabels = useMemo(() => Object.fromEntries(
-    ['Drawing', 'Specification', 'Report', 'Transmittal', 'Submittal', 'Certificate', 'Other', 'Reference', 'Delivery record']
-      .map((name) => [name, documentCategoryLabel(t, name)]),
-  ), [t]);
-  const translatedStatuses = useMemo(() => Object.fromEntries(
-    ['Draft', 'Issued', 'Approved', 'Rejected', 'Closed', 'Superseded'].map((status) =>
-      [status, statusLabel('document', status as DocStatus, t)]),
-  ), [t]);
+  const categoryLabels = useMemo(() => documentCategoryNames(t), [t]);
+  const translatedStatuses = useMemo(() => documentStatusNames(t), [t]);
   const viewParam = searchParams.get('documentsView');
   const rawCategory = Object.entries(categoryLabels).find(([, label]) => label === categoryFilter)?.[0] ?? categoryFilter;
   const { data, isPending, isError, refetch } = useDocumentRegisterPage(projectId, {

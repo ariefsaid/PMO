@@ -5,6 +5,7 @@ import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
+import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
 import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectOrdersTableQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
 interface AreaRead {
@@ -58,15 +59,22 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     // money scope who may view invoices, after the project row. Here it starts at once for a role that sees every project's
     // money, and for a Project Manager once the scope read lists the project.
     if (!isPriceVisibilityResolved() || !may('view', 'salesInvoice')) return [];
-    return [{ ...projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }), afterMoneyScope: moneyScoped(profileRole, builtInRoleKey) }];
+    // The section draws its figures only after the invoices and the billing per order, so they start with the summary.
+    const billing = workOrderBillingQuery(orgId, projectId);
+    return [
+      projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }),
+      salesInvoicesQuery(orgId, projectId),
+      { queryKey: billing.queryKey, queryFn: billing.queryFn },
+    ].map((read) => ({ ...read, afterMoneyScope: moneyScoped(profileRole, builtInRoleKey) }));
   }
   if (area === 'orders') {
     // The table's figures follow the page's own rights. A Project Manager's figures wait until the scope read lists the project.
     if (!isPriceVisibilityResolved() || !may('view', 'workOrder')) return [];
-    return [{
-      ...projectOrdersTableQuery({ orgId, id: identity.userId, role: profileRole }, projectId, may('view', 'salesInvoice'), may('view', 'workOrderPlan')),
-      afterMoneyScope: moneyScoped(profileRole, builtInRoleKey),
-    }];
+    const viewer = { orgId, id: identity.userId, role: profileRole };
+    const withMoney = projectOrdersTableQuery(viewer, projectId, may('view', 'salesInvoice'), may('view', 'workOrderPlan'));
+    if (!moneyScoped(profileRole, builtInRoleKey)) return [withMoney];
+    // On a project outside their scope the page asks for the same orders without the money figures.
+    return [{ ...withMoney, afterMoneyScope: true }, { ...projectOrdersTableQuery(viewer, projectId, false, false), outsideMoneyScope: true }];
   }
   if (area === 'budget') {
     // A Project Manager's lens depends on the money scope: the versions start once it lists the project. The budget total does not start here.

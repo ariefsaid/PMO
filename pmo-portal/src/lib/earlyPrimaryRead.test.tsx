@@ -23,6 +23,7 @@ vi.mock('@/src/lib/db/financeHub', () => ({ getFinanceHubFigures: reads.finance 
 vi.mock('@/src/lib/db/approvalsInbox', () => ({ readApprovalsInbox: reads.approvals }));
 vi.mock('@/src/lib/db/homeNeeds', () => ({ readHomeNeeds: reads.home }));
 
+import { myTasksKey } from './myTasksKey';
 import { prefetchPrimaryRoute } from './earlyPrimaryRead';
 import { projectsQuery } from './routeQueries/useProjects';
 import { usePrimaryRoutePrefetch } from './usePrimaryRoutePrefetch';
@@ -398,6 +399,25 @@ it.each([['Executive', 1], ['Admin', 0], ['Finance', 0]] as const)('%s at the ta
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
   expect(reads.procurementHeadline).toHaveBeenCalledTimes(calls);
   expect(reads.procurement).not.toHaveBeenCalled();
+});
+
+it('starts the documents without a purchase for the two roles that have that tab', async () => {
+  const client = new QueryClient();
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { procurement: true } });
+  const key = ['erp-purchases', 'org-1', null, 'orphans'];
+  prefetchPrimaryRoute(client, '/erp-purchases', { ...identity, role: 'Executive', profileRole: 'Executive' });
+  expect(client.getQueryState(key)).toBeUndefined();
+  prefetchPrimaryRoute(client, '/erp-purchases', { ...identity, role: 'Finance', profileRole: 'Finance' });
+  expect(client.getQueryState(key)).toBeDefined();
+});
+
+it("starts an Engineer's tasks with the project list, because their own projects follow from them", () => {
+  const engineer = new QueryClient();
+  prefetchPrimaryRoute(engineer, '/projects', { ...identity, role: 'Engineer', profileRole: 'Engineer' });
+  expect(engineer.getQueryState(myTasksKey('org-1', 'user-1'))).toBeDefined();
+  const admin = new QueryClient();
+  prefetchPrimaryRoute(admin, '/projects', { ...identity, role: 'Admin', profileRole: 'Admin' });
+  expect(admin.getQueryState(myTasksKey('org-1', 'user-1'))).toBeUndefined();
 });
 
 it("starts an Engineer's own purchase list and the case answer that narrows it, also from the old address", async () => {

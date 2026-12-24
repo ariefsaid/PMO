@@ -14,7 +14,7 @@ import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyColl
 import { crewsKey } from './listFirstReads';
 import { orgSwitchQuery } from './useOrgSwitch';
 import { subjectDocumentsQuery } from './recordDetails';
-import { addMonths } from '@/src/lib/reports/months';
+import { addDays, addMonths } from '@/src/lib/reports/months';
 
 /**
  * What a page reads first, started while the page's code still downloads. Every key is the page hook's own, so the page
@@ -74,6 +74,19 @@ const PAGES: Record<string, Page> = {
     feature: 'management_pack',
     reads: ({ identity: { orgId }, start, may }) => {
       if (may('view', 'finance')) void start({ queryKey: ['managementPack', orgId, 'default', 'default'], queryFn: () => repositories.reports.managementPack({}) });
+    },
+  },
+  '/incidents/closing-time': {
+    feature: 'incidents',
+    // The report opens on the last 30 days by type, and only where the organisation has it on.
+    reads: async ({ client, identity, start, may }) => {
+      if (!may('view', 'incident')) return;
+      const settingsKey = ['issue-closing-report-settings'];
+      await start({ queryKey: settingsKey, queryFn: () => repositories.issueClosingReport.getSettings() });
+      if (!client.getQueryData<{ enabled?: boolean }>(settingsKey)?.enabled || !identity.isCurrent()) return;
+      const today = orgDayNow();
+      const filter = { dateFrom: addDays(today, -30), dateTo: today, groupingMode: 'type' as const };
+      void start({ queryKey: ['issue-closing-time-report', filter.dateFrom, filter.dateTo, filter.groupingMode], queryFn: () => repositories.issueClosingReport.getReport(filter) });
     },
   },
   '/administration/users': {
@@ -156,7 +169,8 @@ const PAGES: Record<string, Page> = {
 /** A record page's first reads, by the start of its address. The reads carry the record's id from the address. */
 const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: (id: string, context: Parameters<PageReads>[0]) => void }> = {
   '/equipment/assets/': {
-    reads: (assetId, { client, identity: { orgId }, start, may }) => {
+    reads: (assetId, { client, identity, start, may }) => {
+      const { orgId } = identity;
       const today = orgDayNow();
       const usage = { assetId, from: addMonths(today, -11), to: today };
       void start(firstPage(['equipment-assets', orgId, 'pages'], () => repositories.equipment.listAssets(0), 0));
@@ -164,6 +178,8 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       void start({ queryKey: ['equipment-usage-totals', orgId, usage], queryFn: () => repositories.equipment.listUsageTotals(usage) });
       void start({ queryKey: ['equipment-usage', orgId, usage], queryFn: () => repositories.equipment.listUsage(usage) });
       void start(subjectDocumentsQuery(orgId, 'equipment', assetId));
+      // The page hides the rental terms while someone views as another role. An equipment officer's right depends on who owns the machine.
+      if (identity.role === identity.profileRole && can('manage', 'equipmentAvailability', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null, record: { ownership: 'owned' } })) void start({ queryKey: ['equipment-availability', orgId, 'terms', assetId], queryFn: () => repositories.equipmentAvailability.listRentalTerms(assetId) });
       if (!may('view', 'equipmentCosting')) return;
       void start({ queryKey: ['equipment-costing', orgId, false], queryFn: () => repositories.equipment.listCosting(false) });
       void start({ queryKey: ['equipment-allocations', orgId, usage], queryFn: () => repositories.equipment.listAllocations(usage) });
@@ -185,6 +201,12 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       void start({ queryKey: ['contact', orgId, id], queryFn: () => repositories.contact.get(id) });
       void start(firstPage(['contact-meetings', orgId, id], () => repositories.meeting.listForContact(id, 0), 0));
       void start({ queryKey: ['companies', orgId, 'options'], queryFn: ({ signal }) => repositories.company.listOptions(signal), staleTime: 5 * 60_000 });
+    },
+  },
+  '/views/': {
+    feature: 'user_views',
+    reads: (id, { identity: { orgId }, start }) => {
+      void start({ queryKey: ['user_view', orgId, id], queryFn: () => repositories.userView.get(id) });
     },
   },
   '/expenses/': {

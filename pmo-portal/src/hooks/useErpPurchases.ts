@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
-import { repositories } from '@/src/lib/repositories';
-import { erpPurchasesQuery } from '@/src/lib/routeQueries/projectArea';
+import { erpOrphansQuery, erpPurchasesQuery } from '@/src/lib/routeQueries/projectArea';
 
 /** FR-EPR-006/007 — ERP-native purchases for one project, or the whole org when `projectId` is omitted. */
 export function useErpPurchases(projectId?: string, opts?: { enabled?: boolean }) {
@@ -16,8 +15,7 @@ export function useErpPurchases(projectId?: string, opts?: { enabled?: boolean }
 export function useErpOrphans(projectId?: string, opts?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['erp-purchases', orgId, projectId ?? null, 'orphans'],
-    queryFn: () => repositories.erpPurchases.listOrphans(projectId),
+    ...erpOrphansQuery(orgId, projectId),
     enabled: Boolean(orgId) && opts?.enabled !== false,
   });
 }

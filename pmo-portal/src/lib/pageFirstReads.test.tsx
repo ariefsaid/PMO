@@ -8,14 +8,15 @@ const r = vi.hoisted(() => ({
   crews: vi.fn(), target: vi.fn(), requests: vi.fn(), items: vi.fn(), tags: vi.fn(), warehouses: vi.fn(), ledger: vi.fn(), documents: vi.fn(), assets: vi.fn(),
   projects: vi.fn(), health: vi.fn(), delivery: vi.fn(), money: vi.fn(), wip: vi.fn(),
   totals: vi.fn(), usage: vi.fn(), costing: vi.fn(), allocations: vi.fn(), papers: vi.fn(), company: vi.fn(), companyNames: vi.fn(), contact: vi.fn(), companyContacts: vi.fn(), contactMeetings: vi.fn(),
-  calendar: vi.fn(), phases: vi.fn(), expense: vi.fn(), expenseLines: vi.fn(), float: vi.fn(), floatPart: vi.fn(), pack: vi.fn(),
+  calendar: vi.fn(), phases: vi.fn(), expense: vi.fn(), expenseLines: vi.fn(), float: vi.fn(), floatPart: vi.fn(), pack: vi.fn(), terms: vi.fn(), view: vi.fn(), closingSettings: vi.fn(), closing: vi.fn(), register: vi.fn(),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1', role: 'Admin', built_in_role: null } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   profile: { listUsersPage: r.users, countActiveAdminsByOrg: r.admins, listOrgProfiles: r.profiles },
-  project: { listPickerOptions: r.picker, list: r.projects },
+  project: { listPickerOptions: r.picker, list: r.projects, getWithRefs: vi.fn().mockResolvedValue(null) },
   stock: { master: { listItems: r.items, listItemTagNames: r.tags, listWarehouses: r.warehouses }, reports: { ledgerPage: r.ledger }, documents: { list: r.documents, count: vi.fn() } },
   equipment: { listAssets: r.assets, countAssets: vi.fn(), listUsageTotals: r.totals, listUsage: r.usage, listCosting: r.costing, listAllocations: r.allocations },
+  equipmentAvailability: { listRentalTerms: r.terms }, userView: { get: r.view }, issueClosingReport: { getSettings: r.closingSettings, getReport: r.closing }, document: { listRegisterPage: r.register },
   documentExpiry: { listForSubject: r.papers }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts }, meeting: { listForContact: r.contactMeetings },
   expenseClaim: { get: r.expense, lines: r.expenseLines }, reports: { managementPack: r.pack },
   imprest: { getFloat: r.float, listFloatChanges: r.floatPart, listPlans: r.floatPart, getPosition: r.floatPart, listReplenishments: r.floatPart, listCounts: r.floatPart, listFloatClaims: r.floatPart, listPostingStates: r.floatPart },
@@ -44,6 +45,10 @@ import { useCheckInRequests } from '@/src/hooks/usePhoneCheckIn';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useStockDocuments, useStockItems, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
 import { useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
+import { useRentalTermHistory } from '@/src/hooks/useEquipmentAvailability';
+import { useUserView } from '@/src/hooks/useUserViews';
+import { useIssueClosingReport, useIssueClosingReportSettings } from '@/src/hooks/useIssueClosingReport';
+import { addDays } from '@/src/lib/reports/months';
 import { useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';
 import { useCompany, useCompanyOptions } from '@/src/hooks/useCompanies';
 import { useContact, useContactMeetings, useContactsByCompany } from '@/src/hooks/useContacts';
@@ -90,7 +95,7 @@ beforeEach(() => {
   for (const list of [r.totals, r.usage, r.allocations, r.contactMeetings]) list.mockResolvedValue({ rows: [], truncated: false, hasMore: false });
   for (const list of [r.calendar, r.phases, r.costing, r.papers, r.companyNames, r.companyContacts, r.expenseLines, r.floatPart]) list.mockResolvedValue([]);
   for (const one of [r.company, r.contact, r.expense, r.float]) one.mockResolvedValue({ id: 'x' });
-  r.pack.mockResolvedValue({});
+  r.pack.mockResolvedValue({}); r.terms.mockResolvedValue([]); r.view.mockResolvedValue({ id: 'v1' }); r.closing.mockResolvedValue([]); r.closingSettings.mockResolvedValue({ enabled: true }); r.register.mockResolvedValue({ rows: [] });
 });
 
 it('users: the page finds its people, admin count and role switch already read', async () => {
@@ -175,9 +180,9 @@ it('projects: an Engineer opens on their own projects, so no row figures start',
 
 it('a machine: the page finds the machine, its usage, costs and documents already read', async () => {
   const range = { from: monthStart(orgDayNow(), -11), to: orgDayNow() };
-  expect(await lateKeys('/equipment/assets/m1', 7, () => {
+  expect(await lateKeys('/equipment/assets/m1', 8, () => {
     useEquipmentAssetPages(); useProjectPickerOptions(); useEquipmentUsageTotals({ assetId: 'm1', ...range }); useEquipmentUsage({ assetId: 'm1', ...range });
-    useEquipmentCosting(false); useEquipmentAllocations({ assetId: 'm1', ...range }); useSubjectDocuments('equipment', 'm1');
+    useEquipmentCosting(false); useEquipmentAllocations({ assetId: 'm1', ...range }); useSubjectDocuments('equipment', 'm1'); useRentalTermHistory('m1', true);
   })).toEqual([]);
 });
 
@@ -186,6 +191,42 @@ it('a machine: a role that may not see costs starts no cost read', async () => {
   await waitFor(() => expect(r.totals).toHaveBeenCalledTimes(1));
   expect(r.costing).not.toHaveBeenCalled();
   expect(r.allocations).not.toHaveBeenCalled();
+  expect(r.terms).not.toHaveBeenCalled();
+});
+
+it('a machine: the rental terms do not start for a person who views as another role, because the page hides them', async () => {
+  prefetchPrimaryRoute(fresh(), '/equipment/assets/m1', { ...identity, role: 'Engineer', profileRole: 'Admin' });
+  await waitFor(() => expect(r.totals).toHaveBeenCalledTimes(1));
+  expect(r.terms).not.toHaveBeenCalled();
+});
+
+it('a saved view: the page finds its view already read', async () => {
+  expect(await lateKeys('/views/v1', 1, () => { useUserView('v1'); })).toEqual([]);
+});
+
+it('issue closing time: the page finds its settings and its first report already read', async () => {
+  const client = fresh();
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { incidents: true }, states: {} });
+  const to = orgDayNow();
+  expect(await lateKeys('/incidents/closing-time', 2, () => { useIssueClosingReportSettings(); useIssueClosingReport({ dateFrom: addDays(to, -30), dateTo: to, groupingMode: 'type' }); }, client)).toEqual([]);
+});
+
+it('issue closing time: a report the organisation has off is not read', async () => {
+  r.closingSettings.mockResolvedValue({ enabled: false });
+  const client = fresh();
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { incidents: true }, states: {} });
+  prefetchPrimaryRoute(client, '/incidents/closing-time', identity);
+  await waitFor(() => expect(client.getQueryState(['issue-closing-report-settings'])?.status).toBe('success'));
+  await new Promise((done) => setTimeout(done, 20));
+  expect(r.closing).not.toHaveBeenCalled();
+});
+
+it('project documents: the register starts with the options the tab opens with, and not for a filtered address', async () => {
+  const client = fresh();
+  prefetchPrimaryRoute(client, '/projects/p1/documents?page=2', identity);
+  prefetchPrimaryRoute(client, '/projects/p1/documents', identity);
+  await waitFor(() => expect(r.register).toHaveBeenCalledTimes(1));
+  expect(r.register.mock.calls[0][1]).toMatchObject({ page: 1, pageSize: 50, sortKey: 'title', drawerId: null });
 });
 
 it('a company: the page finds the company and its contacts already read, on every tab', async () => {
