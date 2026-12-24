@@ -57,7 +57,7 @@ const renderPage = (role: Role = 'Project Manager', viewAs: Role | null = null, 
 
 async function pickPair(itemLabel: RegExp = /^Item/, whLabel: string | RegExp = 'Warehouse') {
   await userEvent.click(await screen.findByRole('combobox', { name: itemLabel }));
-  await userEvent.click(await screen.findByRole('option', { name: /CAB - Cable 4mm/ }));
+  await userEvent.click(await screen.findByRole('option', { name: /Cable 4mm · CAB/ }));
   await pickOption(screen.getByRole('combobox', { name: whLabel }), /Central/);
 }
 

@@ -238,6 +238,8 @@ export interface CalendarTask {
    */
   assignee_name?: string | null;
   created_by: string | null;
+  /** The phase the task belongs to, directly or through its task group (null when none). Absent from callers that do not read it. */
+  milestone_name?: string | null;
 }
 
 /**

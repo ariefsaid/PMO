@@ -31,8 +31,8 @@ test('AC-TST-028 AC-WAIT-076 a keeper sends, the receiver counts short on a phon
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'admin@acme.test');
   await page.goto('/stock/transfers/new');
-  await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
-  await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+  await chooseOption(page, page, /From warehouse/, `${source.name} · ${source.code}`, source.name);
+  await chooseOption(page, page, /To warehouse/, `${dest.name} · ${dest.code}`, dest.name);
   await page.getByRole('combobox', { name: /^Item/ }).click();
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
   await page.getByRole('option', { name: new RegExp(item.code) }).click();

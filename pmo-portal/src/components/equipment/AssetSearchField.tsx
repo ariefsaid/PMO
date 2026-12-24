@@ -9,7 +9,7 @@ import { useOrgId } from '@/src/hooks/useOrgId';
 export type AssetChoice = { id: string; code: string; name: string };
 
 const toOption = (a: AssetChoice, sub?: string): ComboboxOption =>
-  ({ value: a.id, label: `${a.code} · ${a.name}`, ...(sub ? { sub } : {}) });
+  ({ value: a.id, label: `${a.name} · ${a.code}`, ...(sub ? { sub } : {}) });
 
 export interface AssetSearchFieldProps {
   label: React.ReactNode;

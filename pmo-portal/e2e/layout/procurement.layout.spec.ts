@@ -80,6 +80,7 @@ test('@layout UIP-007 keeps comparative procurement values and the header right-
   await signIn(page, 'finance@acme.test');
   await page.goto('/procurement?view=grouped');
   await page.getByRole('searchbox', { name: 'Search procurements' }).fill(prefix);
+  await expect(page).toHaveURL(/[?&]q=/);
   await assertGroupedProcurementValueAlignment(page);
 });
 

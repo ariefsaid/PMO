@@ -135,7 +135,7 @@ const StockDocuments: React.FC = () => {
   const filterDefs = [
     { key: 'kind', label: t('documents.filters.kind'), kind: 'select' as const, options: KINDS.map((k) => ({ value: k, label: t(`kinds.${k}`) })) },
     { key: 'status', label: t('documents.filters.status'), kind: 'select' as const, options: STATUSES.map((s) => ({ value: s, label: statusLabel('stockDocument', s, tStatus) })) },
-    { key: 'warehouse', label: t('documents.columns.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` })) },
+    { key: 'warehouse', label: t('documents.columns.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} · ${w.code}` })) },
     { key: 'project', label: t('documents.columns.project'), kind: 'select' as const, options: projects.map((n) => ({ value: n, label: n })) },
   ];
 

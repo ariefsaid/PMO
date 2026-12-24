@@ -55,12 +55,7 @@ export function preloadWorkOrder(client: QueryClient, orgId: string, id: string,
   void client.prefetchQuery(workOrderQuery(orgId, id));
   if (options.primaryOnly) return;
   void client.prefetchQuery(workOrderAllocationsQuery(orgId, id));
-  void client.fetchQuery(workOrderQuery(orgId, id)).then((row) => {
-    if (!row) return;
-    void client.prefetchQuery(workOrderAcceptancesQuery(orgId, row.project_id, id));
-  }).catch(() => {
-    // Mounted queries own retries and error states.
-  });
+  void client.prefetchQuery(workOrderAcceptancesQuery(orgId, id));
 }
 
 export function preloadProjectOrders(client: QueryClient, orgId: string, projectId: string, _canViewPlan: boolean, viewer?: ProjectOrdersViewer): void {

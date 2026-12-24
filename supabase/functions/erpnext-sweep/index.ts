@@ -865,13 +865,31 @@ export async function listEmployingOrgsLive(serviceClient: SupabaseClient): Prom
   const activated = rows.filter((r) => r.activated_at);
   if (activated.length === 0) return [];
 
+  // The settings below need only the org ids, so they are read TOGETHER, once per run: the per-domain ownership, the poll
+  // watermarks, the last full run, the last statement pass and each org's resolved switches. Each keeps its own
+  // failure rule (below), so the answers are the same as when they were read one after another.
+  const activatedIds = activated.map((r) => r.org_id);
+  const [ownedRead, wmRead, runsRead, passesRead, switchReads] = await Promise.all([
+      serviceClient.from('external_domain_ownership').select('org_id, domain').eq('external_tier', ERPNEXT_TIER).in('org_id', activatedIds),
+      serviceClient.from('external_sync_watermarks').select('org_id, domain, updated_at').eq('external_tier', ERPNEXT_TIER).in('org_id', activatedIds),
+      serviceClient.from('erp_sweep_full_run').select('org_id, completed_at, consecutive_failures').in('org_id', activatedIds),
+      serviceClient.from('erp_statement_pass_run').select('org_id, completed_at').in('org_id', activatedIds),
+      // 0534 — each org's resolved switches, the SAME service-only projection the rest of the platform reads (0533
+      // `service_resolved_org_features`). A failed read is kept per org and holds THAT ORG ONLY (applied below).
+      Promise.all(activated.map(async (r) => {
+        try {
+          const { data, error } = await serviceClient.rpc('service_resolved_org_features', { p_org_id: r.org_id });
+          if (error) throw new Error(error.message);
+          return { orgId: r.org_id, rows: (data as Array<{ feature_key: string; enabled: boolean }> | null) ?? [], failure: null as unknown };
+        } catch (err) {
+          return { orgId: r.org_id, rows: [] as Array<{ feature_key: string; enabled: boolean }>, failure: err };
+        }
+      })),
+  ]);
   // Luna BLOCK 9: an activated binding says the org talks to ERPNext, NOT which PMO domains it handed
-  // over. Load the real per-domain ownership so the sweep polls only what the org opted into. A load
+  // over. The real per-domain ownership is loaded so the sweep polls only what the org opted into. A load
   // error fail-safes this tick to [] (logged, like the binding read above) rather than sweeping blind.
-  const { data: owned, error: ownedError } = await serviceClient.from('external_domain_ownership')
-    .select('org_id, domain')
-    .eq('external_tier', ERPNEXT_TIER)
-    .in('org_id', activated.map((r) => r.org_id));
+  const { data: owned, error: ownedError } = ownedRead;
   if (ownedError) {
     console.error(`[erpnext-sweep] external_domain_ownership load failed: code=${ownedError.code ?? 'none'} message=${ownedError.message}`);
     return [];
@@ -890,10 +908,7 @@ export async function listEmployingOrgsLive(serviceClient: SupabaseClient): Prom
   // exactly as before. The `ledger::` rows share the table but NOT the walk — they are the ledger
   // feed's own cursors and never count as sweep completions.
   {
-    const { data: wm, error: wmError } = await serviceClient.from('external_sync_watermarks')
-      .select('org_id, domain, updated_at')
-      .eq('external_tier', ERPNEXT_TIER)
-      .in('org_id', activated.map((r) => r.org_id));
+    const { data: wm, error: wmError } = wmRead;
     if (wmError) {
       // Ordering is a fairness optimization, not a correctness control: a failed read degrades this
       // tick to the loaded order (logged) rather than skipping the sweep.
@@ -915,9 +930,7 @@ export async function listEmployingOrgsLive(serviceClient: SupabaseClient): Prom
   const lastFullByOrg = new Map<string, string>();
   const fullFailuresByOrg = new Map<string, number>();
   {
-    const { data: runs, error: runsError } = await serviceClient.from('erp_sweep_full_run')
-      .select('org_id, completed_at, consecutive_failures')
-      .in('org_id', activated.map((r) => r.org_id));
+    const { data: runs, error: runsError } = runsRead;
     if (runsError) {
       console.error(`[erpnext-sweep] erp_sweep_full_run load failed: code=${runsError.code ?? 'none'} message=${runsError.message}`);
     } else {
@@ -933,9 +946,7 @@ export async function listEmployingOrgsLive(serviceClient: SupabaseClient): Prom
   // A failed read leaves every org unknown, i.e. due — the pass then runs rather than silently stopping.
   const lastStatementByOrg = new Map<string, string>();
   {
-    const { data: passes, error: passesError } = await serviceClient.from('erp_statement_pass_run')
-      .select('org_id, completed_at')
-      .in('org_id', activated.map((r) => r.org_id));
+    const { data: passes, error: passesError } = passesRead;
     if (passesError) {
       console.error(`[erpnext-sweep] erp_statement_pass_run load failed: code=${passesError.code ?? 'none'} message=${passesError.message}`);
     } else {
@@ -962,24 +973,19 @@ export async function listEmployingOrgsLive(serviceClient: SupabaseClient): Prom
     statementReplayNeeded: r.statement_full_ledger_replay_needed === true,
   }));
 
-  // 0534 — each org's resolved switches, the SAME service-only projection the rest of the platform
-  // reads (0533 `service_resolved_org_features`). The sweep holds a domain whose module resolves off
-  // instead of driving it. A failed entitlement read holds THAT ORG ONLY, and holds EVERY gated key
-  // (fail-closed: an unreadable switch is not evidence the module is on) — while terminal recovery is
-  // preserved, because a candidate ERP already accepted still finalizes (reconcileOrgOutbox). The failure
-  // is per org: one org's bad read never removes another org's hold.
-  await Promise.all(bindings.map(async (b) => {
-    try {
-      const { data, error } = await serviceClient.rpc('service_resolved_org_features', { p_org_id: b.orgId });
-      if (error) throw new Error(error.message);
-      const rows = (data as Array<{ feature_key: string; enabled: boolean }> | null) ?? [];
-      b.disabledFeatureKeys = rows.filter((row) => row.enabled === false).map((row) => row.feature_key);
-    } catch (err) {
+  // 0534 — the sweep holds a domain whose module resolves off instead of driving it. A failed entitlement read holds
+  // THAT ORG ONLY, and holds EVERY gated key (fail-closed: an unreadable switch is not evidence the module is on) — while
+  // terminal recovery is preserved, because a candidate ERP already accepted still finalizes (reconcileOrgOutbox).
+  for (const b of bindings) {
+    const read = switchReads.find((r) => r.orgId === b.orgId);
+    if (read && read.failure === null) {
+      b.disabledFeatureKeys = read.rows.filter((row) => row.enabled === false).map((row) => row.feature_key);
+    } else {
       b.featuresUnreadable = true;
       console.error(`[erpnext-sweep] service_resolved_org_features failed for org ${b.orgId}: `
-        + `${err instanceof Error ? err.message : String(err)} — holding every gated module for THIS org`);
+        + `${read?.failure instanceof Error ? read.failure.message : String(read?.failure)} — holding every gated module for THIS org`);
     }
-  }));
+  }
   return bindings;
 }
 

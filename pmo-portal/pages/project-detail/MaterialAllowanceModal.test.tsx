@@ -50,9 +50,9 @@ describe('Material allowance editor', () => {
   it('requires a fresh quantity after switching to an item without an allowance', async () => {
     renderIt();
     await screen.findByRole('list', { name: 'Material allowance' });
-    await pick('cem', /CEM - Cement 50kg/);
+    await pick('cem', /Cement 50kg · CEM/);
     expect(screen.getByLabelText(/^Planned quantity/)).toHaveValue('60');
-    await pick('cab', /CAB - Cable 4mm/);
+    await pick('cab', /Cable 4mm · CAB/);
     expect(screen.getByLabelText(/^Planned quantity/)).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
@@ -60,7 +60,7 @@ describe('Material allowance editor', () => {
     const { baseElement } = renderIt();
     const list = await screen.findByRole('list', { name: 'Material allowance' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(list).getByText('CEM - Cement 50kg')).toBeInTheDocument();
+    expect(within(list).getByText('Cement 50kg · CEM')).toBeInTheDocument();
     expect(within(list).getByText(/60/)).toBeInTheDocument();
     expect(await axe(baseElement)).toHaveNoViolations();
   });
@@ -68,7 +68,7 @@ describe('Material allowance editor', () => {
   it('FR-STK-050 sets a new item\'s planned quantity exactly as typed', async () => {
     renderIt();
     await screen.findByRole('list', { name: 'Material allowance' });
-    await pick('cab', /CAB - Cable 4mm/);
+    await pick('cab', /Cable 4mm · CAB/);
     await userEvent.type(screen.getByLabelText(/^Planned quantity/), '120.5');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(allowances.set).toHaveBeenCalledWith({ boqItemId: 'b1', itemId: 'i2', plannedQuantity: '120.5' }));
@@ -77,7 +77,7 @@ describe('Material allowance editor', () => {
   it('FR-STK-050 picking an item that already has an allowance prefills it and changes that allowance', async () => {
     renderIt();
     await screen.findByRole('list', { name: 'Material allowance' });
-    await pick('cem', /CEM - Cement 50kg/);
+    await pick('cem', /Cement 50kg · CEM/);
     const qty = screen.getByLabelText(/^Planned quantity/);
     expect(qty).toHaveValue('60');
     await userEvent.clear(qty);
@@ -91,7 +91,7 @@ describe('Material allowance editor', () => {
     const list = await screen.findByRole('list', { name: 'Material allowance' });
     await userEvent.click(within(list).getByRole('button', { name: /Clear/ }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent('CEM - Cement 50kg');
+    expect(dialog).toHaveTextContent('Cement 50kg · CEM');
     expect(allowances.clear).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -112,7 +112,7 @@ describe('Material allowance editor', () => {
     allowances.list.mockResolvedValue([{ id: 'a3', boqItemId: 'b1', itemId: 'i3', plannedQuantity: '8' }]);
     renderIt();
     const list = await screen.findByRole('list', { name: 'Material allowance' });
-    expect(await within(list).findByText('OLD - Old cement')).toBeInTheDocument();
+    expect(await within(list).findByText('Old cement · OLD')).toBeInTheDocument();
   });
 
   it.each([['id-ID', '1.000', '1000'], ['id-ID', '1,5', '1.5'], ['en-US', '1,000.5', '1000.5']])('%s: a planned quantity typed "%s" is saved as %s', async (numberLocale, typed, posted) => {
@@ -120,7 +120,7 @@ describe('Material allowance editor', () => {
     onTestFinished(() => resetActiveLocale());
     renderIt();
     await screen.findByRole('list', { name: 'Material allowance' });
-    await pick('cab', /CAB - Cable 4mm/);
+    await pick('cab', /Cable 4mm · CAB/);
     await userEvent.type(screen.getByLabelText(/^Planned quantity/), typed);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(allowances.set).toHaveBeenCalledWith({ boqItemId: 'b1', itemId: 'i2', plannedQuantity: posted }));
@@ -131,7 +131,7 @@ describe('Material allowance editor', () => {
     onTestFinished(() => resetActiveLocale());
     renderIt();
     await screen.findByRole('list', { name: 'Material allowance' });
-    await pick('cab', /CAB - Cable 4mm/);
+    await pick('cab', /Cable 4mm · CAB/);
     await userEvent.type(screen.getByLabelText(/^Planned quantity/), typed);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Enter a quantity above 0, at most 3 decimals.')).toBeInTheDocument();
@@ -143,7 +143,7 @@ describe('Material allowance editor', () => {
     onTestFinished(() => resetActiveLocale());
     renderIt();
     await screen.findByRole('list', { name: 'Material allowance' });
-    await pick('cem', /CEM - Cement 50kg/);
+    await pick('cem', /Cement 50kg · CEM/);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(allowances.set).toHaveBeenCalledWith({ id: 'a1', boqItemId: 'b1', itemId: 'i1', plannedQuantity: '60' }));
   });
@@ -151,7 +151,7 @@ describe('Material allowance editor', () => {
   it('a quantity of 0 or with more than 3 decimals is refused before any write', async () => {
     renderIt();
     await screen.findByRole('list', { name: 'Material allowance' });
-    await pick('cab', /CAB - Cable 4mm/);
+    await pick('cab', /Cable 4mm · CAB/);
     await userEvent.type(screen.getByLabelText(/^Planned quantity/), '1.2345');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Enter a quantity above 0, at most 3 decimals.')).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe('Material allowance editor', () => {
     allowances.set.mockRejectedValue(Object.assign(new Error('new row violates row-level security policy'), { code: '42501' }));
     renderIt();
     await screen.findByRole('list', { name: 'Material allowance' });
-    await pick('cab', /CAB - Cable 4mm/);
+    await pick('cab', /Cable 4mm · CAB/);
     await userEvent.type(screen.getByLabelText(/^Planned quantity/), '10');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findAllByRole('alert')).not.toHaveLength(0);

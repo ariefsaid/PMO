@@ -774,7 +774,7 @@
         "entity": "warehouse",
         "stores": "id",
         "local": "warehouseId",
-        "options": "(warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))",
+        "options": "(warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} · ${w.code}` }))",
         "sourceCall": "const warehouses = useStockWarehouses(false);",
         "read": [
           "useStockOnHandPage({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}), ...(tag ? { tag } : {}), page: requestedPage, pageSize }, !belowOnly)",

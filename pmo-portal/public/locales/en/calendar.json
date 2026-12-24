@@ -20,7 +20,7 @@
     "savedBody": "{{task}} is now due {{date}}."
   },
   "empty": "Nothing due in this period",
-  "emptyMonth": "No tasks or phases due in {{range}}",
+  "emptyMonth": "No tasks or phases in {{range}}",
   "emptyMonthAction": "My Tasks",
   "eventKind": {
     "task": "Task",
@@ -44,5 +44,92 @@
     "selectView": "Select view",
     "dropNotAllowed": "Can't place here",
     "continues": "continues"
-  }
+  },
+  "emptyMonthNearest": "Nearest: {{name}}, {{date}}.",
+  "emptyMonthGoto": "Go to {{date}}",
+  "finding": {
+    "tasksIn_one": "{{count}} task past due in {{period}}",
+    "tasksIn_other": "{{count}} tasks past due in {{period}}",
+    "tasks_one": "{{count}} task past due",
+    "tasks_other": "{{count}} tasks past due",
+    "phasesIn_one": "{{count}} phase late in {{period}}",
+    "phasesIn_other": "{{count}} phases late in {{period}}",
+    "link": "See what is late"
+  },
+  "item": {
+    "late_one": "Late {{count}} day",
+    "late_other": "Late {{count}} days",
+    "phase": "Phase",
+    "done": "Done"
+  },
+  "filters": {
+    "scopeAria": "Whose work",
+    "all": "All",
+    "mine": "Mine",
+    "projectLabel": "Project",
+    "allProjects": "All projects",
+    "late": "Late",
+    "lateRemove": "Remove the late filter",
+    "lateOnly": "Late only",
+    "button": "Filter",
+    "title": "Filter",
+    "whose": "Whose work",
+    "apply_one": "Show {{count}}",
+    "apply_other": "Show {{count}}",
+    "clear": "Clear filters",
+    "viewAria": "View"
+  },
+  "noMatch": {
+    "mineProject": "Nothing of yours in {{project}} in {{period}}",
+    "mine": "Nothing of yours in {{period}}",
+    "project": "No tasks or phases in {{project}} in {{period}}",
+    "late": "Nothing is late in {{period}}",
+    "other": "Nothing matches these filters in {{period}}",
+    "hiddenOthers_one": "{{count}} task of someone else is hidden.",
+    "hiddenOthers_other": "{{count}} tasks of others are hidden.",
+    "hidden_one": "{{count}} item is hidden by the filters.",
+    "hidden_other": "{{count}} items are hidden by the filters.",
+    "clear": "Clear filters"
+  },
+  "more": {
+    "tasks_one": "{{date}} · {{count}} task",
+    "tasks_other": "{{date}} · {{count}} tasks",
+    "mixed_one": "{{date}} · {{count}} item",
+    "mixed_other": "{{date}} · {{count}} items"
+  },
+  "drawer": {
+    "task": "Task",
+    "phase": "Phase",
+    "due": "Due",
+    "start": "Start",
+    "assignee": "Assigned to",
+    "status": "Status",
+    "project": "Project",
+    "moveTo": "Move the due date to",
+    "moveButton": "Move to {{date}}",
+    "moveIdle": "Move",
+    "openTask": "Open task",
+    "openPhase": "Open phase",
+    "later_one": "Later by {{count}} day.",
+    "earlier_one": "Earlier by {{count}} day.",
+    "startKept": "The start stays {{date}}.",
+    "startBefore": "The due date cannot be before the start ({{date}}).",
+    "workload_one": "{{who}} also has {{count}} task that week: {{list}}.",
+    "workload_other": "{{who}} also has {{count}} tasks that week:",
+    "cannotMove": "The task creator or a project manager can move it.",
+    "cannotMoveLead": "Due {{date}}",
+    "later_other": "Later by {{count}} days.",
+    "earlier_other": "Earlier by {{count}} days."
+  },
+  "phone": {
+    "late": "Late",
+    "moreLate": "{{count}} more late",
+    "today": "Today, {{date}}",
+    "weekAria": "Days of the week",
+    "monthAria": "Days of the month",
+    "dayItems": "Items on the selected day",
+    "noneThisDay": "Nothing is due on this day.",
+    "dayHasItems": "has items"
+  },
+  "loadingGrid": "Loading the calendar"
 }

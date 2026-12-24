@@ -227,7 +227,7 @@ describe('Procurement list restructure', () => {
     procState.data = [row({ id: 'target', title: 'Target supplies' }), row({ id: 'other', title: 'Other supplies', status: 'Requested' })];
     renderPage('/procurement?tab=all&view=table');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search procurements' }), 'Target');
-    expect(screen.queryByText('Other supplies')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Other supplies')).not.toBeInTheDocument());
     await userEvent.selectOptions(screen.getByRole('combobox', { name: /group by/i }), 'status');
     await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
     await userEvent.click(screen.getByRole('button', { name: 'Export list' }));

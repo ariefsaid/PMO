@@ -18,7 +18,7 @@ beforeAll(() => i18next.addResourceBundle('en', 'stock', stockEn, true, true));
 it('stages proof and quality rows until the shared save', async () => {
   render(<QueryClientProvider client={new QueryClient()}><SettingsSaveProvider><StockTransferSettings deferred /><SettingsSaveAction /></SettingsSaveProvider></QueryClientProvider>);
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tag' }), 'paper');
-  await userEvent.click(screen.getByRole('checkbox', { name: 'P - Pipe' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Pipe · P' }));
   expect(h.tag).not.toHaveBeenCalled(); expect(h.item).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(h.tag).toHaveBeenCalledWith('t', 'paper')); expect(h.item).toHaveBeenCalledWith('i', true);
@@ -29,7 +29,7 @@ it('keeps a failed quality change available for retry after switching to one ste
   const client = new QueryClient();
   const view = () => <QueryClientProvider client={client}><SettingsSaveProvider><StockTransferSettings deferred /><SettingsSaveAction /></SettingsSaveProvider></QueryClientProvider>;
   const { rerender } = render(view());
-  const quality = () => screen.getByRole('checkbox', { name: 'P - Pipe' });
+  const quality = () => screen.getByRole('checkbox', { name: 'Pipe · P' });
   await userEvent.click(quality());
   try {
     h.mode = 'one_step';
@@ -40,6 +40,6 @@ it('keeps a failed quality change available for retry after switching to one ste
     expect(await screen.findByText('Update failed')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.item).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'P - Pipe' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Pipe · P' })).toBeNull());
   } finally { h.mode = 'two_step'; }
 });

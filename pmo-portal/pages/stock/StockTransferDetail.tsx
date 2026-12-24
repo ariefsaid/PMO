@@ -106,7 +106,7 @@ const StockTransferDetail: React.FC = () => {
   const loc = getNumberLocale();
   const wh = (id: string) => (id === transfer.fromWarehouseId ? transfer.fromWarehouseName : id === transfer.toWarehouseId ? transfer.toWarehouseName : undefined) ?? (warehouses.data ?? []).find((w) => w.id === id)?.name ?? '';
   const person = (id: string | null) => (id ? (profiles.data ?? []).find((p) => p.id === id)?.full_name ?? '' : '');
-  const item = (l: StockTransferLine) => { const i = itemById.get(l.itemId); return l.itemName ?? (i ? `${i.code} - ${i.name}` : ''); };
+  const item = (l: StockTransferLine) => { const i = itemById.get(l.itemId); return l.itemName ?? (i ? `${i.name} · ${i.code}` : ''); };
   const viewOnly = realRole !== effectiveRole;
   const isAdmin = realRole === 'Admin';
   // 2886: the supervisor files, the keeper posts. A site supervisor who is not the destination's keeper, the addressed receiver or an

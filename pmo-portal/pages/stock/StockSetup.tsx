@@ -316,7 +316,7 @@ const StockSetup: React.FC = () => {
         <Drawer
           open={!!keepersFor}
           title={t('setup.keepersPanel.title')}
-          subtitle={keepersFor ? `${keepersFor.code} · ${keepersFor.name}` : undefined}
+          subtitle={keepersFor ? `${keepersFor.name} · ${keepersFor.code}` : undefined}
           onClose={() => setKeepersFor(null)}
           loading={m.setKeeper.isPending}
         >

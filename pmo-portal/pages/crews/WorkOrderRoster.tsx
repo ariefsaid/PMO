@@ -156,7 +156,7 @@ const RosterCrewCard: React.FC<{ crew: RosterCrew; onLeave: ReadonlySet<string>;
     <Card role="region" aria-labelledby={headingId}>
       <CardHead id={headingId} actions={crew.shortfall > 0
         ? <StatusPill variant="warn">{t('crews:shortTotal', '{{count}} short in total', { count: crew.shortfall })}</StatusPill> : undefined}>
-        {crew.crew_code} · {crew.crew_name}
+        {crew.crew_name} · {crew.crew_code}
       </CardHead>
       <CardPad>
         {crew.roles.length > 0 && (

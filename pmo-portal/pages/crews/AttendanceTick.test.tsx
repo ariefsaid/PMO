@@ -175,12 +175,12 @@ describe('attendance tick screen (#2528)', () => {
     const picker = screen.getByRole('combobox', { name: /^Crew/ });
     await user.click(picker);
     const search = await screen.findByRole('combobox', { name: /Search crews/ });
-    expect(await screen.findByRole('option', { name: /CR-1 · Crew one/ })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /CR-2 · Crew two/ })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: /Crew one · CR-1/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Crew two · CR-2/ })).toBeInTheDocument();
     await user.type(search, 'CR-2');
-    expect(screen.queryByRole('option', { name: /CR-1 · Crew one/ })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole('option', { name: /CR-2 · Crew two/ }));
-    expect(picker).toHaveTextContent('CR-2 · Crew two');
+    expect(screen.queryByRole('option', { name: /Crew one · CR-1/ })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: /Crew two · CR-2/ }));
+    expect(picker).toHaveTextContent('Crew two · CR-2');
     expect(screen.getByRole('row', { name: /Zaki/ })).toBeInTheDocument();
     expect(screen.queryByRole('row', { name: /Ana/ })).not.toBeInTheDocument();
     await user.selectOptions(within(screen.getByRole('row', { name: /Zaki/ })).getByRole('combobox', { name: /Status for Zaki/ }), 'present');

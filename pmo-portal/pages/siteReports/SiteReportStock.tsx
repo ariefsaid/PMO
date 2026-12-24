@@ -28,7 +28,7 @@ export const SiteReportStockView: React.FC<{ status: DsrStockStatus; workOrderId
           <ul className="mt-1 space-y-1">
             {flagged.map((l) => (
               <li key={l.consumableId} className="text-foreground">
-                <span className="font-medium">{l.itemCode} · {l.itemName}</span> <span className="tabular-nums">{l.quantity} {l.unit}</span>
+                <span className="font-medium">{l.itemName} · {l.itemCode}</span> <span className="tabular-nums">{l.quantity} {l.unit}</span>
                 {' — '}{stockLineReason(t as never, l, status.location)}
               </li>
             ))}
@@ -45,7 +45,7 @@ export const SiteReportStockView: React.FC<{ status: DsrStockStatus; workOrderId
         <ul className="mt-2 divide-y divide-border">
           {status.lines.map((l) => (
             <li key={l.consumableId} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
-              <span className="text-foreground">{l.itemCode} · {l.itemName} <span className="tabular-nums text-muted-foreground">{l.quantity} {l.unit}</span></span>
+              <span className="text-foreground">{l.itemName} · {l.itemCode} <span className="tabular-nums text-muted-foreground">{l.quantity} {l.unit}</span></span>
               <StatusPill variant={l.state === 'posted' ? 'won' : l.state === 'not_stocked' ? 'neutral' : 'warn'}>{t(`stock.state.${l.state}`)}</StatusPill>
             </li>
           ))}
@@ -80,7 +80,7 @@ export const SiteReportStockPreviewView: React.FC<{ preview: StockPreviewResult;
           <ul className="mt-1 space-y-1">
             {preview.blocked.map((l) => (
               <li key={l.consumableId} data-testid="dsr-stock-preview-line" className="text-foreground">
-                <span className="font-medium">{l.itemCode} · {l.itemName}</span> <span className="tabular-nums">{l.quantity} {l.unit}</span>
+                <span className="font-medium">{l.itemName} · {l.itemCode}</span> <span className="tabular-nums">{l.quantity} {l.unit}</span>
                 {' — '}{stockPreviewReason(t as never, l, preview.location)}
                 <span className="mt-0.5 block text-muted-foreground">{stockPreviewFix(t as never, l, preview.location)}</span>
               </li>

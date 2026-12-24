@@ -106,7 +106,7 @@ describe('StockTransferSend (AC-TST-023)', () => {
     await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
     await pickOption(screen.getByRole('combobox', { name: /Receiver/ }), /Site Foreman/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'PIPE - Pipe' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Pipe · PIPE' }));
     await userEvent.type(screen.getByRole('textbox', { name: /^Quantity/ }), qty);
   };
 
@@ -154,8 +154,8 @@ describe('StockTransferSend (AC-TST-023)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Send this transfer?')).toBeInTheDocument();
-    expect(within(dialog).getByText('From CEN - Central to SITE1 - Site one')).toBeInTheDocument();
-    expect(within(dialog).getByText('PIPE - Pipe: 4 pc')).toBeInTheDocument();  // the item, its quantity and unit
+    expect(within(dialog).getByText('From Central · CEN to Site one · SITE1')).toBeInTheDocument();
+    expect(within(dialog).getByText('Pipe · PIPE: 4 pc')).toBeInTheDocument();  // the item, its quantity and unit
     expect(h.send).not.toHaveBeenCalled();                                  // nothing posts before the one confirmation
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send transfer' }));
     await waitFor(() => expect(h.send).toHaveBeenCalledTimes(1));
@@ -182,7 +182,7 @@ describe('StockTransferSend (AC-TST-023)', () => {
     await fillValidTransfer('1,125');
     await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('PIPE - Pipe: 1,125 pc')).toBeInTheDocument();
+    expect(within(dialog).getByText('Pipe · PIPE: 1,125 pc')).toBeInTheDocument();
   });
 
   it.each([['id-ID', '1.5'], ['en-US', '1,5']])('%s: a quantity typed in the other convention ("%s") is refused and nothing is sent', async (numberLocale, typed) => {

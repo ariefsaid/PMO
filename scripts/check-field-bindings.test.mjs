@@ -406,7 +406,7 @@ test('a wrong renderer or unsupported editor override leaves the declared config
 
 test('declared read filters detect lost options, a different source and a label used instead of an ID', () => {
   for (const [file, from, to, status, rule] of [
-    [ON_HAND, 'options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))', '', 'unknown', 'filter-options-unresolved'],
+    [ON_HAND, 'options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} · ${w.code}` }))', '', 'unknown', 'filter-options-unresolved'],
     [MATERIALS, "useAllWorkOrders(view === 'all' && (filterMenuTouched || Boolean(workOrderId)))", 'useProjectPickerOptions()', 'invalid', 'wrong-filter-source'],
     [REVIEW, 'value: p.id, label: projectDisplayName(p)', 'value: p.name, label: projectDisplayName(p)', 'invalid', 'wrong-filter-value'],
     [REVIEW, "project: next.project ?? ''", "project: next.person ?? ''", 'invalid', 'wrong-filter-value'],

@@ -5,6 +5,9 @@
  */
 import { addDays } from 'date-fns/addDays';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
+import { startOfWeek } from 'date-fns/startOfWeek';
+import { format as dfFormat } from 'date-fns/format';
+import type { Locale } from 'date-fns';
 import type { CalendarEvent, EventCalendarDateRange } from '@/src/components/reui/event-calendar/event-calendar-types';
 import type { CalendarTask, TaskPatch } from '@/src/lib/db/tasks';
 import type { MilestoneDate } from '@/src/lib/db/milestones';
@@ -12,9 +15,13 @@ import { parseLocalDate, toIso } from './monthMatrix';
 
 export type WorkTask = CalendarTask;
 
+/**
+ * What one calendar item carries for its own display: the project name, the days it is late (null =
+ * not late, or no org day was given) and whether it is finished. Computed once here so no view reads a clock.
+ */
 export type WorkItem =
-  | { kind: 'task'; id: string; projectId: string | null; task: WorkTask }
-  | { kind: 'milestone'; id: string; projectId: string; task?: undefined };
+  | { kind: 'task'; id: string; projectId: string | null; task: WorkTask; date: string; name: string; projectName: string | null; phaseName: string | null; assigneeName: string | null; lateDays: number | null; done: boolean }
+  | { kind: 'milestone'; id: string; projectId: string; task?: undefined; date: string; name: string; projectName: string | null; phaseName: null; assigneeName: null; lateDays: number | null; done: boolean };
 
 const TASK_DONE = 'Done';
 
@@ -27,8 +34,17 @@ export interface WorkEventOptions {
   withProject?: boolean;
   /** The org day ('YYYY-MM-DD'). Passed by the page; absent = no lateness is claimed. */
   today?: string;
-  /** Localised word for a past-due task (e.g. "Overdue"). Required to render the marker. */
-  lateLabel?: string;
+  /** Localised "Late N days" text. Required to say a title is late. */
+  late?: (days: number) => string;
+  /** The project's name for a phase (a phase row has only the project id). */
+  projectName?: (projectId: string) => string | null | undefined;
+}
+
+/** Whole days an item due on `date` is past `today` (both 'YYYY-MM-DD'); null when it is not past. */
+export function daysLate(date: string, today: string | undefined): number | null {
+  if (!today) return null;
+  const days = differenceInCalendarDays(parseLocalDate(today), parseLocalDate(date));
+  return days > 0 ? days : null;
 }
 
 export function toWorkEvents(
@@ -39,10 +55,13 @@ export function toWorkEvents(
 ): CalendarEvent<WorkItem>[] {
   const taskEvents = tasks.map((task): CalendarEvent<WorkItem> => {
     const start = parseLocalDate(task.end_date);
-    const late = Boolean(opts.today && opts.lateLabel && task.status !== TASK_DONE && task.end_date < opts.today);
+    const done = task.status === TASK_DONE;
+    const lateDays = done ? null : daysLate(task.end_date, opts.today);
+    const projectName = task.project_name ?? null;
     const title = [
-      ...(late ? [opts.lateLabel!] : []),
-      opts.withProject && task.project_name ? `${task.project_name} · ${task.name}` : task.name,
+      task.name,
+      ...(lateDays !== null && opts.late ? [opts.late(lateDays)] : []),
+      ...(opts.withProject && projectName ? [projectName] : []),
       ...(task.assignee_name ? [task.assignee_name] : []),
     ].join(' · ');
     return {
@@ -52,25 +71,93 @@ export function toWorkEvents(
       end: addDays(start, 1),
       allDay: true,
       readOnly: !canMove(task),
-      color: task.status === TASK_DONE ? 'var(--color-mark-neutral)' : 'var(--color-primary)',
-      data: { kind: 'task', id: task.id, projectId: task.project_id, task },
+      color: done ? 'var(--color-mark-neutral)' : 'var(--color-primary)',
+      data: { kind: 'task', id: task.id, projectId: task.project_id, task, date: task.end_date, name: task.name, projectName, phaseName: task.milestone_name ?? null, assigneeName: task.assignee_name ?? null, lateDays, done },
     };
   });
   const milestoneEvents = milestones.map((m): CalendarEvent<WorkItem> => {
     const start = parseLocalDate(m.targetDate);
+    // A phase is late only when its row says it is unfinished. A row with no value (`done` absent) claims nothing.
+    const lateDays = m.done === false ? daysLate(m.targetDate, opts.today) : null;
+    const projectName = opts.projectName?.(m.projectId) ?? null;
+    const title = [m.name, ...(lateDays !== null && opts.late ? [opts.late(lateDays)] : []), ...(opts.withProject && projectName ? [projectName] : [])].join(' · ');
     return {
       id: `milestone:${m.id}`,
-      title: m.name,
+      title,
       start,
       end: addDays(start, 1),
       allDay: true,
       readOnly: true,
       priority: 1,
       color: 'var(--color-warning)',
-      data: { kind: 'milestone', id: m.id, projectId: m.projectId },
+      data: { kind: 'milestone', id: m.id, projectId: m.projectId, date: m.targetDate, name: m.name, projectName, phaseName: null, assigneeName: null, lateDays, done: m.done === true },
     };
   });
   return [...milestoneEvents, ...taskEvents];
+}
+
+/** Late tasks and late phases inside a `[from, to)` window: the finding line's two numbers. */
+export function countLate(
+  tasks: readonly WorkTask[],
+  milestones: readonly MilestoneDate[],
+  today: string | undefined,
+  window: { from: string; to: string } | null,
+): { tasks: number; phases: number } {
+  if (!today || !window) return { tasks: 0, phases: 0 };
+  const inside = (date: string) => date >= window.from && date < window.to;
+  return {
+    tasks: tasks.filter((t) => t.status !== TASK_DONE && inside(t.end_date) && daysLate(t.end_date, today) !== null).length,
+    phases: milestones.filter((m) => m.done === false && inside(m.targetDate) && daysLate(m.targetDate, today) !== null).length,
+  };
+}
+
+/**
+ * The assignee's other open tasks in the week of `target`, read only from tasks already loaded.
+ * Returns null when that week is not fully inside the loaded `[from, to)` window (nothing is
+ * claimed about a week that was not read), or when the task has no assignee. An empty list means
+ * "none found in what was read", never "free capacity": callers show a line only for a non-empty list.
+ */
+export function otherTasksInWeek(
+  task: WorkTask,
+  target: string,
+  tasks: readonly WorkTask[],
+  loaded: { from: string; to: string } | null,
+  weekStartsOn: 0 | 1 = 1,
+): WorkTask[] | null {
+  if (!task.assignee_id || !loaded) return null;
+  const weekStart = startOfWeek(parseLocalDate(target), { weekStartsOn });
+  const from = toIso(weekStart);
+  const to = toIso(addDays(weekStart, 7));
+  if (from < loaded.from || to > loaded.to) return null;
+  return tasks
+    .filter((other) => other.id !== task.id && other.assignee_id === task.assignee_id && other.status !== TASK_DONE && other.end_date >= from && other.end_date < to)
+    .sort((a, b) => a.end_date.localeCompare(b.end_date) || a.name.localeCompare(b.name));
+}
+
+/** The item nearest in time to a window that holds none, from what is already loaded. Null when nothing else is loaded. */
+export function nearestOutside(
+  tasks: readonly WorkTask[],
+  milestones: readonly MilestoneDate[],
+  window: { from: string; to: string } | null,
+): { name: string; date: string } | null {
+  if (!window) return null;
+  const all = [
+    ...tasks.map((t) => ({ name: t.name, date: t.end_date })),
+    ...milestones.map((m) => ({ name: m.name, date: m.targetDate })),
+  ].filter((item) => item.date < window.from || item.date >= window.to);
+  if (all.length === 0) return null;
+  const gap = (date: string) => (date < window.from ? differenceInCalendarDays(parseLocalDate(window.from), parseLocalDate(date)) : differenceInCalendarDays(parseLocalDate(date), parseLocalDate(window.to)) + 1);
+  return all.sort((a, b) => gap(a.date) - gap(b.date) || a.date.localeCompare(b.date))[0];
+}
+
+/**
+ * A due-date-only move (the drawer): the start date stays, as the drawer says. Null when the new
+ * due date is the same, or falls before the start (the task could not hold that range).
+ */
+export function dueDateMove(task: WorkTask, target: string): { patch: Pick<TaskPatch, 'start_date' | 'end_date'>; days: number } | null {
+  if (!target || target === task.end_date) return null;
+  if (task.start_date && target < task.start_date) return null;
+  return { patch: { end_date: target }, days: differenceInCalendarDays(parseLocalDate(target), parseLocalDate(task.end_date)) };
 }
 
 /** The patch for dropping `task` on `day`: due date moves; a start date shifts by the same distance. */
@@ -84,4 +171,63 @@ export function movedTaskDates(task: WorkTask, day: Date): Pick<TaskPatch, 'star
 /** The calendar's half-open visible range as a `[from, to)` ISO-date window for the task read. */
 export function windowForRange(range: EventCalendarDateRange): { from: string; to: string } {
   return { from: toIso(range.start), to: toIso(range.end) };
+}
+
+/** The week's first day as the event calendar reads it from the locale (Sunday when the locale names none). */
+export function localeWeekStart(locale: Locale): 0 | 1 {
+  return locale.options?.weekStartsOn === 1 ? 1 : 0;
+}
+
+export type WorkViewName = 'month' | 'week' | 'day' | 'agenda';
+export const WORK_VIEWS: readonly WorkViewName[] = ['month', 'week', 'day', 'agenda'];
+
+/** `[from, to)` of the period a view shows for an anchor day: the month (month and agenda), the week or the day. */
+export function periodRange(view: WorkViewName, date: Date, weekStartsOn: 0 | 1 = 1): { from: string; to: string } {
+  if (view === 'month' || view === 'agenda') {
+    return { from: toIso(new Date(date.getFullYear(), date.getMonth(), 1)), to: toIso(new Date(date.getFullYear(), date.getMonth() + 1, 1)) };
+  }
+  if (view === 'week') {
+    const start = startOfWeek(date, { weekStartsOn });
+    return { from: toIso(start), to: toIso(addDays(start, 7)) };
+  }
+  return { from: toIso(date), to: toIso(addDays(date, 1)) };
+}
+
+/**
+ * The period's name for the toolbar (`long`, with the year) or inside a sentence (`short`: "Desember").
+ * Plain hyphen between days, never a dash, as everywhere else in the app's text.
+ */
+export function periodName(view: WorkViewName, date: Date, locale: Locale, style: 'long' | 'short'): string {
+  const long = style === 'long';
+  if (view === 'month' || view === 'agenda') return dfFormat(date, long ? 'LLLL yyyy' : 'LLLL', { locale });
+  if (view === 'day') return dfFormat(date, long ? 'EEEE, d MMM yyyy' : 'd MMM', { locale });
+  const start = startOfWeek(date, { weekStartsOn: localeWeekStart(locale) });
+  const end = addDays(start, 6);
+  const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+  const tail = dfFormat(end, long ? 'd MMM yyyy' : 'd MMM', { locale });
+  const head = sameMonth ? dfFormat(start, 'd', { locale }) : dfFormat(start, long && start.getFullYear() !== end.getFullYear() ? 'd MMM yyyy' : 'd MMM', { locale });
+  return `${head} - ${tail}`;
+}
+
+/** Read `?view=`: anything that is not one of the four views falls back to the default. */
+export function parseWorkView(raw: string | null, fallback: WorkViewName): WorkViewName {
+  return (WORK_VIEWS as readonly string[]).includes(raw ?? '') ? (raw as WorkViewName) : fallback;
+}
+
+/** Read `?date=YYYY-MM-DD`: a malformed or impossible day is no day at all. */
+export function parseWorkDate(raw: string | null): Date | undefined {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return undefined;
+  const parsed = parseLocalDate(raw);
+  return Number.isNaN(parsed.getTime()) || toIso(parsed) !== raw ? undefined : parsed;
+}
+
+/**
+ * The `[from, to)` window every view loads for an anchor day: the month grid of that day, whole weeks
+ * and the few days around the month included. Week, day and agenda all sit inside it, so moving between
+ * views and between days or weeks of the same month reads nothing new.
+ */
+export function loadWindowFor(date: Date, weekStartsOn: 0 | 1): { from: string; to: string } {
+  const first = new Date(date.getFullYear(), date.getMonth(), 1);
+  const last = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+  return { from: toIso(startOfWeek(first, { weekStartsOn })), to: toIso(addDays(startOfWeek(last, { weekStartsOn }), 7)) };
 }

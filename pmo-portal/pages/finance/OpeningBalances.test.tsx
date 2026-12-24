@@ -55,8 +55,8 @@ describe('Opening balances screen (AC-OBS-004..006)', () => {
     renderPage();
     const card = screen.getByRole('region', { name: /CEN · Central yard/ });
     expect(within(card).getByText(/loaded .* by Dewi Admin/)).toBeTruthy();
-    expect(within(card).getByText('BOLT · Bolt')).toBeTruthy();
-    expect(within(card).getByText('NUT · Nut')).toBeTruthy();
+    expect(within(card).getByText('Bolt · BOLT')).toBeTruthy();
+    expect(within(card).getByText('Nut · NUT')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'WO-2026-0001 · Pipeline' })).getByText('L1 · Line one')).toBeTruthy();
   });
 
@@ -79,7 +79,7 @@ describe('Opening balances screen (AC-OBS-004..006)', () => {
     state.allowed = false;
     renderPage();
     expect(state.enabled).toBe(false);
-    expect(screen.queryByText('BOLT · Bolt')).toBeNull();
+    expect(screen.queryByText('Bolt · BOLT')).toBeNull();
   });
 
   it('AC-OBS-007 an opted-out organisation cannot request opening-balance data', () => {

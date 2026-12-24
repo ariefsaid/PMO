@@ -61,7 +61,7 @@ const renderPage = () => {
 
 async function pickPair() {
   await userEvent.click(await screen.findByRole('combobox', { name: /^Item/ }));
-  await userEvent.click(await screen.findByRole('option', { name: /CAB - Cable 4mm/ }));
+  await userEvent.click(await screen.findByRole('option', { name: /Cable 4mm · CAB/ }));
   await pickOption(screen.getByRole('combobox', { name: 'Warehouse' }), /Central/);
 }
 
