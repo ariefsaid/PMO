@@ -70,7 +70,12 @@
       "whereNoArea": "tanpa area absen",
       "notSent": "Absen belum terkirim",
       "lostConnection": "Tidak ada sambungan. Foto Anda masih ada. Waktu dicatat saat terkirim.",
-      "sendAgain": "Kirim lagi"
+      "sendAgain": "Kirim lagi",
+      "outside": "{{m}} m di luar area kerja",
+      "outsideSub": "Pengawas Anda perlu menyetujui absen ini",
+      "inside": "Di dalam area kerja",
+      "whereInside": "di dalam area kerja",
+      "whereOutside": "di luar area kerja"
     }
   },
   "roster": {

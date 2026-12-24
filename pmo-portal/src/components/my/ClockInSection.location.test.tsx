@@ -15,7 +15,8 @@ vi.mock('@/src/hooks/useMyHome', () => ({ useMyAbsence: () => ({ data: null }) }
 import { ClockInSection } from './ClockInSection';
 
 const base = { project_name: 'Site A', crew_id: 'c1', crew_name: 'Crew 1', my_worker_id: 'pw1', is_controller: false };
-const withArea = { ...base, work_order_id: 'w1', title: 'Slab works', has_area: true };
+const area = { lat: 0, lng: 0, radius_m: 100 };
+const withArea = { ...base, work_order_id: 'w1', title: 'Slab works', has_area: true, area };
 const noArea = { ...base, work_order_id: 'w2', title: 'Pipe works', has_area: false };
 
 const geo = { getCurrentPosition: vi.fn(), watchPosition: vi.fn() };
@@ -67,10 +68,9 @@ describe('AC-PCI-014 clock-in location', () => {
   it('a work order with an area reads the position exactly once, when the form opens, never watches, and sends it with the crew', async () => {
     mount([withArea]);
     await userEvent.click(screen.getByRole('button', { name: 'Clock in' }));
-    expect(await screen.findByText('Position read')).toBeInTheDocument();
+    // The position is about 56 m from the centre of a 100 m area: inside.
+    expect(await screen.findByText('Inside the work area')).toBeInTheDocument();
     expect(screen.getByText('Accuracy about 12 m')).toBeInTheDocument();
-    // The client holds no area, so it claims neither inside nor outside: the database's answer says the rest.
-    expect(screen.queryByText(/inside|outside/i)).not.toBeInTheDocument();
     expect(h.checkIn).not.toHaveBeenCalled();
     await slideToEnd();
     await waitFor(() => expect(h.checkIn).toHaveBeenCalledTimes(1));
@@ -86,11 +86,33 @@ describe('AC-PCI-014 clock-in location', () => {
     h.checkIn.mockResolvedValue({ status: 'pending', outcome: 'outside', id: 'r1' });
     mount([withArea]);
     await userEvent.click(screen.getByRole('button', { name: 'Clock in' }));
-    await screen.findByText('Position read');
+    await screen.findByText('Inside the work area');
     await slideToEnd();
     expect(await screen.findByText(/outside the work area/i)).toBeInTheDocument();
     expect(screen.queryByText(/Clocked in at/)).not.toBeInTheDocument();
     expect(screen.getByText(/Waiting for your supervisor to approve/)).toBeInTheDocument();
+  });
+
+  it('outside the area: the distance from the centre, who approves, a new read, and the slide asks for approval; the database answer stays final', async () => {
+    geo.getCurrentPosition.mockImplementation((ok: PositionCallback) => ok({ coords: { latitude: 0.005, longitude: 0, accuracy: 12 } } as GeolocationPosition));
+    h.checkIn.mockResolvedValue({ status: 'recorded', outcome: 'inside' });
+    mount([withArea]);
+    await userEvent.click(screen.getByRole('button', { name: 'Clock in' }));
+    expect(await screen.findByText('556 m outside the work area')).toBeInTheDocument();
+    expect(screen.getByText('Your supervisor has to approve this clock-in')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Read position again' })).toBeInTheDocument();
+    expect(screen.getByText('Slide to ask for approval')).toBeInTheDocument();
+    await slideToEnd();
+    // The phone still sends the position; whatever the database answers is what the home shows.
+    await waitFor(() => expect(h.checkIn).toHaveBeenCalledWith(expect.objectContaining({ position: { lat: 0.005, lng: 0, accuracy: 12 }, noPosition: false })));
+    expect(await screen.findByText(/Clocked in at/)).toBeInTheDocument();
+  });
+
+  it('a database without the area keeps "Position read" and claims neither inside nor outside', async () => {
+    mount([{ ...withArea, area: undefined }]);
+    await userEvent.click(screen.getByRole('button', { name: 'Clock in' }));
+    expect(await screen.findByText('Position read')).toBeInTheDocument();
+    expect(screen.queryByText(/inside|outside/i)).not.toBeInTheDocument();
   });
 
   it('blocked location says so on the form, offers a new read, and the person can still send: it goes to the supervisor without a position', async () => {
@@ -137,7 +159,7 @@ describe('AC-PCI-014 clock-in location', () => {
     Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, assign, search: '?clockin=w1', pathname: '/my' } });
     mount([withArea]);
     expect(await screen.findByTestId('clock-in-form')).toBeInTheDocument();
-    await screen.findByText('Position read');
+    await screen.findByText('Inside the work area');
     expect(geo.getCurrentPosition).toHaveBeenCalledTimes(1);
     expect(h.checkIn).not.toHaveBeenCalled();
   });

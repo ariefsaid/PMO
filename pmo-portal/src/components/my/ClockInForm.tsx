@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { CameraIcon, CircleAlertIcon, MapPinIcon, RefreshCwIcon, XIcon } from 'lucide-react';
+import { CameraIcon, CheckIcon, CircleAlertIcon, MapPinIcon, RefreshCwIcon, XIcon } from 'lucide-react';
 import { Dialog, DialogDescription, DialogPopup, DialogPortal, DialogTitle } from '@/src/components/shadcn/dialog';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -12,8 +12,8 @@ import { usePhoneCheckIn, useUploadCheckInPhoto } from '@/src/hooks/usePhoneChec
 import { useRefusalText } from '@/src/lib/refusals';
 import { parseRefusal } from '@/src/lib/refusals';
 import { isNoReplyError } from '@/src/lib/classifyMutationError';
-import { PositionError, readPositionOnce, type Fix, type PositionFailure } from '@/src/lib/position';
-import { formatInstantTime } from '@/src/lib/format';
+import { distanceMeters, PositionError, readPositionOnce, type Fix, type PositionFailure } from '@/src/lib/position';
+import { formatInstantTime, formatNumberMax2 } from '@/src/lib/format';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import type { CheckInOutcome } from '@/src/lib/repositories/phoneCheckIn';
 import type { MyHomeCheckIn, MyHomeWorkOrder } from '@/src/lib/repositories/myHome';
@@ -90,7 +90,10 @@ export const ClockInForm: React.FC<ClockInFormProps> = ({ workOrder: wo, locatio
   const cameraBlocked = camera.state === 'blocked' && !photo;
   const position = pos.state === 'ok' ? pos.fix : undefined;
   // Without a photo or without the position of a work order with an area, the database makes it a request for the supervisor.
-  const willAsk = cameraBlocked || (Boolean(wo.has_area) && !position);
+  // The phone holds the area (3095), so it can say inside or outside with the database's formula; the database answer stays final.
+  const metres = position && wo.area ? distanceMeters(position, wo.area) : null;
+  const outside = metres !== null && wo.area ? metres > wo.area.radius_m : false;
+  const willAsk = cameraBlocked || (Boolean(wo.has_area) && !position) || outside;
   const slideReady = Boolean(photo) || cameraBlocked;
   const reading = pos.state === 'reading';
   const reason = !slideReady ? t('myHome:clockIn.form.photoFirst', 'Take a photo first')
@@ -140,7 +143,8 @@ export const ClockInForm: React.FC<ClockInFormProps> = ({ workOrder: wo, locatio
 
   const nowText = formatInstantTime(new Date().toISOString());
   const where = wo.has_area
-    ? (position ? t('myHome:clockIn.form.whereRead', 'position read') : t('myHome:clockIn.form.whereNone', 'no position'))
+    ? (metres !== null ? (outside ? t('myHome:clockIn.form.whereOutside', 'outside the work area') : t('myHome:clockIn.form.whereInside', 'inside the work area'))
+      : position ? t('myHome:clockIn.form.whereRead', 'position read') : t('myHome:clockIn.form.whereNone', 'no position'))
     : t('myHome:clockIn.form.whereNoArea', 'no check-in area');
   const slideLabel = willAsk ? t('myHome:clockIn.form.slideAsk', 'Slide to ask for approval') : t('myHome:clockIn.form.slide', 'Slide to clock in');
 
@@ -162,6 +166,15 @@ export const ClockInForm: React.FC<ClockInFormProps> = ({ workOrder: wo, locatio
       return <PosRow tone="muted" title={t('myHome:clockIn.form.noAreaTitle', 'Location not asked')} sub={t('myHome:clockIn.form.noAreaSub', 'This work order has no check-in area yet')} />;
     }
     if (pos.state === 'reading') return <PosRow tone="muted" title={t('myHome:clockIn.form.reading', 'Reading your position…')} sub={t('myHome:clockIn.form.readingSub', 'Usually a few seconds')} />;
+    if (pos.state === 'ok' && metres !== null) {
+      const accuracy = t('myHome:clockIn.form.accuracy', 'Accuracy about {{m}} m', { m: Math.round(pos.fix.accuracy) });
+      return outside
+        ? <PosRow tone="warn" title={t('myHome:clockIn.form.outside', '{{m}} m outside the work area', { m: formatNumberMax2(Math.round(metres)) })}
+            sub={t('myHome:clockIn.form.outsideSub', 'Your supervisor has to approve this clock-in')}
+            action={<Button variant="outline" className="min-h-11 min-w-11 px-0" aria-label={t('myHome:clockIn.form.readAgain', 'Read position again')} onClick={() => void readPosition()}><RefreshCwIcon className="size-4" aria-hidden="true" /></Button>} />
+        : <PosRow tone="ok" title={t('myHome:clockIn.form.inside', 'Inside the work area')} sub={accuracy}
+            action={<CheckIcon className="size-5 text-success-text" aria-hidden="true" />} />;
+    }
     if (pos.state === 'ok') {
       return (
         <PosRow tone="ok" title={t('myHome:clockIn.form.positionRead', 'Position read')}

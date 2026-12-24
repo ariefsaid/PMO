@@ -54,3 +54,13 @@ export function documentAllowsCamera(doc: Document = document): boolean {
   if (policy && typeof policy.allowsFeature === 'function') return policy.allowsFeature('camera');
   return true;
 }
+
+/**
+ * Metres between two points, the same formula as the database's `geo_distance_m` (haversine, earth radius 6371008.8 m), so the figure the
+ * phone shows is the one the database returns. The database still decides inside or outside (outside only when distance > radius).
+ */
+export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+}

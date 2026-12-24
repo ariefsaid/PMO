@@ -105,7 +105,7 @@ export const ClockInSection: React.FC<{
     }
     return (
       <StateRow data-testid="clock-in-state" icon={<CircleAlertIcon className="size-5 text-destructive-text" aria-hidden="true" />}
-        title={t('myHome:clockIn.refusedTitle', '{{who}} refused this clock-in', { who: who.charAt(0).toUpperCase() + who.slice(1) })}
+        title={t('myHome:clockIn.refusedTitle', '{{who}} refused this clock-in', { who: c.by ?? who.charAt(0).toUpperCase() + who.slice(1) })}
         sub={c.reason ? `\u201C${c.reason}\u201D` : ''} />
     );
   };

@@ -69,6 +69,17 @@ describe('clock-in result state', () => {
     expect(await screen.findByTestId('clock-in-form')).toBeInTheDocument();
     expect(h.checkIn).not.toHaveBeenCalled();
   });
+  it('#3237 a refusal names the person who refused when the database gives the name, and the role when it does not', () => {
+    const { unmount } = mount([wo({ check_in: { state: 'rejected', at: '2026-11-22T00:20:00Z', reason: 'too dark', by: 'Hendra S.' } })], 'site_supervisor');
+    expect(screen.getByTestId('clock-in-state')).toHaveTextContent('Hendra S. refused this clock-in');
+    unmount();
+    mount([wo({ check_in: { state: 'rejected', at: '2026-11-22T00:20:00Z', reason: 'too dark' } })], 'site_supervisor');
+    expect(screen.getByTestId('clock-in-state')).toHaveTextContent('Site Supervisor refused this clock-in');
+  });
+  it('#3237 waiting stays with the role name even when a name exists, since several people may decide', () => {
+    mount([wo({ check_in: { state: 'pending', at: '2026-11-22T00:20:00Z', outcome: 'outside', by: 'Hendra S.' } })], 'site_supervisor');
+    expect(screen.getByTestId('clock-in-state')).toHaveTextContent('Waiting for Site Supervisor to approve');
+  });
   it('#3237 a tap on the home records nothing: the home has no hours field and "Clock in" opens the form', async () => {
     mount([wo()]);
     expect(screen.queryByLabelText(/hours/i)).not.toBeInTheDocument();

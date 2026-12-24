@@ -1,10 +1,10 @@
--- 1980_my_home_visible_crews_once.test.sql -- migration 1980: my_home names the caller's rostered work orders without calling
+-- 1980_my_home_visible_crews_once.test.sql -- migrations 1980 and 3095 (area and the decider's name): my_home names the caller's rostered work orders without calling
 -- light_can_see_crew once per rostered crew of the organisation, and names exactly the same ones.
 -- MUTATION NOTE: put `and public.light_can_see_crew(c.id)` back in my_home's roster filter (1552's body) and
 -- 'my_home calls no per-crew visibility helper' goes red (one call per live roster row); the row assertions stay green.
 begin;
 create extension if not exists pgtap;
-select plan(9);
+select plan(14);
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values
   ('19800000-0000-0000-0000-00000000000a', 'VC Org',   'IDR', true),
@@ -51,6 +51,14 @@ create or replace function pg_temp.wos(p_uid uuid) returns text[] language sql a
   select coalesce(array_agg(w->>'title' order by w->>'title'), '{}') from jsonb_array_elements(pg_temp.home(p_uid)->'work_orders') w;
 $$;
 
+
+-- 3095: the area of the caller's own work orders and, after a refusal, who refused. WO 1 (foreman's) and WO 5 (another org) have an area; WO 2 has none.
+update work_orders set area_lat = -6.2, area_lng = 106.8, area_radius_m = 150 where id in ('19800000-0000-0000-0000-000000000401', '19800000-0000-0000-0000-000000000405');
+insert into phone_check_ins (org_id, work_order_id, worker_id, requester_id, crew_id, work_date, hours, outcome, status, decided_by, decided_at, decision_reason)
+select '19800000-0000-0000-0000-00000000000a', '19800000-0000-0000-0000-000000000402', '19800000-0000-0000-0000-000000000f01', '19800000-0000-0000-0000-0000000000a2',
+       '19800000-0000-0000-0000-000000000c02', public.equipment_org_today('19800000-0000-0000-0000-00000000000a'), 0, 'outside', 'rejected',
+       '19800000-0000-0000-0000-0000000000a1', now(), 'too dark';
+
 set local track_functions = 'all';
 select is(pg_temp.wos('19800000-0000-0000-0000-0000000000a1'), array['VC WO 1'], 'the foreman sees the work order of the crew they lead and no other');
 select is(pg_temp.wos('19800000-0000-0000-0000-0000000000a2'), array['VC WO 2'], 'the field user sees the crew they are placed in today, not the one they left');
@@ -68,6 +76,12 @@ select is(pg_temp.wos('19800000-0000-0000-0000-0000000000a2'),
     where r.org_id = '19800000-0000-0000-0000-00000000000a' and public.light_can_see_crew(c.id)),
   'the rows equal the per-crew helper''s answer');
 select ok(position('light_can_see_crew' in (select prosrc from pg_proc where oid = 'public.my_home'::regproc)) = 0, 'my_home''s body names no per-crew helper');
+
+select is(pg_temp.home('19800000-0000-0000-0000-0000000000a1')->'work_orders'->0->'area', '{"lat": -6.2, "lng": 106.8, "radius_m": 150}'::jsonb, '3095 the area is on the caller''s own led work order');
+select is(pg_temp.home('19800000-0000-0000-0000-0000000000a2')->'work_orders'->0->'area', 'null'::jsonb, '3095 a work order with no area carries null');
+select is((select count(*)::int from jsonb_array_elements(pg_temp.home('19800000-0000-0000-0000-0000000000a1')->'work_orders') w where w->>'title' = 'VC WO 5'), 0, '3095 another organisation''s work order and its area are not returned');
+select is(pg_temp.home('19800000-0000-0000-0000-0000000000a2')->'work_orders'->0->'check_in'->>'by', 'VC Foreman', '3095 a refused check-in names who refused');
+select is(pg_temp.home('19800000-0000-0000-0000-0000000000a3')->'work_orders', '[]'::jsonb, '3095 a person in no crew gets no area and no name');
 
 select set_config('request.jwt.claims', '{}', true);
 select throws_ok($$ select public.my_home() $$, '42501', 'not authenticated', 'a caller without a session cannot read the phone home');
