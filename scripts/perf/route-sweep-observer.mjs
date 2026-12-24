@@ -91,7 +91,9 @@ export function routeSweepObserver(apiOrigin = '127.0.0.1:54321') {
     const main = mainNode;
     if (!main) return;
     const needHeading = S.heading === null || S.first === null || S.firstViewport === null || S.firstUsefulContent === null;
-    const h = needHeading ? [...main.querySelectorAll('h1:not(.sr-only)')].find(visible) : null;
+    // A phone page may keep its h1 for screen readers and show the period as an h2 (Calendar.tsx).
+    const h = needHeading ? ([...main.querySelectorAll('h1:not(.sr-only)')].find(visible)
+      ?? (main.querySelector('h1 > .sr-only') ? [...main.querySelectorAll('h2')].find(visible) : null)) : null;
     if (h && S.heading === null) S.heading = now;
     if (h && S.first === null && !busy(main)) S.first = now;
     // A deferred section below the screen must not hold the first-screen milestone.
