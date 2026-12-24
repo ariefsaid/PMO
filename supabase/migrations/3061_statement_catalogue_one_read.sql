@@ -98,3 +98,78 @@ begin
   return v_result;
 end;
 $$;
+
+-- drops: get_financial_statement_catalogue(uuid) | "select exists(" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "select 1 from public.erp_financial_statement_availability a" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "join public.erp_financial_statement_snapshot s on s.snapshot_id=a.snapshot_id and s.org_id=v_org_id" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "where a.snapshot_id is not null" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "and ((p_project_id is null and (" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "or (s.scope_kind='project' and s.project_id is not null" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and coalesce(jsonb_typeof(v_project_map)='object'" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and v_project_map ? s.project_id::text" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and jsonb_typeof(v_project_map->s.project_id::text)='string'" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and btrim(v_project_map->>s.project_id::text)<>'',false)" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and exists(select 1 from public.projects p where p.id=s.project_id and p.org_id=v_org_id))))" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "or (p_project_id is not null and s.scope_kind='project' and s.project_id=p_project_id))" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and (s.source_generation is distinct from a.source_generation or s.as_of is distinct from a.last_success_at" | The same check, made on the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "or s.capture_completed_at is distinct from a.capture_completed_at)" | The same check, made on the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | ") or exists(" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "(s.scope_kind='company' and s.project_id is null)" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "group by s.snapshot_id" | The same check, made on the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "having count(distinct s.display_precision)>1 or count(distinct s.display_rounding_method)>1" | The same check, made on the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "or count(distinct s.capture_started_at)>1 or count(distinct s.capture_completed_at)>1" | The same check, made on the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "group by s.period_kind,s.current_start" | The same check, made on the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "having count(distinct (s.current_end,s.prior_start,s.prior_end))>1" | The same check, made on the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | ") into v_bad;" | The same check, made on the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "return (" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "select company_label,calendar,last_success_at,snapshot_id,source_generation,capture_started_at,capture_completed_at,delayed" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "s.period_kind,s.current_start,s.current_end,s.prior_start,s.prior_end" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "where a.snapshot_id is not null and s.capture_started_at is not null" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "), period_rows as (" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "select distinct period_kind,current_start,current_end,prior_start,prior_end from candidates" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "from period_rows" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "), scope_keys as (select distinct scope_kind,project_id from candidates), scopes as (" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "select coalesce(jsonb_agg(jsonb_build_object('scopeKind',scope.scope_kind,'projectId',scope.project_id," | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "'statements',(select coalesce(jsonb_agg(k.statement order by case k.statement when 'trial_balance' then 0 when 'profit_and_loss' then 1 else 2 end),'[]'::jsonb)" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "from (select distinct c.statement from candidates c where c.scope_kind=scope.scope_kind and c.project_id is not distinct from scope.project_id) k)," | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "'viewKinds',(select coalesce(jsonb_agg(k.view_kind order by case k.view_kind when 'account_breakdown' then 0 else 1 end),'[]'::jsonb)" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "from (select distinct c.view_kind from candidates c where c.scope_kind=scope.scope_kind and c.project_id is not distinct from scope.project_id) k)" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | ") order by case scope.scope_kind when 'company' then 0 else 1 end,scope.project_id),'[]'::jsonb) value" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "from scope_keys scope" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "select jsonb_build_object(" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "'periods',periods.value,'scopes',scopes.value" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | ") from periods cross join scopes left join generation_row g on true" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | ");" | The same answer, built from the rows already read.
+-- drops: get_financial_statement_catalogue(uuid) | "select 1 from public.erp_financial_statement_availability a" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "join public.erp_financial_statement_snapshot s on s.snapshot_id=a.snapshot_id and s.org_id=v_org_id" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "where a.snapshot_id is not null" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "and ((p_project_id is null and (" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "or (s.scope_kind='project' and s.project_id is not null" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and coalesce(jsonb_typeof(v_project_map)='object'" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and v_project_map ? s.project_id::text" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and jsonb_typeof(v_project_map->s.project_id::text)='string'" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and btrim(v_project_map->>s.project_id::text)<>'',false)" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and exists(select 1 from public.projects p where p.id=s.project_id and p.org_id=v_org_id))))" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "or (p_project_id is not null and s.scope_kind='project' and s.project_id=p_project_id))" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | ") or exists(" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "select 1 from public.erp_financial_statement_availability a" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "join public.erp_financial_statement_snapshot s on s.snapshot_id=a.snapshot_id and s.org_id=v_org_id" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "where a.snapshot_id is not null" | The snapshots are read once in chosen; each check reads that.
+-- drops: get_financial_statement_catalogue(uuid) | "and ((p_project_id is null and (" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "(s.scope_kind='company' and s.project_id is null)" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "or (s.scope_kind='project' and s.project_id is not null" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and coalesce(jsonb_typeof(v_project_map)='object'" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and v_project_map ? s.project_id::text" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and jsonb_typeof(v_project_map->s.project_id::text)='string'" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and btrim(v_project_map->>s.project_id::text)<>'',false)" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and exists(select 1 from public.projects p where p.id=s.project_id and p.org_id=v_org_id))))" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "or (p_project_id is not null and s.scope_kind='project' and s.project_id=p_project_id))" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and ((p_project_id is null and (" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "(s.scope_kind='company' and s.project_id is null)" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "or (s.scope_kind='project' and s.project_id is not null" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and coalesce(jsonb_typeof(v_project_map)='object'" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and v_project_map ? s.project_id::text" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and jsonb_typeof(v_project_map->s.project_id::text)='string'" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and btrim(v_project_map->>s.project_id::text)<>'',false)" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "and exists(select 1 from public.projects p where p.id=s.project_id and p.org_id=v_org_id))))" | The same scope rule, written once: mapped_projects and the filter of chosen.
+-- drops: get_financial_statement_catalogue(uuid) | "or (p_project_id is not null and s.scope_kind='project' and s.project_id=p_project_id))" | The same scope rule, written once: mapped_projects and the filter of chosen.

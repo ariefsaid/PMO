@@ -219,3 +219,15 @@ begin
   );
 end;
 $$;
+
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "select p.statement,p.project_id,p.period_kind,p.current_start,p.current_end,p.prior_start,p.prior_end" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "from public.erp_financial_statement_report_pending p" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "where p.org_id=p_org_id and p.batch_id=v_batch_id and p.side='current'" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "where org_id=p_org_id and batch_id=v_batch_id and statement=v_pair.statement" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "and project_id is not distinct from v_pair.project_id and period_kind=v_pair.period_kind" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "and current_start=v_pair.current_start and current_end=v_pair.current_end" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "and prior_start=v_pair.prior_start and prior_end=v_pair.prior_end and side='current';" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "and prior_start=v_pair.prior_start and prior_end=v_pair.prior_end and side='prior';" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "where org_id=p_org_id and batch_id=v_batch_id and statement=v_pair.statement" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "and project_id is not distinct from v_pair.project_id and period_kind=v_pair.period_kind" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
+-- drops: open_erp_statement_report_batch(uuid,uuid,jsonb) | "and current_start=v_pair.current_start and current_end=v_pair.current_end" | The row is found by its number (org, batch, ordinal) instead of by every plan column.
