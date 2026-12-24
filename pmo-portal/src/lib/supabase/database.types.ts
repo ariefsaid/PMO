@@ -42599,6 +42599,12 @@ export type Database = {
           status: string
         }[]
       }
+      work_order_cost_projects: {
+        Args: never
+        Returns: {
+          project_id: string
+        }[]
+      }
       work_order_dashboard_costs: {
         Args: { p_project_ids: string[] }
         Returns: Json
