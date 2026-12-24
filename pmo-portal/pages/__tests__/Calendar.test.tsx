@@ -2,15 +2,24 @@
  * #1982 — the cross-project Calendar page: shows a task on its due date, opens on ?date=, and the
  * drag gate follows the real role's edit permission. REAL WorkCalendar; only hooks/auth are mocked.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import React from 'react';
+import i18next from 'i18next';
+import enCalendar from '../../public/locales/en/calendar.json';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatDay } from '@/src/lib/format';
 import CalendarPage from '../Calendar';
 import type { CalendarTask } from '@/src/lib/db/tasks';
 
+const { track } = vi.hoisted(() => ({ track: { started: vi.fn(), done: vi.fn(), cancel: vi.fn() } }));
+vi.mock('@/src/lib/analytics', () => ({
+  safeTrack: (fn: () => void) => fn(),
+  trackJobStarted: track.started,
+  trackJobDone: track.done,
+  cancelJobStarted: track.cancel,
+}));
 const may = vi.fn(() => true);
 const { moveTask, calendarState } = vi.hoisted(() => {
   /** One calendar task fixture — typed, so a test may vary any field (owner, project, dates). */
@@ -96,6 +105,11 @@ const LocationProbe: React.FC = () => {
   return <div data-testid="location-probe" data-search={location.search}>{location.pathname}</div>;
 };
 
+const BackButton: React.FC = () => {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>back</button>;
+};
+
 const renderTree = (url = '/calendar?date=2026-11-10') => (
   <MemoryRouter initialEntries={[url]}>
     <ToastProvider><LocationProbe /><CalendarPage /></ToastProvider>
@@ -103,6 +117,8 @@ const renderTree = (url = '/calendar?date=2026-11-10') => (
 );
 
 const renderPage = (url = '/calendar?date=2026-11-10') => render(renderTree(url));
+
+beforeAll(() => { i18next.addResourceBundle('en', 'calendar', enCalendar, true, true); });
 
 const EXPLAINER = 'Shows tasks and phases that have a date. Meetings are not shown.';
 
@@ -148,14 +164,14 @@ describe('Calendar page (#1982)', () => {
   it('opens on ?date= and shows the task (with project) and the milestone', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'Calendar' })).toBeInTheDocument();
-    expect(screen.getByText('Tower A · Pour slab')).toBeInTheDocument();
+    expect(screen.getByText('Pour slab')).toBeInTheDocument();
     expect(screen.getByText('Handover')).toBeInTheDocument();
   });
 
   it('asks the real-role edit gate for the task before it can be dragged', () => {
     may.mockReturnValue(false);
     renderPage();
-    expect(screen.getByText('Tower A · Pour slab')).toBeInTheDocument();
+    expect(screen.getByText('Pour slab')).toBeInTheDocument();
     expect(may).toHaveBeenCalledWith('edit', 'task', expect.objectContaining({ currentUserId: 'u1' }));
   });
 
@@ -171,7 +187,7 @@ describe('Calendar page (#1982)', () => {
     try {
       renderPage();
       const at = (el: HTMLElement) => ({ clientX: Number(el.getBoundingClientRect().x) + 50, clientY: Number(el.getBoundingClientRect().y) + 50, pointerId: 1, button: 0 });
-      const chip = screen.getByText('Tower A · Pour slab').closest('button')!;
+      const chip = screen.getByText('Pour slab').closest('button')!;
       fireEvent.pointerDown(chip, { ...at(dayCell(12)), pointerType: 'mouse' });
       await act(async () => { fireEvent.pointerMove(window, { ...at(dayCell(12)), clientX: at(dayCell(12)).clientX + 30, pointerId: 1 }); });
       await act(async () => { fireEvent.pointerMove(window, { ...at(dayCell(18)), pointerId: 1 }); });
@@ -224,7 +240,9 @@ describe('Calendar — C5 unknown never shown as nothing', () => {
     }];
     calendarState.today = '2026-11-20';
     renderPage();
-    expect(screen.getByText('Overdue · Tower A · Pour slab · Sam Member')).toBeInTheDocument();
+    const chip = screen.getByText('Pour slab').closest('button')!;
+    expect(chip).toHaveAccessibleName(/Pour slab · Late 8 days · Tower A · Sam Member/);
+    expect(within(chip).getByText('Late 8 days')).toBeInTheDocument();
   });
 });
 
@@ -259,46 +277,50 @@ describe('Calendar — floor: toolbar and chip journeys (floor-tests/calendar.md
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
     await waitFor(() => expect(periodTitle()).toHaveTextContent('October 2026'));
 
-    const today = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(new Date());
+    // Today is the org day (pinned to 10 Nov 2026 here), not the device clock.
     fireEvent.click(screen.getByRole('button', { name: 'Today' }));
-    await waitFor(() => expect(periodTitle()).toHaveTextContent(today));
+    await waitFor(() => expect(periodTitle()).toHaveTextContent('November 2026'));
   });
 
-  it('floor 7: a task chip opens the project Tasks route with ?open=', async () => {
+  it('floor 7: a task chip opens a drawer, and Open task goes to the project Tasks route with ?open=', async () => {
     renderPage();
-    fireEvent.click(chip('Tower A · Pour slab'));
+    fireEvent.click(chip('Pour slab'));
+    expect(screen.getByTestId('location-probe').dataset.search).toBe('?date=2026-11-10');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Open task' }));
     const probe = screen.getByTestId('location-probe');
     expect(probe).toHaveTextContent('/projects/p1/tasks');
     expect(probe.dataset.search).toBe('?open=t1');
   });
 
-  it('floor 8: a milestone chip opens the project timeline', async () => {
+  it('floor 8: a phase chip opens a drawer, and Open phase goes to the project timeline', async () => {
     renderPage();
     fireEvent.click(chip('Handover'));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Open phase' }));
     const probe = screen.getByTestId('location-probe');
     expect(probe).toHaveTextContent('/projects/p1/tasks');
     expect(probe.dataset.search).toBe('?view=timeline');
   });
 
-  it('floor 9: a task chip with no project does nothing (there is nowhere to go)', () => {
+  it('floor 9: a task with no project opens its drawer but has nowhere to go', async () => {
     calendarState.tasks = [{
       id: 't2', name: 'Book the crane', status: 'To Do', project_id: null, project_name: null,
       start_date: null, end_date: '2026-11-12', assignee_id: null, assignee_name: null, created_by: null,
     }];
     renderPage();
     fireEvent.click(chip('Book the crane'));
-    const probe = screen.getByTestId('location-probe');
-    expect(probe).toHaveTextContent('/calendar');
-    expect(probe.dataset.search).toBe('?date=2026-11-10');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('button', { name: 'Open task' })).toBeNull();
+    expect(screen.getByTestId('location-probe').dataset.search).toBe('?date=2026-11-10');
   });
 
-  it('floor 10: a read-only viewer still opens a task from the calendar (drag is what is denied)', async () => {
+  it('floor 10: a read-only viewer still opens a task (drag and the date move are what is denied)', async () => {
     may.mockReturnValue(false);
     renderPage();
-    fireEvent.click(chip('Tower A · Pour slab'));
-    const probe = screen.getByTestId('location-probe');
-    expect(probe).toHaveTextContent('/projects/p1/tasks');
-    expect(probe.dataset.search).toBe('?open=t1');
+    fireEvent.click(chip('Pour slab'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('The task creator or a project manager can move it.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open task' }));
+    expect(screen.getByTestId('location-probe').dataset.search).toBe('?open=t1');
   });
 });
 
@@ -319,21 +341,21 @@ describe('Calendar — move 1: an empty month says so, a failed read retries', (
 
   it('names the empty month and offers the list where every task lives', () => {
     renderPage();
-    expect(screen.getByText('No tasks or phases due in November 2026')).toBeInTheDocument();
+    expect(screen.getByText('No tasks or phases in November 2026')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'My Tasks' })).toHaveAttribute('href', '/my-tasks');
   });
 
   it('does not claim emptiness while the window read is still in flight', () => {
     calendarState.tasksFetching = true;
     renderPage();
-    expect(screen.queryByText(/No tasks or phases due/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No tasks or phases in/)).not.toBeInTheDocument();
   });
 
   it('does not claim emptiness when the phase read failed (that warning already speaks)', () => {
     calendarState.projectsError = true;
     renderPage();
     expect(screen.getByText(/Phases could not be loaded/i)).toBeInTheDocument();
-    expect(screen.queryByText(/No tasks or phases due/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No tasks or phases in/)).not.toBeInTheDocument();
   });
 
   it('shows nothing once the month holds an item', () => {
@@ -342,7 +364,7 @@ describe('Calendar — move 1: an empty month says so, a failed read retries', (
       start_date: null, end_date: '2026-11-12', assignee_id: null, assignee_name: null, created_by: null,
     }];
     renderPage();
-    expect(screen.queryByText(/No tasks or phases due/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No tasks or phases in/)).not.toBeInTheDocument();
   });
 
   it('reads the visible window once on a normal load and adds no request', () => {
@@ -406,7 +428,7 @@ describe('Calendar scope and empty month', () => {
     calendarState.noProjects = true;
     calendarState.milestonesLoading = true;
     renderPage();
-    expect(screen.getByText('No tasks or phases due in November 2026')).toBeInTheDocument();
+    expect(screen.getByText('No tasks or phases in November 2026')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'My Tasks' });
     expect(link).toHaveAttribute('href', '/my-tasks');
     // The shared tap-area pattern (index.css): `.touch-target` gives the ≥44px hit region on a
@@ -442,7 +464,8 @@ describe('Calendar — move 3: the day number leads the cell, today is marked', 
 
   it('puts the day number first in the cell, before the day it is', () => {
     renderPage();
-    expect(cellFor(12).firstElementChild).toBe(dayNumber(12).parentElement);
+    // the cell's content leads with a row whose first child is the day number
+    expect(cellFor(12).firstElementChild?.firstElementChild).toBe(dayNumber(12).parentElement);
   });
 
   it('marks today as the current date on its day number', () => {
@@ -452,13 +475,12 @@ describe('Calendar — move 3: the day number leads the cell, today is marked', 
     expect(dayNumber(11)).not.toHaveAttribute('aria-current');
   });
 
-  it('B7: draws today’s ring 2px clear of the digits, not tight around them', () => {
+  it('draws today as the number on a filled primary disc (approved picture)', () => {
     renderPage();
-    // The marker is the shared geometry contract: an offset outline (2px gap + 2px ring) leaves the
-    // digits on their own, where a plain `ring-2` sits on the box edge and reads as a tight badge.
-    expect(dayNumber(10)).toHaveClass('outline-2', 'outline-offset-2', 'outline-primary');
-    expect(dayNumber(10).className).not.toContain('ring-2');
-    expect(dayNumber(11)).not.toHaveClass('outline-offset-2');
+    // The approved picture draws today as the number on a filled primary disc (it replaces the earlier
+    // offset ring): colour is never the only signal, aria-current says it too.
+    expect(dayNumber(10)).toHaveClass('bg-primary', 'text-primary-foreground');
+    expect(dayNumber(11)).not.toHaveClass('bg-primary');
   });
 });
 
@@ -539,7 +561,7 @@ describe('Calendar — phase retry re-runs only the failed leg', () => {
     calendarState.tasks = [];
     calendarState.projectsFetching = true;
     renderPage();
-    expect(screen.queryByText(/No tasks or phases due/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No tasks or phases in/)).not.toBeInTheDocument();
     expect(screen.getByText(/Phases could not be loaded/i)).toBeInTheDocument();
   });
 
@@ -548,7 +570,7 @@ describe('Calendar — phase retry re-runs only the failed leg', () => {
     calendarState.milestonesLoading = true;
     calendarState.milestonesFetching = true;
     renderPage();
-    expect(screen.queryByText(/No tasks or phases due/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No tasks or phases in/)).not.toBeInTheDocument();
   });
 
   it.each(['pending', 'error'])('never calls the agenda empty while phases are %s', (phase) => {
@@ -568,7 +590,133 @@ describe('Calendar — phase retry re-runs only the failed leg', () => {
     calendarState.noProjects = true;
     calendarState.milestonesLoading = true;
     renderPage();
-    expect(screen.getByText('No tasks or phases due in November 2026')).toBeInTheDocument();
+    expect(screen.getByText('No tasks or phases in November 2026')).toBeInTheDocument();
+  });
+});
+
+
+// #2556 / #3592: view, date and filters live in the address; the finding line counts late work in the
+// shown period; filters narrow what is loaded; a date move reports a started and a done event.
+describe('Calendar — approved redraw: address, finding line, filters, measurement', () => {
+  const T = (o: Record<string, unknown>) => ({
+    id: 't1', name: 'Pour slab', status: 'To Do', project_id: 'p1', project_name: 'Tower A',
+    start_date: null, end_date: '2026-11-12', assignee_id: null, assignee_name: null, created_by: null, ...o,
+  });
+  beforeEach(() => {
+    calendarState.tasks = [
+      T({ id: 'a', name: 'Pour slab', end_date: '2026-11-03', assignee_id: 'u1', assignee_name: 'Rani P.' }),
+      T({ id: 'b', name: 'Safety report', end_date: '2026-11-05', assignee_id: 'u2', assignee_name: 'Bayu S.', project_id: 'p2', project_name: 'Pipe A' }),
+      T({ id: 'c', name: 'Send paint', end_date: '2026-11-20', assignee_id: 'u1', assignee_name: 'Rani P.' }),
+    ];
+    calendarState.milestones = [{ id: 'm1', projectId: 'p1', name: 'Foundation', targetDate: '2026-11-04', done: false }];
+    calendarState.milestonesError = false;
+    calendarState.projectsError = false;
+    calendarState.today = '2026-11-10';
+    resetReads();
+    track.started.mockClear(); track.done.mockClear(); track.cancel.mockClear();
+    HTMLElement.prototype.scrollTo = vi.fn();
+    may.mockReturnValue(true);
+    moveTask.mockReset().mockResolvedValue(undefined);
+  });
+  const search = () => screen.getByTestId('location-probe').dataset.search;
+
+  it('counts late tasks and phases in the shown period, and the link opens the agenda filtered to late', async () => {
+    renderPage();
+    const finding = screen.getByTestId('calendar-finding');
+    expect(finding).toHaveTextContent('2 tasks past due · 1 phase late in November');
+    fireEvent.click(within(finding).getByRole('link', { name: 'See what is late' }));
+    await waitFor(() => expect(search()).toContain('view=agenda'));
+    expect(search()).toContain('late=1');
+    expect(search()).toContain('date=2026-11-01');
+    expect(screen.queryByText('Send paint')).toBeNull();
+    expect(screen.getByText('Pour slab')).toBeInTheDocument();
+  });
+
+  it('keeps the finding line out when nothing is late and claims lateness only from the org day', () => {
+    calendarState.today = '2026-11-01';
+    renderPage();
+    expect(screen.queryByTestId('calendar-finding')).toBeNull();
+  });
+
+  it('reads view, date and filters from the address and falls back on a malformed value', () => {
+    renderPage('/calendar?view=week&date=2026-11-10&scope=mine&late=1&project=p1');
+    expect(screen.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
+    renderPage('/calendar?view=bogus&date=not-a-date&project=%3Cscript%3E');
+    expect(screen.getAllByRole('tab', { name: 'Month' }).some((tab) => tab.getAttribute('aria-selected') === 'true')).toBe(true);
+  });
+
+  it('writes a filter to the address, narrows the loaded work without a new read, and Back undoes it', async () => {
+    const view = render(
+      <MemoryRouter initialEntries={['/calendar?date=2026-11-10']}>
+        <ToastProvider><LocationProbe /><CalendarPage /><BackButton /></ToastProvider>
+      </MemoryRouter>,
+    );
+    const reads = taskWindowKeys().size;
+    fireEvent.click(screen.getByRole('button', { name: 'Mine' }));
+    await waitFor(() => expect(search()).toContain('scope=mine'));
+    expect(screen.getByText('Pour slab')).toBeInTheDocument();
+    expect(screen.queryByText('Safety report')).toBeNull();
+    expect(screen.queryByText('Foundation')).toBeNull();
+    expect(taskWindowKeys().size).toBe(reads);
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+    await waitFor(() => expect(search()).not.toContain('scope=mine'));
+    expect(screen.getByText('Safety report')).toBeInTheDocument();
+    view.unmount();
+  });
+
+  it('says what the filters hid when they leave the period empty, and Clear filters restores it', async () => {
+    renderPage('/calendar?date=2026-11-10&scope=mine&project=p1');
+    calendarState.tasks = calendarState.tasks.filter((t) => t.assignee_id !== 'u1');
+    cleanup();
+    renderPage('/calendar?date=2026-11-10&scope=mine&project=p1');
+    const card = await screen.findByTestId('work-calendar-no-match');
+    expect(card).toHaveTextContent('tasks of others are hidden');
+    fireEvent.click(within(card).getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(search()).toBe('?date=2026-11-10'));
+  });
+
+  it('a date move from the drawer sends a started and a done event through the job helpers', async () => {
+    renderPage();
+    fireEvent.click(screen.getByText('Pour slab').closest('button')!);
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByLabelText('Move the due date to');
+    fireEvent.change(input, { target: { value: '2026-11-18' } });
+    fireEvent.blur(input);
+    fireEvent.click(await within(dialog).findByRole('button', { name: /^Move to / }));
+    await waitFor(() => expect(moveTask).toHaveBeenCalledWith({ task: expect.objectContaining({ id: 'a' }), patch: { end_date: '2026-11-18' } }));
+    await waitFor(() => expect(track.done).toHaveBeenCalledWith('PM-9'));
+    expect(track.started).toHaveBeenCalledWith('PM-9');
+  });
+
+  it('a failed move starts no done event and clears the open start', async () => {
+    moveTask.mockRejectedValue(new Error('nope'));
+    renderPage();
+    fireEvent.click(screen.getByText('Pour slab').closest('button')!);
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByLabelText('Move the due date to');
+    fireEvent.change(input, { target: { value: '2026-11-18' } });
+    fireEvent.blur(input);
+    fireEvent.click(await within(dialog).findByRole('button', { name: /^Move to / }));
+    await waitFor(() => expect(track.cancel).toHaveBeenCalledWith('PM-9'));
+    expect(track.done).not.toHaveBeenCalled();
+  });
+
+  it('reads once: month to week to day and back asks for one tasks read and one phase dates read; a new month asks for one more', async () => {
+    renderPage();
+    const reads = () => ({
+      tasks: taskWindowKeys().size,
+      phases: new Set(calendarState.milestoneReads.filter((r) => r.active && r.range).map((r) => `${r.range!.from}..${r.range!.to}`)).size,
+    });
+    expect(reads()).toEqual({ tasks: 1, phases: 1 });
+    for (const name of ['Week', 'Day', 'Month']) fireEvent.click(screen.getByRole('tab', { name }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(search()).toContain('date=2026-11-17'));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(reads()).toEqual({ tasks: 1, phases: 1 });
+    fireEvent.click(screen.getByRole('tab', { name: 'Month' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(reads()).toEqual({ tasks: 2, phases: 2 }));
   });
 });
 

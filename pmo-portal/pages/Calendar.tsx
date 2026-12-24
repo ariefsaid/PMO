@@ -16,10 +16,33 @@ import { useOwnershipCacheSynced } from '@/src/hooks/useOwnershipCacheSync';
 import { routeTaskWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { classifyExternalError } from '@/src/lib/adapterSeam/pendingPush';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { parseLocalDate } from '@/src/lib/calendar/monthMatrix';
+import { parseLocalDate, toIso } from '@/src/lib/calendar/monthMatrix';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { formatDay } from '@/src/lib/format';
-import type { WorkItem, WorkTask } from '@/src/lib/calendar/workCalendar';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
+import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
+import { cancelJobStarted, safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
+import {
+  countLate,
+  daysLate,
+  parseWorkDate,
+  parseWorkView,
+  periodName,
+  periodRange,
+  localeWeekStart,
+  type WorkItem,
+  type WorkTask,
+  type WorkViewName,
+} from '@/src/lib/calendar/workCalendar';
+import type { MilestoneDate } from '@/src/lib/db/milestones';
+import type { WorkCalendarFilters } from '@/src/components/calendar/WorkCalendar';
+
+/** The job a date move counts toward: the manager saving a change to a task (jtbd PM-9). */
+const DATE_MOVE_JOB = 'PM-9' as const;
+
+/** A project id from the address: plain id characters only, anything else is no filter. */
+const PROJECT_PARAM = /^[\w-]{1,64}$/;
 
 /**
  * Calendar (#1982): what is due this week/month across every project the viewer can read. Tasks sit
@@ -34,19 +57,30 @@ const CalendarPage: React.FC = () => {
   const { currentUser } = useAuth();
   const may = usePermission();
   const synced = useOwnershipCacheSynced();
-  // `?date=YYYY-MM-DD` opens the calendar on that day (shareable link); default is today.
-  const [searchParams] = useSearchParams();
-  const initialDate = useMemo(() => {
-    const raw = searchParams.get('date');
-    const parsed = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? parseLocalDate(raw) : null;
-    return parsed && !Number.isNaN(parsed.getTime()) ? parsed : undefined;
-    // read once at mount: later navigation inside the calendar must not be reset by the URL
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // View, date and filters live in the address, so Back and Forward step through them and a link
+  // opens the same screen. A malformed value falls back to its default.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const phone = useIsNarrow();
+  const locale = getDateFnsLocale();
+  const updateAddress = useCallback((patch: Record<string, string | null>) => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === null || value === '') next.delete(key);
+        else next.set(key, value);
+      }
+      return next;
+    });
+  }, [setSearchParams]);
   const [window, setWindow] = useState<{ from: string; to: string } | null>(null);
 
   // C13 (DS calendar #4): the org day, so a chip can say a task is past its due date.
   const today = useOrgToday();
+  const view = parseWorkView(searchParams.get('view'), phone ? 'agenda' : 'month');
+  const date = useMemo(() => parseWorkDate(searchParams.get('date')) ?? parseLocalDate(today), [searchParams, today]);
+  const scope: 'all' | 'mine' = searchParams.get('scope') === 'mine' ? 'mine' : 'all';
+  const lateOnly = searchParams.get('late') === '1';
+  const projectParam = searchParams.get('project');
 
   const tasks = useCalendarTasks(window);
   const projects = useProjectPickerOptions();
@@ -77,6 +111,95 @@ const CalendarPage: React.FC = () => {
     || (!milestones.isError && projectIds.length > 0 && milestones.data === undefined);
   const emptyMonthPending = tasks.isFetching || !tasks.data || phasesPending;
 
+  // Project names (a phase row holds only its id) and the project filter's choices.
+  const projectOptions = useMemo(
+    () => (projects.data ?? []).map((p) => ({ value: p.id, label: projectDisplayName(p) })),
+    [projects.data],
+  );
+  const projectNames = useMemo(() => new Map(projectOptions.map((o) => [o.value, o.label])), [projectOptions]);
+  const projectName = useCallback((id: string) => projectNames.get(id), [projectNames]);
+  // An id that is malformed, or not one of the viewer's projects once the list is known, is no filter.
+  const project = projectParam && PROJECT_PARAM.test(projectParam) && (projects.data === undefined || projectNames.has(projectParam)) ? projectParam : '';
+
+  // Filters narrow what is already loaded: no further read. "Mine" is the viewer's own tasks; a phase has no owner.
+  const inScope = useMemo(() => {
+    const tasksInScope = taskList.filter((t) => (!project || t.project_id === project) && (scope === 'all' || (currentUserId !== undefined && t.assignee_id === currentUserId)));
+    const phasesInScope = scope === 'mine' ? [] : milestoneList.filter((m) => !project || m.projectId === project);
+    return { tasks: tasksInScope, phases: phasesInScope };
+  }, [taskList, milestoneList, project, scope, currentUserId]);
+  const isLateTask = useCallback((t: WorkTask) => t.status !== 'Done' && daysLate(t.end_date, today) !== null, [today]);
+  const isLatePhase = useCallback((m: MilestoneDate) => m.done === false && daysLate(m.targetDate, today) !== null, [today]);
+  const shownTasks = useMemo(() => (lateOnly ? inScope.tasks.filter(isLateTask) : inScope.tasks), [inScope.tasks, lateOnly, isLateTask]);
+  const shownPhases = useMemo(() => (lateOnly ? inScope.phases.filter(isLatePhase) : inScope.phases), [inScope.phases, lateOnly, isLatePhase]);
+
+  const period = useMemo(() => periodRange(view, date, localeWeekStart(locale)), [view, date, locale]);
+  const periodWord = periodName(view, date, locale, 'short');
+  // Only the shown period counts: the loaded grid also holds a few days around it.
+  const inWindow = (d: string) => d >= period.from && d < period.to;
+  const filtersActive = Boolean(project) || scope === 'mine' || lateOnly;
+  const unfilteredInWindow = taskList.filter((t) => inWindow(t.end_date)).length + milestoneList.filter((m) => inWindow(m.targetDate)).length;
+  const shownInWindow = shownTasks.filter((t) => inWindow(t.end_date)).length + shownPhases.filter((m) => inWindow(m.targetDate)).length;
+  const hiddenInWindow = unfilteredInWindow - shownInWindow;
+
+  const lateCounts = useMemo(
+    () => countLate(inScope.tasks, inScope.phases, today, period),
+    [inScope.tasks, inScope.phases, today, period],
+  );
+  const findingReady = !tasks.isError && Boolean(tasks.data) && !phone;
+
+  const filters = useMemo<WorkCalendarFilters>(() => ({
+    scope,
+    onScope: (next) => updateAddress({ scope: next === 'mine' ? 'mine' : null }),
+    projects: projectOptions,
+    project,
+    onProject: (next) => updateAddress({ project: next || null }),
+    late: lateOnly,
+    onLate: (next) => updateAddress({ late: next ? '1' : null }),
+    shownCount: shownInWindow,
+    active: filtersActive,
+    onClear: () => updateAddress({ scope: null, project: null, late: null }),
+  }), [scope, projectOptions, project, lateOnly, shownInWindow, filtersActive, updateAddress]);
+
+  const noMatch = filtersActive && shownInWindow === 0 && hiddenInWindow > 0
+    ? {
+      title: project && scope === 'mine'
+        ? t('noMatch.mineProject', { project: projectNames.get(project) ?? '', period: periodWord })
+        : scope === 'mine' ? t('noMatch.mine', { period: periodWord })
+          : project ? t('noMatch.project', { project: projectNames.get(project) ?? '', period: periodWord })
+            : lateOnly ? t('noMatch.late', { period: periodWord }) : t('noMatch.other', { period: periodWord }),
+      sub: scope === 'mine' && !lateOnly ? t('noMatch.hiddenOthers', { count: hiddenInWindow }) : t('noMatch.hidden', { count: hiddenInWindow }),
+      onClear: filters.onClear,
+    }
+    : undefined;
+
+  const finding = findingReady && (lateCounts.tasks > 0 || lateCounts.phases > 0) ? (
+    <span data-testid="calendar-finding" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-control">
+      <span>
+        {lateCounts.tasks > 0 && (
+          <span className="font-medium text-destructive-text">
+            {lateCounts.phases > 0
+              ? t('finding.tasks', { count: lateCounts.tasks })
+              : t('finding.tasksIn', { count: lateCounts.tasks, period: periodWord })}
+          </span>
+        )}
+        {lateCounts.tasks > 0 && lateCounts.phases > 0 && <span className="text-muted-foreground">{' · '}</span>}
+        {lateCounts.phases > 0 && <span className="text-foreground">{t('finding.phasesIn', { count: lateCounts.phases, period: periodWord })}</span>}
+      </span>
+      <Link
+        to={{ search: (() => {
+          const next = new URLSearchParams(searchParams);
+          next.set('view', 'agenda');
+          next.set('late', '1');
+          next.set('date', period.from);
+          return `?${next.toString()}`;
+        })() }}
+        className="font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t('finding.link')}
+      </Link>
+    </span>
+  ) : undefined;
+
   const canMoveTask = useCallback((task: WorkTask) => synced && may('edit', 'task', {
     currentUserId,
     record: {
@@ -105,6 +228,7 @@ const CalendarPage: React.FC = () => {
       <PageHeader
         title={t('title', 'Calendar')}
         help={t('scope', 'Shows tasks and phases that have a date. Meetings are not shown.')}
+        subtitleLine={finding}
       />
       {/* C5 (DS calendar #1/#3): the month must not read as the whole plan. Phases come from two
           further reads (the project list, then the milestone dates), so a failure there silently
@@ -138,13 +262,19 @@ const CalendarPage: React.FC = () => {
         />
       ) : (
         <WorkCalendar
-          tasks={taskList}
-          milestones={milestoneList}
+          tasks={shownTasks}
+          milestones={shownPhases}
           loading={tasks.isFetching && !tasks.data}
           withProject
-          initialDate={initialDate}
+          projectName={projectName}
+          view={view}
+          onViewChange={(next: WorkViewName) => updateAddress({ view: next })}
+          date={date}
+          onDateChange={(next) => updateAddress({ date: toIso(next) })}
           today={today}
-          lateLabel={t('overdue', 'Overdue')}
+          filters={filters}
+          noMatch={noMatch}
+          drawer
           canMoveTask={canMoveTask}
           onMoveTask={async (task, patch) => {
             await move.mutateAsync({ task, patch });
@@ -155,6 +285,8 @@ const CalendarPage: React.FC = () => {
             );
           }}
           onMoveError={onMoveError}
+          onMoveIntent={() => safeTrack(() => trackJobStarted(DATE_MOVE_JOB))}
+          onMoveSettled={(_task, outcome) => safeTrack(() => (outcome === 'saved' ? trackJobDone(DATE_MOVE_JOB) : cancelJobStarted(DATE_MOVE_JOB)))}
           onWindowChange={setWindow}
           onOpenItem={onOpenItem}
           emptyMonth={{

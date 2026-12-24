@@ -173,6 +173,11 @@ export interface MilestoneDate {
   projectId: string;
   name: string;
   targetDate: string; // YYYY-MM-DD
+  /**
+   * Whether the phase is finished. The date read does not carry it yet: absent means unknown, and the
+   * calendar then claims neither "done" nor "late" for the phase.
+   */
+  done?: boolean;
 }
 
 /**
