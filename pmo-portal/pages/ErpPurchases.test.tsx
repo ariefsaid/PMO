@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -34,6 +34,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
 
 import Procurement from './Procurement';
 import ErpPurchasesPage from './ErpPurchases';
+import { procurementHeadlineKey } from '@/src/lib/procurement/procurementHeadline';
 
 const row = { id: 'r1', doctype: 'Purchase Order', name: 'PUR-ORD-9', supplier: 'Acme', docDate: '2026-01-05', dueDate: null, billNo: null,
   currency: 'IDR', grandTotal: 900, netTotal: 800, outstanding: null, erpStatus: 'To Bill', isReturn: false, projectIds: ['p1'],
@@ -113,13 +114,17 @@ describe('Procurement "Not in a procurement" tab', () => {
     expect(screen.queryByText('Procurements could not be loaded.')).not.toBeInTheDocument();
   });
 
-  it('opens the procurement list first for a role that cannot open the orphan tab', () => {
+  it('opens the headline and then the procurement list for a role that cannot open the orphan tab', async () => {
     roleState.role = 'Executive';
     orphansMock.mockReturnValue({ data: undefined, isPending: true, isError: false });
     const clientInstance = client();
+    clientInstance.setQueryDefaults(procurementHeadlineKey('org-1'), { staleTime: Infinity });
+    clientInstance.setQueryData(procurementHeadlineKey('org-1'), { total: 2, approval: 0 });
     const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><QueryClientProvider client={clientInstance}><ToastProvider><MemoryRouter initialEntries={['/procurement?tab=orphans']}><Procurement /></MemoryRouter></ToastProvider></QueryClientProvider></AfterFirstDataContext.Provider>;
     const view = render(wrap(false));
-    expect(procurementsMock).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: true }));
+    // The full list waits for the headline to paint, and it must still start.
+    expect(procurementsMock).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
+    await waitFor(() => expect(procurementsMock).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: true })));
     expect(linkedMock).toHaveBeenLastCalledWith(undefined, { enabled: false });
     expect(orphansMock).toHaveBeenLastCalledWith(undefined, { enabled: false });
     expect(view.container.querySelector('[data-first-content="ready"]')).toBeInTheDocument();
