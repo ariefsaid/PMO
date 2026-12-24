@@ -33187,6 +33187,15 @@ export type Database = {
         Args: { p_action: string; p_check_accounts: boolean; p_rule: Json }
         Returns: Json
       }
+      count_daily_reports_by_status: {
+        Args: { p_crew_id?: string }
+        Returns: {
+          draft: number
+          returned: number
+          submitted: number
+          validated: number
+        }[]
+      }
       create_budget_draft_from_erp: {
         Args: { p_erp_budget_name: string; p_lines: Json; p_project_id: string }
         Returns: string
@@ -42612,6 +42621,12 @@ export type Database = {
           number: string
           po_id: string
           status: string
+        }[]
+      }
+      work_order_cost_projects: {
+        Args: never
+        Returns: {
+          project_id: string
         }[]
       }
       work_order_dashboard_costs: {
