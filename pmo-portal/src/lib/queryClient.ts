@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { LIST_STALE_TIME } from './queryPolicies';
+import { isReadTimeout } from '@/src/lib/supabase/readTimeoutFetch';
 import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 
 // A read the database refused (permission denied, expired/invalid token, 401/403) answers the same again: ask once.
@@ -8,6 +9,8 @@ const REFUSED_CODES = new Set(['PGRST116', '42501', 'PGRST301', 'PGRST302', '280
 export function retryUnlessRefused(failureCount: number, error: unknown): boolean {
   const e = error as { code?: unknown; status?: unknown } | null;
   if ((typeof e?.code === 'string' && REFUSED_CODES.has(e.code)) || e?.status === 401 || e?.status === 403) return false;
+  // A read that ran out its 30 s may still be running in the database. Sending it again doubles the load and the wait.
+  if (isReadTimeout(error)) return false;
   return failureCount < 1;
 }
 
