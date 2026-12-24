@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
+import { pollEligibility } from '@/src/lib/activePolling';
 import { formatCalendarDayInTimeZone } from '@/src/lib/format';
 import { useOrgFxContext } from './useOrgFxContext';
 
@@ -12,7 +13,8 @@ export function useFxOrgDay(enabled: boolean, skipUnusedContext = false) {
     queryFn: () => formatCalendarDayInTimeZone(new Date(), timezone as string),
     enabled: enabled && Boolean(org) && Boolean(timezone),
     staleTime: 30_000,
-    refetchInterval: 60_000,
+    // The day is re-read each minute to catch midnight; a hidden or idle tab stops and the next touch refreshes it.
+    ...pollEligibility(),
   });
   return {
     day: day.data ?? null,

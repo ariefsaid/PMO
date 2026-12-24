@@ -5,13 +5,12 @@ import { useAuth } from '@/src/auth/useAuth';
 import { waitingForText } from '@/src/lib/approvals/waitingFor';
 import type { TimesheetApprovalRoute, TimesheetApprovalRouteApprover } from '@/src/lib/db/timesheetApprovalRoute';
 import { repositories } from '@/src/lib/repositories';
-import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
+import { pollEligibility } from '@/src/lib/activePolling';
 
 // Chrome-adjacent read: outside a query provider or a session, and until enabled, it is simply off.
 const IDLE_CLIENT = new QueryClient();
 
 // Assignment / role changes can happen in another session while the sheet stays open.
-const ELIGIBILITY_REFRESH_MS = 60_000;
 
 /** Cache key for ONE sheet's server-computed route (real org + user + sheet; never a client org argument). */
 export const timesheetApprovalRouteKey = (
@@ -41,8 +40,7 @@ export function useTimesheetApprovalRoute(timesheetId: string | null | undefined
     // A query provider is required for the read; without one (some page suites) it stays off rather
     // than reaching the network. `timesheetId` alone decides the one-sheet scope.
     enabled: Boolean(qc && orgId && userId && timesheetId),
-    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
-    meta: POLLED_META,
+    ...pollEligibility(),
     // The read's contract is an ERROR STATE, never a render throw: the page turns `isError` into the
     // plain pending sentence plus its Retry affordance (`pages/Timesheets.tsx`), so a throw here would
     // be swallowed by any boundary above instead of letting the requester retry. Pinned explicitly
