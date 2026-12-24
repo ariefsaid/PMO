@@ -30,6 +30,7 @@ git ls-tree -r --name-only e1cd6e1dd -- docs/plans
 | `glossary.md` | Domain language. The definition wins when usage conflicts. |
 | [`DESIGN.md`](../DESIGN.md) | Shared visual identity and tokens. |
 | `adr/` | Architecture decisions and their reasons. |
+| [Reading data](adr/0129-how-a-screen-reads-data.md) | How a screen reads data and how a database function stays fast, with the checks. |
 | `environments.md` | Supabase environments, secrets handling, deploys, branch cleanup. |
 | `money-path-primer.md` | How money flows are built. Read before touching one. |
 | `e2e-parallel-conventions.md` | Browser test isolation rules. |

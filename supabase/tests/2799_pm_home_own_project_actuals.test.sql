@@ -1,7 +1,7 @@
 -- 2799_pm_home_own_project_actuals.test.sql — the Project Manager home reads the by-category actuals of the caller's own projects
 -- (project_mapped_actuals per project) instead of the organisation's (project_mapped_actuals_all). The 0770 body is kept below under a
 -- temporary name; both bodies must return the same json for every calling role, every seeded Project Manager, a second organisation and a
--- caller with no projects, and the new body must not call the organisation-wide read.
+-- caller with no projects. Since 3065 the home reads the actuals in one pass: one call per project repeated the same sums each time.
 begin;
 create extension if not exists pgtap;
 select plan(15);
@@ -215,9 +215,9 @@ select is((select count(*)::int from json_array_elements(public.get_pm_dashboard
 -- every seeded Project Manager (none when the database has no seed rows)
 select is(pg_temp.seeded_diffs(), 0::bigint, 'every seeded project manager: same rows both ways');
 
-select is((select wide from counts where step = 'new body'), 0::bigint, 'the new body never reads the organisation-wide actuals');
-select is((select per_project from counts where step = 'new body'), 3::bigint, 'the new body reads the actuals once per own project (3)');
-select is((select wide from counts where step = 'old body added'), 1::bigint, 'the 0770 body read the organisation-wide actuals once');
+select is((select wide from counts where step = 'new body'), 1::bigint, 'the home reads the actuals in one pass (3065: one call per project repeated the same organisation-wide sums each time)');
+select is((select per_project from counts where step = 'new body'), 0::bigint, 'the home asks for no project one by one');
+select is((select max(wide) filter (where step = 'old body added') - max(wide) filter (where step = 'new body') from counts), 1::bigint, 'the 0770 body read the organisation-wide actuals once (the counter is a running total)');
 
 select * from finish();
 rollback;
