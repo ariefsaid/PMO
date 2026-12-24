@@ -4,7 +4,7 @@
 -- 'my_home calls no per-crew visibility helper' goes red (one call per live roster row); the row assertions stay green.
 begin;
 create extension if not exists pgtap;
-select plan(14);
+select plan(15);
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values
   ('19800000-0000-0000-0000-00000000000a', 'VC Org',   'IDR', true),
@@ -58,6 +58,11 @@ insert into phone_check_ins (org_id, work_order_id, worker_id, requester_id, cre
 select '19800000-0000-0000-0000-00000000000a', '19800000-0000-0000-0000-000000000402', '19800000-0000-0000-0000-000000000f01', '19800000-0000-0000-0000-0000000000a2',
        '19800000-0000-0000-0000-000000000c02', public.equipment_org_today('19800000-0000-0000-0000-00000000000a'), 0, 'outside', 'rejected',
        '19800000-0000-0000-0000-0000000000a1', now(), 'too dark';
+insert into people (id, org_id, kind, name, profile_id) values
+  ('19800000-0000-0000-0000-000000000f02', '19800000-0000-0000-0000-00000000000a', 'own', 'VC Foreman person', '19800000-0000-0000-0000-0000000000a1');
+insert into phone_check_ins (org_id, work_order_id, worker_id, requester_id, crew_id, work_date, hours, outcome, status, distance_m)
+select '19800000-0000-0000-0000-00000000000a', '19800000-0000-0000-0000-000000000401', '19800000-0000-0000-0000-000000000f02', '19800000-0000-0000-0000-0000000000a1',
+       '19800000-0000-0000-0000-000000000c01', public.equipment_org_today('19800000-0000-0000-0000-00000000000a'), 0, 'outside', 'pending', 240.4;
 
 set local track_functions = 'all';
 select is(pg_temp.wos('19800000-0000-0000-0000-0000000000a1'), array['VC WO 1'], 'the foreman sees the work order of the crew they lead and no other');
@@ -82,6 +87,7 @@ select is(pg_temp.home('19800000-0000-0000-0000-0000000000a2')->'work_orders'->0
 select is((select count(*)::int from jsonb_array_elements(pg_temp.home('19800000-0000-0000-0000-0000000000a1')->'work_orders') w where w->>'title' = 'VC WO 5'), 0, '3095 another organisation''s work order and its area are not returned');
 select is(pg_temp.home('19800000-0000-0000-0000-0000000000a2')->'work_orders'->0->'check_in'->>'by', 'VC Foreman', '3095 a refused check-in names who refused');
 select is(pg_temp.home('19800000-0000-0000-0000-0000000000a3')->'work_orders', '[]'::jsonb, '3095 a person in no crew gets no area and no name');
+select is((pg_temp.home('19800000-0000-0000-0000-0000000000a1')->'work_orders'->0->'check_in'->>'distance_m')::numeric, 240.4, '3095 a waiting check-in carries its distance, so the card says how far after a reload');
 
 select set_config('request.jwt.claims', '{}', true);
 select throws_ok($$ select public.my_home() $$, '42501', 'not authenticated', 'a caller without a session cannot read the phone home');

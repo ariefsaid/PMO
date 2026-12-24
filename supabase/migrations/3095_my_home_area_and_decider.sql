@@ -1,9 +1,10 @@
 -- 3095_my_home_area_and_decider.sql -- #3237: the phone home also carries the work order's check-in area and, after a refusal, who refused.
 -- Additive facts, nothing else changes: per work order `area` = {lat, lng, radius_m} or null (beside has_area), so the clock-in form can say
--- inside or outside before it sends (the database still decides); and in a rejected check_in state `by` = the decider's full name, so the
+-- inside or outside before it sends (the database still decides); in a pending check_in state `distance_m`, and in a rejected check_in state `by` = the decider's full name, so the
 -- card says who refused. Both sit on rows the caller already receives (their own rostered or led work orders, their own check-in).
 -- The decider's name is one scalar lookup inside the one latest-request subselect, limited to the caller's organisation.
 -- drops: my_home | "(w.area_lat is not null) as has_area," | The same column is kept and `area` is added after it.
+-- drops: my_home | "jsonb_build_object('state', 'pending', 'at', q.checked_in_at, 'outcome', q.outcome)" | The same object gains `distance_m`, so a waiting card still says how far after a reload.
 -- drops: my_home | "else jsonb_build_object('state', 'rejected', 'at', q.decided_at, 'reason', q.decision_reason) end" | The same object gains `by`.
 -- Source: my_home as defined in 1980 (the head definition). Same security (definer, stable, same guards), same grants, same row rules.
 -- Rollback: supabase/migrations/rollback/3095_my_home_area_and_decider_down.sql
@@ -45,7 +46,7 @@ begin
                      -- 1552: what became of today's clock-in here, so the home can say so (the latest request today, else today's attendance)
                      coalesce(
                        (select case when q.status in ('recorded', 'approved') then jsonb_build_object('state', 'clocked_in', 'at', coalesce(q.decided_at, q.checked_in_at))
-                                    when q.status in ('pending', 'approving') then jsonb_build_object('state', 'pending', 'at', q.checked_in_at, 'outcome', q.outcome)
+                                    when q.status in ('pending', 'approving') then jsonb_build_object('state', 'pending', 'at', q.checked_in_at, 'outcome', q.outcome, 'distance_m', q.distance_m)
                                     else jsonb_build_object('state', 'rejected', 'at', q.decided_at, 'reason', q.decision_reason,
                                                             'by', (select pr.full_name from public.profiles pr where pr.id = q.decided_by and pr.org_id = v_org)) end
                           from public.phone_check_ins q
