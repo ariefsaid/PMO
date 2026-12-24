@@ -57,7 +57,9 @@ insert into work_orders (id, org_id, project_id, title, status, order_value, tax
   ('30900000-0000-0000-0000-000000000403', '30900000-0000-0000-0000-00000000000a', '30900000-0000-0000-0000-0000000000d1', 'SEL WO no area two', 'Issued', 1000, 'exclusive', 0, null, null, null);
 insert into crews (id, org_id, code, name, field_controller_id) values
   ('30900000-0000-0000-0000-000000000c01', '30900000-0000-0000-0000-00000000000a', 'SEL-1', 'SEL crew one',   '30900000-0000-0000-0000-0000000000a5'),
-  ('30900000-0000-0000-0000-000000000c03', '30900000-0000-0000-0000-00000000000a', 'SEL-3', 'SEL crew three', null);
+  ('30900000-0000-0000-0000-000000000c02', '30900000-0000-0000-0000-00000000000a', 'SEL-2', 'SEL crew two',   null),
+  ('30900000-0000-0000-0000-000000000c03', '30900000-0000-0000-0000-00000000000a', 'SEL-3', 'SEL crew three', null),
+  ('30900000-0000-0000-0000-000000000c04', '30900000-0000-0000-0000-00000000000a', 'SEL-4', 'SEL crew four',  null);
 insert into people (id, org_id, kind, name, profile_id) values
   ('30900000-0000-0000-0000-000000000f01', '30900000-0000-0000-0000-00000000000a', 'own', 'SEL Field person',       '30900000-0000-0000-0000-0000000000a6'),
   ('30900000-0000-0000-0000-000000000f02', '30900000-0000-0000-0000-00000000000a', 'own', 'SEL Field Two person',   '30900000-0000-0000-0000-0000000000a2'),
@@ -68,17 +70,20 @@ insert into people (id, org_id, kind, name, profile_id)
          ('30900000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid from generate_series(1, 13) n;
 create temp table sel_today as select public.equipment_org_today('30900000-0000-0000-0000-00000000000a') as d;
 grant select on sel_today to authenticated;
+-- A crew serves one work order at a time, so each work order has its own crew: one -> 401 (area), two -> 402, four -> 403 (no area).
 insert into crew_members (org_id, crew_id, worker_id, valid_from)
-  select '30900000-0000-0000-0000-00000000000a', '30900000-0000-0000-0000-000000000c01', w, t.d - 30
-    from sel_today t, (select ('30900000-0000-0000-0000-0000000002' || lpad(n::text, 2, '0'))::uuid as w from generate_series(1, 13) n
-                       union all select '30900000-0000-0000-0000-000000000f01'::uuid union all select '30900000-0000-0000-0000-000000000f02'::uuid
-                       union all select '30900000-0000-0000-0000-000000000f08'::uuid) x;
+  select '30900000-0000-0000-0000-00000000000a', x.c, x.w, t.d - 30
+    from sel_today t, (select ('30900000-0000-0000-0000-0000000002' || lpad(n::text, 2, '0'))::uuid as w,
+                              (case when n = 12 then '30900000-0000-0000-0000-000000000c04' when n between 8 and 11 then '30900000-0000-0000-0000-000000000c01'
+                                    else '30900000-0000-0000-0000-000000000c02' end)::uuid as c from generate_series(1, 13) n
+                       union all select f, '30900000-0000-0000-0000-000000000c01'::uuid
+                         from unnest(array['30900000-0000-0000-0000-000000000f01', '30900000-0000-0000-0000-000000000f02', '30900000-0000-0000-0000-000000000f08']::uuid[]) f) x;
 insert into crew_members (org_id, crew_id, worker_id, valid_from)
   select '30900000-0000-0000-0000-00000000000a', '30900000-0000-0000-0000-000000000c03', '30900000-0000-0000-0000-000000000f07', t.d - 30 from sel_today t;
 insert into work_order_crews (org_id, work_order_id, crew_id, valid_from)
-  select '30900000-0000-0000-0000-00000000000a', w, '30900000-0000-0000-0000-000000000c01', t.d - 5
-    from sel_today t, unnest(array['30900000-0000-0000-0000-000000000401', '30900000-0000-0000-0000-000000000402',
-                                   '30900000-0000-0000-0000-000000000403']::uuid[]) w;
+  select '30900000-0000-0000-0000-00000000000a', x.w, x.c, t.d - 5
+    from sel_today t, (values ('30900000-0000-0000-0000-000000000401'::uuid, '30900000-0000-0000-0000-000000000c01'::uuid), ('30900000-0000-0000-0000-000000000402'::uuid, '30900000-0000-0000-0000-000000000c02'::uuid),
+                              ('30900000-0000-0000-0000-000000000403'::uuid, '30900000-0000-0000-0000-000000000c04'::uuid)) x(w, c);
 
 -- helpers ------------------------------------------------------------------------------------------------------------
 create or replace function pg_temp.act_as(p_uid uuid) returns void language sql as $$
@@ -135,7 +140,7 @@ select is(public.attendance_hours_not_set('manual_correction', 0, null, null), f
 -- A1 a clock-in sets no hours (a no-area work order, with a photo, as an older app sends it with 8 hours)
 set local role authenticated;
 select pg_temp.act_as(pg_temp.u(1));
-select is(public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null, 8, false,
+select is(public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null, 8, false,
                                 pg_temp.shot('a1.jpg'))->>'status', 'recorded', 'A1 the clock-in is recorded at once');
 reset role;
 select is(pg_temp.day(pg_temp.p(1)), '{"status":"present","hours":0,"ot":null,"source":"phone_check_in","tick":null,"phone":null,"review":false}'::jsonb,
@@ -143,7 +148,7 @@ select is(pg_temp.day(pg_temp.p(1)), '{"status":"present","hours":0,"ot":null,"s
 -- an out-of-range p_hours from an old client does not break the call either
 set local role authenticated;
 select pg_temp.act_as(pg_temp.u(2));
-select lives_ok($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null, 99, false,
+select lives_ok($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null, 99, false,
                                                 pg_temp.shot('a1b.jpg')) $$, 'A1 hours are not read at all, so an old client''s value cannot refuse the clock-in');
 reset role;
 select is((select hours from public.attendance_days where worker_id = pg_temp.p(2) and work_date = (select d from sel_today)), 0.00::numeric,
@@ -164,7 +169,7 @@ set local role authenticated;
 select pg_temp.act_as('30900000-0000-0000-0000-0000000000a3');
 select pg_temp.tick('30900000-0000-0000-0000-000000000402', pg_temp.p(3), 'present', 6, null, 'manual_correction');
 select pg_temp.act_as(pg_temp.u(3));
-select is(public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null, 8, false,
+select is(public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null, 8, false,
                                 pg_temp.shot('a3b.jpg'))->>'status', 'recorded', 'A3b the clock-in after a correction is recorded');
 reset role;
 select is(pg_temp.day(pg_temp.p(3)), '{"status":"present","hours":6,"ot":null,"source":"manual_correction","tick":null,"phone":null,"review":false}'::jsonb,
@@ -174,7 +179,7 @@ select is((select count(*)::int from public.phone_check_ins where worker_id = pg
 -- a second clock-in on a day that is still hours not set changes nothing, and keeps its own photo and row (person 2)
 set local role authenticated;
 select pg_temp.act_as(pg_temp.u(2));
-select is(public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null, 8, false,
+select is(public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null, 8, false,
                                 pg_temp.shot('a1c.jpg'))->>'status', 'recorded', 'A3b a second clock-in the same day is recorded');
 reset role;
 select is(pg_temp.day(pg_temp.p(2)), '{"status":"present","hours":0,"ot":null,"source":"phone_check_in","tick":null,"phone":null,"review":false}'::jsonb,
@@ -187,7 +192,7 @@ set local role authenticated;
 select pg_temp.act_as('30900000-0000-0000-0000-0000000000a3');
 select pg_temp.tick('30900000-0000-0000-0000-000000000402', pg_temp.p(4), 'present', 8);
 select pg_temp.act_as(pg_temp.u(4));
-select is(public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null, 5, false,
+select is(public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null, 5, false,
                                 pg_temp.shot('a3d.jpg'))->>'status', 'recorded', 'A3b the clock-in after the tick is recorded');
 reset role;
 select is(pg_temp.day(pg_temp.p(4)), '{"status":"present","hours":8,"ot":null,"source":"roster_tick","tick":8,"phone":null,"review":false}'::jsonb,
@@ -196,7 +201,7 @@ select is(pg_temp.day(pg_temp.p(4)), '{"status":"present","hours":8,"ot":null,"s
 -- A3c a tick that says absent on a day with a clock-in is a real disagreement: the present record stays, flagged
 set local role authenticated;
 select pg_temp.act_as(pg_temp.u(5));
-select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null, 8, false, pg_temp.shot('a3e.jpg'));
+select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null, 8, false, pg_temp.shot('a3e.jpg'));
 select pg_temp.act_as('30900000-0000-0000-0000-0000000000a3');
 select pg_temp.tick('30900000-0000-0000-0000-000000000402', pg_temp.p(5), 'absent', null);
 reset role;
@@ -216,7 +221,7 @@ select is(pg_temp.day(pg_temp.p(5)), '{"status":"present","hours":8,"ot":null,"s
 -- A4 the week is refused while a present day has no hours, with the date; nothing is submitted as zero
 set local role authenticated;
 select pg_temp.act_as(pg_temp.u(6));
-select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null, 8, false, pg_temp.shot('a4.jpg'));
+select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null, 8, false, pg_temp.shot('a4.jpg'));
 select pg_temp.act_as('30900000-0000-0000-0000-0000000000a3');
 select throws_ok($$ select public.attendance_generate_timesheet(pg_temp.p(6), date_trunc('week', (select d from sel_today)::timestamp)::date) $$,
   '23514', null, 'A4 the week with a clock-in and no hours is refused');
@@ -238,18 +243,18 @@ select is((select e.hours from public.timesheet_entries e join public.timesheets
 set local session_replication_role = replica;
 insert into public.attendance_days (org_id, worker_id, work_order_id, project_id, crew_id, work_date, status, hours, source, phone_hours, recorded_by)
   select '30900000-0000-0000-0000-00000000000a', pg_temp.p(13), '30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-0000000000d1',
-         '30900000-0000-0000-0000-000000000c01', d, 'present', 8, 'phone_check_in', 8, pg_temp.u(13) from sel_today;
+         '30900000-0000-0000-0000-000000000c02', d, 'present', 8, 'phone_check_in', 8, pg_temp.u(13) from sel_today;
 set local session_replication_role = origin;
 set local role authenticated;
 select pg_temp.act_as(pg_temp.u(13));
-select is(public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null, 8, false,
+select is(public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null, 8, false,
                                 pg_temp.shot('a5.jpg'))->>'status', 'recorded', 'A5 a clock-in on a day recorded before the change is recorded');
 reset role;
 select is(pg_temp.day(pg_temp.p(13)), '{"status":"present","hours":8,"ot":null,"source":"phone_check_in","tick":null,"phone":8,"review":false}'::jsonb,
   'A5 attendance recorded with phone hours before the change keeps its values');
 insert into public.phone_check_ins (org_id, work_order_id, worker_id, requester_id, crew_id, work_date, hours, outcome, status)
   select '30900000-0000-0000-0000-00000000000a', '30900000-0000-0000-0000-000000000402', pg_temp.p(7), pg_temp.u(7),
-         '30900000-0000-0000-0000-000000000c01', d, 8, 'no_position', 'pending' from sel_today;
+         '30900000-0000-0000-0000-000000000c02', d, 8, 'no_position', 'pending' from sel_today;
 create temp table sel_old_request as select id from public.phone_check_ins where worker_id = pg_temp.p(7);
 grant select on sel_old_request to authenticated;
 set local role authenticated;
@@ -289,16 +294,16 @@ select is((select count(*)::int from pg_proc where pronamespace = 'public'::regn
   'B7 exactly one phone_check_in is callable by name');
 set local role authenticated;
 select pg_temp.act_as('30900000-0000-0000-0000-0000000000a2');
-select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null,
+select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null,
          p_photo_path => '30900000-0000-0000-0000-00000000000a/30900000-0000-0000-0000-0000000000a6/own.jpg') $$,
   'PCI_PHOTO_FOREIGN%', 'B7 a photo under another person''s folder is refused');
-select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null,
+select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null,
          p_photo_path => '30900000-0000-0000-0000-00000000000b/30900000-0000-0000-0000-0000000000a2/x.jpg') $$,
   'PCI_PHOTO_FOREIGN%', 'B7 a photo under another organisation''s folder is refused');
-select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null,
+select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null,
          p_photo_path => '30900000-0000-0000-0000-00000000000a/30900000-0000-0000-0000-0000000000a2') $$,
   'PCI_PHOTO_FOREIGN%', 'B7 a path with no file name is refused');
-select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null,
+select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null,
          p_photo_path => '30900000-0000-0000-0000-00000000000a/30900000-0000-0000-0000-0000000000a2/ghost.jpg') $$,
   'PCI_PHOTO_MISSING%', 'B7 a photo that was never uploaded is refused');
 select is((select count(*)::int from public.phone_check_ins where worker_id = '30900000-0000-0000-0000-000000000f02'), 0, 'B7 the refusals wrote no check-in');
@@ -312,7 +317,7 @@ set local role authenticated;
 select pg_temp.act_as('30900000-0000-0000-0000-0000000000a6');
 select is(public.phone_check_in('30900000-0000-0000-0000-000000000401', '30900000-0000-0000-0000-000000000c01', 0.0001, 0, 10,
           p_photo_path => pg_temp.shot('in1.jpg'))->>'outcome', 'inside', 'B7 (setup) the light account clocks in inside the area with a photo');
-select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null,
+select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c02', null, null, null,
          p_photo_path => '30900000-0000-0000-0000-00000000000a/30900000-0000-0000-0000-0000000000a6/in1.jpg') $$,
   'PCI_PHOTO_USED%', 'B7 a photo already used by another check-in is refused');
 reset role;
@@ -344,7 +349,7 @@ select pg_temp.act_as(pg_temp.u(11));
 select is(public.phone_check_in('30900000-0000-0000-0000-000000000401', '30900000-0000-0000-0000-000000000c01', 0.002, 0, 10,
           p_photo_path => pg_temp.shot('out.jpg'))->>'outcome', 'outside', 'B8 outside the area with a photo is a request with the photo');
 select pg_temp.act_as(pg_temp.u(12));
-select is(public.phone_check_in('30900000-0000-0000-0000-000000000403', '30900000-0000-0000-0000-000000000c01', null, null, null)->>'outcome', 'no_photo',
+select is(public.phone_check_in('30900000-0000-0000-0000-000000000403', '30900000-0000-0000-0000-000000000c04', null, null, null)->>'outcome', 'no_photo',
   'B8 a work order with no area and no photo is a request too, outcome no_photo');
 reset role;
 select is((select jsonb_agg(photo_path is null order by worker_id) from public.phone_check_ins
@@ -489,9 +494,9 @@ select is(pg_temp.day(pg_temp.p(8)), null::jsonb, 'C13 (that request was on the 
 select is((select hours from public.attendance_days where worker_id = pg_temp.p(8) and work_order_id = '30900000-0000-0000-0000-000000000401'), 0.00::numeric,
   'C13 an approved clock-in gives presence and no hours');
 set local role authenticated;
-select pg_temp.act_as('30900000-0000-0000-0000-0000000000a2');
+select pg_temp.act_as(pg_temp.u(12));
 select lives_ok($$ select public.report_absence('sick', null) $$, 'C13 (setup) a person who has not clocked in reports not coming in');
-select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000402', '30900000-0000-0000-0000-000000000c01', null, null, null,
+select throws_ilike($$ select public.phone_check_in('30900000-0000-0000-0000-000000000403', '30900000-0000-0000-0000-000000000c04', null, null, null,
           p_photo_path => pg_temp.shot('rep.jpg')) $$, 'PCI_REPORTED_ABSENT%', 'C13 an absence report refuses a clock-in, even with a photo on a work order with no area');
 select pg_temp.act_as(pg_temp.u(1));
 select throws_ilike($$ select public.report_absence('sick', null) $$, 'ABS_CLOCKED_IN%', 'C13 a clock-in refuses an absence report (the recorded check-in row)');
