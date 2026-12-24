@@ -9,11 +9,17 @@ import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from '@/src/lib/features
 import { orderProjectList, type ProjectListHealth } from '@/src/lib/projects/projectListOrder';
 import { LIST_STALE_TIME, SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 import { repositories } from '@/src/lib/repositories';
+import type { IntegrationBinding } from '@/src/lib/repositories/types';
 import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
 import { crewsKey } from './listFirstReads';
 import { orgSwitchQuery } from './useOrgSwitch';
 import { subjectDocumentsQuery } from './recordDetails';
+import { erpPurchasesQuery, projectConsumptionQuery, salesInvoicesQuery } from './projectArea';
+import { defaultMonthRange, monthRangeDates } from '@/src/lib/stockFormat';
+import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
+import { EXPIRY_WINDOW_DAYS } from '@/src/lib/db/documentExpiry';
+import { isPriceVisibilityResolved } from '@/src/lib/priceReadPath';
 import { addDays, addMonths } from '@/src/lib/reports/months';
 
 /**
@@ -53,6 +59,22 @@ type PageReads = (context: { params: URLSearchParams; client: QueryClient; ident
 
 const stockWarehouses = (orgId: string): FirstRead => ({ queryKey: ['stock-warehouses', orgId, 'all'], queryFn: () => repositories.stock.master.listWarehouses(true) });
 
+// These rows carry prices, so they start only once the price answer is known.
+const receivables: Page = {
+  feature: 'revenue',
+  reads: ({ identity: { orgId }, start, may }) => {
+    if (!may('view', 'finance') || !isPriceVisibilityResolved()) return;
+    void start(salesInvoicesQuery(orgId));
+    void start({ queryKey: ['incomingPayments', orgId, 'all', 'all-invoices'], queryFn: () => repositories.revenue.listPayments({}) });
+  },
+};
+const workInHandReads: PageReads = ({ identity: { orgId }, start, may }) => {
+  if (may('view', 'workInHand') && isPriceVisibilityResolved()) void start({ queryKey: ['work-in-hand', orgId], queryFn: ({ signal }) => repositories.workInHand.get(undefined, signal), staleTime: 60_000 });
+};
+const expiringDocuments: Page = {
+  reads: ({ identity: { orgId }, start }) => void start({ queryKey: ['document-expiry', orgId, EXPIRY_WINDOW_DAYS], queryFn: () => repositories.documentExpiry.listExpiring(EXPIRY_WINDOW_DAYS) }),
+};
+
 interface Page { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: PageReads }
 const PAGES: Record<string, Page> = {
   '/calendar': {
@@ -74,6 +96,43 @@ const PAGES: Record<string, Page> = {
     feature: 'management_pack',
     reads: ({ identity: { orgId }, start, may }) => {
       if (may('view', 'finance')) void start({ queryKey: ['managementPack', orgId, 'default', 'default'], queryFn: () => repositories.reports.managementPack({}) });
+    },
+  },
+  '/finance/payables': {
+    feature: 'procurement',
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (!may('view', 'finance') || !isPriceVisibilityResolved()) return;
+      void start({ queryKey: [...procurementsKey(orgId, false, false, true), 'Vendor Invoiced'], queryFn: ({ signal }) => repositories.procurement.list({ signal, lean: true, status: 'Vendor Invoiced' }) });
+      void start(erpPurchasesQuery(orgId));
+    },
+  },
+  '/finance/receivables': receivables,
+  '/finance/receivables/invoices': receivables,
+  '/finance/receivables/payments': receivables,
+  '/projects/work-in-hand': { reads: workInHandReads },
+  '/finance/work-in-hand': { feature: 'revenue', reads: workInHandReads },
+  '/sales': {
+    feature: 'sales_pipeline',
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (may('transition', 'project') && isPriceVisibilityResolved()) void start({ queryKey: ['sales-pipeline', orgId], queryFn: () => repositories.dashboard.salesPipeline() });
+    },
+  },
+  '/expiring-documents': expiringDocuments,
+  '/equipment/expiring': expiringDocuments,
+  '/administration/integrations': {
+    reads: async ({ client, identity, start, may }) => {
+      if (!may('manage', 'integration')) return;
+      const { orgId } = identity;
+      const key = ['integrations', 'bindings', orgId];
+      await start({ queryKey: key, queryFn: () => repositories.integrations.listBindings(orgId) });
+      if (!identity.isCurrent()) return;
+      // The page checks each connection that is on, and the accounting setup, only after the connections are known.
+      const on = (client.getQueryData<IntegrationBinding[]>(key) ?? []).filter((binding) => binding.status === 'active').map((binding) => binding.external_tier);
+      const more: Record<string, () => void> = { clickup: () => undefined, erpnext: () => void start({ queryKey: ['integrations', 'setup', orgId], queryFn: () => repositories.integrations.getErpSetup() }) };
+      for (const tier of on) if (more[tier]) {
+        void start({ queryKey: ['integrations', 'health', orgId, tier], queryFn: () => repositories.integrations.getIntegrationHealth(orgId, tier) });
+        more[tier]();
+      }
     },
   },
   '/incidents/closing-time': {
@@ -183,6 +242,15 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       if (!may('view', 'equipmentCosting')) return;
       void start({ queryKey: ['equipment-costing', orgId, false], queryFn: () => repositories.equipment.listCosting(false) });
       void start({ queryKey: ['equipment-allocations', orgId, usage], queryFn: () => repositories.equipment.listAllocations(usage) });
+    },
+  },
+  // The project page asks for this only on its Materials tab.
+  '/projects/': {
+    feature: 'stock',
+    reads: (id, { identity: { orgId }, start }) => {
+      const { fromMonth, toMonth } = defaultMonthRange(orgDayNow());
+      const { from, to } = monthRangeDates(fromMonth, toMonth);
+      void start(projectConsumptionQuery(orgId, id, from, to));
     },
   },
   '/companies/': {

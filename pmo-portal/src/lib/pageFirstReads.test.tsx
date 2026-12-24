@@ -9,15 +9,17 @@ const r = vi.hoisted(() => ({
   projects: vi.fn(), health: vi.fn(), delivery: vi.fn(), money: vi.fn(), wip: vi.fn(),
   totals: vi.fn(), usage: vi.fn(), costing: vi.fn(), allocations: vi.fn(), papers: vi.fn(), company: vi.fn(), companyNames: vi.fn(), contact: vi.fn(), companyContacts: vi.fn(), contactMeetings: vi.fn(),
   calendar: vi.fn(), phases: vi.fn(), expense: vi.fn(), expenseLines: vi.fn(), float: vi.fn(), floatPart: vi.fn(), pack: vi.fn(), terms: vi.fn(), view: vi.fn(), closingSettings: vi.fn(), closing: vi.fn(), register: vi.fn(),
+  purchases: vi.fn(), erpPurchases: vi.fn(), invoices: vi.fn(), payments: vi.fn(), pipeline: vi.fn(), expiring: vi.fn(), bindings: vi.fn(), connectionHealth: vi.fn(), accountingSetup: vi.fn(), consumption: vi.fn(),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1', role: 'Admin', built_in_role: null } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   profile: { listUsersPage: r.users, countActiveAdminsByOrg: r.admins, listOrgProfiles: r.profiles },
   project: { listPickerOptions: r.picker, list: r.projects, getWithRefs: vi.fn().mockResolvedValue(null) },
-  stock: { master: { listItems: r.items, listItemTagNames: r.tags, listWarehouses: r.warehouses }, reports: { ledgerPage: r.ledger }, documents: { list: r.documents, count: vi.fn() } },
+  stock: { master: { listItems: r.items, listItemTagNames: r.tags, listWarehouses: r.warehouses }, reports: { ledgerPage: r.ledger }, documents: { list: r.documents, count: vi.fn() }, consumption: { report: r.consumption } },
+  procurement: { list: r.purchases }, erpPurchases: { list: r.erpPurchases }, revenue: { listInvoices: r.invoices, listPayments: r.payments }, dashboard: { salesPipeline: r.pipeline }, integrations: { listBindings: r.bindings, getIntegrationHealth: r.connectionHealth, getErpSetup: r.accountingSetup },
   equipment: { listAssets: r.assets, countAssets: vi.fn(), listUsageTotals: r.totals, listUsage: r.usage, listCosting: r.costing, listAllocations: r.allocations },
   equipmentAvailability: { listRentalTerms: r.terms }, userView: { get: r.view }, issueClosingReport: { getSettings: r.closingSettings, getReport: r.closing }, document: { listRegisterPage: r.register },
-  documentExpiry: { listForSubject: r.papers }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts }, meeting: { listForContact: r.contactMeetings },
+  documentExpiry: { listForSubject: r.papers, listExpiring: r.expiring }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts }, meeting: { listForContact: r.contactMeetings },
   expenseClaim: { get: r.expense, lines: r.expenseLines }, reports: { managementPack: r.pack },
   imprest: { getFloat: r.float, listFloatChanges: r.floatPart, listPlans: r.floatPart, getPosition: r.floatPart, listReplenishments: r.floatPart, listCounts: r.floatPart, listFloatClaims: r.floatPart, listPostingStates: r.floatPart },
   milestone: { deliverySummaryForProjects: r.delivery, milestoneDatesForProjects: r.phases }, task: { listCalendar: r.calendar },
@@ -32,6 +34,14 @@ vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list:
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: {}, createSessionReadClient: () => ({}) }));
 
 import { prefetchPrimaryRoute } from './earlyPrimaryRead';
+import { defaultMonthRange, monthRangeDates } from './stockFormat';
+import { setHidePricesActive, setPricesHidden } from './priceReadPath';
+import { useProcurements } from '@/src/hooks/useProcurements';
+import { useErpPurchases } from '@/src/hooks/useErpPurchases';
+import { useIncomingPayments, useSalesInvoices } from '@/src/hooks/useRevenue';
+import { useSalesPipeline } from '@/src/hooks/useDashboard';
+import { useIntegrations } from '@/src/hooks/useIntegrations';
+import { useIntegrationsHealth } from '@/src/components/integrations/useIntegrationsHealth';
 import { useActiveAdminCounts, useUsersPage } from '@/src/hooks/useUsers';
 import { useMaterialRequestHeaders, useMaterialRequestPages, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
 import { useProjectPickerOptions, useProjectsMilestoneDates } from '@/src/hooks/useProjects';
@@ -43,13 +53,13 @@ import { useCrews } from '@/src/hooks/useCrews';
 import { useAttendanceTarget } from '@/src/hooks/useAttendanceRate';
 import { useCheckInRequests } from '@/src/hooks/usePhoneCheckIn';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
-import { useStockDocuments, useStockItems, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
+import { useProjectConsumption, useStockDocuments, useStockItems, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
 import { useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
 import { useRentalTermHistory } from '@/src/hooks/useEquipmentAvailability';
 import { useUserView } from '@/src/hooks/useUserViews';
 import { useIssueClosingReport, useIssueClosingReportSettings } from '@/src/hooks/useIssueClosingReport';
 import { addDays } from '@/src/lib/reports/months';
-import { useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';
+import { useExpiringDocuments, useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';
 import { useCompany, useCompanyOptions } from '@/src/hooks/useCompanies';
 import { useContact, useContactMeetings, useContactsByCompany } from '@/src/hooks/useContacts';
 import { useExpenseClaim, useExpenseClaimLines } from '@/src/hooks/useExpenseClaims';
@@ -67,7 +77,7 @@ const token = `${btoa('{}')}.${btoa(JSON.stringify({ sub: 'user-1' }))}.x`;
 const identity = { userId: 'user-1', orgId: 'org-1', role: 'Admin' as const, profileRole: 'Admin' as const, builtInRoleKey: null, token, invitePending: false, isCurrent: () => true };
 const fresh = (stock = true) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45_000 } } });
-  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { stock, crm: true }, states: {} });
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { stock, crm: true, procurement: true, revenue: true, sales_pipeline: true }, states: {} });
   return client;
 };
 /** Opens the address, waits for the early reads, then mounts the page's own hooks. Returns the keys only the hooks asked for. */
@@ -86,6 +96,7 @@ async function lateKeys(path: string, count: number, hooks: () => void, client =
 }
 
 beforeEach(() => {
+  setHidePricesActive(false); setPricesHidden(false);
   for (const fn of Object.values(r)) fn.mockReset();
   r.users.mockResolvedValue({ rows: [], total: 0 }); r.admins.mockResolvedValue({ 'org-1': 1 }); r.switchRead.mockResolvedValue(false);
   r.waiting.mockResolvedValue([]); r.page.mockResolvedValue([]); r.count.mockResolvedValue(0); r.headers.mockResolvedValue([]); r.picker.mockResolvedValue([]);
@@ -95,6 +106,8 @@ beforeEach(() => {
   for (const list of [r.totals, r.usage, r.allocations, r.contactMeetings]) list.mockResolvedValue({ rows: [], truncated: false, hasMore: false });
   for (const list of [r.calendar, r.phases, r.costing, r.papers, r.companyNames, r.companyContacts, r.expenseLines, r.floatPart]) list.mockResolvedValue([]);
   for (const one of [r.company, r.contact, r.expense, r.float]) one.mockResolvedValue({ id: 'x' });
+  for (const list of [r.purchases, r.erpPurchases, r.invoices, r.payments, r.expiring, r.bindings, r.consumption]) list.mockResolvedValue([]);
+  r.pipeline.mockResolvedValue({ stages: [], projects: [] });
   r.pack.mockResolvedValue({}); r.terms.mockResolvedValue([]); r.view.mockResolvedValue({ id: 'v1' }); r.closing.mockResolvedValue([]); r.closingSettings.mockResolvedValue({ enabled: true }); r.register.mockResolvedValue({ rows: [] });
 });
 
@@ -277,4 +290,79 @@ it.each([
 it('the calendar: with no project, no phase read starts', async () => {
   expect(await lateKeys('/calendar', 2, () => { useProjectPickerOptions(); })).toEqual([]);
   expect(r.phases).not.toHaveBeenCalled();
+});
+
+it('payables: the page finds the invoiced purchases and the accounting purchases already read', async () => {
+  expect(await lateKeys('/finance/payables', 2, () => { useProcurements({ lean: true, status: 'Vendor Invoiced' }); useErpPurchases(); })).toEqual([]);
+});
+
+it.each(['/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments'])('receivables: %s finds the invoices and payments already read', async (path) => {
+  expect(await lateKeys(path, 2, () => { useSalesInvoices(); useIncomingPayments(); })).toEqual([]);
+});
+
+it('sales: the page finds the pipeline already read', async () => {
+  expect(await lateKeys('/sales', 1, () => { useSalesPipeline(); })).toEqual([]);
+});
+
+it.each(['/projects/work-in-hand', '/finance/work-in-hand'])('work in hand: %s finds its figures already read', async (path) => {
+  expect(await lateKeys(path, 1, () => { useWorkInHand(); })).toEqual([]);
+});
+
+it.each(['/expiring-documents', '/equipment/expiring'])('expiring documents: %s finds its list already read', async (path) => {
+  expect(await lateKeys(path, 1, () => { useExpiringDocuments(); })).toEqual([]);
+});
+
+it('integrations: the page finds the connections, and the checks of the ones that are on, already read', async () => {
+  r.bindings.mockResolvedValue([{ external_tier: 'erpnext', status: 'active' }, { external_tier: 'clickup', status: 'disconnected' }]);
+  r.connectionHealth.mockResolvedValue({}); r.accountingSetup.mockResolvedValue({});
+  const client = fresh();
+  expect(await lateKeys('/administration/integrations', 3, () => { const page = useIntegrations({ loadCompanies: false }); useIntegrationsHealth('org-1', ['erpnext'], page.getHealth); }, client)).toEqual([]);
+  expect(r.connectionHealth).toHaveBeenCalledExactlyOnceWith('org-1', 'erpnext');
+  expect(client.getQueryState(['integrations', 'setup', 'org-1'])?.status).toBe('success');
+});
+
+it('integrations: with no connection on, no check starts', async () => {
+  expect(await lateKeys('/administration/integrations', 1, () => { useIntegrations({ loadCompanies: false }); })).toEqual([]);
+  expect(r.connectionHealth).not.toHaveBeenCalled();
+  expect(r.accountingSetup).not.toHaveBeenCalled();
+});
+
+it('the money pages start nothing for a role without them, for a feature that is off, or before the price answer is known', async () => {
+  const pages = ['/finance/payables', '/finance/receivables', '/sales', '/finance/work-in-hand', '/administration/integrations'];
+  const reads = [r.purchases, r.erpPurchases, r.invoices, r.payments, r.pipeline, r.wip, r.bindings];
+  for (const path of pages) prefetchPrimaryRoute(fresh(), path, { ...identity, role: 'Engineer', profileRole: 'Engineer' });
+  const off = fresh();
+  off.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { procurement: false, revenue: false, sales_pipeline: false }, states: {} });
+  for (const path of pages.slice(0, 4)) prefetchPrimaryRoute(off, path, identity);
+  setHidePricesActive(null);
+  for (const path of pages.slice(0, 4)) prefetchPrimaryRoute(fresh(), path, identity);
+  await new Promise((done) => setTimeout(done, 60));
+  for (const read of reads) expect(read).not.toHaveBeenCalled();
+});
+
+it('project materials: the tab finds the last months already read, and nothing starts where stock is off', async () => {
+  const { fromMonth, toMonth } = defaultMonthRange(orgDayNow());
+  const { from, to } = monthRangeDates(fromMonth, toMonth);
+  const client = fresh();
+  prefetchPrimaryRoute(client, '/projects/p1/materials', identity);
+  await waitFor(() => expect(client.getQueryState(['stock-consumption', 'org-1', 'p1', from, to])?.status).toBe('success'));
+  renderHook(() => useProjectConsumption('p1', from, to), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  prefetchPrimaryRoute(fresh(false), '/projects/p1/materials', identity);
+  await new Promise((done) => setTimeout(done, 40));
+  expect(r.consumption).toHaveBeenCalledTimes(1);
+});
+
+it('a Billing Officer may not open Payables or Receivables, so neither starts a read', async () => {
+  for (const path of ['/finance/payables', '/finance/receivables']) prefetchPrimaryRoute(fresh(), path, { ...identity, role: 'Finance', profileRole: 'Finance', builtInRoleKey: 'billing_officer' });
+  await new Promise((done) => setTimeout(done, 60));
+  for (const read of [r.purchases, r.erpPurchases, r.invoices, r.payments]) expect(read).not.toHaveBeenCalled();
+  // The same person without that built-in role may, so the test would see a read.
+  prefetchPrimaryRoute(fresh(), '/finance/receivables', { ...identity, role: 'Finance', profileRole: 'Finance' });
+  await waitFor(() => expect(r.invoices).toHaveBeenCalledTimes(1));
+});
+
+it('a Project Manager opens Work in hand for their own projects, so its read starts', async () => {
+  prefetchPrimaryRoute(fresh(), '/finance/work-in-hand', { ...identity, role: 'Project Manager', profileRole: 'Project Manager' });
+  await waitFor(() => expect(r.wip).toHaveBeenCalledTimes(1));
 });

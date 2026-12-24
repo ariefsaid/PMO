@@ -29,7 +29,7 @@ it('preloads work in hand rather than treating its path as a project ID', () => 
   const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
   preloadForPath('/projects/work-in-hand', { orgId: 'org', client, overviewAccess: { may: () => true, realRole: 'Finance' } });
   expect(prefetch).not.toHaveBeenCalled();
-  expect(namespacesForPath('/projects/work-in-hand')).toEqual(['workInHand', 'financeHub']);
+  expect(namespacesForPath('/projects/work-in-hand')).toEqual(expect.arrayContaining(['workInHand', 'financeHub']));
   client.clear();
 });
 
@@ -100,7 +100,7 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     ['/settings/profile', ['profilePreferences']],
     ['/stock/ledger', ['stock']],
   ])('%s preloads %j', (route, expected) => {
-    expect(namespacesForPath(route)).toEqual(expected);
+    expect(namespacesForPath(route)).toEqual(expect.arrayContaining(expected));
   });
 
   it.each(['/finance/receivables/payments', '/finance/receivables/invoices', '/incoming-payments', '/sales-invoices'])(
@@ -113,7 +113,8 @@ describe('#2097: route preload rules load the route namespace in parallel with i
   it('preloadForPath asks i18next for the route namespaces (they ride with the chunk)', () => {
     const loadNamespaces = vi.spyOn(i18next, 'loadNamespaces').mockResolvedValue({} as never);
     preloadForPath('/projects');
-    expect(loadNamespaces).toHaveBeenCalledWith(['projects']);
+    expect(loadNamespaces).toHaveBeenCalledWith(namespacesForPath('/projects'));
+    expect(namespacesForPath('/projects')).toContain('projects');
     loadNamespaces.mockRestore();
   });
 
@@ -134,7 +135,7 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     ['/imprest', ['imprest', 'projects']],
     ['/material-requests', ['materialRequests', 'projects']],
   ])('%s preloads its first-paint copy', (route, expected) => {
-    expect(namespacesForPath(route)).toEqual(expected);
+    expect(namespacesForPath(route)).toEqual(expect.arrayContaining(expected));
   });
 
   it('every namespace a rule names is a real catalogue in en AND id', () => {
@@ -163,6 +164,18 @@ describe('#2097: route preload rules load the route namespace in parallel with i
         expect(fs.existsSync(file), `${locale}/${namespace}.json`).toBe(true);
       }
     }
+  });
+
+  it('#3745: every page starts the wording of the shared parts with its code, so no late file redraws it', () => {
+    const [notFound] = preloadsForPath('/definitely/not/a/route');
+    for (const route of appRouteConfig) {
+      const pathname = route.path?.startsWith('/') ? route.path.replace(/\/$/, '') || '/' : null;
+      // An old address that only forwards has no page of its own here.
+      if (pathname === null || preloadsForPath(pathname)[0] === notFound) continue;
+      expect(namespacesForPath(pathname), pathname).toEqual(expect.arrayContaining(['ui', 'status', 'projects', 'recordFolders']));
+      expect(new Set(namespacesForPath(pathname)).size, pathname).toBe(namespacesForPath(pathname).length);
+    }
+    expect(namespacesForPath('/login')).toEqual([]);
   });
 
   it('every route the app serves has a preload rule (a raw route without one shows English chrome)', () => {
