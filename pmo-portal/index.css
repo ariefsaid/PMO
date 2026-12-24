@@ -1023,6 +1023,14 @@
 .drawer-sheet[data-starting-style], .drawer-sheet[data-ending-style] { transform: translateX(100%); }
 .drawer-sheet[data-ending-style] { transition-duration: var(--motion-drawer-out); }
 .drawer-sheet[data-swiping] { transition-duration: 0ms; }
+/* The opt-in phone bottom sheet (Drawer `sheetOnPhone`): the same motion from the bottom edge. */
+.drawer-sheet-bottom {
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform var(--motion-drawer-in) var(--ease-out);
+}
+.drawer-sheet-bottom[data-starting-style], .drawer-sheet-bottom[data-ending-style] { transform: translateY(100%); }
+.drawer-sheet-bottom[data-ending-style] { transition-duration: var(--motion-drawer-out); }
+.drawer-sheet-bottom[data-swiping] { transition-duration: 0ms; }
 
 /* ---------- Exits (#1970): ~20% shorter than the entrance, same transform/opacity only.
    Base UI dialogs wait for [data-ending-style]; hand-rolled overlays use [data-closing]

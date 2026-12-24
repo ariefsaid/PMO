@@ -52,6 +52,11 @@ create or replace function pg_temp.act_as(p_uid uuid) returns void language sql 
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
 $$;
 grant execute on function pg_temp.act_as(uuid) to authenticated;
+-- #3237: a clock-in that records at once carries a photo; this uploads one under the caller's own folder.
+create or replace function pg_temp.shot() returns text language plpgsql as $$
+declare v text := public.auth_org_id()::text || '/' || auth.uid()::text || '/' || gen_random_uuid()::text || '.jpg';
+begin insert into storage.objects (bucket_id, name) values ('checkin-photos', v); return v; end $$;
+grant execute on function pg_temp.shot() to authenticated;
 
 -- The path marker only phone_check_in / phone_check_in_decide set (1465). Tests clear it so every direct
 -- call starts from a plain call, and set it by hand only where the case needs the path's own transaction.
@@ -104,7 +109,7 @@ select throws_ok($$ select public.attendance_record('14650000-0000-0000-0000-000
 -- D. the worker's own check-in inside the area records
 select pg_temp.clear_checkin_marker();
 select pg_temp.act_as('14650000-0000-0000-0000-0000000000a6');
-select is(public.phone_check_in('14650000-0000-0000-0000-000000000401', '14650000-0000-0000-0000-000000000c01', 0.0001, 0, 10)->>'status',
+select is(public.phone_check_in('14650000-0000-0000-0000-000000000401', '14650000-0000-0000-0000-000000000c01', 0.0001, 0, 10, p_photo_path => pg_temp.shot())->>'status',
   'recorded', 'the phone check-in inside the area records');
 reset role;
 select is((select count(*)::int from attendance_days where work_order_id = '14650000-0000-0000-0000-000000000401'

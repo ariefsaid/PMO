@@ -50,6 +50,8 @@ export interface ConfirmDialogProps {
   cancelFirstOnMobile?: boolean;
   /** Phone only: Cancel and the confirm sit side by side at the right, as on a wide screen, instead of stacked at full width. */
   actionsInlineOnMobile?: boolean;
+  /** Phone only, opt-in: no grey band behind the title, and Cancel and the confirm sit side by side at equal width. Other callers keep today's sheet. */
+  plainSheetOnMobile?: boolean;
   /** Where focus lands on open: Cancel (default, the safe choice) or a field the dialog hosts (ReasonDialog's reason box). */
   initialFocus?: () => HTMLElement | null;
   /** Consumer-owned focus destination if the opener is removed while the dialog is open. */
@@ -84,6 +86,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   confirmDisabled = false,
   cancelFirstOnMobile = false,
   actionsInlineOnMobile = false,
+  plainSheetOnMobile = false,
   initialFocus,
   restoreFocusFallback,
   onConfirm,
@@ -143,7 +146,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     onCancel();
   };
 
-  const buttonClass = isDesktop ? 'touch-target' : actionsInlineOnMobile ? 'touch-target h-11 text-control' : 'touch-target h-11 w-full text-control';
+  const buttonClass = isDesktop ? 'touch-target' : plainSheetOnMobile ? 'touch-target h-11 w-full text-control' : actionsInlineOnMobile ? 'touch-target h-11 text-control' : 'touch-target h-11 w-full text-control';
   const cancelButton = (
     <Button
       ref={setCancelRef}
@@ -199,7 +202,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             )}
           >
             {!isDesktop && <div aria-hidden className="mx-auto mt-3 mb-3 h-1 w-10 rounded-full bg-border" />}
-            <div className={overlayHeaderClassName}>
+            <div className={!isDesktop && plainSheetOnMobile ? 'flex items-center gap-2 px-[var(--space-content-inset)] pt-1' : overlayHeaderClassName}>
               {isDestructive && (
                 <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-destructive/10 [&_svg]:size-4 [&_svg]:text-destructive">
                   <TriangleAlertIcon aria-hidden="true" />
@@ -216,14 +219,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               <FieldError id={errorId} className="mt-3">{error}</FieldError>
             </div>
             <div className={overlayFooterClassName}>
-              <div data-testid="confirm-action-row" className={cn('flex gap-2', !isDesktop && (actionsInlineOnMobile ? 'w-full justify-end' : 'w-full flex-col'))}>
+              <div data-testid="confirm-action-row" className={cn('flex gap-2', !isDesktop && plainSheetOnMobile && 'w-full *:flex-1', !isDesktop && !plainSheetOnMobile && (actionsInlineOnMobile ? 'w-full justify-end' : 'w-full flex-col'))}>
                 {isDesktop ? (
                   <>
                     {cancelButton}
                     {confirmButton}
                   </>
                 ) : (
-                  cancelFirstOnMobile || actionsInlineOnMobile ? (
+                  cancelFirstOnMobile || actionsInlineOnMobile || plainSheetOnMobile ? (
                     <>
                       {cancelButton}
                       {confirmButton}

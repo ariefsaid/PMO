@@ -175,12 +175,12 @@ describe('attendance tick screen (#2528)', () => {
     const picker = screen.getByRole('combobox', { name: /^Crew/ });
     await user.click(picker);
     const search = await screen.findByRole('combobox', { name: /Search crews/ });
-    expect(await screen.findByRole('option', { name: /CR-1 · Crew one/ })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /CR-2 · Crew two/ })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: /Crew one · CR-1/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Crew two · CR-2/ })).toBeInTheDocument();
     await user.type(search, 'CR-2');
-    expect(screen.queryByRole('option', { name: /CR-1 · Crew one/ })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole('option', { name: /CR-2 · Crew two/ }));
-    expect(picker).toHaveTextContent('CR-2 · Crew two');
+    expect(screen.queryByRole('option', { name: /Crew one · CR-1/ })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: /Crew two · CR-2/ }));
+    expect(picker).toHaveTextContent('Crew two · CR-2');
     expect(screen.getByRole('row', { name: /Zaki/ })).toBeInTheDocument();
     expect(screen.queryByRole('row', { name: /Ana/ })).not.toBeInTheDocument();
     await user.selectOptions(within(screen.getByRole('row', { name: /Zaki/ })).getByRole('combobox', { name: /Status for Zaki/ }), 'present');
@@ -247,6 +247,34 @@ describe('attendance tick screen (#2528)', () => {
     const rows = h.record.mock.calls[0][0].rows as Array<{ worker_id: string; status: string }>;
     expect(rows.find((r) => r.worker_id === 'w2')?.status).toBe('absent');
     expect(rows.find((r) => r.worker_id === 'w1')?.status).toBe('present');
+  });
+
+  const clockedIn = (i: number) => ({ id: `a${i}`, worker_id: `w${i + 1}`, status: 'present', hours: 0, overtime_hours: null, reason: null, source: 'phone_check_in', tick_hours: null, phone_hours: null });
+  it('#3237 a clocked-in day with no hours is not shown as "0 hours, saved": present, blank hours, marked, and savable', async () => {
+    const user = userEvent.setup();
+    h.day.data = [clockedIn(0)];
+    renderAt();
+    const ana = screen.getByRole('row', { name: /Ana/ });
+    expect(within(ana).getByText('Clocked in, hours not entered')).toBeInTheDocument();
+    expect(within(ana).getByRole('combobox', { name: /Status for Ana/ })).toHaveValue('present');
+    expect(within(ana).getByRole('textbox', { name: /Hours for Ana/ })).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Send the week for approval' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Save attendance' }));
+    await waitFor(() => expect(h.record).toHaveBeenCalledTimes(1));
+    expect(h.record.mock.calls[0][0].rows).toEqual([expect.objectContaining({ worker_id: 'w1', status: 'present', hours: 8 })]);
+  });
+  it('#3237 a day whose hours are set carries no such mark', () => {
+    h.day.data = [{ ...clockedIn(0), source: 'roster_tick', tick_hours: 8, hours: 8 }];
+    renderAt();
+    expect(screen.queryByText('Clocked in, hours not entered')).toBeNull();
+  });
+  it('#3237 a week refused for a day without hours names the date', async () => {
+    const user = userEvent.setup();
+    h.day.data = people.map((_, i) => ({ id: `a${i}`, worker_id: `w${i + 1}`, status: 'present', hours: 8, overtime_hours: null, reason: null }));
+    h.generate = vi.fn().mockRejectedValue(new AppError('ATT_HOURS_MISSING: the hours for 2026-11-17 are not set yet; set them before the week is submitted', '23514'));
+    renderAt();
+    await user.click(screen.getByRole('button', { name: 'Send the week for approval' }));
+    expect(await screen.findByText(/Ana: The hours for 17 Nov.* are not set yet/)).toBeInTheDocument();
   });
 
   it('AC-SD-008 a reader who cannot tick is told who does', () => {

@@ -129,20 +129,20 @@ select is(attendance_record('25280000-0000-0000-0000-000000001401', pg_temp.d('d
 select pg_temp.act_as('25280000-0000-0000-0000-0000000001a5');
 select is(attendance_record('25280000-0000-0000-0000-000000001401', pg_temp.d('d2'), 'phone_check_in',
   '[{"worker_id": "25280000-0000-0000-0000-000000001f01", "status": "present", "hours": 5}]'), 1,
-  'AC-CRW-008 the person''s phone check-in records 5 hours');
+  'AC-CRW-008 the person''s phone check-in is accepted on the ticked day (the 5 hours sent are not read)');
 select is((select jsonb_build_object('n', count(*), 'review', bool_and(needs_review), 'tick', max(tick_hours),
                                      'phone', max(phone_hours), 'hours', max(hours))
              from attendance_days where worker_id = '25280000-0000-0000-0000-000000001f01' and work_date = pg_temp.d('d2')),
-  '{"n": 1, "review": true, "tick": 8.00, "phone": 5.00, "hours": 8.00}'::jsonb,
-  'AC-CRW-008 one record, needs review, showing both sources; neither silently wins');
+  '{"n": 1, "review": false, "tick": 8.00, "phone": null, "hours": 8.00}'::jsonb,
+  'AC-CRW-008 (3237) one record: a clock-in after a tick leaves the tick''s hours, sets no phone hours and no review flag');
 select is(attendance_record('25280000-0000-0000-0000-000000001401', pg_temp.d('d3'), 'phone_check_in',
   '[{"worker_id": "25280000-0000-0000-0000-000000001f01", "status": "present", "hours": 7.5}]'), 1,
-  'AC-CRW-008 a phone check-in alone records');
+  'AC-CRW-008 a phone check-in alone records presence, with no hours');
 select pg_temp.act_as('25280000-0000-0000-0000-0000000001a4');
 select is(attendance_record('25280000-0000-0000-0000-000000001401', pg_temp.d('d3'), 'roster_tick',
-  '[{"worker_id": "25280000-0000-0000-0000-000000001f01", "status": "present", "hours": 8}]'), 1, 'AC-CRW-008 a tick within tolerance');
+  '[{"worker_id": "25280000-0000-0000-0000-000000001f01", "status": "present", "hours": 8}]'), 1, 'AC-CRW-008 (3237) the tick on a clock-in day gives the hours');
 select is((select needs_review from attendance_days where worker_id = '25280000-0000-0000-0000-000000001f01' and work_date = pg_temp.d('d3')),
-  false, 'AC-CRW-008 hours within the one-hour tolerance are not flagged');
+  false, 'AC-CRW-008 (3237) the tick that gives the hours of a clock-in day sets no review flag');
 select throws_ok($$ select attendance_record('25280000-0000-0000-0000-000000001401', pg_temp.d('d3'), 'phone_check_in',
   '[{"worker_id": "25280000-0000-0000-0000-000000001f02", "status": "present", "hours": 8}]') $$,
   '42501', 'not authorized', 'AC-CRW-008 a phone check-in is only the person''s own');

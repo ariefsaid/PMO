@@ -63,11 +63,11 @@ test('JOB-F7 a crew with two people rostered to a work order shows on the work o
 
   await page.goto(`/crews?view=roster&wo=${wo.workOrderId}`);
   await page.getByRole('button', { name: 'Roster a crew' }).first().click();
-  await pickComboboxOption(page.getByRole('dialog'), page, /^Crew/, exactly(`${code} · ${run} crew`));
+  await pickComboboxOption(page.getByRole('dialog'), page, /^Crew/, exactly(`${run} crew · ${code}`));
   await page.getByRole('dialog').getByRole('button', { name: 'Roster a crew' }).click();
   await expect(visibleToast(page, 'Crew rostered')).toBeVisible({ timeout: 15_000 });
 
-  const card = page.getByRole('region', { name: new RegExp(`${code} · ${run} crew`) });
+  const card = page.getByRole('region', { name: new RegExp(`${run} crew · ${code}`) });
   await expect(card.getByText(`${run} Ana`)).toBeVisible({ timeout: 20_000 });
   await expect(card.getByText(`${run} Budi`)).toBeVisible();
   void must;

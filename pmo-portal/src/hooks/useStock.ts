@@ -1,9 +1,9 @@
+import { readStockItemTags, STOCK_DOCUMENTS_PAGE_SIZE, STOCK_LEDGER_PAGE_SIZE } from '@/src/lib/routeQueries/pageFirstReads';
 import { stockOnHandPageQuery } from '@/src/lib/routeQueries/useStockOnHand';
 import { useMemo } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
-import { LIST_STALE_TIME } from '@/src/lib/queryPolicies';
 import { can } from '@/src/auth/policy';
 import type { StockItemFilters, StockItemInput, StockItemPageFilter, StockUnitInput, StockWarehouseInput } from '@/src/lib/db/stockMaster';
 import type { StockDocumentFilters, StockDocumentInput } from '@/src/lib/db/stockDocuments';
@@ -201,25 +201,10 @@ export function useStockKeeperCandidates(enabled = true) {
  *  being read, so the names come from that one list; any other screen asks the narrow tagged-items read as before. */
 function useReadStockItemTags() {
   const { currentUser } = useAuth();
-  const qc = useQueryClient();
-  return () => {
-    const orgId = currentUser?.org_id;
-    const itemsKey = ['stock-items', orgId, 'all'];
-    const listed = qc.getQueryState(itemsKey);
-    if (listed && (listed.data !== undefined || listed.fetchStatus === 'fetching')) {
-      return qc.fetchQuery({ queryKey: itemsKey, queryFn: () => repositories.stock.master.listItems(true), staleTime: LIST_STALE_TIME, retry: false })
-        .then((rows) => rows.flatMap((r) => (r.tag?.name ? [{ itemId: r.id, tagName: r.tag.name }] : [])));
-    }
-    return qc.fetchQuery({
-      queryKey: ['stock-tags', orgId, 'item-names', currentUser?.id],
-      queryFn: () => repositories.stock.master.listItemTagNames(),
-      staleTime: 5 * 60_000,
-      retry: false,
-    });
-  };
+  return readStockItemTags(useQueryClient(), currentUser?.org_id, currentUser?.id);
 }
 
-const DOC_PAGE = 50;
+const DOC_PAGE = STOCK_DOCUMENTS_PAGE_SIZE;
 
 /** Stock reads and document writes (#1512 S3). Quantities and money are decimal strings. */
 export function useStockOnHand(f: { warehouseId?: string; itemId?: string; includeZero?: boolean }, enabled = true) {
@@ -237,7 +222,7 @@ export function useStockLedger(f: StockLedgerFilters) {
   const orgId = useAuth().currentUser?.org_id;
   return useInfiniteQuery({
     queryKey: ['stock-ledger', orgId, f],
-    queryFn: ({ pageParam }) => repositories.stock.reports.ledgerPage({ ...f, beforeSeq: pageParam, limit: 100 }, readTags),
+    queryFn: ({ pageParam }) => repositories.stock.reports.ledgerPage({ ...f, beforeSeq: pageParam, limit: STOCK_LEDGER_PAGE_SIZE }, readTags),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.nextBeforeSeq ?? undefined,
     enabled: Boolean(orgId),

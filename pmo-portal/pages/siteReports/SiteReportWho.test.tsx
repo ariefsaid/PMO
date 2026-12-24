@@ -103,7 +103,7 @@ describe('SiteReportWho', () => {
   it('a read-only report that names a crew shows it, fixed', () => {
     renderIt({ crewId: 'c1', personId: '', areaId: '' }, false);
     expect(screen.getByRole('combobox', { name: 'Crew' })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'Crew' })).toHaveTextContent('CR-1 · Pipe crew');
+    expect(screen.getByRole('combobox', { name: 'Crew' })).toHaveTextContent('Pipe crew · CR-1');
   });
 
   it('a read-only report keeps its selected crew visible and locked when the crew read fails', () => {

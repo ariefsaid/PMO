@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
@@ -77,8 +77,10 @@ describe('administration sections render inside the settings template', () => {
     expect(screen.queryByText('BudgetAccountMap')).not.toBeInTheDocument();
     expect(accountingModules.budgetLoaded).toBe(false);
     view.rerender(page(true));
-    expect(await screen.findByText('SpendApprovers')).toBeInTheDocument();
-    expect(await screen.findByText('BudgetAccountMap')).toBeInTheDocument();
+    // The code of the lower groups loads after the first data; their settings, and so their reads, wait until the group opens.
+    await waitFor(() => expect(document.getElementById('accounting-approvals')).toBeInTheDocument());
+    expect(screen.queryByText('SpendApprovers')).not.toBeInTheDocument();
+    expect(screen.queryByText('BudgetAccountMap')).not.toBeInTheDocument();
   });
   it('opens a linked accounting setting immediately', async () => {
     render(<MemoryRouter initialEntries={['/administration/accounting#work-order-checklist']}><AfterFirstDataContext.Provider value={false}><AccountingPanel {...props} /></AfterFirstDataContext.Provider></MemoryRouter>);

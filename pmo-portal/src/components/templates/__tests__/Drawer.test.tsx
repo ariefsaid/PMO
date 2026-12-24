@@ -374,3 +374,47 @@ describe('Drawer: nested hand-built modal (#2043)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe('Drawer: bottom sheet on a phone is opt-in', () => {
+  const setNarrow = (narrow: boolean) => {
+    window.matchMedia = ((q: string) => ({
+      matches: narrow && q.includes('max-width'), media: q, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  };
+  const original = window.matchMedia;
+  const restore = () => { window.matchMedia = original; };
+
+  it('draws a handle and a bottom sheet on a phone when asked', () => {
+    setNarrow(true);
+    render(<Drawer {...baseProps} sheetOnPhone footer={<button>A</button>}><p>body</p></Drawer>);
+    expect(document.querySelector('[data-drawer-handle]')).not.toBeNull();
+    expect(screen.getByRole('dialog').className).toContain('drawer-sheet-bottom');
+    expect(screen.getByRole('dialog').className).toContain('max-h-[90dvh]');
+    restore();
+  });
+
+  it('keeps the side drawer on a phone when not asked', () => {
+    setNarrow(true);
+    render(<Drawer {...baseProps}><p>body</p></Drawer>);
+    expect(document.querySelector('[data-drawer-handle]')).toBeNull();
+    expect(screen.getByRole('dialog').className).not.toContain('drawer-sheet-bottom');
+    restore();
+  });
+
+  it('keeps the side drawer on a wide screen even when asked', () => {
+    setNarrow(false);
+    render(<Drawer {...baseProps} sheetOnPhone><p>body</p></Drawer>);
+    expect(document.querySelector('[data-drawer-handle]')).toBeNull();
+    restore();
+  });
+
+  it('closes on Escape as a sheet', async () => {
+    setNarrow(true);
+    const onClose = vi.fn();
+    render(<Drawer {...baseProps} onClose={onClose} sheetOnPhone><p>body</p></Drawer>);
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalled();
+    restore();
+  });
+});

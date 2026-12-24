@@ -81,7 +81,7 @@ beforeEach(() => {
 
 const serveLines = (rows: unknown[]) => documents.issueLinesPage.mockImplementation(async (f: { ids?: string[] }) => ({ rows: f.ids ? (rows as Array<{ id: string }>).filter((r) => f.ids!.includes(r.id)) : rows, hasMore: false, nextCursor: null }));
 
-async function fillIssue(qty = '5', search = 'cem', option: RegExp = /CEM - Cement 50kg/) {
+async function fillIssue(qty = '5', search = 'cem', option: RegExp = /Cement 50kg · CEM/) {
   await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
   await pickOption(screen.getByLabelText(/^Project/), /Tower A/);
   await pickOption(await screen.findByLabelText(/^Work item/), /W-1/);
@@ -206,7 +206,7 @@ describe('StockMovementForm', () => {
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.clear(await screen.findByRole('combobox', { name: /^(search|cari) /i }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cement');
-    expect(await screen.findByRole('option', { name: /CEM - Cement 50kg/ })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: /Cement 50kg · CEM/ })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -236,7 +236,7 @@ describe('StockMovementForm', () => {
     expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByLabelText(/^Quantity/)).toHaveValue('5');
-    expect(screen.getByRole('combobox', { name: /^Item/ })).toHaveTextContent('CEM - Cement 50kg');
+    expect(screen.getByRole('combobox', { name: /^Item/ })).toHaveTextContent('Cement 50kg · CEM');
     expect(screen.queryByText('stock documents')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -306,7 +306,7 @@ describe('StockMovementForm', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity/), '10');
     const cost = screen.getByLabelText(/^Unit cost/);
     expect(cost.parentElement).toHaveTextContent('USD');
@@ -331,7 +331,7 @@ describe('StockMovementForm', () => {
       await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
       await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
       await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-      await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+      await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
       await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
       await userEvent.type(screen.getByLabelText(/^(Unit cost|Biaya satuan)/), typed);
       await userEvent.click(screen.getByRole('button', { name: /^(Receive 1 item|Terima 1 barang)/ }));
@@ -348,7 +348,7 @@ describe('StockMovementForm', () => {
     await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
   };
   it.each([
     ['id', 'id-ID', '1.000', '1000'],
@@ -397,7 +397,7 @@ describe('StockMovementForm', () => {
       await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
       await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
       await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-      await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+      await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
       await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
       await userEvent.type(screen.getByLabelText(/^(Unit cost|Biaya satuan)/), typed);
       await userEvent.click(screen.getByRole('button', { name: /^(Receive 1 item|Terima 1 barang)/ }));
@@ -416,7 +416,7 @@ describe('StockMovementForm', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     const cost = screen.getByLabelText(/^Unit cost/);
     expect(cost.parentElement).not.toHaveTextContent(/IDR|USD/);
     await userEvent.type(cost, '5');
@@ -427,7 +427,7 @@ describe('StockMovementForm', () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
     onTestFinished(() => resetActiveLocale());
     renderForm('issue');
-    await fillIssue('2,5', 'cab', /CAB - Cable 4mm/);
+    await fillIssue('2,5', 'cab', /Cable 4mm · CAB/);
     await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));   // the posting confirmation names item, quantity and place
     await waitFor(() => expect(documents.create).toHaveBeenCalled());
@@ -498,7 +498,7 @@ describe('StockMovementForm', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     expect(await screen.findByTestId('client-material-1')).toHaveTextContent('Client material');
     expect(screen.queryByLabelText(/Unit cost/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/^Quantity/), '3');
@@ -515,7 +515,7 @@ describe('StockMovementForm', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity/), '10');
     await userEvent.type(screen.getByLabelText(/^Unit cost/), '5');
   }
@@ -549,7 +549,7 @@ describe('StockMovementForm', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity/), '1,125');
     await userEvent.type(screen.getByLabelText(/^Unit cost/), '5');
     await userEvent.type(screen.getByLabelText(/^Passed/), '1');
@@ -659,7 +659,7 @@ it('saves a transfer as a draft so paper can be attached before posting', async 
   await pickOption(screen.getByLabelText(/^To warehouse/), /SITE-B/);
   await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
   await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-  await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+  await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
   await userEvent.type(screen.getByLabelText(/^Quantity/), '2');
   await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
   await waitFor(() => expect(documents.create).toHaveBeenCalledWith(expect.objectContaining({ kind: 'transfer' }), expect.objectContaining({ post: false })));
@@ -672,7 +672,7 @@ describe('StockMovementForm posting guard (#1122 item 4)', () => {
     await fillIssue('4');
     await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     expect(await screen.findByText('Post this issue?')).toBeInTheDocument();
-    expect(screen.getByText(/CEM - Cement 50kg: 4 bag/)).toBeInTheDocument();
+    expect(screen.getByText(/Cement 50kg · CEM: 4 bag/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(documents.create).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /^Post issue/ })).toBeInTheDocument();
@@ -745,7 +745,7 @@ describe('E13 stock movement job events', () => {
     await pickOption(screen.getByLabelText(/^To warehouse/), /SITE-B/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity/), '2');
   }
 
@@ -770,7 +770,7 @@ describe('E13 stock movement job events', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity/), '10');
     await userEvent.type(screen.getByLabelText(/^Unit cost/), '5');
     expect(jobTap()).toEqual(['user_job_started:CF-SK-1']);
@@ -805,7 +805,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     expect(reasonText()).toBe('Choose an item first');
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     expect(reasonText()).toBe('Enter quantity first');
     await userEvent.type(screen.getByLabelText(/^Quantity/), '4');
     expect(reasonText()).toBe('Enter unit cost first');
@@ -821,7 +821,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity/), '4');
     await userEvent.type(screen.getByLabelText(/^Unit cost/), '25');
     await userEvent.click(primary());
@@ -849,7 +849,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity/), '1.5');
     await userEvent.type(screen.getByLabelText(/^Unit cost/), '25');
     expect(primary()).toBeEnabled();
@@ -864,7 +864,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity/), '4');
     await userEvent.type(screen.getByLabelText(/^Unit cost/), '25');
     expect(screen.getByRole('button', { name: 'Receive 1 item' })).toBeEnabled();
@@ -873,7 +873,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     await userEvent.click(screen.getByRole('button', { name: /Add another line/ }));
     await userEvent.click(screen.getAllByRole('combobox', { name: /^Item/ })[1]);
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cab');
-    await userEvent.click(await screen.findByRole('option', { name: /CAB - Cable 4mm/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cable 4mm · CAB/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity 2/), '2');
     await userEvent.type(screen.getByLabelText(/^Unit cost 2/), '10');
     expect(screen.getByRole('button', { name: 'Receive 2 items' })).toBeEnabled();
@@ -887,7 +887,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity/), '3');
     expect(screen.getByRole('button', { name: 'Receive 1 item' })).toBeEnabled();
     expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
@@ -912,7 +912,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
     await userEvent.type(screen.getByLabelText(/^Quantity/), '4');
     await userEvent.type(screen.getByLabelText(/^Unit cost/), '25');
     await userEvent.click(screen.getByRole('button', { name: 'Receive 1 item' }));

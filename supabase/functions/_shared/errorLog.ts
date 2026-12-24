@@ -29,6 +29,7 @@ export const EDGE_FUNCTION_NAMES = [
   'agent-chat',
   'mcp-catalog',
   'agent-dispatch',
+  'checkin-photo-purge',
   'clickup-onboard',
   'clickup-sweep',
   'clickup-webhook',

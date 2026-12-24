@@ -184,7 +184,7 @@ it('explains a selected item without a listed unit and keeps the entered quantit
   h.items.mockResolvedValue([{ id: 'i1', code: 'PIPE', name: 'Pipe', unit_id: 'u1', archived_at: null }]);
   mount();
   await userEvent.click(await screen.findByRole('combobox', { name: /^Item/ }));
-  await userEvent.click(await screen.findByRole('option', { name: 'PIPE - Pipe' }));
+  await userEvent.click(await screen.findByRole('option', { name: 'Pipe · PIPE' }));
   const quantity = screen.getByRole('textbox', { name: /^Quantity/ });
   await userEvent.type(quantity, '4');
   expect(await screen.findByText(details.missing)).toBeInTheDocument();

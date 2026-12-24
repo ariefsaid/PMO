@@ -61,7 +61,7 @@ describe('#3097 the machines on a work order', () => {
     h.rows = { ...h.rows, data: { rows: [row()], truncated: false } };
     mount();
     const list = screen.getByRole('list', { name: 'Equipment on this work order' });
-    expect(within(list).getByText('EX-1 · Excavator')).toBeInTheDocument();
+    expect(within(list).getByText('Excavator · EX-1')).toBeInTheDocument();
     expect(within(list).getByText('CL-77')).toBeInTheDocument();
     expect(within(list).getByText('Approved')).toBeInTheDocument();
   });
@@ -82,7 +82,7 @@ describe('#3097 the machines on a work order', () => {
   it('AC-WOEQ-002 a Project Manager puts a machine on the order', async () => {
     mount();
     await userEvent.click(screen.getByRole('combobox', { name: 'Machine to put on this work order' }));
-    await userEvent.click(await screen.findByRole('option', { name: /RD-2 · Roller/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Roller · RD-2/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Put on order' }));
     await waitFor(() => expect(h.assign).toHaveBeenCalledWith({ work_order_id: 'w1', asset_id: 'a2' }));
     expect(await screen.findByText('Machine put on the work order')).toBeInTheDocument();
@@ -93,12 +93,12 @@ describe('#3097 the machines on a work order', () => {
     mount();
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Machine to put on this work order' }));
-    await screen.findByRole('option', { name: /EX-1 · Excavator/ });
+    await screen.findByRole('option', { name: /Excavator · EX-1/ });
     // The register search answers the typed text on the server: the far machine arrives without a Load more click.
     await user.type(screen.getByRole('combobox', { name: /^search /i }), 'roll');
     const far = await screen.findByRole('option', { name: /Roller far away/ });
     await user.click(far);
-    expect(screen.getByRole('combobox', { name: 'Machine to put on this work order' })).toHaveTextContent('RD-FAR · Roller far away');
+    expect(screen.getByRole('combobox', { name: 'Machine to put on this work order' })).toHaveTextContent('Roller far away · RD-FAR');
     await user.click(screen.getByRole('button', { name: 'Put on order' }));
     await waitFor(() => expect(h.assign).toHaveBeenCalledWith({ work_order_id: 'w1', asset_id: 'a-far' }));
   });
@@ -108,7 +108,7 @@ describe('#3097 the machines on a work order', () => {
     mount();
     await userEvent.click(screen.getByRole('combobox', { name: 'Machine to put on this work order' }));
     const offered = (await screen.findAllByRole('option')).map((option) => option.textContent);
-    expect(offered).toEqual(['RD-2 · Roller']);
+    expect(offered).toEqual(['Roller · RD-2']);
     expect(offered.join(' ')).not.toContain('Excavator');
   });
 
@@ -116,7 +116,7 @@ describe('#3097 the machines on a work order', () => {
     h.canEdit = false;
     h.rows = { ...h.rows, data: { rows: [row()], truncated: false } };
     mount();
-    expect(screen.getByText('EX-1 · Excavator')).toBeInTheDocument();
+    expect(screen.getByText('Excavator · EX-1')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Put on order' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Machine to put on this work order')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /off this work order/ })).not.toBeInTheDocument();

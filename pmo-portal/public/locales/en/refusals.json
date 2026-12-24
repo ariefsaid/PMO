@@ -14,6 +14,7 @@
   "ATT_FOLLOW_UNPLACED": "This person is not placed in any crew that day. Place them in a crew first.",
   "ATT_HAS_TIMESHEET": "This person's hours are already approved on their timesheet.",
   "ATT_HOURS": "Hours run from 0 to 24.",
+  "ATT_HOURS_MISSING": "A present day in this week has no hours yet. Set the hours on the roster before you submit the week.",
   "ATT_LOCKED": "This day is approved. Re-open the timesheet to correct it.",
   "ATT_NEEDS_REVIEW": "Settle the days where check-in and roster disagree first.",
   "ATT_NOTHING_SUBMITTED": "Nothing is waiting for approval that week.",
@@ -213,6 +214,9 @@
   "PCI_FOLLOW_NO_AREA": "This work order has no check-in area, so the check-in cannot be sent for approval. Ask the foreman of that crew to record you.",
   "PCI_NO_PERSON": "You are not in the workforce list yet. Ask your supervisor.",
   "PCI_PATH": "A work order with an area is clocked in through the phone check-in.",
+  "PCI_PHOTO_FOREIGN": "This photo is not yours. Take the photo again.",
+  "PCI_PHOTO_MISSING": "The photo did not upload. Take it again and send.",
+  "PCI_PHOTO_USED": "This photo was already sent with a check-in. Take a new photo.",
   "PCI_POSITION": "Your position could not be read. Tap Ask my supervisor, or try again.",
   "PCI_REASON": "Give a reason for rejecting.",
   "PCI_ROLE": "That role is not recognised. Reload and try again.",
@@ -603,5 +607,6 @@
   "AWP_NOT_WAITING": "This contract value no longer awaits confirmation. Refresh the page to see the current value.",
   "AWP_CONFIRM_AUTHOR": "You entered this contract value, so another Admin, Executive or Finance must confirm it.",
   "AWP_VALUE_CHANGED": "The contract value changed after you opened this page. Refresh the page and check the new value.",
-  "AWP_VALUE_AWAITING": "The contract value of this project awaits confirmation. An Admin, Executive or Finance must confirm it first."
+  "AWP_VALUE_AWAITING": "The contract value of this project awaits confirmation. An Admin, Executive or Finance must confirm it first.",
+  "ATT_HOURS_MISSING_figures": "The hours for {{date}} are not set yet. Set them on the roster, then send the week."
 }

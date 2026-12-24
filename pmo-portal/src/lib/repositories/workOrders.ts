@@ -119,7 +119,7 @@ export const progressBillingRepository: ProgressBillingRepository = {
 /** Contract quantities (ADR-0091): allocations and BAST acceptances. Operational only — never dispatches to an ERP. */
 export const workOrderAcceptanceRepository: WorkOrderAcceptanceRepository = {
   listByProject: (projectId) => wrap(() => listProjectAcceptances(projectId)),
-  listByWorkOrder: (projectId, workOrderId) => wrap(() => listWorkOrderAcceptances(projectId, workOrderId)),
+  listByWorkOrder: (workOrderId) => wrap(() => listWorkOrderAcceptances(workOrderId)),
   listAwaitingConfirmation: () => wrap(() => listAcceptancesAwaitingConfirmation()),
   listLines: (workOrderId) => wrap(() => listWorkOrderLines(workOrderId)),
   listScope: (workOrderId) => wrap(() => listWorkOrderScope(workOrderId)),

@@ -105,7 +105,7 @@ test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, l
     await supervisor.signIn(page);
     await page.goto('/stock/transfers/new');
     await expect(page.getByRole('combobox', { name: /To warehouse/ })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('combobox', { name: /From warehouse/ }).getByRole('option', { name: `${site.code} - ${site.name}` })).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: /From warehouse/ }).getByRole('option', { name: `${site.name} · ${site.code}` })).toHaveCount(0);
     await keeper.signIn(page);
     await page.goto('/stock/transfers/new');
     await pickComboboxOption(page, page, /From warehouse/, exactly(site.name), site.code);

@@ -41,8 +41,8 @@ test('JOB-W18 the receiver counts less and rejects part, and the transfer shows 
     // 1. Storekeeper sends 10 to the site, addressed to the receiving storekeeper.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
-    await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+    await chooseOption(page, page, /From warehouse/, `${source.name} · ${source.code}`, source.name);
+    await chooseOption(page, page, /To warehouse/, `${dest.name} · ${dest.code}`, dest.name);
     await pickComboboxOption(page, page, /Receiver/, exactly(receiverRun));
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('10');

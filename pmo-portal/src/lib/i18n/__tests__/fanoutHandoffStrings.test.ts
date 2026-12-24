@@ -61,7 +61,7 @@ const A6: Handoff[] = [
 
 /** A9 — people and time: C5/C13 rows, C11 NotFound, form B in the tasks toolbar. */
 const A9: Handoff[] = [
-  ['calendar', 'phasesUnavailable', 'Phases could not be loaded, so this calendar is missing them. Tasks are still shown.', 'Fase tidak dapat dimuat, sehingga kalender ini tidak menampilkannya. Tugas tetap ditampilkan.'],
+  ['calendar', 'phasesUnavailable', 'Phases could not be loaded, so this calendar is missing them. Tasks are still shown.', 'Fase tidak dapat dimuat. Kalender ini hanya menampilkan tugas.'],
   ['calendar', 'retry', 'Retry', 'Coba lagi'],
   ['calendar', 'overdue', 'Overdue', 'Terlambat'],
   ['meetings', 'actions.archiveRestricted', 'Archive — author or Admin only', 'Arsipkan — hanya penulis atau Admin'],

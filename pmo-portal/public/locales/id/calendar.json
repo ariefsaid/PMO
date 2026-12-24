@@ -20,17 +20,17 @@
     "savedBody": "Tenggat {{task}} sekarang {{date}}."
   },
   "empty": "Tidak ada yang jatuh tempo pada periode ini",
-  "emptyMonth": "Tidak ada tugas atau fase yang jatuh tempo pada {{range}}",
+  "emptyMonth": "Tidak ada tugas atau fase pada {{range}}",
   "emptyMonthAction": "Tugas Saya",
   "eventKind": {
     "task": "Tugas",
     "milestone": "Fase"
   },
   "error": {
-    "title": "Kalender tidak dapat dimuat.",
-    "sub": "Periksa koneksi Anda lalu coba lagi."
+    "title": "Kalender tidak dapat dimuat",
+    "sub": "Periksa koneksi Anda, lalu coba lagi."
   },
-  "phasesUnavailable": "Fase tidak dapat dimuat, sehingga kalender ini tidak menampilkannya. Tugas tetap ditampilkan.",
+  "phasesUnavailable": "Fase tidak dapat dimuat. Kalender ini hanya menampilkan tugas.",
   "retry": "Coba lagi",
   "scope": "Menampilkan tugas dan fase yang memiliki tanggal. Rapat tidak ditampilkan.",
   "overdue": "Terlambat",
@@ -44,5 +44,92 @@
     "selectView": "Pilih tampilan",
     "dropNotAllowed": "Tidak bisa ditaruh di sini",
     "continues": "berlanjut"
-  }
+  },
+  "emptyMonthNearest": "Yang terdekat: {{name}}, {{date}}.",
+  "emptyMonthGoto": "Ke {{date}}",
+  "finding": {
+    "tasksIn_one": "{{count}} tugas lewat tenggat di {{period}}",
+    "tasksIn_other": "{{count}} tugas lewat tenggat di {{period}}",
+    "tasks_one": "{{count}} tugas lewat tenggat",
+    "tasks_other": "{{count}} tugas lewat tenggat",
+    "phasesIn_one": "{{count}} fase terlambat di {{period}}",
+    "phasesIn_other": "{{count}} fase terlambat di {{period}}",
+    "link": "Lihat yang terlambat"
+  },
+  "item": {
+    "late_one": "Lewat {{count}} hari",
+    "late_other": "Lewat {{count}} hari",
+    "phase": "Fase",
+    "done": "Selesai"
+  },
+  "filters": {
+    "scopeAria": "Milik siapa",
+    "all": "Semua",
+    "mine": "Milik saya",
+    "projectLabel": "Proyek",
+    "allProjects": "Semua proyek",
+    "late": "Terlambat",
+    "lateRemove": "Hapus filter terlambat",
+    "lateOnly": "Hanya yang terlambat",
+    "button": "Filter",
+    "title": "Filter",
+    "whose": "Milik siapa",
+    "apply_one": "Tampilkan {{count}}",
+    "apply_other": "Tampilkan {{count}}",
+    "clear": "Hapus filter",
+    "viewAria": "Tampilan"
+  },
+  "noMatch": {
+    "mineProject": "Tidak ada milik Anda di {{project}} pada {{period}}",
+    "mine": "Tidak ada milik Anda pada {{period}}",
+    "project": "Tidak ada tugas atau fase di {{project}} pada {{period}}",
+    "late": "Tidak ada yang terlambat pada {{period}}",
+    "other": "Tidak ada yang cocok dengan filter pada {{period}}",
+    "hiddenOthers_one": "{{count}} tugas milik orang lain disembunyikan.",
+    "hiddenOthers_other": "{{count}} tugas milik orang lain disembunyikan.",
+    "hidden_one": "{{count}} item disembunyikan oleh filter.",
+    "hidden_other": "{{count}} item disembunyikan oleh filter.",
+    "clear": "Hapus filter"
+  },
+  "more": {
+    "tasks_one": "{{date}} · {{count}} tugas",
+    "tasks_other": "{{date}} · {{count}} tugas",
+    "mixed_one": "{{date}} · {{count}} tugas atau fase",
+    "mixed_other": "{{date}} · {{count}} tugas atau fase"
+  },
+  "drawer": {
+    "task": "Tugas",
+    "phase": "Fase",
+    "due": "Tenggat",
+    "start": "Mulai",
+    "assignee": "Penanggung jawab",
+    "status": "Status",
+    "project": "Proyek",
+    "moveTo": "Pindahkan tenggat ke",
+    "moveButton": "Pindahkan ke {{date}}",
+    "moveIdle": "Pindahkan",
+    "openTask": "Buka tugas",
+    "openPhase": "Buka fase",
+    "later_one": "Mundur {{count}} hari.",
+    "earlier_one": "Maju {{count}} hari.",
+    "startKept": "Mulai tetap {{date}}.",
+    "startBefore": "Tenggat tidak boleh sebelum tanggal mulai ({{date}}).",
+    "workload_one": "{{who}} juga punya {{count}} tugas minggu itu: {{list}}.",
+    "workload_other": "{{who}} juga punya {{count}} tugas minggu itu:",
+    "cannotMove": "Pembuat tugas atau manajer proyek dapat memindahkannya.",
+    "cannotMoveLead": "Tenggat {{date}}",
+    "later_other": "Mundur {{count}} hari.",
+    "earlier_other": "Maju {{count}} hari."
+  },
+  "phone": {
+    "late": "Terlambat",
+    "moreLate": "{{count}} lagi yang terlambat",
+    "today": "Hari ini, {{date}}",
+    "weekAria": "Hari dalam minggu",
+    "monthAria": "Tanggal dalam bulan",
+    "dayItems": "Isi tanggal terpilih",
+    "noneThisDay": "Tidak ada yang jatuh tempo pada hari ini.",
+    "dayHasItems": "ada isinya"
+  },
+  "loadingGrid": "Memuat kalender"
 }

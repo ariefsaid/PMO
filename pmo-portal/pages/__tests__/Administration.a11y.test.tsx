@@ -249,7 +249,8 @@ describe('AC-A11Y-001 — axe-clean composed /administration surface', () => {
           break;
         case 'accounting':
           expect(screen.getByTestId('org-tax-default-select')).toBeInTheDocument();
-          expect(container.querySelector('#budget-account-map')).not.toBeNull();
+          // The other groups mount their settings when they open; their place on the page is there from the start.
+          expect(container.querySelector('#accounting-posting')).not.toBeNull();
           break;
         case 'credits':
           expect(screen.getByTestId('org-credit-balance')).toBeInTheDocument();

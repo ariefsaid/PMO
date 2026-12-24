@@ -23,14 +23,9 @@ test.describe('AC-1982: calendar shows tasks on their due date', () => {
     await waitForFonts(page);
     const chip = page.getByRole('button', { name: /ENG — Detail Design Package/ }).first();
     await expect(chip).toBeVisible({ timeout: 15_000 });
-    // The chip sits in the 10 October cell's week row, in that day's grid column.
-    const cell = page.locator('[data-slot="event-calendar-month-cell"]', { has: page.getByText('10', { exact: true }) });
-    const cellBox = await cell.first().boundingBox();
-    const chipBox = await chip.boundingBox();
-    expect(cellBox && chipBox).toBeTruthy();
-    const centerX = chipBox!.x + chipBox!.width / 2;
-    expect(centerX).toBeGreaterThanOrEqual(cellBox!.x);
-    expect(centerX).toBeLessThanOrEqual(cellBox!.x + cellBox!.width);
+    // The chip sits inside the 10 October cell itself (the day number leads that cell).
+    const cell = page.locator('[data-slot="event-calendar-month-cell"]', { has: chip });
+    await expect(cell.first().locator('[data-slot="event-calendar-month-day-number"]')).toHaveText('10');
 
     await page.getByRole('tab', { name: 'Agenda' }).click();
     await expect(page.getByText('ENG — Detail Design Package').first()).toBeVisible();

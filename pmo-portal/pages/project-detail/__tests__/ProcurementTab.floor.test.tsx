@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -96,7 +96,7 @@ describe('ProcurementTab floor', () => {
 
     await userEvent.type(screen.getByRole('searchbox', { name: /Search procurements?/i }), 'Inverters');
     expect(screen.getByText('Inverters')).toBeInTheDocument();
-    expect(screen.queryByText('Cable trays')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Cable trays')).not.toBeInTheDocument());
   });
 
   it('floor: Category filter narrows rows to the chosen category', async () => {

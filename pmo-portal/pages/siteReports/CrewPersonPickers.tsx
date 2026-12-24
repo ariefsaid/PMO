@@ -27,7 +27,7 @@ export const CrewPicker: React.FC<{
   id?: string; value: string; onChange: (crewId: string) => void; crews: readonly CrewRow[]; read: ReadState; disabled?: boolean;
 }> = ({ id, value, onChange, crews, read, disabled }) => {
   const { t } = useTranslation('siteReport');
-  const options = useMemo(() => crews.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}`, searchTerms: [c.code, c.name] })), [crews]);
+  const options = useMemo(() => crews.map((c) => ({ value: c.id, label: `${c.name} · ${c.code}`, searchTerms: [c.code, c.name] })), [crews]);
   const selectedOption = value ? options.find((option) => option.value === value) ?? {
     value,
     label: read.error

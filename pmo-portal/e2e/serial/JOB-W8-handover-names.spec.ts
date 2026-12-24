@@ -43,8 +43,8 @@ test('JOB-W8 the material coordinator reads the sender and the receiver, each wi
     // 1. The first storekeeper sends 3 units, addressed to the second.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
-    await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+    await chooseOption(page, page, /From warehouse/, `${source.name} · ${source.code}`, source.name);
+    await chooseOption(page, page, /To warehouse/, `${dest.name} · ${dest.code}`, dest.name);
     await pickComboboxOption(page, page, /Receiver/, exactly(receiverName));
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('3');

@@ -330,6 +330,18 @@ describe('Sales invoices — floor (sales-invoices-list)', () => {
     expect(screen.getByRole('table').textContent).toContain('INV-A');
   });
 
+  it('DS-7: the invoice overdue longest is the first row, without any filter', () => {
+    h.invoices.data = [
+      nativeInvoice({ id: 'si-new', pmo_number: 'INV-NEW', status: 'Unpaid', invoice_date: '2026-10-01', erp_payment_terms_days: 90, erp_outstanding_amount: 1_110_000 }),
+      nativeInvoice({ id: 'si-late', pmo_number: 'INV-LATE', status: 'Unpaid', invoice_date: '2026-06-30', erp_payment_terms_days: 30, erp_outstanding_amount: 1_110_000 }),
+      nativeInvoice({ id: 'si-latest', pmo_number: 'INV-OLDEST', status: 'Unpaid', invoice_date: '2026-05-31', erp_payment_terms_days: 30, erp_outstanding_amount: 1_110_000 }),
+    ];
+    renderPage('/sales-invoices');
+    const text = screen.getByRole('table').textContent ?? '';
+    expect(text.indexOf('INV-OLDEST')).toBeLessThan(text.indexOf('INV-LATE'));
+    expect(text.indexOf('INV-LATE')).toBeLessThan(text.indexOf('INV-NEW'));
+  });
+
   it('floor: on a phone Overdue only and Group by drive the URL and the rows (floor-tests/sales-invoices-list.md 21)', async () => {
     mockPhoneViewport();
     h.invoices.data = [

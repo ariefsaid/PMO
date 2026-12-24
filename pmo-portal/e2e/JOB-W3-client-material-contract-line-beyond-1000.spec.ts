@@ -119,7 +119,7 @@ test('JOB-W3 the coordinator picks a contract line past the 1,000th from the rea
     await openWorkOrderArea(page, 'material');
     const savedRequisition = page.getByTestId('client-material-section').getByTestId(`csr-${requisition.number}`);
     const savedItem = savedRequisition.getByTestId(`csr-line-${saved.id}`);
-    await expect(savedItem).toContainText(`${item.name} (${unitCode})`, { timeout: 20_000 });
+    await expect(savedItem).toContainText(`${item.name} · ${item.code} (${unitCode})`, { timeout: 20_000 });
     await expect(savedItem.getByTestId('csr-line-figures')).toContainText('Requested 8');
     await savedRequisition.getByRole('button', { name: 'Edit', exact: true }).click();
     const reopened = page.getByRole('dialog', { name: 'Edit client requisition', exact: true });

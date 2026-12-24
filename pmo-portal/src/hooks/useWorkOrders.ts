@@ -70,6 +70,7 @@ export function invalidateWorkOrderQueries(qc: QueryClient, orgId: string | unde
   void qc.invalidateQueries({ queryKey: ['project-billing', orgId, projectId] });
   void qc.invalidateQueries({ queryKey: ['work-order-lines', orgId] });
   void qc.invalidateQueries({ queryKey: ['work-order-acceptances', orgId, projectId] });
+  void qc.invalidateQueries({ queryKey: ['work-order-acceptances', orgId, 'work-order'] });
   void qc.invalidateQueries({ queryKey: ['work-order', orgId] }); // the work order's own page (#2898: issued or cancelled there)
 }
 

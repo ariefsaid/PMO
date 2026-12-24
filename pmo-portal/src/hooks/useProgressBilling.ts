@@ -55,6 +55,7 @@ export function useProgressBillingMutations(projectId: string) {
     invalidate();
     void qc.invalidateQueries({ queryKey: ['work-order-lines', orgId] });
     void qc.invalidateQueries({ queryKey: ['work-order-acceptances', orgId, projectId] });
+    void qc.invalidateQueries({ queryKey: ['work-order-acceptances', orgId, 'work-order'] });
   };
   const createBoq = useMutation({ mutationFn: (input: BoqItemInput) => repositories.progressBilling.createBoq(projectId, input), onSuccess: invalidateBoq });
   const updateBoq = useMutation({ mutationFn: ({ id, input }: { id: string; input: BoqItemInput }) => repositories.progressBilling.updateBoq(id, input), onSuccess: invalidateBoq });

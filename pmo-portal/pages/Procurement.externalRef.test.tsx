@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -96,7 +96,7 @@ describe('Procurement index — external reference search (#769)', () => {
     renderPage('/procurement?tab=all');
     await userEvent.type(screen.getByLabelText(/Search procurement/i), 'prq-0026100001');
     expect(screen.getByText('Workstations & AV')).toBeInTheDocument();
-    expect(screen.queryByText('Crane hire — 6 weeks')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Crane hire — 6 weeks')).not.toBeInTheDocument());
   });
 
   it('AC-EXT-001: the index asks for the reference embeds (and only the index does)', () => {

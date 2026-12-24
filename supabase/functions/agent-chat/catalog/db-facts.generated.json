@@ -23369,6 +23369,13 @@
           "ordinal": 19,
           "description": null,
           "select": true
+        },
+        {
+          "name": "photo_path",
+          "udt_name": "text",
+          "ordinal": 20,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -43031,6 +43038,18 @@
     },
     {
       "schema": "public",
+      "name": "attendance_hours_not_set",
+      "arguments": "p_source text, p_hours numeric, p_tick_hours numeric, p_phone_hours numeric",
+      "argumentNames": [
+        "p_source",
+        "p_hours",
+        "p_tick_hours",
+        "p_phone_hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "attendance_rate_by_crew",
       "arguments": "p_from date, p_to date",
       "argumentNames": [
@@ -44668,6 +44687,33 @@
     },
     {
       "schema": "public",
+      "name": "checkin_photo_clear",
+      "arguments": "p_paths text[]",
+      "argumentNames": [
+        "p_paths"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "checkin_photo_purge_tick",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "checkin_photos_due",
+      "arguments": "p_kind text, p_limit integer DEFAULT 200",
+      "argumentNames": [
+        "p_kind",
+        "p_limit",
+        "path"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "claim_connect_sends",
       "arguments": "p_org_id uuid, p_tier text, p_limit integer",
       "argumentNames": [
@@ -45495,6 +45541,19 @@
         "p_check_accounts"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "count_daily_reports_by_status",
+      "arguments": "p_crew_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_crew_id",
+        "draft",
+        "submitted",
+        "returned",
+        "validated"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -48572,13 +48631,16 @@
     {
       "schema": "public",
       "name": "get_projects_milestone_dates",
-      "arguments": "p_ids uuid[]",
+      "arguments": "p_ids uuid[], p_from date DEFAULT NULL::date, p_to date DEFAULT NULL::date",
       "argumentNames": [
         "p_ids",
+        "p_from",
+        "p_to",
         "id",
         "project_id",
         "name",
-        "target_date"
+        "target_date",
+        "done"
       ],
       "execute": true
     },
@@ -54695,7 +54757,7 @@
     {
       "schema": "public",
       "name": "phone_check_in",
-      "arguments": "p_work_order_id uuid, p_crew_id uuid, p_lat double precision, p_lng double precision, p_accuracy double precision, p_hours numeric DEFAULT 8, p_no_position boolean DEFAULT false",
+      "arguments": "p_work_order_id uuid, p_crew_id uuid, p_lat double precision, p_lng double precision, p_accuracy double precision, p_hours numeric DEFAULT 8, p_no_position boolean DEFAULT false, p_photo_path text DEFAULT NULL::text",
       "argumentNames": [
         "p_work_order_id",
         "p_crew_id",
@@ -54703,7 +54765,8 @@
         "p_lng",
         "p_accuracy",
         "p_hours",
-        "p_no_position"
+        "p_no_position",
+        "p_photo_path"
       ],
       "execute": true
     },
@@ -54753,7 +54816,9 @@
         "checked_in_at",
         "area_lat",
         "area_lng",
-        "area_radius_m"
+        "area_radius_m",
+        "photo_path",
+        "rostered"
       ],
       "execute": true
     },
@@ -61105,10 +61170,61 @@
     },
     {
       "schema": "public",
+      "name": "stock_issue_cost_lines_core_set",
+      "arguments": "p_projects uuid[]",
+      "argumentNames": [
+        "p_projects",
+        "project_id",
+        "record_id",
+        "work_order_id",
+        "discipline_id",
+        "occurred_on",
+        "reference",
+        "currency",
+        "amount"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "stock_issue_cost_lines_scoped",
       "arguments": "p_project uuid",
       "argumentNames": [
         "p_project",
+        "record_id",
+        "work_order_id",
+        "discipline_id",
+        "occurred_on",
+        "reference",
+        "currency",
+        "amount"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "stock_issue_cost_lines_scoped_set",
+      "arguments": "p_projects uuid[]",
+      "argumentNames": [
+        "p_projects",
+        "project_id",
+        "record_id",
+        "work_order_id",
+        "discipline_id",
+        "occurred_on",
+        "reference",
+        "currency",
+        "amount"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "stock_issue_cost_lines_set",
+      "arguments": "p_projects uuid[]",
+      "argumentNames": [
+        "p_projects",
+        "project_id",
         "record_id",
         "work_order_id",
         "discipline_id",
@@ -63026,6 +63142,15 @@
       "arguments": "p_work_order_id uuid",
       "argumentNames": [
         "p_work_order_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "work_order_cost_projects",
+      "arguments": "",
+      "argumentNames": [
+        "project_id"
       ],
       "execute": true
     },

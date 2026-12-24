@@ -192,7 +192,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
         categoryQuantity={<BreakdownQuantity rows={[...p.lines, ...p.unplanned].map((line) => ({ unit: line.unitCode, value: line.priorQty }))} />}
         quantityLabel={t('plan.col.requested', 'Requested')} showAllLabel={t('plan.activityShowAll', 'Show all requests')}
         testId="consumable-breakdown" items={[...p.lines, ...p.unplanned].map((line) => ({
-          key: line.itemId, label: `${line.itemCode} · ${line.itemName} (${line.unitCode})`, quantity: `${qty(line.priorQty)} ${line.unitCode}`,
+          key: line.itemId, label: `${line.itemName} · ${line.itemCode} (${line.unitCode})`, quantity: `${qty(line.priorQty)} ${line.unitCode}`,
           detail: may('view', 'materialRequest', ctx) ? <RequestDetails workOrderId={workOrderId} itemId={line.itemId} unit={line.unitCode} /> : t('plan.activityUnavailable', 'Request details are unavailable.'),
         }))} />}
       {p.noStandard.length > 0 && (
@@ -266,7 +266,7 @@ const AdjustForm: React.FC<{
   });
   const f = { item: form.fieldProps('itemId'), qty: form.fieldProps('qty'), reason: form.fieldProps('reason') };
   const choices = (items.data ?? []).filter((i) => !existing.has(i.id) || i.id === line?.itemId);
-  const itemChoices = choices.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}`, wrapLabel: true }));
+  const itemChoices = choices.map((i) => ({ value: i.id, label: `${i.name} · ${i.code}`, wrapLabel: true }));
   const summary = (['itemId', 'qty', 'reason'] as const).filter((k) => form.errors[k]).map((k) => ({ fieldId: form.fieldProps(k).id, message: form.errors[k] as string }));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

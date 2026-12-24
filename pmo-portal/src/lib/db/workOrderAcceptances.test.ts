@@ -211,12 +211,12 @@ describe('acceptances awaiting my confirmation (caller-filtered waiting read, 15
 });
 
 describe('one work order\'s acceptances', () => {
-  it('AC-CQ-004 reads only that work order\'s acceptances (project and work order filters), same lines and order as the project read', async () => {
+  it('AC-CQ-004 reads only that work order\'s acceptances (the work order filter alone), same lines and order as the project read', async () => {
     h.result.data = [{ id: 'a1', work_order_id: 'wo-1', lines: [] }];
-    expect(await listWorkOrderAcceptances('p1', 'wo-1')).toEqual([{ id: 'a1', work_order_id: 'wo-1', lines: [] }]);
+    expect(await listWorkOrderAcceptances('wo-1')).toEqual([{ id: 'a1', work_order_id: 'wo-1', lines: [] }]);
     expect(h.from).toHaveBeenCalledWith('work_order_acceptances');
     expect(h.chain.select).toHaveBeenCalledWith('*, lines:work_order_acceptance_lines(*)');
-    expect(h.chain.eq.mock.calls).toEqual([['project_id', 'p1'], ['work_order_id', 'wo-1']]);
+    expect(h.chain.eq.mock.calls).toEqual([['work_order_id', 'wo-1']]);
     expect(h.chain.order.mock.calls).toEqual([['prepared_at', { ascending: false }], ['id', { ascending: false }]]);
   });
 });

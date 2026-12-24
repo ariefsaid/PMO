@@ -49,6 +49,7 @@ const REQUIRED = {
   'supabase/functions/telegram-notify/index.test.ts': 'handleTelegramNotifyRequest',
   'supabase/functions/ops-metrics/opsMetrics.test.ts': 'handleOpsMetricsRequest',
   'supabase/functions/email-notify/index.test.ts': 'handleEmailNotifyRequest',
+  'supabase/functions/checkin-photo-purge/index.test.ts': 'handleCheckinPhotoPurgeRequest',
   'supabase/functions/m365-token-custody/documentLinking.test.ts': 'handler',
   'supabase/functions/m365-token-custody/recordFolders.test.ts': 'handler',
   'supabase/functions/m365-token-custody/recordFolderWrite.test.ts': 'handler',

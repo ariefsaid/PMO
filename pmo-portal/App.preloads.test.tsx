@@ -268,13 +268,14 @@ it('preserves a legacy Checks hash for the navigation preloader', async () => {
   } finally { stop(); router.dispose(); }
 });
 
-it('#2919 starts the work order record and its allocations at route entry; #3079 the other tabs wait for their tab', () => {
+it('#2919 starts the work order record, its allocations and its acceptances at route entry; #3079 the other tabs wait for their tab', () => {
   const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockResolvedValue(undefined);
   try {
     preloadForPath('/work-orders/w1/cost', { orgId: 'o1', client: queryClient });
     expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toEqual([
       ['work-order', 'o1', 'w1'],
       ['work-order-lines', 'o1', 'wo', 'w1', 'scope'],
+      ['work-order-acceptances', 'o1', 'work-order', 'w1'], // #3733: the order ID in the address is enough
     ]);
     prefetch.mockClear();
     preloadForPath('/work-orders/w1');
@@ -300,7 +301,7 @@ it('#2919 starts work order reads during navigation, before the new page can com
     expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toContainEqual(['work-order', 'o1', 'w1']);
     finishLoader();
     await navigation;
-    expect(prefetch).toHaveBeenCalledTimes(2);
+    expect(prefetch).toHaveBeenCalledTimes(3);
   } finally {
     finishLoader();
     unsubscribe?.();

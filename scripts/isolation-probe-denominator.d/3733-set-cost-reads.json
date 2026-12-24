@@ -1,0 +1,7 @@
+{
+  "definer_functions": [
+    "stock_issue_cost_lines_core_set(uuid[])",
+    "stock_issue_cost_lines_scoped_set(uuid[])",
+    "work_order_cost_projects()"
+  ]
+}

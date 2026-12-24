@@ -34,6 +34,7 @@ const FIGURES: Record<string, (text: string) => Record<string, string>> = {
   ATT_DATE_WINDOW: (s) => ({ date: day(s) }),
   ATT_TS_MANUAL_ENTRY: (s) => ({ date: day(s) }),
   ATT_UNDECIDED: (s) => ({ date: day(s) }),
+  ATT_HOURS_MISSING: (s) => ({ date: day(s) }),
   HC_DATE_OLD: (s) => ({ date: day(s) }),
   LOAN_HOURS_LOCKED: (s) => ({ date: day(s) }),
   PTYPE_EXT_ORDER: (s) => ({ date: day(s) }),

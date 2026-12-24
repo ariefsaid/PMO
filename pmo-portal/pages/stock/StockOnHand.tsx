@@ -266,7 +266,7 @@ const StockOnHand: React.FC = () => {
       }}
       filterBuilder={<ListFilterChips
         defs={[
-          { key: 'warehouse', label: t('onHand.filters.warehouse'), kind: 'select', options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` })) },
+          { key: 'warehouse', label: t('onHand.filters.warehouse'), kind: 'select', options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} · ${w.code}` })) },
           { key: 'kind', label: t('onHand.columns.warehouse'), kind: 'select', options: (['central', 'site', 'yard', 'staging', 'vendor'] as const).map((k) => ({ value: k, label: t(`setup.kinds.${k}`) })) },
           ...(tagNames.length > 0 ? [{ key: 'tag', label: t('onHand.filters.tag', 'Tag'), kind: 'select' as const, options: tagNames.map((n) => ({ value: n, label: n })) }] : []),
         ]}
@@ -404,7 +404,7 @@ const StockOnHand: React.FC = () => {
       )}
       </div>
       {reserving && (
-        <ReservationForm itemId={reserving.itemId} itemLabel={`${reserving.itemCode} - ${reserving.itemName}`} warehouseId={reserving.warehouseId}
+        <ReservationForm itemId={reserving.itemId} itemLabel={`${reserving.itemName} · ${reserving.itemCode}`} warehouseId={reserving.warehouseId}
           warehouseLabel={reserving.warehouseName}
           freeQty={figureOf.get(`${reserving.itemId}:${reserving.warehouseId}`)?.freeQty} unitCode={reserving.unitCode} onClose={() => setReserving(null)} />
       )}

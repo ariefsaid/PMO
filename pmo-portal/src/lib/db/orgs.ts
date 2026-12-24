@@ -37,10 +37,9 @@ export async function setOrgSetupWorkflowsEnabled(enabled: boolean): Promise<boo
 }
 
 export async function getOrgWithholdingAccounts(): Promise<OrgWithholdingAccounts> {
-  const { data, error } = await supabase.from('organizations')
-    .select('tax_prepaid_account,pph23_prepaid_account,pph4_2_prepaid_account').limit(1);
+  const { data: row, error } = await readOrgColumns<Partial<Record<AccountingColumn, string | null>>>(
+    ['tax_prepaid_account', 'pph23_prepaid_account', 'pph4_2_prepaid_account']);
   if (error) throw toAppError(error);
-  const row = data?.[0];
   return {
     defaultAccount: row?.tax_prepaid_account ?? null,
     pph23Account: row?.pph23_prepaid_account ?? null,
@@ -185,12 +184,9 @@ export async function getOrgProjectNumberTimezone(): Promise<{ timezone: string 
 
 /** The stored Admin pattern; NULL represents the system default and is not manufactured on read. */
 export async function getOrgProjectNumberPattern(): Promise<string | null> {
-  const { data, error } = await supabase
-    .from('organizations')
-    .select('project_number_pattern')
-    .limit(1);
+  const { data, error } = await readOrgColumns<{ project_number_pattern: string | null }>(['project_number_pattern']);
   if (error) throw toAppError(error);
-  return data?.[0]?.project_number_pattern ?? null;
+  return data?.project_number_pattern ?? null;
 }
 
 /** Admin-only write guarded by the exact set of RLS-readable organization IDs. */
@@ -208,12 +204,9 @@ export async function setOrgProjectNumberPattern(value: string | null): Promise<
 }
 
 export async function getOrgTaxDefault(): Promise<TaxTreatment | null> {
-  const { data, error } = await supabase
-    .from('organizations')
-    .select('default_tax_treatment')
-    .limit(1);
+  const { data, error } = await readOrgColumns<{ default_tax_treatment?: unknown }>(['default_tax_treatment']);
   if (error) throw toAppError(error);
-  const value = data?.[0]?.default_tax_treatment;
+  const value = data?.default_tax_treatment;
   // ⚑ No fallback constant. A hardcoded 'exclusive' here would be a marker chosen by nobody that
   // survives every failure mode — an unreadable org row, a dropped column, a caller with no org —
   // and would pre-select it into a form as if an Admin had. Unknown stays unknown: the form's
@@ -269,9 +262,9 @@ export async function setOrgTaxDefault(value: TaxTreatment): Promise<void> {
 
 export interface ProjectClassificationOptions { serviceLines: string[]; sectors: string[] }
 export async function getOrgProjectClassificationOptions(): Promise<ProjectClassificationOptions> {
-  const { data, error } = await supabase.from('organizations').select('service_line_options,sector_options').limit(1);
+  const { data: row, error } = await readOrgColumns<{ service_line_options: string[]; sector_options: string[] }>(
+    ['service_line_options', 'sector_options']);
   if (error) throw toAppError(error);
-  const row = data?.[0];
   if (!row) throw new Error('Project classification options are not available.');
   return { serviceLines: row.service_line_options, sectors: row.sector_options };
 }
@@ -286,9 +279,9 @@ export async function setOrgProjectClassificationOptions(options: ProjectClassif
 
 /** #766 — the ERPNext item that bills and recovers down payments (its income account is the advance account). */
 export async function getOrgDownPaymentItem(): Promise<string | null> {
-  const { data, error } = await supabase.from('organizations').select('down_payment_item').limit(1);
+  const { data, error } = await readOrgColumns<{ down_payment_item: string | null }>(['down_payment_item']);
   if (error) throw toAppError(error);
-  return data?.[0]?.down_payment_item ?? null;
+  return data?.down_payment_item ?? null;
 }
 
 /** Admin-only (RLS + column grant, 0250 §1); audited server-side. */
@@ -307,10 +300,9 @@ export interface OrgVendorTaxAccounts {
 }
 
 export async function getOrgVendorTaxAccounts(): Promise<OrgVendorTaxAccounts> {
-  const { data, error } = await supabase.from('organizations')
-    .select('input_vat_account,pph23_payable_account,pph4_2_payable_account').limit(1);
+  const { data: row, error } = await readOrgColumns<Partial<Record<AccountingColumn, string | null>>>(
+    ['input_vat_account', 'pph23_payable_account', 'pph4_2_payable_account']);
   if (error) throw toAppError(error);
-  const row = data?.[0];
   return {
     inputVatAccount: row?.input_vat_account ?? null,
     pph23PayableAccount: row?.pph23_payable_account ?? null,

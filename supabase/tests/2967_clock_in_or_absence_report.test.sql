@@ -72,11 +72,16 @@ create or replace function pg_temp.act_as(p_uid uuid) returns void language sql 
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
 $$;
 grant execute on function pg_temp.act_as(uuid) to authenticated;
+-- #3237: a clock-in that records at once carries a photo; this uploads one under the caller's own folder.
+create or replace function pg_temp.shot() returns text language plpgsql as $$
+declare v text := public.auth_org_id()::text || '/' || auth.uid()::text || '/' || gen_random_uuid()::text || '.jpg';
+begin insert into storage.objects (bucket_id, name) values ('checkin-photos', v); return v; end $$;
+grant execute on function pg_temp.shot() to authenticated;
 
 -- A. Clock in first, then report (a Field user, on the work order with no area).
 set local role authenticated;
 select pg_temp.act_as('29650000-0000-0000-0000-0000000000a2');
-select is(public.phone_check_in('29650000-0000-0000-0000-000000000401', '29650000-0000-0000-0000-000000000c01', null, null, null)->>'status', 'recorded',
+select is(public.phone_check_in('29650000-0000-0000-0000-000000000401', '29650000-0000-0000-0000-000000000c01', null, null, null, p_photo_path => pg_temp.shot())->>'status', 'recorded',
   'A1 the Field user clocks in on the work order with no area');
 select throws_ok($$ select public.report_absence('sick', null) $$, '23514', null,
   'A2 the database refuses the absence report: the day is clocked in');

@@ -166,7 +166,6 @@ export function useDealActions(project: ProjectWithRefs) {
       if (kind === 'go') await repositories.project.updateGoProbability(project.id, percent / 100);
       else await repositories.project.updateGetProbability(project.id, percent / 100);
       await queryClient.invalidateQueries({ queryKey: ['sales-pipeline', currentUser?.org_id] });
-      await refetchPipeline();
       toast(
         t('projectDetail.pipeline.getProbabilitySaved', 'Opportunity estimate updated'),
         `${t(`projectDetail.pipeline.${kind}Probability`, kind === 'go' ? '% Go' : '% Get')}: ${formatPercent(percent / 100, 0)}`,

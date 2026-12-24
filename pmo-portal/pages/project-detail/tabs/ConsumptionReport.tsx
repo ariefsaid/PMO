@@ -157,7 +157,7 @@ const ConsumptionReport: React.FC<{ projectId: string }> = ({ projectId }) => {
             categoryActual={showValue ? categoryValue?.[0] ? formatStockValue(categoryValue[0].value, currency, loc) : '—' : undefined}
             actualLabel={showValue ? t('consumption.columns.value') : undefined} showAllLabel={t('consumption.activityMore', 'Show more movements')}
             testId="project-material-breakdown" items={r.months.map((month) => ({
-              key: `${month.month}:${month.boqItemId}:${month.itemId}`, label: `${monthLabel(month.month)} · ${month.itemCode} · ${month.itemName} · ${month.boqItemCode} · ${month.boqDescription}`,
+              key: `${month.month}:${month.boqItemId}:${month.itemId}`, label: `${monthLabel(month.month)} · ${month.itemName} · ${month.itemCode} · ${month.boqItemCode} · ${month.boqDescription}`,
               quantity: qty(month.netConsumed, month.unitCode), actual: showValue ? formatStockValue(month.netValue, currency, loc) : undefined,
               detail: <MonthMovementDetails projectId={projectId} row={month} />,
             }))} />}

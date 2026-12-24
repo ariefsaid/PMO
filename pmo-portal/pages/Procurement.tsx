@@ -51,7 +51,7 @@ import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import ProcurementBoard from '../components/ProcurementBoard';
 import { readProcurementView, writeProcurementView } from '@/src/hooks/useProcurementView';
 import type { ProcurementView } from '@/src/hooks/useProcurementView';
-import { useListWorkingSet } from '@/src/hooks/useListWorkingSet';
+import { useListWorkingSet, useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { ErpOrphansSection } from './procurement/ErpOrphansSection';
 import { needsYou, type NeedsYouResult } from './procurement/blocks/needsYou';
@@ -319,6 +319,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   // has committed — a row click's `?open=` in particular — not onto this render's captured copy.
   const updateQuery = useUpdateQuery();
   const search = urlFilters.values.q;
+  // The typed text stays local and reaches the address after a pause, so the list is filtered once for the word, not once for each letter.
+  const [typedSearch, setTypedSearch] = useUrlSearchInput(search, (q) => updateQuery({ q }));
   const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
 
   // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
@@ -487,8 +489,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     ? `exact:${workingSet.status}`
     : workingSet.status === 'Ordered' ? 'group:Ordered' : workingSet.status === 'All' ? '' : workingSet.status;
   const clearFilters = useCallback(() => {
+    setTypedSearch('');
     urlFilters.clear();
-  }, [urlFilters]);
+  }, [setTypedSearch, urlFilters]);
   const changeStatusFilter = useCallback((value: string) => {
     const status = value.startsWith('exact:') ? value.slice('exact:'.length) : value;
     urlFilters.setFilter('status', status === 'All' || !status ? '' : status);
@@ -711,8 +714,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       embeddedExportToOptions={embedOrphanExport}
       headerSecondaryActions={undefined}
       searchConfig={tab !== 'orphans' && ready ? {
-        value: search,
-        onChange: (value) => updateQuery({ q: value }),
+        value: typedSearch,
+        onChange: setTypedSearch,
         placeholder: t('search.label', 'Search procurements'),
         ariaLabel: t('search.label', 'Search procurements'),
         searchSurface: 'procurement-list',
