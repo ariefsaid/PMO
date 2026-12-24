@@ -30,10 +30,10 @@ describe('non-text marks use their own neutral token (#2418)', () => {
     const files = [
       'pages/Administration.tsx', 'pages/sales/DealParts.tsx', 'pages/expenses/AdvanceAgingCard.tsx',
       'pages/project-detail/ProjectBlocks.tsx', 'src/components/procurement/DecisionSupportPanel.tsx',
-      'src/components/ui/Switch.tsx', 'src/components/ui/ProgressBar.tsx',
+      'src/components/blocks/Switch.tsx', 'src/components/blocks/figures/ProgressBar.tsx',
       'src/components/dashboard/hub/company/SalesFunnel.tsx', 'src/components/procurement/ProcurementBlock.tsx',
       'components/ProjectKanbanBoard.tsx', 'components/salesPipeline.ts', 'components/ProcurementBoard.tsx',
-      'src/components/ui/Kanban.tsx', 'src/components/reui/gantt/gantt-view.tsx',
+      'src/components/blocks/Kanban.tsx', 'src/components/reui/gantt/gantt-view.tsx',
     ];
     const offenders = files.filter((f) => /bg-muted-foreground|border-muted-foreground|dotColor[^\n]*muted-foreground/.test(readFileSync(join(root, f), 'utf8').split('\n').filter((ln) => !ln.includes('hover:')).join('\n')));
     expect(offenders).toEqual([]);
