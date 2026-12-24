@@ -39,7 +39,7 @@ vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => searchState.proje
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => searchState.procurements }));
 vi.mock('@/src/hooks/useDashboard', () => ({ useSalesPipeline: () => searchState.pipeline }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => searchState.companies }));
-vi.mock('@/src/hooks/useContacts', () => ({ useContacts: () => searchState.contacts }));
+vi.mock('@/src/hooks/useContacts', () => ({ useContactNames: () => searchState.contacts }));
 vi.mock('@/src/hooks/useIncidents', () => ({ useIncidents: () => searchState.incidents }));
 
 // ── Mock features (start with real defaults) ──────────────────────────────────

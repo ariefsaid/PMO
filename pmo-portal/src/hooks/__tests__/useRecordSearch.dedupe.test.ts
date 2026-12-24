@@ -33,7 +33,7 @@ vi.mock('@/src/hooks/useCompanies', () => ({
   useCompanyOptions: () => ({ data: [], isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useContacts', () => ({
-  useContacts: () => ({ data: [], isPending: false, isError: false }),
+  useContactNames: () => ({ data: [], isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useIncidents', () => ({
   useIncidents: () => ({ data: [], isPending: false, isError: false }),

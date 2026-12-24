@@ -28,7 +28,7 @@ vi.mock('@/src/lib/repositories', () => ({
     procurement: { list: dal.listProcurements },
     dashboard: { salesPipeline: dal.getSalesPipeline },
     company: { listOptions: dal.listCompanies },
-    contact: { list: dal.listContacts },
+    contact: { listNames: dal.listContacts },
     incident: { list: dal.listIncidents },
   },
 }));

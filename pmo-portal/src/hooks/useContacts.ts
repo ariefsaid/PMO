@@ -17,6 +17,7 @@ import type {
   ActivityPage,
 } from '@/src/lib/db/crmActivities';
 import { useAuth } from '@/src/auth/useAuth';
+import { contactNamesKey } from '@/src/hooks/contactQueryKeys';
 
 /**
  * Org-scoped Contacts list over the repository seam (ADR-0017). queryKey includes org_id so the
@@ -28,6 +29,17 @@ export function useContacts(opts?: { enabled?: boolean }) {
   return useQuery<ContactRow[]>({
     queryKey: ['contacts', orgId],
     queryFn: () => repositories.contact.list(),
+    enabled: Boolean(orgId) && opts?.enabled !== false,
+  });
+}
+
+/** Contact names for the search palette and the breadcrumb: id and name only, under their own key. */
+export function useContactNames(opts?: { enabled?: boolean }) {
+  const { currentUser } = useAuth();
+  const orgId = currentUser?.org_id;
+  return useQuery<{ id: string; full_name: string }[]>({
+    queryKey: contactNamesKey(orgId),
+    queryFn: () => repositories.contact.listNames(),
     enabled: Boolean(orgId) && opts?.enabled !== false,
   });
 }

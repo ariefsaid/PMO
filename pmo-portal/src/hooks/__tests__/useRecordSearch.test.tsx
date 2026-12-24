@@ -59,7 +59,7 @@ vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => state.projects })
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => state.procurements }));
 vi.mock('@/src/hooks/useDashboard', () => ({ useSalesPipeline: () => state.pipeline }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => stateCC.companies }));
-vi.mock('@/src/hooks/useContacts', () => ({ useContacts: () => stateCC.contacts }));
+vi.mock('@/src/hooks/useContacts', () => ({ useContactNames: () => stateCC.contacts }));
 const useIncidentsSpy = vi.hoisted(() => vi.fn());
 vi.mock('@/src/hooks/useIncidents', () => ({ useIncidents: (...args: unknown[]) => { useIncidentsSpy(...args); return stateCC.incidents; } }));
 

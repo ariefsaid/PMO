@@ -136,6 +136,27 @@ export async function listContacts(params?: {
   return rows.sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
 
+/** The two columns the search palette and the breadcrumb draw. */
+export interface ContactName { id: string; full_name: string }
+
+/**
+ * Every non-archived contact's id and name, ordered by name: the palette draws a title and opens the record, so it reads
+ * no other column. Same keyset scan and RLS scope as `listContacts`; a page error throws.
+ */
+export async function listContactNames(): Promise<ContactName[]> {
+  const rows = await fetchAllRowsByKeyset<ContactName>((afterId, limit) => {
+    let query = supabase
+      .from('contacts')
+      .select('id, full_name')
+      .is('archived_at', null)
+      .order('id', { ascending: true })
+      .limit(limit);
+    if (afterId !== null) query = query.gt('id', afterId);
+    return query;
+  });
+  return rows.sort((a, b) => a.full_name.localeCompare(b.full_name));
+}
+
 /**
  * List a company's non-archived contacts (AC-CRM-021), ordered by name. org_id is NEVER sent —
  * RLS scopes the rows. DAL01-005: reads EVERY keyset page (ordered by id) so the company's

@@ -58,6 +58,8 @@ export interface CompanyRepository {
 export interface ContactRepository {
   /** All non-archived contacts in the org, ordered by name. */
   list(): Promise<ContactRow[]>;
+  /** Every non-archived contact's id and name only, ordered by name — the search palette's read. */
+  listNames(): Promise<{ id: string; full_name: string }[]>;
   /** EVERY contact matching the directory filter/search — the full-set export read (#1989). */
   listAll(params?: { companyId?: string; search?: string }): Promise<ContactRow[]>;
   /** ONE server page of the directory: company filter + search applied server-side, exact total (#1989). */
