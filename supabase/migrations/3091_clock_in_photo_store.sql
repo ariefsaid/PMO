@@ -13,6 +13,8 @@ alter table public.phone_check_ins add column photo_path text;
 alter table public.phone_check_ins add constraint phone_check_ins_photo_path_shape
   check (photo_path is null or (array_length(string_to_array(photo_path, '/'), 1) = 3 and split_part(photo_path, '/', 3) <> ''));
 create unique index phone_check_ins_photo_path_key on public.phone_check_ins (photo_path) where photo_path is not null;
+-- The photos due for deletion (3093) are read in this order and with this predicate, so the read is an index range scan.
+create index phone_check_ins_photo_due_idx on public.phone_check_ins ((coalesce(decided_at, checked_in_at)), id) where photo_path is not null;
 
 do $$
 declare c record;

@@ -56,11 +56,18 @@ export async function uploadCheckInPhoto(photo: Blob, owner: { orgId: string; us
   return path;
 }
 
-/** A short-lived address (60 seconds) for a photo the caller may read: the person, the crew's controller, the supervisor, Admin. */
-export async function getCheckInPhotoUrl(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(CHECK_IN_PHOTO_BUCKET).createSignedUrl(path, 60);
-  if (error || !data) throw toStorageAppError(error ?? { message: 'The photo link could not be made.' });
-  return data.signedUrl;
+/**
+ * Short-lived addresses (60 seconds) for a list of photos, signed in ONE call. An entry that fails (no right, or the object is gone) is
+ * null in the result; the others still come back. The screen signs only the open request's photo and the next one, never one per row.
+ */
+export async function getCheckInPhotoUrls(paths: string[]): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  if (paths.length === 0) return out;
+  const { data, error } = await supabase.storage.from(CHECK_IN_PHOTO_BUCKET).createSignedUrls(paths, 60);
+  if (error || !data) throw toStorageAppError(error ?? { message: 'The photo links could not be made.' });
+  for (const p of paths) out[p] = null;
+  for (const e of data) if (e.path && !e.error && e.signedUrl) out[e.path] = e.signedUrl;
+  return out;
 }
 
 export interface CheckInRequest {

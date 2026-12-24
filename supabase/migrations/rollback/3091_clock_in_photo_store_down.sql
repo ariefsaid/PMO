@@ -5,6 +5,7 @@ delete from storage.buckets where id = 'checkin-photos';
 alter table public.phone_check_ins drop constraint if exists phone_check_ins_outcome_check;
 alter table public.phone_check_ins add constraint phone_check_ins_outcome_check
   check (outcome in ('inside', 'outside', 'not_rostered', 'no_position'));
+drop index if exists public.phone_check_ins_photo_due_idx;
 drop index if exists public.phone_check_ins_photo_path_key;
 alter table public.phone_check_ins drop constraint if exists phone_check_ins_photo_path_shape;
 alter table public.phone_check_ins drop column if exists photo_path;

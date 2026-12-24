@@ -25,11 +25,11 @@ export function useUploadCheckInPhoto() {
   });
 }
 
-/** A short-lived address for one photo (60 seconds). Read again before it runs out, never kept. */
-export function useCheckInPhotoUrl(path: string | null) {
+/** Short-lived addresses for a few photos at once (the open request and the next one), signed in one call. Never one per row. */
+export function useCheckInPhotoUrls(paths: string[]) {
   return useQuery({
-    queryKey: ['phone-check-in-photo-url', path], queryFn: () => phoneCheckInRepository.photoUrl(path as string),
-    enabled: Boolean(path), staleTime: 30_000, gcTime: 60_000, retry: false,
+    queryKey: ['phone-check-in-photo-urls', ...paths], queryFn: () => phoneCheckInRepository.photoUrls(paths),
+    enabled: paths.length > 0, staleTime: 30_000, gcTime: 60_000, retry: false,
   });
 }
 

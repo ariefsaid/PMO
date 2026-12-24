@@ -1,4 +1,4 @@
--- Rollback of 3090: restore attendance_record (2670), attendance_generate_timesheet (3036) and guard_phone_record_day (2967).
+-- Rollback of 3090: restore attendance_record (2670) and attendance_generate_timesheet (3036).
 create or replace function public.attendance_record(p_work_order_id uuid, p_work_date date, p_source text, p_rows jsonb)
   returns integer
   language plpgsql security definer set search_path = public, pg_temp as $$
@@ -260,26 +260,6 @@ begin
   perform public.log_audit('attendance.record', v_org, v_uid, p_work_order_id,
             jsonb_build_object('work_date', p_work_date, 'source', p_source, 'rows', p_rows));
   return v_n;
-end $$;
-
-create or replace function public.guard_phone_record_day() returns trigger
-  language plpgsql security definer set search_path = public, pg_temp as $$
-begin
-  if new.phone_hours is null or (tg_op = 'UPDATE' and old.phone_hours is not null
-      and (old.status = 'present' or new.source <> 'phone_check_in')) then
-    return new;
-  end if;
-  perform pg_advisory_xact_lock(hashtextextended('att-day:' || new.worker_id::text || ':' || new.work_date::text, 0));
-  if exists (select 1 from public.absence_reports a where a.person_id = new.worker_id and a.work_date = new.work_date) then
-    -- The person tapping, or a supervisor approving the person's request.
-    if exists (select 1 from public.people w where w.id = new.worker_id and w.profile_id = (select auth.uid())) then
-      raise exception 'PCI_REPORTED_ABSENT: this person reported not coming in that day, so their check-in is not recorded'
-        using errcode = '23514';
-    end if;
-    raise exception 'ATT_REPORTED_ABSENT: this person reported not coming in that day, so their check-in cannot be approved'
-      using errcode = '23514';
-  end if;
-  return new;
 end $$;
 
 create or replace function public.attendance_generate_timesheet(p_worker_id uuid, p_week_start date)

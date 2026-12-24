@@ -9,6 +9,7 @@
 -- phone_check_in_requests also returns photo_path and rostered (the supervisor's "on today's roster" fact). Source: 1553.
 -- Restated whole from the latest definition (1769): phone_check_in. The attendance side is 3090.
 -- drops: phone_check_in_requests() | "w.area_lat, w.area_lng, w.area_radius_m" | The same columns are listed again with photo_path and rostered after them.
+-- drops: phone_check_in_requests() | "where q.org_id = public.auth_org_id() and q.status = 'pending' and public.phone_check_in_may_decide(q.id)" | The organisation is asked once, as (select public.auth_org_id()); the rule phone_check_in_may_decide is unchanged.
 -- phone_check_in: the p_hours range check is removed (hours are not read); its old signature is dropped above.
 -- Rollback: supabase/migrations/rollback/3092_clock_in_photo_rpc_down.sql
 
@@ -98,7 +99,6 @@ begin
       insert into public.phone_check_ins (org_id, work_order_id, worker_id, requester_id, crew_id, work_date, hours, outcome, status, photo_path)
       values (v_org, p_work_order_id, v_worker, v_uid, p_crew_id, v_today, 0, 'no_area', 'recorded', p_photo_path)
       returning id into v_id;
-      perform set_config('pmo.phone_check_in', v_id::text, true);
       perform public.attendance_record(p_work_order_id, v_today, 'phone_check_in', v_row);
       update public.phone_check_ins q
          set attendance_day_id = (select a.id from public.attendance_days a
@@ -194,7 +194,7 @@ begin
       join public.work_orders w on w.id = q.work_order_id
       join public.people pe on pe.id = q.worker_id
       left join public.crews c on c.id = q.crew_id
-     where q.org_id = public.auth_org_id() and q.status = 'pending' and public.phone_check_in_may_decide(q.id)
+     where q.org_id = (select public.auth_org_id()) and q.status = 'pending' and public.phone_check_in_may_decide(q.id)
      order by q.checked_in_at, q.id
      limit 200;
 end $$;

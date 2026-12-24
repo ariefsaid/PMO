@@ -10,7 +10,7 @@ export type { CheckInArgs, CheckInResult, CheckInRequest, CheckInOutcome, WorkOr
 export const phoneCheckInRepository = {
   checkIn: (a: db.CheckInArgs) => wrap(() => db.phoneCheckIn(a)),
   uploadPhoto: (photo: Blob, owner: { orgId: string; userId: string }) => wrap(() => db.uploadCheckInPhoto(photo, owner)),
-  photoUrl: (path: string) => wrap(() => db.getCheckInPhotoUrl(path)),
+  photoUrls: (paths: string[]) => wrap(() => db.getCheckInPhotoUrls(paths)),
   requests: () => wrap(() => db.listCheckInRequests()),
   decide: (id: string, approve: boolean, reason: string | null) => wrap(() => db.decideCheckIn(id, approve, reason)),
   area: (workOrderId: string) => wrap(() => db.getWorkOrderArea(workOrderId)),

@@ -88,13 +88,18 @@ create or replace function pg_temp.act_as(p_uid uuid) returns void language sql 
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
 $$;
 grant execute on function pg_temp.act_as(uuid) to authenticated;
+-- #3237: a clock-in that records at once carries a photo; this uploads one under the caller's own folder.
+create or replace function pg_temp.shot() returns text language plpgsql as $$
+declare v text := public.auth_org_id()::text || '/' || auth.uid()::text || '/' || gen_random_uuid()::text || '.jpg';
+begin insert into storage.objects (bucket_id, name) values ('checkin-photos', v); return v; end $$;
+grant execute on function pg_temp.shot() to authenticated;
 set local role authenticated;
 
 -- AC-PCI-008 / 003: the light Field user (member of crew one)
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000a6');
 select is(public.actor_is_light(), true, 'AC-PCI-008 the field user is a light account');
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000a7');
-select is(public.phone_check_in('27050000-0000-0000-0000-000000000402', null, null, null, null)->>'outcome', 'no_area',
+select is(public.phone_check_in('27050000-0000-0000-0000-000000000402', null, null, null, null, p_photo_path => pg_temp.shot())->>'outcome', 'no_area',
   'AC-PCI-003 no area: attendance is recorded and no position is asked');
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000a6');
 select is(public.phone_check_in('27050000-0000-0000-0000-000000000401', null, null, null, null)->>'status', 'needs_position',
@@ -122,7 +127,7 @@ select is((select count(*)::int from attendance_days where work_order_id = '2705
 select is((select count(*)::int from attendance_days where work_order_id = '27050000-0000-0000-0000-000000000403'), 0, 'AC-PCI-006 an off-roster check-in created no attendance');
 select is((select count(*)::int from phone_check_ins where work_order_id = '27050000-0000-0000-0000-000000000401' and status = 'pending'), 1,
   'AC-PCI-005 two outside taps leave one pending request');
-select is((select count(*)::int from phone_check_ins where work_order_id = '27050000-0000-0000-0000-000000000402'), 0, 'AC-PCI-003 no area: no position row exists');
+select is((select count(*)::int from phone_check_ins where work_order_id = '27050000-0000-0000-0000-000000000402' and lat is null and status = 'recorded' and outcome = 'no_area' and photo_path is not null), 1, 'AC-PCI-003 no area: a recorded check-in keeps the photo and no position (3237)');
 select is((select lat from phone_check_ins where work_order_id = '27050000-0000-0000-0000-000000000404'), null::double precision, 'AC-PCI-005 a no-position request stores no coordinates');
 select is((select count(*)::int from attendance_days where work_order_id = '27050000-0000-0000-0000-000000000402' and source = 'phone_check_in'), 1,
   'AC-PCI-003 the no-area clock-in went through attendance_record');
@@ -130,7 +135,7 @@ select is((select count(*)::int from attendance_days where work_order_id = '2705
 set local role authenticated;
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000a6');
 -- AC-PCI-004 / 008 inside, rostered, by a light account
-select is(public.phone_check_in('27050000-0000-0000-0000-000000000401', '27050000-0000-0000-0000-000000000c01', 0.000500049, 0.000001234, 12)->>'status', 'recorded',
+select is(public.phone_check_in('27050000-0000-0000-0000-000000000401', '27050000-0000-0000-0000-000000000c01', 0.000500049, 0.000001234, 12, p_photo_path => pg_temp.shot())->>'status', 'recorded',
   'AC-PCI-008 a light account checks in inside the area');
 reset role;
 select is((select count(*)::int from attendance_days where work_order_id = '27050000-0000-0000-0000-000000000401' and source = 'phone_check_in'), 1,
@@ -164,7 +169,7 @@ select is((select count(*)::int from phone_check_ins), 1, 'AC-PCI-011 a crew con
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000a5');
 select is((select count(*)::int from phone_check_ins), 3, 'AC-PCI-011 a crew controller reads their crew''s check-ins that name it, plus their own');
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000a1');
-select is((select count(*)::int from phone_check_ins), 5, 'AC-PCI-011 Admin reads every check-in of the organisation');
+select is((select count(*)::int from phone_check_ins), 6, 'AC-PCI-011 Admin reads every check-in of the organisation (3237: the no-area clock-in now has a row)');
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000a7');
 select is((select count(*)::int from phone_check_ins), 0, 'AC-PCI-011 an engineer with no part in it reads none');
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000b1');

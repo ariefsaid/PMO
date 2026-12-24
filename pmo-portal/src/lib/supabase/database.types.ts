@@ -32665,16 +32665,11 @@ export type Database = {
         Args: { p_wot: string }
         Returns: undefined
       }
-      checkin_photo_clear: {
-        Args: { p_id: string; p_path: string }
-        Returns: undefined
-      }
+      checkin_photo_clear: { Args: { p_paths: string[] }; Returns: number }
       checkin_photo_purge_tick: { Args: never; Returns: undefined }
       checkin_photos_due: {
-        Args: { p_limit?: number }
+        Args: { p_kind: string; p_limit?: number }
         Returns: {
-          id: string
-          kind: string
           path: string
         }[]
       }

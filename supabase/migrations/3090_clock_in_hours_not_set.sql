@@ -3,15 +3,11 @@
 -- set yet" (attendance_hours_not_set, one predicate for every reader). The roster tick on such a day gives hours, overtime, status and
 -- source. A clock-in on a day that already has a record adds only the phone record. A tick that says not present on a clocked-in day keeps
 -- the present record and flags it for review. attendance_generate_timesheet refuses a week with such a day (ATT_HOURS_MISSING).
--- Restated whole from their latest definitions: attendance_record (2670), attendance_generate_timesheet (3036), guard_phone_record_day (2967).
--- drops: attendance_record: a phone clock-in no longer reads the hours in p_rows, no longer writes phone_hours, and no longer takes the
---   "same method again" or "neither wins" update on a day that has a record (it adds the phone record only). attendance_generate_timesheet:
---   nothing removed; one refusal added.
---   guard_phone_record_day: nothing removed; the condition that recognises a phone write also accepts the transaction marker.
+-- Restated whole from their latest definitions: attendance_record (2670), attendance_generate_timesheet (3036).
 -- drops: attendance_record(uuid,date,text,jsonb) | "case when p_source = 'phone_check_in' then coalesce(v_hours, 0) end," | A phone clock-in writes no phone hours.
 -- drops: attendance_record(uuid,date,text,jsonb) | "if p_source = 'manual_correction' or p_source = v_cur.source" | The same test now follows the phone and roster branches as an elsif.
--- drops: guard_phone_record_day() | "if new.phone_hours is null or (tg_op = 'UPDATE' and old.phone_hours is not null" | The same test is written again with the transaction marker in front.
--- drops: guard_phone_record_day() | "and (old.status = 'present' or new.source <> 'phone_check_in')) then" | The same test is written again with the transaction marker in front.
+-- The absence-report guard of 2967 sees a phone write by its phone hours, which a clock-in no longer writes, so attendance_record now makes
+-- that check itself (PCI_REPORTED_ABSENT for the person, ATT_REPORTED_ABSENT for a supervisor's approval), under the same per-day lock.
 -- Money routes checked (0 hours is right in each): labour_cost_attendance_days, labour_cost_class_lines and the work-order cost lines count
 --   only approved days with hours above 0 (approval needs a submitted week, and generation refuses a day without hours); dsr_report_hours
 --   sums hours, so a day without hours adds 0; the safety, head-count and attendance-rate readers count present days, not hours.
@@ -223,6 +219,19 @@ begin
     -- Serialize entry with week generation and approval, including first-time days.
     perform pg_advisory_xact_lock(hashtextextended('att-week:' || r.worker_id::text || ':' ||
       date_trunc('week', p_work_date::timestamp)::date::text, 0));
+    if p_source = 'phone_check_in' then
+      -- 3090: a phone clock-in writes no phone hours, so the guard on the table (2967) cannot see it by its hours. The check is made here,
+      -- under the same per-day lock the report takes: a day that carries an absence report takes no clock-in, whoever writes it.
+      perform pg_advisory_xact_lock(hashtextextended('att-day:' || r.worker_id::text || ':' || p_work_date::text, 0));
+      if exists (select 1 from public.absence_reports ab where ab.person_id = r.worker_id and ab.work_date = p_work_date) then
+        if v_profile is not distinct from v_uid then
+          raise exception 'PCI_REPORTED_ABSENT: this person reported not coming in that day, so their check-in is not recorded'
+            using errcode = '23514';
+        end if;
+        raise exception 'ATT_REPORTED_ABSENT: this person reported not coming in that day, so their check-in cannot be approved'
+          using errcode = '23514';
+      end if;
+    end if;
     select * into v_cur from public.attendance_days a
      where a.worker_id = r.worker_id and a.work_order_id = p_work_order_id and a.work_date = p_work_date
      for update;
@@ -315,29 +324,6 @@ begin
   perform public.log_audit('attendance.record', v_org, v_uid, p_work_order_id,
             jsonb_build_object('work_date', p_work_date, 'source', p_source, 'rows', p_rows));
   return v_n;
-end $$;
-
-create or replace function public.guard_phone_record_day() returns trigger
-  language plpgsql security definer set search_path = public, pg_temp as $$
-begin
-  -- 3090: a phone clock-in writes no phone hours, so the write is also recognised by the marker phone_check_in and
-  -- phone_check_in_decide set for their transaction.
-  if coalesce(current_setting('pmo.phone_check_in', true), '') = ''
-     and (new.phone_hours is null or (tg_op = 'UPDATE' and old.phone_hours is not null
-          and (old.status = 'present' or new.source <> 'phone_check_in'))) then
-    return new;
-  end if;
-  perform pg_advisory_xact_lock(hashtextextended('att-day:' || new.worker_id::text || ':' || new.work_date::text, 0));
-  if exists (select 1 from public.absence_reports a where a.person_id = new.worker_id and a.work_date = new.work_date) then
-    -- The person tapping, or a supervisor approving the person's request.
-    if exists (select 1 from public.people w where w.id = new.worker_id and w.profile_id = (select auth.uid())) then
-      raise exception 'PCI_REPORTED_ABSENT: this person reported not coming in that day, so their check-in is not recorded'
-        using errcode = '23514';
-    end if;
-    raise exception 'ATT_REPORTED_ABSENT: this person reported not coming in that day, so their check-in cannot be approved'
-      using errcode = '23514';
-  end if;
-  return new;
 end $$;
 
 create or replace function public.attendance_generate_timesheet(p_worker_id uuid, p_week_start date)

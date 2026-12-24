@@ -1,21 +1,24 @@
 /**
  * checkin-photo-purge — Deno Edge Function: deletes clock-in photos (#3237).
- * Invoked every hour by pg_cron (migration 3093, checkin_photo_purge_tick) with a dedicated bearer secret.
- * Postgres cannot delete a Storage object, so this function does it through the Storage API:
- *   - 'expired': the photo of a check-in decided (or made, when never decided) more than 90 days ago. The path is cleared only after
- *     the object delete succeeded, so a failed delete is tried again on the next run.
+ * Invoked once a day by pg_cron (migration 3093, checkin_photo_purge_tick) with a dedicated bearer secret.
+ * Postgres cannot delete a Storage object, so this function does it through the Storage API, in batches of up to 200 paths with
+ * one remove call per batch:
+ *   - 'expired': the photo of a check-in decided (or made, when never decided) more than 90 days ago. After the remove call,
+ *     checkin_photo_clear clears, in one update, the path of every photo whose object is gone from the bucket. An object that was
+ *     already missing is cleared too. A path whose delete failed stays and is tried on the next run.
  *   - 'orphan': an upload older than 1 day that no check-in uses.
- * Each run takes at most BATCH of each kind. A delete of an object that is already gone succeeds, so a rerun changes nothing.
+ * The run goes on until nothing is due, the time limit is reached, or a batch makes no progress (a failed remove call, or only paths
+ * already tried in this run), so a batch that always fails cannot loop. With nothing due it does one read per kind and stops.
  */
 import { createClient } from '@supabase/supabase-js';
 import { logStructuredError } from '../_shared/errorLog.ts';
 import { constantTimeBearerEquals } from '../_shared/constantTimeBearerEquals.ts';
 import { serveWithErrorReporting } from '../_shared/serveWithErrorReporting.ts';
 
-const BATCH = 100;
+const BATCH = 200;
 const BUCKET = 'checkin-photos';
-
-type Due = { kind: 'expired' | 'orphan'; id: string | null; path: string };
+const TIME_LIMIT_MS = 100_000;
+const KINDS = ['expired', 'orphan'] as const;
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -32,27 +35,38 @@ export async function handleCheckinPhotoPurgeRequest(req: Request): Promise<Resp
     auth: { autoRefreshToken: false, persistSession: false },
   });
   try {
-    const { data, error } = await serviceClient.rpc('checkin_photos_due', { p_limit: BATCH });
-    if (error) throw new Error('list failed');
+    const started = Date.now();
     let deleted = 0;
     let failed = 0;
-    for (const row of (data ?? []) as Due[]) {
-      const removed = await serviceClient.storage.from(BUCKET).remove([row.path]);
-      if (removed.error) {
-        // The path stays, so the next run tries again.
-        logStructuredError({ fn: 'checkin-photo-purge', errorCode: 'OBJECT_DELETE_FAILED', contextId: row.id ?? undefined });
-        failed++;
-        continue;
-      }
-      if (row.kind === 'expired' && row.id) {
-        const cleared = await serviceClient.rpc('checkin_photo_clear', { p_id: row.id, p_path: row.path });
-        if (cleared.error) {
-          logStructuredError({ fn: 'checkin-photo-purge', errorCode: 'PATH_CLEAR_FAILED', contextId: row.id });
-          failed++;
-          continue;
+    for (const kind of KINDS) {
+      const tried = new Set<string>();
+      while (Date.now() - started < TIME_LIMIT_MS) {
+        const { data, error } = await serviceClient.rpc('checkin_photos_due', { p_kind: kind, p_limit: BATCH });
+        if (error) throw new Error('list failed');
+        const paths = ((data ?? []) as { path: string }[]).map((r) => r.path).filter((p) => !tried.has(p));
+        if (paths.length === 0) break;
+        paths.forEach((p) => tried.add(p));
+        const removed = await serviceClient.storage.from(BUCKET).remove(paths);
+        if (removed.error) {
+          // Nothing is cleared, so every path stays for the next run; the batch would only fail again.
+          logStructuredError({ fn: 'checkin-photo-purge', errorCode: 'OBJECT_DELETE_FAILED' });
+          failed += paths.length;
+          break;
+        }
+        if (kind === 'expired') {
+          const cleared = await serviceClient.rpc('checkin_photo_clear', { p_paths: paths });
+          if (cleared.error) {
+            logStructuredError({ fn: 'checkin-photo-purge', errorCode: 'PATH_CLEAR_FAILED' });
+            failed += paths.length;
+            break;
+          }
+          const n = Number(cleared.data ?? 0);
+          deleted += n;
+          failed += paths.length - n;
+        } else {
+          deleted += paths.length;
         }
       }
-      deleted++;
     }
     return json({ ok: true, deleted, failed });
   } catch (e) {

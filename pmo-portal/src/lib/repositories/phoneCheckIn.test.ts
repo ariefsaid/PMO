@@ -7,7 +7,7 @@ import { phoneCheckInRepository } from './phoneCheckIn';
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.from.mockReturnValue({ upload: h.upload, createSignedUrl: h.signed });
+  h.from.mockReturnValue({ upload: h.upload, createSignedUrls: h.signed });
 });
 
 describe('phoneCheckInRepository', () => {
@@ -46,14 +46,23 @@ describe('phoneCheckInRepository', () => {
     await expect(phoneCheckInRepository.uploadPhoto(new Blob(['x'], { type: 'image/jpeg' }), { orgId: 'o', userId: 'u' })).rejects.toMatchObject({ status: 413 });
     expect(h.upload.mock.calls[0][0]).toMatch(/\.jpg$/);
   });
-  it('photoUrl asks for a 60 second signed address', async () => {
-    h.signed.mockResolvedValue({ data: { signedUrl: 'https://s/x' }, error: null });
-    expect(await phoneCheckInRepository.photoUrl('o/u/p.jpg')).toBe('https://s/x');
-    expect(h.signed).toHaveBeenCalledWith('o/u/p.jpg', 60);
+  it('photoUrls signs the whole list in one call for 60 seconds and returns a map', async () => {
+    h.signed.mockResolvedValue({ data: [{ path: 'o/u/a.jpg', signedUrl: 'https://s/a', error: null }, { path: 'o/u/b.jpg', signedUrl: 'https://s/b', error: null }], error: null });
+    expect(await phoneCheckInRepository.photoUrls(['o/u/a.jpg', 'o/u/b.jpg'])).toEqual({ 'o/u/a.jpg': 'https://s/a', 'o/u/b.jpg': 'https://s/b' });
+    expect(h.signed).toHaveBeenCalledTimes(1);
+    expect(h.signed).toHaveBeenCalledWith(['o/u/a.jpg', 'o/u/b.jpg'], 60);
   });
-  it('photoUrl refused for a reader without the right keeps the refusal code', async () => {
-    h.signed.mockResolvedValue({ data: null, error: { message: 'Object not found', status: 404 } });
-    await expect(phoneCheckInRepository.photoUrl('o/u/p.jpg')).rejects.toBeTruthy();
+  it('photoUrls tolerates an entry that fails: it is null and the others stay', async () => {
+    h.signed.mockResolvedValue({ data: [{ path: 'o/u/a.jpg', signedUrl: 'https://s/a', error: null }, { path: 'o/u/b.jpg', signedUrl: null, error: 'Object not found' }], error: null });
+    expect(await phoneCheckInRepository.photoUrls(['o/u/a.jpg', 'o/u/b.jpg', 'o/u/c.jpg'])).toEqual({ 'o/u/a.jpg': 'https://s/a', 'o/u/b.jpg': null, 'o/u/c.jpg': null });
+  });
+  it('photoUrls with no paths makes no call', async () => {
+    expect(await phoneCheckInRepository.photoUrls([])).toEqual({});
+    expect(h.signed).not.toHaveBeenCalled();
+  });
+  it('photoUrls fails as a whole only when the call itself fails', async () => {
+    h.signed.mockResolvedValue({ data: null, error: { message: 'down', status: 500 } });
+    await expect(phoneCheckInRepository.photoUrls(['o/u/a.jpg'])).rejects.toBeTruthy();
   });
   it('requests carry the photo path and the roster fact; a missing photo is null', async () => {
     h.rpc.mockResolvedValue({ data: [
