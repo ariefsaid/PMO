@@ -148,7 +148,7 @@ else
   run "repo guards" npm run --silent check:guards
   # The unit tests that scan the source tree: a change can break them far from its own tests (batch 2, 12 Dec; #3752).
   # They take about 20 s together; the full unit suite stays in CI's shards.
-  run "source tree tests" "$root/scripts/with-test-lock.sh" bash -c 'npx vitest run $(grep -rlE "readdirSync|\bclosure\(" src pages test --include="*.test.ts" --include="*.test.tsx")'
+  run "source tree tests" "$root/scripts/with-test-lock.sh" bash -c 'files=$(grep -rlE "readdirSync|\bclosure\(" src pages test --include="*.test.ts" --include="*.test.tsx") && [ -n "$files" ] && npx vitest run $files'
   run "typecheck" "$root/scripts/with-test-lock.sh" npm run --silent typecheck
   run "lint" npm run --silent lint:ci
 fi

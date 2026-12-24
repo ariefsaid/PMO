@@ -17,6 +17,7 @@ export function pageHintSources(routePreload: string, projectChunks: string): Re
     const files = ['routePreload.ts', 'appRoutes.tsx', pages.get('ProjectDetail') ?? '', ...chunks.split(',').map((name) => tabFiles.get(name.trim()) ?? '')];
     for (const name of [area, ...(area === 'contract' ? ['billing', 'work-orders'] : area === 'activity' ? ['history'] : [])]) rules[`/projects/:projectId/${name}`] = files;
   }
+  if (!Object.keys(rules).length) throw new Error('No project tab found in lazyProjectChunks.ts');
   for (const [, path, chunks] of routePreload.matchAll(/\{\s*path: '([^']+)',\s*chunks: \[([^\]]+)\]/g)) {
     const files = chunks.split(',').map((name) => pages.get(name.trim())).filter((file): file is string => !!file);
     if (files.length && path !== '*') rules[path] ??= ['routePreload.ts', 'appRoutes.tsx', ...files];

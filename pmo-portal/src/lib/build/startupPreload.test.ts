@@ -69,6 +69,7 @@ describe('every signed-in page names its own files early', () => {
     expect(hints['/projects/:projectId/billing']).toEqual(hints['/projects/:projectId/contract']);
     expect(Object.keys(hints).indexOf('/projects/:projectId/tasks')).toBeLessThan(Object.keys(hints).indexOf('/projects/:projectId/:tab'));
     expect(hints).not.toHaveProperty('/login');
+    expect(() => pageHintSources(list, 'renamed')).toThrow('No project tab found');
     expect(hints).not.toHaveProperty(['*']); // the not-found rule is not a pattern the start page can match
     const literal = [...list.matchAll(/^\s*\{ path: '([^']+)', chunks: \[/gm)].map((match) => match[1]);
     const signedOut = ['*', '/login', '/terms', '/privacy', '/reset-password', '/update-password', '/oauth/consent'];
