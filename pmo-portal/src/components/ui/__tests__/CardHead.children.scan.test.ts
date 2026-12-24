@@ -16,8 +16,6 @@ const INLINE_TEXT_TAGS = new Set(['span', 'strong', 'em', 'b', 'i', 'small']);
 
 /** Sites whose heading content is deliberately interactive, with the reason. Stale entries fail. */
 const ALLOWED: Record<string, string> = {
-  // WAI-ARIA accordion header: the disclosure <button> inside the heading IS the heading's content.
-  'src/components/history/HistorySection.tsx': 'accordion trigger button is the heading content',
 };
 
 function walk(dir: string, out: string[] = []): string[] {
