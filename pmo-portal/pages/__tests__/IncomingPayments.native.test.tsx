@@ -38,6 +38,9 @@ vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useRevenue', () => ({
   useIncomingPayments: () => h.payments,
   useSalesInvoices: () => h.invoices,
+  // The record page reads one receipt and its invoices' numbers; these answer from the same fixtures as the lists.
+  useIncomingPayment: (id: string) => ({ data: (h.payments.data as { id: string }[]).find((p) => p.id === id) ?? null, isPending: h.payments.isPending, isError: h.payments.isError, refetch: h.payments.refetch }),
+  useSalesInvoiceNumbers: (ids: string[]) => new Map((h.invoices.data as { id: string; si_number: string | null; pmo_number?: string | null }[]).filter((i) => ids.includes(i.id)).map((i) => [i.id, i.si_number ?? i.pmo_number ?? null])),
   useRevenueMutations: () => ({
     createPayment: { mutateAsync: h.createPaymentMutate, isPending: false },
     cancelPayment: { mutateAsync: h.cancelMutate, isPending: false },
