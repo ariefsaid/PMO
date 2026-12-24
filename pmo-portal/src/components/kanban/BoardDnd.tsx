@@ -42,15 +42,14 @@ export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverla
   const [pointer] = useState(() => new PointerTracker());
   useEffect(() => () => pointer.stop(), [pointer]);
   const placeOf = (id: string) => document.querySelector(`[data-drop-id="${id}"]`)?.getAttribute('data-drop-place') ?? undefined;
-  const landing = (e: DragMoveEvent | DragEndEvent) => {
+  const aim = (e: DragMoveEvent) => {
     const point = onReorder ? pointer.point : null;
     const id = String(e.active.id);
-    return point ? findDropTarget(point, 'data-drop-id', id, placeOf, !!e.over && isHome(id, String(e.over.id))) : null;
+    // No column under the pointer: the page scrolled on under a held card. It still lands at the end of its own column.
+    setTarget(point ? findDropTarget(point, 'data-drop-id', id, placeOf, !e.over || isHome(id, String(e.over.id))) : null);
   };
-  const aim = (e: DragMoveEvent) => setTarget(landing(e));
   const end = (e: DragEndEvent) => {
-    // Read where the pointer is now: after a fast drop the drawn line can still be one step behind.
-    const hit = landing(e);
+    const hit = target;
     pointer.stop();
     setActiveId(null);
     setTarget(null);
