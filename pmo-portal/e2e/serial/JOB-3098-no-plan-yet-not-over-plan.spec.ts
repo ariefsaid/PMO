@@ -35,7 +35,7 @@ test('JOB-3098 a request on a work order with no plan says "No plan yet", never 
 
     await requester.signIn(page);
     await page.goto('/material-requests/new');
-    await pick(page, /^project/i, `JOB3098-${sfx} project`);
+    await pickComboboxOption(page, page, /^project/i, exactly(`JOB3098-${sfx} project`), `JOB3098-${sfx} project`);
     await pick(page, /^work order/i, `${wo.number} · ${wo.title}`);
     await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
     await page.getByLabel(/^quantity/i).fill('5');

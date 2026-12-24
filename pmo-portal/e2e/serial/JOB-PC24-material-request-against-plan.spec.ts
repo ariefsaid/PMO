@@ -42,7 +42,7 @@ test("JOB-PC24 a request of 120 against a plan of 100 asks for a reason and wait
 
     await requester.signIn(page);
     await page.goto('/material-requests/new');
-    await pick(page, /^project/i, `JOBPC24-${sfx} project`);
+    await pickComboboxOption(page, page, /^project/i, exactly(`JOBPC24-${sfx} project`), `JOBPC24-${sfx} project`);
     await pick(page, /^work order/i, `${wo.number} · ${wo.title}`);
     await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
     await page.getByLabel(/^quantity/i).fill('120');

@@ -106,7 +106,7 @@ test('AC-CUS-015: a planner adds a standard, generates the work order\'s consuma
     // Site user raises a request for 9 of the rod: over the plan of 8.8, so a reason is asked for.
     await signIn(page, 'engineer@acme.test');
     await page.goto('/material-requests/new');
-    await pick(page, /^project/i, SEED_PROJECT_NAME);
+    await pickComboboxOption(page, page, /^project/i, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
     await pick(page, /^work order/i, `${wo.wo_number} · ${wo.title}`);
     await pickComboboxOption(page, page, /^Deliver to/, exactly(site.name));
     await pickComboboxOption(page, page, /^item/i, exactly(rod.name), rod.code);

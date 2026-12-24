@@ -68,7 +68,7 @@ test('AC-MRQ-015: a field controller raises an over-plan request on a phone, thr
   // Field controller (the Engineer) raises it. The work order has no material plan, so the line says "No plan yet" (#3098, not "Over plan") and still needs a reason.
   await signIn(page, 'engineer@acme.test');
   await page.goto('/material-requests/new');
-  await pick(page, /^project/i, SEED_PROJECT_NAME);
+  await pickComboboxOption(page, page, /^project/i, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
   await pick(page, /^work order/i, `${wo.wo_number} · ${wo.title}`);
   await pickComboboxOption(page, page, /^Deliver to/, exactly(site.name));
   await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);

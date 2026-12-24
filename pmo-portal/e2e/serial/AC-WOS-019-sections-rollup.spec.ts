@@ -125,7 +125,7 @@ test('AC-WOS-019: sections with foremen and planned amounts, a request on one, r
   // The field controller raises 40 cable on section A from the request form: within A's 60 and the plan of 100, so no reason is asked.
   await signIn(page, 'engineer@acme.test');
   await page.goto('/material-requests/new');
-  await pick(page, /^project/i, SEED_PROJECT_NAME);
+  await pickComboboxOption(page, page, /^project/i, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
   await pick(page, /^work order/i, `${wo.wo_number} · ${wo.title}`);
   await page.getByLabel('Section', { exact: true }).selectOption({ label: 'A · North block' });
   await pickComboboxOption(page, page, /^Deliver to/, exactly(site.name));

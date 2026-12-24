@@ -14,7 +14,7 @@ test('JOB-PU3 a request without a needed-by date is refused; with one it is save
 
   await signIn(page, 'engineer@acme.test');
   await page.goto('/material-requests/new');
-  await pickComboboxOption(page, page, /^project/i, new RegExp(SEED_PROJECT_NAME));
+  await pickComboboxOption(page, page, /^project/i, new RegExp(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
   await pickComboboxOption(page, page, /^work order/i, new RegExp(wo.wo_number));
   await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
   await page.getByLabel(/^quantity/i).fill('2');
