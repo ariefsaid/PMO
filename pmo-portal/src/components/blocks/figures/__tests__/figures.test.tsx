@@ -29,15 +29,15 @@ const VALUE_EXPORTS = [
 
 /** The old module paths, each now a one-line re-export. A path is absent once its shim is removed. */
 const OLD_PATHS = [
-  '@/src/components/ui/FigureContent',
-  '@/src/components/ui/KPITile',
-  '@/src/components/ui/FigureScope',
-  '@/src/components/ui/useFigureScope',
-  '@/src/components/ui/StatTiles',
-  '@/src/components/ui/ProgressBar',
-  '@/src/components/ui/TaxBasisLabel',
-  '@/src/components/ui/WithheldPrice',
-  '@/src/components/ui/chartTheme',
+  '@/src/components/blocks/figures/FigureContent',
+  '@/src/components/blocks/figures/KPITile',
+  '@/src/components/blocks/figures/FigureScope',
+  '@/src/components/blocks/figures/useFigureScope',
+  '@/src/components/blocks/figures/StatTiles',
+  '@/src/components/blocks/figures/ProgressBar',
+  '@/src/components/blocks/figures/TaxBasisLabel',
+  '@/src/components/blocks/figures/WithheldPrice',
+  '@/src/components/blocks/figures/chartTheme',
 ];
 
 describe('figures block', () => {

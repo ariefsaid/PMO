@@ -43,6 +43,12 @@ export function pollWhileActive(ms: number): () => number | false {
   };
 }
 
+/** How often the "may this person act" reads (approval badges, approval routes) re-ask. */
+export const ELIGIBILITY_REFRESH_MS = 60_000;
+
+/** Spread into `useQuery` for an eligibility read: the shared 60 s poll, parked while hidden or idle, restarted on return. */
+export const pollEligibility = () => ({ refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS), meta: POLLED_META });
+
 /** Test seam: reset the activity clock and the parked flag. */
 export function resetActivityForTests(now = Date.now()) {
   lastActivity = now;

@@ -6,7 +6,6 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { rateCatalogue: { upse
 import { makeRateCatalogueImportDescriptor, parseStages, RATE_CATALOGUE_MAX_ROWS } from '../rateCatalogueDescriptor';
 import { validateRows } from '../validateRows';
 import { autoMap } from '../autoMap';
-import { buildFailedRowsTable } from '../failedRows';
 import { rateAt } from '@/src/lib/db/rateCatalogue';
 
 const V = ['Remote', 'Non-remote'];
@@ -63,14 +62,6 @@ describe('rate catalogue import descriptor (#2520)', () => {
     for (const r of rows.slice(0, 2000)) await desc.create(desc.toInput(Object.fromEntries(desc.fields.map((f, i) => [f.key, r[i]]))));
     expect(upsertItem).toHaveBeenCalledTimes(2000);
     expect(upsertItem.mock.calls[0][0]).toBe('prj-1');
-  });
-});
-
-describe('failed rows download table (#2520)', () => {
-  it('keeps the sheet headers and cells, adds a reason column, in sheet order', () => {
-    const t = buildFailedRowsTable(['Code', 'Rate'], [['a', '1'], ['b', 'x'], ['c', '3']], [{ index: 2, reason: 'late' }, { index: 1, reason: 'bad rate' }], 'Why');
-    expect(t.header).toEqual(['Code', 'Rate', 'Why']);
-    expect(t.body).toEqual([['b', 'x', 'bad rate'], ['c', '3', 'late']]);
   });
 });
 

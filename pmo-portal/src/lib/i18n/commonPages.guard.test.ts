@@ -110,3 +110,43 @@ it('every route chunk that reaches a commonPages key loads commonPages on entry'
   }
   expect([...new Set(failures)].sort()).toEqual([]);
 });
+
+/** Blocks moved out of `common` for size (#bloat): each must live in `commonPages` in both languages and nowhere else. */
+const MOVED_BLOCKS = ['m365Documents'];
+const readCatalogue = (lng: string, ns: string) => JSON.parse(fs.readFileSync(path.join(APP, `public/locales/${lng}/${ns}.json`), 'utf8')) as Record<string, unknown>;
+const hasKey = (root: unknown, dotted: string) => {
+  let node: unknown = root;
+  for (const part of dotted.split('.')) {
+    if (typeof node !== 'object' || node === null) return false;
+    const record = node as Record<string, unknown>;
+    // A plural key is written once in source and stored as `<key>_one` / `<key>_other`.
+    node = part in record ? record[part] : (`${part}_other` in record ? record[`${part}_other`] : undefined);
+    if (node === undefined) return false;
+  }
+  return true;
+};
+
+it.each(MOVED_BLOCKS)('%s is in commonPages in both languages and not in common', (block) => {
+  for (const lng of ['en', 'id']) {
+    expect(Object.keys(readCatalogue(lng, PAGES_NS)), `${lng} ${PAGES_NS}`).toContain(block);
+    expect(Object.keys(readCatalogue(lng, 'common')), `${lng} common`).not.toContain(block);
+  }
+});
+
+// Keys source already used before the move with only an English call-site default, in both languages. Listed so the
+// guard stays strict for every other key; translate them and delete the entries.
+const KNOWN_UNTRANSLATED = new Set(['m365Documents.verification.checking', 'm365Documents.verification.failed', 'm365Documents.verification.retry']);
+
+it.each(MOVED_BLOCKS)('every literal %s key in source exists in both languages', (block) => {
+  const missing: string[] = [];
+  const keyPattern = new RegExp(`['"\`](?:common:)?(${block}(?:\\.[A-Za-z0-9_]+)+)['"\`]`, 'g');
+  for (const [file, text] of src) {
+    for (const m of text.matchAll(keyPattern)) {
+      if (KNOWN_UNTRANSLATED.has(m[1])) continue;
+      for (const lng of ['en', 'id']) {
+        if (!hasKey(readCatalogue(lng, PAGES_NS), m[1])) missing.push(`${lng}: ${m[1]} (${file})`);
+      }
+    }
+  }
+  expect([...new Set(missing)].sort()).toEqual([]);
+});

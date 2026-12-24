@@ -3,8 +3,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import i18n from 'i18next';
-import idCatalogue from '../../../public/locales/id/common.json';
+import idCatalogueCommon from '../../../public/locales/id/common.json';
+import idCataloguePages from '../../../public/locales/id/commonPages.json';
 import { M365BrowseNotice } from './M365BrowseNotice';
+// `commonPages` is `common`'s second fallback namespace: the Microsoft documents copy lives there.
+const idCatalogue = { ...idCatalogueCommon, ...idCataloguePages };
 
 const connect = vi.hoisted(() => ({ initiate: vi.fn() }));
 vi.mock('@/src/lib/m365/connectClient', async (importOriginal) => ({
