@@ -9,6 +9,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { need, ok, runId, serviceClient } from './support/jobFixtures';
+import { clockInWithPhoto, stubCamera } from './support/clockInForm';
 import { inDays, ORG_TIMEZONE } from './support/jobJourney';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 
@@ -19,7 +20,7 @@ test.use({ viewport: { width: 390, height: 1400 } });
 const REPORT_HEADING = 'Not coming in today?';
 const OFFER_REPORT = 'I am not coming in today';
 const YOU_REPORTED = 'You told your crew leader you are not coming in today: Another reason.';
-const CANNOT_CLOCK_IN = 'You told your crew leader you are not coming in today, so you cannot clock in. Ask them to record your attendance.';
+const CANNOT_CLOCK_IN = 'You reported not coming in today';
 
 test('a Foreman\'s home shows only the Foreman\'s own absence report, and a day offers a clock-in or a report, never both', async ({ page }) => {
   const svc = serviceClient('AC-3238');
@@ -55,11 +56,12 @@ test('a Foreman\'s home shows only the Foreman\'s own absence report, and a day 
       org_id: orgId, person_id: memberPerson, work_date: today, reason: 'other', reported_by: member.id,
     }));
 
+    await stubCamera(page.context());
     await foreman.signIn(page);
     await page.goto('/my');
     const card = page.getByRole('listitem').filter({ hasText: `${run} slab` });
     const heading = (name: string) => page.getByRole('heading', { name });
-    await expect(heading('Clock in')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('region', { name: 'Clock in' })).toBeVisible({ timeout: 20_000 });
     await expect(heading('My crew today')).toBeVisible();
 
     // 1. #3200: the crew member's report is not the Foreman's. The Foreman has no report, so the home offers one.
@@ -69,7 +71,7 @@ test('a Foreman\'s home shows only the Foreman\'s own absence report, and a day 
     await expect(card.getByRole('button', { name: 'Clock in' })).toBeEnabled();
 
     // 2. #3238, clock-in first: the day now holds a clock-in, so the home stops offering the report.
-    await card.getByRole('button', { name: 'Clock in' }).click();
+    await clockInWithPhoto(page, card);   // #3237: a tap opens the form; the photo and the slide send
     await expect(card.getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible();
     await expect(heading(REPORT_HEADING)).toHaveCount(0);
     await expect(page.getByRole('button', { name: OFFER_REPORT })).toHaveCount(0);
@@ -77,10 +79,12 @@ test('a Foreman\'s home shows only the Foreman\'s own absence report, and a day 
     await page.reload();
     await expect(card.getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible({ timeout: 20_000 });
     await expect(heading(REPORT_HEADING)).toHaveCount(0);
-    await expect(page.getByText(/You told your crew leader/)).toHaveCount(0);
+    await expect(page.getByText(/You reported not coming in today/)).toHaveCount(0);
 
     // 3. #3238, the other order. No screen path leads from a clocked-in day to a report, because the database refuses the second
     //    state. So this run's own clock-in record is removed here, as the cleanup below removes it, to stand on a day with no record.
+    //    The check-in goes first: it points at its attendance day.
+    ok("remove this run's check-in", await svc.from('phone_check_ins').delete().eq('work_order_id', workOrderId));
     ok("remove this run's clock-in", await svc.from('attendance_days').delete().eq('work_order_id', workOrderId));
     await page.reload();
     await expect(card.getByRole('button', { name: 'Clock in' })).toBeVisible({ timeout: 20_000 });
@@ -90,9 +94,9 @@ test('a Foreman\'s home shows only the Foreman\'s own absence report, and a day 
     // The day now holds the Foreman's report, so the home offers no Clock in and says why.
     await expect(page.getByText(CANNOT_CLOCK_IN)).toBeVisible();
     await expect(page.getByRole('button', { name: /^Clock in/ })).toHaveCount(0);
-    await expect(page.getByRole('spinbutton', { name: 'Hours today' })).toHaveCount(0);
+    await expect(page.getByRole('spinbutton')).toHaveCount(0);   // no hours field on the home
     // The Foreman still sees the work order the crew is rostered on.
-    await expect(card.getByText(`Crew: ${run} crew`)).toBeVisible();
+    await expect(card.getByText(new RegExp(`${run} crew`))).toBeVisible();
     await page.reload();
     await expect(page.getByText(YOU_REPORTED)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(CANNOT_CLOCK_IN)).toBeVisible();

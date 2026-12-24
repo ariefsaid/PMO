@@ -1,7 +1,7 @@
 /** AC-LA-011 (#2710) — the light account's phone home screen: four sections, Foreman roster, clock-in through the existing path. */
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -16,7 +16,7 @@ vi.mock('@/src/lib/repositories/myHome', () => ({
   myHomeRepository: { get: h.get, deliveries: h.deliveries, setTaskStatus: h.setStatus, seatReport: vi.fn(), myAbsence: h.myAbsence, reportAbsence: h.reportAbsence },
 }));
 vi.mock('@/src/lib/repositories/crews', () => ({ attendanceRepository: { record: h.record } }));
-vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({ phoneCheckInRepository: { checkIn: h.checkIn } }));
+vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({ phoneCheckInRepository: { checkIn: h.checkIn, uploadPhoto: vi.fn() } }));
 vi.mock('./myHome/CrewRoster', () => ({ CrewRoster: () => <div data-testid="crew-roster" /> }));
 import MyHome from './MyHome';
 
@@ -33,6 +33,17 @@ function mount() {
   return render(<QueryClientProvider client={client}><MemoryRouter><ToastProvider><MyHome /></ToastProvider></MemoryRouter></QueryClientProvider>);
 }
 
+// jsdom has no layout: the slide track is 360 px wide, so the thumb travels 300 px.
+beforeAll(async () => {
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 360 });
+  await import('@/src/components/my/ClockInForm');   // loaded on demand by the card: warm it
+});
+const slideToEnd = async () => {
+  const thumb = await screen.findByTestId('slide-thumb');
+  fireEvent.pointerDown(thumb, { clientX: 0, pointerId: 1 });
+  fireEvent.pointerMove(thumb, { clientX: 300, pointerId: 1 });
+  fireEvent.pointerUp(thumb, { clientX: 300, pointerId: 1 });
+};
 beforeEach(() => {
   vi.clearAllMocks();
   h.role = 'foreman';
@@ -50,15 +61,15 @@ describe('AC-LA-011 phone home screen', () => {
     mount();
     const section = within(await screen.findByRole('region', { name: 'Clock in' }));
     expect(section.getByText('Slab works')).toBeInTheDocument();
-    expect(section.getByText('Site A')).toBeInTheDocument();
-    expect(section.getByText('Crew: Crew 1')).toBeInTheDocument();
+    expect(section.getByText('Site A · Crew 1')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Work order' })).not.toBeInTheDocument();
   });
   it('shows my tasks, clock in and issues, and hides deliveries while there are none', async () => {
     mount();
     expect(await screen.findByRole('heading', { name: 'My tasks' })).toBeInTheDocument();
     expect(screen.getByText('Pour slab')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Clock in' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Clock in' })).toBeInTheDocument();
+    expect(screen.getByTestId('my-home-date')).toHaveTextContent('Saturday, 21 Nov');
     expect(screen.getByRole('heading', { name: 'Issues I reported' })).toBeInTheDocument();
     await waitFor(() => expect(h.deliveries).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'A delivery for you' })).not.toBeInTheDocument());
@@ -99,7 +110,9 @@ describe('AC-LA-011 phone home screen', () => {
     mount();
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Clock in' }));
-    expect(h.checkIn).toHaveBeenCalledWith({ workOrderId: 'w1', crewId: 'c1', hours: 8, position: undefined, noPosition: false });
+    expect(h.checkIn).not.toHaveBeenCalled();   // the tap opens the form; only the slide sends
+    await slideToEnd();
+    await waitFor(() => expect(h.checkIn).toHaveBeenCalledWith({ workOrderId: 'w1', crewId: 'c1', position: undefined, noPosition: false, photoPath: undefined }));
   });
   it('tells a person with nothing rostered today to ask the supervisor', async () => {
     h.get.mockResolvedValue({ ...home, work_orders: [] });
@@ -163,6 +176,7 @@ describe('#3238 a day holds a clock-in or an absence report, not both', () => {
     expect(await screen.findByTestId('absent-open')).toBeInTheDocument();
     h.get.mockResolvedValue(clockedIn);
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Clock in' }));
+    await slideToEnd();
     await waitFor(() => expect(screen.queryByTestId('absent-open')).toBeNull());
   });
 
@@ -175,7 +189,7 @@ describe('#3238 a day holds a clock-in or an absence report, not both', () => {
   it('once reported absent today, Clock in is not offered and the card says why', async () => {
     h.myAbsence.mockResolvedValue({ reason: 'sick', note: null });
     mount();
-    expect(await screen.findByTestId('clock-in-absent')).toHaveTextContent('You told your crew leader you are not coming in today, so you cannot clock in. Ask them to record your attendance.');
+    expect(await screen.findByTestId('clock-in-absent')).toHaveTextContent('You reported not coming in today');
     expect(screen.queryByRole('button', { name: /Clock in/ })).toBeNull();
   });
 
@@ -184,7 +198,7 @@ describe('#3238 a day holds a clock-in or an absence report, not both', () => {
     mount();
     await screen.findByTestId('clock-in-absent');
     expect(screen.getByText('Slab works')).toBeInTheDocument();
-    expect(screen.getByText('Crew: Crew 1')).toBeInTheDocument();
+    expect(screen.getByText('Site A · Crew 1')).toBeInTheDocument();
   });
 
   it('a day written with both before this rule keeps the report it already sent, and offers no change', async () => {

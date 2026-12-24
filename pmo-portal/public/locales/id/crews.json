@@ -274,8 +274,9 @@
   "checkIn": {
     "draftHeld": "Draf penyetuju absen Anda tersimpan sementara. Atur ulang atau lanjutkan saat akses kembali tersedia.",
     "requestsTitle": "Absen menunggu Anda",
+    "detailTitle": "Absen {{name}}",
     "outcomeOutside": "Di luar area kerja",
-    "outcomeNotRostered": "Tidak terdaftar hari ini",
+    "outcomeNotRostered": "Tidak ada di daftar hari ini",
     "outcomeNoPosition": "Tanpa posisi",
     "approve": "Setujui",
     "reject": "Tolak",
@@ -304,10 +305,31 @@
     "areaLocateDenied": "Lokasi diblokir untuk situs ini. Izinkan di peramban Anda, atau ketik angkanya.",
     "areaLocateUnavailable": "Posisi Anda tidak dapat dibaca. Coba lagi, atau ketik angkanya.",
     "areaLocateTimeout": "Membaca posisi Anda terlalu lama. Coba lagi, atau ketik angkanya.",
-    "requestArea": "Area kerja: titik tengah {{latitude}}, {{longitude}}, radius {{radius}} m",
     "why": "Alasan menunggu",
-    "distanceHeader": "Jarak dari area (m)",
-    "requestsCaption": "Menyetujui mencatat kehadiran mereka"
+    "outcomeNoPhoto": "Tanpa foto",
+    "outcomeOutsideBy": "{{m}} m di luar area",
+    "hours": "{{n}} jam",
+    "minutes": "{{n}} menit",
+    "time": "Pukul",
+    "back": "Kembali ke daftar",
+    "oneOf": "Absen {{n}} dari {{total}}",
+    "photoAlt": "Foto absen {{name}}",
+    "photoGone": "Foto tidak tersedia.",
+    "noPhoto": "Tanpa foto: kamera diblokir di ponselnya.",
+    "sentAt": "Waktu absen",
+    "position": "Posisi",
+    "schedule": "Jadwal hari ini",
+    "rosteredYes": "Ya, {{crew}}",
+    "rosteredNo": "Tidak ada di daftar hari ini",
+    "approveFor": "Setujui absen {{name}}",
+    "approveNote": "Menyetujui mencatat {{name}} hadir. Jam kerja tetap dari laporan harian.",
+    "longestWait": "Paling lama {{longest}}",
+    "positionNoArea": "Perintah kerja ini belum punya area absen",
+    "positionNone": "Tanpa posisi",
+    "positionOutside": "{{m}} m di luar area",
+    "positionInside": "Di dalam area",
+    "limitOnly": "Batas {{limit}} m",
+    "accuracyOnly": "akurasi {{acc}} m"
   },
   "release": {
     "error": "Pelepasan medis tidak dapat dimuat.",
@@ -510,5 +532,6 @@
     "loading": "Memeriksa {{what}}…",
     "failed": "{{what}} tidak bisa dimuat. Periksa ketersediaan anggota tim sebelum memberikan tugas.",
     "retry": "Coba lagi {{what}}"
-  }
+  },
+  "clockedInNoHours": "Sudah absen masuk, jam belum diisi"
 }

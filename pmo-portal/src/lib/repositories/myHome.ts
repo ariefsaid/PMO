@@ -5,7 +5,7 @@
 import * as db from '@/src/lib/db/myHome';
 import { wrap } from './repositoryErrors';
 
-export type { MyHome, MyHomeCheckIn, MyHomeTask, MyHomeWorkOrder, MyHomeIssue, MyDelivery, SeatReport, AbsenceReason, MyAbsence } from '@/src/lib/db/myHome';
+export type { MyHome, MyHomeArea, MyHomeCheckIn, MyHomeTask, MyHomeWorkOrder, MyHomeIssue, MyDelivery, SeatReport, AbsenceReason, MyAbsence } from '@/src/lib/db/myHome';
 
 export const myHomeRepository = {
   get: (signal?: AbortSignal) => wrap(() => db.getMyHome(signal)),

@@ -143,6 +143,7 @@ until their move lands.
 | `FileInput` | Block | A localized file picker that hides the native file input behind a shared button and chosen-file label | A form or dialog lets the user attach one or more files | `pages/ExpenseClaimNew.tsx` |
 | `GateNotice` | Block | A readiness or separation-of-duties notice banner (`blocked` alert or `ready` advisory), full or inline | An action is withheld by a rule or ready to proceed | `pages/ProcurementDetails.tsx` |
 | `AttentionRow` | Block | A compact framed row pairing a person's details with a status or recovery action | An attention queue needs consistent rows with their actions | `pages/approvals/PushAttentionSection.tsx` |
+| `SlideToConfirm` | Block | A slide that acts only when the thumb reaches the end, with a button for people who cannot slide | A phone act that a stray tap must not trigger, such as a clock-in | `src/components/my/ClockInForm.tsx` |
 | `SelectableTile` | Block | A keyboard-accessible queue choice with an announced selected state | A queue opens the selected item beside or below its list | `pages/approvals/ApprovalQueue.tsx` |
 | `InlinePreviewPanel` | Block | A framed surface for details revealed beneath a list row | A disclosure opens a record or approval preview in place | `pages/procurement/ProcurementListRow.tsx` |
 | `DecisionNotice` | Block | An announced decision with its date or source and reason | A returned or withdrawn record explains the decision | `pages/quantityChanges/QuantityChangeDetail.tsx` |

@@ -16,7 +16,7 @@ export const MyIssues: React.FC<{ issues: MyHomeIssue[] }> = ({ issues }) => {
       {issues.length === 0 ? <p className="text-control text-muted-foreground">{t('myHome:issues.empty', 'You have not reported an issue')}</p> : (
         <ul className="space-y-2">
           {issues.map((i) => (
-            <li key={i.id} className="rounded-md border border-border p-3">
+            <li key={i.id} className="rounded-card border border-border bg-card p-4">
               <p className="text-control font-semibold">{i.type}</p>
               <p className="text-control text-muted-foreground">{severityLabel(tIncidents, i.severity)} · {statusLabel('incident', i.status, tStatus)} · {formatDay(i.incident_date)}</p>
               {i.description && <p className="text-control">{i.description}</p>}

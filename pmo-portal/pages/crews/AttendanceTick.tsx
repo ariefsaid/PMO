@@ -25,7 +25,7 @@ import {
   useAttendanceDay, useAttendanceMutations, useAwaitingAttendance, useCrewPlacementsOn, useCrewWorkersByIds, useManagedPeople, useWorkOrderRoster,
 } from '@/src/hooks/useCrews';
 import type { AttendanceDayRow, RosterCrew, RosterMember } from '@/src/lib/repositories/crews';
-import { hoursFieldText, addFollower, buildTickRows, initialTickState, isoWeekStart, type TickError, type TickState, type TickStatus } from '@/src/lib/attendanceTick';
+import { hoursFieldText, addFollower, anyHoursNotSet, buildTickRows, initialTickState, isoWeekStart, type TickError, type TickState, type TickStatus } from '@/src/lib/attendanceTick';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
@@ -64,7 +64,8 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
   const [errors, setErrors] = useState<Record<string, TickError>>({});
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(() => crew.members.length === 0 || crew.members.some((m) => !held.some((day) => day.worker_id === m.worker_id)));
+  // A clock-in whose hours are not set is something to save: the week cannot be sent until its hours exist (#3237).
+  const [dirty, setDirty] = useState(() => crew.members.length === 0 || crew.members.some((m) => !held.some((day) => day.worker_id === m.worker_id)) || anyHoursNotSet(state));
   const [problem, setProblem] = useState<string | null>(null);
   const statusLabel = (s: TickStatus) => ({
     unmarked: t('crews:status.notYetPresent', 'Not yet present'),
@@ -196,6 +197,9 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
                 <StatusPill variant="warn">{hold === 'deferred' ? t('crews:release.status.deferred', 'Release deferred') : t('crews:release.status.pending', 'Release pending')}</StatusPill>
                 <span className="text-xs text-muted-foreground">{t('crews:release.heldReason', 'Cannot be recorded until their direct manager approves the medical release.')}</span>
               </span>
+            )}
+            {state.people[m.worker_id]?.hoursNotSet && (
+              <span className="block text-sm text-muted-foreground" data-testid={`hours-not-set-${m.worker_id}`}>{t('crews:clockedInNoHours', 'Clocked in, hours not entered')}</span>
             )}
             {m.followed && <span className="block text-xs text-muted-foreground">{t('crews:followedFrom', 'Followed from {{crew}}', { crew: m.from_crew_name ?? '—' })}</span>}
             {m.followed && canManage && (

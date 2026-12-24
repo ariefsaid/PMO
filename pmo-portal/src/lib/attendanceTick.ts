@@ -1,6 +1,7 @@
 import type { AttendanceRowInput, AttendanceStatus } from '@/src/lib/db/attendance';
 import { parseHourCell } from '@/src/lib/timesheet-edit';
 import { unitCostFieldText } from '@/src/lib/stockFormat';
+import { attendanceHoursNotSet } from '@/src/lib/attendanceHours';
 
 /**
  * The roster tick screen's model (#2528, FR-CRW-009/010): one crew-wide default hours value, a per-person status
@@ -17,6 +18,8 @@ export interface TickPerson {
   hours: string;
   overtime: string;
   reason: string;
+  /** Clocked in on the phone and the hours are not set yet (#3237). The row starts present with a blank hours field, so the crew default applies. */
+  hoursNotSet?: boolean;
 }
 
 export interface TickState {
@@ -43,6 +46,9 @@ export interface TickExisting {
   hours: number | null;
   overtime_hours: number | null;
   reason: string | null;
+  source?: string | null;
+  tick_hours?: number | null;
+  phone_hours?: number | null;
 }
 
 const asText = (n: number | null | undefined) => (n === null || n === undefined ? '' : unitCostFieldText(String(Number(n))));
@@ -55,12 +61,17 @@ export function initialTickState(members: TickMember[], existing: TickExisting[]
   for (const m of members) {
     offRotation[m.worker_id] = m.off_rotation;
     const e = held.get(m.worker_id);
-    people[m.worker_id] = e
+    people[m.worker_id] = e && attendanceHoursNotSet(e) && e.status === 'present'
+      ? { status: 'present', hours: '', overtime: asText(e.overtime_hours), reason: e.reason ?? '', hoursNotSet: true }
+      : e
       ? { status: e.status, hours: asText(e.hours), overtime: asText(e.overtime_hours), reason: e.reason ?? '' }
       : { status: m.off_rotation ? 'off_rotation' : m.reported_absent ? 'absent' : 'unmarked', hours: '', overtime: '', reason: '' };
   }
   return { defaultHours: '8', order: members.map((m) => m.worker_id), offRotation, people, followers: [] };
 }
+
+/** Whether any person on the form is clocked in with hours still to enter: the form then has something to save. */
+export const anyHoursNotSet = (state: TickState): boolean => Object.values(state.people).some((p) => p.hoursNotSet);
 
 /** Add a person from another crew to today's tick. A person already listed leaves the state as it was. */
 export function addFollower(state: TickState, workerId: string): TickState {

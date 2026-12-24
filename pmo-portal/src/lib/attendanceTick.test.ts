@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { addFollower, buildTickRows, hoursFieldText, initialTickState, isoWeekStart, type TickState } from './attendanceTick';
+import { attendanceHoursNotSet } from './attendanceHours';
+import { addFollower, anyHoursNotSet, buildTickRows, hoursFieldText, initialTickState, isoWeekStart, type TickState } from './attendanceTick';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 /** Everyone marked present, as a recorder does by hand: nobody starts as present (OD-R1125-1). */
@@ -157,5 +158,33 @@ describe('attendance tick (#2528)', () => {
     const once = addFollower(base, 'w9');
     expect(addFollower(once, 'w9')).toBe(once);
     expect(addFollower(base, 'w1')).toBe(base);
+  });
+});
+
+describe('#3237 a clock-in whose hours are not set', () => {
+  const clocked = { worker_id: 'w1', status: 'present' as const, hours: 0, overtime_hours: null, reason: null, source: 'phone_check_in', tick_hours: null, phone_hours: null };
+  it.each([
+    ['phone clock-in, nothing set', clocked, true],
+    ['hours null counts as not set', { ...clocked, hours: null }, true],
+    ['roster hours set', { ...clocked, tick_hours: 8, hours: 8 }, false],
+    ['phone hours set (older record)', { ...clocked, phone_hours: 6, hours: 6 }, false],
+    ['a roster record', { ...clocked, source: 'roster_tick' }, false],
+    ['0 hours on a roster tick is a real figure', { ...clocked, source: 'roster_tick', tick_hours: 0 }, false],
+  ])('predicate: %s', (_n, row, want) => expect(attendanceHoursNotSet(row)).toBe(want));
+
+  it('starts present with blank hours, so the crew default applies, and is marked', () => {
+    const state = initialTickState(members.slice(0, 1), [clocked]);
+    expect(state.people.w1).toMatchObject({ status: 'present', hours: '', hoursNotSet: true });
+    expect(anyHoursNotSet(state)).toBe(true);
+  });
+  it('saving sends the crew default as the day hours', () => {
+    const state = { ...initialTickState(members.slice(0, 1), [clocked]), defaultHours: '8' };
+    expect(buildTickRows(state).rows).toEqual([{ worker_id: 'w1', status: 'present', hours: 8, overtime_hours: null, reason: null }]);
+  });
+  it('a day with hours set keeps them and carries no mark', () => {
+    const state = initialTickState(members.slice(0, 1), [{ ...clocked, source: 'roster_tick', tick_hours: 7, hours: 7 }]);
+    expect(state.people.w1).toMatchObject({ status: 'present', hours: '7' });
+    expect(state.people.w1.hoursNotSet).toBeUndefined();
+    expect(anyHoursNotSet(state)).toBe(false);
   });
 });

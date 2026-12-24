@@ -43,7 +43,7 @@ describe('phone home reads', () => {
     });
     h.get.mockResolvedValue(home([wo('pw1')]));
     mount();
-    await screen.findByRole('heading', { name: 'Clock in' });
+    await screen.findByRole('region', { name: 'Clock in' });
     // #3238: the clock-in card is first on the screen and offers no tap to a person who reported absent, so it needs the report at
     // once. That read no longer waits for the absence section. It is the same request for both cards: one is sent.
     await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21', 'pw1'));
@@ -82,7 +82,7 @@ describe('phone home reads', () => {
   it('a person with no crew record shows no absence section', async () => {
     h.get.mockResolvedValue(home([wo(null)]));
     mount();
-    await screen.findByRole('heading', { name: 'Clock in' });
+    await screen.findByRole('region', { name: 'Clock in' });
     expect(screen.queryByRole('heading', { name: 'Not coming in today?' })).not.toBeInTheDocument();
     expect(h.myAbsence).not.toHaveBeenCalled();
   });

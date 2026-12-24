@@ -274,6 +274,7 @@
   "checkIn": {
     "draftHeld": "Your check-in approver draft is kept. Reset it or resume editing when access returns.",
     "requestsTitle": "Check-ins waiting for you",
+    "detailTitle": "Check-in of {{name}}",
     "outcomeOutside": "Outside the work area",
     "outcomeNotRostered": "Not on the roster today",
     "outcomeNoPosition": "No position",
@@ -304,10 +305,31 @@
     "areaLocateDenied": "Location is blocked for this site. Allow it in your browser, or type the numbers.",
     "areaLocateUnavailable": "Your position could not be read. Try again, or type the numbers.",
     "areaLocateTimeout": "Reading your position took too long. Try again, or type the numbers.",
-    "requestArea": "Work area: centre {{latitude}}, {{longitude}}, radius {{radius}} m",
     "why": "Why it waits",
-    "distanceHeader": "From the area (m)",
-    "requestsCaption": "Approving records their attendance"
+    "outcomeNoPhoto": "No photo",
+    "outcomeOutsideBy": "{{m}} m outside the area",
+    "hours": "{{n}} hours",
+    "minutes": "{{n}} minutes",
+    "time": "Time",
+    "back": "Back to the list",
+    "oneOf": "Check-in {{n}} of {{total}}",
+    "photoAlt": "Photo taken at clock-in by {{name}}",
+    "photoGone": "The photo is not available.",
+    "noPhoto": "No photo: the camera was blocked on their phone.",
+    "sentAt": "Time of clock-in",
+    "position": "Position",
+    "schedule": "Today's roster",
+    "rosteredYes": "Yes, {{crew}}",
+    "rosteredNo": "Not on today's roster",
+    "approveFor": "Approve {{name}}",
+    "approveNote": "Approving records {{name}} as present. Working hours stay with the daily report.",
+    "longestWait": "Longest wait {{longest}}",
+    "positionNoArea": "This work order has no check-in area yet",
+    "positionNone": "No position",
+    "positionOutside": "{{m}} m outside the area",
+    "positionInside": "Inside the area",
+    "limitOnly": "Limit {{limit}} m",
+    "accuracyOnly": "accuracy {{acc}} m"
   },
   "release": {
     "error": "Medical releases could not be loaded.",
@@ -510,5 +532,6 @@
     "loading": "Checking {{what}}…",
     "failed": "Couldn't load {{what}}. Check availability before assigning work.",
     "retry": "Retry {{what}}"
-  }
+  },
+  "clockedInNoHours": "Clocked in, hours not entered"
 }
