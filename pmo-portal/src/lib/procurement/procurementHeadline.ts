@@ -7,7 +7,9 @@ const filters = ['q', 'status', 'project', 'supplier', 'raisedBy', 'category', '
 export function canShowProcurementHeadline(role: Role | null | undefined, search: string): boolean {
   if (!role || !headlineRoles.has(role)) return false;
   const params = new URLSearchParams(search);
-  if (params.get('tab') && params.get('tab') !== 'all') return false;
+  const tab = params.get('tab');
+  // The Executive is not offered the orphans tab: that address shows them the full list.
+  if (tab && tab !== 'all' && !(tab === 'orphans' && role === 'Executive')) return false;
   return filters.every((key) => !params.get(key));
 }
 

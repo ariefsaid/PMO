@@ -59,6 +59,8 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   if (!identity?.orgId || identity.invitePending || identity.lightAccount || !identity.isCurrent() || !sessionTokenMatchesUser(identity.token, identity.userId)) return;
   let url: URL;
   try { url = new URL(href, 'http://localhost'); } catch { return; }
+  // This old address only forwards to the Purchases tab (pages/ErpPurchases.tsx).
+  if (url.pathname === '/erp-purchases') url = new URL('/procurement?tab=orphans', url);
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
   const startPageReads = () => {
