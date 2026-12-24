@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect } from 'react';
+import { myTasksQuery } from './routeQueries/useMyTasks';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { DataRouter } from 'react-router';
@@ -84,11 +85,14 @@ it('starts the company home dashboard read and shares it with the screen', async
 });
 
 it('starts the project manager home waiting snapshot using the screen key', async () => {
+  reads.myTasks.mockResolvedValue([]);
   reads.home.mockReset().mockResolvedValue({ sources: { approvals: [] }, failed: [], counts: {} });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
   prefetchPrimaryRoute(client, '/', { ...identity, role: 'Project Manager' });
   await waitFor(() => expect(reads.home).toHaveBeenCalledWith('Project Manager', false, {}));
   expect(client.getQueryData(['home-needs', 'org-1', 'user-1', 'Project Manager', false])).toEqual({ sources: { approvals: [] }, failed: [], counts: {} });
+  // "Waits on you" shows a loading row until the person's own tasks are here.
+  await waitFor(() => expect(client.getQueryState(myTasksQuery('org-1', 'user-1').queryKey)?.status).toBe('success'));
 });
 
 it('starts the company home waiting snapshot beside its figures, with the screen key', async () => {
