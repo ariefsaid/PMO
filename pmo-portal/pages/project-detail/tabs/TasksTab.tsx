@@ -20,6 +20,7 @@ import type { SubtaskDraft, TaskInput } from '@/src/lib/db/tasks';
 import { MoveTaskDialog, NewGroupingDialog } from './TaskOutlineDialogs';
 import { boardOrder, compareTaskOrder, placePatch, taskMoves } from './taskViewModel';
 import { useReorderTasks } from '@/src/hooks/useReorderTasks';
+import { settleLimited } from '@/src/lib/settleLimited';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { classifyExternalError } from '@/src/lib/adapterSeam/pendingPush';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
@@ -110,7 +111,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }, [data, isError, isPending, onCountChange, workOrderId]);
   const { data: assignableProfiles, isPending: profilesPending, isError: profilesError, refetch: refetchProfiles } =
     useAssignableProfiles({ enabled: afterFirstData || formTarget !== null });
-  const { create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
+  const { batch, create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
   // #2104: the mutation objects are re-created every render but `mutateAsync` is not, so the write
   // callbacks below depend on the function and keep their identity.
@@ -439,7 +440,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
 
     setBulkPending(true);
     try {
-      const results = await Promise.allSettled(targets.map((task) => {
+      const results = await batch(() => settleLimited(targets, 4, (task) => {
         if (bulkAction === 'status') return updateStatus.mutateAsync({ id: task.id, status: bulkStatus as TaskStatus });
         if (bulkAction === 'assignee') return update.mutateAsync({ id: task.id, patch: { assignee_id: bulkAssignee === BULK_UNASSIGNED ? null : bulkAssignee } });
         if (bulkAction === 'due') return update.mutateAsync({ id: task.id, patch: { end_date: bulkClearDueDate ? null : bulkDueDate || null } });
@@ -646,7 +647,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     if (recovery.failed.length) {
       const ids = recovery.failed;
       const patch = recovery.patch;
-      const results = await Promise.allSettled(ids.map((id) => update.mutateAsync({ id, patch })));
+      const results = await batch(() => settleLimited(ids, 4, (id) => update.mutateAsync({ id, patch })));
       recovery.failed = ids.filter((_, index) => results[index].status === 'rejected');
       recovery.moved += ids.length - recovery.failed.length;
       setMoveRecovery({ ...recovery });
@@ -657,7 +658,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     setMoveRecovery(null);
     toast(t('projectDetail.tasks.toast.moved', 'Task moved'), task.name, 'success');
     setMoveTarget(null);
-  }, [all, canStructure, externallyOwned, moveBranch, moveRecovery, t, toast, update]);
+  }, [all, batch, canStructure, externallyOwned, moveBranch, moveRecovery, t, toast, update]);
 
   // #3278: the list block's configuration. Everything below is data the block renders; the page
   // keeps its reads, its permissions and its dialogs.

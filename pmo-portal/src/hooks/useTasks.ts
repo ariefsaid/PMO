@@ -1,4 +1,5 @@
 import { taskQuery } from '@/src/lib/routeQueries/useTasks';
+import { useBatchedRefresh } from '@/src/hooks/useBatchedRefresh';
 import { invalidateTaskProjections } from './taskQueryKeys';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -81,7 +82,9 @@ export function useTaskMutations(projectId: string) {
   const qc = useQueryClient();
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
-  const invalidate = () => invalidateTaskProjections(qc, orgId, projectId);
+  // `batch` holds the per-task refreshes of a fan-out (bulk edit) and refreshes once after the last task.
+  const { refresh, batch } = useBatchedRefresh(() => invalidateTaskProjections(qc, orgId, projectId));
+  const invalidate = () => { refresh(); };
 
   // ADR-0056 / AC-CUA-060 — the per-task pending-push state for externally-owned writes. Keyed by
   // task id; only ever populated when `routeTaskWrite(projectId) === 'external'` (PMO-owned writes stay idle
@@ -216,5 +219,5 @@ export function useTaskMutations(projectId: string) {
     [],
   );
 
-  return { create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask };
+  return { batch, create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask };
 }
