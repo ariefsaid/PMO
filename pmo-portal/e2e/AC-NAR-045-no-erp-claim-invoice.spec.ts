@@ -140,7 +140,10 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
   await expect(item.getByRole('list', { name: localized('Line items', 'Item faktur|Item invoice') })).toContainText('Route survey');
   await expect(item).toContainText(/(?:Total due|Total tagihan)\s*\S*\s?222[.,]000/i);
   await page.getByTestId('decision-bar').getByRole('button', { name: localized('Approve', 'Setujui') }).click();
+  // The open dialog already hides the queue row, so wait for the server's answer too, before the session or page changes.
+  const approved = page.waitForResponse((response) => response.url().includes('/rpc/transition_native_sales_invoice'));
   await page.getByRole('button', { name: localized('Approve invoice', 'Setujui invoice|Setujui faktur') }).click();
+  expect((await approved).ok()).toBe(true);
   await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
 
   // Billed work moves once, to the claim's 200,000.
