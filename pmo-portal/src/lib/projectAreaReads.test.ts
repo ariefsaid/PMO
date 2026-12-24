@@ -55,9 +55,24 @@ describe('the reads a project section needs start with the navigation', () => {
     setHidePricesActive(null);
     expect(keys('Admin', 'budget')).toEqual([]);
   });
-  it('(N) Budget starts nothing for a Project Manager (the lens waits for the project row) or an Engineer', () => {
+  it('(P) Budget starts the money scope and then only the versions for a Project Manager, and nothing for an Engineer', () => {
     pricesKnown();
-    expect(keys('Project Manager', 'budget')).toEqual([]);
+    expect(keys('Project Manager', 'budget')).toEqual([['money-projects', 'u1'], ['budget-versions', 'o1', 'p1']]);
     expect(keys('Engineer', 'budget')).toEqual([]);
+  });
+  it('(P) Contract starts the money scope and then the contract summary for a Project Manager, after the price answer', () => {
+    pricesKnown();
+    expect(keys('Project Manager', 'contract').map((key) => key[0])).toEqual(['money-projects', 'project-overview-read']);
+    setHidePricesActive(null);
+    expect(keys('Project Manager', 'contract').map((key) => key[0])).toEqual(['money-projects']);
+  });
+  it('(N) Contract starts nothing here for a role that is not scoped to its own projects', () => {
+    pricesKnown();
+    expect(keys('Admin', 'contract')).toEqual([]);
+  });
+  it('(P) the figures of a Project Manager wait for the scope answer, the scope read itself does not', () => {
+    pricesKnown();
+    const reads = projectAreaReads(new QueryClient(), identity('Project Manager'), 'p1', 'budget', new URLSearchParams());
+    expect(reads.map((read) => Boolean(read.afterMoneyScope))).toEqual([false, true]);
   });
 });
