@@ -66,9 +66,18 @@ describe('the reads a project section needs start with the navigation', () => {
     setHidePricesActive(null);
     expect(keys('Project Manager', 'contract').map((key) => key[0])).toEqual(['money-projects']);
   });
-  it('(N) Contract starts nothing here for a role that is not scoped to its own projects', () => {
+  it('(P) Contract starts the contract summary at once for the roles that see every project\'s money', () => {
     pricesKnown();
+    for (const role of ['Admin', 'Executive', 'Finance'] as const) {
+      const reads = projectAreaReads(new QueryClient(), identity(role), 'p1', 'contract', new URLSearchParams());
+      expect(reads.map((read) => [read.queryKey, Boolean(read.afterMoneyScope)])).toEqual([[['project-overview-read', 'o1', 'p1', { money: true, commitments: false, budget: false }], false]]);
+    }
+  });
+  it('(N) Contract starts nothing before the price answer, and nothing for an Engineer', () => {
+    setHidePricesActive(null);
     expect(keys('Admin', 'contract')).toEqual([]);
+    pricesKnown();
+    expect(keys('Engineer', 'contract')).toEqual([]);
   });
   it('(P) the figures of a Project Manager wait for the scope answer, the scope read itself does not', () => {
     pricesKnown();

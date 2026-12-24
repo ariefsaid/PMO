@@ -41,9 +41,10 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
   }
   if (area === 'contract') {
     // The contract summary is the page's `useContractBatch` read under the same key. The page starts it for a person in
-    // money scope who may view invoices; here it starts once the scope read lists the project, instead of after the project row.
-    if (!isPriceVisibilityResolved() || !moneyScoped(profileRole, builtInRoleKey) || !may('view', 'salesInvoice')) return [];
-    return [{ ...projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }), afterMoneyScope: true }];
+    // money scope who may view invoices, after the project row. Here it starts at once for a role that sees every project's
+    // money, and for a Project Manager once the scope read lists the project.
+    if (!isPriceVisibilityResolved() || !may('view', 'salesInvoice')) return [];
+    return [{ ...projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }), afterMoneyScope: moneyScoped(profileRole, builtInRoleKey) }];
   }
   if (area === 'budget') {
     // A Project Manager's lens depends on the money scope: the versions start once it lists the project. The budget total does not start here.
