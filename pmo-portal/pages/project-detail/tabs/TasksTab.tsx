@@ -27,9 +27,9 @@ import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { useTaskRouteState } from '@/src/hooks/useOwnershipCacheSync';
 import { IDLE_PENDING_PUSH, type PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { recordLinkOf, type ProjectTabTask, type TaskStatus, type TaskPatch } from '@/src/lib/db/tasks';
-import ProjectGantt from '../ProjectGantt';
 
-// The ReUI calendar is ~100 KB; only the Calendar view pays for it.
+// The Gantt chart and the ReUI calendar (~100 KB) are heavy; only their own views pay for them.
+const ProjectGantt = React.lazy(() => import('../ProjectGantt'));
 const TaskCalendarView = React.lazy(() => import('./TaskCalendarView').then((m) => ({ default: m.TaskCalendarView })));
 import TaskBoard from './TaskBoard';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
@@ -889,6 +889,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       )}
 
       {state === undefined && view === 'timeline' && (
+        <React.Suspense fallback={<ListState variant="loading" rows={5} loadingRole="status"
+          loadingAriaLabel={t('projectDetail.tasks.view.timeline', 'Timeline')} />}>
         <ProjectGantt
           tasks={filteredTasks}
           allTasks={all}
@@ -900,6 +902,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           canReschedule={canEditTask}
           onReschedule={onReschedule}
         />
+        </React.Suspense>
       )}
 
       {state === undefined && view === 'calendar' && (
