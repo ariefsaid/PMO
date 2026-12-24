@@ -6,8 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ settings: { mode: 'one_step', proofTiming: 'before_posting' }, setMode: vi.fn(), setTiming: vi.fn(), setTagProof: vi.fn(), setItemQuality: vi.fn() }));
-vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: h.settings }), useTransferRefresh: () => async () => [] }));
+const h = vi.hoisted(() => ({ settings: { mode: 'one_step', proofTiming: 'before_posting' }, setMode: vi.fn(), setTiming: vi.fn(), setTagProof: vi.fn(), setItemQuality: vi.fn(), refresh: (() => Promise.resolve([])) as () => Promise<unknown> }));
+vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: h.settings }), useTransferRefresh: () => () => h.refresh() }));
 vi.mock('@/src/hooks/useStock', () => ({ useStockItems: () => ({ data: [{ id: 'i1', code: 'PIPE', name: 'Pipe', needs_quality_check: false }] }) }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ({ data: [{ id: 'g1', name: 'Client supplied', zero_cost: true, paper_required: true }, { id: 'g2', name: 'Plain', zero_cost: false, paper_required: false }] }) }));
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({ stockTransfersRepository: { settings: { setMode: h.setMode, setTiming: h.setTiming, setTagProof: h.setTagProof, setItemQuality: h.setItemQuality } } }));
@@ -19,6 +19,18 @@ beforeEach(() => { vi.clearAllMocks(); h.settings = { mode: 'one_step', proofTim
 const renderIt = () => render(<QueryClientProvider client={new QueryClient()}><StockTransferSettings /></QueryClientProvider>);
 
 describe('StockTransferSettings (AC-TST-026, AC-TST-033)', () => {
+  it('#3733 a rule change asks for the tag and item lists together with the transfer lists, not after them', async () => {
+    h.settings = { mode: 'two_step', proofTiming: 'before_posting' };
+    h.refresh = () => new Promise(() => undefined);
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    render(<QueryClientProvider client={client}><StockTransferSettings /></QueryClientProvider>);
+    await userEvent.click(screen.getByRole('button', { name: 'Stock transfers and proof' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Client supplied' }), 'confirmation');
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['stock-tags'] }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['stock-items'] });
+    h.refresh = () => Promise.resolve([]);
+  });
   it('AC-TST-026 one-step offers only none and paper per tag, and no quality list (the mode and timing moved to the Stock module card, #2746)', async () => {
     renderIt();
     await userEvent.click(screen.getByRole('button', { name: 'Stock transfers and proof' }));

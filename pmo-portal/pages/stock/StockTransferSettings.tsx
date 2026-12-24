@@ -72,7 +72,7 @@ export const StockTransferSettings: React.FC<{ deferred?: boolean; readOnly?: bo
   const [error, setError] = useState('');
   const change = useMutation({
     mutationFn: (fn: () => Promise<void>) => fn(),
-    onSuccess: async () => { setError(''); await refresh(); await qc.invalidateQueries({ queryKey: ['stock-tags'] }); await qc.invalidateQueries({ queryKey: ['stock-items'] }); },
+    onSuccess: async () => { setError(''); await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['stock-tags'] }), qc.invalidateQueries({ queryKey: ['stock-items'] })]); },
     onError: (err) => setError(errorText(err)),
   });
   if (!settings.data) return null;
