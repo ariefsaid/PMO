@@ -3,7 +3,7 @@
 -- share of leaf tasks Done, else 0) is at least 100, counting a task linked directly or through an active task group.
 -- A second organisation sees none of the first organisation's phases.
 begin;
-select plan(14);
+select plan(15);
 
 insert into organizations (id, name) values ('30940000-0000-0000-0000-000000000002', 'PD Org B');
 insert into auth.users (id, email) values ('30940000-0000-0000-0000-0000000000b1', 'pd-b-admin@example.com');
@@ -31,7 +31,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a5","role":"authenticated"}';
 
 create or replace function pg_temp.done_of(p_name text) returns boolean language sql stable as $$
-  select d.done from public.get_projects_milestone_dates(array['41000000-0000-0000-0000-000000000001'::uuid]) d where d.name = p_name;
+  select d.done from public.get_projects_milestone_dates(array['41000000-0000-0000-0000-000000000001'::uuid], '2031-03-01', '2031-03-31') d where d.name = p_name;
 $$;
 grant execute on function pg_temp.done_of(text) to authenticated;
 
@@ -51,7 +51,7 @@ select is(
   'same rows and order as before');
 
 select is(
-  (select done from public.get_projects_milestone_dates(array['41000000-0000-0000-0000-000000000001'::uuid]) where name = 'PD C'),
+  (select done from public.get_projects_milestone_dates(array['41000000-0000-0000-0000-000000000001'::uuid], '2031-03-01', '2031-03-31') where name = 'PD C'),
   (select effective_pct >= 100 from public.get_project_milestones('41000000-0000-0000-0000-000000000001') where name = 'PD C'),
   'done agrees with the milestone progress read');
 
@@ -60,6 +60,7 @@ select is((select array_agg(name order by target_date) from public.get_projects_
   array['PD B','PD C','PD D'], 'a window returns only the phases inside it, both edge days included');
 select is((select count(*)::int from public.get_projects_milestone_dates(array['41000000-0000-0000-0000-000000000001'::uuid], '2031-03-02', null) where name like 'PD %'), 4, 'an open end is no bound');
 select is((select count(*)::int from public.get_projects_milestone_dates(array['41000000-0000-0000-0000-000000000001'::uuid]) where name like 'PD %'), 5, 'p_ids only returns all dated phases');
+select is((select count(done)::int from public.get_projects_milestone_dates(array['41000000-0000-0000-0000-000000000001'::uuid])), 0, 'without a date the read counts no task and leaves done empty');
 
 set local request.jwt.claims = '{"sub":"30940000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select is((select count(*)::int from public.get_projects_milestone_dates(array['41000000-0000-0000-0000-000000000001'::uuid])), 0, 'second organisation: none of the first organisation''s phases');

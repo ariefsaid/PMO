@@ -4,7 +4,8 @@
 --     The task counts are one lateral subquery per RETURNED phase over the same two indexed paths as 3016 (direct link and
 --     active task group, #2679). The date window is now an argument (p_from, p_to, both ends inclusive, null = no bound) and is
 --     applied inside the function BEFORE the count, because a function with a SET clause is not inlined and a filter on its
---     result rows would run the count for every dated phase of every project. A call with p_ids only still works.
+--     result rows would run the count for every dated phase of every project. A call with p_ids only (the calendar
+--     view of the project list, which does not use `done`) returns every dated phase as before, counts nothing and leaves `done` null.
 --  2. calendar_tasks gains the additive key `milestone_name`: the phase the task belongs to, direct first, else through its
 --     active task group (the milestone progress rule). One left join; no other column or row changes.
 -- Both stay security invoker with the same row rules and grants. Rollback: rollback/3094_calendar_phase_done_and_task_phase_down.sql.
@@ -18,17 +19,17 @@ create function public.get_projects_milestone_dates(p_ids uuid[], p_from date de
   returns table (id uuid, project_id uuid, name text, target_date date, done boolean)
   language sql stable security invoker set search_path = public as $$
   select m.id, m.project_id, m.name, m.target_date,
-         coalesce(m.input_pct, c.calculated_pct, 0) >= 100 as done
+         case when p_from is not null or p_to is not null then coalesce(m.input_pct, c.calculated_pct, 0) >= 100 end as done
     from project_milestones m
     left join lateral (
       select count(x.id) filter (where x.status = 'Done') * 100.0 / nullif(count(x.id), 0) as calculated_pct
         from (
           select t.id, t.status from tasks t
-           where t.milestone_id = m.id and t.archived_at is null
+           where (p_from is not null or p_to is not null) and t.milestone_id = m.id and t.archived_at is null
              and not exists (select 1 from public.tasks c where c.parent_task_id = t.id and c.archived_at is null and c.tombstoned_at is null)
           union
           select t.id, t.status from task_groups g join tasks t on t.task_group_id = g.id
-           where g.milestone_id = m.id and g.archived_at is null and t.archived_at is null
+           where (p_from is not null or p_to is not null) and g.milestone_id = m.id and g.archived_at is null and t.archived_at is null
              and not exists (select 1 from public.tasks c where c.parent_task_id = t.id and c.archived_at is null and c.tombstoned_at is null)
         ) x
     ) c on true
