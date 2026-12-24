@@ -29,7 +29,8 @@ vi.mock('@/src/hooks/useEquipment', () => ({
   useEndCosting: () => ({ mutateAsync: h.end, isPending: false }),
 }));
 vi.mock('@/src/hooks/useProjects', () => ({
-  useProjects: () => ({ data: [{ id: 'pj1', name: 'EQU P1', short_name: null, currency: 'IDR' }, { id: 'pj2', name: 'EQU P2', short_name: null, currency: 'IDR' }] }),
+  useProjects: () => { throw new Error('the full project list must not be read'); },
+  useProjectPickerOptions: () => ({ data: [{ id: 'pj1', name: 'EQU P1', short_name: null, currency: 'IDR' }, { id: 'pj2', name: 'EQU P2', short_name: null, currency: 'IDR' }] }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: (h.viewAs ?? h.role) as Role }) }));
 vi.mock('@/src/hooks/useGoverningCurrency', () => ({ useGoverningCurrency: () => ({ status: 'ready', currency: 'IDR', source: 'org' }) }));

@@ -69,7 +69,12 @@ export function useStockItemsByIds(ids: string[]) {
   const unique = useMemo(() => [...new Set(ids.filter(Boolean))].sort(), [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   return useQuery({
     queryKey: ['stock-items', orgId, 'by-ids', unique],
-    queryFn: () => repositories.stock.master.listItemsPage({ ids: unique, includeArchived: true, page: 1, pageSize: 200 }),
+    // A page holds 200 rows: more ids are read in groups of 200 together, so every name above that is still found.
+    queryFn: async () => {
+      const groups = Array.from({ length: Math.ceil(unique.length / 200) }, (_, i) => unique.slice(i * 200, (i + 1) * 200));
+      const pages = await Promise.all(groups.map((ids) => repositories.stock.master.listItemsPage({ ids, includeArchived: true, page: 1, pageSize: 200 })));
+      return { rows: pages.flatMap((page) => page.rows), total: pages.reduce((sum, page) => sum + page.total, 0) };
+    },
     select: (page) => page.rows,
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId) && unique.length > 0,
