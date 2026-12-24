@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
-import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -47,9 +47,8 @@ const ExpenseClaims: React.FC = () => {
   // URL-owned (the same hook as Contacts/Incidents), so Back/refresh and a shared link restore
   // them; defaults stay out of the URL (empty = all).
   const VALID_STATUSES = Constants.public.Enums.expense_claim_status;
-  const { values, setFilters, clear: clearFilters } = useUrlFilters(['status', 'kind', 'category', 'page', 'q']);
+  const { values, setFilters, clear: clearFilters, search: searchInput, setSearch } = useDebouncedUrlFilters(['status', 'kind', 'category', 'page', 'q'], { page: '' });
   const search = values.q ?? '';
-  const setSearch = (value: string) => setFilters({ q: value, page: '' });
   const status = (VALID_STATUSES as readonly string[]).includes(values.status) ? values.status : '';
   const kind = values.kind === 'claim' || values.kind === 'advance' ? values.kind : '';
   const category = values.category;
@@ -126,7 +125,7 @@ const ExpenseClaims: React.FC = () => {
       headerSecondaryActions={canCreate && <Button variant="outline" onClick={() => setFormKind('advance')}><Icon name="plus" />{t('expenseClaims:actions.requestAdvance', 'Request advance')}</Button>}
       summary={<AdvanceAgingCard />}
       searchConfig={{
-        value: search,
+        value: searchInput,
         onChange: setSearch,
         placeholder: t('expenseClaims:list.search.placeholder', 'Search expenses…'),
         ariaLabel: t('expenseClaims:list.search.label', 'Search expenses'),

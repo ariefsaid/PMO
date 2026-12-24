@@ -3,7 +3,7 @@ import { personOption } from '@/src/lib/personLabel';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
-import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
@@ -150,11 +150,10 @@ const wrapHeading = '[&_[id^=datatable-header-label]]:whitespace-normal';
 const ImprestFloatsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { values, setFilters } = useUrlFilters(['page', 'q', 'project', 'custodian']);
+  const { values, setFilters, search: searchInput, setSearch } = useDebouncedUrlFilters(['page', 'q', 'project', 'custodian'], { page: '' });
   const search = values.q ?? '';
   const projectId = values.project;
   const custodianId = values.custodian;
-  const setSearch = (value: string) => setFilters({ q: value, page: '' });
   const page = parsePageParam(values.page);
   const [pageSize, setPageSize] = usePageSize(FLOAT_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
@@ -247,7 +246,7 @@ const ImprestFloatsPage: React.FC = () => {
         </Button>
       </CanWrite>}
       searchConfig={{
-        value: search,
+        value: searchInput,
         onChange: setSearch,
         placeholder: t('imprest:list.searchPlaceholder', 'Search site cash…'),
         ariaLabel: t('imprest:list.search', 'Search site cash'),

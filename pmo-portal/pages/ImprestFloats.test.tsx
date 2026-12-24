@@ -72,6 +72,16 @@ describe('/imprest list (AC-IMP-082)', () => {
     h.org.current = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
   });
 
+  it('typing three letters in the search box sends one read for the whole word, not one per letter', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    h.filtersSeen = [];
+    await user.type(screen.getByRole('searchbox'), 'abc');
+    await waitFor(() => expect(h.filtersSeen.at(-1)).toMatchObject({ search: 'abc' }));
+    const searched = h.filtersSeen.map((f) => (f as { search?: string }).search).filter(Boolean);
+    expect([...new Set(searched)]).toEqual(['abc']);
+  });
+
   it('AC-IMP-082 a Finance member filters site cash by project through the shared list filter', async () => {
     const user = userEvent.setup();
     renderPage();

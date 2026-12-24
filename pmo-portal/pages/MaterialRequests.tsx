@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
-import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
@@ -46,7 +46,7 @@ const MaterialRequestsPage: React.FC = () => {
   const may = usePermission();
   const labels = useLabels();
   const today = useOrgToday();
-  const { values, setFilters } = useUrlFilters(['view', 'status', 'workOrderId', 'neededFrom', 'neededTo', 'q', 'page']);
+  const { values, setFilters, search: searchInput, setSearch } = useDebouncedUrlFilters(['view', 'status', 'workOrderId', 'neededFrom', 'neededTo', 'q', 'page'], { page: '' });
   // #3589: with no view chosen, the list opens on "Waiting for me" only when something waits; otherwise on every request, so a
   // requester's own draft is never hidden behind an empty queue. A view named in the address always wins.
   const chosenView: View | undefined = values.view === 'all' ? 'all' : values.view === 'waiting' ? 'waiting' : undefined;
@@ -60,7 +60,6 @@ const MaterialRequestsPage: React.FC = () => {
   const [pageSize, setPageSize] = usePageSize(MATERIAL_REQUEST_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) =>
     setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
-  const setSearch = (next: string) => setFilters({ q: next, page: '' });
   const setView = useCallback((next: View) => setFilters({ view: next, status: '', workOrderId: '', neededFrom: '', neededTo: '', page: '' }), [setFilters]);
   const filter = useMemo(() => ({
     ...(status ? { statuses: [status] as MaterialRequestStatus[] } : {}),
@@ -168,7 +167,7 @@ const MaterialRequestsPage: React.FC = () => {
         <Button variant="primary" onClick={() => navigate('/material-requests/new')}><Icon name="plus" />{t('list.new', 'New request')}</Button>
       </CanWrite>}
       headerSecondaryActions={<Link to="/material-requests/settings" className={buttonClasses('outline')}><Icon name="admin" />{t('list.settings', 'Approval settings')}</Link>}
-      searchConfig={{ value: search, onChange: setSearch, placeholder: t('list.searchPlaceholder', 'Search material requests…'),
+      searchConfig={{ value: searchInput, onChange: setSearch, placeholder: t('list.searchPlaceholder', 'Search material requests…'),
         ariaLabel: t('list.search', 'Search material requests'), searchSurface: 'material-requests-list', module: 'material-requests',
         resultCount: view === 'all' ? list.total : waitingCount }}
       viewsConfig={{
