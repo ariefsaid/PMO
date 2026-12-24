@@ -13,6 +13,8 @@ import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
 import { crewsKey } from './listFirstReads';
 import { orgSwitchQuery } from './useOrgSwitch';
+import { subjectDocumentsQuery } from './recordDetails';
+import { addMonths } from '@/src/lib/reports/months';
 
 /**
  * What a page reads first, started while the page's code still downloads. Every key is the page hook's own, so the page
@@ -51,7 +53,14 @@ type PageReads = (context: { client: QueryClient; identity: FirstReadIdentity; s
 
 const stockWarehouses = (orgId: string): FirstRead => ({ queryKey: ['stock-warehouses', orgId, 'all'], queryFn: () => repositories.stock.master.listWarehouses(true) });
 
-const PAGES: Record<string, { feature?: 'stock'; reads: PageReads }> = {
+interface Page { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: PageReads }
+const PAGES: Record<string, Page> = {
+  '/finance/reports': {
+    feature: 'management_pack',
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (may('view', 'finance')) void start({ queryKey: ['managementPack', orgId, 'default', 'default'], queryFn: () => repositories.reports.managementPack({}) });
+    },
+  },
   '/administration/users': {
     reads: ({ identity: { orgId }, start, may }) => {
       if (!may('view', 'user')) return;
@@ -129,8 +138,73 @@ const PAGES: Record<string, { feature?: 'stock'; reads: PageReads }> = {
   },
 };
 
+/** A record page's first reads, by the start of its address. The reads carry the record's id from the address. */
+const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: (id: string, context: Parameters<PageReads>[0]) => void }> = {
+  '/equipment/assets/': {
+    reads: (assetId, { client, identity: { orgId }, start, may }) => {
+      const today = orgDayNow();
+      const usage = { assetId, from: addMonths(today, -11), to: today };
+      void start(firstPage(['equipment-assets', orgId, 'pages'], () => repositories.equipment.listAssets(0), 0));
+      if (!client.getQueryData(projectKeys.all(orgId))) void start({ queryKey: [...projectKeys.all(orgId), 'picker'], queryFn: () => repositories.project.listPickerOptions() });
+      void start({ queryKey: ['equipment-usage-totals', orgId, usage], queryFn: () => repositories.equipment.listUsageTotals(usage) });
+      void start({ queryKey: ['equipment-usage', orgId, usage], queryFn: () => repositories.equipment.listUsage(usage) });
+      void start(subjectDocumentsQuery(orgId, 'equipment', assetId));
+      if (!may('view', 'equipmentCosting')) return;
+      void start({ queryKey: ['equipment-costing', orgId, false], queryFn: () => repositories.equipment.listCosting(false) });
+      void start({ queryKey: ['equipment-allocations', orgId, usage], queryFn: () => repositories.equipment.listAllocations(usage) });
+    },
+  },
+  '/companies/': {
+    feature: 'crm',
+    // The company's projects and purchases carry prices, so the page starts those itself.
+    reads: (id, { identity: { orgId }, start, may }) => {
+      if (!may('view', 'company')) return;
+      void start({ queryKey: ['company', orgId, id], queryFn: () => repositories.company.get(id) });
+      void start({ queryKey: ['contacts', 'by-company', orgId, id], queryFn: () => repositories.contact.listByCompany(id) });
+    },
+  },
+  '/contacts/': {
+    feature: 'crm',
+    reads: (id, { identity: { orgId }, start, may }) => {
+      if (!may('view', 'contact')) return;
+      void start({ queryKey: ['contact', orgId, id], queryFn: () => repositories.contact.get(id) });
+      void start(firstPage(['contact-meetings', orgId, id], () => repositories.meeting.listForContact(id, 0), 0));
+      void start({ queryKey: ['companies', orgId, 'options'], queryFn: ({ signal }) => repositories.company.listOptions(signal), staleTime: 5 * 60_000 });
+    },
+  },
+  '/expenses/': {
+    reads: (id, { identity: { orgId }, start }) => {
+      void start({ queryKey: ['expense-claim', orgId, id], queryFn: () => repositories.expenseClaim.get(id) });
+      void start({ queryKey: ['expense-claim-lines', orgId, id], queryFn: () => repositories.expenseClaim.lines(id) });
+    },
+  },
+  '/imprest/': {
+    feature: 'imprest',
+    reads: (id, { identity: { orgId }, start, may }) => {
+      if (!may('view', 'imprestFloat')) return;
+      const imprest = repositories.imprest;
+      void start({ queryKey: ['imprest-float', orgId, id], queryFn: () => imprest.getFloat(id) });
+      void start({ queryKey: ['imprest-float-changes', orgId, id], queryFn: () => imprest.listFloatChanges(id) });
+      void start({ queryKey: ['imprest-plans', orgId, id], queryFn: () => imprest.listPlans(id) });
+      void start({ queryKey: ['imprest-position', orgId, id], queryFn: () => imprest.getPosition(id) });
+      void start({ queryKey: ['imprest-replenishments', orgId, id], queryFn: () => imprest.listReplenishments(id) });
+      void start({ queryKey: ['imprest-counts', orgId, id], queryFn: () => imprest.listCounts(id) });
+      void start({ queryKey: ['imprest-float-claims', orgId, id], queryFn: () => imprest.listFloatClaims(id) });
+      void start({ queryKey: ['imprest-posting-states', orgId, id], queryFn: () => imprest.listPostingStates(id) });
+    },
+  },
+};
+
+function recordPage(path: string): Page | undefined {
+  const base = Object.keys(RECORDS).find((start) => path.startsWith(start));
+  if (!base) return undefined;
+  let id: string;
+  try { id = decodeURIComponent(path.slice(base.length).split('/')[0]); } catch { return undefined; }
+  return { feature: RECORDS[base].feature, reads: (context) => RECORDS[base].reads(id, context) };
+}
+
 export async function startPageFirstReads(client: QueryClient, identity: FirstReadIdentity, path: string, start: Start): Promise<void> {
-  const page = PAGES[path];
+  const page = PAGES[path] ?? recordPage(path);
   if (!page || !identity.isCurrent()) return;
   if (page.feature) {
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);

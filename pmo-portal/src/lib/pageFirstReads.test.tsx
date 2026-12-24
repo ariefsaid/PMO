@@ -7,13 +7,18 @@ const r = vi.hoisted(() => ({
   users: vi.fn(), admins: vi.fn(), profiles: vi.fn(), switchRead: vi.fn(), waiting: vi.fn(), page: vi.fn(), count: vi.fn(), headers: vi.fn(), picker: vi.fn(),
   crews: vi.fn(), target: vi.fn(), requests: vi.fn(), items: vi.fn(), tags: vi.fn(), warehouses: vi.fn(), ledger: vi.fn(), documents: vi.fn(), assets: vi.fn(),
   projects: vi.fn(), health: vi.fn(), delivery: vi.fn(), money: vi.fn(), wip: vi.fn(),
+  totals: vi.fn(), usage: vi.fn(), costing: vi.fn(), allocations: vi.fn(), papers: vi.fn(), company: vi.fn(), companyNames: vi.fn(), contact: vi.fn(), companyContacts: vi.fn(), contactMeetings: vi.fn(),
+  expense: vi.fn(), expenseLines: vi.fn(), float: vi.fn(), floatPart: vi.fn(), pack: vi.fn(),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1', role: 'Admin', built_in_role: null } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   profile: { listUsersPage: r.users, countActiveAdminsByOrg: r.admins, listOrgProfiles: r.profiles },
   project: { listPickerOptions: r.picker, list: r.projects },
   stock: { master: { listItems: r.items, listItemTagNames: r.tags, listWarehouses: r.warehouses }, reports: { ledgerPage: r.ledger }, documents: { list: r.documents, count: vi.fn() } },
-  equipment: { listAssets: r.assets, countAssets: vi.fn() },
+  equipment: { listAssets: r.assets, countAssets: vi.fn(), listUsageTotals: r.totals, listUsage: r.usage, listCosting: r.costing, listAllocations: r.allocations },
+  documentExpiry: { listForSubject: r.papers }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts }, meeting: { listForContact: r.contactMeetings },
+  expenseClaim: { get: r.expense, lines: r.expenseLines }, reports: { managementPack: r.pack },
+  imprest: { getFloat: r.float, listFloatChanges: r.floatPart, listPlans: r.floatPart, getPosition: r.floatPart, listReplenishments: r.floatPart, listCounts: r.floatPart, listFloatClaims: r.floatPart, listPostingStates: r.floatPart },
   milestone: { deliverySummaryForProjects: r.delivery },
   projectMoney: { collection: r.money }, workInHand: { get: r.wip },
 } }));
@@ -34,7 +39,15 @@ import { useAttendanceTarget } from '@/src/hooks/useAttendanceRate';
 import { useCheckInRequests } from '@/src/hooks/usePhoneCheckIn';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useStockDocuments, useStockItems, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
-import { useEquipmentAssetPages } from '@/src/hooks/useEquipment';
+import { useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
+import { useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';
+import { useCompany, useCompanyOptions } from '@/src/hooks/useCompanies';
+import { useContact, useContactMeetings, useContactsByCompany } from '@/src/hooks/useContacts';
+import { useExpenseClaim, useExpenseClaimLines } from '@/src/hooks/useExpenseClaims';
+import { useImprestCounts, useImprestFloat, useImprestFloatChanges, useImprestFloatClaims, useImprestPlans, useImprestPosition, useImprestPostingStates, useImprestReplenishments } from '@/src/hooks/useImprest';
+import { useManagementPack } from '@/src/hooks/useManagementPack';
+import { orgDayNow } from '@/src/hooks/useOrgToday';
+import { monthStart } from '@/pages/equipment/equipmentWeek';
 import { useProjectsDeliverySummary } from '@/src/hooks/useProjectsDelivery';
 import { useProjectsMoneyCollection } from '@/src/hooks/useProjectsMoneyCollection';
 import { useStoredOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -45,7 +58,7 @@ const token = `${btoa('{}')}.${btoa(JSON.stringify({ sub: 'user-1' }))}.x`;
 const identity = { userId: 'user-1', orgId: 'org-1', role: 'Admin' as const, profileRole: 'Admin' as const, builtInRoleKey: null, token, invitePending: false, isCurrent: () => true };
 const fresh = (stock = true) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45_000 } } });
-  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { stock }, states: {} });
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { stock, crm: true }, states: {} });
   return client;
 };
 /** Opens the address, waits for the early reads, then mounts the page's own hooks. Returns the keys only the hooks asked for. */
@@ -70,6 +83,10 @@ beforeEach(() => {
   r.crews.mockResolvedValue([]); r.target.mockResolvedValue(null); r.requests.mockResolvedValue([]); r.profiles.mockResolvedValue([]);
   r.items.mockResolvedValue([]); r.warehouses.mockResolvedValue([]); r.ledger.mockResolvedValue({ rows: [], nextBeforeSeq: null }); r.documents.mockResolvedValue([]);
   r.assets.mockResolvedValue({ rows: [], truncated: false }); r.health.mockResolvedValue({}); r.delivery.mockResolvedValue({}); r.money.mockResolvedValue({}); r.wip.mockResolvedValue({ rows: [], asOf: '2026-12-24' });
+  for (const list of [r.totals, r.usage, r.allocations, r.contactMeetings]) list.mockResolvedValue({ rows: [], truncated: false, hasMore: false });
+  for (const list of [r.costing, r.papers, r.companyNames, r.companyContacts, r.expenseLines, r.floatPart]) list.mockResolvedValue([]);
+  for (const one of [r.company, r.contact, r.expense, r.float]) one.mockResolvedValue({ id: 'x' });
+  r.pack.mockResolvedValue({});
 });
 
 it('users: the page finds its people, admin count and role switch already read', async () => {
@@ -150,4 +167,54 @@ it('projects: an Engineer opens on their own projects, so no row figures start',
   await waitFor(() => expect(r.health).toHaveBeenCalledTimes(1));
   await new Promise((done) => setTimeout(done, 50));
   expect(r.delivery).not.toHaveBeenCalled();
+});
+
+it('a machine: the page finds the machine, its usage, costs and documents already read', async () => {
+  const range = { from: monthStart(orgDayNow(), -11), to: orgDayNow() };
+  expect(await lateKeys('/equipment/assets/m1', 7, () => {
+    useEquipmentAssetPages(); useProjectPickerOptions(); useEquipmentUsageTotals({ assetId: 'm1', ...range }); useEquipmentUsage({ assetId: 'm1', ...range });
+    useEquipmentCosting(false); useEquipmentAllocations({ assetId: 'm1', ...range }); useSubjectDocuments('equipment', 'm1');
+  })).toEqual([]);
+});
+
+it('a machine: a role that may not see costs starts no cost read', async () => {
+  prefetchPrimaryRoute(fresh(), '/equipment/assets/m1', { ...identity, role: 'Engineer', profileRole: 'Engineer' });
+  await waitFor(() => expect(r.totals).toHaveBeenCalledTimes(1));
+  expect(r.costing).not.toHaveBeenCalled();
+  expect(r.allocations).not.toHaveBeenCalled();
+});
+
+it('a company: the page finds the company and its contacts already read, on every tab', async () => {
+  expect(await lateKeys('/companies/c1', 2, () => { useCompany('c1'); useContactsByCompany('c1'); })).toEqual([]);
+  expect(await lateKeys('/companies/c2/contacts', 2, () => { useCompany('c2'); useContactsByCompany('c2'); })).toEqual([]);
+});
+
+it('a contact: the page finds the contact, its meetings and the company names already read', async () => {
+  expect(await lateKeys('/contacts/k1', 3, () => { useContact('k1'); useContactMeetings('k1'); useCompanyOptions(); })).toEqual([]);
+});
+
+it('an expense: the page finds the record and its lines already read', async () => {
+  expect(await lateKeys('/expenses/e1', 2, () => { useExpenseClaim('e1'); useExpenseClaimLines('e1'); })).toEqual([]);
+});
+
+it('a site cash float: the page finds the float and its sections already read', async () => {
+  expect(await lateKeys('/imprest/f1', 8, () => {
+    useImprestFloat('f1'); useImprestFloatChanges('f1'); useImprestPlans('f1'); useImprestPosition('f1'); useImprestReplenishments('f1'); useImprestCounts('f1');
+    useImprestFloatClaims('f1'); useImprestPostingStates('f1');
+  })).toEqual([]);
+});
+
+it('the finance reports: the page finds its default window already read', async () => {
+  expect(await lateKeys('/finance/reports', 1, () => { useManagementPack({ from: undefined, to: undefined }); })).toEqual([]);
+});
+
+it('a record page starts nothing for a role without it, for a feature that is off, or for a create form', async () => {
+  const engineer = { ...identity, role: 'Engineer' as const, profileRole: 'Engineer' as const };
+  for (const path of ['/companies/c1', '/contacts/k1', '/imprest/f1', '/finance/reports']) prefetchPrimaryRoute(fresh(), path, engineer);
+  const off = fresh();
+  off.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { crm: false, imprest: false, management_pack: false }, states: {} });
+  for (const path of ['/companies/c1', '/contacts/k1', '/imprest/f1', '/finance/reports']) prefetchPrimaryRoute(off, path, identity);
+  prefetchPrimaryRoute(fresh(), '/expenses/new', identity);
+  await new Promise((done) => setTimeout(done, 50));
+  for (const read of [r.company, r.contact, r.float, r.pack, r.expense]) expect(read).not.toHaveBeenCalled();
 });

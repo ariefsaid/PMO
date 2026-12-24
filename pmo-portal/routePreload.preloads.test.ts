@@ -10,7 +10,7 @@ vi.mock('@/src/lib/repositories/workOrders', () => { loaded.push('workOrders'); 
 
 import { preloadForPath, preloadsForPath, namespacesForPath } from './routePreload';
 import * as i18n from '@/src/lib/i18n';
-import { BudgetTab, OverviewContent, TasksTab } from './pages/project-detail/lazyProjectChunks';
+import { BudgetTab, OverviewContent, ProjectActivityDrawer, TasksTab } from './pages/project-detail/lazyProjectChunks';
 
 it('preloads the overview only for its own route, while Budget starts its own tab', () => {
   expect(preloadsForPath('/projects/p1/overview')).toContain(OverviewContent);
@@ -62,4 +62,9 @@ it('starts the tasks repository with the project repository on a task route', as
   preloadForPath('/projects/p1/tasks');
   await vi.waitFor(() => expect(loaded).toContain('tasks'));
   expect(loaded).toContain('projects');
+});
+
+it('starts the Activity drawer with its own address and its old one, and not with another section', () => {
+  for (const path of ['/projects/p1/activity', '/projects/p1/history']) expect(preloadsForPath(path)).toContain(ProjectActivityDrawer);
+  expect(preloadsForPath('/projects/p1/tasks')).not.toContain(ProjectActivityDrawer);
 });

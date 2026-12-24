@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { can, listsPurchaseDocuments, moneyScoped, seesEveryProjectBudget } from '@/src/auth/policy';
+import { can, isDeliveryRole, listsPurchaseDocuments, moneyScoped, seesEveryProjectBudget } from '@/src/auth/policy';
 import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
@@ -13,7 +13,15 @@ interface AreaRead {
   staleTime?: number;
   /** Starts only once the money-scope read has answered and lists this project: the page's own check, asked earlier. */
   afterMoneyScope?: boolean;
+  /** Starts only once the money-scope read has answered without this project: the section then shows the Overview. */
+  outsideMoneyScope?: boolean;
 }
+
+/** What the Overview shows to a person without the project's money: their open tasks and the phases. Neither carries a price. */
+const deliveryOverviewReads = (orgId: string, projectId: string): AreaRead[] => [projectTasksQuery(orgId, projectId), milestonesQuery(orgId, projectId)];
+
+/** The sections a person without the project's money does not have (`useVisibleAreas`): their address shows the Overview. */
+const MONEY_SECTIONS = ['budget', 'contract', 'procurement'];
 
 /** The address parameters that make the Issues tab read a different page. */
 const ISSUE_PARAMS = ['status', 'q', 'due', 'page', 'pageSize'];
@@ -25,12 +33,16 @@ const ISSUE_PARAMS = ['status', 'q', 'due', 'page', 'pageSize'];
  */
 export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
   const scope = moneyScoped(identity.profileRole, identity.builtInRoleKey ?? null) ? [moneyScopeQuery(identity.userId)] : [];
-  return [...scope, ...sectionReads(client, identity, projectId, area, params)];
+  const outside = scope.length && MONEY_SECTIONS.includes(area ?? '')
+    ? deliveryOverviewReads(identity.orgId, projectId).map((read) => ({ ...read, outsideMoneyScope: true })) : [];
+  return [...scope, ...sectionReads(client, identity, projectId, area, params), ...outside];
 }
 
 function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
   const { orgId, profileRole, builtInRoleKey = null } = identity;
   const may = (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => can(action, entity, { realRole: profileRole, builtInRoleKey });
+  // An Engineer has no Budget section, and has the Contract section only with a right to see progress claims.
+  if (isDeliveryRole(profileRole) && (area === 'budget' || (area === 'contract' && !may('view', 'progressClaim')))) return deliveryOverviewReads(orgId, projectId);
   if (area === 'procurement') {
     // The section reads its rows for every role that opens it; an Engineer's list shows no accounting documents.
     return [projectProcurementsQuery(orgId, projectId, true), ...(listsPurchaseDocuments(profileRole) ? [erpPurchasesQuery(orgId, projectId)] : [])];
