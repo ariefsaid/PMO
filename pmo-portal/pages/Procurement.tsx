@@ -33,7 +33,7 @@ import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
-import { canShowProcurementHeadline, procurementHeadlineKey } from '@/src/lib/procurement/procurementHeadline';
+import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from '@/src/lib/procurement/procurementHeadline';
 import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { withLinkedDocuments } from '@/src/lib/procurement/procurementMoney';
 import { useProjects } from '@/src/hooks/useProjects';
@@ -199,7 +199,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const scopedPurchaseRead = !fixedProjectId && isProjectManager;
   const legacyMayOrder = useMayOrderPurchases(!scopedPurchaseRead && (isEngineer || ownProjectsOnly));
   const legacyMayReadAllCases = usePurchaseCaseRead(!scopedPurchaseRead && (isEngineer || ownProjectsOnly));
-  const canSeeOrphans = !fixedProjectId && (realRole === 'Finance' || realRole === 'Admin');
+  const canSeeOrphans = !fixedProjectId && realRole != null && orphanTabRoles.has(realRole);
   // A Project Manager reads the certificates of the projects they manage (the list is RLS-scoped).
   const canSeeCertificates = !fixedProjectId && !isEngineer && (isProjectManager || may('view', 'subcontractCertificate'));
   const canApprove = realRole != null && APPROVAL_ROLES.has(realRole);
