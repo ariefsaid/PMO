@@ -31,24 +31,27 @@ AS $function$
        and a.hours + coalesce(a.overtime_hours, 0) > 0
        and (a.worker_id, a.project_id, a.work_date) not in (select b.id, b.project_id, b.entry_date from booked b)
   ), ent as (
-    select d.* from days d
-     where (d.worker_id, d.work_date) in (select p.worker_id, p.work_date from days p where p.project_id = p_project_id)
+    -- Every project's day of a worker who has a day here, because overtime runs across projects. One sort, no self-join.
+    select d.* from (select x.*, bool_or(x.project_id = p_project_id) over (partition by x.worker_id, x.work_date) as here
+                       from days x) d where d.here
   ), classed as (
     -- labour_class_for, for all the days at once: the newest class assignment in force on each day.
     select distinct on (e.id) e.*, a.class_id
       from ent e
-      join public.labour_class_assignments a on a.worker_id = e.worker_id and a.org_id = e.org_id and a.archived_at is null
+      left join public.labour_class_assignments a on a.worker_id = e.worker_id and a.org_id = e.org_id and a.archived_at is null
        and a.effective_from <= e.work_date and (a.effective_to is null or a.effective_to >= e.work_date)
      order by e.id, a.effective_from desc
-  ), rated as (
-    select ent.*, r.basis, r.amount as rate_amount, r.overtime_multiplier, r.day_hours, r.month_hours
+  ), looked_up as materialized (
+    select ent.*, r.found, r.basis, r.amount as rate_amount, r.overtime_multiplier, r.day_hours, r.month_hours
       from classed ent cross join org
      -- labour_class_rate_for, written in place: one plan for all the days, not one call per day.
-     cross join lateral (
-       select l.basis, l.amount, l.overtime_multiplier, l.day_hours, l.month_hours from public.labour_cost_rates l
+      left join lateral (
+       select true as found, l.basis, l.amount, l.overtime_multiplier, l.day_hours, l.month_hours from public.labour_cost_rates l
         where l.org_id = org.id and l.subject_kind = 'class' and l.class_id = ent.class_id and l.archived_at is null
           and l.effective_from <= ent.work_date and (l.effective_to is null or l.effective_to >= ent.work_date)
-        order by l.effective_from desc limit 1) r
+        order by l.effective_from desc limit 1) r on true
+  ), rated as (
+    select * from looked_up where found
   ), cum as (
     select rated.*, coalesce(sum(rated.hours) over (partition by rated.worker_id, rated.work_date
              order by rated.project_id, rated.id rows between unbounded preceding and 1 preceding), 0) as prior
@@ -66,8 +69,8 @@ AS $function$
   union all
   select 'attendance_day'::text, e.id, e.work_order_id, c.discipline_id, e.work_date, null::uuid, e.hours, 'hours'::text,
          null::numeric, e.worker_id
-    from ent e left join public.crews c on c.id = e.crew_id
-   where e.project_id = p_project_id and e.id not in (select x.id from rated x)
+    from looked_up e left join public.crews c on c.id = e.crew_id
+   where e.project_id = p_project_id and e.found is null
   union all
   -- 1722: approved head-count lines (docs/specs/guard-headcount.spec.md FR-HC-005). Priced at count x the daily
   -- equivalent of the class rate in force on the date, no overtime; quantity is PERSON-HOURS (count x the rate's day
@@ -95,7 +98,7 @@ $function$;
 
 -- drops: labour_cost_class_lines(uuid) | "cross join lateral public.labour_class_for(org.id, ent.worker_id, ent.work_date) x" | The same rule, written in place.
 -- drops: labour_cost_class_lines(uuid) | "cross join lateral public.labour_class_rate_for(org.id, x.class_id, ent.work_date) r" | The same rule, written in place.
--- drops: labour_cost_class_lines(uuid) | "where e.project_id = p_project_id and not exists (select 1 from rated x where x.id = e.id)" | The same days, matched against one set so the read never compares every day with every other.
+-- drops: labour_cost_class_lines(uuid) | "where e.project_id = p_project_id and not exists (select 1 from rated x where x.id = e.id)" | The same days: the ones for which the lookup above found no rate.
 -- drops: labour_cost_class_lines(uuid) | "proj_days as (" | The same days, by the same rule, read once and matched as one set.
 -- drops: labour_cost_class_lines(uuid) | "select distinct d.worker_id, d.work_date" | The same days, by the same rule, read once and matched as one set.
 -- drops: labour_cost_class_lines(uuid) | "from public.labour_cost_attendance_days d, org" | The same days, by the same rule, read once and matched as one set.
@@ -105,3 +108,4 @@ $function$;
 -- drops: labour_cost_class_lines(uuid) | "where d.org_id = org.id" | The same days, by the same rule, read once and matched as one set.
 -- drops: labour_cost_class_lines(uuid) | "select ent.*, x.class_id, r.basis, r.amount as rate_amount, r.overtime_multiplier, r.day_hours, r.month_hours" | The same days, by the same rule, read once and matched as one set.
 -- drops: labour_cost_class_lines(uuid) | "from ent cross join org" | The same days, by the same rule, read once and matched as one set.
+-- drops: labour_cost_class_lines(uuid) | "from ent e left join public.crews c on c.id = e.crew_id" | The same days, read from the lookup result.
