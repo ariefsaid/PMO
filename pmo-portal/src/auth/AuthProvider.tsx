@@ -97,15 +97,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const orgIdRef = useRef<string | null>(null);
   const manualRefreshesRef = useRef(0);
   const profileLoadedRef = useRef(false);
-  const earlyLabelsOrgRef = useRef<string | null>(null);
-  const reconcileEarlyLabels = useCallback((result: ProfileResult) => {
-    const org = earlyLabelsOrgRef.current;
-    if (!org) return;
-    const sameOrg = result.error === null && result.profile.org_id === org;
-    if (!sameOrg || !result.boot?.terminology) queryClient.removeQueries({ queryKey: ['org-terminology', org], exact: true });
-    if (!sameOrg || !result.boot?.stage_names) queryClient.removeQueries({ queryKey: ['org-stage-names', org], exact: true });
-    earlyLabelsOrgRef.current = null;
-  }, []);
   const roleRef = useRef<Profile['role'] | null>(null);
   const syncRole = useCallback((role: Profile['role']) => {
     if (roleRef.current !== null && roleRef.current !== role) {
@@ -135,7 +126,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (identityRef.current !== nextId) {
         identityRef.current = nextId;
         profileLoadedRef.current = false;
-        earlyLabelsOrgRef.current = null;
         roleRef.current = null;
         invalidateOrgReads();
         setCurrentUser(null);
@@ -169,27 +159,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setProfileErrorKind(null);
           }
         };
-        // Optional labels must never delay the authoritative profile or overwrite its answer.
-        let awaitingProfile = true;
-        if (!profileLoadedRef.current) {
-          void earlyShellBootstrap(userId, s.access_token).then((earlyBoot) => {
-            if (!awaitingProfile || !isCurrent() || !earlyBoot?.profile?.org_id) return;
-            seedShellQueries(queryClient, { profile: earlyBoot.profile, terminology: earlyBoot.terminology, stage_names: earlyBoot.stage_names });
-            earlyLabelsOrgRef.current = earlyBoot.profile.org_id;
-          }).catch(() => {
-            // The fresh read supplies labels when the optional response cannot be decoded.
-          });
-        }
         let result: ProfileResult;
         try {
-          result = await loadProfile(userId);
+          // The entry code already asked for this exact user and access token in this page load: that answer IS the
+          // profile. Anything else (failed, other user, other token, too old, a later auth event) reads again.
+          const earlyBoot = profileLoadedRef.current ? null : await earlyShellBootstrap(userId, s.access_token);
+          if (!isCurrent()) return;
+          result = earlyBoot
+            ? { profile: earlyBoot.profile as unknown as Profile, error: null, errorKind: null, boot: earlyBoot }
+            : await loadProfile(userId);
         } catch {
           result = { profile: null, error: 'Profile unavailable', errorKind: 'load_error' };
-        } finally {
-          awaitingProfile = false;
         }
         if (!isCurrent()) return;
-        reconcileEarlyLabels(result);
+        dropEarlyShellBootstrap();
         publish(result);
       } else {
         dropEarlyShellBootstrap();
@@ -242,7 +225,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.removeEventListener('storage', onStorage);
       sub.subscription.unsubscribe();
     };
-  }, [reconcileEarlyLabels, syncRole]);
+  }, [syncRole]);
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -319,12 +302,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!userId) return { error: 'Not signed in' };
     const gen = ++profileGenRef.current;
     manualRefreshesRef.current += 1;
+    dropEarlyShellBootstrap();
     try {
       const result = await loadProfile(userId);
       if (!mountedRef.current || gen !== profileGenRef.current) {
         return { error: 'Profile refresh was superseded' };
       }
-      reconcileEarlyLabels(result);
       if (result.error !== null) {
         if (profileError !== null || !profileLoadedRef.current) {
           setProfileError(result.error);
@@ -347,7 +330,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (e) {
       if (!mountedRef.current || gen !== profileGenRef.current) return { error: 'Profile refresh was superseded' };
       if (!profileLoadedRef.current) {
-        reconcileEarlyLabels({ profile: null, error: 'Profile refresh failed', errorKind: 'load_error' });
         setCurrentUser(null);
         setProfileError(e instanceof Error ? e.message : 'Profile refresh failed');
         setProfileErrorKind('load_error');
@@ -357,7 +339,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       manualRefreshesRef.current -= 1;
     }
-  }, [profileError, reconcileEarlyLabels, syncRole]);
+  }, [profileError, syncRole]);
 
   const value = useMemo(
     () => ({
