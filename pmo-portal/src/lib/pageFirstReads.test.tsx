@@ -1,0 +1,153 @@
+import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, expect, it, vi } from 'vitest';
+
+const r = vi.hoisted(() => ({
+  users: vi.fn(), admins: vi.fn(), profiles: vi.fn(), switchRead: vi.fn(), waiting: vi.fn(), page: vi.fn(), count: vi.fn(), headers: vi.fn(), picker: vi.fn(),
+  crews: vi.fn(), target: vi.fn(), requests: vi.fn(), items: vi.fn(), tags: vi.fn(), warehouses: vi.fn(), ledger: vi.fn(), documents: vi.fn(), assets: vi.fn(),
+  projects: vi.fn(), health: vi.fn(), delivery: vi.fn(), money: vi.fn(), wip: vi.fn(),
+}));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1', role: 'Admin', built_in_role: null } }) }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: {
+  profile: { listUsersPage: r.users, countActiveAdminsByOrg: r.admins, listOrgProfiles: r.profiles },
+  project: { listPickerOptions: r.picker, list: r.projects },
+  stock: { master: { listItems: r.items, listItemTagNames: r.tags, listWarehouses: r.warehouses }, reports: { ledgerPage: r.ledger }, documents: { list: r.documents, count: vi.fn() } },
+  equipment: { listAssets: r.assets, countAssets: vi.fn() },
+  milestone: { deliverySummaryForProjects: r.delivery },
+  projectMoney: { collection: r.money }, workInHand: { get: r.wip },
+} }));
+vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepository: { waitingForMe: r.waiting, page: r.page, count: r.count, headers: r.headers } }));
+vi.mock('@/src/lib/repositories/crews', () => ({ crewRepository: { list: r.crews }, attendanceRateRepository: { target: r.target }, attendanceRepository: {} }));
+vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({ phoneCheckInRepository: { requests: r.requests } }));
+vi.mock('@/src/lib/repositories/orgSwitches', () => ({ orgSwitchRepository: { read: r.switchRead } }));
+vi.mock('@/src/lib/repositories/projectMoney', () => ({ listProjectHealth: r.health }));
+vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list: () => r.projects() } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: {}, createSessionReadClient: () => ({}) }));
+
+import { prefetchPrimaryRoute } from './earlyPrimaryRead';
+import { useActiveAdminCounts, useUsersPage } from '@/src/hooks/useUsers';
+import { useMaterialRequestHeaders, useMaterialRequestPages, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
+import { useProjectPickerOptions } from '@/src/hooks/useProjects';
+import { useCrews } from '@/src/hooks/useCrews';
+import { useAttendanceTarget } from '@/src/hooks/useAttendanceRate';
+import { useCheckInRequests } from '@/src/hooks/usePhoneCheckIn';
+import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { useStockDocuments, useStockItems, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
+import { useEquipmentAssetPages } from '@/src/hooks/useEquipment';
+import { useProjectsDeliverySummary } from '@/src/hooks/useProjectsDelivery';
+import { useProjectsMoneyCollection } from '@/src/hooks/useProjectsMoneyCollection';
+import { useStoredOrgSwitch } from '@/src/hooks/useOrgSwitch';
+import { useWorkInHand } from '@/src/hooks/useWorkInHand';
+import { orgSwitchKey } from './routeQueries/useOrgSwitch';
+
+const token = `${btoa('{}')}.${btoa(JSON.stringify({ sub: 'user-1' }))}.x`;
+const identity = { userId: 'user-1', orgId: 'org-1', role: 'Admin' as const, profileRole: 'Admin' as const, builtInRoleKey: null, token, invitePending: false, isCurrent: () => true };
+const fresh = (stock = true) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45_000 } } });
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { stock }, states: {} });
+  return client;
+};
+/** Opens the address, waits for the early reads, then mounts the page's own hooks. Returns the keys only the hooks asked for. */
+async function lateKeys(path: string, count: number, hooks: () => void, client = fresh()) {
+  const mine = () => client.getQueryCache().getAll().filter((q) => q.queryKey[0] !== 'orgFeatures');
+  prefetchPrimaryRoute(client, path, identity);
+  await waitFor(() => { expect(mine()).toHaveLength(count); expect(mine().every((q) => q.state.status === 'success')).toBe(true); });
+  const early = new Set(mine().map((q) => q.queryHash));
+  const calls = Object.values(r).reduce((n, fn) => n + fn.mock.calls.length, 0);
+  const view = renderHook(hooks, { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  view.unmount();
+  expect(Object.values(r).reduce((n, fn) => n + fn.mock.calls.length, 0)).toBe(calls);
+  // A hook may name a read it keeps off (the count of a list that fits on one page), so only fetched keys count.
+  return mine().filter((q) => !early.has(q.queryHash) && q.state.dataUpdateCount > 0).map((q) => q.queryKey);
+}
+
+beforeEach(() => {
+  for (const fn of Object.values(r)) fn.mockReset();
+  r.users.mockResolvedValue({ rows: [], total: 0 }); r.admins.mockResolvedValue({ 'org-1': 1 }); r.switchRead.mockResolvedValue(false);
+  r.waiting.mockResolvedValue([]); r.page.mockResolvedValue([]); r.count.mockResolvedValue(0); r.headers.mockResolvedValue([]); r.picker.mockResolvedValue([]);
+  r.crews.mockResolvedValue([]); r.target.mockResolvedValue(null); r.requests.mockResolvedValue([]); r.profiles.mockResolvedValue([]);
+  r.items.mockResolvedValue([]); r.warehouses.mockResolvedValue([]); r.ledger.mockResolvedValue({ rows: [], nextBeforeSeq: null }); r.documents.mockResolvedValue([]);
+  r.assets.mockResolvedValue({ rows: [], truncated: false }); r.health.mockResolvedValue({}); r.delivery.mockResolvedValue({}); r.money.mockResolvedValue({}); r.wip.mockResolvedValue({ rows: [], asOf: '2026-12-24' });
+});
+
+it('users: the page finds its people, admin count and role switch already read', async () => {
+  const client = fresh();
+  expect(await lateKeys('/administration/users', 3, () => { useUsersPage({ page: 1, pageSize: 50, search: '' }); useActiveAdminCounts(['org-1']); }, client)).toEqual([]);
+  expect(client.getQueryState(orgSwitchKey('org-1', 'builtInRoles'))?.status).toBe('success');
+});
+
+it('users: a role that may not see the directory starts nothing', async () => {
+  prefetchPrimaryRoute(fresh(), '/administration/users', { ...identity, role: 'Engineer', profileRole: 'Engineer' });
+  await new Promise((done) => setTimeout(done, 50));
+  expect(r.users).not.toHaveBeenCalled();
+});
+
+it('material requests: with nothing waiting, the whole list and its count start', async () => {
+  expect(await lateKeys('/material-requests', 4, () => { useWaitingForMe(); useMaterialRequestPages({}, 1); useProjectPickerOptions(); })).toEqual([]);
+  expect(r.headers).not.toHaveBeenCalled();
+});
+
+it('material requests: with steps waiting, their headers start and the whole list does not', async () => {
+  r.waiting.mockResolvedValue([{ requestId: 'b' }, { requestId: 'a' }, { requestId: 'b' }]);
+  expect(await lateKeys('/material-requests', 3, () => { useWaitingForMe(); useMaterialRequestHeaders(['b', 'a']); useProjectPickerOptions(); })).toEqual([]);
+  expect(r.page).not.toHaveBeenCalled();
+});
+
+it('crews: the page finds the crews, requests, people and target already read', async () => {
+  expect(await lateKeys('/crews', 5, () => { useCrews(); useCheckInRequests(); useAssignableProfiles(); useAttendanceTarget(); useStoredOrgSwitch('crewLoans'); })).toEqual([]);
+});
+
+it('stock ledger: the page finds its movements, items and locations already read', async () => {
+  expect(await lateKeys('/stock/ledger', 3, () => { useStockItems(true); useStockWarehouses(true); useStockLedger({}); })).toEqual([]);
+  expect(r.ledger).toHaveBeenCalledTimes(1);
+});
+
+it('stock documents: the page finds its first page and locations already read', async () => {
+  expect(await lateKeys('/stock/documents', 3, () => { useStockWarehouses(false); useStockDocuments({}); useStoredOrgSwitch('stockWoTransfers'); })).toEqual([]);
+});
+
+it('equipment: the page finds its machines already read', async () => {
+  expect(await lateKeys('/equipment', 1, () => { useEquipmentAssetPages({ withTotal: true }); })).toEqual([]);
+});
+
+it('a filtered address or a feature that is off starts nothing', async () => {
+  prefetchPrimaryRoute(fresh(), '/stock/ledger?item=x', identity);
+  prefetchPrimaryRoute(fresh(false), '/stock/ledger', identity);
+  prefetchPrimaryRoute(fresh(), '/material-requests?status=draft', identity);
+  await new Promise((done) => setTimeout(done, 50));
+  expect(r.ledger).not.toHaveBeenCalled();
+  expect(r.waiting).not.toHaveBeenCalled();
+});
+
+it('projects: the first page is known from the list and the flags, worst first, and the rows find their figures', async () => {
+  const rows = Array.from({ length: 52 }, (_, i) => ({ id: `p${String(i).padStart(2, '0')}`, currency: 'IDR', status: 'Ongoing Project', end_date: null }));
+  r.projects.mockResolvedValue(rows);
+  r.health.mockResolvedValue({ p51: { currency: 'IDR', budgetCurrency: 'IDR', atRisk: true, overBudget: false } });
+  r.delivery.mockImplementation(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, {}])));
+  r.money.mockImplementation(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, {}])));
+  const first = ['p51', ...rows.slice(0, 49).map((row) => row.id)];
+  const client = fresh();
+  prefetchPrimaryRoute(client, '/projects', identity);
+  await waitFor(() => { expect(r.money).toHaveBeenCalledTimes(1); expect(r.delivery).toHaveBeenCalledTimes(1); expect(client.isFetching()).toBe(0); });
+  expect(r.money.mock.calls[0][0]).toEqual([...first].sort());
+  renderHook(() => { useProjectsDeliverySummary(first); useProjectsMoneyCollection(first); useWorkInHand(); }, { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  expect(client.isFetching()).toBe(0);
+});
+
+it('projects: a role without the money figures reads only the schedule', async () => {
+  r.projects.mockResolvedValue([{ id: 'p1', currency: 'IDR', status: 'Ongoing Project', end_date: null }]);
+  prefetchPrimaryRoute(fresh(), '/projects', { ...identity, role: 'Finance', profileRole: 'Finance' });
+  await waitFor(() => expect(r.delivery).toHaveBeenCalledTimes(1));
+  const { can } = await import('@/src/auth/policy');
+  expect(r.money.mock.calls.length > 0).toBe(can('edit', 'budgetLine', { realRole: 'Finance' }));
+});
+
+it('projects: an Engineer opens on their own projects, so no row figures start', async () => {
+  r.projects.mockResolvedValue([{ id: 'p1', currency: 'IDR', status: 'Ongoing Project', end_date: null }]);
+  prefetchPrimaryRoute(fresh(), '/projects', { ...identity, role: 'Engineer', profileRole: 'Engineer' });
+  await waitFor(() => expect(r.health).toHaveBeenCalledTimes(1));
+  await new Promise((done) => setTimeout(done, 50));
+  expect(r.delivery).not.toHaveBeenCalled();
+});

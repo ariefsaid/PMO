@@ -56,6 +56,7 @@ describe('Breadcrumb', () => {
     expect(screen.getByTestId('company-parent')).toHaveAttribute('href', '/companies');
   });
   it('AC-SHELL-IDLE-002: observes only page content and follows asynchronously mounted titles', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
     const observe = vi.spyOn(MutationObserver.prototype, 'observe');
     const { container, unmount } = render(<><Breadcrumb parts={[{ label: 'Projects' }]} /><main /></>);
     const main = container.querySelector('main')!;
@@ -68,6 +69,7 @@ describe('Breadcrumb', () => {
     await waitFor(() => expect(screen.getByText('Projects', { selector: '[aria-current]' })).not.toHaveClass('max-[1100px]:max-w-[12rem]'));
     unmount();
     observe.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it('DS-SPACING: uses the shared compact group gap', () => {

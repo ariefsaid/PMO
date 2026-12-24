@@ -40,18 +40,36 @@ interface BreadcrumbProps {
 
 /** Wayfinding links remain visible and truncate within the header at every width.
  * Below the rail breakpoint, a page with its own title bounds the current crumb. */
-/** True while the page body carries its own visible h1 (the phone top bar then stays empty). */
+/** The width at or below which the phone layout applies (matches the `max-[1100px]` classes below). */
+const NARROW_QUERY = '(max-width: 1100px)';
+
+/** True while the page body carries its own visible h1 (the phone top bar then stays empty).
+ * Only the narrow layout uses the answer, so the page is watched only while that layout is active. */
 const usePageHasTitle = (): boolean => {
   const [has, setHas] = useState(false);
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     const main = document.querySelector('main, #main-content, [role="main"]');
     if (!main) return undefined;
+    const query = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY) : null;
+    let observer: MutationObserver | null = null;
     const check = () => setHas(Boolean(main.querySelector('h1')));
-    check();
-    const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(check);
-    observer?.observe(main, { childList: true, subtree: true });
-    return () => observer?.disconnect();
+    const sync = () => {
+      observer?.disconnect();
+      observer = null;
+      if (query && !query.matches) return;
+      check();
+      if (typeof MutationObserver !== 'undefined') {
+        observer = new MutationObserver(check);
+        observer.observe(main, { childList: true, subtree: true });
+      }
+    };
+    sync();
+    query?.addEventListener('change', sync);
+    return () => {
+      query?.removeEventListener('change', sync);
+      observer?.disconnect();
+    };
   }, []);
   return has;
 };

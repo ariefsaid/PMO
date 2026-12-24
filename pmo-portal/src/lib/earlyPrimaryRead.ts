@@ -27,6 +27,9 @@ const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> 
 };
 const projectManagerRole = 'Project Manager';
 
+/** Pages whose first reads are in routeQueries/pageFirstReads. That file loads only for them. */
+const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment'];
+
 export interface EarlyIdentity {
   userId: string;
   orgId: string;
@@ -58,6 +61,10 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   try { url = new URL(href, 'http://localhost'); } catch { return; }
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
+  const startPageReads = () => {
+    if (url.search) return;
+    void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query))).catch(() => undefined);
+  };
   if (path === '/expenses') {
     if (!can('view', 'expenseClaim', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
     void import('./expenses/expensePageFilters').then(({ expenseRouteFilters }) => {
@@ -156,8 +163,9 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     }
     return;
   }
-  if (path === '/incidents' || path === '/site-reports' || path === '/crews' || path === '/meetings') {
-    const entity = path === '/incidents' ? 'incident' : path === '/site-reports' ? 'dailySiteReport' : path === '/crews' ? 'crew' : 'meeting';
+  if (PAGE_FIRST_READ_PATHS.includes(path)) { startPageReads(); return; }
+  if (path === '/incidents' || path === '/site-reports' || path === '/meetings') {
+    const entity = path === '/incidents' ? 'incident' : path === '/site-reports' ? 'dailySiteReport' : 'meeting';
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
     if (path === '/incidents' && (!features || !(features.display.incidents ?? FEATURE_ENV_DEFAULT.incidents))) return;
     if (!can('view', entity, { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
@@ -171,8 +179,6 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
         prefetch(client, identity, incidentsPageQuery(identity.orgId, { page: 1, pageSize: INCIDENTS_PAGE_SIZE }));
       } else if (path === '/site-reports' && !filtered(['crew', 'status', 'page', 'pageSize'])) {
         prefetch(client, identity, reads.siteReportsListQuery(identity.orgId, {}, 0));
-      } else if (path === '/crews' && !url.searchParams.has('view')) {
-        prefetch(client, identity, { queryKey: reads.crewsKey(identity.orgId), queryFn: () => import('./repositories/crews').then(({ crewRepository }) => crewRepository.list()) });
       } else if (path === '/meetings' && !filtered(['q', 'project', 'archived'])) {
         const pagesRead = reads.meetingsPagesQuery(identity.orgId);
         void client.prefetchInfiniteQuery({ ...pagesRead, retry: false, queryFn: (context) => { if (!identity.isCurrent()) throw new Error('Session changed'); return pagesRead.queryFn(context); } });
@@ -182,9 +188,12 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     return;
   }
   if (path === '/projects') {
-    prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
+    const list = prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
     // The risk flags gate the rows' money cells, so they start with the list rather than at page mount.
-    prefetch(client, identity, projectListHealthQuery(identity.orgId, identity.userId, identity.profileRole, identity.builtInRoleKey));
+    const health = prefetch(client, identity, projectListHealthQuery(identity.orgId, identity.userId, identity.profileRole, identity.builtInRoleKey));
+    // The list and the flags set the order, so they set which rows are on the first page. The rows' figures follow them.
+    // An Engineer opens on their own projects, which wait for their tasks.
+    if (identity.role && homeReadByRole[identity.role] !== 'engineer') void Promise.all([list, health]).then(startPageReads);
   }
   else if (path === '/' && identity.role && ['company', 'manager'].includes(homeReadByRole[identity.role] ?? '')) {
     const figures = homeReadByRole[identity.role] === 'company' ? prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) }) : undefined;

@@ -1,17 +1,15 @@
 import { toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
+import { readOrgColumns } from './orgSettingsBatch';
 
 /**
  * Read the signed-in caller's organisation's `daily_report_validate_roles` array.
  * `org_id` is never sent; `organizations_select` scopes to the caller's organisation.
  */
 export async function getDailyReportValidateRoles(): Promise<string[]> {
-  const { data, error } = await supabase
-    .from('organizations')
-    .select('daily_report_validate_roles')
-    .limit(2);
+  const { data, error } = await readOrgColumns<{ daily_report_validate_roles: string[] | null }>(['daily_report_validate_roles']);
   if (error) throw toAppError(error);
-  return data?.[0]?.daily_report_validate_roles ?? [];
+  return data?.daily_report_validate_roles ?? [];
 }
 
 /**

@@ -18,6 +18,8 @@ import { ON_HAND_STATUSES, INTERNAL_STATUSES } from '@/src/lib/db/projectTransit
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectManagerLabel, UNASSIGNED_PROJECT_MANAGER } from '@/src/lib/projects/projectManagerLabel';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
+import { orderProjectList, projectListFlags } from '@/src/lib/projects/projectListOrder';
+import { PROJECT_LIST_PAGE_SIZE } from '@/src/lib/routeQueries/projectListRows';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { ProjectStatus as ProjectStatusEnum } from '../../types';
@@ -124,23 +126,18 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
   const healthQuery = useProjectListHealth();
   const healthPending = healthQuery.isPending && healthQuery.fetchStatus !== 'idle';
   const healthError = healthQuery.isError;
+  const settledHealth = healthPending || healthError ? undefined : healthQuery.data;
 
   // S03 owns risk eligibility, completeness, currency compatibility and the 90% threshold.
   const isAtRiskActual = React.useCallback(
-    (p: ProjectWithRefs) => {
-      const fact = healthQuery.data?.[p.id];
-      return !healthPending && !healthError && fact?.currency === p.currency && fact.budgetCurrency === p.currency && fact.atRisk;
-    },
-    [healthQuery.data, healthPending, healthError],
+    (p: ProjectWithRefs) => projectListFlags(p, settledHealth).atRisk,
+    [settledHealth],
   );
   // Over budget and late read the same figures the row shows (Budget used, the record's late pill).
   const orgToday = useOrgToday();
   const isOverBudget = React.useCallback(
-    (p: ProjectWithRefs) => {
-      const fact = healthQuery.data?.[p.id];
-      return !healthPending && !healthError && fact?.currency === p.currency && fact.budgetCurrency === p.currency && fact.overBudget;
-    },
-    [healthQuery.data, healthPending, healthError],
+    (p: ProjectWithRefs) => projectListFlags(p, settledHealth).overBudget,
+    [settledHealth],
   );
   const lateDays = React.useCallback((p: ProjectWithRefs) => projectLateDays(p, orgToday), [orgToday]);
 
@@ -197,24 +194,15 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
           (p.end_client?.name ?? '').toLowerCase().includes(q) ||
           (p.end_client?.short_name ?? '').toLowerCase().includes(q),
       );
-    // AC-IXD-DASH-W5-C2C N18 + #design-1115: worst first — at risk, then over budget, then late
-    // (longest late first). Stable: rows with no exception keep their original relative order.
     // Applied to all views so the ordering is consistent regardless of the active segment.
-    // Compute date and health ranks once per row, not on every sort comparison.
-    return rows.map((project) => ({
-      project,
-      risk: isAtRiskActual(project) ? 0 : 1,
-      over: isOverBudget(project) ? 0 : 1,
-      late: -(lateDays(project) ?? 0),
-    })).sort((a, b) => a.risk - b.risk || a.over - b.over || a.late - b.late)
-      .map(({ project }) => project);
-  }, [all, workingSet, filter, search, canViewMoney, currentUser?.id, isEngineer, myProjectIds, isAtRiskActual, isOverBudget, lateDays]);
+    return orderProjectList(rows, settledHealth, orgToday);
+  }, [all, workingSet, filter, search, canViewMoney, currentUser?.id, isEngineer, myProjectIds, isAtRiskActual, isOverBudget, lateDays, settledHealth, orgToday]);
 
   const filterKey = JSON.stringify([effectiveRole, currentUser?.id, workingSet, search]);
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
   const setPage = (next: number) => setPageState({ key: filterKey, page: next });
-  const [pageSize, setPageSize] = usePageSize(50);
+  const [pageSize, setPageSize] = usePageSize(PROJECT_LIST_PAGE_SIZE);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const visible = view === 'table' || view === 'cards' ? pageRows : [];
