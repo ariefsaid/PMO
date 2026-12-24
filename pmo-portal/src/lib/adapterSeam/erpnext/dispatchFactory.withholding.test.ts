@@ -151,3 +151,25 @@ it('AC-WHA-003: an unknown article in the command is refused before any ERP call
     fetchImpl, apiKey: 'demo', apiSecret: 'demo' })).rejects.toThrow(/PPh 23 or PPh 4\(2\)/);
   expect(fetchImpl).not.toHaveBeenCalled();
 });
+
+it('#2117: both receipt account reads are asked for before either answers, and the config is the same', async () => {
+  const { client } = serviceClient({ tax_prepaid_account: 'Tax Prepaid - DEMO' });
+  const erp = erpWithAccounts({ 'Debtors - DEMO': 'IDR', 'Cash - DEMO': 'IDR' });
+  const asked: string[] = [];
+  const release: Array<() => void> = [];
+  const gated = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const path = decodeURIComponent(new URL(String(input instanceof Request ? input.url : input)).pathname);
+    if (!path.startsWith('/api/resource/Account/')) return erp.fetchImpl(input, init);
+    asked.push(path);
+    await new Promise<void>((resolve) => { release.push(resolve); if (release.length === 2) release.reverse().forEach((r) => r()); });
+    return erp.fetchImpl(input, init);
+  });
+  let captured: ErpCtx | undefined;
+  const adapter = await resolveErpDispatchAdapter({ serviceClient: bindingAccounts(client), orgId: 'org-1', command,
+    fetchImpl: gated as unknown as typeof fetch, apiKey: 'demo', apiSecret: 'demo', doctypeBodies: { 'incoming-payment': {
+      toBody: (_record, ctx) => { captured = ctx; return {}; }, fromDoc: () => ({ id: 'PE-001' }),
+    } } });
+  await adapter.commit(command);
+  expect(asked.slice(0, 2).sort()).toEqual(['/api/resource/Account/Cash - DEMO', '/api/resource/Account/Debtors - DEMO']);
+  expect(captured?.config).toMatchObject({ paid_from_account_currency: 'IDR', paid_to_account_currency: 'IDR' });
+});
