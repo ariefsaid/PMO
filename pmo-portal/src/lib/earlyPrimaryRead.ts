@@ -128,9 +128,13 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     const match = url.searchParams.get('week')?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     const date = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined;
     if (date && Number.isNaN(date.getTime())) return;
-    const range = date ? timesheetVisibleRange(timesheetWeek(date)) : undefined;
-    const opts = range ?? {};
-    prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, range?.fromWeek, range?.toWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, opts)) });
+    const start = (day: Date) => {
+      const range = timesheetVisibleRange(timesheetWeek(day));
+      prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, range.fromWeek, range.toWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, range)) });
+    };
+    // No ?week= : the page shows the organisation's current week, so the read uses the same window (not the whole history).
+    if (date) start(date);
+    else void import('@/src/hooks/useOrgToday').then(({ orgDayDate }) => { if (identity.isCurrent()) start(orgDayDate()); });
     return;
   }
   if (path === '/companies' || path === '/contacts') {
