@@ -135,9 +135,10 @@ export async function resolvePurchaseTaxRows(deps: ErpClientDeps, company: strin
       ...(costCenter ? { cost_center: costCenter } : {}),
     });
   }
-  const ledgers = await Promise.all(withheldAccounts.map((account) => readAccount(deps, account)));
-  if (ledgers.some((ledger) => ledger?.root_type !== 'Liability')) {
-    throw malformedWithholding(templateName, 'a withholding row must post to a tax-payable (liability) account');
+  // Read together, judged in the template's row order: the first bad row gives the error, not the first read to fail.
+  for (const ledger of await Promise.allSettled(withheldAccounts.map((account) => readAccount(deps, account)))) {
+    if (ledger.status === 'rejected') throw ledger.reason;
+    if (ledger.value?.root_type !== 'Liability') throw malformedWithholding(templateName, 'a withholding row must post to a tax-payable (liability) account');
   }
   if (refusal) throw refusal;
   if (withheldRate >= 100) throw malformedWithholding(templateName, 'its withholding rates add up to 100% or more');

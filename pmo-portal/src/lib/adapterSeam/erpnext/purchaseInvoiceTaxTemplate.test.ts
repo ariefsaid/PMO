@@ -374,4 +374,35 @@ describe('a supplier invoice asks ERPNext its independent questions together (#2
     await expect(resolve(cmd, erp)).rejects.toMatchObject({ message: malformed('a withholding row must post to a tax-payable (liability) account') });
     expect(accounts).toEqual(['/api/resource/Account/Discount - SC']);
   });
+
+  it('a server error on a later withholding account does not replace the refusal of an earlier one', async () => {
+    const cmd = command({ taxTemplate: 'Synthetic Input VAT' });
+    const erp = erpFetch([{ ...STANDARD, taxes: [{ ...PPH23, account_head: 'Discount - SC' }, PPH42] }]);
+    const inner = erp.fetchImpl.getMockImplementation()!;
+    let failed!: () => void;
+    const laterFailed = new Promise<void>((done) => { failed = done; });
+    erp.fetchImpl.mockImplementation(async (url, init) => {
+      const path = decodeURIComponent(new URL(String(url)).pathname);
+      if (path === '/api/resource/Account/PPh 4(2) - SC') { setTimeout(failed, 50); return new Response('{}', { status: 417 }); }
+      if (path === '/api/resource/Account/Discount - SC') await laterFailed;
+      return inner(url, init);
+    });
+    await expect(resolve(cmd, erp)).rejects.toMatchObject({ message: malformed('a withholding row must post to a tax-payable (liability) account') });
+  });
+
+  it('a server error on the first withholding account is still the error the person gets', async () => {
+    const cmd = command({ taxTemplate: 'Synthetic Input VAT' });
+    const erp = erpFetch([{ ...STANDARD, taxes: [PPH42, { ...PPH23, account_head: 'Discount - SC' }] }]);
+    const inner = erp.fetchImpl.getMockImplementation()!;
+    erp.fetchImpl.mockImplementation(async (url, init) => decodeURIComponent(String(url)).includes('/Account/PPh 4(2)') ? new Response('{}', { status: 417 }) : inner(url, init));
+    await expect(resolve(cmd, erp)).rejects.toMatchObject({ status: 417 });
+  });
+
+  it('a template the list does not hold is refused as not usable, also when the read of the template fails', async () => {
+    const cmd = command({ taxTemplate: 'Old VAT' });
+    const erp = erpFetch();
+    const inner = erp.fetchImpl.getMockImplementation()!;
+    erp.fetchImpl.mockImplementation(async (url, init) => decodeURIComponent(String(url)).includes('Template/Old VAT') ? new Response('{}', { status: 417 }) : inner(url, init));
+    await expect(resolve(cmd, erp)).rejects.toMatchObject({ code: 'config-rejected', message: expect.stringContaining('"Old VAT" is not an enabled') });
+  });
 });
