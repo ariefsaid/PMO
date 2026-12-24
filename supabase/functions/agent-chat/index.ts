@@ -121,6 +121,13 @@ export async function handleAgentChatRequest(req: Request): Promise<Response> {
     );
   }
 
+  // ── 3. Build caller-JWT Supabase client (deputy auth — FR-AR-014) ─────────
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+  const callerClient = createClient(supabaseUrl, anonKey, {
+    ...testSupabaseOptions,
+    global: { headers: { Authorization: `Bearer ${jwt}` } },
+  });
+
   // ── 2b. Request-rate throttle (IG-audit 2026-07-10, migration 0091) ───────
   // Bounds how OFTEN one verified user may invoke the model, independent of credits (credits bound
   // SPEND; this bounds FREQUENCY — burning invocations + upstream OpenRouter latency). Keyed by the
@@ -129,11 +136,15 @@ export async function handleAgentChatRequest(req: Request): Promise<Response> {
   // ponytail: keyed post-auth, so it does NOT throttle pre-auth floods (those hit only auth.getUser,
   // no model spend) — the expensive surface is what's guarded.
   const rateLimitPerMin = Number(Deno.env.get('AGENT_RATE_LIMIT_PER_MIN')) || 20;
-  const rate = await checkRequestRate(verifierClient as never, {
-    key: `agent-chat:${userId}`,
-    limit: rateLimitPerMin,
-    windowSecs: 60,
-  });
+  // The profile read does not depend on the throttle answer, so both are asked together. The throttle still decides first.
+  const [rate, { data: profile, error: profileError }] = await Promise.all([
+    checkRequestRate(verifierClient as never, {
+      key: `agent-chat:${userId}`,
+      limit: rateLimitPerMin,
+      windowSecs: 60,
+    }),
+    callerClient.from('profiles').select('org_id').eq('id', userId).single(),
+  ]);
   if (rate.exceeded) {
     return new Response(
       JSON.stringify({ status: 429, error: 'RATE_LIMITED', detail: 'too many requests' }),
@@ -148,20 +159,8 @@ export async function handleAgentChatRequest(req: Request): Promise<Response> {
     );
   }
 
-  // ── 3. Build caller-JWT Supabase client (deputy auth — FR-AR-014) ─────────
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-  const callerClient = createClient(supabaseUrl, anonKey, {
-    ...testSupabaseOptions,
-    global: { headers: { Authorization: `Bearer ${jwt}` } },
-  });
-
   // The service-only effective plan resolver is the authority for assistant availability. Resolve
   // the org under the caller JWT first; never accept org_id from the request body or JWT claims.
-  const { data: profile, error: profileError } = await callerClient
-    .from('profiles')
-    .select('org_id')
-    .eq('id', userId)
-    .single();
   if (profileError || !profile || typeof (profile as { org_id?: unknown }).org_id !== 'string') {
     return new Response(
       JSON.stringify({ status: 400, error: 'BAD_REQUEST', detail: 'orgId' }),
@@ -169,10 +168,10 @@ export async function handleAgentChatRequest(req: Request): Promise<Response> {
     );
   }
   const orgId = (profile as { org_id: string }).org_id;
-  const { data: assistantEnabled, error: assistantError } = await verifierClient.rpc('service_feature_enabled', {
-    p_org_id: orgId,
-    p_key: 'agent_assistant',
-  });
+  const [{ data: assistantEnabled, error: assistantError }, { data: viewsEnabled, error: viewsError }] = await Promise.all([
+    verifierClient.rpc('service_feature_enabled', { p_org_id: orgId, p_key: 'agent_assistant' }),
+    verifierClient.rpc('service_feature_enabled', { p_org_id: orgId, p_key: 'user_views' }),
+  ]);
   if (assistantError) {
     return new Response(
       JSON.stringify({ status: 500, error: 'INTERNAL_ERROR', detail: 'could not resolve plan switch' }),
@@ -185,10 +184,6 @@ export async function handleAgentChatRequest(req: Request): Promise<Response> {
       { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   }
-  const { data: viewsEnabled, error: viewsError } = await verifierClient.rpc('service_feature_enabled', {
-    p_org_id: orgId,
-    p_key: 'user_views',
-  });
   // `compose_view` is a nested capability. An unreadable user_views switch disables that tool while
   // leaving the independently entitled assistant available.
   const composeEnabled = !viewsError && viewsEnabled === true;
@@ -258,8 +253,8 @@ export async function handleAgentChatRequest(req: Request): Promise<Response> {
   // The caller JWT and RLS column defaults establish every persistence write's identity —
   // this entry point supplies no owner/org fields (and does not duplicate the profiles read;
   // the handler's own gate-2 lookup is unrelated to persistence identity).
-  const journaledWrites = persistenceEnabled && body.runId
-    ? await loadJournaledWrites(
+  const journaledWritesRead = persistenceEnabled && body.runId
+    ? loadJournaledWrites(
         {
           // Cast: real SupabaseClient structurally satisfies HandlerSupabaseLike at runtime (both
           // are minimal Supabase-like interfaces), but checking that assignability against the
@@ -280,8 +275,8 @@ export async function handleAgentChatRequest(req: Request): Promise<Response> {
   // transcript misordering, since listRunEvents orders by seq). loadMaxSeq(runId) mirrors
   // loadJournaledWrites' same fail-safe style (-1 on error/no rows ⇒ startSeq 0, identical to
   // a fresh run). Only computed when body.runId is present — a fresh run has no prior seq.
-  const startSeq = persistenceEnabled && body.runId
-    ? (await loadMaxSeq(
+  const maxSeqRead = persistenceEnabled && body.runId
+    ? loadMaxSeq(
         {
           // Cast: see the identical loadJournaledWrites cast above (TS2589 structural-recursion
           // limit, not a real mismatch).
@@ -289,8 +284,10 @@ export async function handleAgentChatRequest(req: Request): Promise<Response> {
           now: () => new Date(),
         },
         body.runId,
-      )) + 1
+      )
     : undefined;
+  const [journaledWrites, maxSeq] = await Promise.all([journaledWritesRead, maxSeqRead]);
+  const startSeq = maxSeq === undefined ? undefined : maxSeq + 1;
 
   // ── 6. Pipe agentChatHandler events into SSE ReadableStream (D1/ADR-0042) ─
   const stream = new ReadableStream({

@@ -8,7 +8,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import i18n from 'i18next';
-import idCatalogue from '@/public/locales/id/common.json';
+import idCatalogueCommon from '@/public/locales/id/common.json';
+import idCataloguePages from '@/public/locales/id/commonPages.json';
 import { ME, REFERENCE, makeDoc, makeLinkedDoc } from './m365Fixtures';
 
 const h = vi.hoisted(() => ({
@@ -50,6 +51,8 @@ vi.mock('@/src/components/m365/MicrosoftDocumentPicker', () => ({
 import DocumentsTab from '../DocumentsTab';
 import { chooseAddOption, addOptionLabels } from './addDocumentMenu';
 import { formatDay } from '@/src/lib/format';
+// `commonPages` is `common`'s second fallback namespace: the Microsoft documents copy lives there.
+const idCatalogue = { ...idCatalogueCommon, ...idCataloguePages };
 
 const renderTab = () =>
   render(

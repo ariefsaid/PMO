@@ -17,6 +17,13 @@ describe('shared query freshness defaults', () => {
     });
   });
 
+  it('does not send a read that timed out a second time, but still retries a dropped connection once', () => {
+    expect(retryUnlessRefused(0, new DOMException('The request timed out', 'TimeoutError'))).toBe(false);
+    expect(retryUnlessRefused(0, { message: 'TimeoutError: The request timed out' })).toBe(false);
+    expect(retryUnlessRefused(0, new TypeError('Failed to fetch'))).toBe(true);
+    expect(retryUnlessRefused(1, new TypeError('Failed to fetch'))).toBe(false);
+  });
+
   it('defines separate freshness windows for session settings and money figures', () => {
     expect(SESSION_STALE_TIME).toBe(Infinity);
     expect(SESSION_QUERY_OPTIONS).toMatchObject({ staleTime: Infinity, gcTime: Infinity });

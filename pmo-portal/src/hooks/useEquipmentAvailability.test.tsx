@@ -30,7 +30,7 @@ describe('equipment availability hooks', () => {
     const { result } = renderHook(() => useSetStatusBulk(), { wrapper });
     await act(() => result.current.mutateAsync({ date: '2026-01-02', items: [{ asset_id: 'a', status: 'broken' }] }));
     expect(h.setStatusBulk).toHaveBeenCalledWith('2026-01-02', [{ asset_id: 'a', status: 'broken' }]);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['equipment-availability'] });
+    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['equipment-availability'] }));
   });
   it('uploads proof to the server-issued path and propagates upload failure', async () => {
     const file = new File(['photo'], 'photo.jpg', { type: 'image/jpeg' });
@@ -62,7 +62,7 @@ describe('equipment availability hooks', () => {
     expect(h.changeRentalRate).toHaveBeenCalledWith('a', '2026-02-01', '120');
     expect(h.setWorkingHours).toHaveBeenCalledWith('8', expect.anything());
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['equipment-assets'] });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['equipment-availability'] });
+    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['equipment-availability'] }));
   });
   it('runs the invoice comparison without an unproven override unless a reason was supplied', async () => {
     const { result } = renderHook(() => useRentalCheck(), { wrapper });

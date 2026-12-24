@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import { equipmentPlanRepository as repo } from '@/src/lib/repositories/equipmentPlans';
 import type { PlanCategoryInput, PlanSettings } from '@/src/lib/repositories/equipmentPlans';
 import { useOrgId } from '@/src/hooks/useOrgId';
@@ -31,14 +31,25 @@ export function useEquipmentPlanApprovalRoute(planId: string | undefined, enable
   return useOrgQuery([EQUIPMENT_PLAN_QUERY_ROOT, 'route', planId], () => repo.route(planId as string), { enabled: Boolean(planId) && enabled });
 }
 
+/**
+ * A save waits for the reads the next step shows (`waitFor`, by key name); the rest of the plan family refreshes on
+ * its own. A key is `[root, orgId, name, ...]`.
+ */
+function refreshPlans(qc: QueryClient, orgId: string | undefined, waitFor: readonly string[]) {
+  const waited = (query: Query) => waitFor.includes(String(query.queryKey[2]));
+  void qc.invalidateQueries({ queryKey: [EQUIPMENT_PLAN_QUERY_ROOT, orgId], predicate: (query) => !waited(query) });
+  return qc.invalidateQueries({ queryKey: [EQUIPMENT_PLAN_QUERY_ROOT, orgId], predicate: waited });
+}
+
 export function usePlanSettingsMutations() {
   const qc = useQueryClient();
   const orgId = useOrgId();
-  const refresh = () => qc.invalidateQueries({ queryKey: [EQUIPMENT_PLAN_QUERY_ROOT, orgId] });
+  const refreshSettings = () => refreshPlans(qc, orgId, ['settings']);
+  const refreshCategories = () => refreshPlans(qc, orgId, ['categories']);
   return {
-    setSettings: useMutation({ mutationFn: (s: PlanSettings) => repo.setSettings(s), onSuccess: refresh }),
-    upsertCategory: useMutation({ mutationFn: (i: PlanCategoryInput) => repo.upsertCategory(i), onSuccess: refresh }),
-    setCategoryActive: useMutation({ mutationFn: (a: { id: string; active: boolean }) => repo.setCategoryActive(a.id, a.active), onSuccess: refresh }),
+    setSettings: useMutation({ mutationFn: (s: PlanSettings) => repo.setSettings(s), onSuccess: refreshSettings }),
+    upsertCategory: useMutation({ mutationFn: (i: PlanCategoryInput) => repo.upsertCategory(i), onSuccess: refreshCategories }),
+    setCategoryActive: useMutation({ mutationFn: (a: { id: string; active: boolean }) => repo.setCategoryActive(a.id, a.active), onSuccess: refreshCategories }),
   };
 }
 
@@ -46,7 +57,7 @@ export function usePlanSettingsMutations() {
 export function usePlanMutations() {
   const qc = useQueryClient();
   const orgId = useOrgId();
-  const refresh = () => qc.invalidateQueries({ queryKey: [EQUIPMENT_PLAN_QUERY_ROOT, orgId] });
+  const refresh = () => refreshPlans(qc, orgId, ['month']);
   return {
     save: useMutation({ mutationFn: (i: Parameters<typeof repo.save>[0]) => repo.save(i), onSuccess: refresh }),
     submit: useMutation({ mutationFn: (id: string) => repo.submit(id), onSuccess: refresh }),

@@ -31,3 +31,25 @@ it('lean read (approvals preview) issues no route, ceiling or plan-context read'
   expect(h.ceiling).not.toHaveBeenCalled();
   expect(h.plan).not.toHaveBeenCalled();
 });
+it('starts the plan-purchase read before the row read finishes', async () => {
+  setHidePricesActive(false); setPricesHidden(false);
+  vi.clearAllMocks();
+  let finishRow!: (v: unknown) => void;
+  h.single.mockReturnValue(new Promise(resolve => { finishRow = resolve; }));
+  h.plan.mockResolvedValue({ linked: true });
+  const base = { id: 'purchase', status: 'Requested' };
+  h.route.mockResolvedValue([base]);
+  h.ceiling.mockResolvedValue({ ...base });
+  const result = getProcurementDetail('purchase');
+  await vi.waitFor(() => expect(h.plan).toHaveBeenCalledTimes(1));
+  expect(h.route).not.toHaveBeenCalled();
+  finishRow({ data: base, error: null });
+  await result;
+});
+it('a failed row read does not leave the plan read unhandled', async () => {
+  setHidePricesActive(false); setPricesHidden(false);
+  vi.clearAllMocks();
+  h.single.mockResolvedValue({ data: null, error: { message: 'gone', code: 'PGRST116' } });
+  h.plan.mockRejectedValue(new Error('plan failed'));
+  await expect(getProcurementDetail('purchase')).rejects.toBeDefined();
+});

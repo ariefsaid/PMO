@@ -1,3 +1,5 @@
+import { ListState } from '@/src/components/blocks/ListState';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React, { useState } from 'react';
 import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +22,7 @@ export default function HourlyRentalCheck({ assetId, from, to, onChecked }: { as
   const [invoiceId, setInvoiceId] = useState('');
   const [note, setNote] = useState('');
   const invoices = useRentalInvoiceChoices(assetId);
+  const invoicesHold = useHeldFailure(invoices.isError, invoices.isPending, { identity: assetId });
   const refreshChecks = useRefreshRentalChecks();
   const [broken, setBroken] = useState<{ date: string; hours: string }[]>([]);
   const [result, setResult] = useState<HourlyRentalResult | null>(null);
@@ -57,7 +60,7 @@ export default function HourlyRentalCheck({ assetId, from, to, onChecked }: { as
         options={[{ value: '', label: t('availability.choose', 'Choose…') }, ...(invoices.data ?? []).map((i) => ({ value: i.id, label: i.label }))]} />
       <TextField label={t('hourly.note', 'Officer note')} value={note} disabled={busy} onChange={(v) => { clear(); setNote(v); }} />
     </div>
-    {invoices.isError && <p role="alert">{t('hourly.invoicesFailed', 'Supplier invoices could not be loaded.')}</p>}
+    {invoicesHold.failed && <ListState variant="error" quiet title={t('hourly.invoicesFailed', 'Supplier invoices could not be loaded.')} retrying={invoicesHold.retrying} onRetry={() => void invoices.refetch()} className="my-3" />}
     <p className="mt-2 text-sm text-muted-foreground">{t('hourly.evidence', 'Attach dated evidence in Availability before checking. Only proven broken hours are deducted.')}</p>
     {broken.map((day, i) => <div key={i} className="grid gap-3 sm:grid-cols-3 mt-2">
       <DateField label={t('hourly.date', 'Breakdown date')} value={day.date} disabled={busy} onChange={(v) => { clear(); setBroken(broken.map((d, n) => n === i ? { ...d, date: v ?? '' } : d)); }} />

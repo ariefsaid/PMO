@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 export const projectKeys = {
   all: (orgId: string | undefined) => ['projects', orgId] as const,
   byClient: (orgId: string | undefined, clientId: string | undefined) => ['projects', orgId, 'by-client', clientId] as const,
-  milestoneDates: (orgId: string | undefined, ids?: string[]) => ids ? ['milestone-dates', orgId, [...ids].sort()] as const : ['milestone-dates', orgId] as const,
+  milestoneDates: (orgId: string | undefined, ids?: string[], range?: { from: string; to: string } | null) => ids ? ['milestone-dates', orgId, [...ids].sort(), range?.from ?? null, range?.to ?? null] as const : ['milestone-dates', orgId] as const,
   detail: (orgId: string | undefined, id: string | undefined) => ['project', orgId, id] as const,
 };
 

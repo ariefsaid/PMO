@@ -185,7 +185,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
   useIncidentFiles: () => ({ data: [] }),
   useSupervisorMayTask: () => false,
 }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }), useProjectWorkOrderNames: () => ({ data: [] }) }));
 
 
 // IncidentDetail names the linked project with one read by id. It is rendered without a

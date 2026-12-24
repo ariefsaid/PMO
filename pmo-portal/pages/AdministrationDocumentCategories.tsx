@@ -573,7 +573,7 @@ const AdministrationDocumentCategories: React.FC = () => {
         </>}
         notice={<>
           {isPending ? <ListState variant="loading" /> : null}
-          {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
+          {isError ? <ListState variant="error" section={t('administration:documentCategories.listLabel', 'Document categories')} onRetry={() => void refetch()} /> : null}
           {administrationSave && reorderError ? (
             <p role="alert" className="text-control text-destructive-text">
               {reorderError.headline}{reorderError.detail ? ` — ${reorderError.detail}` : ''}

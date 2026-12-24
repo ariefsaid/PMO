@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
-import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
+import { pollEligibility } from '@/src/lib/activePolling';
 
 // Assignment changes can happen in another session while these observers remain mounted.
-const ELIGIBILITY_REFRESH_MS = 60_000;
 
 /**
  * Does the signed-in user have any timesheet to approve or re-open? One narrow row per half, for the
@@ -19,8 +18,7 @@ export function useHasTimesheetApprovalWork(enabled = true) {
   return useQuery<boolean>({
     queryKey: ['timesheet-approval-work', orgId, userId, role],
     queryFn: () => repositories.timesheet.hasApprovalWork(userId!, role),
-    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
-    meta: POLLED_META,
+    ...pollEligibility(),
     enabled: Boolean(orgId && userId) && enabled,
   });
 }

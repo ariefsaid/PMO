@@ -289,10 +289,6 @@ export function useIssuableWorkItems(projectId: string | undefined) {
   return useQuery({ queryKey: ['stock-work-items', orgId, projectId], queryFn: () => repositories.stock.documents.issuableWorkItems(projectId as string), enabled: Boolean(orgId && projectId) });
 }
 
-export function useProjectIssueLines(projectId: string | undefined) {
-  const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-issue-lines', orgId, projectId], queryFn: () => repositories.stock.documents.issueLines(projectId as string), enabled: Boolean(orgId && projectId) });
-}
 /**
  * #3558: the source lines of a stock return, one bounded page at a time. The key carries the project and the search text, so a late
  * answer to an earlier search or project lands under its own key and never in the current list. Off until the list is opened.

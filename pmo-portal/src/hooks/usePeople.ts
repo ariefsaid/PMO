@@ -47,10 +47,11 @@ export function locatePersonPage(input: { id: string; code: string; pageSize: nu
 export function usePeopleMutations() {
   const qc = useQueryClient();
   const repo = repositories.people;
-  const refresh = () => Promise.all([
-    qc.invalidateQueries({ queryKey: ['people'] }),
-    qc.invalidateQueries({ queryKey: ['document-expiry'] }),
-  ]);
+  // The save waits for the register and the person record. The expiry views refresh on their own.
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['document-expiry'] });
+    return qc.invalidateQueries({ queryKey: ['people'] });
+  };
   const create = useMutation({ mutationFn: (v: PersonInput) => repo.create(v), onSuccess: refresh });
   const update = useMutation({ mutationFn: (v: { id: string; input: PersonInput & { code: string } }) => repo.update(v.id, v.input), onSuccess: refresh });
   const markLeft = useMutation({ mutationFn: (v: { id: string; leftOn: string }) => repo.markLeft(v.id, v.leftOn), onSuccess: () => Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['crews'] }), qc.invalidateQueries({ queryKey: ['crew-members'] }), qc.invalidateQueries({ queryKey: ['crew-workers'] })]) });

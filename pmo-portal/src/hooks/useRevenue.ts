@@ -34,11 +34,13 @@ export { nativeDraftInvoicesKey } from './approvalsQueryKeys';
  * Optional `projectId` narrows to one project.
  */
 /** `enabled: false` reads nothing — an absent projectId alone means the org-wide list. */
-export function useSalesInvoices(projectId?: string, { enabled = true }: { enabled?: boolean } = {}) {
+/** `unsettled`: without Paid and Cancelled invoices, which no finance figure counts (`buildFinancePosition`); org-wide only, under its own key. */
+export function useSalesInvoices(projectId?: string, { enabled = true, unsettled = false }: { enabled?: boolean; unsettled?: boolean } = {}) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<SalesInvoiceRow[]>({
     ...salesInvoicesQuery(orgId, projectId),
+    ...(unsettled ? { queryKey: ['salesInvoices', orgId, 'unsettled'], queryFn: () => repositories.revenue.listInvoices({ unsettled: true }) } : {}),
     enabled: enabled && Boolean(orgId),
   });
 }

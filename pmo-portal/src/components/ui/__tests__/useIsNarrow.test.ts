@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useIsNarrow } from '../useIsNarrow';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 
 /**
  * Builds a controllable matchMedia mock for the `(max-width: 639px)` query.

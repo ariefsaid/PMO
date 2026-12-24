@@ -3,6 +3,7 @@ import { projectKeys } from './projectQueryKeys';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import type { MilestoneInput, MilestonePatch } from '@/src/lib/db/milestones';
+import { milestonesQuery } from '@/src/lib/routeQueries/projectArea';
 import { useAuth } from '@/src/auth/useAuth';
 import { useContractBatchPending } from './useContractBatch';
 
@@ -16,8 +17,7 @@ export function useMilestones(projectId: string) {
   const orgId = currentUser?.org_id;
   const batchPending = useContractBatchPending(projectId);
   return useQuery({
-    queryKey: ['milestones', orgId, projectId],
-    queryFn: () => repositories.milestone.list(projectId),
+    ...milestonesQuery(orgId, projectId),
     enabled: Boolean(orgId) && Boolean(projectId) && !batchPending,
   });
 }

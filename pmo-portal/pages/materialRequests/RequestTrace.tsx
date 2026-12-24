@@ -1,3 +1,5 @@
+import { ListState } from '@/src/components/blocks/ListState';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -43,6 +45,7 @@ export const RequestTrace: React.FC<{ req: MaterialRequestDetail; waitingLine: s
   const shortLines = req.lines.filter((l) => lineDelivery(l, doc).state === 'short').length;
   const itemIds = [...new Set(req.lines.map((l) => l.itemId))];
   const purchases = useRequestPurchaseLines(req.projectId, req.workOrderId, itemIds);
+  const purchasesHold = useHeldFailure(purchases.isError, purchases.isPending, { identity: req.id });
   const statusName = useProcurementStatusName();
   const lineOf = new Map(req.lines.map((l) => [l.itemId, l]));
   const loc = getNumberLocale();
@@ -70,8 +73,8 @@ export const RequestTrace: React.FC<{ req: MaterialRequestDetail; waitingLine: s
 
         <div className="border-t border-border pt-3" data-testid="mrq-trace-purchases">
           <h3 className="mb-1 text-control font-medium">{t('purchases.title', 'Purchases of these items on this project')}</h3>
-          {purchases.isPending && itemIds.length > 0 ? <p className="text-control text-muted-foreground">{t('purchases.loading', 'Looking for purchases…')}</p>
-            : purchases.isError ? <p className="text-control text-muted-foreground">{t('purchases.error', 'Purchases could not be read just now. Open Procurement on the project to look.')}</p>
+          {purchasesHold.pending && itemIds.length > 0 ? <p className="text-control text-muted-foreground">{t('purchases.loading', 'Looking for purchases…')}</p>
+            : purchasesHold.failed ? <ListState variant="error" quiet title={t('purchases.error', 'Purchases could not be read just now. Open Procurement on the project to look.')} retrying={purchasesHold.retrying} onRetry={() => void purchases.refetch()} />
             : (purchases.data ?? []).length === 0 ? <p className="text-control text-muted-foreground">{t('purchases.none', 'No purchase you can see orders these items on this project.')}</p>
             : <>
               <ul className="space-y-1">

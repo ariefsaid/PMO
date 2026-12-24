@@ -195,3 +195,19 @@ describe('useTaskMutations', () => {
     expect(task.removeDependency).toHaveBeenCalledWith('t2', 't1');
   });
 });
+
+describe('a run of task saves refreshes the reads once', () => {
+  it('holds the per-task refreshes inside batch and starts one refresh after the last', async () => {
+    task.updateStatus.mockResolvedValue(undefined);
+    const client = freshClient();
+    const inv = vi.spyOn(client, 'invalidateQueries').mockResolvedValue(undefined);
+    const { result } = renderHook(() => useTaskMutations('p1'), { wrapper: wrap(client) });
+    await act(async () => {
+      await result.current.batch(() => Promise.all(['a', 'b', 'c', 'd'].map((id) => result.current.updateStatus.mutateAsync({ id, status: 'Done' }))));
+    });
+    const oneRun = inv.mock.calls.length;
+    inv.mockClear();
+    await act(async () => { await result.current.updateStatus.mutateAsync({ id: 'e', status: 'Done' }); });
+    expect(inv.mock.calls.length).toBe(oneRun); // four saves in a batch cost the same refresh as one save alone
+  });
+});

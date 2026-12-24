@@ -1,3 +1,5 @@
+import { ListState } from '@/src/components/blocks/ListState';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { InsetSection } from '@/src/components/blocks/RecordSection';
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +15,7 @@ import { stockSiteWorkRepository, type StockTagRow } from '@/src/lib/repositorie
 export function StockTagsPanel() {
   const { t } = useTranslation('stock');
   const query = useStockTags(true);
+  const hold = useHeldFailure(query.isError, query.isPending);
   const errorText = useStockErrorText();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<StockTagRow | null>(null);
@@ -30,7 +33,7 @@ export function StockTagsPanel() {
   const archive = useMutation({ mutationFn: ({ id, archived }: { id: string; archived: boolean }) => stockSiteWorkRepository.tags.archive(id, archived), onSuccess: async () => { setArchiveTarget(null); await refresh(); }, onError: (err) => setError(errorText(err)) });
   const startEdit = (tag: StockTagRow) => { setEditing(tag); setName(tag.name); setZeroCost(tag.zero_cost); setPaperRequired(tag.paper_required); };
   return <InsetSection aria-label={t('siteWork.tags.manage')}>
-    {query.isError ? <p role="alert">{t('siteWork.tags.loadError')}</p> : query.isPending ? <p>{t('siteWork.tags.loading')}</p> :
+    {hold.failed ? <ListState variant="error" quiet title={t('siteWork.tags.loadError')} retrying={hold.retrying} onRetry={() => void query.refetch()} /> : hold.pending ? <p>{t('siteWork.tags.loading')}</p> :
       <ul className="space-y-2">{(query.data ?? []).map((tag) => <li key={tag.id} className="flex flex-wrap items-center gap-2">
         <span>{tag.name}{tag.archived_at ? ` · ${t('setup.archivedBadge')}` : ''}</span>
         <Button variant="ghost" size="sm" onClick={() => startEdit(tag)}>{t('setup.actions.edit')}</Button>

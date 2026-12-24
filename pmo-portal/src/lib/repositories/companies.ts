@@ -26,6 +26,7 @@ import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
 import {
   type ContactRow,
   listContacts,
+  listContactNames,
   listContactsPage,
   countContacts,
   listContactsByCompany,
@@ -110,6 +111,7 @@ export const companyRepository: CompanyRepository = {
 
 export const contactRepository: ContactRepository = {
   list: () => wrap(() => listContacts()),
+  listNames: () => wrap(() => listContactNames()),
   listAll: (params) => wrap(() => listContacts(params)),
   listPage: (input) => wrap(() => listContactsPage(input)),
   count: () => wrap(() => countContacts()),

@@ -64,6 +64,8 @@ vi.mock('@/src/components/reui/gantt/gantt', async (importOriginal) => {
 });
 
 import TasksTab from '../tabs/TasksTab';
+// The timeline loads its chart on demand. Loading it here keeps the module load out of the tests' waits.
+import '../ProjectGantt';
 import { clearOwnershipCache, setTaskOwnership, setProjectBindings } from '@/src/lib/adapterSeam/ownershipCache';
 
 const seed = [{

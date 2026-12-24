@@ -1,6 +1,7 @@
 /** Incident repository implementation. */
 import {
   listIncidents,
+  listIncidentSearchRows,
   listIncidentsPage,
   countIncidents,
   getIncident,
@@ -21,6 +22,7 @@ import type { IncidentRepository } from './contracts/incidents';
 
 export const incidentRepository: IncidentRepository = {
   list: (params) => wrap(() => listIncidents(params)),
+  listForSearch: () => wrap(() => listIncidentSearchRows()),
   listPage: (params) => wrap(() => listIncidentsPage(params)),
   count: (scope) => wrap(() => countIncidents(scope)),
   get: (id) => wrap(() => getIncident(id)),

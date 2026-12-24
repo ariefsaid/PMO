@@ -28,8 +28,9 @@ export function useLabourCostMutations() {
   const qc = useQueryClient();
   const orgId = useOrgId();
   const refresh = async () => {
+    // The save waits for the labour lists on screen. The plan-versus-actual figures refresh on their own.
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId] });
     await qc.invalidateQueries({ queryKey: root(orgId) });
-    await qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId] });
   };
   const refreshConflict = async (error: unknown) => {
     if (error && typeof error === 'object' && 'code' in error && error.code === '40001') await refresh();

@@ -70,7 +70,6 @@
     "@blocknote/shadcn": "0.54.0",
     "@date-fns/tz": "^1.5.0",
     "@dnd-kit/core": "6.3.1",
-    "@openuidev/react-lang": "1.1.0",
     "@supabase/supabase-js": "^2.45.0",
     "@tanstack/react-query": "^5.101.0",
     "@tanstack/react-table": "9.3.1",

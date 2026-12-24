@@ -25,7 +25,7 @@ import {
 } from '@/src/hooks/useEquipment';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useLatestStatusDays } from '@/src/hooks/useEquipmentAvailability';
-import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
+import { useProjectWorkOrderNames } from '@/src/hooks/useWorkOrders';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import { isDownStatus, type EquipmentStatus } from '@/src/lib/equipmentMetrics';
 import { statusLabel } from './equipmentStatusLabels';
@@ -74,7 +74,7 @@ const RowAttribution: React.FC<{ projectId: string; attribution: CostAttribution
   attribution.workOrderId || attribution.disciplineId ? <RowAttributionLine projectId={projectId} attribution={attribution} /> : null;
 function useAttributionLabel(projectId: string, attribution: CostAttribution): string {
   const { t } = useTranslation();
-  const workOrders = useProjectWorkOrders(attribution.workOrderId ? projectId : '');
+  const workOrders = useProjectWorkOrderNames(attribution.workOrderId ? projectId : '');
   const disciplines = useCostDisciplines(Boolean(attribution.disciplineId));
   const wo = attribution.workOrderId ? workOrders.data?.find((w) => w.id === attribution.workOrderId) : null;
   const discipline = attribution.disciplineId ? disciplines.data?.find((d) => d.id === attribution.disciplineId) : null;

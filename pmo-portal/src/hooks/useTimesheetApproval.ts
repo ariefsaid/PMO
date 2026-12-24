@@ -5,7 +5,7 @@ import type { TimesheetAwaitingApproval, ReopenableApprovedTimesheet } from '@/s
 import { repositories } from '@/src/lib/repositories';
 import { awaitingApprovalKey } from './approvalsQueryKeys';
 import { timesheetApprovalRouteScope } from './useTimesheetApprovalRoute';
-import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
+import { pollEligibility } from '@/src/lib/activePolling';
 
 export { awaitingApprovalKey } from './approvalsQueryKeys';
 import type { PushNeedingAttention, TimesheetPushState } from '@/src/lib/db/timesheetPush';
@@ -35,7 +35,6 @@ async function pushAfterApprove(timesheetId: string): Promise<void> {
 // ---------------------------------------------------------------------------
 
 // Assignment changes can happen in another session while these observers remain mounted.
-const ELIGIBILITY_REFRESH_MS = 60_000;
 
 /** Cache key for the signed-in user's own timesheet list (same key as useTimesheets). */
 const ownTimesheetsKey = (orgId: string | undefined, userId: string | undefined) =>
@@ -70,8 +69,7 @@ export function useTimesheetsAwaitingApproval(enabled = true) {
   return useQuery<TimesheetAwaitingApproval[]>({
     queryKey: awaitingApprovalKey(orgId, userId, role),
     queryFn,
-    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
-    meta: POLLED_META,
+    ...pollEligibility(),
     enabled: Boolean(orgId && userId) && enabled,
   });
 }
@@ -98,8 +96,7 @@ export function useReopenableApprovedTimesheets() {
   return useQuery<ReopenableApprovedTimesheet[]>({
     queryKey: reopenableApprovedKey(orgId, userId, role),
     queryFn,
-    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
-    meta: POLLED_META,
+    ...pollEligibility(),
     enabled: Boolean(orgId && userId),
   });
 }

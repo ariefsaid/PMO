@@ -1,6 +1,7 @@
 import type { ListPreimage, ListPatch } from '@/src/lib/db/conditionalListWrite';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOrgId } from '@/src/hooks/useOrgId';
+import { useBatchedRefresh } from '@/src/hooks/useBatchedRefresh';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { repositories } from '@/src/lib/repositories';
 import type { SafetyDay, SafetyDetailKind, SafetyListKind } from '@/src/lib/db/safetyDays';
@@ -43,8 +44,11 @@ export function useSafetySummaryDetail(kind: SafetyDetailKind | null, project: s
 export function useSafetyMutations() {
   const orgId = useOrgId();
   const qc = useQueryClient();
-  const onSuccess = () => qc.invalidateQueries({ queryKey: safetyKeys.root(orgId) });
+  // A save waits for the new rows: the next edit compares against them. `batch` holds the per-row refreshes of a fan-out and refreshes once.
+  const { refresh, batch } = useBatchedRefresh(() => qc.invalidateQueries({ queryKey: safetyKeys.root(orgId) }), true);
+  const onSuccess = () => refresh();
   return {
+    batch,
     addItem: useMutation({ mutationFn: (v: { kind: SafetyListKind; label: string }) => repo().addItem(v.kind, v.label), onSuccess }),
     updateItem: useMutation({
       mutationFn: ({ expected, patch }: { expected: ListPreimage; patch: ListPatch }) => repo().conditionalUpdateListItem(expected, patch),

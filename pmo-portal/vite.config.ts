@@ -10,7 +10,7 @@ import { inlineEnglishFallback } from './src/lib/build/inlineEnglishFallback';
 import { catalogueBase, versionedCatalogues } from './src/lib/build/catalogueVersion';
 import { appFileCache } from './src/lib/build/appFileCache';
 import { apiPreconnect } from './src/lib/build/apiPreconnect';
-import { startupPreload } from './src/lib/build/startupPreload';
+import { pageHintSources, startupPreload } from './src/lib/build/startupPreload';
 import { codeSplittingGroups } from './src/lib/build/vendorChunk';
 import { startupGraph } from './src/lib/build/startupGraph';
 import { isDeployBuild } from '../scripts/sourcemapPolicy.mjs';
@@ -161,6 +161,10 @@ const FIRST_PAINT_MODULES = {
   '/projects': ['src/lib/repositories/projects.ts', 'src/lib/repositories/companies.ts'],
 };
 
+// Every signed-in page gets the same early download, from the page list the app itself uses.
+const PAGE_HINTS: Record<string, string[]> = pageHintSources(readFileSync(path.resolve(__dirname, 'routePreload.ts'), 'utf8'));
+for (const [route, files] of Object.entries(FIRST_PAINT_MODULES)) PAGE_HINTS[route] = [...(PAGE_HINTS[route] ?? []), ...files];
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkgVersion),
@@ -192,7 +196,7 @@ export default defineConfig({
         },
       }
     : {}),
-  plugins: [startupGraph({ keepLight: Object.values(FIRST_PAINT_MODULES).flat() }), inlineEnglishFallback(path.resolve(__dirname)), routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload(FIRST_PAINT_MODULES), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
+  plugins: [startupGraph({ keepLight: Object.values(FIRST_PAINT_MODULES).flat() }), inlineEnglishFallback(path.resolve(__dirname)), routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload(PAGE_HINTS), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
   resolve: {
     alias: [
       { find: '@', replacement: path.resolve(__dirname, '.') },

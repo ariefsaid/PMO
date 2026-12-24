@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
-import { ViewToggle } from '../ViewToggle';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { KPITile } from '@/src/components/blocks/figures';
 import { Button } from '@/src/components/blocks/ActionButton';
 

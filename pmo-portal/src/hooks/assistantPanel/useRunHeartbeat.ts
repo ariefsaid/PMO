@@ -54,7 +54,10 @@ export function useRunHeartbeat({ phase, runId, hasPendingQuestion }: UseRunHear
     if (!runId) return;
 
     let cancelled = false;
+    // The poll only reads `last_progress_at`; the server run keeps itself alive. A hidden tab skips the tick
+    // and asks again at once when the tab is shown, so the stuck sign never rests on a stale stamp.
     const poll = async () => {
+      if (document.visibilityState === 'hidden') return;
       try {
         const heartbeat = await repositories.agentRun.getHeartbeat(runId);
         if (cancelled) return;
@@ -70,9 +73,12 @@ export function useRunHeartbeat({ phase, runId, hasPendingQuestion }: UseRunHear
 
     void poll();
     const id = window.setInterval(() => void poll(), HEARTBEAT_POLL_MS);
+    const onShow = () => { if (document.visibilityState !== 'hidden') void poll(); };
+    document.addEventListener('visibilitychange', onShow);
     return () => {
       cancelled = true;
       window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onShow);
     };
   }, [phase, runId]);
 

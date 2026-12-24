@@ -367,3 +367,16 @@ it('starts the expenses page with the same filtered cache key', async () => {
   await waitFor(() => expect(reads.expenses).toHaveBeenCalledWith(filters, 2));
   expect(client.getQueryState(['expense-claims', 'org-1', filters, 'pages', 2])).toBeDefined();
 });
+
+it('starts the windowed timesheet read for plain /timesheets, with the key the screen uses', async () => {
+  const { timesheetsQuery, timesheetVisibleRange, timesheetWeek } = await import('./routeQueries/useTimesheets');
+  const { orgDayDate } = await import('@/src/hooks/useOrgToday');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  reads.timesheets.mockReset().mockResolvedValue([]);
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { timesheets: true }, states: {} });
+  prefetchPrimaryRoute(client, '/timesheets', identity);
+  const range = timesheetVisibleRange(timesheetWeek(orgDayDate()));
+  await waitFor(() => expect(reads.timesheets).toHaveBeenCalledWith('user-1', range));
+  await client.fetchQuery(timesheetsQuery('org-1', 'user-1', range.fromWeek, range.toWeek));
+  expect(reads.timesheets).toHaveBeenCalledTimes(1);
+});

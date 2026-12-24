@@ -39,7 +39,11 @@ test('AC-QCR-025 a PM sees the over-contract flag, raises a request, and a diffe
   const requestUrl = page.url();
   await expect(page.getByTestId('qcr-status')).toHaveAttribute('data-status', 'draft');
 
-  await page.getByRole('button', { name: 'Submit for approval' }).click();
+  // #3540: the main action is in the bar at the foot of the phone page. No menu is opened to reach it.
+  const phoneAction = page.getByTestId('record-mobile-primary');
+  const submit = phoneAction.getByRole('button', { name: 'Submit for approval' });
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await submit.click();
   await expect(page.getByTestId('qcr-status')).toHaveAttribute('data-status', 'pending_approval', { timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await expect(page.getByTestId('qcr-approval-block')).toContainText('cannot approve quantity change requests');
@@ -52,7 +56,9 @@ test('AC-QCR-025 a PM sees the over-contract flag, raises a request, and a diffe
   await expect(request).toHaveAttribute('href', new URL(requestUrl).pathname);
   await request.click();
   await expect(page.getByTestId('qcr-status')).toHaveAttribute('data-status', 'pending_approval', { timeout: 15_000 });
-  await page.getByRole('button', { name: 'Approve' }).click();
+  const approve = phoneAction.getByRole('button', { name: 'Approve' });
+  await expect(approve).toBeInViewport({ ratio: 1 });
+  await approve.click();
   await expect(page.getByTestId('qcr-status')).toHaveAttribute('data-status', 'approved', { timeout: 15_000 });
   await expect(page.getByTestId('qcr-approved-by')).toContainText(financeName);
   await expect(page.getByText(`Raised by ${pmName}`)).toBeVisible();

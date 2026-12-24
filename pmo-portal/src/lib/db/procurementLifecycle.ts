@@ -113,15 +113,6 @@ export const LEGAL_TRANSITIONS: Record<string, string[]> = {
 /** Stable display order for lifecycle charts, derived from the transition graph's canonical order. */
 export const PROCUREMENT_LIFECYCLE_ORDER = Object.keys(LEGAL_TRANSITIONS) as ProcurementStatus[];
 
-/** Sort status aggregates by lifecycle progression without changing the records or their enum values. */
-export function orderByProcurementLifecycle<T extends { status: string }>(rows: readonly T[]): T[] {
-  const rank = new Map<string, number>(PROCUREMENT_LIFECYCLE_ORDER.map((status, index) => [status, index]));
-  return [...rows].sort((left, right) =>
-    (rank.get(left.status) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.status) ?? Number.MAX_SAFE_INTEGER)
-      || left.status.localeCompare(right.status),
-  );
-}
-
 /**
  * Returns true when (from → to) is in the legal transition superset (AC-800/801, FR-PROC-001/002).
  * Pure function; mirrors the map in transition_procurement().
@@ -207,6 +198,10 @@ const detailSelect = (includeQuotations: boolean) => [
  * org_id is NEVER sent — RLS scopes via auth_org_id().
  */
 export async function getProcurementDetail(id: string, opts?: { lean?: boolean }): Promise<ProcurementDetail> {
+  // The plan-purchase read needs only the id, so it starts with the row read (the record page only).
+  const planRead = opts?.lean ? null : getPlanPurchaseSubmitContext(id);
+  // If the row read fails first, this read's own failure must not surface as an unhandled rejection.
+  planRead?.catch(() => undefined);
   await waitForPriceVisibility(undefined, true);
   const pricesHidden = arePricesHidden();
   const { data, error } = await supabase
@@ -223,7 +218,7 @@ export async function getProcurementDetail(id: string, opts?: { lean?: boolean }
   const [[withRoute], withCeiling, planPurchaseContext] = await Promise.all([
     attachApprovalRoutes([base]),
     attachPaymentCeiling(base),
-    getPlanPurchaseSubmitContext(id),
+    planRead!,
   ]);
   return { ...withRoute, ...withCeiling, planPurchaseContext };
 }

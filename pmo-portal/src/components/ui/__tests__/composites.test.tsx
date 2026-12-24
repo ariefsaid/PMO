@@ -1,12 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Kanban, KanbanColumn, KanbanCard } from '../Kanban';
-import { LifecycleStepper } from '../LifecycleStepper';
-import { Funnel } from '../Funnel';
-import { GateNotice } from '../GateNotice';
+import { Kanban, KanbanColumn, KanbanCard } from '@/src/components/blocks/Kanban';
+import { LifecycleStepper } from '@/src/components/blocks/LifecycleStepper';
+import { Funnel } from '@/src/components/blocks/Funnel';
+import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
-import { Tabs } from '../Tabs';
+import { Tabs } from '@/src/components/blocks/Tabs';
 import { StatTiles } from '@/src/components/blocks/figures';
 
 describe('Kanban', () => {
