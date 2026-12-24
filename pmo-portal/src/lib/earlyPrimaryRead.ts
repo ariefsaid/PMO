@@ -18,6 +18,7 @@ import { stockOnHandPageQuery } from './routeQueries/useStockOnHand';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, procurementHeadlineKey } from './procurement/procurementHeadline';
+import { projectAreaReads } from './projectAreaReads';
 import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 
 const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> = {
@@ -37,8 +38,8 @@ export interface EarlyIdentity {
   isCurrent: () => boolean;
 }
 
-function prefetch<T>(client: QueryClient, identity: EarlyIdentity, query: { queryKey: readonly unknown[]; queryFn: (context: { signal: AbortSignal }) => Promise<T>; staleTime?: number }): void {
-  void client.prefetchQuery({
+function prefetch<T>(client: QueryClient, identity: EarlyIdentity, query: { queryKey: readonly unknown[]; queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<T>; staleTime?: number }): Promise<void> {
+  return client.prefetchQuery({
     ...query,
     retry: false,
     queryFn: async (context) => {
@@ -151,8 +152,17 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     return;
   }
   if (path === '/projects') prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
-  else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'company') prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) });
-  else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'manager') prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
+  else if (path === '/' && identity.role && ['company', 'manager'].includes(homeReadByRole[identity.role] ?? '')) {
+    const figures = homeReadByRole[identity.role] === 'company' ? prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) }) : undefined;
+    if (figures) void import('./homeFigureReads').then(async ({ orgContextRead, companyFigureReads }) => {
+      // The first figures follow the dashboard read rather than run beside it, so the database gets one heavy read at a time.
+      await Promise.all([figures, prefetch(client, identity, orgContextRead(identity.orgId))]);
+      if (!identity.isCurrent()) return;
+      for (const query of companyFigureReads(client, identity.orgId, url.searchParams)) if (!client.getQueryState(query.queryKey)) void prefetch<unknown>(client, identity, query);
+    }).catch(() => undefined);
+    // "Waits on you" is on the first screen of both homes, so it does not wait for the figures.
+    prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
+  }
   else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'engineer') {
     prefetch(client, identity, { ...myTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listByAssignee(sessionClient(), identity.userId)) });
     const fromWeek = timesheetWindowFloor(new Date(), 4);
@@ -166,7 +176,10 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
       if (project && project[1] !== 'new' && project[1] !== 'work-in-hand') {
         const id = decodeURIComponent(project[1]);
         prefetch(client, identity, { ...projectQuery(identity.orgId, id), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.getWithRefs(sessionClient(), id, identity.orgId)) });
-
+        for (const query of projectAreaReads(client, identity, id, project[2], url.searchParams)) {
+          // Only the first read of a section starts here; its own hook owns every later one.
+          if (!client.getQueryState(query.queryKey)) prefetch(client, identity, query);
+        }
       }
       else if (order && order[2] !== 'material-completion') prefetch(client, identity, { ...workOrderQuery(identity.orgId, decodeURIComponent(order[1])), queryFn: () => import('./repositories/workOrders').then(({ sessionWorkOrderReads }) => sessionWorkOrderReads.get(sessionClient(), decodeURIComponent(order[1]))) });
     } catch { /* An invalid encoded route is handled by the router. */ }

@@ -3,7 +3,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { maskSelection, priceFn, priceSource, waitForPriceVisibility } from '@/src/lib/priceReadPath';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { fetchAllRowsByKeyset, fetchAllRowsByKeysetRanges } from '@/src/lib/pagedRead';
-import { attachApprovalRoutes } from './approvalRoutes';
+import { attachApprovalRoutes, readRoutesBesideRows } from './approvalRoutes';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
 
 export type ProcurementRow = Tables<'procurements'>;
@@ -328,14 +328,20 @@ export async function listProcurements(
  * the browser; same row shape as `listProcurements` (refs + approval routes). org_id is NEVER sent —
  * RLS scopes rows.
  */
-export async function listProcurementsByProject(projectId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]> {
+export async function listProcurementsByProject(projectId: string, signal?: AbortSignal, opts?: { openCommitments?: boolean }): Promise<ProcurementWithRefs[]> {
+  // The rows-first read: a list that shows no commitment figure need not wait for them, and its approval routes start
+  // from the request ids alone, so they arrive with the rows instead of one round trip after them.
+  const rowsFirst = opts?.openCommitments === false;
+  const routes = rowsFirst
+    ? readRoutesBesideRows(supabase.from(priceSource('procurements') as 'procurements').select('id').eq('project_id', projectId).eq('status', 'Requested').order('id', { ascending: true }).limit(1000))
+    : undefined;
   const data = await fetchAllRowsByKeyset((afterId, limit) => {
     let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(PROJECT_DETAIL_SELECT))
       .eq('project_id', projectId).order('id', { ascending: true }).limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
   }, undefined, signal);
-  return attachCommitmentsAndRoutes(data);
+  return rowsFirst ? attachApprovalRoutes(data, supabase, routes) : attachCommitmentsAndRoutes(data);
 }
 
 /**

@@ -62,7 +62,7 @@ export interface ProcurementRepository {
   list(): Promise<ProcurementListRow[]>;
   list(opts?: ProcurementListOptions): Promise<ProcurementWithRefs[]>;
   /** One project's procurements (refs + approval routes), filtered server-side. */
-  listByProject(projectId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]>;
+  listByProject(projectId: string, signal?: AbortSignal, opts?: { openCommitments?: boolean }): Promise<ProcurementWithRefs[]>;
   /** The SQL open-commitment position for one project (ADR-0093). */
   getProjectCommittedSpend(projectId: string): Promise<ProjectCommittedSpend>;
   /** Approved-but-not-yet-ordered demand for one project (ADR-0034). */

@@ -420,6 +420,9 @@ const has = (set: Role[], role: Role | null): boolean => role != null && set.inc
 export const moneyScoped = (role: Role | null, builtInRoleKey: string | null | undefined): boolean =>
   role === 'Project Manager' && (!builtInRoleKey || builtInRoleKey === 'project_manager' || builtInRoleKey === 'deputy_project_manager');
 
+/** Whether the purchase list reads each purchase's linked accounting documents: an Engineer's list shows none. */
+export const listsPurchaseDocuments = (role: Role | null): boolean => role !== 'Engineer';
+
 /**
  * Lists that a Project Manager-level person sees for their own projects only (procurement). The Operational Manager (2911)
  * oversees every project, so its lists are not narrowed; the database reads decide what each list holds.

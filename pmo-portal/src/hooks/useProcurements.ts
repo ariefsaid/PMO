@@ -6,6 +6,7 @@ import { procurementsKey, requestedProcurementsKey } from './approvalsQueryKeys'
 import { useOrgReadsErpLedger } from './useOrgReadsErpLedger';
 import { useInboxQueryFn } from './inboxQueryFn';
 import { requestedProcurementsOf } from '@/src/lib/approvals/inboxMappers';
+import { projectProcurementsQuery } from '@/src/lib/routeQueries/projectArea';
 
 export { procurementsKey } from './approvalsQueryKeys';
 
@@ -42,12 +43,15 @@ export function useProcurements(opts?: { withRefs?: boolean; withSharedDetails?:
  * Procurement for ONE project, filtered server-side. Keyed `['procurements', orgId, 'by-project', id]`, i.e. under the `['procurements', orgId]` prefix, so every
  * existing invalidation refetches it; the Overview and Procurement tabs share one cache entry.
  */
-export function useProjectProcurements(projectId: string | null | undefined) {
+export function useProjectProcurements(projectId: string | null | undefined, opts?: { openCommitments?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  // `openCommitments: false` is for a list that shows no commitment figure (the Procurement tab): its rows do not
+  // wait for that read. It has its own key under the same prefix, so every invalidation refetches it. Money readers
+  // keep the default, whose rows carry `open_commitment`.
+  const rowsOnly = opts?.openCommitments === false;
   return useQuery<ProcurementWithRefs[]>({
-    queryKey: ['procurements', orgId, 'by-project', projectId],
-    queryFn: ({ signal }) => repositories.procurement.listByProject(projectId as string, signal),
+    ...projectProcurementsQuery(orgId, projectId, rowsOnly),
     enabled: Boolean(orgId && projectId),
   });
 }

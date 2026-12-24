@@ -90,6 +90,15 @@ it('starts the project manager home waiting snapshot using the screen key', asyn
   expect(client.getQueryData(['home-needs', 'org-1', 'user-1', 'Project Manager', false])).toEqual({ sources: { approvals: [] }, failed: [], counts: {} });
 });
 
+it('starts the company home waiting snapshot beside its figures, with the screen key', async () => {
+  reads.dashboard.mockReset().mockResolvedValue({ active_projects: 2 });
+  reads.home.mockReset().mockResolvedValue({ sources: {}, failed: [], counts: {} });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+  prefetchPrimaryRoute(client, '/', identity);
+  await waitFor(() => expect(client.getQueryData(['home-needs', 'org-1', 'user-1', 'Admin', false])).toBeDefined());
+  expect(reads.dashboard).toHaveBeenCalledTimes(1);
+});
+
 it('starts project and work-order records with the same keys used by their screens', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   reads.project.mockReset().mockResolvedValue({ id: 'project-1' });

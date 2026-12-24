@@ -64,7 +64,6 @@ import { DeferredSurveyHost } from '@/src/components/shell/DeferredSurveyHost';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
 import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
-import { usePriceVisibilitySync } from '@/src/hooks/useHidePrices';
 import { withAccountingGroupCrumb } from '@/pages/admin/settingsGroups';
 
 type RouteTable = typeof import('./appRoutes');
@@ -189,7 +188,6 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const [paletteSeen, setPaletteSeen] = useState(false);
   useEffect(() => { if (paletteOpen) setPaletteSeen(true); }, [paletteOpen]);
   const [railOpen, setRailOpen] = useState(false);
-  usePriceVisibilitySync();
   const paletteTriggerRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (router) return subscribeToRoutePreloads(router, preload);
@@ -638,9 +636,8 @@ export interface AppProps {
 }
 
 export const RoutedApp: React.FC<AppProps> = ({ router: injectedRouter }) => {
-  const { currentUser, role } = useAuth();
+  const { currentUser } = useAuth();
   const [router] = useState<DataRouter>(() => injectedRouter ?? createAppRouter());
-  usePrimaryRoutePrefetch(router, role, true);
   return (
     <>
       {/* Non-prod backend ribbon (renders null in prod) — see VITE_APP_ENV in docs/environments.md. */}

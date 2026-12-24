@@ -2,7 +2,7 @@ import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload
 import { preloadNamespaces } from '@/src/lib/i18n';
 import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorPreload';
 import { preloadAdministrationSection } from './pages/admin/panels';
-import { OverviewContent, PROJECT_TAB_CHUNKS, TasksTab } from './pages/project-detail/lazyProjectChunks';
+import { OverviewContent, PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 import { LoginPage, TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage } from './publicPages';
 
 export { LoginPage, TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage };
@@ -126,9 +126,10 @@ const PROJECT_TAB_CHUNKS_BY_PATH: Record<string, PreloadableRouteChunk[]> = Obje
 const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
   orders: ['project', 'workOrderPva', 'workOrders', 'status', 'commonPages'],
   budget: ['project', 'commonPages', 'finance', 'ui', 'status', 'dashboard', 'projects', 'home', 'recordFolders'],
-  procurement: ['project', 'procurement', 'commonPages'],
+  procurement: ['project', 'procurement', 'procurementList', 'projects', 'status', 'finance', 'recordFolders', 'ui', 'commonPages'],
   materials: ['project', 'stock', 'commonPages'],
   tasks: ['project', 'commonPages', 'tasks'],
+  issues: ['project', 'incidents', 'projects', 'status', 'finance', 'recordFolders', 'ui', 'commonPages'],
   documents: ['project', 'documentViewer', 'commonPages'],
   contract: ['project', 'projectTabs', 'stock', 'timeAndMaterials', 'commonPages'],
 };
@@ -303,10 +304,7 @@ function routePatternMatches(pattern: string, pathname: string): boolean {
 
 /** The chunks `preloadForPath` will fire for this pathname (unit-test seam). */
 export function preloadsForPath(pathname: string): PreloadableRouteChunk[] {
-  const rule = preloadRuleForPath(pathname);
-  if (!rule) return [];
-  return rule.path.startsWith('/projects/:projectId') && !rule.chunks.includes(TasksTab)
-    ? [...rule.chunks, TasksTab] : rule.chunks;
+  return preloadRuleForPath(pathname)?.chunks ?? [];
 }
 
 export function normalizePath(pathname: string): string {
@@ -335,6 +333,9 @@ function firstReadRepository(rulePath: string): Promise<unknown> | undefined {
   // The figures read starts as soon as its own module is loaded, so that module joins the route chunk's start rather than queueing behind the rail's chunks.
   if (rulePath === '/finance') return Promise.all([import('@/src/lib/repositories/revenue'), import('@/src/lib/db/financeHub')]);
   if (rulePath === '/projects/:projectId/tasks') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/tasks')]);
+  if (rulePath === '/projects/:projectId/procurement') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/procurement'), import('@/src/lib/repositories/erpPurchases')]);
+  if (rulePath === '/projects/:projectId/issues') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/incidents')]);
+  if (rulePath === '/projects/:projectId' || rulePath === '/projects/:projectId/overview') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/projectOverview'), import('@/src/lib/repositories/tasks'), import('@/src/lib/repositories/revenue'), import('@/src/lib/repositories/procurement')]);
   if (rulePath.startsWith('/projects/:projectId')) return import('@/src/lib/repositories/projects');
   if (rulePath.startsWith('/work-orders/:id') && !rulePath.endsWith('/material-completion')) return import('@/src/lib/repositories/workOrders');
   return undefined;

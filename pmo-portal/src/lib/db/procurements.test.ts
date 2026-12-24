@@ -506,6 +506,57 @@ describe('listProcurementsByProject', () => {
   });
 });
 
+describe('listProcurementsByProject without open commitments', () => {
+  it('rows-first: the open commitments read is not made, the approval routes still are, and no figure is invented', async () => {
+    makeBuilder({ data: [{ id: 'pr1', project_id: 'proj-1', status: 'Requested' }], error: null });
+    rpcSpy.mockReset().mockResolvedValue({ data: [], error: null });
+    const out = await listProcurementsByProject('proj-1', undefined, { openCommitments: false });
+    expect(rpcSpy).not.toHaveBeenCalledWith('procurement_open_commitments', expect.anything());
+    expect(rpcSpy).toHaveBeenCalledWith('get_procurement_approval_routes', { p_ids: ['pr1'] });
+    expect(out.map((r) => r.id)).toEqual(['pr1']);
+    expect(out[0]).not.toHaveProperty('open_commitment');
+  });
+});
+
+describe('listProcurementsByProject rows-first approval routes', () => {
+  const route = (id: string) => ({ procurement_id: id, route: 'flat', reason: 'over_budget', approvers: [], request_amount: 1, line_budget: null, line_used: null });
+  /** The id read is the one that filters on status; the row read answers when `rows` settles. */
+  const twoReads = (ids: { data: unknown; error: unknown }, rows: Promise<{ data: unknown; error: unknown }>) => mockFrom.mockImplementation(() => {
+    let byStatus = false;
+    const builder = { select: () => builder, order: () => builder, gt: () => builder, limit: () => builder,
+      eq: (column: string) => { byStatus ||= column === 'status'; return builder; },
+      then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) => (byStatus ? Promise.resolve(ids) : rows).then(resolve, reject) };
+    return builder;
+  });
+  const requested = [{ id: 'a', status: 'Requested' }, { id: 'b', status: 'Requested' }, { id: 'c', status: 'Ordered' }];
+
+  it('reads the routes while the rows still download', async () => {
+    let arrive!: (v: { data: unknown; error: unknown }) => void;
+    twoReads({ data: [{ id: 'a' }, { id: 'b' }], error: null }, new Promise((done) => { arrive = done; }));
+    rpcSpy.mockReset().mockImplementation((_fn: string, args: { p_ids: string[] }) => Promise.resolve({ data: args.p_ids.map(route), error: null }));
+    const result = listProcurementsByProject('proj-1', undefined, { openCommitments: false });
+    await vi.waitFor(() => expect(rpcSpy).toHaveBeenCalledWith('get_procurement_approval_routes', { p_ids: ['a', 'b'] }));
+    arrive({ data: requested, error: null });
+    expect((await result).map((r) => r.approvalRoute?.procurementId)).toEqual(['a', 'b', undefined]);
+    expect(rpcSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the route of a request submitted after the ids were read, and drops one that is no longer requested', async () => {
+    twoReads({ data: [{ id: 'a' }, { id: 'c' }], error: null }, Promise.resolve({ data: requested, error: null }));
+    rpcSpy.mockReset().mockImplementation((_fn: string, args: { p_ids: string[] }) => Promise.resolve({ data: args.p_ids.map(route), error: null }));
+    const out = await listProcurementsByProject('proj-1', undefined, { openCommitments: false });
+    expect(out.map((r) => r.approvalRoute?.procurementId)).toEqual(['a', 'b', undefined]);
+    expect(rpcSpy).toHaveBeenLastCalledWith('get_procurement_approval_routes', { p_ids: ['b'] });
+  });
+
+  it('reads the routes from the rows when the id read fails', async () => {
+    twoReads({ data: null, error: { message: 'boom' } }, Promise.resolve({ data: requested, error: null }));
+    rpcSpy.mockReset().mockImplementation((_fn: string, args: { p_ids: string[] }) => Promise.resolve({ data: args.p_ids.map(route), error: null }));
+    const out = await listProcurementsByProject('proj-1', undefined, { openCommitments: false });
+    expect(out.map((r) => r.approvalRoute?.procurementId)).toEqual(['a', 'b', undefined]);
+  });
+});
+
 describe('listProcurementsByProject starts its two follow-up reads together', () => {
   const requested = [{ id: 'pr1', project_id: 'proj-1', status: 'Requested' }, { id: 'pr2', project_id: 'proj-1', status: 'Ordered' }];
   const route = { procurement_id: 'pr1', route: 'amount', reason: 'x', approvers: [{ id: 'a1', full_name: 'A' }], request_amount: 5, line_budget: null, line_used: null };

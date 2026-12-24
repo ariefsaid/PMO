@@ -245,7 +245,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const mayOrder = scopedPurchaseRead ? scopedQuery.first?.mayOrder === true : legacyMayOrder;
   const mayReadAllCases = scopedPurchaseRead ? scopedQuery.first?.mayReadAllCases === true : legacyMayReadAllCases;
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !fixedProjectId && !scopedPurchaseRead && listScope.ready && loadProcurements && (!stageHeadline || fullListStarted) });
-  const projectProcurementsQuery = useProjectProcurements(fixedProjectId);
+  const projectProcurementsQuery = useProjectProcurements(fixedProjectId, { openCommitments: false });
   const { data, isPending, isError, refetch } = fixedProjectId ? projectProcurementsQuery : scopedPurchaseRead ? scopedQuery : companyQuery;
   // The import wizards' project and supplier lists are read when the More menu (their only entry) first opens.
   const [referencesWanted, setReferencesWanted] = useState(false);
@@ -324,7 +324,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
   // Older cached rows have no embedded document list. Never treat missing evidence as zero.
   const includesDocuments = scopedPurchaseRead && (data ?? scopedQuery.loaded ?? scopedQuery.first?.rows ?? []).every(row => Array.isArray(row.linkedPurchaseDocuments));
-  const legacyDocuments = useErpPurchases(fixedProjectId, { enabled: !includesDocuments && !isEngineer && afterFirstData });
+  // A project's list shows nothing until it has them, so there they start with the rows.
+  const legacyDocuments = useErpPurchases(fixedProjectId, { enabled: !includesDocuments && !isEngineer && (Boolean(fixedProjectId) || afterFirstData) });
   const scopedDocuments = useMemo(() => data?.flatMap(row => row.linkedPurchaseDocuments ?? []), [data]);
   const linkedDocuments = includesDocuments ? { data: scopedDocuments, isPending: false, isError: false, refetch } : legacyDocuments;
   const all = useMemo(() => {

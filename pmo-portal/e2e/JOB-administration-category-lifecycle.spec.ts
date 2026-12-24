@@ -8,6 +8,8 @@ test.setTimeout(90_000);
 async function action(page: Page, card: Locator, name: string, item: string) {
   await card.getByRole('button', { name: `More actions for ${name}` }).click();
   await page.getByRole('menuitem', { name: item, exact: true }).click();
+  // The menu fades out. The next card's menu has items with the same names, so wait until this one is gone.
+  await expect(page.getByRole('menuitem')).toHaveCount(0);
 }
 
 test('Administrator stages, resets and saves the category lifecycle', async ({ page }) => {

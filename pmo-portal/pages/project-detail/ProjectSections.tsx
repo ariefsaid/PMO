@@ -24,8 +24,6 @@ import {
 import { useOverdueReceivables } from '@/src/hooks/useProjectPosition';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { useBudgetFirstContent } from './BudgetFirstContentContext';
-import { OverviewReadAhead } from './OverviewReadAhead';
-import { IssuesReadAhead } from './IssuesReadAhead';
 
 import { AREAS, type Area } from './projectDetailAreas';
 import type { PhasePlannerRequest } from './ProjectBlocks';
@@ -173,9 +171,10 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     return afterPaintIdle(() => setActivityProject(project.id));
   }, [overviewPending, panel, project.id, budgetContentReady]);
   useEffect(() => {
-    if (!firstContentReady || overviewPending || panel !== 'overview') return;
+    if (!firstContentReady || (overviewPending && panel === 'overview')) return;
     return afterPaintIdle(() => {
-      for (const next of AREAS) preloadProjectTab(next);
+      // Overview readies every section. Another section readies Tasks, the most opened one, once its own content shows.
+      for (const next of panel === 'overview' ? AREAS : ['tasks'] as const) preloadProjectTab(next);
     });
   }, [project.id, overviewPending, panel, firstContentReady]);
   const items: TabItem<Area>[] = areas.map((a) => {
@@ -225,8 +224,6 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         phonePicker={{ title: t('projectDetail.tabs.pickerTitle', 'Project sections'), position: (index, total) => t('projectDetail.tabs.position', '{{index}} of {{total}}', { index, total }) }}
         sidePanel={<>{activityProject === project.id && <WhenNearViewport minHeight={0}><React.Suspense fallback={null}><ProjectSideActivity projectId={project.id} title={isPipeline ? t('projectDetail.activity.notesTitle', 'Notes and activity') : undefined} /></React.Suspense></WhenNearViewport>}</>}
       >
-      {panel === 'issues' && !isPipeline && <IssuesReadAhead projectId={project.id} />}
-      {panel === 'overview' && !isPipeline && <OverviewReadAhead projectId={project.id} />}
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0">
         <Suspended>
           {panel === 'overview' && overviewPending

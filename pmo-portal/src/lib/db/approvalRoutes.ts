@@ -47,6 +47,23 @@ export function attachRawApprovalRoutes<T extends { id: string }>(rows: T[], raw
   });
 }
 
+export interface EarlyRoutes { ids: Set<string>; routes: ApprovalRoute[] }
+
+/**
+ * The routes of the requests a list is about to show, read from their ids alone while the full rows still download.
+ * Null when either read fails: `attachApprovalRoutes` then reads them for the rows, as it does without this.
+ */
+export async function readRoutesBesideRows(requestedIds: PromiseLike<{ data: { id: string }[] | null; error: unknown }>, client: typeof supabase = supabase): Promise<EarlyRoutes | null> {
+  try {
+    const { data, error } = await requestedIds;
+    if (error || !data) return null;
+    const ids = data.map((row) => row.id);
+    return { ids: new Set(ids), routes: await getProcurementApprovalRoutes(ids, client) };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Attach each Requested row's route (FR-APR-030/032), one RPC for the whole page (NFR-APR-003).
  * ponytail: a failed read leaves rows unrouted — the UI then applies the OD-PROC-1 role matrix
@@ -56,16 +73,21 @@ export function attachRawApprovalRoutes<T extends { id: string }>(rows: T[], raw
 export async function attachApprovalRoutes<T extends { id: string; status: string }>(
   rows: T[],
   client: typeof supabase = supabase,
+  early?: Promise<EarlyRoutes | null>,
 ): Promise<(T & { approvalRoute?: ApprovalRoute })[]> {
   const ids = rows.filter((r) => r.status === 'Requested').map((r) => r.id);
   if (ids.length === 0) return rows;
   let routes: ApprovalRoute[];
   try {
-    routes = await getProcurementApprovalRoutes(ids, client);
+    const known = await early;
+    // A request submitted between the two reads is not in the early answer, so its route is read here.
+    const missing = known ? ids.filter((id) => !known.ids.has(id)) : ids;
+    routes = [...(known?.routes ?? []), ...await getProcurementApprovalRoutes(missing, client)];
   } catch {
     return rows;
   }
-  const byId = new Map(routes.map((r) => [r.procurementId, r]));
+  const requested = new Set(ids);
+  const byId = new Map(routes.filter((r) => requested.has(r.procurementId)).map((r) => [r.procurementId, r]));
   return rows.map((r) => {
     const route = byId.get(r.id);
     return route ? { ...r, approvalRoute: route } : r;
