@@ -45,7 +45,6 @@ import DocumentsDialogs, { transitionActionLabel } from './DocumentsDialogs';
 
 import { DataTable, TableFrame, type DataTableSelection, type SortState } from '@/src/components/templates/table';
 import { usePageSize } from '@/src/hooks/usePageSize';
-/** Rows per register page (the shared list pager's page size). */
 
 export interface DocumentsTabProps {
   projectId: string;

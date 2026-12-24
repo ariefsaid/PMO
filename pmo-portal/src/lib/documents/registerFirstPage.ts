@@ -1,6 +1,6 @@
 import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 import { documentCategoryLabel } from '@/src/lib/documentCategories';
-import { i18next, preloadNamespaces } from '@/src/lib/i18n';
+import { i18next } from '@/src/lib/i18n';
 import { repositories, type DocStatus } from '@/src/lib/repositories';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
@@ -26,7 +26,8 @@ export const documentRegisterFirstPage = (t: Translate): DocumentRegisterPageOpt
 
 /** The tab's own read and key. The names must be translated first, because the key holds them. */
 export async function documentRegisterFirstPageQuery(orgId: string | undefined, projectId: string) {
-  await preloadNamespaces(['project']);
+  if (!i18next.isInitialized) await new Promise<void>((started) => i18next.on('initialized', () => started()));
+  await i18next.loadNamespaces(['project', 'status']);
   const options = documentRegisterFirstPage(i18next.getFixedT(null, 'project'));
   return { queryKey: ['project-documents', orgId, projectId, 'register', options] as const, queryFn: () => repositories.document.listRegisterPage(projectId, options) };
 }

@@ -206,7 +206,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     const list = prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
     // The risk flags gate the rows' money cells, so they start with the list rather than at page mount.
     const health = prefetch(client, identity, projectListHealthQuery(identity.orgId, identity.userId, identity.profileRole, identity.builtInRoleKey));
-    if (identity.role && homeReadByRole[identity.role] === 'engineer') prefetch(client, identity, myTasksQuery(identity.orgId, identity.userId));
+    if (identity.role && homeReadByRole[identity.role] === 'engineer') prefetch(client, identity, { ...myTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listByAssignee(sessionClient(), identity.userId)) });
     // The list and the flags set the order, so they set which rows are on the first page. The rows' figures follow them.
     // An Engineer opens on their own projects, which wait for their tasks.
     if (identity.role && homeReadByRole[identity.role] !== 'engineer') void Promise.all([list, health]).then(startPageReads);
