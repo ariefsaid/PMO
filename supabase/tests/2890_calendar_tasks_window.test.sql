@@ -33,14 +33,14 @@ insert into project_milestones (id, org_id, project_id, name, sort_order) values
   ('28900000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT group phase', 91);
 insert into task_groups (id, org_id, project_id, name, milestone_id) values
   ('28900000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT group', '28900000-0000-0000-0000-0000000000c2');
+-- One archived and one tombstoned task in the window: neither is listed. Chosen before this test adds its own tasks, so it never picks one of them.
+update tasks set archived_at = now() where id = (select id from tasks where end_date >= '2025-09-01' order by id limit 1);
+update tasks set tombstoned_at = now() where id = (select id from tasks where end_date >= '2025-09-01' and archived_at is null order by id desc limit 1);
+
 insert into tasks (id, org_id, project_id, name, status, end_date, milestone_id, task_group_id) values
   ('28900000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT direct', 'To Do', '2031-01-05', '28900000-0000-0000-0000-0000000000c1', null),
   ('28900000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT grouped', 'To Do', '2031-01-06', null, '28900000-0000-0000-0000-0000000000d1'),
   ('28900000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT loose', 'To Do', '2031-01-07', null, null);
-
--- One archived and one tombstoned task in the window: neither is listed.
-update tasks set archived_at = now() where id = (select id from tasks where end_date >= '2025-09-01' order by id limit 1);
-update tasks set tombstoned_at = now() where id = (select id from tasks where end_date >= '2025-09-01' and archived_at is null order by id desc limit 1);
 
 set local role authenticated;
 
