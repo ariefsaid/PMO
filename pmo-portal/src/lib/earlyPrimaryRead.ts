@@ -20,6 +20,7 @@ import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from './procurement/procurementHeadline';
 import { projectAreaReads } from './projectAreaReads';
+import { moneyScopeQuery } from './routeQueries/projectArea';
 import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 
 const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> = {
@@ -223,9 +224,19 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
       if (project && project[1] !== 'new' && project[1] !== 'work-in-hand') {
         const id = decodeURIComponent(project[1]);
         prefetch(client, identity, { ...projectQuery(identity.orgId, id), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.getWithRefs(sessionClient(), id, identity.orgId)) });
-        for (const query of projectAreaReads(client, identity, id, project[2], url.searchParams)) {
+        const reads = projectAreaReads(client, identity, id, project[2], url.searchParams);
+        for (const query of reads) {
           // Only the first read of a section starts here; its own hook owns every later one.
-          if (!client.getQueryState(query.queryKey)) prefetch(client, identity, query);
+          if (!query.afterMoneyScope && !client.getQueryState(query.queryKey)) prefetch(client, identity, query);
+        }
+        const gated = reads.filter((query) => query.afterMoneyScope);
+        if (gated.length) {
+          // The page shows these only for a project in the person's money scope, so they start once that answer lists it.
+          const scope = moneyScopeQuery(identity.userId);
+          void prefetch(client, identity, scope).then(() => {
+            if (!identity.isCurrent() || !client.getQueryData<string[]>(scope.queryKey)?.includes(id)) return;
+            for (const query of gated) if (!client.getQueryState(query.queryKey)) prefetch(client, identity, query);
+          });
         }
       }
       else if (order && order[2] !== 'material-completion') prefetch(client, identity, { ...workOrderQuery(identity.orgId, decodeURIComponent(order[1])), queryFn: () => import('./repositories/workOrders').then(({ sessionWorkOrderReads }) => sessionWorkOrderReads.get(sessionClient(), decodeURIComponent(order[1]))) });
