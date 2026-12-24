@@ -56178,6 +56178,16 @@
     },
     {
       "schema": "public",
+      "name": "purchases_costed_as_stock",
+      "arguments": "p_purchase_ids uuid[]",
+      "argumentNames": [
+        "p_purchase_ids",
+        "purchase_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "purge_connect_sends_on_disconnect",
       "arguments": "",
       "argumentNames": null,
