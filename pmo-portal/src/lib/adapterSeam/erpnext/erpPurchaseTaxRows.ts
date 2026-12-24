@@ -75,36 +75,54 @@ export async function findDefaultPurchaseTaxTemplate(deps: ErpClientDeps, compan
   return found.length > 0 ? String(found[0].name) : null;
 }
 
+/** Why PMO cannot send this template row, judged without any read; undefined when it can. */
+function rowRefusal(templateName: string, row: Record<string, unknown>): Error | undefined {
+  if (row.charge_type !== 'On Net Total') {
+    return new AdapterError('commit-rejected', `The purchase tax template "${templateName}" has a "${String(row.charge_type)}" row; only "On Net Total" rows can be sent for a supplier invoice`);
+  }
+  const rate = Number(row.rate);
+  const category = row.category ?? 'Total';
+  const addDeduct = row.add_deduct_tax ?? 'Add';
+  if (typeof row.account_head !== 'string' || !row.account_head || !Number.isFinite(rate)
+      || !(CATEGORIES as readonly unknown[]).includes(category) || !(ADD_DEDUCT as readonly unknown[]).includes(addDeduct)) {
+    return new AdapterError('commit-rejected', `The purchase tax template "${templateName}" has an incomplete row`);
+  }
+  if (rate < 0) return malformedWithholding(templateName, 'a row has a negative rate');
+  if (rate > 100) return malformedWithholding(templateName, 'a row has a rate above 100%');
+  if (addDeduct === 'Deduct') {
+    if (category !== 'Total') return malformedWithholding(templateName, 'a withholding row must count toward the invoice total only');
+    if (Number(row.included_in_print_rate) === 1) return malformedWithholding(templateName, 'a withholding row cannot be included in the item price');
+  }
+  return undefined;
+}
+
 export async function resolvePurchaseTaxRows(deps: ErpClientDeps, company: string, templateName: string): Promise<ErpPurchaseTaxRow[]> {
   const notUsable = `The purchase tax template "${templateName}" is not an enabled Purchase Taxes and Charges Template for this company in ERPNext. Pick another template (or enter the tax amounts), then record the invoice again.`;
-  const found = await listDocsByFilters(deps, TEMPLATE, [['name', '=', templateName], ['company', '=', company], ['disabled', '=', 0]], ['name'], 2);
+  // Both checks stay, and are asked together. The list answer is judged first, so a template it does not hold is refused as
+  // before; a failed read of the template itself counts only after the list accepts it.
+  const [found, read] = await Promise.all([
+    listDocsByFilters(deps, TEMPLATE, [['name', '=', templateName], ['company', '=', company], ['disabled', '=', 0]], ['name'], 2),
+    getDoc(deps, TEMPLATE, templateName).then((doc) => ({ doc }), (error: unknown) => ({ error })),
+  ]);
   if (found.length !== 1) throw new AppError(notUsable, 'config-rejected');
-  const template = (await getDoc(deps, TEMPLATE, templateName)) as { company?: unknown; disabled?: unknown; taxes?: Array<Record<string, unknown>> } | null;
+  if ('error' in read) throw read.error;
+  const template = read.doc as { company?: unknown; disabled?: unknown; taxes?: Array<Record<string, unknown>> } | null;
   if (!template || template.company !== company || Number(template.disabled) !== 0) throw new AppError(notUsable, 'config-rejected');
   const rows: ErpPurchaseTaxRow[] = [];
   let withheldRate = 0;
+  const withheldAccounts: string[] = [];
+  /** The first row PMO cannot send. The accounts of the withholding rows before it are still judged first, as when each row was read in turn. */
+  let refusal: Error | undefined;
   for (const row of template.taxes ?? []) {
-    if (row.charge_type !== 'On Net Total') {
-      throw new AdapterError('commit-rejected', `The purchase tax template "${templateName}" has a "${String(row.charge_type)}" row; only "On Net Total" rows can be sent for a supplier invoice`);
-    }
-    const account = typeof row.account_head === 'string' ? row.account_head : '';
+    refusal = rowRefusal(templateName, row);
+    if (refusal) break;
+    const account = row.account_head as string;
     const rate = Number(row.rate);
     const category = row.category ?? 'Total';
     const addDeduct = row.add_deduct_tax ?? 'Add';
-    if (!account || !Number.isFinite(rate)
-        || !(CATEGORIES as readonly unknown[]).includes(category) || !(ADD_DEDUCT as readonly unknown[]).includes(addDeduct)) {
-      throw new AdapterError('commit-rejected', `The purchase tax template "${templateName}" has an incomplete row`);
-    }
-    if (rate < 0) throw malformedWithholding(templateName, 'a row has a negative rate');
-    if (rate > 100) throw malformedWithholding(templateName, 'a row has a rate above 100%');
     const included: 0 | 1 = Number(row.included_in_print_rate) === 1 ? 1 : 0;
     if (addDeduct === 'Deduct') {
-      if (category !== 'Total') throw malformedWithholding(templateName, 'a withholding row must count toward the invoice total only');
-      if (included === 1) throw malformedWithholding(templateName, 'a withholding row cannot be included in the item price');
-      const ledger = await readAccount(deps, account);
-      if (ledger?.root_type !== 'Liability') {
-        throw malformedWithholding(templateName, 'a withholding row must post to a tax-payable (liability) account');
-      }
+      withheldAccounts.push(account);
       withheldRate += rate;
     }
     const costCenter = typeof row.cost_center === 'string' && row.cost_center ? row.cost_center : '';
@@ -117,6 +135,11 @@ export async function resolvePurchaseTaxRows(deps: ErpClientDeps, company: strin
       ...(costCenter ? { cost_center: costCenter } : {}),
     });
   }
+  const ledgers = await Promise.all(withheldAccounts.map((account) => readAccount(deps, account)));
+  if (ledgers.some((ledger) => ledger?.root_type !== 'Liability')) {
+    throw malformedWithholding(templateName, 'a withholding row must post to a tax-payable (liability) account');
+  }
+  if (refusal) throw refusal;
   if (withheldRate >= 100) throw malformedWithholding(templateName, 'its withholding rates add up to 100% or more');
   if (rows.length === 0) {
     throw new AppError(`The purchase tax template "${templateName}" has no tax rows in ERPNext. Add its rows in ERPNext (or pick another template), then record the invoice again.`, 'config-rejected');
@@ -212,17 +235,22 @@ export async function buildEnteredPurchaseTaxRows(
   if (itemsTotal !== null && Math.round(entered.withheldAmount * 100) > Math.round(itemsTotal * 100)) {
     throw new AdapterError('commit-rejected', "The tax withheld is larger than the invoice's items total before tax. Check the PPh amount on the supplier's invoice.");
   }
+  const vat = entered.vatAmount > 0 ? usableAccount(deps, company, accounts.inputVat, 'inputVat', false) : null;
+  // An unset VAT account is refused before any read, so the PPh account is asked for beside it only when it is set.
+  const type = entered.withheldAmount > 0 ? entered.pphType : null;
+  const pph = type && (!vat || accounts.inputVat?.trim()) ? usableAccount(deps, company, accounts[type], type, true) : null;
+  pph?.catch(() => undefined); // The VAT refusal is reported first; this one is awaited after it.
   const rows: ErpActualTaxRow[] = [];
-  if (entered.vatAmount > 0) {
+  if (vat) {
     rows.push({
-      charge_type: 'Actual', account_head: await usableAccount(deps, company, accounts.inputVat, 'inputVat', false),
+      charge_type: 'Actual', account_head: await vat,
       description: 'VAT', tax_amount: entered.vatAmount, category: 'Total', add_deduct_tax: 'Add', included_in_print_rate: 0,
     });
   }
-  if (entered.withheldAmount > 0 && entered.pphType) {
+  if (type && pph) {
     rows.push({
-      charge_type: 'Actual', account_head: await usableAccount(deps, company, accounts[entered.pphType], entered.pphType, true),
-      description: PPH_LABEL[entered.pphType], tax_amount: entered.withheldAmount, category: 'Total', add_deduct_tax: 'Deduct',
+      charge_type: 'Actual', account_head: await pph,
+      description: PPH_LABEL[type], tax_amount: entered.withheldAmount, category: 'Total', add_deduct_tax: 'Deduct',
       included_in_print_rate: 0,
     });
   }

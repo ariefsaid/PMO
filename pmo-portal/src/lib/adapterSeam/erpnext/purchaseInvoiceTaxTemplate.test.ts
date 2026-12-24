@@ -329,3 +329,49 @@ describe('supplier invoice default purchase tax template — replay of a marker-
     expect(erp.writes[0]).not.toHaveProperty('taxes_and_charges');
   });
 });
+
+/** Holds each matching ERPNext read until `count` of them are open, so a read that waits for another never completes. */
+function openTogether(erp: ReturnType<typeof erpFetch>, match: (path: string) => boolean, count: number) {
+  const open: string[] = [];
+  let release!: () => void;
+  const all = new Promise<void>((done) => { release = done; });
+  const inner = erp.fetchImpl.getMockImplementation()!;
+  erp.fetchImpl.mockImplementation(async (url, init) => {
+    const path = decodeURIComponent(new URL(String(url)).pathname);
+    if (match(path)) {
+      if (!open.includes(path)) open.push(path); // the client retries a failed read: a retry is not a second question
+      if (open.length === count) release();
+      await Promise.race([all, new Promise((_, reject) => setTimeout(() => reject(new Error(`only ${open.length} of ${count} reads were open together`)), 300))]);
+    }
+    return inner(url, init);
+  });
+  return open;
+}
+
+describe('a supplier invoice asks ERPNext its independent questions together (#2117)', () => {
+  const PPH42 = { ...PPH23, account_head: 'PPh 4(2) - SC', description: 'PPh 4(2)' };
+
+  it('the template list check and the template itself are read together, and the same rows are sent', async () => {
+    const cmd = command({ taxTemplate: 'Synthetic Input VAT' });
+    const erp = erpFetch();
+    openTogether(erp, (path) => path.startsWith('/api/resource/Purchase Taxes and Charges Template'), 2);
+    await resolve(cmd, erp);
+    expect(cmd.record.taxes).toEqual(SENT_ROWS);
+  });
+
+  it('the withholding accounts are read together, and the same rows are sent in the template order', async () => {
+    const cmd = command({ taxTemplate: 'Synthetic Input VAT' });
+    const erp = erpFetch([{ ...STANDARD, taxes: [STANDARD.taxes[0], PPH23, PPH42] }]);
+    openTogether(erp, (path) => path.startsWith('/api/resource/Account/'), 2);
+    await resolve(cmd, erp);
+    expect(cmd.record.taxes).toEqual([SENT_ROWS[0], SENT_PPH23, { ...SENT_PPH23, account_head: 'PPh 4(2) - SC', description: 'PPh 4(2)' }]);
+  });
+
+  it('refuses with the reason of the first bad row, as before, and reads no account behind it', async () => {
+    const cmd = command({ taxTemplate: 'Synthetic Input VAT' });
+    const erp = erpFetch([{ ...STANDARD, taxes: [{ ...PPH23, account_head: 'Discount - SC' }, { ...STANDARD.taxes[0], rate: -1 }, PPH42] }]);
+    const accounts = openTogether(erp, (path) => path.startsWith('/api/resource/Account/'), 1);
+    await expect(resolve(cmd, erp)).rejects.toMatchObject({ message: malformed('a withholding row must post to a tax-payable (liability) account') });
+    expect(accounts).toEqual(['/api/resource/Account/Discount - SC']);
+  });
+});
