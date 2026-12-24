@@ -8,6 +8,7 @@ import { test, expect, type BrowserContext } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { jobRoleUser } from './support/jobRole';
 import { orgDay } from './support/orgDay';
+import { clockInWithPhoto, stubCamera } from './support/clockInForm';
 
 test.setTimeout(240_000);
 
@@ -45,12 +46,13 @@ test('JOB-F4 the supervisor sees the two who clocked in as present and everyone 
     for (const worker of workers) {
       const inside = await page.context().browser()!.newContext({ permissions: ['geolocation'], geolocation: { latitude: -6.2, longitude: 106.8, accuracy: 10 } });
       contexts.push(inside);
+      await stubCamera(inside);
       const phone = await inside.newPage();
       await worker.signIn(phone);
       await phone.goto('/my');
-      await expect(phone.getByRole('heading', { name: 'Clock in' })).toBeVisible({ timeout: 20_000 });
+      await expect(phone.getByRole('region', { name: 'Clock in' })).toBeVisible({ timeout: 20_000 });
       const mine = phone.getByRole('listitem').filter({ hasText: `${run} slab` });
-      await mine.getByRole('button', { name: 'Clock in' }).click();
+      await clockInWithPhoto(phone, mine);
       await expect(mine.getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible({ timeout: 20_000 });
     }
 
