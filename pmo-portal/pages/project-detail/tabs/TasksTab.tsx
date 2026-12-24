@@ -20,6 +20,7 @@ import type { SubtaskDraft, TaskInput } from '@/src/lib/db/tasks';
 import { MoveTaskDialog, NewGroupingDialog } from './TaskOutlineDialogs';
 import { boardOrder, compareTaskOrder, placePatch, taskMoves } from './taskViewModel';
 import { useReorderTasks } from '@/src/hooks/useReorderTasks';
+import { saveDependencyEdges } from '@/src/lib/saveDependencyEdges';
 import { settleLimited } from '@/src/lib/settleLimited';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { classifyExternalError } from '@/src/lib/adapterSeam/pendingPush';
@@ -992,9 +993,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
             await update.mutateAsync({ id, patch });
             if (subtasks.length && formTarget.task) await saveSubtasks(null, formTarget.task, subtasks);
             // Reconcile dependency edges (add new, remove dropped).
-            for (const d of deps.add) await addDependency.mutateAsync({ taskId: id, dependsOnId: d });
-            for (const d of deps.remove)
-              await removeDependency.mutateAsync({ taskId: id, dependsOnId: d });
+            await saveDependencyEdges(batch, deps, (d) => addDependency.mutateAsync({ taskId: id, dependsOnId: d }), (d) => removeDependency.mutateAsync({ taskId: id, dependsOnId: d }));
             toast(
               t('projectDetail.tasks.toast.updated', 'Task updated'),
               patch.name ?? t('projectDetail.tasks.fallbackName', 'Task'),
