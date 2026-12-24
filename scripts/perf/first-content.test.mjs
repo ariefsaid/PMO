@@ -289,3 +289,22 @@ test('a CSS-only startup reveal records feedback while the entry script is still
     assert.equal(firstUsefulContent, null);
   } finally { await browser.close(); }
 });
+
+test('a phone card list counts as shown once its cards fill the screen, while cards below it are still added', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.addInitScript(INIT);
+    const card = (height, inner = '') => `<li style="height:${height}px">Row ${inner}</li>`;
+    const settle = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const mark = () => page.evaluate(() => window.__sw.firstViewport);
+    await page.goto('data:text/html,' + encodeURIComponent(`<main><h1>Users</h1><ul data-dt-cards aria-busy="true">${card(200)}</ul></main>`));
+    await settle();
+    assert.equal(await mark(), null, 'cards that leave part of the screen empty still count as loading');
+    await page.locator('ul').evaluate((list) => list.insertAdjacentHTML('beforeend', '<li style="height:900px">Row <span class="animate-pulse" id="cell">amount</span></li>'));
+    await settle();
+    assert.equal(await mark(), null, 'a loading value on the screen still counts as loading');
+    await page.locator('#cell').evaluate((cell) => cell.remove());
+    await page.waitForFunction(() => window.__sw.firstViewport !== null, null, { timeout: 1500 });
+  } finally { await browser.close(); }
+});
