@@ -32,7 +32,7 @@ const { moveTask, calendarState } = vi.hoisted(() => {
     moveTask: vi.fn(),
     calendarState: {
       tasks: [baseTask] as TaskFixture[],
-      milestones: [{ id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-11-30' }] as Array<{ id: string; projectId: string; name: string; targetDate: string }>,
+      milestones: [{ id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-11-30' }] as Array<{ id: string; projectId: string; name: string; targetDate: string; done?: boolean }>,
       milestonesError: false,
       today: '2026-11-10',
       refetch: vi.fn(),

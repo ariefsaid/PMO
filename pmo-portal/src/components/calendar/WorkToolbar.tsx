@@ -106,7 +106,7 @@ const FilterSheet: React.FC<{ filters: WorkCalendarFilters; open: boolean; onClo
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <span className="font-medium">{t('filters.whose')}</span>
-          <ScopeToggle filters={filters} className="grid h-11 w-full grid-cols-2 items-stretch [&>button]:h-full [&>button]:min-h-0 [&>button]:justify-center" />
+          <ScopeToggle filters={filters} className="grid h-12 w-full grid-cols-2 items-stretch [&>button]:h-full [&>button]:min-h-0 [&>button]:justify-center" />
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="font-medium">{t('filters.projectLabel')}</span>
