@@ -162,6 +162,31 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     }
   });
 
+  it('waits until the drawer has fully arrived, so the page behind it does not hold up its slide', async () => {
+    mount(new QueryClient(), <>
+      <h1 data-first-content="ready">Covered Overview</h1>
+      {createPortal(<div role="dialog" data-drawer-panel="">
+        <section data-testid="history" data-first-content="ready">First change</section>
+      </div>, document.body)}
+    </>);
+    const history = vi.spyOn(screen.getByTestId('history'), 'getBoundingClientRect');
+    const panel = vi.spyOn(screen.getByRole('dialog'), 'getBoundingClientRect');
+    try {
+      history.mockReturnValue(new DOMRect(window.innerWidth - 40, 120, 260, 64));
+      panel.mockReturnValue(new DOMRect(window.innerWidth - 56, 0, 292, window.innerHeight));
+      await advance(500);
+      expect(reads.started).toBe(0);
+      history.mockReturnValue(new DOMRect(window.innerWidth - 276, 120, 260, 64));
+      panel.mockReturnValue(new DOMRect(window.innerWidth - 292, 0, 292, window.innerHeight));
+      act(() => screen.getByRole('dialog').dispatchEvent(new Event('transitionend', { bubbles: true })));
+      await advance(50);
+      expect(reads.started).toBe(2);
+    } finally {
+      history.mockRestore();
+      panel.mockRestore();
+    }
+  });
+
   it('rechecks the scoped dialog when its visibility transition ends without a DOM mutation', async () => {
     const nativeGetComputedStyle = window.getComputedStyle.bind(window);
     let dialogOpacity = '0';

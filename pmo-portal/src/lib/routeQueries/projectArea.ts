@@ -68,3 +68,9 @@ export const moneyScopeQuery = (userId: string | undefined) => ({
   queryFn: () => repositories.projectMoney.ownProjectIds(),
   staleTime: 5 * 60_000,
 });
+
+/** The Orders tab's table. `billing` and `cost` are the caller's rights to those figures on this project; they are part of the key. */
+export const projectOrdersTableQuery = (user: { orgId: string | undefined; id: string | undefined; role: string | undefined }, projectId: string, billing: boolean, cost: boolean) => ({
+  queryKey: ['work-order-plan-vs-actual', user.orgId, 'project-table', projectId, user.id, user.role, billing, cost] as const,
+  queryFn: () => import('@/src/lib/repositories/workOrderDashboard').then(({ workOrderDashboardRepository }) => workOrderDashboardRepository.project(projectId, billing, cost)),
+});

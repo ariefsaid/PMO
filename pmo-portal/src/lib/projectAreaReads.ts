@@ -5,7 +5,7 @@ import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
-import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
+import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectOrdersTableQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
 interface AreaRead {
   queryKey: readonly unknown[];
@@ -45,6 +45,14 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     // money, and for a Project Manager once the scope read lists the project.
     if (!isPriceVisibilityResolved() || !may('view', 'salesInvoice')) return [];
     return [{ ...projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }), afterMoneyScope: moneyScoped(profileRole, builtInRoleKey) }];
+  }
+  if (area === 'orders') {
+    // The table's figures follow the page's own rights. A Project Manager's figures wait until the scope read lists the project.
+    if (!isPriceVisibilityResolved() || !may('view', 'workOrder')) return [];
+    return [{
+      ...projectOrdersTableQuery({ orgId, id: identity.userId, role: profileRole }, projectId, may('view', 'salesInvoice'), may('view', 'workOrderPlan')),
+      afterMoneyScope: moneyScoped(profileRole, builtInRoleKey),
+    }];
   }
   if (area === 'budget') {
     // A Project Manager's lens depends on the money scope: the versions start once it lists the project. The budget total does not start here.
