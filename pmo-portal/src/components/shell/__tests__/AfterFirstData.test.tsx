@@ -187,6 +187,23 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     }
   });
 
+  it('does not wait for good for a drawer that never measures as fully on screen', async () => {
+    mount(new QueryClient(), createPortal(<div role="dialog" data-drawer-panel="">
+      <section data-testid="history" data-first-content="ready">First change</section>
+    </div>, document.body));
+    const history = vi.spyOn(screen.getByTestId('history'), 'getBoundingClientRect').mockReturnValue(new DOMRect(16, 120, 260, 64));
+    const panel = vi.spyOn(screen.getByRole('dialog'), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, window.innerWidth + 200, window.innerHeight));
+    try {
+      await advance(9_000);
+      expect(reads.started).toBe(0);
+      await advance(1_100);
+      expect(reads.started).toBe(2);
+    } finally {
+      history.mockRestore();
+      panel.mockRestore();
+    }
+  });
+
   it('rechecks the scoped dialog when its visibility transition ends without a DOM mutation', async () => {
     const nativeGetComputedStyle = window.getComputedStyle.bind(window);
     let dialogOpacity = '0';

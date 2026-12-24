@@ -51,7 +51,9 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
           const rect = firstContent.getBoundingClientRect();
           const inView = rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
             && rect.left < window.innerWidth && rect.top < window.innerHeight
-            && panel.right <= window.innerWidth + 1 && panel.bottom <= window.innerHeight + 1;
+            // A pinch zoom narrows innerWidth but not the page, and the ceiling ends this wait in any case.
+            && (expired || (panel.right <= Math.max(window.innerWidth, document.documentElement.clientWidth) + 1
+              && panel.bottom <= Math.max(window.innerHeight, document.documentElement.clientHeight) + 1));
           if (!inView) {
             document.addEventListener('scroll', check, { capture: true, passive: true });
             window.addEventListener('resize', check);
