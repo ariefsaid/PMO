@@ -117,7 +117,7 @@ export function useAttendanceMutations() {
   const invalidate = useInvalidate([...ATTENDANCE_QUERY_ROOTS, 'timesheets', 'approvals']);
   // `batch` holds the per-person refreshes of a fan-out ("Send the week") and refreshes once after the last.
   const { refresh, batch } = useBatchedRefresh(invalidate);
-  const after = { onSuccess: () => { refresh(); } };
+  const after = { onSuccess: () => { void refresh(); } };
   return {
     batch,
     record: useMutation({

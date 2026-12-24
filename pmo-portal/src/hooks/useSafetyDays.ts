@@ -44,9 +44,9 @@ export function useSafetySummaryDetail(kind: SafetyDetailKind | null, project: s
 export function useSafetyMutations() {
   const orgId = useOrgId();
   const qc = useQueryClient();
-  // The save returns when the write is done; the refresh runs on its own. `batch` holds the per-row refreshes of a fan-out and refreshes once.
-  const { refresh, batch } = useBatchedRefresh(() => qc.invalidateQueries({ queryKey: safetyKeys.root(orgId) }));
-  const onSuccess = () => { refresh(); };
+  // A save waits for the new rows: the next edit compares against them. `batch` holds the per-row refreshes of a fan-out and refreshes once.
+  const { refresh, batch } = useBatchedRefresh(() => qc.invalidateQueries({ queryKey: safetyKeys.root(orgId) }), true);
+  const onSuccess = () => refresh();
   return {
     batch,
     addItem: useMutation({ mutationFn: (v: { kind: SafetyListKind; label: string }) => repo().addItem(v.kind, v.label), onSuccess }),

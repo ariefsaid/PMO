@@ -84,7 +84,7 @@ export function useTaskMutations(projectId: string) {
   const orgId = currentUser?.org_id;
   // `batch` holds the per-task refreshes of a fan-out (bulk edit) and refreshes once after the last task.
   const { refresh, batch } = useBatchedRefresh(() => invalidateTaskProjections(qc, orgId, projectId));
-  const invalidate = () => { refresh(); };
+  const invalidate = () => { void refresh(); };
 
   // ADR-0056 / AC-CUA-060 — the per-task pending-push state for externally-owned writes. Keyed by
   // task id; only ever populated when `routeTaskWrite(projectId) === 'external'` (PMO-owned writes stay idle
