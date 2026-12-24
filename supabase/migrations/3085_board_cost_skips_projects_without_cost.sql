@@ -6,13 +6,16 @@
 --   work_order_cost_projects()          new. The projects the caller may read money for, with at least one document that
 --                                       names a work order. It lists every table that work_order_cost_amounts takes a work
 --                                       order from. A new cost source must be added here (the test holds the list).
---   work_order_dashboard_costs(uuid[])  restated from 3042 with that one change, on the every-project path only.
+--   work_order_dashboard_costs(uuid[])  restated from 3042 with that change, on the every-project path only. It also asks for
+--                                       the caller's organisation once instead of once per row.
 --
 -- The answer, the roles, the refusals and the grants are unchanged.
 -- work_order_cost_projects is security definer because work_order_cost_amounts is: a Project Manager's own row rights can
 -- hide a document whose cost that function counts. It returns project ids only, under the same role and project gates.
 -- Rollback: supabase/migrations/rollback/3085_board_cost_skips_projects_without_cost_down.sql
 -- Proven by supabase/tests/3085_board_cost_skips_projects_without_cost.test.sql.
+-- drops: work_order_dashboard_costs(uuid[]) | "select distinct project_id from orders" | the same read stays for named projects; every-project calls keep only projects with a cost document (3085)
+-- drops: work_order_dashboard_costs(uuid[]) | "where w.org_id = public.auth_org_id() and (p_project_ids is null or w.project_id = any(p_project_ids))" | the same filter asks for the organisation once (3085)
 
 create function public.work_order_cost_projects()
 returns table(project_id uuid)
@@ -63,7 +66,7 @@ begin
     with orders as materialized (
       select w.id, w.project_id, w.currency
         from public.work_orders w
-       where w.org_id = public.auth_org_id() and (p_project_ids is null or w.project_id = any(p_project_ids))
+       where w.org_id = (select public.auth_org_id()) and (p_project_ids is null or w.project_id = any(p_project_ids))
          and (p_project_ids is not null or public.project_money_in_scope(w.project_id))
     ), projects as (
       -- 3085: every visible project: only those with a cost document on a work order. Named projects: all of them, so a
