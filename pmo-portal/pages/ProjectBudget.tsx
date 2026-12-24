@@ -513,7 +513,9 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     </StatusNotice>
   ) : null;
 
-  if (budgetQuery.isPending || versionsQuery.isPending) {
+  // #2197: this page shows no figure from the budget total read, only from the versions, so it waits for the versions alone.
+  // A failed total read still shows the error below once it lands.
+  if (versionsQuery.isPending) {
     return <div data-first-content="pending" data-testid="budget-loading" className="space-y-3">{authoringRecoveryNotice}<ListState variant="loading" shape="detail" rows={4} /></div>;
   }
   if (budgetQuery.isError || versionsQuery.isError) {

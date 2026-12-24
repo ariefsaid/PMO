@@ -60,8 +60,10 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel
               {items.map((item, i) => {
                 // Spatially separate the first danger item from the non-danger items above it.
                 const needsSep = item.danger && i > 0 && !items[i - 1].danger;
+                // Keyed by label, not position: an item that arrives late must not rebuild (and unfocus) the items below it.
+                const repeat = items.slice(0, i).filter((other) => other.label === item.label).length;
                 return (
-                  <React.Fragment key={`${i}-${item.label}`}>
+                  <React.Fragment key={`${item.label}-${repeat}`}>
                     {needsSep && <DropdownMenuSeparator />}
                     <DropdownMenuItem
                       disabled={item.disabled}

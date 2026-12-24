@@ -43,7 +43,7 @@ describe('shared query freshness defaults', () => {
 
 describe('retry policy', () => {
   it('never retries a refused read, retries other failures once', () => {
-    for (const err of [{ code: '42501' }, { code: 'PGRST301' }, { status: 401 }, { status: 403 }]) {
+    for (const err of [{ code: '42501' }, { code: 'PGRST301' }, { code: 'P0002' }, { status: 401 }, { status: 403 }]) {
       expect(retryUnlessRefused(0, err)).toBe(false);
     }
     const network = new TypeError('Failed to fetch');
