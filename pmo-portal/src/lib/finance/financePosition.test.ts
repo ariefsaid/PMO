@@ -338,3 +338,12 @@ describe('payablesBillStatus (#3232: one rule for the payables list bill status)
     expect(payablesBillStatus(row(['Scheduled'], true), false)).toBe('awaiting');
   });
 });
+
+describe('settled invoices', () => {
+  it('never change a figure, so the finance screens need not read them', () => {
+    const unsettled = [invoice('open', '2026-09-01'), invoice('sent', '2026-10-01', { status: 'Submitted' }), invoice('draft', '2026-10-01', { status: 'Draft', pmo_native: true })];
+    const settled = [invoice('paid', '2026-08-01', { status: 'Paid', erp_outstanding_amount: 5 }), invoice('cancelled', '2026-08-01', { status: 'Cancelled', erp_outstanding_amount: null })];
+    const position = (invoices: SalesInvoiceRow[]) => buildFinancePosition({ invoices, payments: [], procurements: [], today, currentUserId: 'author-1', canApproveDraft: () => true });
+    expect(position([...unsettled, ...settled])).toEqual(position(unsettled));
+  });
+});

@@ -13,7 +13,7 @@ export function useFinancePosition(enabled = true, opts?: { purchases?: boolean 
   const purchases = opts?.purchases !== false;
   const { currentUser } = useAuth();
   const may = usePermission();
-  const invoices = useSalesInvoices(undefined, { enabled });
+  const invoices = useSalesInvoices(undefined, { enabled, unsettled: true });
   const payments = useIncomingPayments(undefined, enabled);
   // Shared-details select: the supplier invoice and payment rows behind the unpaid balance.
   // buildFinancePosition keeps only vendor-invoiced purchases as payables, so only those are read (the same list, key and rows as Payables).
