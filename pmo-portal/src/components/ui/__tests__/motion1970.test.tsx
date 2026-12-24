@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { render, screen, act } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Crossfade } from '../Crossfade';
+import { Crossfade } from '@/src/components/blocks/Crossfade';
 
 const css = readFileSync('index.css', 'utf8');
 

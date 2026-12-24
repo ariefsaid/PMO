@@ -363,7 +363,7 @@ describe('AC-A11Y-MODAL-002: focus returns to the trigger on every close path', 
 
 describe('AC-A11Y-FORM-003: a form whose first field is a picker opens on the picker', () => {
   it('AC-A11Y-FORM-003 the Combobox trigger, not the next text box, takes focus on open', async () => {
-    const { Combobox } = await import('@/src/components/ui/Combobox');
+    const { Combobox } = await import('@/src/components/blocks/fields/Combobox');
     render(
       <EntityFormModal open title="New invoice" submitLabel="Create" onSubmit={(e) => e.preventDefault()} onClose={() => {}}>
         <Combobox label="ERP item" value={null} onChange={() => {}} loadOptions={async () => []} required />
