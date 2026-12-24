@@ -227,4 +227,4 @@ AS $function$
     join committed c on c.project_id = proj.id
 $function$;
 
-drop function if exists public.purchases_costed_as_stock();
+drop function if exists public.purchases_costed_as_stock(uuid[]);

@@ -4,21 +4,21 @@
 --   Both: whether a purchase is costed as stock was one call per purchase. It is now one set per read.
 -- No figure, permission or row changes (3053_project_spend_one_pass.test.sql).
 
--- purchase_costs_as_stock(uuid), as the set of purchases it is true for.
-create or replace function public.purchases_costed_as_stock()
+-- purchase_costs_as_stock(uuid), as the set of the given purchases it is true for.
+create or replace function public.purchases_costed_as_stock(p_purchase_ids uuid[])
 returns table (purchase_id uuid)
   language sql stable security invoker set search_path = public, pg_temp as $$
   select distinct d.procurement_id
     from public.stock_documents d join public.stock_issue_cost_settings s on s.org_id = d.org_id
    where (select not public.org_reads_erp_ledger())
-     and d.org_id = (select public.auth_org_id()) and d.procurement_id is not null
+     and d.org_id = (select public.auth_org_id()) and d.procurement_id = any (p_purchase_ids)
      and d.kind = 'receive' and d.status = 'Posted' and s.effective_on is not null
      and (d.occurred_on >= s.effective_on
           or exists (select 1 from public.stock_issue_cost_purchases x
                       where x.org_id = d.org_id and x.purchase_id = d.procurement_id and x.effective_on = s.effective_on))
 $$;
-revoke all on function public.purchases_costed_as_stock() from public, anon;
-grant execute on function public.purchases_costed_as_stock() to authenticated;
+revoke all on function public.purchases_costed_as_stock(uuid[]) from public, anon;
+grant execute on function public.purchases_costed_as_stock(uuid[]) to authenticated;
 
 CREATE OR REPLACE FUNCTION public.project_finance_actuals(p_project_id uuid)
  RETURNS TABLE(category budget_category, mapped boolean, has_rows boolean, actuals_to_date numeric, actuals_as_of timestamp with time zone, source_sum numeric, tagged_to_date numeric, attributed_to_date numeric, equipment_charge_to_date numeric)
@@ -89,7 +89,7 @@ begin
       join target_project p on pr.project_id = p.id and pr.org_id = p.org_id
       left join invoiced iv on iv.procurement_id = pr.id
      where pr.origin is distinct from 'erp_link'
-       and pr.id not in (select s.purchase_id from public.purchases_costed_as_stock() s)
+       and pr.id not in (select s.purchase_id from public.purchases_costed_as_stock(array(select paid.procurement_id from paid_procurements paid)) s)
     union all
     select 'Materials'::public.budget_category,s.amount,s.occurred_on::timestamp at time zone 'UTC' from public.stock_issue_cost_lines(p_project_id) s
   ), category_totals as (
@@ -189,7 +189,7 @@ AS $function$
       from public.procurements pr join pay pa on pa.procurement_id = pr.id
       left join inv iv on iv.procurement_id = pr.id
      where pr.origin is distinct from 'erp_link'
-       and pr.id not in (select s.purchase_id from public.purchases_costed_as_stock() s)
+       and pr.id not in (select s.purchase_id from public.purchases_costed_as_stock(array(select pay.procurement_id from pay)) s)
     union all select s.record_id,proj.id,s.currency,s.amount from proj cross join lateral public.stock_issue_cost_lines(proj.id) s
   ), paid_by_project as (
     select proj.id as project_id,

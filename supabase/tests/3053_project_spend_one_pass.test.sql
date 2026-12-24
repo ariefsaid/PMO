@@ -46,9 +46,9 @@ set local session_replication_role = origin;
 select set_config('request.jwt.claims', '{"sub":"30530000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 set local role authenticated;
 
-select results_eq($$select purchase_id from purchases_costed_as_stock()$$, $$values ('30530000-0000-0000-0000-000000000604'::uuid)$$,
+select results_eq($$select purchase_id from purchases_costed_as_stock(array(select id from procurements))$$, $$values ('30530000-0000-0000-0000-000000000604'::uuid)$$,
   'only the purchase received into stock from the start date on is costed as stock');
-select set_eq($$select purchase_id from purchases_costed_as_stock()$$, $$select id from procurements p where purchase_costs_as_stock(p.id)$$,
+select set_eq($$select purchase_id from purchases_costed_as_stock(array(select id from procurements))$$, $$select id from procurements p where purchase_costs_as_stock(p.id)$$,
   'the set equals the per-purchase rule');
 select results_eq(
   $$select category::text, tagged_to_date from project_finance_actuals('30530000-0000-0000-0000-0000000000d1') where tagged_to_date <> 0 order by 1$$,
@@ -72,7 +72,7 @@ select results_eq(
 reset role;
 select set_config('request.jwt.claims', '{"sub":"30530000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
 set local role authenticated;
-select is_empty($$select 1 from purchases_costed_as_stock()$$, 'another organisation reads none of these purchases');
+select is_empty($$select 1 from purchases_costed_as_stock(array['30530000-0000-0000-0000-000000000604'::uuid])$$, 'another organisation reads none of these purchases');
 reset role;
 select * from finish();
 rollback;

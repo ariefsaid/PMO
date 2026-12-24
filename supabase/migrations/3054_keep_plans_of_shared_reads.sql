@@ -201,7 +201,7 @@ begin
       from public.procurements pr join pay pa on pa.procurement_id = pr.id
       left join inv iv on iv.procurement_id = pr.id
      where pr.origin is distinct from 'erp_link'
-       and pr.id not in (select s.purchase_id from public.purchases_costed_as_stock() s)
+       and pr.id not in (select s.purchase_id from public.purchases_costed_as_stock(array(select pay.procurement_id from pay)) s)
     union all select s.record_id,proj.id,s.currency,s.amount from proj cross join lateral public.stock_issue_cost_lines(proj.id) s
   ), paid_by_project as (
     select proj.id as project_id,

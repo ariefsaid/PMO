@@ -48,7 +48,7 @@ AS $function$
   select 'attendance_day'::text, e.id, e.work_order_id, c.discipline_id, e.work_date, null::uuid, e.hours, 'hours'::text,
          null::numeric, e.worker_id
     from ent e left join public.crews c on c.id = e.crew_id
-   where e.project_id = p_project_id and not exists (select 1 from rated x where x.id = e.id)
+   where e.project_id = p_project_id and e.id not in (select x.id from rated x)
   union all
   -- 1722: approved head-count lines (docs/specs/guard-headcount.spec.md FR-HC-005). Priced at count x the daily
   -- equivalent of the class rate in force on the date, no overtime; quantity is PERSON-HOURS (count x the rate's day
@@ -76,3 +76,4 @@ $function$;
 
 -- drops: labour_cost_class_lines(uuid) | "cross join lateral public.labour_class_for(org.id, ent.worker_id, ent.work_date) x" | The same rule, written in place.
 -- drops: labour_cost_class_lines(uuid) | "cross join lateral public.labour_class_rate_for(org.id, x.class_id, ent.work_date) r" | The same rule, written in place.
+-- drops: labour_cost_class_lines(uuid) | "where e.project_id = p_project_id and not exists (select 1 from rated x where x.id = e.id)" | The same days, matched against one set so the read never compares every day with every other.
