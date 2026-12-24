@@ -39,7 +39,7 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
   ('30900000-0000-0000-0000-0000000000a6', '30900000-0000-0000-0000-00000000000a', 'SEL Field',       'sel-field@example.com',       'Engineer', 'active', 'field_user'),
   ('30900000-0000-0000-0000-0000000000a7', '30900000-0000-0000-0000-00000000000a', 'SEL Unrelated',   'sel-unrelated@example.com',   'Engineer', 'active', null),
   ('30900000-0000-0000-0000-0000000000a8', '30900000-0000-0000-0000-00000000000a', 'SEL Field Three', 'sel-field3@example.com',      'Engineer', 'active', 'field_user'),
-  ('30900000-0000-0000-0000-0000000000a9', '30900000-0000-0000-0000-00000000000a', 'SEL Inactive PM', 'sel-inactive-pm@example.com', 'Project Manager', 'inactive', null),
+  ('30900000-0000-0000-0000-0000000000a9', '30900000-0000-0000-0000-00000000000a', 'SEL Inactive PM', 'sel-inactive-pm@example.com', 'Project Manager', 'disabled', null),
   ('30900000-0000-0000-0000-0000000000b1', '30900000-0000-0000-0000-00000000000b', 'SEL XAdmin',      'sel-xadmin@example.com',      'Admin', 'active', null);
 
 -- Thirteen plain members, one per scenario: user 30900000-...-0000000001NN, person ...-0000000002NN.
@@ -393,7 +393,7 @@ select pg_temp.act_as('30900000-0000-0000-0000-0000000000a8');
 select public.phone_check_in('30900000-0000-0000-0000-000000000401', '30900000-0000-0000-0000-000000000c01', 0.0001, 0, 10, p_photo_path => pg_temp.shot('p8.jpg'));
 select is(pg_temp.seen('30900000-0000-0000-0000-00000000000a/30900000-0000-0000-0000-0000000000a8/p8.jpg'), 1, 'B10 (setup) the person reads their own photo while active');
 reset role;
-update profiles set status = 'inactive' where id = '30900000-0000-0000-0000-0000000000a8';
+update profiles set status = 'disabled' where id = '30900000-0000-0000-0000-0000000000a8';
 set local role authenticated;
 select pg_temp.act_as('30900000-0000-0000-0000-0000000000a8');
 select is(pg_temp.seen('30900000-0000-0000-0000-00000000000a/30900000-0000-0000-0000-0000000000a8/p8.jpg'), 0, 'B10 an inactive member reads nothing, not even their own photo');
@@ -457,7 +457,9 @@ select is(public.checkin_photo_clear(array['some/other/path.jpg']), 0, 'B12 a pa
 select is(public.checkin_photo_clear(array[(select photo_path from public.phone_check_ins where worker_id = pg_temp.p(1) and outcome = 'no_area')]), 0,
   'B12 a path whose object is still in the bucket (the delete failed) is not cleared');
 select isnt((select photo_path from public.phone_check_ins where worker_id = pg_temp.p(1) and outcome = 'no_area'), null, 'B12 so the path stays');
+set local storage.allow_delete_query = 'true';  -- the storage schema refuses a direct delete otherwise
 delete from storage.objects where bucket_id = 'checkin-photos' and name like '%/a1.jpg';
+set local storage.allow_delete_query = 'false';
 select is(public.checkin_photo_clear(array[(select photo_path from public.phone_check_ins where worker_id = pg_temp.p(1) and outcome = 'no_area'),
                                            (select photo_path from public.phone_check_ins where worker_id = pg_temp.p(11))]), 1,
   'B12 one update clears the path whose object is gone, and only that one');

@@ -17,13 +17,14 @@
 --   skip the rounding in phone_check_in ......................... 'AC-PCI-004 stored latitude is rounded to 5 decimals'
 begin;
 create extension if not exists pgtap;
-select plan(71);
+select plan(72);
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values
   ('27050000-0000-0000-0000-00000000000a', 'PCI Org',       'IDR', true),
   ('27050000-0000-0000-0000-00000000000b', 'PCI Other Org', 'IDR', true);
 insert into auth.users (id, email) values
   ('27050000-0000-0000-0000-0000000000a1', 'pci-admin@example.com'),
+  ('27050000-0000-0000-0000-0000000000a2', 'pci-none@example.com'),
   ('27050000-0000-0000-0000-0000000000a3', 'pci-pm@example.com'),
   ('27050000-0000-0000-0000-0000000000a4', 'pci-eng@example.com'),
   ('27050000-0000-0000-0000-0000000000a5', 'pci-foreman@example.com'),
@@ -34,6 +35,7 @@ insert into auth.users (id, email) values
   ('27050000-0000-0000-0000-0000000000b1', 'pci-xorg@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
   ('27050000-0000-0000-0000-0000000000a1', '27050000-0000-0000-0000-00000000000a', 'PCI Admin',      'pci-admin@example.com',      'Admin', 'active', null),
+  ('27050000-0000-0000-0000-0000000000a2', '27050000-0000-0000-0000-00000000000a', 'PCI None',       'pci-none@example.com',       'Engineer', 'active', null),
   ('27050000-0000-0000-0000-0000000000a3', '27050000-0000-0000-0000-00000000000a', 'PCI PM',         'pci-pm@example.com',         'Project Manager', 'active', null),
   ('27050000-0000-0000-0000-0000000000a4', '27050000-0000-0000-0000-00000000000a', 'PCI Eng',        'pci-eng@example.com',        'Engineer', 'active', null),
   ('27050000-0000-0000-0000-0000000000a5', '27050000-0000-0000-0000-00000000000a', 'PCI Foreman',    'pci-foreman@example.com',    'Engineer', 'active', 'foreman'),
@@ -171,6 +173,9 @@ select is((select count(*)::int from phone_check_ins), 3, 'AC-PCI-011 a crew con
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000a1');
 select is((select count(*)::int from phone_check_ins), 6, 'AC-PCI-011 Admin reads every check-in of the organisation (3237: the no-area clock-in now has a row)');
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000a7');
+select is((select array_agg(requester_id) from phone_check_ins), array['27050000-0000-0000-0000-0000000000a7'::uuid],
+  'AC-PCI-011 an engineer reads only their own check-in (3237: the no-area clock-in now has a row)');
+select pg_temp.act_as('27050000-0000-0000-0000-0000000000a2');
 select is((select count(*)::int from phone_check_ins), 0, 'AC-PCI-011 an engineer with no part in it reads none');
 select pg_temp.act_as('27050000-0000-0000-0000-0000000000b1');
 select is((select count(*)::int from phone_check_ins), 0, 'AC-PCI-011 another organisation reads none');
