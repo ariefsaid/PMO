@@ -513,7 +513,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   }
 
   if (invoiceId) {
-    return <SalesInvoiceDetail viewTarget={viewTarget} isPending={!viewTarget && !unlisted.isError && unlisted.isPending && unlisted.fetchStatus !== 'idle'} isError={!viewTarget && unlisted.isError} data={unlisted.isSuccess ? NONE : data} organizationToday={organizationToday} onBack={handleBack} refetch={() => { void unlisted.refetch(); }} recordPrimaryAction={recordPrimaryAction} invoiceDisplayLabel={invoiceDisplayLabel} projectName={viewTarget ? contractualProjectName(viewTarget.project_id) ?? null : null} receiptAwaitingOdoo={viewTarget ? receiptAwaitingOdooForInvoice(viewTarget) : false} odoo={odoo} may={may} pdfDownload={pdfDownload} dialogs={<SalesInvoiceDialogs actions={actions} submitFallback={invoiceDisplayLabel} />} />;
+    return <SalesInvoiceDetail viewTarget={viewTarget} routeInvoiceId={canView ? invoiceId : null} isPending={!viewTarget && !unlisted.isError && unlisted.isPending && unlisted.fetchStatus !== 'idle'} isError={!viewTarget && unlisted.isError} data={unlisted.isSuccess ? NONE : data} organizationToday={organizationToday} onBack={handleBack} refetch={() => { void unlisted.refetch(); }} recordPrimaryAction={recordPrimaryAction} invoiceDisplayLabel={invoiceDisplayLabel} projectName={viewTarget ? contractualProjectName(viewTarget.project_id) ?? null : null} receiptAwaitingOdoo={viewTarget ? receiptAwaitingOdooForInvoice(viewTarget) : false} odoo={odoo} may={may} pdfDownload={pdfDownload} dialogs={<SalesInvoiceDialogs actions={actions} submitFallback={invoiceDisplayLabel} />} />;
   }
 
   const groupRowsBy = groupMode === 'client'

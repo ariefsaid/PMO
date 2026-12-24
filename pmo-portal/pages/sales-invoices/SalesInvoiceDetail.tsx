@@ -87,6 +87,8 @@ const PRIMARY_ACTION_ICON: Record<SalesInvoicePrimaryActionKey, IconName> = {
 
 interface Props {
   viewTarget: SalesInvoiceRow | null;
+  /** The invoice id from the address. The payments read starts with it, before the invoice row arrives. */
+  routeInvoiceId?: string | null;
   isPending: boolean;
   isError: boolean;
   data: SalesInvoiceRow[] | undefined;
@@ -106,13 +108,13 @@ interface Props {
   pdfDownload: ReturnType<typeof useInvoicePdfDownload>;
   dialogs: React.ReactNode;
 }
-export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organizationToday, onBack, refetch, recordPrimaryAction, invoiceDisplayLabel, projectName = null, receiptAwaitingOdoo = false, odoo = false, may, pdfDownload, dialogs }: Props) {
+export function SalesInvoiceDetail({ viewTarget, routeInvoiceId = null, isPending, isError, data, organizationToday, onBack, refetch, recordPrimaryAction, invoiceDisplayLabel, projectName = null, receiptAwaitingOdoo = false, odoo = false, may, pdfDownload, dialogs }: Props) {
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
   const viewTargetNumber = viewTarget ? invoiceNumber(viewTarget) : null;
   const isPaid = viewTarget?.status === 'Paid';
-  const payments = useIncomingPayments(undefined, Boolean(viewTarget), viewTarget?.id);
+  const payments = useIncomingPayments(undefined, Boolean(viewTarget ?? routeInvoiceId), viewTarget?.id ?? routeInvoiceId ?? undefined);
   const { amount: paidAmount, date: paidDate } = salesInvoicePaymentFacts(viewTarget, payments);
   const dueDate = viewTarget ? deriveArDueDate(viewTarget.invoice_date, viewTarget.erp_payment_terms_days, viewTarget.erp_due_date, viewTarget.received_date) : null;
   // #1457: the one shared overdue rule gates the stat and supplies the day count.
