@@ -78,7 +78,7 @@ const ALLOWED: Record<string, { re: RegExp; why: string }[]> = {
     // The invoice record page lives at /sales-invoices/:id — a real route, not a redirect.
     { re: /useRecordContext\('\/sales-invoices'/, why: 'canonical record route identity' },
   ],
-  'pmo-portal/pages/IncomingPayments.tsx': [
+  'pmo-portal/pages/incoming-payments/ReceiptRecordPage.tsx': [
     { re: /useRecordContext\('\/incoming-payments'/, why: 'canonical record route identity' },
   ],
 };

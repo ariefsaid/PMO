@@ -45,6 +45,8 @@ export interface ProcurementListOptions {
   signal?: AbortSignal;
   /** Home-only narrow Vendor Invoiced read; the Finance and Payables lists keep their full inputs. */
   homeReadyToPay?: boolean;
+  /** Only the columns record search or the link dialog show: no commitment or approval-route reads. */
+  narrow?: 'search' | 'link';
   withRefs?: boolean;
   withSharedDetails?: boolean;
   /** Dashboards: the shared list's money/stage inputs without `open_commitment` and the record-reference embeds. */

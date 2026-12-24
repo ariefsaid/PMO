@@ -15,23 +15,28 @@ const TABLE: Partial<Record<CostSource, 'purchase_requests' | 'purchase_orders' 
   vendor_bill: 'procurement_invoices',
 };
 const CHUNK = 200;
+const chunksOf = (ids: readonly string[]): string[][] => Array.from({ length: Math.ceil(ids.length / CHUNK) }, (_, i) => ids.slice(i * CHUNK, (i + 1) * CHUNK));
 const PRICED_BY_PROJECT_READ: readonly CostSource[] = ['equipment_usage', 'stock_document', 'timesheet_entry', 'attendance_day', 'expense_claim'];
 
 export async function listWorkOrderCostMoney(lines: readonly WorkOrderCostLine[], readProject?: (projectId: string) => Promise<CostAmountRow[]>): Promise<MoneyBySource> {
   const out: MoneyBySource = {};
-  for (const source of Object.keys(TABLE) as CostSource[]) {
-    const ids = lines.filter((l) => l.source === source).map((l) => l.recordId);
-    if (ids.length === 0) continue;
+  // Every source table and id group is requested together; the answers are read in the order they were asked, so the first refusal reported is unchanged.
+  const sources = (Object.keys(TABLE) as CostSource[])
+    .map((source) => ({ source, ids: lines.filter((l) => l.source === source).map((l) => l.recordId) }))
+    .filter(({ ids }) => ids.length > 0);
+  const answers = await Promise.all(sources.map(({ source, ids }) => Promise.all(
+    chunksOf(ids).map((group) => supabase.from(TABLE[source] as 'purchase_orders').select('id, amount, currency').in('id', group)),
+  )));
+  sources.forEach(({ source, ids }, index) => {
     const found: Record<string, { amount: number; currency: string }> = {};
     let readableCount = 0;
-    for (let i = 0; i < ids.length; i += CHUNK) {
-      const { data, error } = await supabase.from(TABLE[source] as 'purchase_orders').select('id, amount, currency').in('id', ids.slice(i, i + CHUNK));
+    for (const { data, error } of answers[index]) {
       if (error) throw toAppError(error);
       readableCount += data?.length ?? 0;
       for (const r of data ?? []) if (r.amount != null) found[r.id] = { amount: Number(r.amount), currency: r.currency };
     }
     out[source] = readableCount < new Set(ids).size ? null : found;
-  }
+  });
 
   // The project cost read prices equipment hire, posted stock issues and returns, and labour per record. It refuses a caller who
   // may not read money (42501). A Project Manager reads labour in groups with no record id, so no per-record amount comes back.
@@ -81,22 +86,22 @@ export async function listWorkOrderCostLinks(lines: readonly WorkOrderCostLine[]
     goods_receipt: 'procurement_receipts', vendor_bill: 'procurement_invoices',
   } as const;
   const links: Record<string, string> = {};
-  for (const source of Object.keys(tables) as Array<keyof typeof tables>) {
-    const ids = lines.filter((line) => line.source === source).map((line) => line.recordId);
-    for (let i = 0; i < ids.length; i += CHUNK) {
-      const { data, error } = await supabase.from(tables[source]).select('id, procurement_id').in('id', ids.slice(i, i + CHUNK));
+  const sources = (Object.keys(tables) as Array<keyof typeof tables>).map((source) => ({ source, ids: lines.filter((line) => line.source === source).map((line) => line.recordId) }));
+  const equipmentIds = lines.filter((line) => line.source === 'equipment_usage').map((line) => line.recordId);
+  // Asset identities are optional: an unreadable equipment record never blocks the cost ledger. All groups are requested together.
+  const [answers, equipment] = await Promise.all([
+    Promise.all(sources.map(({ source, ids }) => Promise.all(chunksOf(ids).map((group) => supabase.from(tables[source]).select('id, procurement_id').in('id', group))))),
+    Promise.all(chunksOf(equipmentIds).map(async (group) => {
+      try { return await supabase.from('equipment_usage_entries').select('id, asset_id').in('id', group).limit(CHUNK); } catch { return null; }
+    })),
+  ]);
+  sources.forEach(({ source }, index) => {
+    for (const { data, error } of answers[index]) {
       if (error) throw toAppError(error);
       for (const row of data ?? []) links[`${source}:${row.id}`] = `/procurement/${encodeURIComponent(row.procurement_id)}/timeline#cost-${encodeURIComponent(row.id)}`;
     }
-  }
-  // Asset identities are optional: an unreadable equipment record never blocks the cost ledger.
-  const equipmentIds = lines.filter((line) => line.source === 'equipment_usage').map((line) => line.recordId);
-  for (let i = 0; i < equipmentIds.length; i += CHUNK) {
-    try {
-      const { data, error } = await supabase.from('equipment_usage_entries').select('id, asset_id').in('id', equipmentIds.slice(i, i + CHUNK)).limit(CHUNK);
-      if (!error) for (const row of data ?? []) if (row.asset_id) links[`equipment_usage:${row.id}`] = `/equipment/assets/${encodeURIComponent(row.asset_id)}`;
-    } catch { /* The existing ledger remains available if this optional link cannot be read. */ }
-  }
+  });
+  for (const answer of equipment) if (answer && !answer.error) for (const row of answer.data ?? []) if (row.asset_id) links[`equipment_usage:${row.id}`] = `/equipment/assets/${encodeURIComponent(row.asset_id)}`;
   return links;
 }
 
@@ -104,10 +109,10 @@ export async function listWorkOrderCostLinks(lines: readonly WorkOrderCostLine[]
 export async function listWorkOrderTimesheetLabels(lines: readonly WorkOrderCostLine[]): Promise<Record<string, { person: string; weekStart: string }>> {
   const ids = lines.filter((line) => line.source === 'timesheet_entry').map((line) => line.recordId);
   const labels: Record<string, { person: string; weekStart: string }> = {};
-  for (let i = 0; i < ids.length; i += CHUNK) {
-    const { data, error } = await supabase.from('timesheet_entries')
-      .select('id, timesheet:timesheets(week_start_date, owner:profiles!timesheets_user_id_fkey(full_name))')
-      .in('id', ids.slice(i, i + CHUNK)).limit(CHUNK);
+  const answers = await Promise.all(chunksOf(ids).map((group) => supabase.from('timesheet_entries')
+    .select('id, timesheet:timesheets(week_start_date, owner:profiles!timesheets_user_id_fkey(full_name))')
+    .in('id', group).limit(CHUNK)));
+  for (const { data, error } of answers) {
     if (error) throw toAppError(error);
     for (const row of data ?? []) {
       const sheet = row.timesheet;

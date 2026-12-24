@@ -94,7 +94,7 @@ vi.mock('@/src/hooks/useProjects', () => ({
   useProjectPickerOptions: () => projectsState,
 }));
 
-vi.mock('@/src/lib/routeQueries/useWorkOrders', () => ({ projectWorkOrdersQuery: (_user: unknown, id: string) => ({ queryKey: ['test-work-orders', id], queryFn: async () => [], initialData: [], enabled: Boolean(id) }) }));
+vi.mock('@/src/lib/routeQueries/useWorkOrders', () => ({ projectWorkOrdersQuery: (_user: unknown, id: string) => ({ queryKey: ['test-work-orders', id], queryFn: async () => [], initialData: [], enabled: Boolean(id) }), projectsWorkOrderStatusesQuery: (_user: unknown, ids: string[]) => ({ queryKey: ['test-work-order-statuses', ids.join(',')], queryFn: async () => Object.fromEntries(ids.map((id) => [id, []])), initialData: Object.fromEntries(ids.map((id) => [id, []])), enabled: ids.length > 0 }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
 

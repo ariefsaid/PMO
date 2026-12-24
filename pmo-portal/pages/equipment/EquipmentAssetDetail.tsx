@@ -22,7 +22,7 @@ import {
 } from '@/src/hooks/useEquipment';
 import { Bar, BarChart, LabelList, ResponsiveContainer, XAxis } from 'recharts';
 import { chartTheme } from '@/src/components/blocks/figures';
-import { useProjects } from '@/src/hooks/useProjects';
+import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import type { EquipmentAllocationRow, EquipmentCostingRow } from '@/src/lib/db/equipment';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay, formatNumberMax2, formatMonthYear } from '@/src/lib/format';
@@ -267,7 +267,8 @@ const EquipmentAssetDetail: React.FC = () => {
   const navigate = useNavigate();
   const may = usePermission();
   const assets = useEquipmentAssetPages();
-  const projects = useProjects();
+  // Only names are shown: the picker's active-project rows (the same rows, fewer columns), not the full project list.
+  const projects = useProjectPickerOptions();
   const today = useOrgToday();
   const assetRows = useMemo(() => assets.data?.pages.flatMap((page) => page.rows) ?? [], [assets.data]);
   const asset = assetRows.find((a) => a.id === assetId);

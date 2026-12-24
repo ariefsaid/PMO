@@ -3,7 +3,7 @@ import { personOption } from '@/src/lib/personLabel';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
-import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
@@ -20,7 +20,7 @@ import { useImprestFloatPages, useImprestPositions, useEstablishFloat } from '@/
 import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useUsers } from '@/src/hooks/useUsers';
-import { FLOAT_PAGE_SIZE, getPosition, listAllFloats, type ImprestFloatListRow, type ImprestPosition } from '@/src/lib/db/imprest';
+import { FLOAT_PAGE_SIZE, getPositions, listAllFloats, type ImprestFloatListRow, type ImprestPosition } from '@/src/lib/db/imprest';
 import { booksState, toCents } from '@/src/lib/imprest/imprestRules';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatCurrency, parseMoneyInputAtScale } from '@/src/lib/format';
@@ -28,6 +28,9 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { offerablePeople } from '@/src/lib/assignablePeople';
 import { ListFilterChips } from './lists/ListFilterChips';
 import { IMPREST_FLOATS_LIST_ID } from './my-work/imprestFloatsList';
+
+/** The batched position read refuses more than 200 floats. */
+const POSITION_EXPORT_GROUP = 200;
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
 import { usePageSize } from '@/src/hooks/usePageSize';
@@ -150,11 +153,10 @@ const wrapHeading = '[&_[id^=datatable-header-label]]:whitespace-normal';
 const ImprestFloatsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { values, setFilters } = useUrlFilters(['page', 'q', 'project', 'custodian']);
+  const { values, setFilters, search: searchInput, setSearch } = useDebouncedUrlFilters(['page', 'q', 'project', 'custodian'], { page: '' });
   const search = values.q ?? '';
   const projectId = values.project;
   const custodianId = values.custodian;
-  const setSearch = (value: string) => setFilters({ q: value, page: '' });
   const page = parsePageParam(values.page);
   const [pageSize, setPageSize] = usePageSize(FLOAT_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
@@ -227,10 +229,15 @@ const ImprestFloatsPage: React.FC = () => {
   const exportMenu = <ExportAllButton
     fetchRows={async () => {
       const all = await listAllFloats(filters);
-      return Promise.all(all.map(async (row) => ({
-        ...row,
-        position: await getPosition(row.id).catch(() => null),
-      })));
+      // The batched read takes at most 200 floats. A failed read, or a float missing from an answer, ends the export: no file with blank figures.
+      const groups = Array.from({ length: Math.ceil(all.length / POSITION_EXPORT_GROUP) }, (_, i) => all.slice(i * POSITION_EXPORT_GROUP, (i + 1) * POSITION_EXPORT_GROUP));
+      const answers = await Promise.all(groups.map((group) => getPositions(group.map((row) => row.id))));
+      const byId = new Map(answers.flat().map((position) => [position.float_id, position]));
+      return all.map((row) => {
+        const position = byId.get(row.id);
+        if (!position) throw new Error('A site cash position was not returned');
+        return { ...row, position };
+      });
     }}
     columns={columns}
     hasRows={(total ?? rows.length) > 0}
@@ -247,7 +254,7 @@ const ImprestFloatsPage: React.FC = () => {
         </Button>
       </CanWrite>}
       searchConfig={{
-        value: search,
+        value: searchInput,
         onChange: setSearch,
         placeholder: t('imprest:list.searchPlaceholder', 'Search site cash…'),
         ariaLabel: t('imprest:list.search', 'Search site cash'),

@@ -51,6 +51,17 @@ describe('useProcurements', () => {
     expect(client.getQueryData(['procurements', 'org-1', 'home-ready-to-pay'])).toBe(result.current[0].data);
     expect(client.getQueryData(['procurements', 'org-1', 'lean-list'])).toBeUndefined();
   });
+  it('narrow reads have their own key under the procurements prefix', async () => {
+    vi.mocked(listProcurements).mockClear();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => [useProcurements({ narrow: 'search' }), useProcurements({ narrow: 'link' }), useProcurements({ narrow: 'search', enabled: false })], { wrapper });
+    await waitFor(() => expect(result.current[0].isSuccess && result.current[1].isSuccess).toBe(true));
+    expect(listProcurements).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), narrow: 'search' });
+    expect(listProcurements).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), narrow: 'link' });
+    expect(client.getQueryData(['procurements', 'org-1', 'narrow', 'search'])).toBeDefined();
+    expect(client.getQueryData(['procurements', 'org-1', 'narrow', 'link'])).toBeDefined();
+  });
   it("keys by ['procurements', orgId] and returns rows (AC-501, FR-QRY-PROC-001)", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => (
