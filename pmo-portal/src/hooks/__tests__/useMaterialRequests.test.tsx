@@ -114,8 +114,9 @@ describe('material request writes', () => {
     expect(h.repo.setCutoff).toHaveBeenCalledWith('12:00');
     expect(h.repo.setStandIn).toHaveBeenCalledWith({ delegatorId: 'u1', standInId: 'u2', startsOn: '2026-11-20', endsOn: '2026-11-27' });
     expect(h.repo.revokeStandIn).toHaveBeenCalledWith('s1');
-    expect(spy).toHaveBeenCalledTimes(9);
-    expect(spy).toHaveBeenCalledWith({ queryKey: ['material-requests', 'org1'] });
+    // Two refreshes per write: the record and settings the screen shows (the save waits for it) and the long lists (it does not).
+    expect(spy).toHaveBeenCalledTimes(18);
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['material-requests', 'org1'] }));
   });
   it('AC-MRQ-003 a refused decision rejects and refreshes nothing', async () => {
     h.repo.decideStep.mockRejectedValue(new Error('MRQ_SOD_AUTHOR'));
