@@ -83,6 +83,8 @@ test('a Foreman\'s home shows only the Foreman\'s own absence report, and a day 
 
     // 3. #3238, the other order. No screen path leads from a clocked-in day to a report, because the database refuses the second
     //    state. So this run's own clock-in record is removed here, as the cleanup below removes it, to stand on a day with no record.
+    //    The check-in goes first: it points at its attendance day.
+    ok("remove this run's check-in", await svc.from('phone_check_ins').delete().eq('work_order_id', workOrderId));
     ok("remove this run's clock-in", await svc.from('attendance_days').delete().eq('work_order_id', workOrderId));
     await page.reload();
     await expect(card.getByRole('button', { name: 'Clock in' })).toBeVisible({ timeout: 20_000 });

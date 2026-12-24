@@ -104,7 +104,7 @@ export const CheckInRequests: React.FC = () => {
   return (
     <div className="mb-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]">
       {list}
-      {desktop && open && <Card className="min-w-0 overflow-hidden">{detail}</Card>}
+      {desktop && open && <Card role="region" aria-label={t('crews:checkIn.detailTitle', 'Check-in of {{name}}', { name: open.worker_name })} className="min-w-0 overflow-hidden">{detail}</Card>}
       {!desktop && open && (
         <PhoneLayer testId="checkin-detail-phone" backLabel={t('crews:checkIn.back', 'Back to the list')} onBack={() => setOpenId(null)}
           title={t('crews:checkIn.oneOf', 'Check-in {{n}} of {{total}}', { n: openIndex + 1, total: rows.length })}>{detail}</PhoneLayer>

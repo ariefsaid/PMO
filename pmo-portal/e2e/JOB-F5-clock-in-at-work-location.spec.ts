@@ -90,7 +90,7 @@ test('JOB-F5 an inside clock-in is recorded and an outside one waits for the sit
     await expect(page.getByRole('heading', { name: 'Check-ins waiting for you' })).toBeVisible({ timeout: 20_000 });
     // The queue opens the request: photo, distance and limit beside the decision.
     await page.getByTestId(/^checkin-row-/).filter({ hasText: `${run} slab` }).click();
-    const queue = page.getByRole('region', { name: 'Check-ins waiting for you' });
+    const queue = page.getByRole('region', { name: /^Check-in of / });
     await expect(queue.getByText(/Limit 150 m, accuracy \d+ m/)).toBeVisible();
     await expect(queue.getByRole('img', { name: /Photo taken at clock-in/ })).toBeVisible();
     await queue.getByRole('button', { name: /^Approve/ }).click();

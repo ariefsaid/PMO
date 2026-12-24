@@ -68,6 +68,8 @@ export async function handleCheckinPhotoPurgeRequest(req: Request): Promise<Resp
         }
       }
     }
+    // The job's caller does not read the answer, so photos left for the next run are logged.
+    if (failed > 0) logStructuredError({ fn: 'checkin-photo-purge', errorCode: 'PHOTOS_NOT_DELETED', contextId: String(failed) });
     return json({ ok: true, deleted, failed });
   } catch (e) {
     logStructuredError({ fn: 'checkin-photo-purge', errorCode: 'PURGE_RUN_FAILED', contextId: e instanceof Error ? e.name : 'unknown' });

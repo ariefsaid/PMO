@@ -184,7 +184,7 @@ test('AC-PCI-E2E inside the area records attendance; outside goes to the supervi
     await expect(adminPage).toHaveURL(/\/crews/);
     await expect(adminPage.getByRole('heading', { name: 'Check-ins waiting for you' })).toBeVisible();
     // The decision is made on this run's own request, not on whatever else the organisation happens to be waiting for.
-    const queue = adminPage.getByRole('region', { name: 'Check-ins waiting for you' });
+    const queue = adminPage.getByRole('region', { name: /^Check-in of / });
     const open = async () => { await adminPage.getByTestId(/^checkin-row-/).filter({ hasText: `${run} slab` }).click(); };
     await open();
     // The photo and the limit they judge against are beside the decision.

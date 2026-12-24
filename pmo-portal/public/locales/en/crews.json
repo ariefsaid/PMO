@@ -274,6 +274,7 @@
   "checkIn": {
     "draftHeld": "Your check-in approver draft is kept. Reset it or resume editing when access returns.",
     "requestsTitle": "Check-ins waiting for you",
+    "detailTitle": "Check-in of {{name}}",
     "outcomeOutside": "Outside the work area",
     "outcomeNotRostered": "Not on the roster today",
     "outcomeNoPosition": "No position",

@@ -274,6 +274,7 @@
   "checkIn": {
     "draftHeld": "Draf penyetuju absen Anda tersimpan sementara. Atur ulang atau lanjutkan saat akses kembali tersedia.",
     "requestsTitle": "Absen menunggu Anda",
+    "detailTitle": "Absen {{name}}",
     "outcomeOutside": "Di luar area kerja",
     "outcomeNotRostered": "Tidak ada di daftar hari ini",
     "outcomeNoPosition": "Tanpa posisi",

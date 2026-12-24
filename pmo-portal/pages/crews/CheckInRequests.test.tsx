@@ -60,6 +60,8 @@ describe('AC-PCI-015 check-in decision queue', () => {
     expect(screen.getByText('Yes, Crew 1')).toBeInTheDocument();
     expect(screen.queryByText('Hours')).not.toBeInTheDocument();
     expect(screen.getByTestId('checkin-finding')).toHaveTextContent(/Longest wait/);
+    // The open request is its own named region, so a screen reader finds the photo and the decision.
+    expect(within(screen.getByRole('region', { name: 'Check-in of Sari Dewi' })).getByRole('button', { name: 'Approve Sari' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Check-ins waiting for you' })).toHaveTextContent(/Check-ins waiting for you2/);   // the count follows the title once
   });
   it.each([
