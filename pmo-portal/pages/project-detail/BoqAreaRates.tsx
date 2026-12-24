@@ -1,3 +1,5 @@
+import { ListState } from '@/src/components/blocks/ListState';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -46,6 +48,7 @@ const BoqAreaRates: React.FC<Props> = ({ boqItemId, catalogueItemId, currency })
   const live = (areas.data ?? []).filter((a) => !a.archived_at);
   const key = ['boq-area-rates', orgId, boqItemId] as const;
   const rates = useQuery({ queryKey: key, queryFn: () => workOrderListRepository.areaRates(boqItemId), enabled: allowed && live.length > 0 });
+  const hold = useHeldFailure(rates.isError, rates.isPending, { identity: boqItemId });
   const dirty = useRef(new Set<string>());
   const save = useMutation({
     mutationFn: (v: { areaId: string; rate: string | null }) => workOrderListRepository.setAreaRate(boqItemId, v.areaId, v.rate),
@@ -77,7 +80,7 @@ const BoqAreaRates: React.FC<Props> = ({ boqItemId, catalogueItemId, currency })
     <fieldset className="mt-4 min-w-0 space-y-4" data-testid="boq-area-rates">
       <legend className="text-control font-medium text-foreground">{t('projectDetail.billing.areaRates.title', 'Rates by area')}</legend>
       <p className="text-control text-muted-foreground">{t('projectDetail.billing.areaRates.hint', "A daily report on a work order in an area is priced at that area's rate. An area with no rate uses the line's rate.")}</p>
-      {rates.isError && <p role="alert" className="text-sm text-destructive-text">{t('projectDetail.billing.areaRates.loadError', 'The area rates could not be loaded.')}</p>}
+      {hold.failed && <ListState variant="error" quiet title={t('projectDetail.billing.areaRates.loadError', 'The area rates could not be loaded.')} retrying={hold.retrying} onRetry={() => void rates.refetch()} />}
       <ul className="divide-y divide-border">
         {live.map((a) => (
           <li key={a.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">

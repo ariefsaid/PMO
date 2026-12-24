@@ -195,7 +195,7 @@ const AdministrationTerminology: React.FC = () => {
             title={t('administration:terminology.viewTerms', 'Terms')}
             notice={<>
               {isLoading ? <ListState variant="loading" /> : null}
-              {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
+              {isError ? <ListState variant="error" section={t('administration:terminology.viewTerms', 'Terms')} onRetry={() => void refetch()} /> : null}
             </>}
           >
             {!isLoading && !isError ? (

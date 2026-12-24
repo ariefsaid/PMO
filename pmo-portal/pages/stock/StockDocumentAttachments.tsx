@@ -1,3 +1,5 @@
+import { ListState } from '@/src/components/blocks/ListState';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { InsetSection } from '@/src/components/blocks/RecordSection';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -20,12 +22,13 @@ export function StockDocumentAttachments({ orgId, documentId, canWrite, status }
   const [error, setError] = useState(false);
   const key = ['stock-document-files', orgId, documentId];
   const query = useQuery({ queryKey: key, queryFn: () => stockSiteWorkRepository.files.list(documentId) });
+  const hold = useHeldFailure(query.isError, query.isPending, { identity: documentId });
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: ['stock-proof-status'] })]);
   const upload = useMutation({ mutationFn: () => stockSiteWorkRepository.files.upload(orgId, documentId, file!, label.trim() || null), onSuccess: async () => { setFile(null); setLabel(''); setError(false); await refresh(); }, onError: () => setError(true) });
   const change = useMutation({ mutationFn: ({ id, archive, filePath }: { id: string; archive: boolean; filePath: string }) => archive ? stockSiteWorkRepository.files.archive(id, reason) : stockSiteWorkRepository.files.remove(id, filePath), onSuccess: async () => { setReasonFor(null); setReason(''); setError(false); await refresh(); }, onError: () => setError(true) });
   const download = async (path: string) => { try { const url = await stockSiteWorkRepository.files.download(path); window.open(url, '_blank', 'noopener,noreferrer'); } catch { setError(true); } };
   return <InsetSection aria-label={t('siteWork.files.title')}>
-    {query.isPending ? <p>{t('siteWork.files.loading')}</p> : query.isError ? <p role="alert">{t('siteWork.files.loadError')}</p> : <ul className="space-y-2">{(query.data ?? []).map((f) => <li key={f.id} className="flex flex-wrap items-center gap-2">
+    {hold.pending ? <p>{t('siteWork.files.loading')}</p> : hold.failed ? <ListState variant="error" quiet title={t('siteWork.files.loadError')} retrying={hold.retrying} onRetry={() => void query.refetch()} /> : <ul className="space-y-2">{(query.data ?? []).map((f) => <li key={f.id} className="flex flex-wrap items-center gap-2">
       <Button variant="ghost" size="sm" onClick={() => void download(f.file_path)}>{f.label || f.file_path.split('/').pop()}</Button>
       <span className="text-sm text-muted-foreground">{profiles.data?.find((p) => p.id === f.uploaded_by)?.full_name || t('siteWork.files.unknownUploader')} · {formatDateTime(new Date(f.created_at))}</span>
       {f.archived_at && <span>{t('setup.archivedBadge')}</span>}
