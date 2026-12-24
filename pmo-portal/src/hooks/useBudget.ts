@@ -3,17 +3,13 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { safeTrack, trackBudgetActivated, trackJobDone } from '@/src/lib/analytics';
 import { repositories } from '@/src/lib/repositories';
+import { budgetKey, budgetVersionsKey, budgetVersionsQuery, projectBudgetQuery } from '@/src/lib/routeQueries/projectArea';
 import type { BudgetPushStatusRow } from '@/src/lib/repositories/budgetProjection';
 import type { BudgetVersionWithItems, BudgetVersionRow, BudgetLineItemRow, NewLineItem, ActivateVersionResult, ArchiveVersionResult, BudgetArchiveLiveTarget, BudgetActivationMode, BudgetDistributionPlan, BudgetVersionMode } from '@/src/lib/db/budgets';
 
 // ---------------------------------------------------------------------------
 // Query key factories — org-scoped (AC-726, FR-QRY-PROC-001 mirror)
 // ---------------------------------------------------------------------------
-const budgetKey = (orgId: string | undefined, projectId: string) =>
-  ['budget', orgId, projectId] as const;
-
-const budgetVersionsKey = (orgId: string | undefined, projectId: string) =>
-  ['budget-versions', orgId, projectId] as const;
 
 /** `versionId` omitted = the whole project's prefix (invalidation); given = one version's saved plan. */
 export const budgetDistributionKey = (orgId: string | undefined, projectId: string, versionId?: string) =>
@@ -89,8 +85,7 @@ export function useProjectBudget(projectId: string) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<number>({
-    queryKey: budgetKey(orgId, projectId),
-    queryFn: () => repositories.budget.deriveProjectBudget(projectId),
+    ...projectBudgetQuery(orgId, projectId),
     enabled: Boolean(orgId && projectId),
   });
 }
@@ -130,8 +125,7 @@ export function useBudgetVersions(projectId: string) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<BudgetVersionWithItems[]>({
-    queryKey: budgetVersionsKey(orgId, projectId),
-    queryFn: () => repositories.budget.listVersions(projectId),
+    ...budgetVersionsQuery(orgId, projectId),
     enabled: Boolean(orgId && projectId),
   });
 }
