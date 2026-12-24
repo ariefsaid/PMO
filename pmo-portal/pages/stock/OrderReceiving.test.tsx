@@ -246,6 +246,16 @@ describe('receive against order workflow', () => {
     expect(await screen.findByText('Receipt posted')).toBeInTheDocument();
     expect(client.getQueryState(['orders-to-receive', 'org-1'])?.isInvalidated).toBe(true);
   });
+  it('a posted receipt refreshes the receiving, orders-to-receive and stock families together', async () => {
+    const user = await mount();
+    // The first refresh never finishes. A serial refresh would never ask for the rest.
+    const invalidate = vi.spyOn(client, 'invalidateQueries').mockImplementation(() => new Promise(() => undefined));
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '4');
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(3));
+  });
   it('D4 a line whose item needs a quality check asks how many passed and were rejected before it records, and sends the check with the count', async () => {
     h.flagged = true;
     const user = await mount();

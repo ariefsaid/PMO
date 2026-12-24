@@ -188,12 +188,15 @@ export function useDealActions(project: ProjectWithRefs) {
       if (to === 'Won, Pending KoM') safeTrack(() => trackJobDone('PM-11'));
       const erpPending = to === 'Won, Pending KoM' && (await synchronizeErpProject(project.id, currentUser?.org_id)) === 'pending';
       const org = currentUser?.org_id;
-      await queryClient.invalidateQueries({ queryKey: ['integrations', 'project-erp', org] });
-      await queryClient.invalidateQueries({ queryKey: ['integrations', 'setup', org] });
-      await queryClient.invalidateQueries({ queryKey: ['sales-pipeline', org] });
-      await queryClient.invalidateQueries({ queryKey: ['projects', org] });
-      await queryClient.invalidateQueries({ queryKey: ['project', org, project.id] });
-      await queryClient.invalidateQueries({ queryKey: ['opportunity', org, project.id] });
+      // The move needs fresh rows, so it waits for these, but they refresh together, not one after another.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['integrations', 'project-erp', org] }),
+        queryClient.invalidateQueries({ queryKey: ['integrations', 'setup', org] }),
+        queryClient.invalidateQueries({ queryKey: ['sales-pipeline', org] }),
+        queryClient.invalidateQueries({ queryKey: ['projects', org] }),
+        queryClient.invalidateQueries({ queryKey: ['project', org, project.id] }),
+        queryClient.invalidateQueries({ queryKey: ['opportunity', org, project.id] }),
+      ]);
       invalidateProjectProjections(queryClient, org);
       setShowWonPanel(false);
       setContractRef('');
