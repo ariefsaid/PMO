@@ -177,6 +177,9 @@ describe('#2097: route preload rules load the route namespace in parallel with i
 describe('preloadsForPath (#1834 route-entry preload rules)', () => {
   it('maps static routes to their single route chunk', () => {
     expect(preloadsForPath('/procurement')).toHaveLength(1);
+    // The old address only forwards to Purchases, so it starts the same code.
+    expect(preloadsForPath('/erp-purchases')).toEqual(expect.arrayContaining(preloadsForPath('/procurement')));
+    expect(namespacesForPath('/erp-purchases')).toEqual(expect.arrayContaining([...namespacesForPath('/procurement')]));
     expect(preloadsForPath('/timesheets')).toHaveLength(1);
     expect(preloadsForPath('/meetings')).toHaveLength(1);
   });

@@ -380,3 +380,22 @@ it('starts the windowed timesheet read for plain /timesheets, with the key the s
   await client.fetchQuery(timesheetsQuery('org-1', 'user-1', range.fromWeek, range.toWeek));
   expect(reads.timesheets).toHaveBeenCalledTimes(1);
 });
+
+it('starts the Purchases read for the old accounting documents address, which only forwards there', async () => {
+  reads.procurementScoped.mockReset().mockResolvedValue([]);
+  const client = new QueryClient();
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { procurement: true } });
+  prefetchPrimaryRoute(client, '/erp-purchases', { ...identity, role: 'Project Manager', profileRole: 'Project Manager' });
+  await waitFor(() => expect(reads.procurementScoped).toHaveBeenCalledTimes(1));
+});
+
+it.each([['Executive', 1], ['Admin', 0], ['Finance', 0]] as const)('%s at the tab address for documents without a purchase starts %i quick purchase figures', async (role, calls) => {
+  // The Executive is not offered that tab and gets the full list, so the list's quick figures apply (#3743).
+  reads.procurementHeadline.mockReset().mockResolvedValue({ total: 8, approval: 2 });
+  const client = new QueryClient();
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { procurement: true } });
+  prefetchPrimaryRoute(client, '/erp-purchases', { ...identity, role, profileRole: role });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  expect(reads.procurementHeadline).toHaveBeenCalledTimes(calls);
+  expect(reads.procurement).not.toHaveBeenCalled();
+});

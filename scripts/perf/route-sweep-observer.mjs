@@ -17,11 +17,19 @@ export function routeSweepObserver(apiOrigin = '127.0.0.1:54321') {
   const inViewport = (rect) => rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
   function visible(el) {
     if (!el?.isConnected || el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+    // The browser's own check costs far less than reading each ancestor's style, and this runs on every change of a page being timed.
+    if (el.checkVisibility) return el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && inViewport(el.getBoundingClientRect());
     for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
       const style = getComputedStyle(node);
       if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || Number(style.opacity) === 0) return false;
     }
     return inViewport(el.getBoundingClientRect());
+  }
+  // A phone card list draws its first cards at once and adds the rest below the screen, marked busy until the last one
+  // (DataTableMobile.tsx). It holds the first screen only while its cards leave a part of the screen empty.
+  function holdsScreen(el) {
+    const rect = el.getBoundingClientRect();
+    return inViewport(rect) && !(el.hasAttribute('data-dt-cards') && rect.bottom >= innerHeight);
   }
   function enabled(el) { return visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true'; }
   function hasVisibleText(root, heading) {
@@ -89,7 +97,7 @@ export function routeSweepObserver(apiOrigin = '127.0.0.1:54321') {
     // A deferred section below the screen must not hold the first-screen milestone.
     // Keep the original whole-main milestone above for comparison with earlier sweeps.
     const needsContentState = S.firstViewport === null || S.firstUsefulContent === null;
-    const loading = needsContentState && ([...main.querySelectorAll('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')].some(el => inViewport(el.getBoundingClientRect()))
+    const loading = needsContentState && ([...main.querySelectorAll('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')].some(holdsScreen)
       || [...main.querySelectorAll('[role="status"]')].some(el => inViewport(el.getBoundingClientRect()) && LOAD.test(el.textContent || '')));
     // A page can name its first useful content explicitly while secondary panels keep loading.
     // Unmarked pages retain the viewport-wide loading check for the comparison metric.

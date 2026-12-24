@@ -18,7 +18,7 @@ import { stockOnHandPageQuery } from './routeQueries/useStockOnHand';
 import { projectListHealthQuery } from './routeQueries/projectListHealth';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
-import { canShowProcurementHeadline, procurementHeadlineKey } from './procurement/procurementHeadline';
+import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from './procurement/procurementHeadline';
 import { projectAreaReads } from './projectAreaReads';
 import { moneyScopeQuery } from './routeQueries/projectArea';
 import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
@@ -60,6 +60,8 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   if (!identity?.orgId || identity.invitePending || identity.lightAccount || !identity.isCurrent() || !sessionTokenMatchesUser(identity.token, identity.userId)) return;
   let url: URL;
   try { url = new URL(href, 'http://localhost'); } catch { return; }
+  // This old address only forwards to the Purchases tab (pages/ErpPurchases.tsx).
+  if (url.pathname === '/erp-purchases') url = new URL('/procurement?tab=orphans', url);
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
   const startPageReads = () => {
@@ -106,7 +108,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
     if (!features || !(features.display.procurement ?? FEATURE_ENV_DEFAULT.procurement)
       || !can('view', 'procurement', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })
-      || (url.searchParams.get('tab') === 'orphans' && ['Admin', 'Finance'].includes(identity.profileRole))) return;
+      || (url.searchParams.get('tab') === 'orphans' && orphanTabRoles.has(identity.profileRole))) return;
     // The Project Manager list resolves scope and rights together in the first page.
     if (identity.profileRole === projectManagerRole) {
       prefetch(client, identity, { queryKey: ['procurements', identity.orgId, 'scoped-first', identity.userId], queryFn: ({ signal }) => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.scopedPage(sessionClient(), signal)) });

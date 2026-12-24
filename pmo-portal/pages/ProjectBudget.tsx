@@ -10,7 +10,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import {
-  useProjectBudget,
   useBudgetVersions,
   useBudgetMutations,
   useBudgetArchiveTargets,
@@ -178,14 +177,13 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     setSearchParams(next, { replace: true });
   };
 
-  const budgetQuery = useProjectBudget(projectId);
   const versionsQuery = useBudgetVersions(projectId);
   React.useEffect(() => {
-    if (budgetContentReady || budgetQuery.isPending || versionsQuery.isPending) return;
+    if (budgetContentReady || versionsQuery.isPending) return;
     let second = 0;
     const first = requestAnimationFrame(() => { second = requestAnimationFrame(markBudgetContentReady); });
     return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
-  }, [budgetContentReady, budgetQuery.isPending, versionsQuery.isPending, markBudgetContentReady]);
+  }, [budgetContentReady, versionsQuery.isPending, markBudgetContentReady]);
   const mutations = useBudgetMutations(projectId);
   const position = useBudgetPosition(project, true, { refetchOnMount: false, secondaryEnabled: budgetContentReady });
   // The PMO ledger makes Forecast available independently of an ERP binding. If the position
@@ -351,7 +349,6 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   ]);
   const refreshAuthoringSnapshot = async (versionId: string, expected?: AuthoringSnapshotExpectation): Promise<AuthoringRefreshResult> => {
     const results = await Promise.allSettled([
-      budgetQuery.refetch(),
       versionsQuery.refetch(),
       activationPrecheckQuery.refetch(),
       queryClient.fetchQuery({
@@ -364,11 +361,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       typeof result.value === 'object' && result.value !== null && 'isError' in result.value && result.value.isError
     ));
     if (!healthy) return { status: 'failed' };
-    const budgetRead = results[0].status === 'fulfilled' ? results[0].value as { data?: unknown } : undefined;
-    const versionsRead = results[1].status === 'fulfilled' ? results[1].value as { data?: unknown } : undefined;
-    const precheckRead = results[2].status === 'fulfilled' ? results[2].value as { data?: unknown } : undefined;
-    const distributionRead = results[3].status === 'fulfilled' ? results[3].value as BudgetDistributionPlan | null : undefined;
-    if (budgetRead?.data === undefined || !Array.isArray(versionsRead?.data) || precheckRead?.data === undefined || distributionRead === undefined) {
+    const versionsRead = results[0].status === 'fulfilled' ? results[0].value as { data?: unknown } : undefined;
+    const precheckRead = results[1].status === 'fulfilled' ? results[1].value as { data?: unknown } : undefined;
+    const distributionRead = results[2].status === 'fulfilled' ? results[2].value as BudgetDistributionPlan | null : undefined;
+    if (!Array.isArray(versionsRead?.data) || precheckRead?.data === undefined || distributionRead === undefined) {
       return { status: 'failed' };
     }
     if (!expected) return { status: 'current' };
@@ -513,12 +509,11 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     </StatusNotice>
   ) : null;
 
-  // #2197: this page shows no figure from the budget total read, only from the versions, so it waits for the versions alone.
-  // A failed total read still shows the error below once it lands.
+  // #2197: this page shows no figure from the budget total read, only from the versions, so it neither reads the total nor waits for it (E03-REQ-33).
   if (versionsQuery.isPending) {
     return <div data-first-content="pending" data-testid="budget-loading" className="space-y-3">{authoringRecoveryNotice}<ListState variant="loading" shape="detail" rows={4} /></div>;
   }
-  if (budgetQuery.isError || versionsQuery.isError) {
+  if (versionsQuery.isError) {
     return (
       <div data-first-content="ready" className="space-y-3">
         {authoringRecoveryNotice}
@@ -528,7 +523,6 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           onRetry={() => {
             if (authoringRecovery) void retryAuthoringRefresh();
             else {
-              void budgetQuery.refetch();
               void versionsQuery.refetch();
             }
           }}

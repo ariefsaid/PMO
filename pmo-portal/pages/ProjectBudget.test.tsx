@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { BudgetFirstContentContext } from './project-detail/BudgetFirstContentContext';
 import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
 import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
@@ -83,6 +84,7 @@ const positionState = {
 const procurementsState = { data: [] as unknown[], isPending: false, isError: false };
 const budgetPushState = vi.hoisted(() => ({ rows: [] as Array<Record<string, unknown>> }));
 const mockBudgetRepository = vi.hoisted(() => ({ getDistribution: vi.fn().mockResolvedValue(null), createLineItem: vi.fn() }));
+const totalReads = vi.hoisted(() => ({ count: 0 }));
 const mockRefreshBudgetQueries = vi.hoisted(() => vi.fn());
 
 const mockActivate = vi.fn().mockResolvedValue({ pushState: 'queued' });
@@ -102,7 +104,7 @@ const fxIdr = vi.hoisted(() => ({ state: { status: 'off' } as { status: string; 
 vi.mock('@/src/hooks/useFxIdrRate', () => ({ useFxIdrRate: () => fxIdr.state }));
 vi.mock('@/src/hooks/useBudget', () => ({
   refreshBudgetQueries: (...args: unknown[]) => mockRefreshBudgetQueries(...args),
-  useProjectBudget: () => budgetState,
+  useProjectBudget: () => { totalReads.count += 1; return budgetState; },
   useBudgetVersions: () => versionsState,
   // Like the real hook: disabled (no data) without a version id.
   useBudgetDistribution: (_projectId: string, versionId?: string) => (versionId ? budgetDistributionState : { ...budgetDistributionState, data: undefined }),
@@ -471,6 +473,41 @@ describe('ProjectBudget (AC-726, NFR-BV-UI-001)', () => {
     resetState();
   });
 
+  it('marks the budget ready and starts the secondary figures while the total read is pending (E03-REQ-34)', async () => {
+    budgetState.isPending = true;
+    versionsState.data = [activeVersion];
+    const markReady = vi.fn();
+    render(
+      <BudgetFirstContentContext.Provider value={{ ready: false, markReady }}>
+        <FinanceI18nTestProvider>
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <MemoryRouter><ToastProvider><ProjectBudget projectId="p-1" project={project} /></ToastProvider></MemoryRouter>
+          </QueryClientProvider>
+        </FinanceI18nTestProvider>
+      </BudgetFirstContentContext.Provider>,
+    );
+    expect(screen.queryByTestId('budget-loading')).not.toBeInTheDocument();
+    await waitFor(() => expect(markReady).toHaveBeenCalled());
+    resetState();
+  });
+
+  it('does not read the budget total when the tab opens (E03-REQ-33)', () => {
+    totalReads.count = 0;
+    versionsState.data = [activeVersion];
+    renderPage();
+    expect(totalReads.count).toBe(0);
+    resetState();
+  });
+
+  it('shows the budget with no page error when the total read fails (E03-REQ-34)', () => {
+    budgetState.isError = true;
+    versionsState.data = [activeVersion];
+    renderPage();
+    expect(screen.queryByRole('button', { name: /Retry/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Project budget')).toBeVisible();
+    resetState();
+  });
+
   it('empty state when zero versions (AC-726)', () => {
     budgetState.data = 0;
     versionsState.data = [];
@@ -479,11 +516,9 @@ describe('ProjectBudget (AC-726, NFR-BV-UI-001)', () => {
     resetState();
   });
 
-  it('error + Retry re-runs both queries (AC-726)', () => {
-    budgetState.isError = true;
+  it('error + Retry re-runs the versions query (AC-726)', () => {
     versionsState.isError = true;
     const refetchSpy = vi.fn();
-    budgetState.refetch = refetchSpy;
     versionsState.refetch = refetchSpy;
     renderPage();
     const retryBtn = screen.getByRole('button', { name: /Retry/i });
@@ -2168,6 +2203,8 @@ describe('budget draft mode switching (#1472 B2/B3)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Switch to whole-project' }));
     await waitFor(() => expect(mockBudgetRepository.getDistribution).toHaveBeenCalledWith('v-draft'));
     expect(versionsState.refetch).toHaveBeenCalled();
+    // E03-REQ-35: the page refreshes only what it shows, not the unused total.
+    expect(budgetState.refetch).not.toHaveBeenCalled();
     expect(mockSwitchBudgetDraftMode).toHaveBeenCalledTimes(1);
     expect(screen.queryAllByText('Budget mode changed')).toHaveLength(0);
 

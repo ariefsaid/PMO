@@ -47,9 +47,9 @@ describe('the reads a project section needs start with the navigation', () => {
   it('(P) Tasks starts its tab read and the phases with the keys the tab hooks use', () => {
     expect(keys('Engineer', 'tasks')).toEqual([['tasks', 'o1', 'p1', 'tab'], ['milestones', 'o1', 'p1']]);
   });
-  it('(P) Budget starts its lines and versions for Admin, Executive and Finance once prices are known', () => {
+  it('(P) Budget starts its versions (not the unused total) for Admin, Executive and Finance once prices are known', () => {
     pricesKnown();
-    for (const role of ['Admin', 'Executive', 'Finance'] as const) expect(keys(role, 'budget')).toEqual([['budget', 'o1', 'p1'], ['budget-versions', 'o1', 'p1']]);
+    for (const role of ['Admin', 'Executive', 'Finance'] as const) expect(keys(role, 'budget')).toEqual([['budget-versions', 'o1', 'p1']]);
   });
   it('(N) Budget starts nothing before the price answer', () => {
     setHidePricesActive(null);
@@ -66,9 +66,29 @@ describe('the reads a project section needs start with the navigation', () => {
     setHidePricesActive(null);
     expect(keys('Project Manager', 'contract').map((key) => key[0])).toEqual(['money-projects']);
   });
-  it('(N) Contract starts nothing here for a role that is not scoped to its own projects', () => {
+  it('(P) Contract starts the contract summary at once for the roles that see every project\'s money', () => {
     pricesKnown();
+    for (const role of ['Admin', 'Executive', 'Finance'] as const) {
+      const reads = projectAreaReads(new QueryClient(), identity(role), 'p1', 'contract', new URLSearchParams());
+      expect(reads.map((read) => [read.queryKey, Boolean(read.afterMoneyScope)])).toEqual([[['project-overview-read', 'o1', 'p1', { money: true, commitments: false, budget: false }], false]]);
+    }
+  });
+  it('(N) Contract starts nothing before the price answer, and nothing for an Engineer', () => {
+    setHidePricesActive(null);
     expect(keys('Admin', 'contract')).toEqual([]);
+    pricesKnown();
+    expect(keys('Engineer', 'contract')).toEqual([]);
+  });
+  it('(P) Orders starts its table with the key of the page hook, with money only for the roles that may see it', () => {
+    pricesKnown();
+    expect(keys('Admin', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Admin', true, true]]);
+    expect(keys('Engineer', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Engineer', false, false]]);
+    const manager = projectAreaReads(new QueryClient(), identity('Project Manager'), 'p1', 'orders', new URLSearchParams());
+    expect(manager.map((read) => Boolean(read.afterMoneyScope))).toEqual([false, true]);
+  });
+  it('(N) Orders starts nothing before the price answer', () => {
+    setHidePricesActive(null);
+    expect(keys('Admin', 'orders')).toEqual([]);
   });
   it('(P) the figures of a Project Manager wait for the scope answer, the scope read itself does not', () => {
     pricesKnown();
