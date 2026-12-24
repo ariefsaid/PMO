@@ -335,6 +335,46 @@ export function namespacesForPath(pathname: string): readonly string[] {
   return [...new Set([...(rule.namespaces ?? []), ...SHARED_NAMESPACES])];
 }
 
+const stockCode = () => import('@/src/lib/repositories/stock');
+const purchaseCode = () => import('@/src/lib/repositories/procurement');
+const incidentCode = () => import('@/src/lib/repositories/incidents');
+const meetingCode = () => import('@/src/lib/repositories/meetings');
+const revenueCode = () => import('@/src/lib/repositories/revenue');
+const billingStagesCode = () => import('@/src/lib/repositories/billingStages');
+/** Saved views and their pickers live in the administration repository. */
+const viewCode = () => import('@/src/lib/repositories/admin');
+/** Pages whose first read goes through one or two data files, by route pattern. */
+export const FIRST_READ_CODE: Record<string, () => Promise<unknown>> = {
+  '/stock/setup': stockCode, '/stock/reorder': stockCode, '/stock/at-risk': stockCode, '/stock/new/:kind': stockCode,
+  '/stock/documents/:documentId': stockCode, '/stock/documents/:documentId/edit': stockCode,
+  '/stock/documents': () => import('@/src/lib/repositories/stockWorkOrderTransfer'),
+  '/stock/usage-standards': () => Promise.all([stockCode(), import('@/src/lib/repositories/usageStandards')]),
+  '/material-requests/:requestId/edit': () => Promise.all([stockCode(), import('@/src/lib/repositories/materialRequests')]),
+  '/material-requests/:requestId': () => import('@/src/lib/repositories/materialRequests'),
+  '/procurement/:procurementId': purchaseCode, '/procurement/:procurementId/:tab': purchaseCode,
+  '/procurement/:procurementId/purchase-orders/:orderId/print': purchaseCode,
+  '/incidents/:incidentId': incidentCode, '/incidents/:incidentId/:tab': incidentCode,
+  '/meetings/:meetingId': meetingCode, '/meetings/:meetingId/:tab': meetingCode,
+  '/sales-invoices/:invoiceId': revenueCode, '/incoming-payments/:receiptId': revenueCode,
+  '/finance/billing-board': billingStagesCode, '/finance/billing-plan': billingStagesCode,
+  '/finance/statements': () => Promise.all([import('@/src/lib/repositories/financialStatements'), import('@/src/lib/repositories/integrations')]),
+  '/journals': () => import('@/src/lib/repositories/journals'),
+  '/master-data/:kind': () => Promise.all([import('@/src/lib/repositories/odoo'), import('@/src/lib/repositories/integrations')]),
+  '/views': viewCode, '/views/new': viewCode, '/views/:viewId/edit': viewCode,
+  '/my-tasks': () => import('@/src/lib/repositories/tasks'),
+  '/timesheets/review': () => import('@/src/lib/repositories/timesheets'),
+  '/safety': () => Promise.all([import('@/src/lib/repositories/safetyDays'), incidentCode()]),
+  '/imprest': () => Promise.all([import('@/src/lib/repositories/imprest'), import('@/src/lib/repositories/projects')]),
+  '/expenses/new': () => Promise.all([import('@/src/lib/repositories/expenseClaims'), import('@/src/lib/repositories/imprest')]),
+  '/equipment/assets': () => import('@/src/lib/repositories/equipment'),
+  '/equipment/availability': () => Promise.all([import('@/src/lib/repositories/equipment'), import('@/src/lib/repositories/equipmentAvailability')]),
+  '/equipment/people/:personId': () => import('@/src/lib/repositories/documentExpiry'),
+  '/quantity-changes': () => import('@/src/lib/repositories/quantityChanges'),
+  '/subcontract-certificates': () => import('@/src/lib/repositories/subcontractCertificates'),
+  '/site-reports/:reportId': () => import('@/src/lib/repositories/dailySiteReports'),
+  '/work-orders/:id/material-completion': () => import('@/src/lib/repositories/workOrders'),
+};
+
 /**
  * The repository module each opening route's first read goes through (#3392). A lazy repository
  * downloads and evaluates its module on the first call, which put 300-670 ms between the query
@@ -349,7 +389,7 @@ function firstReadRepository(rulePath: string): Promise<unknown> | undefined {
   if (rulePath === '/projects/:projectId' || rulePath === '/projects/:projectId/overview') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/projectOverview'), import('@/src/lib/repositories/tasks'), import('@/src/lib/repositories/revenue'), import('@/src/lib/repositories/procurement')]);
   if (rulePath.startsWith('/projects/:projectId')) return import('@/src/lib/repositories/projects');
   if (rulePath.startsWith('/work-orders/:id') && !rulePath.endsWith('/material-completion')) return import('@/src/lib/repositories/workOrders');
-  return undefined;
+  return FIRST_READ_CODE[rulePath]?.();
 }
 
 /** Start the destination's code, translation namespaces and available data together. */

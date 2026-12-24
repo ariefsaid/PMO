@@ -1,11 +1,9 @@
 import React from 'react';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { PMDashboard } from '@/src/components/dashboard/PMDashboard';
+import { CompanyDashboard, EngineerDashboard } from '@/src/components/dashboard/roleHomes';
 import { MyDeliveries } from '@/src/components/my/MyDeliveries';
 import { ListState } from '@/src/components/blocks/ListState';
-
-const CompanyDashboard = React.lazy(() => import('@/src/components/dashboard/hub/company/CompanyDashboard').then((m) => ({ default: m.CompanyDashboard })));
-const EngineerDashboard = React.lazy(() => import('@/src/components/dashboard/EngineerDashboard').then((m) => ({ default: m.EngineerDashboard })));
 
 const RoleDashboard: React.FC = () => {
   const { effectiveRole } = useEffectiveRole();

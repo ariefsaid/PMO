@@ -1,4 +1,6 @@
 import React, { Suspense, useEffect } from 'react';
+import { myTasksQuery } from './routeQueries/useMyTasks';
+import { CompanyDashboard, EngineerDashboard } from '@/src/components/dashboard/roleHomes';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { DataRouter } from 'react-router';
@@ -83,12 +85,22 @@ it('starts the company home dashboard read and shares it with the screen', async
   expect(reads.dashboard).toHaveBeenCalledTimes(1);
 });
 
+it.each([['Executive', 1, 0], ['Admin', 1, 0], ['Finance', 1, 0], ['Engineer', 0, 1], ['Project Manager', 0, 0]] as const)('the home of the %s starts its own page file with the navigation', async (role, company, engineer) => {
+  const starts = [vi.spyOn(CompanyDashboard, 'preload').mockResolvedValue({} as never), vi.spyOn(EngineerDashboard, 'preload').mockResolvedValue({} as never)];
+  prefetchPrimaryRoute(new QueryClient({ defaultOptions: { queries: { retry: false } } }), '/', { ...identity, role });
+  expect(starts.map((start) => start.mock.calls.length)).toEqual([company, engineer]);
+  starts.forEach((start) => start.mockRestore());
+});
+
 it('starts the project manager home waiting snapshot using the screen key', async () => {
+  reads.myTasks.mockResolvedValue([]);
   reads.home.mockReset().mockResolvedValue({ sources: { approvals: [] }, failed: [], counts: {} });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
   prefetchPrimaryRoute(client, '/', { ...identity, role: 'Project Manager' });
   await waitFor(() => expect(reads.home).toHaveBeenCalledWith('Project Manager', false, {}));
   expect(client.getQueryData(['home-needs', 'org-1', 'user-1', 'Project Manager', false])).toEqual({ sources: { approvals: [] }, failed: [], counts: {} });
+  // "Waits on you" shows a loading row until the person's own tasks are here.
+  await waitFor(() => expect(client.getQueryState(myTasksQuery('org-1', 'user-1').queryKey)?.status).toBe('success'));
 });
 
 it('starts the company home waiting snapshot beside its figures, with the screen key', async () => {

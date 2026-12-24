@@ -162,7 +162,7 @@ const FIRST_PAINT_MODULES = {
 };
 
 // Every signed-in page gets the same early download, from the page list the app itself uses.
-const PAGE_HINTS: Record<string, string[]> = pageHintSources(readFileSync(path.resolve(__dirname, 'routePreload.ts'), 'utf8'));
+const PAGE_HINTS: Record<string, string[]> = pageHintSources(readFileSync(path.resolve(__dirname, 'routePreload.ts'), 'utf8'), readFileSync(path.resolve(__dirname, 'pages/project-detail/lazyProjectChunks.ts'), 'utf8'));
 for (const [route, files] of Object.entries(FIRST_PAINT_MODULES)) PAGE_HINTS[route] = [...(PAGE_HINTS[route] ?? []), ...files];
 
 export default defineConfig({

@@ -1,18 +1,26 @@
+import { posix } from 'node:path';
 import type { HtmlTagDescriptor, Plugin } from 'vite';
 
 /**
  * The files a page needs before it can ask for its data, read from the page list in `routePreload.ts`:
  * the page list itself, the route table, and the page. Without a hint the browser finds them one after
- * another, one network round trip each. Rules keep their order; a page built from a computed list
- * (project tabs) falls to its general rule. Signed-out pages have no hint.
+ * another, one network round trip each. Rules keep their order. The project tabs are a computed list there, so
+ * their files are read from `lazyProjectChunks.ts` and go before the general project rule. Signed-out pages have no hint.
  */
-export function pageHintSources(routePreload: string): Record<string, string[]> {
+export function pageHintSources(routePreload: string, projectChunks: string): Record<string, string[]> {
   const pages = new Map([...routePreload.matchAll(/export const (\w+)(?:: [^=]+)? = lazyWithPreload\(\(\) =>\s*import\('\.\/([^']+)'\)/g)].map((match) => [match[1], `${match[2]}.tsx`]));
   pages.set('OverviewContent', 'pages/project-detail/OverviewContent.tsx');
   const rules: Record<string, string[]> = {};
+  const tabFiles = new Map([...projectChunks.matchAll(/export const (\w+) = lazyWithPreload\(\(\) =>\s*import\('([^']+)'\)/g)].map((match) => [match[1], `${posix.join('pages/project-detail', match[2])}.tsx`]));
+  const tabs = projectChunks.slice(projectChunks.indexOf('export const PROJECT_TAB_CHUNKS'));
+  for (const [, area, chunks] of tabs.matchAll(/^ {2}(\w+): \[([^\]]+)\],/gm)) {
+    const files = ['routePreload.ts', 'appRoutes.tsx', pages.get('ProjectDetail') ?? '', ...chunks.split(',').map((name) => tabFiles.get(name.trim()) ?? '')];
+    for (const name of [area, ...(area === 'contract' ? ['billing', 'work-orders'] : area === 'activity' ? ['history'] : [])]) rules[`/projects/:projectId/${name}`] = files;
+  }
+  if (!Object.keys(rules).length) throw new Error('No project tab found in lazyProjectChunks.ts');
   for (const [, path, chunks] of routePreload.matchAll(/\{\s*path: '([^']+)',\s*chunks: \[([^\]]+)\]/g)) {
     const files = chunks.split(',').map((name) => pages.get(name.trim())).filter((file): file is string => !!file);
-    if (files.length && path !== '*') rules[path] = ['routePreload.ts', 'appRoutes.tsx', ...files];
+    if (files.length && path !== '*') rules[path] ??= ['routePreload.ts', 'appRoutes.tsx', ...files];
   }
   return rules;
 }
