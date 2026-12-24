@@ -1,3 +1,5 @@
+import { ListState } from '@/src/components/blocks/ListState';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { cn } from '@/src/components/shadcn/cn';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -38,6 +40,7 @@ export const PriorRequestsToggle: React.FC<{ prior: number; open: boolean; onTog
 export const PriorRequestsList: React.FC<Props & { open: boolean; unit?: string }> = ({ workOrderId, itemId, excludeRequestId, prior, open, unit }) => {
   const { t } = useTranslation('materialRequests');
   const list = usePriorRequests(workOrderId, itemId, excludeRequestId, open);
+  const hold = useHeldFailure(list.isError, list.isPending, { identity: `${workOrderId}|${itemId}`, fetching: open });
   if (!open) return null;
   const requested = (list.data ?? []).reduce((sum, r) => sum + r.quantity, 0);
   const sent = Math.max(0, Math.round((prior - requested) * 1000) / 1000);
@@ -46,8 +49,8 @@ export const PriorRequestsList: React.FC<Props & { open: boolean; unit?: string 
   const qtyCell = 'col-start-2 row-start-1 text-right tabular-nums sheet-grid:col-start-3';
   return (
     <SheetSubRows role="region" aria-label={t('form.priorTitle', 'Earlier requests for this item')} data-testid="mrq-prior-list" className="text-control text-foreground sheet-card:order-5 sheet-card:col-span-3">
-      {list.isPending ? <p className="py-2.5">…</p>
-        : list.isError ? <p className="py-2.5">{t('form.priorError', 'The earlier requests could not be loaded.')}</p>
+      {hold.pending ? <p className="py-2.5">…</p>
+        : hold.failed ? <ListState variant="error" quiet title={t('form.priorError', 'The earlier requests could not be loaded.')} retrying={hold.retrying} onRetry={() => void list.refetch()} />
           : (
             <>
               <div aria-hidden className="hidden gap-2 border-b border-border py-1.5 text-muted-foreground sheet-grid:grid sheet-grid:gap-x-4 sheet-grid:[grid-template-columns:var(--form-lines-cols)]">

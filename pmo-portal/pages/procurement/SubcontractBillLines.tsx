@@ -1,3 +1,4 @@
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { FormLineControl } from '@/src/components/templates/FormLines';
 import { Input } from '@/src/components/shadcn/input';
 import React, { useEffect, useState } from 'react';
@@ -28,6 +29,7 @@ const milli = (n: number) => Math.round(n * 1000);
 export const SubcontractBillLines: React.FC<SubcontractBillLinesProps> = ({ poId, currency, onChange, error = null }) => {
   const { t } = useTranslation('procurement');
   const position = usePoPosition(poId);
+  const hold = useHeldFailure(position.isError, position.isPending, { identity: poId });
   const rows = position.data ?? [];
   const [qty, setQty] = useState<Record<string, string> | null>(null);
   const [clamped, setClamped] = useState<string | null>(null);
@@ -62,9 +64,9 @@ export const SubcontractBillLines: React.FC<SubcontractBillLinesProps> = ({ poId
     setQty({ ...current, [id]: raw });
   };
 
-  if (position.isPending) return <ListState variant="loading" rows={2} loadingLabel={t('subcontract.bill.loading', 'Loading the BoQ lines…')} />;
-  if (position.isError) {
-    return <p role="alert" className="text-sm text-destructive-text">{t('subcontract.lines.loadError', 'The subcontract position could not be loaded.')}</p>;
+  if (hold.pending) return <ListState variant="loading" rows={2} loadingLabel={t('subcontract.bill.loading', 'Loading the BoQ lines…')} />;
+  if (hold.failed) {
+    return <ListState variant="error" quiet title={t('subcontract.lines.loadError', 'The subcontract position could not be loaded.')} retrying={hold.retrying} onRetry={() => void position.refetch()} />;
   }
 
   if (rows.length === 0) return null;
