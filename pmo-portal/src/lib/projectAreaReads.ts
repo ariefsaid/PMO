@@ -5,7 +5,7 @@ import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
-import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, projectBudgetQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
+import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
 interface AreaRead {
   queryKey: readonly unknown[];
@@ -35,7 +35,7 @@ export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, p
     // The budget lines carry prices: start only once the price answer is known, and only for the roles that always
     // see this tab with the money lens. A Project Manager's lens depends on the project row, so that role waits for it.
     if (!isPriceVisibilityResolved() || !seesEveryProjectBudget(profileRole)) return [];
-    return [projectBudgetQuery(orgId, projectId), budgetVersionsQuery(orgId, projectId)];
+    return [budgetVersionsQuery(orgId, projectId)];
   }
   if (area === 'issues') {
     if (ISSUE_PARAMS.some((key) => params.get(key))) return [];

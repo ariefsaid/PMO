@@ -47,9 +47,9 @@ describe('the reads a project section needs start with the navigation', () => {
   it('(P) Tasks starts its tab read and the phases with the keys the tab hooks use', () => {
     expect(keys('Engineer', 'tasks')).toEqual([['tasks', 'o1', 'p1', 'tab'], ['milestones', 'o1', 'p1']]);
   });
-  it('(P) Budget starts its lines and versions for Admin, Executive and Finance once prices are known', () => {
+  it('(P) Budget starts its versions (not the unused total) for Admin, Executive and Finance once prices are known', () => {
     pricesKnown();
-    for (const role of ['Admin', 'Executive', 'Finance'] as const) expect(keys(role, 'budget')).toEqual([['budget', 'o1', 'p1'], ['budget-versions', 'o1', 'p1']]);
+    for (const role of ['Admin', 'Executive', 'Finance'] as const) expect(keys(role, 'budget')).toEqual([['budget-versions', 'o1', 'p1']]);
   });
   it('(N) Budget starts nothing before the price answer', () => {
     setHidePricesActive(null);
