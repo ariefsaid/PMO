@@ -666,7 +666,7 @@ supabase functions deploy checkin-photo-purge
 select vault.create_secret('https://<ref>.supabase.co/functions/v1/checkin-photo-purge', 'checkin_photo_purge_fn_url');
 select vault.create_secret('<the same secret>', 'checkin_photo_purge_fn_secret');
 ```
-With either Vault row missing the hourly tick does nothing and photos stay until the rows exist.
+With either Vault row missing, the daily job fails with "clock-in photos are due for deletion" as soon as a photo is due, and the photos stay until the rows exist. After the setup, check `cron.job_run_details` for `checkin-photo-purge-tick`.
 
 ### BetterStack — monitors + status page checklist (AC-OF-012)
 

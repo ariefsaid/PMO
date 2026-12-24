@@ -109,7 +109,7 @@ describe('AC-PCI-014 clock-in location', () => {
   });
 
   it('a database without the area keeps "Position read" and claims neither inside nor outside', async () => {
-    mount([{ ...withArea, area: undefined }]);
+    mount([{ ...withArea, area: undefined } as unknown as typeof withArea]);
     await userEvent.click(screen.getByRole('button', { name: 'Clock in' }));
     expect(await screen.findByText('Position read')).toBeInTheDocument();
     expect(screen.queryByText(/inside|outside/i)).not.toBeInTheDocument();

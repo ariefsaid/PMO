@@ -151,6 +151,10 @@ begin
   select * into v_existing from public.phone_check_ins q
    where q.worker_id = v_worker and q.work_order_id = p_work_order_id and q.work_date = v_today and q.status in ('pending', 'approving');
   if v_existing.id is not null then
+    -- The waiting request had no photo and the person now sends one: the supervisor sees it on the same request.
+    if p_photo_path is not null then
+      update public.phone_check_ins q set photo_path = p_photo_path where q.id = v_existing.id and q.status = 'pending' and q.photo_path is null;
+    end if;
     return jsonb_build_object('status', 'pending', 'outcome', v_existing.outcome, 'id', v_existing.id);
   end if;
   insert into public.phone_check_ins (org_id, work_order_id, worker_id, requester_id, crew_id, work_date, hours, lat, lng,

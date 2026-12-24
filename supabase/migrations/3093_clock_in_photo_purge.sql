@@ -62,6 +62,9 @@ begin
   select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'checkin_photo_purge_fn_secret';
   if v_url is not null and v_url <> '' and v_secret is not null and v_secret <> '' then
     perform net.http_post(url := v_url, headers := jsonb_build_object('Authorization', 'Bearer ' || v_secret));
+  elsif exists (select 1 from public.checkin_photos_due('expired', 1)) then
+    -- Photos are promised to be gone after 90 days, so a missing setup fails the job (cron.job_run_details) instead of passing in silence.
+    raise exception 'clock-in photos are due for deletion but the Vault rows checkin_photo_purge_fn_url and checkin_photo_purge_fn_secret are not set';
   end if;
 end $$;
 revoke all on function public.checkin_photo_purge_tick() from public, anon, authenticated;

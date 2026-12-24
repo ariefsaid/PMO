@@ -355,6 +355,14 @@ reset role;
 select is((select jsonb_agg(photo_path is null order by worker_id) from public.phone_check_ins
             where worker_id in (pg_temp.p(9), pg_temp.p(10), pg_temp.p(11), pg_temp.p(12))), '[true, true, false, true]'::jsonb,
   'B8 the missing photo shows through the null path, and a photo is kept on a request');
+-- a waiting request without a photo takes the photo of a second clock-in
+set local role authenticated;
+select pg_temp.act_as(pg_temp.u(10));
+select is(public.phone_check_in('30900000-0000-0000-0000-000000000401', '30900000-0000-0000-0000-000000000c01', 0.002, 0, 10,
+          p_photo_path => pg_temp.shot('later.jpg'))->>'status', 'pending', 'B8 a second clock-in with a photo stays the same request');
+reset role;
+select is((select jsonb_agg(split_part(photo_path, '/', 3)) from public.phone_check_ins where worker_id = pg_temp.p(10)), '["later.jpg"]'::jsonb,
+  'B8 and the waiting request now has the photo');
 
 -- B9 no area and a photo: recorded at once, with a check-in row that owns the photo
 select is((select jsonb_build_object('outcome', outcome, 'status', status, 'lat', lat, 'lng', lng, 'photo', photo_path is not null, 'linked', attendance_day_id is not null)
@@ -471,8 +479,11 @@ select is(public.checkin_photo_clear(array[(select photo_path from public.phone_
 select is((select photo_path from public.phone_check_ins where worker_id = pg_temp.p(1) and outcome = 'no_area'), null, 'B12 the stored path is cleared');
 select isnt((select photo_path from public.phone_check_ins where worker_id = pg_temp.p(11)), null, 'B12 a path whose object is still there stays');
 select is((select count(*)::int from public.checkin_photos_due('expired', 200) where path like '%/a1.jpg'), 0, 'B12 a cleared photo is no longer due (a rerun does nothing)');
-select ok(exists (select 1 from cron.job where jobname = 'checkin-photo-purge-tick'), 'B12 the hourly tick is scheduled');
-select lives_ok($$ select public.checkin_photo_purge_tick() $$, 'B12 the tick does nothing, and does not fail, while the Vault rows are not there');
+select ok(exists (select 1 from cron.job where jobname = 'checkin-photo-purge-tick'), 'B12 the daily tick is scheduled');
+delete from vault.secrets where name in ('checkin_photo_purge_fn_url', 'checkin_photo_purge_fn_secret');
+select throws_ilike($$ select public.checkin_photo_purge_tick() $$, 'clock-in photos are due for deletion%', 'B12 the job fails when photos are due and the Vault rows are not there');
+update public.phone_check_ins set photo_path = null where worker_id = pg_temp.p(11);
+select lives_ok($$ select public.checkin_photo_purge_tick() $$, 'B12 the tick does nothing, and does not fail, while no photo is due');
 
 -- ═══ C. kept ════════════════════════════════════════════════════════════════════════════════════════════════════════
 -- C13 the decider is never the requester, a light account cannot decide, a rejection needs a reason, absence refuses a clock-in

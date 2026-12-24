@@ -18,6 +18,8 @@ const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
 
 /** Draw the video's current frame to a canvas, scale it down and compress it (JPEG, quality stepped down) under 1 MB. */
 export async function captureSelfie(video: Pick<HTMLVideoElement, 'videoWidth' | 'videoHeight'> & CanvasImageSource): Promise<Blob> {
+  // The camera can be on before its first frame arrives; a blank picture must never count as a photo.
+  if (!video.videoWidth || !video.videoHeight) throw new Error('The camera has no picture yet.');
   const { width, height } = fitWithin(video.videoWidth, video.videoHeight);
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;

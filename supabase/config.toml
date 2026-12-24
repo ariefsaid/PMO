@@ -517,7 +517,7 @@ verify_jwt = false
 verify_jwt = false
 
 # ── Edge Function: checkin-photo-purge ─────────────────────────────────────────
-# verify_jwt = false: invoked hourly by pg_cron (migration 3093) via net.http_post; the handler checks its own dedicated bearer.
+# verify_jwt = false: invoked daily by pg_cron (migration 3093) via net.http_post; the handler checks its own dedicated bearer.
 [functions.checkin-photo-purge]
 verify_jwt = false
 

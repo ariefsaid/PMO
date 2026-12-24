@@ -150,7 +150,7 @@ const RequestDetail: React.FC<{
         <span className="text-sm text-muted-foreground">{[r.crew_name, r.work_order_title].filter(Boolean).join(' · ')}</span></div>
       {r.photo_path ? (
         <div className="h-56 overflow-hidden rounded-card bg-muted sm:h-60">
-          {photo && <img src={photo} alt={t('crews:checkIn.photoAlt', 'Photo taken at clock-in by {{name}}', { name: r.worker_name })} className="size-full object-cover"
+          {photo && <img data-ph-no-capture="true" src={photo} alt={t('crews:checkIn.photoAlt', 'Photo taken at clock-in by {{name}}', { name: r.worker_name })} className="size-full object-cover"
             onError={() => { if (retried.current !== r.id) { retried.current = r.id; onPhotoExpired(); } }} />}
           {!photo && !photoLoading && <p className="grid h-full place-items-center px-4 text-center text-sm text-muted-foreground">{t('crews:checkIn.photoGone', 'The photo is not available.')}</p>}
         </div>

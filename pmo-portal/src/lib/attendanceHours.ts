@@ -4,10 +4,10 @@
  * so no screen shows such a day as "0 hours, saved".
  */
 export interface AttendanceHoursFields {
-  source: string | null | undefined;
-  hours: number | null | undefined;
-  tick_hours: number | null | undefined;
-  phone_hours: number | null | undefined;
+  source?: string | null;
+  hours?: number | null;
+  tick_hours?: number | null;
+  phone_hours?: number | null;
 }
 
 export function attendanceHoursNotSet(row: AttendanceHoursFields): boolean {

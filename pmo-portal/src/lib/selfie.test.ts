@@ -20,6 +20,9 @@ describe('#3237 selfie', () => {
     expect(qualities).toEqual([0.85, 0.75, 0.65]);
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 720, 405);
   });
+  it('refuses a camera that has no frame yet, so a blank picture never counts as a photo', async () => {
+    await expect(captureSelfie({ videoWidth: 0, videoHeight: 0 } as unknown as HTMLVideoElement)).rejects.toThrow('no picture yet');
+  });
   it('refuses a photo that stays too large', async () => {
     const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn() }), toBlob: (cb: (b: Blob | null) => void) => cb({ size: SELFIE_MAX_BYTES + 1 } as Blob) };
     vi.spyOn(document, 'createElement').mockReturnValueOnce(canvas as unknown as HTMLCanvasElement);
