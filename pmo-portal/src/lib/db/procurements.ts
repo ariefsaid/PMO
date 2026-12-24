@@ -74,6 +74,9 @@ const SELECT_LEAN_DETAILS =
 /** Home's ready-to-pay table: no project, request, order, route or header-detail payload. */
 const SELECT_HOME_READY_TO_PAY = 'id,title,status,currency,vendor:companies(name),procurement_invoices(amount,invoice_date,voided_at),payments(amount,status)';
 
+/** Record search and the link dialog read only these columns: no commitments, no approval routes, no money. */
+const NARROW_SELECT = { search: 'id,title,code,pr_number', link: 'id,title,status,currency,project_id,vendor:companies(name)' } as const;
+
 const SELECT_WITH_SHARED_DETAILS =
   `${SELECT_SHARED_LIST}, ${PROCUREMENT_LIST_DETAILS}, pr_refs:purchase_requests(external_ref), po_refs:purchase_orders(external_ref), vi_refs:procurement_invoices(external_ref)`;
 
@@ -289,12 +292,12 @@ export async function getProcurementHeadline(client: typeof supabase = supabase,
 }
 
 export async function listProcurements(
-  opts?: { signal?: AbortSignal; withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
+  opts?: { signal?: AbortSignal; narrow?: 'search' | 'link'; withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
   client: typeof supabase = supabase,
 ): Promise<ProcurementWithRefs[]> {
   opts?.signal?.throwIfAborted();
   const scopeFilter = opts?.scope ? await ownAndManagedFilter(opts.scope.userId, client) : null;
-  const selection = opts?.homeReadyToPay ? SELECT_HOME_READY_TO_PAY : opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? COMPANY_LIST_SELECT : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
+  const selection = opts?.narrow ? NARROW_SELECT[opts.narrow] : opts?.homeReadyToPay ? SELECT_HOME_READY_TO_PAY : opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? COMPANY_LIST_SELECT : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
   const filtered = <Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q }>(query: Q): Q => {
     let q = query;
     // #3203: the home's Ready to pay card reads only vendor-invoiced purchases.
@@ -319,6 +322,7 @@ export async function listProcurements(
   );
   // PERF-1130: the company, dashboard and home lists never carried `open_commitment`. #3635: the lists that did keep it,
   // from the set read beside the approval routes instead of the per-row embed.
+  if (opts?.narrow) return data;
   return selection === SELECT || selection === SELECT_WITH_REFS ? attachCommitmentsAndRoutes(data, client) : attachApprovalRoutes(data, client);
 }
 

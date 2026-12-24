@@ -71,7 +71,7 @@ export function useRecordSearch(
   // all — a hidden feature performs no read, not merely a filtered result.
   const incidentsEnabled = isFeatureEnabled('incidents');
   const projects = useProjects({ enabled });
-  const procurements = useProcurements({ enabled: enabled && mayViewProcurement });
+  const procurements = useProcurements({ narrow: 'search', enabled: enabled && mayViewProcurement });
   const pipeline = useSalesPipeline({ enabled: enabled && mayViewPipeline });
   // CW-7: index master data (Companies + Contacts) too — searching a company/contact name
   // returned nothing before. Both are already-cached, RLS-scoped lists; reads only the cache.
