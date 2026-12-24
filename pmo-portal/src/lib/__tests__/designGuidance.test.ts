@@ -21,6 +21,7 @@ const checkedFiles = [
   'docs/ux/record-selection.md',
   'docs/ui-catalog.md',
   'docs/burst.md',
+  'docs/adr/0129-how-a-screen-reads-data.md',
   'docs/ux/lessons.md',
   'pmo-portal/index.css',
 ];
