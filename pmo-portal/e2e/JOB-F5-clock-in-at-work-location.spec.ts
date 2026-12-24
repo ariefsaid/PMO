@@ -6,6 +6,7 @@
  * when they approve it.
  */
 import { test, expect, type BrowserContext } from '@playwright/test';
+import { clockInWithPhoto, stubCamera } from './support/clockInForm';
 import { need, ok, runId, serviceClient } from './support/jobFixtures';
 import { inDays, ORG_TIMEZONE } from './support/jobJourney';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
@@ -49,12 +50,13 @@ test('JOB-F5 an inside clock-in is recorded and an outside one waits for the sit
     // 1. The rostered foreman clocks in inside the area: recorded at once, no approval.
     const inside = await page.context().browser()!.newContext({ permissions: ['geolocation'], geolocation: { latitude: -6.2, longitude: 106.8, accuracy: 10 } });
     contexts.push(inside);
+    await stubCamera(inside);
     const foremanPage = await inside.newPage();
     await foreman.signIn(foremanPage);
     await foremanPage.goto('/my');
-    await expect(foremanPage.getByRole('heading', { name: 'Clock in' })).toBeVisible({ timeout: 20_000 });
+    await expect(foremanPage.getByRole('region', { name: 'Clock in' })).toBeVisible({ timeout: 20_000 });
     const mine = (p: typeof foremanPage) => p.getByRole('listitem').filter({ hasText: `${run} slab` });
-    await mine(foremanPage).getByRole('button', { name: 'Clock in' }).click();
+    await clockInWithPhoto(foremanPage, mine(foremanPage));
     await expect(mine(foremanPage).getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible({ timeout: 20_000 });
     const recorded = need('inside day', await svc.from('attendance_days').select('id').eq('work_order_id', workOrderId).eq('worker_id', personA));
     expect(recorded).toHaveLength(1);
@@ -62,11 +64,12 @@ test('JOB-F5 an inside clock-in is recorded and an outside one waits for the sit
     // 2. The rostered field worker clocks in about 1.1 km outside: it waits for the supervisor, and no attendance is recorded.
     const outside = await page.context().browser()!.newContext({ permissions: ['geolocation'], geolocation: { latitude: -6.19, longitude: 106.8, accuracy: 10 } });
     contexts.push(outside);
+    await stubCamera(outside);
     const workerPage = await outside.newPage();
     await fieldUser.signIn(workerPage);
     await workerPage.goto('/my');
-    await expect(workerPage.getByRole('heading', { name: 'Clock in' })).toBeVisible({ timeout: 20_000 });
-    await mine(workerPage).getByRole('button', { name: 'Clock in' }).click();
+    await expect(workerPage.getByRole('region', { name: 'Clock in' })).toBeVisible({ timeout: 20_000 });
+    await clockInWithPhoto(workerPage, mine(workerPage));
     await expect(mine(workerPage).getByText(/outside the work area/i)).toBeVisible({ timeout: 20_000 });
     await expect(mine(workerPage).getByText(/Waiting for .+ to approve/)).toBeVisible();
     const beforeDecision = need('outside day', await svc.from('attendance_days').select('id').eq('work_order_id', workOrderId).eq('worker_id', personB));
@@ -85,9 +88,12 @@ test('JOB-F5 an inside clock-in is recorded and an outside one waits for the sit
     await waiting.click();
     await expect(page).toHaveURL(/\/crews$/);
     await expect(page.getByRole('heading', { name: 'Check-ins waiting for you' })).toBeVisible({ timeout: 20_000 });
-    const request = page.getByRole('row').filter({ hasText: `${run} slab` });
-    await expect(request.getByText(/Work area: centre -6\.2, 106\.8, radius 150 m/)).toBeVisible();
-    await request.getByRole('button', { name: 'Approve' }).click();
+    // The queue opens the request: photo, distance and limit beside the decision.
+    await page.getByTestId(/^checkin-row-/).filter({ hasText: `${run} slab` }).click();
+    const queue = page.getByRole('region', { name: /^Check-in of / });
+    await expect(queue.getByText(/Limit 150 m, accuracy \d+ m/)).toBeVisible();
+    await expect(queue.getByRole('img', { name: /Photo taken at clock-in/ })).toBeVisible();
+    await queue.getByRole('button', { name: /^Approve/ }).click();
     await expect(page.getByLabel('Notifications alt+T').getByText('Check-in approved')).toBeVisible({ timeout: 20_000 });
 
     const afterDecision = need('approved day', await svc.from('attendance_days').select('worker_id, source').eq('work_order_id', workOrderId));

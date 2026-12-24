@@ -10,13 +10,23 @@ import { nullableArg } from './nullableArg';
  */
 export interface MyHomeTask { id: string; name: string; status: string; end_date: string | null; project_id: string; project_name: string }
 /** What became of today's clock-in on a work order (1552): clocked in at `at`, waiting for the supervisor, or refused with a reason. */
-export interface MyHomeCheckIn { state: 'clocked_in' | 'pending' | 'rejected'; at?: string | null; outcome?: string; reason?: string | null }
+export interface MyHomeCheckIn {
+  state: 'clocked_in' | 'pending' | 'rejected'; at?: string | null; outcome?: string; reason?: string | null;
+  /** After a refusal: the full name of the person who refused (3095). Absent from an older database. */
+  by?: string | null;
+  /** A waiting check-in: metres from the area centre (3095), so the card keeps saying how far after a reload. */
+  distance_m?: number | null;
+}
+/** The work order's check-in area (3095): a centre and a radius in metres. */
+export interface MyHomeArea { lat: number; lng: number; radius_m: number }
 export interface MyHomeWorkOrder {
   work_order_id: string; title: string; project_name: string; crew_id: string; crew_name: string;
   /** The person's own record in the workforce register; null when they have none (no clock-in then). */
   my_worker_id: string | null; is_controller: boolean;
   /** #2705: the work order has a check-in area, so a position is read on the tap. Absent or false = today's clock-in. */
   has_area?: boolean;
+  /** 3095: the area itself, so the form can say inside or outside before sending. Null or absent: the client does not hold it. */
+  area?: MyHomeArea | null;
   /** Today's clock-in result here; null or absent = not clocked in yet. */
   check_in?: MyHomeCheckIn | null;
 }

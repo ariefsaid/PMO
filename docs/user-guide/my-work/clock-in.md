@@ -18,37 +18,58 @@ and **Sign out** at the top.
 
 ## Steps
 
-1. Open **My work** and find the **Clock in** card. It lists the work orders you are rostered on
-   today, each with its project and crew.
-2. Check **Hours today** — it starts at 8. You can set it from 0 to 24.
-3. Choose **Clock in** on the work order you are starting.
-   - If that work order has a check-in area, the phone reads your position once ("Reading your
-     position…"). Allow the location when the browser asks. Inside the area, the clock-in
-     records itself.
-   - If the work order has no area, the clock-in records straight away.
-4. The card shows what became of the tap:
+1. Open **My work** and find your work orders. Each card shows the work order, its project and crew.
+   The home has no hours field: a clock-in proves you are there, and your foreman records the working
+   hours in the daily report.
+2. Tap **Clock in** on the work order you are starting. This opens the clock-in form. A tap on the
+   home records nothing.
+3. In the form, allow the camera when the browser asks, then tap **Take photo**. The front camera
+   shows your face at the site. Tap **Retake** to replace the photo.
+4. If the work order has a check-in area, the phone reads your position once ("Reading your
+   position…") and says **Inside the work area**, or how many metres you are **outside the work
+   area**. A work order with no area asks for no position.
+5. Drag the slide to the end: **Slide to clock in**. It stays off, with the reason beside it ("Take a
+   photo first"), until the photo exists. Its text names the result: **Slide to ask for approval**
+   when your supervisor has to approve the clock-in.
+   - You cannot slide? Tap **Cannot slide?**, read the summary and confirm. Keyboard and screen
+     reader users use this button.
+   - A double slide or a double tap sends once.
+6. The form says who sees the photo: only your supervisor, and it is deleted after 90 days.
+7. The home shows what became of the clock-in:
    - **Clocked in at <time>** — recorded.
-   - **Sent at <time>. Waiting for <who> to approve.** — the tap was sent to your supervisor for
-     approval. This happens when you are outside the work area ("You are outside the work
-     area."), not on today's roster, or when your position could not be read.
-   - **<who> refused this check-in: <reason>** — the supervisor declined; the reason explains it.
-     Use **Clock in again** after fixing the cause.
-5. A Foreman also sees **My crew today** — the crew on each work order today.
+   - **Sent at <time>. <reason> Waiting for <who> to approve.** — sent to your supervisor. This
+     happens when you are outside the work area, not on today's roster, or when there is no photo
+     or no position.
+   - **<name> refused this clock-in** with the reason — use **Clock in again** after fixing the cause.
+8. A Foreman also sees **My crew today** — the crew on each work order today.
 
-### If the location cannot be read
+### If the camera or the location is blocked
 
-- **"Location is blocked for this site. Allow it in your browser, or ask your supervisor to
-  approve your check-in."** — turn location on for PMO in the browser's site settings, then tap
-  again; or choose **Ask my supervisor** and they approve it.
-- **"Your position could not be read. Try again, or ask your supervisor to approve your
-  check-in."** / **"Reading your position took too long. Try again, or ask your supervisor to
-  approve your check-in."** — try again, or choose **Ask my supervisor**.
+- **Camera blocked** — allow the camera for PMO in the browser's site settings and tap **Try the
+  camera again**. You can still send without a photo: it goes to your supervisor, who has to approve it.
+- **Location blocked** — allow location for PMO, or send anyway. Tap **Read position again** to try
+  again. Without a position the clock-in goes to your supervisor.
+
+### If there is no connection
+
+The form says **Clock-in not sent** and keeps your photo. The time is recorded when it is sent. Tap
+**Send again** when the connection is back. The photo is not uploaded twice.
 
 ### Not coming in today?
 
 The home screen has **Not coming in today?** Choose **I am not coming in today**, give the reason
 (**I am sick** or **Another reason**) and an optional note for your crew leader. Your crew leader
 is told; the card shows what you reported and lets you change it.
+
+## Deciding a clock-in request (supervisor)
+
+Open **Crews**. When clock-ins wait for you, **Check-ins waiting for you** shows the queue: who, why it
+waits and the time. Choose a request to see the photo beside the distance, the limit and whether the
+person is on today's roster. **Approve** records the person as present. **Reject** asks for a reason,
+which the person reads on their home. The next request opens after each decision. A request with no
+photo says so. There is no hours column: working hours stay with the daily report, and the crew
+leader enters them on the attendance form ([Record daily attendance](../crews/record-daily-attendance.md)).
+On a phone each request opens on its own screen ("Check-in 1 of 3").
 
 ## What the result looks like
 
@@ -63,7 +84,6 @@ count and confirm, and the issues you reported.
   you today. Ask your supervisor to roster you.
 - **"You are not in the workforce list yet, so you cannot clock in. Ask your supervisor to add
   you."** — the work order names your crew but not you as a person yet.
-- **"Hours run from 0 to 24"** — the hours field holds something outside that range.
 - **The tap sends but nothing seems to happen** — the card always shows the state ("Sent at …
   Waiting for … to approve"); wait a moment, and reload the page. The state
   survives closing the app.
@@ -95,37 +115,58 @@ dan **Keluar** di bagian atas.
 
 ## Langkah-langkah
 
-1. Buka **Pekerjaan saya** dan temukan kartu **Absen masuk**. Ia memuat perintah kerja tempat Anda
-   masuk jadwal hari ini, masing-masing dengan proyek dan regunya.
-2. Periksa **Jam hari ini** — isinya mulai dari 8. Anda bisa mengaturnya dari 0 sampai 24.
-3. Pilih **Absen masuk** pada perintah kerja yang Anda mulai.
-   - Bila perintah kerja itu punya area absen, ponsel membaca posisi Anda sekali ("Membaca posisi
-     Anda…"). Izinkan lokasi saat peramban memintanya. Di dalam area, absen mencatat dirinya
-     sendiri.
-   - Bila perintah kerja tidak punya area, absen langsung tercatat.
-4. Kartu menunjukkan apa yang menjadi hasil ketukan itu:
+1. Buka **Pekerjaan saya** dan temukan perintah kerja Anda. Setiap kartu menunjukkan perintah kerja,
+   proyek, dan regunya. Beranda tidak punya kolom jam: absen masuk membuktikan Anda hadir, dan mandor
+   mencatat jam kerja di laporan harian.
+2. Ketuk **Absen masuk** pada perintah kerja yang Anda mulai. Formulir absen masuk terbuka. Ketukan di
+   beranda tidak mencatat apa pun.
+3. Di formulir, izinkan kamera saat peramban memintanya, lalu ketuk **Ambil foto**. Kamera depan
+   memotret wajah Anda di lokasi. Ketuk **Foto ulang** untuk mengganti foto.
+4. Bila perintah kerja punya area absen, ponsel membaca posisi Anda sekali ("Membaca posisi Anda…") dan
+   menyebut **Di dalam area kerja**, atau berapa meter **di luar area kerja**. Perintah kerja tanpa
+   area tidak meminta posisi.
+5. Geser sampai ujung: **Geser untuk absen masuk**. Geseran mati, dengan alasannya di sampingnya
+   ("Ambil foto dulu"), sampai foto ada. Tulisannya menyebut hasilnya: **Geser untuk minta
+   persetujuan** bila pengawas perlu menyetujui absen itu.
+   - Tidak bisa menggeser? Ketuk **Tidak bisa menggeser?**, baca ringkasannya, lalu konfirmasi. Pengguna
+     papan ketik dan pembaca layar memakai tombol ini.
+   - Geser dua kali atau ketuk dua kali hanya mengirim sekali.
+6. Formulir menyebut siapa yang melihat foto: hanya pengawas Anda, dan foto dihapus setelah 90 hari.
+7. Beranda menunjukkan hasilnya:
    - **Sudah absen masuk pukul <jam>** — tercatat.
-   - **Terkirim pukul <jam>. Menunggu <siapa> menyetujui.** — ketukan itu dikirim ke pengawas Anda
-     untuk disetujui. Ini terjadi bila Anda berada di luar area kerja ("Anda berada di luar area
-     kerja."), tidak masuk jadwal hari ini, atau posisi Anda tidak dapat dibaca.
-   - **<siapa> menolak absen ini: <alasan>** — pengawas menolaknya; alasannya menjelaskannya.
-     Gunakan **Absen masuk lagi** setelah penyebabnya dibereskan.
-5. Seorang Mandor juga melihat **Regu saya hari ini** — regu pada setiap perintah kerja hari ini.
+   - **Terkirim pukul <jam>. <alasan> Menunggu <siapa> menyetujui.** — dikirim ke pengawas. Ini terjadi
+     bila Anda di luar area kerja, tidak ada di daftar hari ini, atau tanpa foto atau posisi.
+   - **<nama> menolak absen ini** beserta alasannya — pakai **Absen masuk lagi** setelah penyebabnya
+     dibereskan.
+8. Seorang Mandor juga melihat **Regu saya hari ini** — regu pada setiap perintah kerja hari ini.
 
-### Bila lokasi tidak dapat dibaca
+### Bila kamera atau lokasi diblokir
 
-- **"Lokasi diblokir untuk situs ini. Izinkan di peramban Anda, atau minta supervisor menyetujui
-  absen Anda."** — nyalakan lokasi untuk PMO di pengaturan situs peramban, lalu ketuk lagi; atau
-  pilih **Minta supervisor saya** dan mereka menyetujuinya.
-- **"Posisi Anda tidak dapat dibaca. Coba lagi, atau minta supervisor menyetujui absen Anda."** /
-  **"Membaca posisi Anda terlalu lama. Coba lagi, atau minta supervisor menyetujui absen Anda."** —
-  coba lagi, atau pilih **Minta supervisor saya**.
+- **Kamera diblokir** — izinkan kamera untuk PMO di pengaturan situs peramban, lalu ketuk **Coba kamera
+  lagi**. Anda tetap bisa mengirim tanpa foto: absen itu pergi ke pengawas, yang perlu menyetujuinya.
+- **Lokasi diblokir** — izinkan lokasi untuk PMO, atau kirim saja. Ketuk **Baca posisi lagi** untuk
+  mencoba lagi. Tanpa posisi, absen pergi ke pengawas.
+
+### Bila tidak ada sambungan
+
+Formulir menulis **Absen belum terkirim** dan menyimpan foto Anda. Waktu dicatat saat terkirim. Ketuk
+**Kirim lagi** saat sambungan kembali. Foto tidak diunggah dua kali.
 
 ### Tidak masuk hari ini?
 
 Beranda punya bagian **Tidak masuk hari ini?** Pilih **Saya tidak masuk hari ini**, sebutkan
 alasannya (**Saya sakit** atau **Alasan lain**) dan catatan opsional untuk mandor Anda. Mandor
 Anda diberi tahu; kartunya menunjukkan apa yang Anda laporkan dan membiarkan Anda mengubahnya.
+
+## Memutuskan permintaan absen (pengawas)
+
+Buka **Regu**. Bila ada absen yang menunggu Anda, **Absen menunggu Anda** menampilkan antrean: siapa,
+alasan menunggu, dan pukul berapa. Pilih satu permintaan untuk melihat foto di samping jarak, batas, dan
+apakah orang itu ada di daftar hari ini. **Setujui** mencatat orang itu hadir. **Tolak** meminta alasan,
+yang dibaca orang itu di berandanya. Permintaan berikutnya terbuka setelah setiap keputusan. Permintaan
+tanpa foto menyebutnya. Tidak ada kolom jam: jam kerja tetap dari laporan harian, dan pemimpin regu
+mengisinya di formulir kehadiran ([Mencatat kehadiran harian](../crews/record-daily-attendance.md)). Di
+ponsel setiap permintaan terbuka di layarnya sendiri ("Absen 1 dari 3").
 
 ## Hasilnya seperti apa
 
@@ -141,7 +182,6 @@ dihitung dan dikonfirmasi, dan masalah yang Anda laporkan.
 - **"Anda belum ada di daftar pekerja, jadi belum bisa absen masuk. Minta pengawas Anda
   menambahkan Anda."** — perintah kerja itu menyebut regu Anda tetapi belum menyebut Anda sebagai
   orang.
-- **"Jam berkisar dari 0 sampai 24"** — kolom jam berisi angka di luar rentang itu.
 - **Ketukannya terkirim tetapi tidak ada yang terlihat terjadi** — kartu selalu menunjukkan
   keadaannya ("Terkirim pukul … Menunggu … menyetujui"); tunggu sejenak, lalu muat ulang
   halaman. Keadaannya bertahan meski aplikasi ditutup.

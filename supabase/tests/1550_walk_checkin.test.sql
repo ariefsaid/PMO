@@ -65,6 +65,11 @@ create or replace function pg_temp.act_as(p_uid uuid) returns void language sql 
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
 $$;
 grant execute on function pg_temp.act_as(uuid) to authenticated;
+-- #3237: a clock-in that records at once carries a photo; this uploads one under the caller's own folder.
+create or replace function pg_temp.shot() returns text language plpgsql as $$
+declare v text := public.auth_org_id()::text || '/' || auth.uid()::text || '/' || gen_random_uuid()::text || '.jpg';
+begin insert into storage.objects (bucket_id, name) values ('checkin-photos', v); return v; end $$;
+grant execute on function pg_temp.shot() to authenticated;
 -- The live function with one line changed, run and rolled back with the transaction (superuser only).
 create or replace function pg_temp.mutate(p_sig regprocedure, p_from text, p_to text) returns void language plpgsql as $$
 declare v_def text := pg_get_functiondef(p_sig);
@@ -125,14 +130,14 @@ select throws_ok($$ select public.set_work_order_check_in_area('15500000-0000-00
 
 -- ── 1551 a Foreman clocks in himself ─────────────────────────────────────────────────────────────────────────────────
 select pg_temp.act_as('15500000-0000-0000-0000-000000000027');
-select is(public.phone_check_in('15500000-0000-0000-0000-000000000052', '15500000-0000-0000-0000-000000000061', null, null, null)->>'status', 'recorded',
+select is(public.phone_check_in('15500000-0000-0000-0000-000000000052', '15500000-0000-0000-0000-000000000061', null, null, null, p_photo_path => pg_temp.shot())->>'status', 'recorded',
   'AC-WCI-010 a Foreman clocks in on a work order his crew is rostered on (no area), though he is not a member of the crew');
 reset role;
 select is((select crew_id from attendance_days where work_order_id = '15500000-0000-0000-0000-000000000052' and work_date = public.equipment_org_today('15500000-0000-0000-0000-000000000010')), '15500000-0000-0000-0000-000000000061'::uuid,
   'AC-WCI-010 his attendance is recorded against the crew he leads');
 set local role authenticated;
 select pg_temp.act_as('15500000-0000-0000-0000-000000000027');
-select is(public.phone_check_in('15500000-0000-0000-0000-000000000056', '15500000-0000-0000-0000-000000000066', 0.0003, 0, 10)->>'outcome', 'inside', 'AC-WCI-011 inside the area, as a Foreman of a rostered crew, records');
+select is(public.phone_check_in('15500000-0000-0000-0000-000000000056', '15500000-0000-0000-0000-000000000066', 0.0003, 0, 10, p_photo_path => pg_temp.shot())->>'outcome', 'inside', 'AC-WCI-011 inside the area, as a Foreman of a rostered crew, records');
 select throws_ok($$ select public.phone_check_in('15500000-0000-0000-0000-000000000056', '15500000-0000-0000-0000-000000000064', 0.0003, 0, 10) $$, '23514', null,
   'AC-WCI-012 a Foreman cannot pick a crew he neither leads nor belongs to');
 select is(public.phone_check_in('15500000-0000-0000-0000-000000000053', null, 0.0003, 0, 10)->>'outcome', 'not_rostered',
@@ -145,7 +150,7 @@ select throws_ok($$ select public.phone_check_in('15500000-0000-0000-0000-000000
   'AC-WCI-012 someone who leads no crew and is not in the register still cannot clock in');
 -- a Foreman of two crews on one work order chooses
 select pg_temp.act_as('15500000-0000-0000-0000-000000000028');
-select is(public.phone_check_in('15500000-0000-0000-0000-000000000051', '15500000-0000-0000-0000-000000000063', 0.0003, 0, 10)->>'status', 'recorded', 'AC-WCI-013 a Foreman of two crews on the work order chooses the second');
+select is(public.phone_check_in('15500000-0000-0000-0000-000000000051', '15500000-0000-0000-0000-000000000063', 0.0003, 0, 10, p_photo_path => pg_temp.shot())->>'status', 'recorded', 'AC-WCI-013 a Foreman of two crews on the work order chooses the second');
 reset role;
 select is((select crew_id from attendance_days where work_order_id = '15500000-0000-0000-0000-000000000051' and worker_id = '15500000-0000-0000-0000-000000000072' and work_date = public.equipment_org_today('15500000-0000-0000-0000-000000000010')), '15500000-0000-0000-0000-000000000063'::uuid,
   'AC-WCI-013 the attendance names the crew he chose');
@@ -165,19 +170,19 @@ reset role;
 select is((select crew_id from attendance_days where work_order_id = '15500000-0000-0000-0000-000000000055' and worker_id = '15500000-0000-0000-0000-000000000072' and work_date = public.equipment_org_today('15500000-0000-0000-0000-000000000010')), '15500000-0000-0000-0000-000000000067'::uuid,
   'AC-WCI-014 approval records him against the crew he asked with');
 -- mutation: a Foreman's leadership no longer counts as being rostered
-select pg_temp.mutate('public.phone_check_in(uuid,uuid,double precision,double precision,double precision,numeric,boolean)',
+select pg_temp.mutate('public.phone_check_in(uuid,uuid,double precision,double precision,double precision,numeric,boolean,text)',
   'v_rostered := v_leads or exists (', 'v_rostered := exists (');
 set local role authenticated;
 select pg_temp.act_as('15500000-0000-0000-0000-000000000030');
 select is(public.phone_check_in('15500000-0000-0000-0000-000000000054', '15500000-0000-0000-0000-000000000065', 0.0003, 0, 10)->>'outcome', 'not_rostered',
   'AC-WCI-016 MUTATION: without the leadership rule a Foreman inside his own crew''s area is only a request (so AC-WCI-010/013 depend on it)');
 reset role;
-select pg_temp.mutate('public.phone_check_in(uuid,uuid,double precision,double precision,double precision,numeric,boolean)',
+select pg_temp.mutate('public.phone_check_in(uuid,uuid,double precision,double precision,double precision,numeric,boolean,text)',
   'v_rostered := exists (', 'v_rostered := v_leads or exists (');
 delete from phone_check_ins where worker_id = '15500000-0000-0000-0000-000000000073';
 set local role authenticated;
 select pg_temp.act_as('15500000-0000-0000-0000-000000000030');
-select is(public.phone_check_in('15500000-0000-0000-0000-000000000054', '15500000-0000-0000-0000-000000000065', 0.0003, 0, 10)->>'outcome', 'inside', 'AC-WCI-016 restored: the Foreman inside his crew''s area records');
+select is(public.phone_check_in('15500000-0000-0000-0000-000000000054', '15500000-0000-0000-0000-000000000065', 0.0003, 0, 10, p_photo_path => pg_temp.shot())->>'outcome', 'inside', 'AC-WCI-016 restored: the Foreman inside his crew''s area records');
 
 -- ── 1552 the home says what became of the clock-in ───────────────────────────────────────────────────────────────────
 select pg_temp.act_as('15500000-0000-0000-0000-000000000027');
@@ -203,7 +208,7 @@ reset role;
 update phone_check_ins set checked_in_at = now() - interval '1 hour' where worker_id = '15500000-0000-0000-0000-000000000071' and status = 'rejected';   -- one transaction shares one now()
 set local role authenticated;
 select pg_temp.act_as('15500000-0000-0000-0000-000000000029');
-select is(public.phone_check_in('15500000-0000-0000-0000-000000000051', '15500000-0000-0000-0000-000000000064', 0.0003, 0, 10)->>'status', 'recorded', 'AC-WCI-022 after a refusal the worker can try again inside the area');
+select is(public.phone_check_in('15500000-0000-0000-0000-000000000051', '15500000-0000-0000-0000-000000000064', 0.0003, 0, 10, p_photo_path => pg_temp.shot())->>'status', 'recorded', 'AC-WCI-022 after a refusal the worker can try again inside the area');
 select is((select e->'check_in'->>'state' from jsonb_array_elements(public.my_home()->'work_orders') e where e->>'work_order_id' = '15500000-0000-0000-0000-000000000051' and e->>'crew_id' = '15500000-0000-0000-0000-000000000064'),
   'clocked_in', 'AC-WCI-022 and the home says clocked in');
 

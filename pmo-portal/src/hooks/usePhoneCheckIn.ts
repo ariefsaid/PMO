@@ -18,6 +18,21 @@ export function usePhoneCheckIn() {
   });
 }
 
+/** Upload the selfie before the tap; the path it returns goes into `CheckInArgs.photoPath`. */
+export function useUploadCheckInPhoto() {
+  return useMutation({
+    mutationFn: (v: { photo: Blob; orgId: string; userId: string }) => phoneCheckInRepository.uploadPhoto(v.photo, { orgId: v.orgId, userId: v.userId }),
+  });
+}
+
+/** Short-lived addresses for a few photos at once (the open request and the next one), signed in one call. Never one per row. */
+export function useCheckInPhotoUrls(paths: string[]) {
+  return useQuery({
+    queryKey: ['phone-check-in-photo-urls', ...paths], queryFn: () => phoneCheckInRepository.photoUrls(paths),
+    enabled: paths.length > 0, staleTime: 30_000, gcTime: 60_000, retry: false,
+  });
+}
+
 /** Pending requests the caller may decide. A light account or a non-decider gets an error or an empty list: the list renders nothing. */
 export function useCheckInRequests() {
   const { currentUser } = useAuth();
