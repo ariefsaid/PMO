@@ -607,5 +607,6 @@
   "AWP_NOT_WAITING": "Nilai kontrak ini tidak lagi menunggu konfirmasi. Muat ulang halaman untuk melihat nilai terkini.",
   "AWP_CONFIRM_AUTHOR": "Anda memasukkan nilai kontrak ini, jadi Admin, Eksekutif, atau Keuangan lain yang harus mengonfirmasinya.",
   "AWP_VALUE_CHANGED": "Nilai kontrak berubah setelah Anda membuka halaman ini. Muat ulang halaman lalu periksa nilai barunya.",
-  "AWP_VALUE_AWAITING": "Nilai kontrak proyek ini menunggu konfirmasi. Admin, Eksekutif, atau Keuangan harus mengonfirmasinya dulu."
+  "AWP_VALUE_AWAITING": "Nilai kontrak proyek ini menunggu konfirmasi. Admin, Eksekutif, atau Keuangan harus mengonfirmasinya dulu.",
+  "ATT_HOURS_MISSING_figures": "Jam kerja untuk {{date}} belum diisi. Isi di daftar hadir, lalu kirim minggunya."
 }

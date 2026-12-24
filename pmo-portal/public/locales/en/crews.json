@@ -510,5 +510,6 @@
     "loading": "Checking {{what}}…",
     "failed": "Couldn't load {{what}}. Check availability before assigning work.",
     "retry": "Retry {{what}}"
-  }
+  },
+  "clockedInNoHours": "Clocked in, hours not entered"
 }

@@ -607,5 +607,6 @@
   "AWP_NOT_WAITING": "This contract value no longer awaits confirmation. Refresh the page to see the current value.",
   "AWP_CONFIRM_AUTHOR": "You entered this contract value, so another Admin, Executive or Finance must confirm it.",
   "AWP_VALUE_CHANGED": "The contract value changed after you opened this page. Refresh the page and check the new value.",
-  "AWP_VALUE_AWAITING": "The contract value of this project awaits confirmation. An Admin, Executive or Finance must confirm it first."
+  "AWP_VALUE_AWAITING": "The contract value of this project awaits confirmation. An Admin, Executive or Finance must confirm it first.",
+  "ATT_HOURS_MISSING_figures": "The hours for {{date}} are not set yet. Set them on the roster, then send the week."
 }

@@ -510,5 +510,6 @@
     "loading": "Memeriksa {{what}}…",
     "failed": "{{what}} tidak bisa dimuat. Periksa ketersediaan anggota tim sebelum memberikan tugas.",
     "retry": "Coba lagi {{what}}"
-  }
+  },
+  "clockedInNoHours": "Sudah absen masuk, jam belum diisi"
 }
