@@ -1,0 +1,142 @@
+import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
+import type { Role } from '@/src/auth/AuthContext';
+import { can } from '@/src/auth/policy';
+import { orgDayNow } from '@/src/hooks/useOrgToday';
+import { projectKeys } from '@/src/hooks/projectQueryKeys';
+import { USER_DIRECTORY_PAGE_SIZE } from '@/src/lib/db/adminUsers';
+import type { ProjectWithRefs } from '@/src/lib/db/projects';
+import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from '@/src/lib/features';
+import { orderProjectList, type ProjectListHealth } from '@/src/lib/projects/projectListOrder';
+import { LIST_STALE_TIME, SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
+import { repositories } from '@/src/lib/repositories';
+import { projectListHealthQuery } from './projectListHealth';
+import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
+import { crewsKey } from './listFirstReads';
+import { orgSwitchQuery } from './useOrgSwitch';
+
+/**
+ * What a page reads first, started while the page's code still downloads. Every key is the page hook's own, so the page
+ * finds the read already running. Only the page as it opens without address filters starts here.
+ */
+export interface FirstReadIdentity { userId: string; orgId: string; role: Role | null; profileRole: Role; builtInRoleKey?: string | null; isCurrent: () => boolean }
+interface FirstRead { queryKey: QueryKey; queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<unknown>; staleTime?: number; gcTime?: number }
+type Start = (query: FirstRead) => Promise<void>;
+
+/** Tag names of the tagged items. The item list's rows carry their tag's name, so a running or finished list answers. */
+export const readStockItemTags = (client: QueryClient, orgId: string | undefined, userId: string | undefined) => () => {
+  const itemsKey = ['stock-items', orgId, 'all'];
+  const listed = client.getQueryState(itemsKey);
+  if (listed && (listed.data !== undefined || listed.fetchStatus === 'fetching')) {
+    return client.fetchQuery({ queryKey: itemsKey, queryFn: () => repositories.stock.master.listItems(true), staleTime: LIST_STALE_TIME, retry: false })
+      .then((rows) => rows.flatMap((r) => (r.tag?.name ? [{ itemId: r.id, tagName: r.tag.name }] : [])));
+  }
+  return client.fetchQuery({
+    queryKey: ['stock-tags', orgId, 'item-names', userId],
+    queryFn: () => repositories.stock.master.listItemTagNames(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+};
+
+export const STOCK_LEDGER_PAGE_SIZE = 100;
+export const STOCK_DOCUMENTS_PAGE_SIZE = 50;
+
+/** The first page of an infinite list, stored in the shape its hook reads. */
+const firstPage = (queryKey: QueryKey, read: () => Promise<unknown>, pageParam?: unknown): FirstRead => ({
+  queryKey,
+  queryFn: async (): Promise<InfiniteData<unknown>> => ({ pages: [await read()], pageParams: [pageParam] }),
+});
+
+type PageReads = (context: { client: QueryClient; identity: FirstReadIdentity; start: Start; may: (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => boolean }) => void | Promise<void>;
+
+const stockWarehouses = (orgId: string): FirstRead => ({ queryKey: ['stock-warehouses', orgId, 'all'], queryFn: () => repositories.stock.master.listWarehouses(true) });
+
+const PAGES: Record<string, { feature?: 'stock'; reads: PageReads }> = {
+  '/administration/users': {
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (!may('view', 'user')) return;
+      void start({ queryKey: ['users', orgId, 'page', 1, USER_DIRECTORY_PAGE_SIZE, ''], queryFn: () => repositories.profile.listUsersPage({ page: 1, pageSize: USER_DIRECTORY_PAGE_SIZE, search: '' }) });
+      void start({ queryKey: ['users', orgId, 'active-admin-counts', [orgId]], queryFn: () => repositories.profile.countActiveAdminsByOrg([orgId]) });
+      void start(orgSwitchQuery(orgId, 'builtInRoles'));
+    },
+  },
+  '/material-requests': {
+    reads: async ({ client, identity, start }) => {
+      const { orgId } = identity;
+      if (!client.getQueryData(projectKeys.all(orgId))) void start({ queryKey: [...projectKeys.all(orgId), 'picker'], queryFn: () => repositories.project.listPickerOptions() });
+      const { materialRequestRepository } = await import('@/src/lib/repositories/materialRequests');
+      const waitingKey = ['material-requests', orgId, 'waiting'];
+      await start({ queryKey: waitingKey, queryFn: () => materialRequestRepository.waitingForMe() });
+      const waiting = client.getQueryData<{ requestId: string }[]>(waitingKey);
+      if (!waiting || !identity.isCurrent()) return;
+      // The page opens on "Waiting for me" only when something waits, and otherwise on every request.
+      if (waiting.length === 0) {
+        void start({ queryKey: ['material-requests', orgId, 'pages', {}, 1], queryFn: () => materialRequestRepository.page({}, 1) });
+        void start({ queryKey: ['material-requests', orgId, 'count', {}], queryFn: () => materialRequestRepository.count({}) });
+      } else {
+        const ids = [...new Set(waiting.map((row) => row.requestId))];
+        void start({ queryKey: ['material-requests', orgId, 'headers', ids], queryFn: () => materialRequestRepository.headers(ids) });
+      }
+    },
+  },
+  '/crews': {
+    reads: ({ identity: { orgId, userId }, start, may }) => {
+      if (!may('view', 'crew')) return;
+      const crews = import('@/src/lib/repositories/crews');
+      void start({ queryKey: crewsKey(orgId), queryFn: () => crews.then(({ crewRepository }) => crewRepository.list()) });
+      void start({ queryKey: ['phone-check-in-requests', userId], queryFn: () => import('@/src/lib/repositories/phoneCheckIn').then(({ phoneCheckInRepository }) => phoneCheckInRepository.requests()) });
+      void start({ queryKey: ['org-profiles', orgId], queryFn: () => repositories.profile.listOrgProfiles(), staleTime: 5 * 60_000 });
+      void start(orgSwitchQuery(orgId, 'crewLoans'));
+      if (may('view', 'attendanceRate')) void start({ queryKey: ['attendance-target', orgId], queryFn: () => crews.then(({ attendanceRateRepository }) => attendanceRateRepository.target()), ...SESSION_QUERY_OPTIONS });
+    },
+  },
+  '/stock/ledger': {
+    feature: 'stock',
+    reads: ({ client, identity: { orgId, userId }, start }) => {
+      void start({ queryKey: ['stock-items', orgId, 'all'], queryFn: () => repositories.stock.master.listItems(true) });
+      void start(stockWarehouses(orgId));
+      void start(firstPage(['stock-ledger', orgId, {}], () => repositories.stock.reports.ledgerPage({ limit: STOCK_LEDGER_PAGE_SIZE }, readStockItemTags(client, orgId, userId))));
+    },
+  },
+  '/stock/documents': {
+    feature: 'stock',
+    reads: ({ identity: { orgId }, start }) => {
+      void start(stockWarehouses(orgId));
+      void start(firstPage(['stock-documents', orgId, {}], () => repositories.stock.documents.list({ limit: STOCK_DOCUMENTS_PAGE_SIZE })));
+      void start(orgSwitchQuery(orgId, 'stockWoTransfers'));
+    },
+  },
+  '/equipment': {
+    reads: ({ identity: { orgId }, start }) => {
+      void start(firstPage(['equipment-assets', orgId, 'pages'], () => repositories.equipment.listAssets(0), 0));
+    },
+  },
+  '/projects': {
+    reads: async ({ client, identity, start, may }) => {
+      const { readProjectView } = await import('@/src/hooks/useProjectView');
+      if (!['table', 'cards'].includes(readProjectView())) return;
+      const { orgId, userId, profileRole, builtInRoleKey } = identity;
+      // The caller waits for the list and the flags first: both set the order, so both set which rows are on the first page.
+      const rows = client.getQueryData<ProjectWithRefs[]>(projectKeys.all(orgId));
+      const flags = client.getQueryData<ProjectListHealth>(projectListHealthQuery(orgId, userId, profileRole, builtInRoleKey).queryKey);
+      if (!rows?.length || !flags || !identity.isCurrent()) return;
+      const ids = orderProjectList(rows, flags, orgDayNow()).slice(0, PROJECT_LIST_PAGE_SIZE).map((row) => row.id);
+      const viewer = { orgId, userId, role: profileRole, builtInRole: builtInRoleKey };
+      void start(projectsDeliverySummaryQuery(viewer, ids));
+      if (may('edit', 'budgetLine')) void start(projectsMoneyCollectionQuery(viewer, ids));
+      if (may('view', 'workInHand')) void start({ queryKey: ['work-in-hand', orgId], queryFn: ({ signal }) => repositories.workInHand.get(undefined, signal), staleTime: 60_000 });
+    },
+  },
+};
+
+export async function startPageFirstReads(client: QueryClient, identity: FirstReadIdentity, path: string, start: Start): Promise<void> {
+  const page = PAGES[path];
+  if (!page || !identity.isCurrent()) return;
+  if (page.feature) {
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    if (!features || !(features.display[page.feature] ?? FEATURE_ENV_DEFAULT[page.feature])) return;
+  }
+  const may = (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => can(action, entity, { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null });
+  // Only a page's first read starts here; its own hook owns every later one.
+  await page.reads({ client, identity, may, start: (query) => client.getQueryState(query.queryKey)?.data === undefined ? start(query) : Promise.resolve() });
+}
