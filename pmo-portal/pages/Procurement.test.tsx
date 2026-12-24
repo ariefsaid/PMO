@@ -48,6 +48,11 @@ vi.mock('@/src/components/import/ImportWizard', () => { wizardModules.bulk = tru
 vi.mock('@/src/components/import/procurementCycle/ProcurementCycleImportWizard', () => { wizardModules.cycle = true; return { ProcurementCycleImportWizard: ({ projectLookup, vendorLookup }: { projectLookup: (s: string) => { id: string }; vendorLookup: (s: string) => { id: string } }) => <output data-testid="cycle-refs">{projectLookup('Fresh project').id}/{vendorLookup('Fresh supplier').id}</output> }; });
 const linkedState = vi.hoisted(() => ({ data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() }));
 const procState = { data: seed as unknown[], isPending: false, isError: false, refetch: vi.fn() };
+const searches = vi.hoisted(() => ({ terms: [] as string[] }));
+vi.mock('@/src/lib/procurement/listModel', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/lib/procurement/listModel')>();
+  return { ...actual, matchesSearch: (row: Parameters<typeof actual.matchesSearch>[0], term: string) => { searches.terms.push(term); return actual.matchesSearch(row, term); } };
+});
 vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpPurchases: () => linkedState,
   useErpOrphans: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
@@ -328,11 +333,20 @@ describe('Procurement index — IA-3 (real data)', () => {
     expect(screen.getByText('Pilih penawaran')).toBeInTheDocument();
   });
 
+  it('#3733 filters the list for the typed word, not for each letter', async () => {
+    renderPage();
+    await screen.findByLabelText(/Search procurement/i);
+    searches.terms.length = 0;
+    await userEvent.type(screen.getByLabelText(/Search procurement/i), 'zzz');
+    await screen.findByText(/No procurements match these filters/i);
+    expect(new Set(searches.terms)).toEqual(new Set(['zzz']));
+  });
+
   it('search filters real rows by title/code (AC-504)', async () => {
     renderPage();
     await userEvent.type(screen.getByLabelText(/Search procurement/i), 'zzz');
+    expect(await screen.findByText(/No procurements match these filters/i)).toBeInTheDocument();
     expect(screen.queryByText('Workstations & AV')).not.toBeInTheDocument();
-    expect(screen.getByText(/No procurements match these filters/i)).toBeInTheDocument();
   });
 
   // list-working-set-return (#683): the zero-match table state offers a Clear filters action

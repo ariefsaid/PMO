@@ -42,13 +42,13 @@ export function useWorkOrderAcceptances(projectId: string, enabled = true) {
 }
 
 /**
- * The acceptances of ONE work order (its record page), not the whole project's. The key extends the project key,
- * so the acceptance mutations' `['work-order-acceptances', orgId, projectId]` invalidation refreshes it. The
+ * The acceptances of ONE work order (its record page), not the whole project's. The read needs only the order ID, so it
+ * starts with the address. Its key sits under `['work-order-acceptances', orgId, 'work-order']`, which the saves below refresh. The
  * route preload seeds the same factory's cache entry, so the mounted page never re-requests it (#3063).
  */
-export function useWorkOrderAcceptancesFor(projectId: string, workOrderId: string | undefined) {
+export function useWorkOrderAcceptancesFor(workOrderId: string | undefined) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery(workOrderAcceptancesQuery(orgId, projectId, workOrderId));
+  return useQuery(workOrderAcceptancesQuery(orgId, workOrderId));
 }
 
 /** Every allocation on a project's work orders in ONE query (grouped by work order in the tab). */
@@ -75,6 +75,7 @@ export function useWorkOrderAcceptanceMutations(projectId: string) {
   const userId = useAuth().currentUser?.id;
   const refreshAcceptances = () => {
     void qc.invalidateQueries({ queryKey: ['work-order-acceptances', orgId, projectId] });
+    void qc.invalidateQueries({ queryKey: ['work-order-acceptances', orgId, 'work-order'] });
     // The writer's OWN waiting list: a prepared Draft can become theirs to confirm, and a confirmed or
     // withdrawn one leaves it. Caller-scoped, so another Finance user's cache is untouched.
     void qc.invalidateQueries({ queryKey: acceptancesAwaitingConfirmationKey(orgId, userId) });

@@ -50,14 +50,16 @@ describe('contract-quantity read hooks', () => {
     expect(client.getQueryData(['work-order-acceptances', 'org-1', 'p1'])).toEqual([{ id: 'a1', lines: [] }]);
   });
 
-  it('AC-CQ-015 a record page reads one work order\'s acceptances, under a key the project invalidation still reaches', async () => {
+  it('AC-CQ-015 a record page reads one work order\'s acceptances from the order ID alone, and an acceptance save refreshes that key', async () => {
     const { client, wrapper } = setup();
-    const { result } = renderHook(() => useWorkOrderAcceptancesFor('p1', 'wo-1'), { wrapper });
+    const { result } = renderHook(() => useWorkOrderAcceptancesFor('wo-1'), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(h.listByWorkOrder).toHaveBeenCalledWith('p1', 'wo-1');
+    expect(h.listByWorkOrder).toHaveBeenCalledWith('wo-1');
     expect(h.listByProject).not.toHaveBeenCalled();
-    await client.invalidateQueries({ queryKey: ['work-order-acceptances', 'org-1', 'p1'] });
-    expect(h.listByWorkOrder).toHaveBeenCalledTimes(2);
+    expect(client.getQueryData(['work-order-acceptances', 'org-1', 'work-order', 'wo-1'])).toEqual([{ id: 'a2', lines: [] }]);
+    const saves = renderHook(() => useWorkOrderAcceptanceMutations('p1'), { wrapper });
+    await act(async () => { await saves.result.current.prepare.mutateAsync({} as never); });
+    await waitFor(() => expect(h.listByWorkOrder).toHaveBeenCalledTimes(2));
   });
 
   it('AC-CQ-015 allocations are one project query under an org-scoped key', async () => {
@@ -143,6 +145,7 @@ describe('useWorkOrderAcceptanceMutations (cache design, ADR-0091)', () => {
     expect(id).toBe('acc-1');
     expect(keys(spy)).toEqual([
       ['work-order-acceptances', 'org-1', 'p1'],
+      ['work-order-acceptances', 'org-1', 'work-order'],
       ['work-order-acceptances', 'org-1', 'u-1', 'awaiting-confirmation'],
     ]);
     spy.mockClear();
@@ -150,6 +153,7 @@ describe('useWorkOrderAcceptanceMutations (cache design, ADR-0091)', () => {
     expect(h.withdraw).toHaveBeenCalledWith('acc-1');
     expect(keys(spy)).toEqual([
       ['work-order-acceptances', 'org-1', 'p1'],
+      ['work-order-acceptances', 'org-1', 'work-order'],
       ['work-order-acceptances', 'org-1', 'u-1', 'awaiting-confirmation'],
     ]);
   });

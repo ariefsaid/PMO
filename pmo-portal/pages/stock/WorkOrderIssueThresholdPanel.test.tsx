@@ -37,6 +37,17 @@ describe('parseThreshold in the viewer number convention', () => {
 });
 
 describe('WorkOrderIssueThresholdPanel', () => {
+  it('#3733 a save does not wait for the threshold refresh before asking for the material progress lists', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries').mockImplementation(() => new Promise(() => undefined));
+    render(<QueryClientProvider client={client}><WorkOrderIssueThresholdPanel /></QueryClientProvider>);
+    const input = await screen.findByLabelText(/siteWork\.materialProgress\.setting\.label/);
+    await waitFor(() => expect((input as HTMLInputElement).disabled).toBe(false));
+    fireEvent.change(input, { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'siteWork.materialProgress.setting.save' }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['wo-material-progress'] }));
+  });
+
   it('AC-MIP-015 saving 20 sends 20', async () => {
     mount();
     const input = await screen.findByLabelText(/siteWork\.materialProgress\.setting\.label/);

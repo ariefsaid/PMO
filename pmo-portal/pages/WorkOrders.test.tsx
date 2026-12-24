@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -165,7 +165,7 @@ describe('Work orders dashboard', () => {
     await userEvent.click(lateTile);
     expect(rowFor('WO-2')).toBeInTheDocument();
     await userEvent.type(screen.getByRole('searchbox'), 'yard');
-    expect(screen.queryByRole('row', { name: /WO-1/ })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('row', { name: /WO-1/ })).toBeNull());
     expect(rowFor('WO-2')).toBeInTheDocument();
   });
 
