@@ -3,9 +3,9 @@
 -- inside or outside before it sends (the database still decides); in a pending check_in state `distance_m`, and in a rejected check_in state `by` = the decider's full name, so the
 -- card says who refused. Both sit on rows the caller already receives (their own rostered or led work orders, their own check-in).
 -- The decider's name is one scalar lookup inside the one latest-request subselect, limited to the caller's organisation.
--- drops: my_home | "(w.area_lat is not null) as has_area," | The same column is kept and `area` is added after it.
--- drops: my_home | "jsonb_build_object('state', 'pending', 'at', q.checked_in_at, 'outcome', q.outcome)" | The same object gains `distance_m`, so a waiting card still says how far after a reload.
--- drops: my_home | "else jsonb_build_object('state', 'rejected', 'at', q.decided_at, 'reason', q.decision_reason) end" | The same object gains `by`.
+-- drops: my_home() | "'is_controller', y.is_controller, 'has_area', y.has_area, 'check_in', y.check_in)" | The same keys are kept and `area` is added after has_area.
+-- drops: my_home() | "when q.status in ('pending', 'approving') then jsonb_build_object('state', 'pending', 'at', q.checked_in_at, 'outcome', q.outcome)" | The same object gains `distance_m`.
+-- drops: my_home() | "else jsonb_build_object('state', 'rejected', 'at', q.decided_at, 'reason', q.decision_reason) end" | The same object gains `by`.
 -- Source: my_home as defined in 1980 (the head definition). Same security (definer, stable, same guards), same grants, same row rules.
 -- Rollback: supabase/migrations/rollback/3095_my_home_area_and_decider_down.sql
 
