@@ -6,8 +6,9 @@ import type { EarlyIdentity } from './earlyPrimaryRead';
 import type { Role } from '@/src/auth/AuthContext';
 
 const identity = (profileRole: Role): EarlyIdentity => ({ userId: 'u1', orgId: 'o1', role: profileRole, profileRole, token: 't', invitePending: false, isCurrent: () => true });
-const keys = (role: Role, area?: string, search = '') =>
-  projectAreaReads(new QueryClient(), identity(role), 'p1', area, new URLSearchParams(search)).map((read) => read.queryKey);
+const keys = (role: Role, area?: string, search = '', scope?: 'inScope' | 'outOfScope') =>
+  projectAreaReads(new QueryClient(), identity(role), 'p1', area, new URLSearchParams(search))
+    .filter((read) => !(scope === 'inScope' && read.outsideMoneyScope) && !(scope === 'outOfScope' && read.afterMoneyScope)).map((read) => read.queryKey);
 const pricesKnown = () => { setHidePricesActive(true); setPricesHidden(false, true); };
 
 afterEach(() => { setHidePricesActive(null); setPricesHidden(true, false); });
@@ -15,6 +16,10 @@ afterEach(() => { setHidePricesActive(null); setPricesHidden(true, false); });
 describe('the reads a project section needs start with the navigation', () => {
   it('(P) Procurement starts its rows and their accounting documents together', () => {
     expect(keys('Finance', 'procurement')).toEqual([['procurements', 'o1', 'by-project-rows', 'p1'], ['erp-purchases', 'o1', 'p1']]);
+  });
+  it('(P) the purchase reads of a Project Manager wait for the scope answer, so they never run on a project outside it', () => {
+    expect(keys('Project Manager', 'procurement', '', 'inScope').map((key) => key[0])).toEqual(['money-projects', 'procurements', 'erp-purchases']);
+    expect(keys('Project Manager', 'procurement', '', 'outOfScope').map((key) => key[0])).toEqual(['money-projects', 'tasks', 'milestones']);
   });
   it('(N) an Engineer starts no accounting documents', () => {
     expect(keys('Engineer', 'procurement')).toEqual([['procurements', 'o1', 'by-project-rows', 'p1']]);
@@ -55,36 +60,36 @@ describe('the reads a project section needs start with the navigation', () => {
     setHidePricesActive(null);
     expect(keys('Admin', 'budget')).toEqual([]);
   });
-  it('(P) Budget starts the money scope and then only the versions for a Project Manager, and nothing for an Engineer', () => {
+  it('(P) Budget starts the money scope and then the versions for a Project Manager', () => {
     pricesKnown();
-    expect(keys('Project Manager', 'budget')).toEqual([['money-projects', 'u1'], ['budget-versions', 'o1', 'p1']]);
-    expect(keys('Engineer', 'budget')).toEqual([]);
+    expect(keys('Project Manager', 'budget', '', 'inScope')).toEqual([['money-projects', 'u1'], ['budget-versions', 'o1', 'p1']]);
   });
   it('(P) Contract starts the money scope and then the contract summary for a Project Manager, after the price answer', () => {
     pricesKnown();
-    expect(keys('Project Manager', 'contract').map((key) => key[0])).toEqual(['money-projects', 'project-overview-read']);
+    expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects', 'project-overview-read', 'salesInvoices', 'work-order-billing']);
     setHidePricesActive(null);
-    expect(keys('Project Manager', 'contract').map((key) => key[0])).toEqual(['money-projects']);
+    expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects']);
   });
-  it('(P) Contract starts the contract summary at once for the roles that see every project\'s money', () => {
+  it('(P) Contract starts the contract summary, invoices and order billing at once for the roles that see every project\'s money', () => {
     pricesKnown();
     for (const role of ['Admin', 'Executive', 'Finance'] as const) {
       const reads = projectAreaReads(new QueryClient(), identity(role), 'p1', 'contract', new URLSearchParams());
-      expect(reads.map((read) => [read.queryKey, Boolean(read.afterMoneyScope)])).toEqual([[['project-overview-read', 'o1', 'p1', { money: true, commitments: false, budget: false }], false]]);
+      expect(reads.map((read) => [read.queryKey, Boolean(read.afterMoneyScope)])).toEqual([[['project-overview-read', 'o1', 'p1', { money: true, commitments: false, budget: false }], false], [['salesInvoices', 'o1', 'p1'], false], [['work-order-billing', 'o1', 'p1'], false]]);
     }
   });
-  it('(N) Contract starts nothing before the price answer, and nothing for an Engineer', () => {
+  it('(N) Contract starts nothing before the price answer', () => {
     setHidePricesActive(null);
     expect(keys('Admin', 'contract')).toEqual([]);
-    pricesKnown();
-    expect(keys('Engineer', 'contract')).toEqual([]);
   });
   it('(P) Orders starts its table with the key of the page hook, with money only for the roles that may see it', () => {
     pricesKnown();
     expect(keys('Admin', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Admin', true, true]]);
     expect(keys('Engineer', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Engineer', false, false]]);
     const manager = projectAreaReads(new QueryClient(), identity('Project Manager'), 'p1', 'orders', new URLSearchParams());
-    expect(manager.map((read) => Boolean(read.afterMoneyScope))).toEqual([false, true]);
+    // On a project outside their scope the same table starts without the money figures.
+    expect(manager.map((read) => [read.queryKey.slice(-2), Boolean(read.afterMoneyScope), Boolean(read.outsideMoneyScope)])).toEqual([
+      [['money-projects', 'u1'], false, false], [[true, true], true, false], [[false, false], false, true],
+    ]);
   });
   it('(N) Orders starts nothing before the price answer', () => {
     setHidePricesActive(null);
@@ -93,6 +98,21 @@ describe('the reads a project section needs start with the navigation', () => {
   it('(P) the figures of a Project Manager wait for the scope answer, the scope read itself does not', () => {
     pricesKnown();
     const reads = projectAreaReads(new QueryClient(), identity('Project Manager'), 'p1', 'budget', new URLSearchParams());
-    expect(reads.map((read) => Boolean(read.afterMoneyScope))).toEqual([false, true]);
+    expect(reads.filter((read) => !read.outsideMoneyScope).map((read) => Boolean(read.afterMoneyScope))).toEqual([false, true]);
+  });
+  it('(P) an Engineer who opens Budget or Contract lands on the Overview, so its tasks and phases start', () => {
+    pricesKnown();
+    for (const area of ['budget', 'contract']) expect(keys('Engineer', area)).toEqual([['tasks', 'o1', 'p1'], ['milestones', 'o1', 'p1']]);
+  });
+  it('(N) an Engineer role that has the Contract section starts no Overview read there', () => {
+    const reads = projectAreaReads(new QueryClient(), { ...identity('Engineer'), builtInRoleKey: 'quantity_surveyor' }, 'p1', 'contract', new URLSearchParams());
+    expect(reads).toEqual([]);
+  });
+  it('(P) a Project Manager outside the project lands on the Overview from Budget, Contract and Procurement', () => {
+    for (const area of ['budget', 'contract', 'procurement']) {
+      const outside = projectAreaReads(new QueryClient(), identity('Project Manager'), 'p1', area, new URLSearchParams()).filter((read) => read.outsideMoneyScope);
+      expect(outside.map((read) => read.queryKey)).toEqual([['tasks', 'o1', 'p1'], ['milestones', 'o1', 'p1']]);
+    }
+    expect(keys('Admin', 'procurement').map((key) => key[0])).not.toContain('tasks');
   });
 });

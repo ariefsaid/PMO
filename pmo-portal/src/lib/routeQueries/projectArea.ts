@@ -21,6 +21,12 @@ export const erpPurchasesQuery = (orgId: string | undefined, projectId?: string)
   queryFn: () => repositories.erpPurchases.list(projectId),
 });
 
+/** The accounting documents that are in no purchase (set-aside ones left out). */
+export const erpOrphansQuery = (orgId: string | undefined, projectId?: string) => ({
+  queryKey: ['erp-purchases', orgId, projectId ?? null, 'orphans'],
+  queryFn: () => repositories.erpPurchases.listOrphans(projectId),
+});
+
 export const salesInvoicesQuery = (orgId: string | undefined, projectId?: string) => ({
   queryKey: ['salesInvoices', orgId, projectId ?? 'all'],
   queryFn: (): Promise<SalesInvoiceRow[]> => repositories.revenue.listInvoices(projectId ? { projectId } : undefined),

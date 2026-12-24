@@ -105,10 +105,10 @@ const PRELOAD_RULES: PreloadRule[] = [
             }
         }
     })),
-    ...Object.keys(PROJECT_TAB_CHUNKS)
-      .map((area) => `/projects/:projectId/${area}`)
-      .filter((path) => path !== '/projects/:projectId/orders' && path !== '/projects/:projectId/contract')
-      .map((path) => ({ path, data: preloadProjectEntry })),
+    // The section is written in these paths, so the entry gets it by name. `history` is the old address of Activity.
+    ...[...Object.keys(PROJECT_TAB_CHUNKS), 'history']
+      .filter((area) => area !== 'orders' && area !== 'contract')
+      .map((tab): PreloadRule => ({ path: `/projects/:projectId/${tab}`, data: (params, context, search) => preloadProjectEntry({ ...params, tab }, context, search) })),
     { path: '/projects/:projectId/overview', data: ({ projectId }, { client, orgId, overviewAccess }) => {
             if (projectId)
                 preloadProjectOverview(client, orgId, projectId, overviewAccess);

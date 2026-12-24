@@ -1,10 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { can, listsPurchaseDocuments, moneyScoped, seesEveryProjectBudget } from '@/src/auth/policy';
+import { can, isDeliveryRole, listsPurchaseDocuments, moneyScoped, seesEveryProjectBudget } from '@/src/auth/policy';
 import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
+import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
 import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectOrdersTableQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
 interface AreaRead {
@@ -13,7 +14,15 @@ interface AreaRead {
   staleTime?: number;
   /** Starts only once the money-scope read has answered and lists this project: the page's own check, asked earlier. */
   afterMoneyScope?: boolean;
+  /** Starts only once the money-scope read has answered without this project: the section then shows the Overview. */
+  outsideMoneyScope?: boolean;
 }
+
+/** What the Overview shows to a person without the project's money: their open tasks and the phases. Neither carries a price. */
+const deliveryOverviewReads = (orgId: string, projectId: string): AreaRead[] => [projectTasksQuery(orgId, projectId), milestonesQuery(orgId, projectId)];
+
+/** The sections a person without the project's money does not have (`useVisibleAreas`): their address shows the Overview. */
+const MONEY_SECTIONS = ['budget', 'contract', 'procurement'];
 
 /** The address parameters that make the Issues tab read a different page. */
 const ISSUE_PARAMS = ['status', 'q', 'due', 'page', 'pageSize'];
@@ -25,15 +34,21 @@ const ISSUE_PARAMS = ['status', 'q', 'due', 'page', 'pageSize'];
  */
 export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
   const scope = moneyScoped(identity.profileRole, identity.builtInRoleKey ?? null) ? [moneyScopeQuery(identity.userId)] : [];
-  return [...scope, ...sectionReads(client, identity, projectId, area, params)];
+  const outside = scope.length && MONEY_SECTIONS.includes(area ?? '')
+    ? deliveryOverviewReads(identity.orgId, projectId).map((read) => ({ ...read, outsideMoneyScope: true })) : [];
+  return [...scope, ...sectionReads(client, identity, projectId, area, params), ...outside];
 }
 
 function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
   const { orgId, profileRole, builtInRoleKey = null } = identity;
   const may = (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => can(action, entity, { realRole: profileRole, builtInRoleKey });
+  // An Engineer has no Budget section, and has the Contract section only with a right to see progress claims.
+  if (isDeliveryRole(profileRole) && (area === 'budget' || (area === 'contract' && !may('view', 'progressClaim')))) return deliveryOverviewReads(orgId, projectId);
   if (area === 'procurement') {
     // The section reads its rows for every role that opens it; an Engineer's list shows no accounting documents.
-    return [projectProcurementsQuery(orgId, projectId, true), ...(listsPurchaseDocuments(profileRole) ? [erpPurchasesQuery(orgId, projectId)] : [])];
+    // A Project Manager has the section only on a project in their money scope, so their reads wait for that answer.
+    const afterMoneyScope = moneyScoped(profileRole, builtInRoleKey);
+    return [projectProcurementsQuery(orgId, projectId, true), ...(listsPurchaseDocuments(profileRole) ? [erpPurchasesQuery(orgId, projectId)] : [])].map((read) => ({ ...read, afterMoneyScope }));
   }
   if (area === 'tasks') {
     // Neither read carries a price. The tab's own hooks use these keys, so they find the read already started.
@@ -44,15 +59,22 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     // money scope who may view invoices, after the project row. Here it starts at once for a role that sees every project's
     // money, and for a Project Manager once the scope read lists the project.
     if (!isPriceVisibilityResolved() || !may('view', 'salesInvoice')) return [];
-    return [{ ...projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }), afterMoneyScope: moneyScoped(profileRole, builtInRoleKey) }];
+    // The section draws its figures only after the invoices and the billing per order, so they start with the summary.
+    const billing = workOrderBillingQuery(orgId, projectId);
+    return [
+      projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }),
+      salesInvoicesQuery(orgId, projectId),
+      { queryKey: billing.queryKey, queryFn: billing.queryFn },
+    ].map((read) => ({ ...read, afterMoneyScope: moneyScoped(profileRole, builtInRoleKey) }));
   }
   if (area === 'orders') {
     // The table's figures follow the page's own rights. A Project Manager's figures wait until the scope read lists the project.
     if (!isPriceVisibilityResolved() || !may('view', 'workOrder')) return [];
-    return [{
-      ...projectOrdersTableQuery({ orgId, id: identity.userId, role: profileRole }, projectId, may('view', 'salesInvoice'), may('view', 'workOrderPlan')),
-      afterMoneyScope: moneyScoped(profileRole, builtInRoleKey),
-    }];
+    const viewer = { orgId, id: identity.userId, role: profileRole };
+    const withMoney = projectOrdersTableQuery(viewer, projectId, may('view', 'salesInvoice'), may('view', 'workOrderPlan'));
+    if (!moneyScoped(profileRole, builtInRoleKey)) return [withMoney];
+    // On a project outside their scope the page asks for the same orders without the money figures.
+    return [{ ...withMoney, afterMoneyScope: true }, { ...projectOrdersTableQuery(viewer, projectId, false, false), outsideMoneyScope: true }];
   }
   if (area === 'budget') {
     // A Project Manager's lens depends on the money scope: the versions start once it lists the project. The budget total does not start here.

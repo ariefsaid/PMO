@@ -1,6 +1,8 @@
 import { mockDocumentRegisterPage } from '@/pages/project-detail/tabs/__tests__/mockDocumentRegisterPage';
 import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { hashKey, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { documentRegisterFirstPage } from '@/src/lib/documents/registerFirstPage';
+import { i18next } from '@/src/lib/i18n';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -51,7 +53,7 @@ vi.mock('@/src/hooks/useUploadDestination', async (orig) => ({
   useUploadDestination: () => ({ kind: 'private' }),
 }));
 vi.mock('@/src/hooks/useDocuments', () => ({
-  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage(listState, options),
+  useDocumentRegisterPage: (_projectId: string, options: DocumentRegisterPageOptions) => { askedOptions.push(options); return mockDocumentRegisterPage(listState, options); },
   useDocuments: () => listState,
   useDocumentMutations: () => mutations,
   useChildDocument: () => ({ data: null, isPending: false }),
@@ -81,6 +83,7 @@ vi.mock('@/src/components/m365/MicrosoftDocumentPicker', () => ({
 }));
 vi.mock('@/src/components/m365/RecordFolderAction', () => ({ RecordFolderAction: () => null }));
 
+const askedOptions: DocumentRegisterPageOptions[] = [];
 let realRole: Role = 'Admin';
 let currentUserId = 'pm-1';
 vi.mock('@/src/auth/impersonation', () => ({
@@ -143,6 +146,12 @@ beforeEach(() => {
 });
 
 describe('DocumentsTab floor', () => {
+  it('opens on the same register page that starts with the navigation, so the page is read once', () => {
+    askedOptions.length = 0;
+    renderTab();
+    expect(hashKey([askedOptions[0]])).toBe(hashKey([documentRegisterFirstPage(i18next.getFixedT(null, 'project'))]));
+  });
+
   it('floor: Category filter narrows the register to that category', async () => {
     renderTab();
     expect(screen.getByText('Site Plan')).toBeInTheDocument();

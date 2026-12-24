@@ -12,7 +12,7 @@ import { myTasksQuery } from './routeQueries/useMyTasks';
 import { timesheetVisibleRange, timesheetWeek, timesheetWindowFloor, timesheetsQuery } from './routeQueries/useTimesheets';
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
-import { can, listsOwnProjectsOnly } from '@/src/auth/policy';
+import { can, isDeliveryRole, listsOwnProjectsOnly } from '@/src/auth/policy';
 import { expensePageQuery } from './routeQueries/useExpenseClaims';
 import { stockOnHandPageQuery } from './routeQueries/useStockOnHand';
 import { projectListHealthQuery } from './routeQueries/projectListHealth';
@@ -20,7 +20,10 @@ import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from './procurement/procurementHeadline';
 import { projectAreaReads } from './projectAreaReads';
-import { moneyScopeQuery } from './routeQueries/projectArea';
+import { erpOrphansQuery, moneyScopeQuery } from './routeQueries/projectArea';
+import { recordHistoryQuery } from './recordHistoryQuery';
+import { repositories } from './repositories';
+import { SESSION_QUERY_OPTIONS } from './queryPolicies';
 import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 
 const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> = {
@@ -29,7 +32,9 @@ const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> 
 const projectManagerRole = 'Project Manager';
 
 /** Pages whose first reads are in routeQueries/pageFirstReads. That file loads only for them. */
-const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment'];
+const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment', '/finance/reports', '/calendar', '/incidents/closing-time'];
+/** Record pages whose first reads are in that file too. */
+const RECORD_FIRST_READ = /^\/(?:(?:companies|contacts)\/[^/]+(?:\/[^/]+)?|(?:equipment\/assets|expenses|imprest|views)\/(?!new$)[^/]+)$/;
 
 export interface EarlyIdentity {
   userId: string;
@@ -65,8 +70,9 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
   const startPageReads = () => {
-    if (url.search) return;
-    void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query))).catch(() => undefined);
+    // The Calendar reads the same month whatever its filters are; every other page here starts only without filters.
+    if (url.search && path !== '/calendar') return;
+    void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query), url.searchParams)).catch(() => undefined);
   };
   if (path === '/expenses') {
     if (!can('view', 'expenseClaim', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
@@ -106,13 +112,19 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   }
   if (path === '/procurement') {
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    const orphans = url.searchParams.get('tab') === 'orphans' && orphanTabRoles.has(identity.profileRole);
     if (!features || !(features.display.procurement ?? FEATURE_ENV_DEFAULT.procurement)
-      || !can('view', 'procurement', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })
-      || (url.searchParams.get('tab') === 'orphans' && orphanTabRoles.has(identity.profileRole))) return;
+      // An Engineer has no Purchases link but does have the page: their own requests, which the database narrows.
+      || !(isDeliveryRole(identity.profileRole) || can('view', 'procurement', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null }))) return;
+    if (orphans) { prefetch(client, identity, erpOrphansQuery(identity.orgId)); return; }
     // The Project Manager list resolves scope and rights together in the first page.
     if (identity.profileRole === projectManagerRole) {
       prefetch(client, identity, { queryKey: ['procurements', identity.orgId, 'scoped-first', identity.userId], queryFn: ({ signal }) => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.scopedPage(sessionClient(), signal)) });
       return;
+    }
+    // The answer that narrows an Engineer's rows, read beside them rather than when the page mounts.
+    if (isDeliveryRole(identity.profileRole) && !client.getQueryState(['purchase-case-read', identity.orgId])) {
+      prefetch(client, identity, { queryKey: ['purchase-case-read', identity.orgId], queryFn: () => repositories.procurement.mayReadPurchaseCases(), ...SESSION_QUERY_OPTIONS });
     }
     const fullQuery = client.getQueryState(procurementsKey(identity.orgId, true, true));
     if (canShowProcurementHeadline(identity.profileRole, url.search) && !fullQuery?.data && fullQuery?.fetchStatus !== 'fetching') {
@@ -166,7 +178,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     }
     return;
   }
-  if (PAGE_FIRST_READ_PATHS.includes(path)) { startPageReads(); return; }
+  if (PAGE_FIRST_READ_PATHS.includes(path) || RECORD_FIRST_READ.test(path)) { startPageReads(); return; }
   if (path === '/incidents' || path === '/site-reports' || path === '/meetings') {
     const entity = path === '/incidents' ? 'incident' : path === '/site-reports' ? 'dailySiteReport' : 'meeting';
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
@@ -194,6 +206,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     const list = prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
     // The risk flags gate the rows' money cells, so they start with the list rather than at page mount.
     const health = prefetch(client, identity, projectListHealthQuery(identity.orgId, identity.userId, identity.profileRole, identity.builtInRoleKey));
+    if (identity.role && homeReadByRole[identity.role] === 'engineer') prefetch(client, identity, { ...myTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listByAssignee(sessionClient(), identity.userId)) });
     // The list and the flags set the order, so they set which rows are on the first page. The rows' figures follow them.
     // An Engineer opens on their own projects, which wait for their tasks.
     if (identity.role && homeReadByRole[identity.role] !== 'engineer') void Promise.all([list, health]).then(startPageReads);
@@ -224,18 +237,29 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
       if (project && project[1] !== 'new' && project[1] !== 'work-in-hand') {
         const id = decodeURIComponent(project[1]);
         prefetch(client, identity, { ...projectQuery(identity.orgId, id), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.getWithRefs(sessionClient(), id, identity.orgId)) });
+        if (project[2] === 'activity' || project[2] === 'history') {
+          const history = recordHistoryQuery(identity.orgId, 'project', id, true);
+          void client.prefetchInfiniteQuery({ ...history, retry: false, queryFn: (context) => { if (!identity.isCurrent()) throw new Error('Session changed'); return history.queryFn(context); } });
+        }
+        if (project[2] === 'documents' && !['page', 'pageSize', 'open', 'documentsView'].some((key) => url.searchParams.get(key))) {
+          void import('./documents/registerFirstPage').then(async ({ documentRegisterFirstPageQuery }) => {
+            const register = await documentRegisterFirstPageQuery(identity.orgId, id);
+            if (identity.isCurrent() && !client.getQueryState(register.queryKey)) void prefetch(client, identity, register);
+          }).catch(() => undefined);
+        }
         const reads = projectAreaReads(client, identity, id, project[2], url.searchParams);
         for (const query of reads) {
           // Only the first read of a section starts here; its own hook owns every later one.
-          if (!query.afterMoneyScope && !client.getQueryState(query.queryKey)) prefetch(client, identity, query);
+          if (!query.afterMoneyScope && !query.outsideMoneyScope && !client.getQueryState(query.queryKey)) prefetch(client, identity, query);
         }
-        const gated = reads.filter((query) => query.afterMoneyScope);
+        const gated = reads.filter((query) => query.afterMoneyScope || query.outsideMoneyScope);
         if (gated.length) {
-          // The page shows these only for a project in the person's money scope, so they start once that answer lists it.
+          // Which of these the page shows depends on whether the project is in the person's money scope, so they wait for that answer.
           const scope = moneyScopeQuery(identity.userId);
           void prefetch(client, identity, scope).then(() => {
-            if (!identity.isCurrent() || !client.getQueryData<string[]>(scope.queryKey)?.includes(id)) return;
-            for (const query of gated) if (!client.getQueryState(query.queryKey)) prefetch(client, identity, query);
+            const mine = client.getQueryData<string[]>(scope.queryKey);
+            if (!identity.isCurrent() || !mine) return;
+            for (const query of gated) if (Boolean(query.afterMoneyScope) === mine.includes(id) && !client.getQueryState(query.queryKey)) prefetch(client, identity, query);
           });
         }
       }

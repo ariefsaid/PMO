@@ -4,9 +4,9 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import type { DataRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
-const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), projectPicker: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), finance: vi.fn(), positions: vi.fn(), stockPage: vi.fn(), expenses: vi.fn(), procurement: vi.fn(), procurementScoped: vi.fn(), procurementHeadline: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn() }));
+const reads = vi.hoisted(() => ({ sessionClient: vi.fn(() => ({})), projects: vi.fn(), projectPicker: vi.fn(), project: vi.fn(), dashboard: vi.fn(), home: vi.fn(), approvals: vi.fn(), finance: vi.fn(), positions: vi.fn(), stockPage: vi.fn(), expenses: vi.fn(), procurement: vi.fn(), procurementScoped: vi.fn(), procurementHeadline: vi.fn(), myTasks: vi.fn(), timesheets: vi.fn(), workOrders: vi.fn(), workOrder: vi.fn(), companies: vi.fn(), contacts: vi.fn(), caseRead: vi.fn(), projectTasks: vi.fn(), moneyScope: vi.fn(), history: vi.fn(), milestones: vi.fn(async () => []) }));
 const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { list: reads.projects, getWithRefs: reads.project }, dashboard: { executive: reads.dashboard }, workOrder: { listAll: reads.workOrders, get: reads.workOrder }, company: { listPage: reads.companies }, contact: { listPage: reads.contacts }, timesheet: { list: reads.timesheets }, task: { listByAssignee: reads.myTasks } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { list: reads.projects, getWithRefs: reads.project }, dashboard: { executive: reads.dashboard }, workOrder: { listAll: reads.workOrders, get: reads.workOrder }, company: { listPage: reads.companies }, contact: { listPage: reads.contacts }, timesheet: { list: reads.timesheets }, task: { listByAssignee: reads.myTasks, list: reads.projectTasks }, milestone: { list: reads.milestones }, recordHistory: { list: reads.history }, projectMoney: { ownProjectIds: reads.moneyScope }, procurement: { mayReadPurchaseCases: reads.caseRead } } }));
 vi.mock('@/src/lib/supabase/client', () => ({ createSessionReadClient: reads.sessionClient }));
 vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list: () => reads.projects(), listPickerOptions: () => reads.projectPicker(), getWithRefs: (_client: unknown, id: string) => reads.project(id) } }));
 vi.mock('@/src/lib/repositories/companies', () => ({ sessionDirectoryReads: { companies: (_client: unknown, input: unknown) => reads.companies(input), contacts: (_client: unknown, input: unknown) => reads.contacts(input) } }));
@@ -23,6 +23,7 @@ vi.mock('@/src/lib/db/financeHub', () => ({ getFinanceHubFigures: reads.finance 
 vi.mock('@/src/lib/db/approvalsInbox', () => ({ readApprovalsInbox: reads.approvals }));
 vi.mock('@/src/lib/db/homeNeeds', () => ({ readHomeNeeds: reads.home }));
 
+import { myTasksKey } from './myTasksKey';
 import { prefetchPrimaryRoute } from './earlyPrimaryRead';
 import { projectsQuery } from './routeQueries/useProjects';
 import { usePrimaryRoutePrefetch } from './usePrimaryRoutePrefetch';
@@ -398,4 +399,66 @@ it.each([['Executive', 1], ['Admin', 0], ['Finance', 0]] as const)('%s at the ta
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
   expect(reads.procurementHeadline).toHaveBeenCalledTimes(calls);
   expect(reads.procurement).not.toHaveBeenCalled();
+});
+
+it('starts the documents without a purchase for the two roles that have that tab', async () => {
+  const client = new QueryClient();
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { procurement: true } });
+  const key = ['erp-purchases', 'org-1', null, 'orphans'];
+  prefetchPrimaryRoute(client, '/erp-purchases', { ...identity, role: 'Executive', profileRole: 'Executive' });
+  expect(client.getQueryState(key)).toBeUndefined();
+  prefetchPrimaryRoute(client, '/erp-purchases', { ...identity, role: 'Finance', profileRole: 'Finance' });
+  expect(client.getQueryState(key)).toBeDefined();
+});
+
+it("starts an Engineer's tasks with the project list, because their own projects follow from them", () => {
+  const engineer = new QueryClient();
+  prefetchPrimaryRoute(engineer, '/projects', { ...identity, role: 'Engineer', profileRole: 'Engineer' });
+  expect(engineer.getQueryState(myTasksKey('org-1', 'user-1'))).toBeDefined();
+  const admin = new QueryClient();
+  prefetchPrimaryRoute(admin, '/projects', { ...identity, role: 'Admin', profileRole: 'Admin' });
+  expect(admin.getQueryState(myTasksKey('org-1', 'user-1'))).toBeUndefined();
+});
+
+it("starts an Engineer's own purchase list and the case answer that narrows it, also from the old address", async () => {
+  reads.procurement.mockReset().mockResolvedValue([]);
+  reads.caseRead.mockReset().mockResolvedValue(false);
+  const engineer = { ...identity, role: 'Engineer' as const, profileRole: 'Engineer' as const };
+  for (const path of ['/procurement', '/erp-purchases']) {
+    reads.procurement.mockClear(); reads.caseRead.mockClear();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+    client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { procurement: true }, states: {} });
+    prefetchPrimaryRoute(client, path, engineer);
+    await waitFor(() => { expect(reads.procurement).toHaveBeenCalledTimes(1); expect(reads.caseRead).toHaveBeenCalledTimes(1); });
+    expect(client.getQueryState(['procurements', 'org-1', 'shared-list'])).toBeDefined();
+    expect(client.getQueryState(['purchase-case-read', 'org-1'])).toBeDefined();
+  }
+});
+
+it('starts the Overview reads for a manager only once the scope answer leaves the project out', async () => {
+  const manager = { ...identity, role: 'Project Manager' as const, profileRole: 'Project Manager' as const };
+  reads.project.mockReset().mockResolvedValue({ id: 'p1' });
+  reads.projectTasks.mockReset().mockResolvedValue([]);
+  for (const [scope, calls] of [[['p1'], 0], [['p2'], 1]] as const) {
+    reads.projectTasks.mockClear();
+    reads.moneyScope.mockReset().mockResolvedValue(scope);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+    prefetchPrimaryRoute(client, '/projects/p1/contract', manager);
+    expect(reads.projectTasks).not.toHaveBeenCalled();
+    await waitFor(() => expect(client.getQueryData(['money-projects', 'user-1'])).toEqual(scope));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(reads.projectTasks).toHaveBeenCalledTimes(calls);
+  }
+});
+
+it("starts a project's history with its Activity address, in the shape the page reads", async () => {
+  reads.project.mockReset().mockResolvedValue({ id: 'p1' });
+  reads.history.mockReset().mockResolvedValue({ events: [], nextCursor: null });
+  for (const area of ['activity', 'history']) {
+    reads.history.mockClear();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45000 } } });
+    prefetchPrimaryRoute(client, `/projects/p1/${area}`, identity);
+    await waitFor(() => expect(client.getQueryData(['record-history', 'org-1', 'project', 'p1', true, null])).toEqual({ pages: [{ events: [], nextCursor: null }], pageParams: [null] }));
+    expect(reads.history).toHaveBeenCalledTimes(1);
+  }
 });

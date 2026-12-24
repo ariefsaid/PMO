@@ -161,6 +161,8 @@ const PRELOAD_RULES: PreloadRule[] = [
         chunks,
         namespaces: PROJECT_TAB_NAMESPACES[path.split('/').pop() ?? ''] ?? ['project', 'commonPages']
     })),
+    // The old address of Activity.
+    { path: '/projects/:projectId/history', chunks: PROJECT_TAB_CHUNKS_BY_PATH['/projects/:projectId/activity'], namespaces: ['project', 'commonPages'] },
     { path: '/projects/:projectId/overview', chunks: [ProjectDetail, OverviewContent], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
     { path: '/projects/:projectId/:tab', chunks: [ProjectDetail], namespaces: ['project', 'supplyRisk', 'workOrders', 'status', 'commonPages'] },
     { path: '/projects/:projectId', chunks: [ProjectDetail, OverviewContent], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
