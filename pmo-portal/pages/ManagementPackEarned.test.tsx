@@ -9,7 +9,8 @@ vi.unmock('@/src/hooks/useManagementPackEarned');
 const h = vi.hoisted(() => ({ switchReads: 0, setting: { data: true } as Record<string, unknown>, earned: {} as Record<string, unknown>, roll: [] as unknown[], role: 'Finance' }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => { h.switchReads += 1; return h.setting; } }));
 vi.mock('@/src/hooks/useEarnedBilled', () => ({ usePackEarned: () => h.earned, usePackRollups: () => h.roll }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [{ id: 'p1', name: 'Harbour' }] }) }));
+// The names come from the light picker read; the full project list is not read for this table.
+vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Harbour' }] }) }));
 vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await import('@/src/auth/policy');
   return { usePermission: () => (action: never, entity: never) => can(action, entity, { realRole: h.role as never }) };
