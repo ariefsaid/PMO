@@ -1,6 +1,6 @@
 /** The Gantt chart is a heavy part of the Tasks tab. The list view must not load it; the Timeline view loads it on first use. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen  } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';

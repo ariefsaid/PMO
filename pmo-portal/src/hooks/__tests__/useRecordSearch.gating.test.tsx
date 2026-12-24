@@ -29,7 +29,7 @@ vi.mock('@/src/lib/repositories', () => ({
     dashboard: { salesPipeline: dal.getSalesPipeline },
     company: { listOptions: dal.listCompanies },
     contact: { listNames: dal.listContacts },
-    incident: { list: dal.listIncidents },
+    incident: { listForSearch: dal.listIncidents },
   },
 }));
 
