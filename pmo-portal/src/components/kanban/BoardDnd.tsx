@@ -42,13 +42,15 @@ export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverla
   const [pointer] = useState(() => new PointerTracker());
   useEffect(() => () => pointer.stop(), [pointer]);
   const placeOf = (id: string) => document.querySelector(`[data-drop-id="${id}"]`)?.getAttribute('data-drop-place') ?? undefined;
-  const aim = (e: DragMoveEvent) => {
+  const landing = (e: DragMoveEvent | DragEndEvent) => {
     const point = onReorder ? pointer.point : null;
     const id = String(e.active.id);
-    setTarget(point ? findDropTarget(point, 'data-drop-id', id, placeOf, !!e.over && isHome(id, String(e.over.id))) : null);
+    return point ? findDropTarget(point, 'data-drop-id', id, placeOf, !!e.over && isHome(id, String(e.over.id))) : null;
   };
+  const aim = (e: DragMoveEvent) => setTarget(landing(e));
   const end = (e: DragEndEvent) => {
-    const hit = target;
+    // Read where the pointer is now: after a fast drop the drawn line can still be one step behind.
+    const hit = landing(e);
     pointer.stop();
     setActiveId(null);
     setTarget(null);
@@ -77,7 +79,8 @@ export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverla
           {children}
           <DropLine target={target} />
           {/* --motion-drawer-in / --ease-out: WAAPI easing can't read CSS vars */}
-          <DragOverlay dropAnimation={prefersReducedMotion() ? null : { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }}>{activeId ? renderOverlay(activeId) : null}</DragOverlay>
+          {/* The landing card must not catch the pointer: the next card can be under it for 200 ms. */}
+          <DragOverlay style={{ pointerEvents: 'none' }} dropAnimation={prefersReducedMotion() ? null : { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }}>{activeId ? renderOverlay(activeId) : null}</DragOverlay>
         </DndContext>
       </div>
     </ActiveCard.Provider>

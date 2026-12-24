@@ -5,7 +5,7 @@
  */
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useSensor, useSensors, type DragMoveEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useSensor, useSensors, type DragEndEvent, type DragMoveEvent } from '@dnd-kit/core';
 import { GripVerticalIcon, HandIcon } from 'lucide-react';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { Spinner } from '@/src/components/shadcn/spinner';
@@ -78,9 +78,11 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, taskOf, onDro
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   );
+  const landing = (e: DragMoveEvent | DragEndEvent) => pointer.point
+    ? findDropTarget(pointer.point, 'data-row-id', String(e.active.id), placeOf, false, (id) => taskOf(id)?.parent_task_id) : null;
   const aim = (e: DragMoveEvent) => {
     const point = pointer.point;
-    const hit = point ? findDropTarget(point, 'data-row-id', String(e.active.id), placeOf, false, (id) => taskOf(id)?.parent_task_id) : null;
+    const hit = landing(e);
     setTarget(hit);
     setBlocked(point && !hit ? blockedHeading(point, String(e.active.id), placeOf) : null);
   };
@@ -102,7 +104,8 @@ export const TaskListDnd: React.FC<TaskListDndProps> = ({ placeOf, taskOf, onDro
         onDragStart={(e) => { pointer.start(e.activatorEvent); setActiveId(String(e.active.id)); origin(String(e.active.id), true, (e.activatorEvent.target as Element | null)?.closest('[data-testid="task-drag-grip"],[data-testid="task-press-handle"]')?.getBoundingClientRect().left); }}
         onDragMove={aim}
         onDragEnd={(e) => {
-          const hit = target;
+          // Read where the pointer is now: after a fast drop the drawn line can still be one step behind.
+          const hit = landing(e);
           stop();
           if (hit) onDrop(String(e.active.id), hit.anchorId, hit.edge);
         }}
