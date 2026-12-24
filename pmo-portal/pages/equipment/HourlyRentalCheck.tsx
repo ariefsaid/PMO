@@ -60,7 +60,7 @@ export default function HourlyRentalCheck({ assetId, from, to, onChecked }: { as
         options={[{ value: '', label: t('availability.choose', 'Choose…') }, ...(invoices.data ?? []).map((i) => ({ value: i.id, label: i.label }))]} />
       <TextField label={t('hourly.note', 'Officer note')} value={note} disabled={busy} onChange={(v) => { clear(); setNote(v); }} />
     </div>
-    {invoicesHold.failed && <ListState variant="error" quiet title={t('hourly.invoicesFailed', 'Supplier invoices could not be loaded.')} retrying={invoicesHold.retrying} onRetry={() => void invoices.refetch()} />}
+    {invoicesHold.failed && <ListState variant="error" quiet title={t('hourly.invoicesFailed', 'Supplier invoices could not be loaded.')} retrying={invoicesHold.retrying} onRetry={() => void invoices.refetch()} className="my-3" />}
     <p className="mt-2 text-sm text-muted-foreground">{t('hourly.evidence', 'Attach dated evidence in Availability before checking. Only proven broken hours are deducted.')}</p>
     {broken.map((day, i) => <div key={i} className="grid gap-3 sm:grid-cols-3 mt-2">
       <DateField label={t('hourly.date', 'Breakdown date')} value={day.date} disabled={busy} onChange={(v) => { clear(); setBroken(broken.map((d, n) => n === i ? { ...d, date: v ?? '' } : d)); }} />

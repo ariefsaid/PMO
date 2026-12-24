@@ -12,7 +12,7 @@ export default function RentalCheckHistory({ assetId, procurementId }: { assetId
   const hold = useHeldFailure(query.isError, query.isPending, { identity: `${assetId ?? ''}|${procurementId ?? ''}` });
   if (!assetId && !procurementId) return null;
   if (hold.pending) return <p role="status">{t('hourly.loadingChecks', 'Loading saved rental checks…')}</p>;
-  if (hold.failed) return <ListState variant="error" quiet title={t('hourly.checksFailed', 'Saved rental checks could not be loaded. Retry before reviewing this invoice.')} retrying={hold.retrying} onRetry={() => void query.refetch()} />;
+  if (hold.failed) return <ListState variant="error" quiet title={t('hourly.checksFailed', 'Saved rental checks could not be loaded. Retry before reviewing this invoice.')} retrying={hold.retrying} onRetry={() => void query.refetch()} className="my-3" />;
   if (!query.data?.length) return null;
   return <section className="my-3 space-y-2" aria-label={t('hourly.savedChecks', 'Saved rental checks')}>
     {query.data.map((check) => <InsetSection as="article" variant="surface" compact radius="compact" key={check.id} role={check.state === 'disputed' ? 'alert' : undefined} className="text-sm">
