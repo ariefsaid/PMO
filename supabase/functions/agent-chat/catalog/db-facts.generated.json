@@ -48572,13 +48572,16 @@
     {
       "schema": "public",
       "name": "get_projects_milestone_dates",
-      "arguments": "p_ids uuid[]",
+      "arguments": "p_ids uuid[], p_from date DEFAULT NULL::date, p_to date DEFAULT NULL::date",
       "argumentNames": [
         "p_ids",
+        "p_from",
+        "p_to",
         "id",
         "project_id",
         "name",
-        "target_date"
+        "target_date",
+        "done"
       ],
       "execute": true
     },
