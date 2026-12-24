@@ -1,7 +1,7 @@
 -- 3055: labour cost by class uses exactly the class and rate that labour_class_for and labour_class_rate_for return for each day.
 begin;
 create extension if not exists pgtap;
-select plan(4);
+select plan(6);
 insert into organizations (id, name, default_currency) values ('30550000-0000-0000-0000-00000000000a', '3055 org', 'IDR');
 insert into auth.users (id, email) values ('30550000-0000-0000-0000-0000000000a1', '3055-admin@example.test');
 insert into profiles (id, org_id, full_name, email, role, status) values
@@ -10,6 +10,15 @@ insert into projects (id, org_id, name, status, currency) values
   ('30550000-0000-0000-0000-0000000000d1', '30550000-0000-0000-0000-00000000000a', 'Site', 'Ongoing Project', 'IDR');
 -- Source rows only: this file proves the read, not each record's create path.
 set local session_replication_role = replica;
+-- Worker 3 also keeps timesheets: hours approved on 1 January, no hours on 2 January, hours not yet approved on 5 January.
+insert into people (id, org_id, code, name, profile_id) values
+  ('30550000-0000-0000-0000-000000000003', '30550000-0000-0000-0000-00000000000a', 'W-3', 'Booked', '30550000-0000-0000-0000-0000000000a1');
+insert into timesheets (id, org_id, user_id, week_start_date, status) values
+  ('30550000-0000-0000-0000-0000000000f1', '30550000-0000-0000-0000-00000000000a', '30550000-0000-0000-0000-0000000000a1', '2025-12-29', 'Approved'),
+  ('30550000-0000-0000-0000-0000000000f2', '30550000-0000-0000-0000-00000000000a', '30550000-0000-0000-0000-0000000000a1', '2026-01-05', 'Submitted');
+insert into timesheet_entries (org_id, timesheet_id, project_id, entry_date, hours)
+select '30550000-0000-0000-0000-00000000000a', ('30550000-0000-0000-0000-0000000000' || t)::uuid, '30550000-0000-0000-0000-0000000000d1', d::date, h
+  from (values ('f1', '2026-01-01', 8), ('f1', '2026-01-02', 0), ('f2', '2026-01-05', 8)) x(t, d, h);
 insert into labour_cost_settings (org_id, enabled) values ('30550000-0000-0000-0000-00000000000a', true);
 insert into labour_class_assignments (org_id, worker_id, class_id, effective_from, effective_to, archived_at) values
   ('30550000-0000-0000-0000-00000000000a', '30550000-0000-0000-0000-000000000001', '30550000-0000-0000-0000-0000000000c1', '2026-01-01', null, null),
@@ -20,11 +29,12 @@ insert into labour_cost_rates (org_id, subject_kind, class_id, basis, amount, ov
   ('30550000-0000-0000-0000-00000000000a', 'class', '30550000-0000-0000-0000-0000000000c1', 'hourly', 99, 2, 8, '2026-01-01', null, now()),
   ('30550000-0000-0000-0000-00000000000a', 'class', '30550000-0000-0000-0000-0000000000c1', 'hourly', 20, 2, 8, '2026-01-05', '2026-01-05', null),
   ('30550000-0000-0000-0000-00000000000a', 'class', '30550000-0000-0000-0000-0000000000c2', 'daily', 400, 1, 8, '2026-01-04', null, null);
--- Six days of worker 1, and one day of worker 2, who has no class.
+-- Six days of worker 1, one day of worker 2, who has no class, and three days of worker 3.
 insert into attendance_days (org_id, worker_id, work_order_id, project_id, work_date, status, hours, overtime_hours, source, approved_at)
 select '30550000-0000-0000-0000-00000000000a', ('30550000-0000-0000-0000-00000000000' || w)::uuid, '30550000-0000-0000-0000-0000000000e1',
        '30550000-0000-0000-0000-0000000000d1', d::date, 'present', 8, 1, 'phone_check_in', now()
-  from (values (1, '2025-12-31'), (1, '2026-01-01'), (1, '2026-01-02'), (1, '2026-01-03'), (1, '2026-01-04'), (1, '2026-01-05'), (2, '2026-01-02')) x(w, d);
+  from (values (1, '2025-12-31'), (1, '2026-01-01'), (1, '2026-01-02'), (1, '2026-01-03'), (1, '2026-01-04'), (1, '2026-01-05'), (2, '2026-01-02'),
+               (3, '2026-01-01'), (3, '2026-01-02'), (3, '2026-01-05')) x(w, d);
 set local session_replication_role = origin;
 
 select set_config('request.jwt.claims', '{"sub":"30550000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
@@ -43,6 +53,12 @@ select set_eq(
       cross join lateral labour_class_for(a.org_id, a.worker_id, a.work_date) c
       cross join lateral labour_class_rate_for(a.org_id, c.class_id, a.work_date) r
      where a.project_id = '30550000-0000-0000-0000-0000000000d1'$$, 'the classes equal the two rule functions');
-select is((select count(*) from labour_cost_class_lines('30550000-0000-0000-0000-0000000000d1')), 7::bigint, 'every approved day is listed once');
+select is((select count(*) from labour_cost_class_lines('30550000-0000-0000-0000-0000000000d1')), 9::bigint, 'every approved day is listed once');
+select results_eq(
+  $$select occurred_on from labour_cost_class_lines('30550000-0000-0000-0000-0000000000d1') where worker_id = '30550000-0000-0000-0000-000000000003' order by 1$$,
+  $$values ('2026-01-02'::date), ('2026-01-05')$$, 'a day already in an approved timesheet is not counted twice; empty or unapproved hours do not hide it');
+select set_eq(
+  $$select record_id from labour_cost_class_lines('30550000-0000-0000-0000-0000000000d1')$$,
+  $$select id from labour_cost_attendance_days where project_id = '30550000-0000-0000-0000-0000000000d1'$$, 'the days equal the attendance view');
 select * from finish();
 rollback;
