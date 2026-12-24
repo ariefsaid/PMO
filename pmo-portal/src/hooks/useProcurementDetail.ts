@@ -26,6 +26,7 @@ import type { ReceiptLineInput } from '@/src/lib/repositories/contracts/procurem
 import { efakturRefusal } from '@/src/lib/efaktur';
 import { useStartRecordFolder } from '@/src/hooks/useStartRecordFolder';
 import { subcontractKeys } from '@/src/hooks/useSubcontract';
+import { procurementDetailQuery } from '@/src/lib/routeQueries/recordDetails';
 import { procurementDetailKey, cachedProcurementProjectId, invalidateProcurementCase } from '@/src/hooks/procurementQueryKeys';
 
 // ---------------------------------------------------------------------------
@@ -47,8 +48,9 @@ export function useProcurementDetail(id: string | undefined, opts?: { lean?: boo
   const orgId = currentUser?.org_id;
 
   return useQuery<ProcurementDetail>({
-    queryKey: [...procurementDetailKey(orgId, id), currentUser?.id, currentUser?.role, ...(opts?.lean ? ['lean'] : [])],
-    queryFn: () => (opts?.lean ? repositories.procurement.get(id!, { lean: true }) : repositories.procurement.get(id!)),
+    ...(opts?.lean
+      ? { queryKey: [...procurementDetailKey(orgId, id), currentUser?.id, currentUser?.role, 'lean'], queryFn: () => repositories.procurement.get(id!, { lean: true }) }
+      : procurementDetailQuery(orgId, id, currentUser?.id, currentUser?.role)),
     enabled: Boolean(orgId && id),
   });
 }

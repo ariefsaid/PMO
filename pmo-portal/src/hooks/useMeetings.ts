@@ -1,3 +1,4 @@
+import { meetingQuery } from '@/src/lib/routeQueries/recordDetails';
 import { invalidateTaskProjections } from './taskQueryKeys';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -55,8 +56,7 @@ export function useMeeting(id: string | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<MeetingWithRefs | null>({
-    queryKey: ['meeting', orgId, id],
-    queryFn: () => repositories.meeting.get(id!),
+    ...meetingQuery(orgId, id),
     enabled: Boolean(orgId && id),
   });
 }

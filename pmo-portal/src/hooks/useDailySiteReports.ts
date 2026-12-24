@@ -1,3 +1,4 @@
+import { siteReportQuery } from '@/src/lib/routeQueries/recordDetails';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
@@ -46,7 +47,7 @@ export function useDailySiteReportStatusCounts(
 
 export function useDailySiteReport(id: string | undefined) {
   const orgId = useOrg();
-  return useQuery({ queryKey: dsrKeys.detail(orgId, id), queryFn: () => repo().get(id as string), enabled: Boolean(orgId && id) });
+  return useQuery({ ...siteReportQuery(orgId, id), enabled: Boolean(orgId && id) });
 }
 
 /** Rates and amounts: only asked for when the viewer may see them (the RPC refuses the rest). */
