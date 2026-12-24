@@ -129,7 +129,7 @@ const PAGES: Record<string, Page> = {
       await start({ queryKey: key, queryFn: () => repositories.integrations.listBindings(orgId) });
       if (!identity.isCurrent()) return;
       // The page checks each connection that is on, and the accounting setup, only after the connections are known.
-      const on = (client.getQueryData<IntegrationBinding[]>(key) ?? []).filter((binding) => binding.status === 'active').map((binding) => binding.tier);
+      const on = (client.getQueryData<IntegrationBinding[]>(key) ?? []).filter((binding) => binding.status === 'active').map((binding) => binding.external_tier);
       for (const tier of ['clickup', 'erpnext'] as const) if (on.includes(tier)) void start({ queryKey: ['integrations', 'health', orgId, tier], queryFn: () => repositories.integrations.getIntegrationHealth(orgId, tier) });
       if (on.includes('erpnext')) void start({ queryKey: ['integrations', 'setup', orgId], queryFn: () => repositories.integrations.getErpSetup() });
     },

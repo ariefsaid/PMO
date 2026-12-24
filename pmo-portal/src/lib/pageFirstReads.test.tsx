@@ -313,7 +313,7 @@ it.each(['/expiring-documents', '/equipment/expiring'])('expiring documents: %s 
 });
 
 it('integrations: the page finds the connections, and the checks of the ones that are on, already read', async () => {
-  r.bindings.mockResolvedValue([{ tier: 'erpnext', status: 'active' }, { tier: 'clickup', status: 'disconnected' }]);
+  r.bindings.mockResolvedValue([{ external_tier: 'erpnext', status: 'active' }, { external_tier: 'clickup', status: 'disconnected' }]);
   r.connectionHealth.mockResolvedValue({}); r.accountingSetup.mockResolvedValue({});
   const client = fresh();
   expect(await lateKeys('/administration/integrations', 3, () => { const page = useIntegrations({ loadCompanies: false }); useIntegrationsHealth('org-1', ['erpnext'], page.getHealth); }, client)).toEqual([]);
