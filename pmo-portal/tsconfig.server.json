@@ -100,6 +100,7 @@
     "src/lib/adapterSeam/erpnext/companyDefaults.ts",
     "src/lib/adapterSeam/erpnext/companyScope.ts",
     "src/lib/adapterSeam/erpnext/connectAdapter.ts",
+    "src/lib/adapterSeam/erpnext/countWaits.fixture.ts",
     "src/lib/adapterSeam/erpnext/credentials.ts",
     "src/lib/adapterSeam/erpnext/dispatchBudget.ts",
     "src/lib/adapterSeam/erpnext/dispatchFactory.ts",
