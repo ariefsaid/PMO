@@ -14,6 +14,8 @@ export interface MyHomeCheckIn {
   state: 'clocked_in' | 'pending' | 'rejected'; at?: string | null; outcome?: string; reason?: string | null;
   /** After a refusal: the full name of the person who refused (3095). Absent from an older database. */
   by?: string | null;
+  /** A waiting check-in: metres from the area centre (3095), so the card keeps saying how far after a reload. */
+  distance_m?: number | null;
 }
 /** The work order's check-in area (3095): a centre and a radius in metres. */
 export interface MyHomeArea { lat: number; lng: number; radius_m: number }
