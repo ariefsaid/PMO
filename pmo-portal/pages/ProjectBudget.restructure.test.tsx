@@ -192,6 +192,20 @@ beforeEach(() => {
 });
 
 describe('ProjectBudget Option A', () => {
+  it('shows the budget as soon as the versions arrive, without waiting for the budget total read (#2197)', () => {
+    state.budget = { data: undefined as unknown as number, isPending: true, isError: false, refetch: vi.fn() };
+    state.versions.data = [active()];
+    renderPage();
+    expect(screen.queryByTestId('budget-loading')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Forecast' })).toBeInTheDocument();
+  });
+
+  it('keeps the loading state while the versions are still pending (#2197)', () => {
+    state.versions = { data: [], isPending: true, isError: false, refetch: vi.fn() };
+    renderPage();
+    expect(screen.getByTestId('budget-loading')).toBeInTheDocument();
+  });
+
   it('does not read the ERP binding when the PMO ledger already enables forecast', () => {
     state.position.ledgerBasis = 'pmo';
     state.versions.data = [active()];
