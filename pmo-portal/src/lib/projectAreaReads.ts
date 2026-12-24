@@ -1,16 +1,18 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { can, listsPurchaseDocuments, seesEveryProjectBudget } from '@/src/auth/policy';
+import { can, listsPurchaseDocuments, moneyScoped, seesEveryProjectBudget } from '@/src/auth/policy';
 import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
-import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, projectBudgetQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
+import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectBudgetQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
 interface AreaRead {
   queryKey: readonly unknown[];
   queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<unknown>;
   staleTime?: number;
+  /** Starts only once the money-scope read has answered and lists this project: the page's own check, asked earlier. */
+  afterMoneyScope?: boolean;
 }
 
 /** The address parameters that make the Issues tab read a different page. */
@@ -19,8 +21,14 @@ const ISSUE_PARAMS = ['status', 'q', 'due', 'page', 'pageSize'];
 /**
  * What a project section shows first, read with the navigation instead of after its code has loaded. The keys and
  * permission checks are the sections' own, and the database still decides what each person may read.
+ * A Project Manager's money scope (the page's own read, same key) starts with the project row on every section.
  */
 export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
+  const scope = moneyScoped(identity.profileRole, identity.builtInRoleKey ?? null) ? [moneyScopeQuery(identity.userId)] : [];
+  return [...scope, ...sectionReads(client, identity, projectId, area, params)];
+}
+
+function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
   const { orgId, profileRole, builtInRoleKey = null } = identity;
   const may = (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => can(action, entity, { realRole: profileRole, builtInRoleKey });
   if (area === 'procurement') {
@@ -31,7 +39,15 @@ export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, p
     // Neither read carries a price. The tab's own hooks use these keys, so they find the read already started.
     return [projectTasksTabQuery(orgId, projectId), milestonesQuery(orgId, projectId)];
   }
+  if (area === 'contract') {
+    // The contract summary is the page's `useContractBatch` read under the same key. The page starts it for a person in
+    // money scope who may view invoices; here it starts once the scope read lists the project, instead of after the project row.
+    if (!isPriceVisibilityResolved() || !moneyScoped(profileRole, builtInRoleKey) || !may('view', 'salesInvoice')) return [];
+    return [{ ...projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }), afterMoneyScope: true }];
+  }
   if (area === 'budget') {
+    // A Project Manager's lens depends on the money scope: the versions start once it lists the project. The budget total does not start here.
+    if (moneyScoped(profileRole, builtInRoleKey)) return isPriceVisibilityResolved() ? [{ ...budgetVersionsQuery(orgId, projectId), afterMoneyScope: true }] : [];
     // The budget lines carry prices: start only once the price answer is known, and only for the roles that always
     // see this tab with the money lens. A Project Manager's lens depends on the project row, so that role waits for it.
     if (!isPriceVisibilityResolved() || !seesEveryProjectBudget(profileRole)) return [];

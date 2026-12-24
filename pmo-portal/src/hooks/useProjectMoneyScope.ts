@@ -4,7 +4,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { moneyScoped, projectMoneyInScope } from '@/src/auth/policy';
-import { repositories } from '@/src/lib/repositories';
+import { moneyScopeQuery } from '@/src/lib/routeQueries/projectArea';
 
 /**
  * The project page's money scope (DD-R1125-14/15): false when a Project Manager opens a project that is not their own, so the
@@ -20,10 +20,8 @@ export function useProjectMoneyInScope(project: { id: string; project_manager_id
   const scoped = moneyScoped(realRole, builtInRoleKey);
   // Stand-ins: the database's own list, read once per session.
   const own = useQuery({
-    queryKey: ['money-projects', currentUser?.id],
-    queryFn: () => repositories.projectMoney.ownProjectIds(),
+    ...moneyScopeQuery(currentUser?.id),
     enabled: scoped && Boolean(currentUser?.id),
-    staleTime: 5 * 60_000,
   });
   return projectMoneyInScope(realRole, builtInRoleKey, currentUser?.id, project, own.data);
 }

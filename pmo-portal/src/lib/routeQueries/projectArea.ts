@@ -61,3 +61,10 @@ export const budgetVersionsQuery = (orgId: string | undefined, projectId: string
   queryKey: budgetVersionsKey(orgId, projectId),
   queryFn: () => repositories.budget.listVersions(projectId),
 });
+
+/** The caller's own projects for money (actor_money_projects), read once per session. Both the project page and the early route read use this key. */
+export const moneyScopeQuery = (userId: string | undefined) => ({
+  queryKey: ['money-projects', userId] as const,
+  queryFn: () => repositories.projectMoney.ownProjectIds(),
+  staleTime: 5 * 60_000,
+});
