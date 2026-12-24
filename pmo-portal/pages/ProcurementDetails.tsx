@@ -7,7 +7,7 @@ import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { SupplierRiskNote } from '@/src/components/SupplyRiskWarning';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
-import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
+import { useProjectWorkOrderNames } from '@/src/hooks/useWorkOrders';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useProcurementItemEligibility } from '@/src/hooks/useProcurementItemEligibility';
@@ -160,7 +160,7 @@ const TimelineWithOrders: React.FC<TimelineWithOrdersProps> = (props) => {
   return hasAttribution && p.project_id ? <TimelineWithReadableOrders {...props} records={records} projectId={p.project_id} /> : <ProcurementTimeline {...props} />;
 };
 const TimelineWithReadableOrders: React.FC<TimelineWithOrdersProps & { records: Array<{ id: string; work_order_id: string | null }>; projectId: string }> = ({ records, projectId, ...props }) => {
-  const orders = useProjectWorkOrders(projectId);
+  const orders = useProjectWorkOrderNames(projectId);
   const ordersById = new Map((orders.data ?? []).map((order) => [order.id, order]));
   const workOrderLinks: Record<string, { id: string; label: string }> = {};
   for (const record of records) {
