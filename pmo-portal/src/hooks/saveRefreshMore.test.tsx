@@ -14,7 +14,7 @@ import { usePeopleMutations } from './usePeople';
 import { useConsumablePlanMutations } from './useUsageStandards';
 import { useM365OrgApp } from './useM365OrgApp';
 
-const setup = (hang: (key: unknown) => boolean) => {
+const setup = (hang: (key: unknown[]) => boolean) => {
   const client = new QueryClient();
   const invalidate = vi.spyOn(client, 'invalidateQueries').mockImplementation((filters) => (hang((filters as { queryKey: unknown[] }).queryKey) ? new Promise(() => undefined) : Promise.resolve()));
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;

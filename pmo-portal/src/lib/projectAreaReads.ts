@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { can, listsPurchaseDocuments } from '@/src/auth/policy';
+import { can, listsPurchaseDocuments, seesEveryProjectBudget } from '@/src/auth/policy';
 import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
@@ -34,7 +34,7 @@ export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, p
   if (area === 'budget') {
     // The budget lines carry prices: start only once the price answer is known, and only for the roles that always
     // see this tab with the money lens. A Project Manager's lens depends on the project row, so that role waits for it.
-    if (!isPriceVisibilityResolved() || !(profileRole === 'Admin' || profileRole === 'Executive' || profileRole === 'Finance')) return [];
+    if (!isPriceVisibilityResolved() || !seesEveryProjectBudget(profileRole)) return [];
     return [projectBudgetQuery(orgId, projectId), budgetVersionsQuery(orgId, projectId)];
   }
   if (area === 'issues') {

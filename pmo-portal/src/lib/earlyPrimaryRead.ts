@@ -175,7 +175,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
         prefetch(client, identity, { queryKey: reads.crewsKey(identity.orgId), queryFn: () => import('./repositories/crews').then(({ crewRepository }) => crewRepository.list()) });
       } else if (path === '/meetings' && !filtered(['q', 'project', 'archived'])) {
         const pagesRead = reads.meetingsPagesQuery(identity.orgId);
-        void client.prefetchInfiniteQuery({ ...pagesRead, pages: 1, retry: false, queryFn: (context) => { if (!identity.isCurrent()) throw new Error('Session changed'); return pagesRead.queryFn(context as never); } });
+        void client.prefetchInfiniteQuery({ ...pagesRead, retry: false, queryFn: (context) => { if (!identity.isCurrent()) throw new Error('Session changed'); return pagesRead.queryFn(context); } });
         prefetch(client, identity, reads.meetingsCountQuery(identity.orgId));
       }
     }).catch(() => undefined);

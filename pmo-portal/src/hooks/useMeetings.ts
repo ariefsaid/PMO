@@ -27,9 +27,6 @@ export function useMeetingsPages(params?: MeetingListParams, options?: { totalOn
   const orgId = currentUser?.org_id;
   const pages = useInfiniteQuery({
     ...meetingsPagesQuery(orgId, params),
-    getNextPageParam: (lastPage, pages) => lastPage.hasMore
-      ? pages.reduce((loaded, page) => loaded + page.rows.length, 0)
-      : undefined,
     // `totalOnly`: the caller wants the count alone (the unfiltered denominator), so no rows are read.
     enabled: Boolean(orgId) && options?.totalOnly !== true,
     // Preserve the existing index behavior while filters/search resolve; the page gates its
