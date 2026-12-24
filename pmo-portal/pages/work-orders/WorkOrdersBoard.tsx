@@ -7,6 +7,7 @@ import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
@@ -89,6 +90,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const navigate = useNavigate();
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const { values, setFilters, clear } = useUrlFilters(FILTER_KEYS);
+  // The typed text stays local and reaches the address after a pause, so the list is filtered once for the word, not once for each letter.
+  const [search, setSearch] = useUrlSearchInput(values.q, (q) => setFilters({ q, page: '' }));
   // Walk M8: work in hand (the company's order book in months) is reached from the work orders, for the roles its route admits.
   const may = usePermission();
   const { currentUser } = useAuth();
@@ -603,8 +606,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         semantics: wideViews ? 'tabs' : 'menu',
       } : undefined}
       searchConfig={{
-        value: values.q,
-        onChange: (value) => setFilters({ q: value, page: '' }),
+        value: search,
+        onChange: setSearch,
         placeholder: phone ? t('all.searchPhone', 'Search work orders') : t('all.searchPlaceholder', 'Search work orders, titles or projects'),
         ariaLabel: t('all.search', 'Search by number, title or project'),
         wide: true,
@@ -701,7 +704,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         emptyAction={rows.length === 0 && canCreate ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true) } : undefined}
         emptyTitle={rows.length > 0 ? t('all.noMatch', 'No work order matches these filters.') : t('all.empty', 'No work orders yet.')}
         cardValuesEnd
-        filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches these filters.'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: clear } : undefined}
+        filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches these filters.'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: () => { setSearch(''); clear(); } } : undefined}
       />
       {selectedOrder && (
         <Drawer open title={selectedOrder.title} subtitle={selectedOrder.wo_number} onClose={() => setSelectedOrderId(null)}

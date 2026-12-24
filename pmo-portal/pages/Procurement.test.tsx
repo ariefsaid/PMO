@@ -331,8 +331,8 @@ describe('Procurement index — IA-3 (real data)', () => {
   it('search filters real rows by title/code (AC-504)', async () => {
     renderPage();
     await userEvent.type(screen.getByLabelText(/Search procurement/i), 'zzz');
+    expect(await screen.findByText(/No procurements match these filters/i)).toBeInTheDocument();
     expect(screen.queryByText('Workstations & AV')).not.toBeInTheDocument();
-    expect(screen.getByText(/No procurements match these filters/i)).toBeInTheDocument();
   });
 
   // list-working-set-return (#683): the zero-match table state offers a Clear filters action
