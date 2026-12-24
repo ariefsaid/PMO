@@ -8,7 +8,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { BahasaProvider } from '@/test/bahasa';
-import type { TimesheetForReview } from '@/src/lib/db/timesheets';
+import type { TimesheetForReview, TimesheetReviewPageInput } from '@/src/lib/db/timesheets';
 import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 const h = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
     { id: 'p-alpha', name: 'Alpha Jetty', short_name: null, code: 'P-01' },
     { id: 'p-beta', name: 'Beta Tank', short_name: null, code: 'P-02' },
   ],
-  listForReview: vi.fn(), projectsError: false, retryProjects: vi.fn(),
+  listForReview: vi.fn(), listReviewPage: vi.fn(), projectsError: false, retryProjects: vi.fn(),
 }));
 
 vi.mock('@/src/auth/useAuth', () => ({
@@ -35,6 +35,7 @@ vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     timesheet: {
       listForReview: (...args: unknown[]) => h.listForReview(...args),
+      listReviewPage: (...args: unknown[]) => h.listReviewPage(...args),
     },
   },
 }));
@@ -121,6 +122,18 @@ const sampleSheets: TimesheetForReview[] = [
   },
 ];
 
+/** What `timesheet_review_page` answers for the filters these tests use. The rules themselves are proven in pgTAP 3057. */
+const answerPage = async (input: TimesheetReviewPageInput) => {
+  const kept = h.sheets.filter((s) => input.sheetId ? s.id === input.sheetId
+    : (!input.personId || s.user_id === input.personId)
+      && (!input.projectId || s.entries.some((e) => e.project_id === input.projectId))
+      && (!input.from || s.week_start_date >= input.from)
+      && (!input.search || (s.owner?.full_name ?? '').toLowerCase().includes(input.search.toLowerCase())));
+  const size = input.pageSize ?? 25;
+  const start = ((input.page ?? 1) - 1) * size;
+  return { total: kept.length, all: h.sheets.length, people: h.sheets.map((s) => ({ id: s.user_id, full_name: s.owner?.full_name ?? null })), rows: kept.slice(start, start + size) };
+};
+
 const mountReview = (initialEntry = '/timesheets/review', bahasa = false) => {
   const tree = (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -145,6 +158,7 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     h.builtInRole = 'hr_officer';
     h.sheets = sampleSheets;
     h.listForReview.mockReset().mockImplementation(async () => h.sheets);
+    h.listReviewPage.mockReset().mockImplementation(answerPage);
   });
 
   it('lets an HR officer retry failed project filter options', async () => {
@@ -278,7 +292,7 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
 
     await addBuilderFilter(user, 'Person', { value: 'Sari Putri' });
     expect(list.getByText('Sari Putri')).toBeInTheDocument();
-    expect(list.queryByText('Budi Santoso')).toBeNull();
+    await waitFor(() => expect(list.queryByText('Budi Santoso')).toBeNull());
     expect(screen.getByTestId('url-search').textContent).toContain('person=u-sari');
   });
 
@@ -289,11 +303,11 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
 
     await addBuilderFilter(user, 'Project', { value: 'Beta Tank' });
     expect(list.getByText('Budi Santoso')).toBeInTheDocument();
-    expect(list.queryByText('Sari Putri')).toBeNull();
+    await waitFor(() => expect(list.queryByText('Sari Putri')).toBeNull());
     expect(screen.getByTestId('url-search').textContent).toContain('project=p-beta');
   });
 
-  it('AC-HTR-004 (c) filters by period (From) and keeps the value in the URL, filtering client-side', async () => {
+  it('AC-HTR-004 (c) filters by period (From) and keeps the value in the URL', async () => {
     const user = userEvent.setup();
     mountReview();
     const list = within(await screen.findByTestId('timesheet-review-list'));
@@ -305,9 +319,19 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     await user.type(fromInput, '2026-11-15');
     await user.keyboard('{Enter}');
     expect(list.getByText('Sari Putri')).toBeInTheDocument();
-    expect(list.queryByText('Budi Santoso')).toBeNull();
+    await waitFor(() => expect(list.queryByText('Budi Santoso')).toBeNull());
     expect(screen.getByTestId('url-search').textContent).toContain('from=2026-11-15');
-    expect(h.listForReview).toHaveBeenCalledTimes(1);
+    expect(h.listReviewPage).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-11-15', page: 1 }));
+  });
+
+  it('asks the database for one page, never for every sheet, and turns pages through the address', async () => {
+    h.sheets = Array.from({ length: 30 }, (_, i) => ({ ...sampleSheets[0], id: `ts-${i}`, user_id: `u-${i}`, owner: { id: `u-${i}`, full_name: `Person ${String(i).padStart(2, '0')}` } }));
+    mountReview('/timesheets/review?page=2');
+    const list = within(await screen.findByTestId('timesheet-review-list'));
+    expect(list.getByText('Person 29')).toBeInTheDocument();
+    expect(list.queryByText('Person 00')).toBeNull();
+    expect(h.listReviewPage).toHaveBeenCalledWith(expect.objectContaining({ page: 2, pageSize: 25 }));
+    expect(h.listForReview).not.toHaveBeenCalled();
   });
 
   it('AC-HTR-006 renders in Bahasa Indonesia', async () => {
@@ -329,6 +353,7 @@ describe('Timesheet review week panel is addressable (?open=)', () => {
     h.builtInRole = 'hr_officer';
     h.sheets = sampleSheets;
     h.listForReview.mockReset().mockImplementation(async () => h.sheets);
+    h.listReviewPage.mockReset().mockImplementation(answerPage);
   });
 
   it('JOB-HR-OPEN ?open=<id> opens that week’s entries, and closing it returns the list', async () => {
