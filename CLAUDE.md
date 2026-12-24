@@ -47,6 +47,7 @@ PMO supports contract- and project-based organisations. The React 19, Vite and T
 
 - Use `/bmad` for planning and screen workflow decisions. Use the smallest workflow that covers the change. A trivial edit needs no ceremony. Consult `ask-matt` for supporting engineering tools.
 - In the app, follow `pages/Companies.tsx`, `src/lib/repositories/companies.ts` and `src/lib/db/companies.ts`. Route screen data through typed repositories. Let the database assign `org_id`.
+- Before adding a read, a save or a database function, read [how a screen reads data](docs/adr/0129-how-a-screen-reads-data.md).
 - Use `can()` in `src/auth/policy.ts` and `CanWrite` in `src/auth/usePermission.tsx` for visibility. Enforce access through RLS and database functions. Test database invariants such as approver separation and admin-only deletion with pgTAP. Archive through `archived_at`.
 - Import routing from `react-router`. Put new screen strings in the feature locale files in English and Indonesian. Keep new keys out of `common.json`.
 - Build screens from `src/components/shadcn` and `src/components/reui`. Add parts with `scripts/ui-add.sh <part>`. Keep legacy `src/components/ui` imports shrinking and use library tables. Run `npm run check:ui-library`. Scope heavy code to its route.

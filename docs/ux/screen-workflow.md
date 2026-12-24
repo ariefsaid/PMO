@@ -78,6 +78,22 @@ decisions. Use the [evidence format](evidence-check.md) for the original invento
    `node scripts/screen-gallery.mjs <screen>` to compare it with the before and after states.
    Correct failures and retest. Keep any proposed removal in place until explicitly authorised.
 
+## Speed check for each screen change
+
+The builder checks each row before the handoff. The reviewer checks it again in the diff and the browser's request list.
+
+| Check | Rule |
+|---|---|
+| Requests | Count them on open and for each click. Send none per row, card or project. |
+| Order | Start a read from the address (record ID, date). Wait for another read only when a price or permission gate needs it. |
+| Loaded data | Filter, count and switch views on rows the screen already holds. |
+| Query keys | Give a short read its own key. A short read and a full read never share one. |
+| Closed parts | Read and load a drawer, picker or tab when it opens. |
+| Saves | Wait only for the reads the next step shows. Send them together. |
+| Database functions | Wrap `auth_org_id()`, `auth_role()` and `auth.uid()` in `(select ...)`. Use one set read, not a function call for each row. |
+| Database timing | Time a new or changed function with production-size rows, at least six calls on one connection. The kept plan can start at the sixth call. |
+| Scheduled jobs | Index the rows that are due. Do nothing when none are due. |
+
 ## Choosing field patterns
 
 | Meaning | Use | Guardrails |
