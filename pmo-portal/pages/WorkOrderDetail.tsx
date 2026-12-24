@@ -202,7 +202,7 @@ const WorkOrderDetail: React.FC = () => {
   const claimDocs = useWorkOrderClaimDocuments(id, area === 'documents');
   // #3063: this order's own contract lines, read through its allocation join — never the project's whole BoQ.
   const boq = useWorkOrderBoq(checksReady ? id : undefined);
-  const bastList = useWorkOrderAcceptancesFor(checksReady ? projectId : '', checksReady ? id : undefined);
+  const bastList = useWorkOrderAcceptancesFor(checksReady ? id : undefined);
   const bastMutations = useWorkOrderAcceptanceMutations(projectId);
   const { currentUser } = useAuth();
   const { toast } = useToast();

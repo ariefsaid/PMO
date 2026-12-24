@@ -30,12 +30,12 @@ export const workOrderBoqQuery = (orgId: string | undefined, id: string | undefi
   select: (scope: Awaited<ReturnType<typeof repositories.workOrderAcceptance.listScope>>) => scope.boq,
 });
 
-/** This work order's BAST list. The key extends the project key, so the acceptance mutations'
- *  `['work-order-acceptances', orgId, projectId]` invalidation refreshes it. */
-export const workOrderAcceptancesQuery = (orgId: string | undefined, projectId: string | undefined, workOrderId: string | undefined) => ({
-  queryKey: ['work-order-acceptances', orgId, projectId, 'work-order', workOrderId],
-  queryFn: () => repositories.workOrderAcceptance.listByWorkOrder(projectId as string, workOrderId as string),
-  enabled: Boolean(orgId) && Boolean(projectId) && Boolean(workOrderId),
+/** This work order's BAST list, read from the order ID in the address (#3733). The key sits under
+ *  `['work-order-acceptances', orgId, 'work-order']`, which every acceptance save also invalidates. */
+export const workOrderAcceptancesQuery = (orgId: string | undefined, workOrderId: string | undefined) => ({
+  queryKey: ['work-order-acceptances', orgId, 'work-order', workOrderId],
+  queryFn: () => repositories.workOrderAcceptance.listByWorkOrder(workOrderId as string),
+  enabled: Boolean(orgId) && Boolean(workOrderId),
 });
 
 export const workOrderQuery = (orgId: string | undefined, id: string | undefined) => ({
