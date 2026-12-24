@@ -121,6 +121,7 @@ create or replace function get_projects_delivery(p_ids uuid[])
       from public.procurements pr
       join proj on proj.id = pr.project_id
      where pr.org_id = public.auth_org_id()
+       and (select public.auth_role()) in ('Admin','Executive','Project Manager','Finance')   -- the commitment figure is for the four money roles only
        and pr.status::text = any (public.committed_procurement_statuses())
   ),
   open_commitment as materialized (

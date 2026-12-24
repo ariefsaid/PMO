@@ -11,6 +11,7 @@ declare
   v_lt int; v_rec int; v_nm bigint; v_talks int; v_complete int; v_nosafe int;
   v_hidden jsonb := '{}'::jsonb;
 begin
+  perform public.assert_not_light();   -- 1480: a field account never reads the summary
   if not public.is_active_member() then
     raise exception 'not a member of an organisation' using errcode = '42501';
   end if;

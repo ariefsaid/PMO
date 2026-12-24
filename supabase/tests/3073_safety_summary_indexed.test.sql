@@ -1,12 +1,14 @@
 -- 3073: the monthly safety summary gives the same figures, and present attendance has its index.
 begin;
 create extension if not exists pgtap;
-select plan(5);
+select plan(6);
 
-insert into organizations (id, name, default_currency) values ('30730000-0000-0000-0000-00000000000a', '3073 org', 'IDR');
-insert into auth.users (id, email) values ('30730000-0000-0000-0000-0000000000a1', '3073-admin@example.test');
+insert into organizations (id, name, default_currency, built_in_roles_enabled) values ('30730000-0000-0000-0000-00000000000a', '3073 org', 'IDR', true);
+insert into auth.users (id, email) values ('30730000-0000-0000-0000-0000000000a1', '3073-admin@example.test'), ('30730000-0000-0000-0000-0000000000a2', '3073-field@example.test');
 insert into profiles (id, org_id, full_name, email, role, status) values
   ('30730000-0000-0000-0000-0000000000a1', '30730000-0000-0000-0000-00000000000a', 'A Admin', '3073-admin@example.test', 'Admin', 'active');
+insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
+  ('30730000-0000-0000-0000-0000000000a2', '30730000-0000-0000-0000-00000000000a', 'A Field', '3073-field@example.test', 'Engineer', 'active', 'field_user');
 insert into projects (id, org_id, name, status, currency) values
   ('30730000-0000-0000-0000-0000000000d1', '30730000-0000-0000-0000-00000000000a', 'One', 'Ongoing Project', 'IDR'),
   ('30730000-0000-0000-0000-0000000000d2', '30730000-0000-0000-0000-00000000000a', 'Two', 'Ongoing Project', 'IDR');
@@ -32,6 +34,8 @@ select results_eq($$select (get_safety_summary('30730000-0000-0000-0000-00000000
   'one project counts only the rows after its own last lost-time day');
 select results_eq($$select get_safety_summary(null, '2025-01-01')->'hidden'->>'worked_minutes'$$, $$values ('no locked or approved attendance in this month')$$,
   'a month with nothing locked says why the figure is hidden');
+select set_config('request.jwt.claims', '{"sub":"30730000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
+select throws_ok($$select get_safety_summary(null, '2026-06-01')$$, null, null, 'a field account is refused, as before');
 reset role;
 select ok(exists (select 1 from pg_indexes where tablename = 'attendance_days' and indexname = 'attendance_days_org_present_date_idx'), 'present attendance has an index by organisation and date');
 select * from finish();

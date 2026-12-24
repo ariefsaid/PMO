@@ -1,9 +1,7 @@
--- 3072_receiving_order_search_cheaper.sql: the order search for receiving stops early when receiving is off and asks the caller's role once.
+-- 3072_receiving_order_search_cheaper.sql: the order search for receiving stops early when receiving is off.
 -- The search read every order of the organisation and checked the receiving switch last. The switch is now checked first.
--- The check that an operational manager sees a purchase only through a project or their own request is the body of actor_sees_spend,
--- written inline with the role asked once per read instead of once per order. The same orders come back for the same callers.
+-- The same orders come back for the same callers. Every line of the previous body is kept.
 -- Rollback: rollback/3072_receiving_order_search_cheaper_down.sql.
--- drops: search_receiving_orders(text,integer,uuid) | "and public.actor_sees_spend(p.project_id, p.requested_by_id)" | the receiving switch and the role are asked once per read
 
 create or replace function public.search_receiving_orders(p_query text default null, p_offset integer default 0, p_order_id uuid default null)
 returns table(id uuid, number text, title text, project_name text, supplier_name text)
@@ -27,8 +25,7 @@ begin
     where po.org_id = public.auth_org_id() and po.status in ('Issued', 'Acknowledged') and po.erp_docstatus is null
       and p.status::text in ('Ordered', 'Received', 'Vendor Invoiced', 'Paid') and not p.is_subcontract and not p.record_only
       and exists(select 1 from public.order_receiving_settings s where s.org_id = po.org_id and s.enabled)
-      and ((select public.actor_built_in_role()) is distinct from 'operational_manager'
-           or p.project_id is not null or coalesce(p.requested_by_id = auth.uid(), false))              -- mut:opm_recv_list
+      and public.actor_sees_spend(p.project_id, p.requested_by_id)                                   -- mut:opm_recv_list
       and (p_order_id is null or po.id = p_order_id)
       -- literal match (position, not LIKE): a percent, underscore or backslash in the text is an ordinary character
       and (p_order_id is not null or v_q = ''
