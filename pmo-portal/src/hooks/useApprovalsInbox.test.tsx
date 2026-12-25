@@ -55,6 +55,7 @@ vi.mock('@/src/lib/db/waitingDecisions', async (importOriginal) => ({
 
 import { resetActivityForTests } from '@/src/lib/activePolling';
 import { ApprovalsInboxProvider } from './useApprovalsInbox';
+import { INBOX_WAIT_MS } from './inboxQueryFn';
 import { useProcurements } from './useProcurements';
 import { usePushesNeedingAttention, useReopenableApprovedTimesheets, useTimesheetsAwaitingApproval } from './useTimesheetApproval';
 import { useExpenseClaimsAwaitingDecision } from './useExpenseClaims';
@@ -111,8 +112,7 @@ beforeEach(() => {
 });
 
 describe('approvals inbox: one request for every list on the page', () => {
-  it('AC-N7-010 the page asks the inbox ONCE; a list whose own read is slower takes its rows from it', async () => {
-    for (const spy of Object.values(h.own) as Mock<() => Promise<unknown>>[]) spy.mockImplementationOnce(() => new Promise(() => {}));
+  it('AC-N7-010 the page asks the inbox ONCE and no list also reads for itself (#3757)', async () => {
     const { result } = renderHook(useEveryKind, { wrapper: inProvider });
     await waitFor(() => expect(settled(result.current)).toBe(true));
     expect(h.read).toHaveBeenCalledTimes(1);
@@ -122,6 +122,7 @@ describe('approvals inbox: one request for every list on the page', () => {
     expect(result.current.queries.standing.data).toBe(true);
     expect(result.current.canEnter).toBe(true);
     expect(result.current.queries.pushes.data?.map((x) => x.owner_name)).toEqual(['Ayu']);
+    for (const [name, spy] of Object.entries(h.own)) expect(spy, `${name} was read twice`).not.toHaveBeenCalled();
   });
 
   it('reuses the prefetched inbox but refreshes after a decision', async () => {
@@ -148,6 +149,14 @@ describe('approvals inbox: one request for every list on the page', () => {
     const { result } = renderHook(useEveryKind, { wrapper: inProvider });
     await waitFor(() => expect(settled(result.current)).toBe(true));
     expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['own-c']);
+  });
+
+  it('AC-N7-012 a kind the prefetched inbox could not read is read alone, without asking for the whole inbox again', async () => {
+    client.setQueryData(['approvals-inbox', 'org-1', 'me', 'Admin'], inbox({ failed: ['expenses'], expenses: undefined }));
+    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
+    await waitFor(() => expect(settled(result.current)).toBe(true));
+    expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['own-c']);
+    expect(h.read).not.toHaveBeenCalled();
   });
 
   it('AC-N7-012b a kind failed in the inbox and in its own read shows its error while the others keep their rows', async () => {
@@ -198,16 +207,38 @@ describe('approvals inbox: one request for every list on the page', () => {
     }
   });
 
-  it('E02-REQ-01 while the inbox read is held open, every list starts its own read at once and shows its items', async () => {
-    h.read.mockImplementation(() => new Promise(() => {}));
-    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
-    await waitFor(() => expect(settled(result.current)).toBe(true));
-    for (const [name, spy] of Object.entries(h.own)) expect(spy, `${name} did not read for itself`).toHaveBeenCalledTimes(1);
-    expect(result.current.queries.proc.data?.map((p) => p.id)).toEqual(['own-p']);
-    expect(result.current.queries.timesheets.data?.map((t) => t.id)).toEqual(['own-t']);
-    expect(result.current.queries.reopenable.data?.map((t) => t.id)).toEqual(['own-r']);
-    expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['own-c']);
-    expect(Object.values(result.current.queries).some((q) => q.isError)).toBe(false);
+  it('E02-REQ-01 an inbox read held open does not hold the lists: after the wait limit every list reads for itself', async () => {
+    vi.useFakeTimers();
+    try {
+      h.read.mockImplementation(() => new Promise(() => {}));
+      const { result } = renderHook(useEveryKind, { wrapper: inProvider });
+      await act(async () => { await vi.advanceTimersByTimeAsync(INBOX_WAIT_MS - 100); });
+      for (const [name, spy] of Object.entries(h.own)) expect(spy, `${name} did not wait for the inbox`).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      expect(settled(result.current)).toBe(true);
+      for (const [name, spy] of Object.entries(h.own)) expect(spy, `${name} did not read for itself`).toHaveBeenCalledTimes(1);
+      expect(result.current.queries.proc.data?.map((p) => p.id)).toEqual(['own-p']);
+      expect(result.current.queries.timesheets.data?.map((t) => t.id)).toEqual(['own-t']);
+      expect(result.current.queries.reopenable.data?.map((t) => t.id)).toEqual(['own-r']);
+      expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['own-c']);
+      expect(Object.values(result.current.queries).some((q) => q.isError)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaving the page while the inbox read is open starts no list read', async () => {
+    vi.useFakeTimers();
+    try {
+      h.read.mockImplementation((_role: unknown, _client: unknown, signal?: AbortSignal) => new Promise((_, reject) => { signal?.addEventListener('abort', () => reject(new Error('aborted'))); }));
+      const { unmount } = renderHook(useEveryKind, { wrapper: inProvider });
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      unmount();
+      await vi.advanceTimersByTimeAsync(INBOX_WAIT_MS * 2);
+      for (const [name, spy] of Object.entries(h.own)) expect(spy, `${name} was read after leaving`).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('the inbox read receives a cancel signal, and leaving the page aborts it', async () => {
