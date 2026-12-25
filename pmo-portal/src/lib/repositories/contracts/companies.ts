@@ -86,6 +86,8 @@ export interface ContactRepository {
   listActivitiesPage(contactId: string, cursor: ActivityCursor | null): Promise<ActivityPage>;
   /** One page of the merged timeline for N contacts in one query (#1990). */
   listActivitiesForContactsPage(contactIds: string[], cursor: ActivityCursor | null): Promise<ActivityPage>;
+  /** One page of a company's merged timeline over its live contacts, in one query (#3757). */
+  listActivitiesForCompanyPage(companyId: string, cursor: ActivityCursor | null): Promise<ActivityPage>;
   /** Log an activity (org_id trigger-stamped from the parent; logged_by from the caller). */
   createActivity(input: CrmActivityInput, loggedById: string | null): Promise<CrmActivityRow>;
   /** Update an activity's editable fields (kind/subject/body/occurred_at). */

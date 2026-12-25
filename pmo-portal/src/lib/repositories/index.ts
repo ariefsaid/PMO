@@ -167,7 +167,7 @@ export const repositories: Repositories = {
   odooLedger: lazyRepository(() => import('./odooLedger').then((module) => module.odooLedgerRepository),
     { health: true, lines: true, statementCatalogue: true, statement: true, projectLinked: true, companyCurrency: true, switchBasis: true }),
   contact: lazyRepository(() => import('./companies').then((module) => module.contactRepository),
-    { list: true, listNames: true, listAll: true, listPage: true, count: true, listByCompany: true, get: true, create: true, update: true, archive: true, delete: true, listActivities: true, listActivitiesForContacts: true, listActivitiesPage: true, listActivitiesForContactsPage: true, createActivity: true, updateActivity: true, deleteActivity: true }),
+    { list: true, listNames: true, listAll: true, listPage: true, count: true, listByCompany: true, get: true, create: true, update: true, archive: true, delete: true, listActivities: true, listActivitiesForContacts: true, listActivitiesPage: true, listActivitiesForContactsPage: true, listActivitiesForCompanyPage: true, createActivity: true, updateActivity: true, deleteActivity: true }),
   meeting: lazyRepository(() => import('./meetings').then((module) => module.meetingRepository),
     { list: true, listPage: true, count: true, listForContact: true, get: true, create: true, update: true, archive: true, restore: true, delete: true, listAttendees: true, addAttendee: true, removeAttendee: true, listGrants: true, addGrant: true, revokeGrant: true }),
   savedListView: lazyRepository(() => import('./savedViews').then((module) => module.savedListViewRepository),

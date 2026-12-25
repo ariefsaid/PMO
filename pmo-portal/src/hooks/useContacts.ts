@@ -179,21 +179,16 @@ export function useContactMeetings(contactId: string | null | undefined) {
 
 /**
  * Account-level activity timeline (T17): the newest page of crm_activities across a company's
- * contacts in ONE batched query (C3 — crm_activities_contact_idx covers this path), with
- * `fetchNextPage` for older ones (#1990).
- *
- * The hook accepts the list of contactIds for this company (from useContactsByCompany)
- * to avoid coupling to another DB query. When contactIds is empty the result is empty.
- * `enabled` is false until both orgId and at least one contactId are known.
+ * live contacts in ONE query by company id (#3757), with `fetchNextPage` for older ones (#1990).
+ * It does not wait for the contact list.
  */
-export function useCompanyActivities(contactIds: string[]) {
+export function useCompanyActivities(companyId: string | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
-  const key = contactIds.slice().sort().join(',');
   return useActivityPages(
-    ['crm-activities', 'by-company', orgId, key],
-    Boolean(orgId && contactIds.length > 0),
-    (cursor) => repositories.contact.listActivitiesForContactsPage(contactIds, cursor),
+    ['crm-activities', 'by-company', orgId, companyId],
+    Boolean(orgId && companyId),
+    (cursor) => repositories.contact.listActivitiesForCompanyPage(companyId as string, cursor),
   );
 }
 
