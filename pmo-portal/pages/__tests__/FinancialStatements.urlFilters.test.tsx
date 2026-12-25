@@ -170,7 +170,7 @@ describe('R2 — statement controls live in the URL', () => {
     renderPage('/finance/statements?statement=balance_sheet');
     expect(await screen.findByText('Current native row')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Statement' })).toHaveValue('balance_sheet');
-    expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'balance_sheet', periodKind: 'month' }));
+    expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'balance_sheet', periodKind: 'month' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) }));
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?statement=balance_sheet');
   });
 
@@ -178,7 +178,7 @@ describe('R2 — statement controls live in the URL', () => {
     renderPage('/finance/statements?periodKind=quarter');
     expect(await screen.findByText('Current native row')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Period' })).toHaveValue('2026-04-01');
-    expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ periodKind: 'quarter', periodStart: '2026-04-01' }));
+    expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ periodKind: 'quarter', periodStart: '2026-04-01' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) }));
   });
 
   it('switching the statement writes it into the URL (the default stays out)', async () => {
