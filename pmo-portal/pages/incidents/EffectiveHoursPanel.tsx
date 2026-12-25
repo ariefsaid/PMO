@@ -28,8 +28,9 @@ export const EffectiveHoursPanel: React.FC<{ from?: string; to?: string }> = ({ 
   const [projectId, setProjectId] = useState<string | null>(null);
   const [workOrderId, setWorkOrderId] = useState<string | null>(null);
 
-  const { data: projectOptions } = useProjectOptions();
-  const loadProjects = useCallback(async (): Promise<ComboboxOption[]> => projectOptions ?? [], [projectOptions]);
+  // Read when the picker opens, not with the page (#3757).
+  const { data: projectOptions, refetch: readProjects } = useProjectOptions({ enabled: false });
+  const loadProjects = useCallback(async (): Promise<ComboboxOption[]> => projectOptions ?? (await readProjects({ throwOnError: true })).data ?? [], [projectOptions, readProjects]);
   const workOrders = useProjectWorkOrders(projectId ?? '');
   const workOrderOptions = useMemo<ComboboxOption[]>(
     () => (workOrders.data ?? []).filter((wo) => wo.status !== 'Cancelled')

@@ -20,6 +20,15 @@ describe('integration settings', () => {
     expect(screen.getByText('Connections')).not.toBeVisible();
   });
 
+  it('starts the settings view when it is first shown, and keeps it after (#3757)', async () => {
+    render(<MemoryRouter><IntegrationsPanel label={(name) => name} isOperator={false} orgId="org" /></MemoryRouter>);
+    expect(screen.queryByText('Scheduled reports')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Organization settings' }));
+    expect(screen.getByText('Scheduled reports')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Organization integrations' }));
+    expect(screen.getByText('Scheduled reports')).not.toBeVisible();
+  });
+
   it('puts one read-only note inside the settings card', async () => {
     render(<MemoryRouter><IntegrationsPanel label={(name) => name} isOperator={false} orgId="org" /></MemoryRouter>);
     await userEvent.click(screen.getByRole('button', { name: 'Organization settings' }));

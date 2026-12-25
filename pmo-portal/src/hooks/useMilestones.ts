@@ -12,13 +12,13 @@ import { useContractBatchPending } from './useContractBatch';
  * queryKey includes org_id (tenant scope) + project_id (the parent).
  * Disabled until both org + project are known.
  */
-export function useMilestones(projectId: string) {
+export function useMilestones(projectId: string, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const batchPending = useContractBatchPending(projectId);
   return useQuery({
     ...milestonesQuery(orgId, projectId),
-    enabled: Boolean(orgId) && Boolean(projectId) && !batchPending,
+    enabled: enabled && Boolean(orgId) && Boolean(projectId) && !batchPending,
   });
 }
 

@@ -53,7 +53,7 @@ const PAGE_SIZE = 50;
 
 const Companies: React.FC = () => {
   const { t } = useTranslation();
-  const ownership = useDomainOwnershipMode('companies');
+  const ownership = useDomainOwnershipMode('companies', { orgBinding: false });
   const ownershipReady = ownership.mode === 'pmo' || ownership.mode === 'external';
   const may = usePermission();
   const { realRole } = useEffectiveRole();

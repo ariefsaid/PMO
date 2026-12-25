@@ -47,7 +47,7 @@ const Contacts: React.FC = () => {
   const companiesError = companyOptionsQuery.isError;
   const refetchCompanies = companyOptionsQuery.refetch;
   const { create, update, archive, remove } = useContactMutations();
-  const ownership = useDomainOwnershipMode('companies');
+  const ownership = useDomainOwnershipMode('companies', { orgBinding: false });
   const ownershipReady = ownership.mode === 'pmo' || ownership.mode === 'external';
   const external = ownership.mode === 'external';
   const mappings = useCompanyPartyMappings((companyData ?? []).map((company) => company.id), external);

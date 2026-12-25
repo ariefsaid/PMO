@@ -56,9 +56,9 @@ const TaskDetail: React.FC = () => {
 
   const projectQuery = useProject(projectId || undefined);
   const workOrderQuery = useWorkOrder(workOrderId || undefined);
-  const meetingQuery = useMeeting(meetingId || undefined);
+  const meetingQuery = useMeeting(projectId ? undefined : meetingId || undefined) /* names the meeting in the trail of a task without a project */;
   const projectTasksQuery = useTasks(projectId, { enabled: Boolean(projectId) });
-  const sourceIssuesQuery = useTaskSourceIssues(task ? [task.id] : []);
+  const sourceIssuesQuery = useTaskSourceIssues(id ? [id] : []);
 
   const route = useTaskRouteState(projectId);
   const routeKnown = route !== 'unknown';
@@ -67,9 +67,10 @@ const TaskDetail: React.FC = () => {
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const { data: milestones } = useMilestones(projectId);
-  const { data: taskGroups } = useTaskGroups(projectId);
-  const workOrdersQuery = useProjectWorkOrders(projectId);
+  // Only the edit form lists these, so they are read when it opens (#3757).
+  const { data: milestones } = useMilestones(projectId, editing);
+  const { data: taskGroups } = useTaskGroups(projectId, editing);
+  const workOrdersQuery = useProjectWorkOrders(projectId, editing);
   const workOrders = workOrdersQuery.data;
 
   const {

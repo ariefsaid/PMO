@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   projectTasksQuery: { data: [] as TaskWithRefs[], isPending: false, isError: false, refetch: vi.fn() },
   meetingQuery: { data: null as { id: string; title: string } | null | undefined, isPending: false, isError: false },
   sourceIssues: new Map<string, string>(),
+  reads: {} as Record<string, unknown[]>,
   projectWorkOrders: { data: [] as unknown[] | undefined, isError: false, isLoading: false, isSuccess: true, refetch: vi.fn() },
   mutations: {
     create: { mutateAsync: vi.fn(), isPending: false },
@@ -51,19 +52,19 @@ vi.mock('@/src/hooks/useWorkOrderRecord', () => ({
   useWorkOrder: () => h.workOrderQuery,
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({
-  useProjectWorkOrders: () => h.projectWorkOrders,
+  useProjectWorkOrders: (...a: unknown[]) => (h.reads.workOrders = a, h.projectWorkOrders),
 }));
 vi.mock('@/src/hooks/useMeetings', () => ({
-  useMeeting: () => h.meetingQuery,
+  useMeeting: (...a: unknown[]) => (h.reads.meeting = a, h.meetingQuery),
 }));
 vi.mock('@/src/hooks/useMilestones', () => ({
-  useMilestones: () => ({ data: [] }),
+  useMilestones: (...a: unknown[]) => (h.reads.milestones = a, { data: [] }),
 }));
 vi.mock('@/src/hooks/useTaskGroups', () => ({
-  useTaskGroups: () => ({ data: [] }),
+  useTaskGroups: (...a: unknown[]) => (h.reads.taskGroups = a, { data: [] }),
 }));
 vi.mock('@/src/hooks/useTaskSourceIssues', () => ({
-  useTaskSourceIssues: () => ({ data: h.sourceIssues }),
+  useTaskSourceIssues: (...a: unknown[]) => (h.reads.sourceIssues = a, { data: h.sourceIssues }),
 }));
 vi.mock('@/src/hooks/useTaskLinkedRecords', () => ({
   useTaskLinkedRecords: () => ({ data: new Map() }),
@@ -225,6 +226,31 @@ describe('/tasks/:id TaskDetail page (#3281)', () => {
     h.taskQuery.data = mkTask({ project_id: null, work_order_id: null, meeting_id: null });
     renderPage();
     expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
+  });
+
+  it('reads the lists of the edit form when the form opens, and the source issue without waiting for the task (#3757)', async () => {
+    const task = mkTask();
+    h.taskQuery.data = undefined;
+    h.taskQuery.isPending = true;
+    const first = renderPage();
+    expect(h.reads.sourceIssues).toEqual([['t1']]);
+    first.unmount();
+    h.taskQuery.data = task;
+    h.taskQuery.isPending = false;
+    renderPage();
+    for (const list of ['milestones', 'taskGroups', 'workOrders']) expect(h.reads[list], list).toEqual([task.project_id, false]);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    for (const list of ['milestones', 'taskGroups', 'workOrders']) expect(h.reads[list], list).toEqual([task.project_id, true]);
+  });
+
+  it('reads the meeting only when it names the trail (#3757)', () => {
+    h.taskQuery.data = mkTask({ project_id: 'p1', meeting_id: 'm1' });
+    const first = renderPage();
+    expect(h.reads.meeting).toEqual([undefined]);
+    first.unmount();
+    h.taskQuery.data = mkTask({ project_id: null, meeting_id: 'm1' });
+    renderPage();
+    expect(h.reads.meeting).toEqual(['m1']);
   });
 
   it('Back returns to the list it came from with its filters kept', async () => {

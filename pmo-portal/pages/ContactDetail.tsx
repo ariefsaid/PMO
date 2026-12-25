@@ -43,7 +43,7 @@ import { ContactMeetingsList } from './contact/ContactMeetingsList';
 const ContactDetail: React.FC = () => {
   const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
-  const ownership = useDomainOwnershipMode('companies');
+  const ownership = useDomainOwnershipMode('companies', { orgBinding: false });
   const ownershipReady = ownership.mode === 'pmo' || ownership.mode === 'external';
   const { contactId, tab: tabParam } = useParams<{ contactId: string; tab?: string }>();
   const navigate = useNavigate();
