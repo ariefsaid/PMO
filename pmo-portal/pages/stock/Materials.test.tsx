@@ -147,6 +147,14 @@ describe('the material list keeps what the Items tab showed', () => {
     expect(within(table).getByRole('row', { name: /CEM-50/ })).toHaveTextContent('12');
   });
 
+  it('reads the balances without the tag names; the column needs only quantities (#3757)', async () => {
+    renderPage();
+    await screen.findByRole('table', { name: 'Materials' });
+    expect(reports.onHand).toHaveBeenCalled();
+    const readTags = reports.onHand.mock.calls[0][1] as () => Promise<unknown[]>;
+    await expect(readTags()).resolves.toEqual([]);
+  });
+
   it('shows stock as pending until a confirmed empty response establishes zero', async () => {
     let release!: (v: unknown[]) => void;
     reports.onHand.mockReturnValue(new Promise((resolve) => { release = resolve; }));
