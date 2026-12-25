@@ -12,7 +12,7 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useSurveyMutations, useSurveyRecords } from '@/src/hooks/useSurveyRecords';
-import { useDocuments } from '@/src/hooks/useDocuments';
+import { useDocuments, useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useRefusalText } from '@/src/lib/refusals';
 import { formatIsoDay, formatNumberExact } from '@/src/lib/format';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -44,12 +44,16 @@ const SurveyBody: React.FC<SurveySectionProps> = ({ workOrderId, projectId, stat
   const { currentUser } = useAuth();
   const refusal = useRefusalText();
   const query = useSurveyRecords(workOrderId);
-  const documents = useDocuments(projectId);
   const { record, attachDocuments, confirm, discard } = useSurveyMutations(workOrderId, projectId);
   const [form, setForm] = useState<{ correcting: { id: string; boqItemId: string } | null } | null>(null);
   const [confirming, setConfirming] = useState<SurveyRecord | null>(null);
   const [discarding, setDiscarding] = useState<SurveyRecord | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // The rows name their attached documents from a read by id; the whole register is read when the record form opens.
+  const attachedIds = (query.data ?? []).flatMap((r) => r.documentIds);
+  const named = useWorkOrderDocuments(projectId, workOrderId, attachedIds, attachedIds.length > 0);
+  const register = useDocuments(projectId, Boolean(form));
+  const documents = { data: register.data ?? named.data };
   const lineOf = (id: string) => lines.find((l) => l.id === id);
   const eligible = useMemo(() => (documents.data ?? []).filter((d) => (d.status === 'Issued' || d.status === 'Approved') && Boolean(d.file_path)).map((d) => ({ id: d.id, title: d.title ?? d.id })), [documents.data]);
   const titleOf = (id: string) => (documents.data ?? []).find((d) => d.id === id)?.title ?? t('documents_one', '{{count}} document', { count: 1 });

@@ -15,7 +15,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useCloseoutItemMutations, useWorkOrderCloser, useWorkOrderCloseoutItems } from '@/src/hooks/useCloseoutChecklist';
 import type { WorkOrderCloseoutItem } from '@/src/lib/db/closeoutChecklist';
 import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';
-import { useDocuments } from '@/src/hooks/useDocuments';
+import { useDocuments, useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { closeoutItemActionable, closeoutItemAgeDays, closeoutRemaining } from '@/src/lib/closeoutChecklist';
 import { isChecklistItemOverdue, orgToday } from '@/src/lib/checklistDue';
 import { formatIsoDay, formatNumberExact } from '@/src/lib/format';
@@ -55,12 +55,16 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
   const viewOnly = realRole !== effectiveRole;
   const query = useWorkOrderCloseoutItems(workOrderId);
   const closer = useWorkOrderCloser(workOrderId, status === 'Closed');
-  const documents = useDocuments(projectId);
   const { attachDocument, completeItem, assignOwner } = useCloseoutItemMutations(workOrderId);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [doneOn, setDoneOn] = useState(today);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  // The rows name their attached documents from a read by id; the whole register is read when an item's drawer opens.
+  const attachedIds = (query.data ?? []).flatMap((i) => (i.documentId ? [i.documentId] : []));
+  const named = useWorkOrderDocuments(projectId, workOrderId, attachedIds, attachedIds.length > 0);
+  const fullRegister = useDocuments(projectId, openId !== null);
+  const documents = { data: fullRegister.data ?? named.data };
 
   const ownerOptions = useJobRoleOptions(t('admin.noOwner', 'No owner job role'));
   const title = t('title', 'Close-out checklist');
