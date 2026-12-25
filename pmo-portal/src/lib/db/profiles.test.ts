@@ -14,6 +14,10 @@ const h = vi.hoisted(() => {
     return builder;
   };
   builder.range = () => builder;
+  builder.in = (...args: unknown[]) => {
+    calls.eq.push(['in', ...args]);
+    return builder;
+  };
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const select = vi.fn(() => builder);
   const from = vi.fn((table: string) => {
@@ -25,7 +29,7 @@ const h = vi.hoisted(() => {
 
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from } }));
 
-import { listProjectManagers, listOrgProfiles, listOrgProfileNames } from './profiles';
+import { listProjectManagers, listOrgProfiles, listOrgProfileNames, listProfileNamesByIds } from './profiles';
 
 beforeEach(() => {
   h.from.mockClear();
@@ -81,4 +85,14 @@ it('reads only profile IDs and names for a display lookup', async () => {
   expect(await listOrgProfileNames()).toEqual([{ id: 'u1', full_name: 'Dana Eng' }]);
   expect(h.select).toHaveBeenCalledExactlyOnceWith('id,full_name');
   expect(h.calls.from).toEqual(['profiles']);
+});
+
+it('#3757: reads names for the listed ids only, and reads nothing for no ids', async () => {
+  h.result.value = { data: [{ id: 'u1', full_name: 'Dana Eng' }], error: null };
+  expect(await listProfileNamesByIds(['u1'])).toEqual([{ id: 'u1', full_name: 'Dana Eng' }]);
+  expect(h.select).toHaveBeenCalledExactlyOnceWith('id,full_name');
+  expect(h.calls.eq).toContainEqual(['in', 'id', ['u1']]);
+  h.select.mockClear();
+  expect(await listProfileNamesByIds([])).toEqual([]);
+  expect(h.select).not.toHaveBeenCalled();
 });
