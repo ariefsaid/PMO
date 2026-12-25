@@ -153,4 +153,100 @@ describe('useWaitingForYouCount', () => {
       await waitFor(() => expect(result.current.data).toBe(7));
     });
   });
+
+  describe('on Home, which already reads the same waiting items (#3757)', () => {
+    const homeKey = ['home-needs', 'org-1', 'me', 'Admin', false];
+    const needs = (failed: string[] = []) => ({ sources: { approvals: [{ key: 'expense:1' }, { key: 'expense:2' }, { key: 'leave:1' }] }, failed, counts: { expense: 2, leave: 1 } });
+    const mount = (client: QueryClient) => renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(client) });
+    const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    it('waits for the Home read in flight and takes its number, with no second read', async () => {
+      const client = newClient();
+      let answer!: (v: unknown) => void;
+      void client.fetchQuery({ queryKey: homeKey, queryFn: () => new Promise((resolve) => { answer = resolve; }) });
+      const { result } = mount(client);
+      await act(async () => {});
+      expect(h.calls).toBe(0);
+      await act(async () => { answer(needs()); });
+      await waitFor(() => expect(result.current.data).toBe(3));
+      expect(h.calls).toBe(0);
+    });
+
+    it('takes the number of a Home read that just ended; a Home read with a failed part is not trusted', async () => {
+      const client = newClient();
+      client.setQueryData(homeKey, needs());
+      const first = mount(client);
+      await waitFor(() => expect(first.result.current.data).toBe(3));
+      expect(h.calls).toBe(0);
+      first.unmount();
+      sessionStorage.clear();
+      const other = newClient();
+      other.setQueryData(homeKey, needs(['expense']));
+      const second = mount(other);
+      await waitFor(() => expect(second.result.current.data).toBe(7));
+      expect(h.calls).toBe(1);
+    });
+
+    it('counts in the database when the Home read fails', async () => {
+      const client = newClient();
+      let refuse!: (e: Error) => void;
+      client.fetchQuery({ queryKey: homeKey, queryFn: () => new Promise((_, reject) => { refuse = reject; }) }).catch(() => undefined);
+      const { result } = mount(client);
+      await act(async () => { refuse(new Error('boom')); });
+      await waitFor(() => expect(result.current.data).toBe(7));
+      expect(h.calls).toBe(1);
+    });
+
+    it('counts in the database after 5 seconds without an answer from Home', async () => {
+      vi.useFakeTimers();
+      const client = newClient();
+      void client.fetchQuery({ queryKey: homeKey, queryFn: () => new Promise(() => undefined) });
+      const { result } = mount(client);
+      await act(async () => { await vi.advanceTimersByTimeAsync(4_900); });
+      expect(h.calls).toBe(0);
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      expect(h.calls).toBe(1);
+      expect(result.current.data).toBe(7);
+    });
+
+    it('after a decision the number comes from the database, not from the Home read made before it', async () => {
+      const client = newClient();
+      client.setQueryData(homeKey, needs());
+      const { result } = mount(client);
+      await waitFor(() => expect(result.current.data).toBe(3));
+      h.value = 2;
+      client.setQueryData(['expense-claims-awaiting', 'org-1'], []);
+      await act(async () => { await client.invalidateQueries({ queryKey: ['expense-claims-awaiting'] }); });
+      await waitFor(() => expect(result.current.data).toBe(2));
+      expect(h.calls).toBe(1);
+    });
+
+    it('does not take a Home read from more than 30 seconds ago', async () => {
+      const client = newClient();
+      client.setQueryData(homeKey, needs(), { updatedAt: Date.now() - 31_000 });
+      const { result } = mount(client);
+      await waitFor(() => expect(result.current.data).toBe(7));
+      expect(h.calls).toBe(1);
+    });
+
+    it('a decision made while Home is still reading counts in the database', async () => {
+      const client = newClient();
+      let answer!: (v: unknown) => void;
+      void client.fetchQuery({ queryKey: homeKey, queryFn: () => new Promise((resolve) => { answer = resolve; }) });
+      const { result } = mount(client);
+      client.setQueryData(['expense-claims-awaiting', 'org-1'], []);
+      await act(async () => { await Promise.race([client.invalidateQueries({ queryKey: ['expense-claims-awaiting'] }), Promise.resolve()]); });
+      await act(async () => { answer(needs()); });
+      await waitFor(() => expect(result.current.data).toBe(7));
+      expect(h.calls).toBe(1);
+    });
+
+    it("never takes another person's Home read", async () => {
+      const client = newClient();
+      client.setQueryData(['home-needs', 'org-1', 'someone-else', 'Admin', false], needs());
+      const { result } = mount(client);
+      await waitFor(() => expect(result.current.data).toBe(7));
+      expect(h.calls).toBe(1);
+    });
+  });
 });
