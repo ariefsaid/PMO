@@ -33,6 +33,7 @@ vi.mock('@/src/components/blocks/ActionButton', async (importOriginal) => {
 });
 
 const h = vi.hoisted(() => ({
+  docEnabled: [] as Array<boolean | undefined>,
   role: 'Finance' as string,
   effectiveRole: null as string | null,
   userId: 'u-fin',
@@ -81,7 +82,7 @@ vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
   useWorkOrderLines: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useProjectWorkOrderLines: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
 }));
-vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: () => ({ data: h.docs, ...h.docsState }) }));
+vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: (_p: string, enabled?: boolean) => { h.docEnabled.push(enabled); return { data: h.docs, ...h.docsState }; } }));
 // #2522: the claim drawer's billing stages; a claim with no stage plan renders nothing.
 vi.mock('@/src/hooks/useBillingStages', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useBillingStages')>(),
@@ -146,6 +147,7 @@ const money = (value: number) => formatNumberMax2(value);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.docEnabled.length = 0;
   h.role = 'Finance'; h.effectiveRole = null; h.userId = 'u-fin'; h.connected = true; h.routeReady = true;
   h.billing = { data: FACTS, isPending: false, isError: false, refetch: vi.fn() };
   h.boq = BOQ; h.claims = CLAIMS; h.docs = DOCS;
@@ -298,6 +300,21 @@ describe('BillingTab', () => {
       settles('Unpaid', 10_000.01, 4_000.01),
       settles('Paid', 2_000, 0),
     ])).toEqual({ denomination: 'single', currency: 'IDR', documentTotal: 12_000.01, gross: 12_000.01, settled: 8_000, outstanding: 4_000.01, balancesKnown: true });
+  });
+
+  it('W6 on the Contract tab the document register is read only once a claim drawer or evidence dialog opens', async () => {
+    const view = renderTab('c1', '/', 'contract-time-materials');
+    expect(h.docEnabled.length).toBeGreaterThan(0);
+    expect(h.docEnabled.every((enabled) => enabled === false)).toBe(true);
+    view.unmount?.();
+    cleanup();
+    h.docEnabled.length = 0;
+    renderTab('c1', '/projects/p1/contract?open=k1&openType=billingClaim', 'contract-time-materials');
+    expect(h.docEnabled.every((enabled) => enabled === false)).toBe(true);
+    cleanup();
+    h.docEnabled.length = 0;
+    renderTab('c1', '/projects/p1/contract?open=k1&openType=billingClaim', 'contract-tools');
+    await waitFor(() => expect(h.docEnabled).toContain(true));
   });
 
   it('AC-PB-008 the summary shows contract, billed, assessed, the gap, DP held, not yet billed and not submitted, net of tax', () => {

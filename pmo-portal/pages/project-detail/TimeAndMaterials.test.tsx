@@ -32,6 +32,7 @@ vi.mock('@/src/components/blocks/ActionButton', async (importOriginal) => {
 });
 
 const h = vi.hoisted(() => ({
+  docEnabled: [] as Array<boolean | undefined>,
   role: 'Finance' as string,
   effectiveRole: 'Finance' as string,
   userId: 'u-fin' as string,
@@ -79,7 +80,7 @@ vi.mock('@/src/hooks/useEquipment', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: h.profiles, isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: () => ({ data: h.documents, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: (_p: string, enabled?: boolean) => { h.docEnabled.push(enabled); return ({ data: h.documents, isPending: false, isError: false, refetch: vi.fn() }); } }));
 vi.mock('@/src/hooks/useErpItemOptions', () => ({ useErpItemOptions: () => ({ connected: h.erpConnected, loadOptions: h.loadItems }) }));
 vi.mock('@/src/hooks/useProgressBilling', () => ({
   useBoqItems: () => ({ data: [], isPending: h.cascadePending, isError: false, refetch: vi.fn() }),
@@ -169,6 +170,7 @@ function renderPanel(props: Partial<React.ComponentProps<typeof TimeAndMaterials
 }
 
 beforeEach(() => {
+  h.docEnabled.length = 0;
   h.role = 'Finance';
   h.effectiveRole = 'Finance';
   h.userId = 'u-fin';
@@ -518,6 +520,15 @@ describe('TimeAndMaterials', () => {
     expect(within(drawer).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
     await user.click(within(drawer).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: /Time-and-materials claim/ })).not.toBeInTheDocument();
+  });
+
+  it('W6 reads the document register only once a sign-off dialog or a claim detail opens', async () => {
+    h.role = 'Project Manager'; h.effectiveRole = 'Project Manager'; h.userId = 'u-pm';
+    const { user } = renderPanel({ canCreateInvoice: () => true });
+    expect(h.docEnabled.length).toBeGreaterThan(0);
+    expect(h.docEnabled.every((enabled) => enabled === false)).toBe(true);
+    await user.click(await screen.findByRole('button', { name: /Prepare sign-off/ }));
+    expect(h.docEnabled.at(-1)).toBe(true);
   });
 
   it('AC-TM-016 lets a PM prepare sign-off, blocks the preparer, then opens the existing invoice flow for a second user', async () => {

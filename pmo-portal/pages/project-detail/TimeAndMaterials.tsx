@@ -84,7 +84,6 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
   const assignments = useTmRateAssignees(projectId);
   const claims = useTmClaims(projectId);
   const people = useAssignableProfiles();
-  const documents = useDocuments(projectId);
   const assets = useEquipmentAssetPages();
   const erpItems = useErpItemOptions('sales');
   const erpItemsConnected = erpItems.connected;
@@ -123,6 +122,8 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
   const assignmentRows = assignments.data?.rows;
   const claimRows = claims.data?.rows ?? [];
   const currentSelectedClaim = selectedClaim ? claimRows.find((claim) => claim.id === selectedClaim.id) ?? selectedClaim : null;
+  // The register feeds only the sign-off dialog and the claim detail: read it when one opens.
+  const documents = useDocuments(projectId, Boolean(prepareFor) || Boolean(currentSelectedClaim));
   const activeProfiles = (people.data ?? []).filter((profile) => profile.status === 'active');
   const profilesById = useMemo(() => new Map((people.data ?? []).map((profile) => [profile.id, profile])), [people.data]);
   const assignmentsByLine = useMemo(() => {
