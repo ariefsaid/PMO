@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   list: null as unknown, counts: null as unknown,
   create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false }, archive: { mutateAsync: vi.fn(), isPending: false },
   filter: null as unknown, items: null as unknown, units: null as unknown,
+  allItemCalls: [] as Array<boolean | undefined>, byIdsCalls: [] as string[][],
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => (action === 'view' ? true : h.role !== 'Engineer') }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
@@ -22,8 +23,10 @@ vi.mock('@/src/hooks/useUsageStandards', () => ({
   useStandardMatchCounts: () => h.counts,
   useUsageStandardMutations: () => ({ create: h.create, update: h.update, archive: h.archive }),
 }));
+const CATALOGUE = [{ id: 'i1', code: 'ROD', name: 'Welding rod', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'OLD', name: 'Retired', unit_id: 'u1', archived_at: '2026-01-01' }];
 vi.mock('@/src/hooks/useStock', () => ({
-  useStockItems: () => h.items ?? q([{ id: 'i1', code: 'ROD', name: 'Welding rod', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'OLD', name: 'Retired', unit_id: 'u1', archived_at: '2026-01-01' }]),
+  useStockItems: (_all?: unknown, opts?: { enabled?: boolean }) => { h.allItemCalls.push(opts?.enabled); return h.items ?? q(CATALOGUE); },
+  useStockItemsByIds: (ids: string[]) => { h.byIdsCalls.push(ids); return h.items ?? q(CATALOGUE.filter((i) => ids.includes(i.id))); },
   useStockUnits: () => h.units ?? q([{ id: 'u1', code: 'KG' }]),
 }));
 
@@ -36,7 +39,7 @@ const renderPageAt = (path: string) => render(<MemoryRouter initialEntries={[pat
 beforeEach(async () => {
   await i18n.changeLanguage('en');
   h.role = 'Project Manager';
-  h.items = null; h.units = null;
+  h.items = null; h.units = null; h.allItemCalls = []; h.byIdsCalls = [];
   h.list = q({ rows: [std(), std({ id: 's2', workUnit: 'm2', boqCodePrefix: null, qtyPerUnit: '0.3', marginPct: '0.00' })], total: 2 });
   h.counts = q({ s1: 3, s2: 0 });
   h.create.mutateAsync = vi.fn().mockResolvedValue(undefined);
@@ -66,6 +69,16 @@ describe('usage standards screen (#2577)', () => {
     const row = screen.getAllByRole('row').find((r) => within(r).queryByText('m2'))!;
     expect(within(row).getByText('No lines')).toBeInTheDocument();
     expect(within(row).getByText('any line')).toBeInTheDocument();
+  });
+
+  it('names the rows from the items they use and leaves the whole catalogue unread until the form opens (#3757)', async () => {
+    renderPage();
+    expect(h.byIdsCalls.at(-1)).toEqual(['i1', 'i1']);
+    expect(h.allItemCalls.length).toBeGreaterThan(0);
+    expect(h.allItemCalls.every((enabled) => enabled === false)).toBe(true);
+    h.allItemCalls = [];
+    await userEvent.click(screen.getByRole('button', { name: 'New standard' }));
+    expect(h.allItemCalls.at(-1)).toBeUndefined();
   });
 
   it('FR-CUS-004 an unavailable match count is said, never shown as zero', () => {

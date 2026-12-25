@@ -23,6 +23,10 @@ export interface ListFilterDef {
   kind: ListFilterKind;
   /** A select's choices; omit for a text or date field. */
   options?: FilterOption[];
+  /** A select whose choices are read only when its editor opens; `options` may hold the chosen one for its chip label. */
+  loadOptions?: FilterField<string>['loadOptions'];
+  /** Resolves a stored value the loader has not returned yet. */
+  resolveValues?: FilterField<string>['resolveValues'];
   /** Optional date-input boundaries for an inclusive period filter. */
   min?: string;
   max?: string;
@@ -54,6 +58,8 @@ function listFilterFields(defs: readonly ListFilterDef[], t: TFunction): FilterF
     return {
       id: def.key, label: def.label, type: 'select',
       options: def.options ?? [],
+      ...(def.loadOptions ? { loadOptions: def.loadOptions } : {}),
+      ...(def.resolveValues ? { resolveValues: def.resolveValues } : {}),
       // Leave room for the chip menu. The filter button keeps its full accessible name.
       renderValue: ({ options, value, labels }) => {
         const option = options[0];
