@@ -7,6 +7,13 @@ export const workOrderBillingQuery = (orgId: string | undefined, projectId: stri
   enabled: enabled && Boolean(orgId) && Boolean(projectId),
 });
 
+/** One work order's billing row (its record page): a read filtered to the order, under the project's billing prefix so every billing invalidation refreshes it. */
+export const workOrderBillingRowQuery = (orgId: string | undefined, projectId: string, workOrderId: string | undefined, enabled = true) => ({
+  queryKey: ['work-order-billing', orgId, projectId, 'work-order', workOrderId],
+  queryFn: () => repositories.workOrder.billing(projectId, workOrderId),
+  enabled: enabled && Boolean(orgId) && Boolean(projectId) && Boolean(workOrderId),
+});
+
 export const workOrderBilledMonthsQuery = (orgId: string | undefined, workOrderId: string | undefined, enabled = true) => ({
   queryKey: ['work-order-billing', orgId, 'billed-months', workOrderId],
   queryFn: () => repositories.workOrder.billedMonths(workOrderId as string),

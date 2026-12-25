@@ -97,7 +97,8 @@ export interface WorkOrderRepository {
   /** The derived drawdown, or null when the project is invisible/absent (never a fabricated zero). */
   drawdown(projectId: string): Promise<ProjectDrawdown | null>;
   /** OD-BILL-1: per-work-order billing for one project (view work_order_billing, RLS-scoped). */
-  billing(projectId: string): Promise<WorkOrderBillingRow[]>;
+  /** The project's billing rows, or only the named order's row. */
+  billing(projectId: string, workOrderId?: string): Promise<WorkOrderBillingRow[]>;
   /** Billed per month for one work order, first billed month through this month to date (rpc get_work_order_billed_months). */
   billedMonths(workOrderId: string): Promise<WorkOrderBilledMonths>;
   /** OD-BILL-1 / #786: what is still to invoice across the org's issued and closed work orders. */

@@ -48,7 +48,7 @@ vi.mock('./work-order-detail/SurveySection', () => ({ SurveySection: () => {
   return null;
 } }));
 vi.mock('@/src/components/documents/viewerContext', () => ({ useViewerOnDemand: () => ({ open: viewerOpen }) }));
-const h = vi.hoisted(() => ({ liveCost: false, showRealPerformance: false, performanceAllowed: true, viewerId: 'u-finance', role: 'Finance', orgId: undefined as string | undefined, wo: null as unknown, alloc: null as unknown, boq: null as unknown, basts: null as unknown, billing: null as unknown,
+const h = vi.hoisted(() => ({ billingFor: [] as Array<string | undefined>, liveCost: false, showRealPerformance: false, performanceAllowed: true, viewerId: 'u-finance', role: 'Finance', orgId: undefined as string | undefined, wo: null as unknown, alloc: null as unknown, boq: null as unknown, basts: null as unknown, billing: null as unknown,
   docs: null as unknown, issues: null as unknown, tasks: null as unknown, issuesOn: true, claimDocs: null as unknown, lines: null as unknown, money: null as unknown, links: null as unknown, discs: null as unknown, labels: null as unknown, project: null as unknown, canBilling: true, stock: false, pva: { data: undefined, isPending: true, isError: false, refetch: () => undefined } as unknown,
   on: {} as Record<string, boolean>,
   reads: { alloc: [] as unknown[], boq: [] as unknown[], claimDocs: [] as unknown[], issues: [] as unknown[], tasks: [] as unknown[], steps: [] as unknown[], costLines: [] as unknown[], billedMonths: [] as unknown[], disciplines: [] as unknown[], acceptances: [] as unknown[] } }));
@@ -57,7 +57,7 @@ vi.mock('@/src/hooks/useWorkOrderRecord', async (importOriginal) => ({
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: (f: string) => f === 'stock' ? h.stock : f === 'incidents' ? h.issuesOn : false }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: vi.fn((id: string | undefined) => { h.reads.acceptances.push([id]); return h.basts; }), useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.viewerId, role: h.role, org_id: h.orgId } }) }));
-vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_p: string, enabled = true) => { h.on.billing = enabled; return h.billing; }, useWorkOrderBilledMonths: (id: string | undefined, enabled: boolean) => { h.reads.billedMonths.push([id, enabled]); h.on.billedMonths = enabled; return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; } }));
+vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_p: string, enabled = true, workOrderId?: string) => { h.on.billing = enabled; h.billingFor.push(workOrderId); return h.billing; }, useWorkOrderBilledMonths: (id: string | undefined, enabled: boolean) => { h.reads.billedMonths.push([id, enabled]); h.on.billedMonths = enabled; return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('@/src/hooks/useDocuments', () => ({ useWorkOrderDocuments: (_p: string, _w: string | undefined, _l: string[], enabled = true) => { h.on.docs = enabled; return h.docs; } }));
 vi.mock('@/src/hooks/useWorkOrderCosts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/hooks/useWorkOrderCosts')>();
@@ -648,6 +648,18 @@ describe('WorkOrderDetail', () => {
       expect(prefetch).not.toHaveBeenCalled();
       await userEvent.hover(screen.getByRole('tab', { name: /^Cost and plan/ }));
       expect(prefetch.mock.calls.map(([o]) => o.queryKey[0]).sort()).toEqual(['cost-disciplines', 'work-order-cost-lines', 'work-order-plan-vs-actual']);
+    } finally { h.orgId = undefined; }
+  });
+  it('W5 the billing read names this work order, and pointing at Billing prefetches the same one-order key', async () => {
+    h.billingFor.length = 0;
+    h.orgId = 'o1';
+    const client = makeTestQueryClient();
+    const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue(undefined);
+    render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1']}><Routes><Route path="/work-orders/:id" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
+    try {
+      expect(h.billingFor.every((id) => id === 'w1')).toBe(true);
+      await userEvent.hover(screen.getByRole('tab', { name: /^Billing/ }));
+      expect(prefetch.mock.calls.map(([o]) => o.queryKey)).toContainEqual(['work-order-billing', 'o1', expect.any(String), 'work-order', 'w1']);
     } finally { h.orgId = undefined; }
   });
   it('#1126/#3282 one area shows at a time; a tab opens another and the path segment keeps it for Back and sharing', async () => {

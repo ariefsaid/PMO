@@ -43,7 +43,7 @@ import { workOrderStepsQuery } from '@/src/lib/routeQueries/useBillingSteps';
 import { costDisciplinesQuery, workOrderCostLinesQuery } from '@/src/lib/routeQueries/useWorkOrderCosts';
 import { projectCostRead } from '@/src/lib/routeQueries/projectCostRead';
 import { projectPlanVsActualQuery } from '@/src/lib/routeQueries/useWorkOrderPlanVsActual';
-import { workOrderBilledMonthsQuery, workOrderBillingQuery } from '@/src/lib/routeQueries/useWorkOrderBilling';
+import { workOrderBilledMonthsQuery, workOrderBillingRowQuery } from '@/src/lib/routeQueries/useWorkOrderBilling';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { WorkOrderAheadBadge } from './project-detail/tabs/WorkOrderAheadBadge';
 import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
@@ -208,7 +208,7 @@ const WorkOrderDetail: React.FC = () => {
   const { toast } = useToast();
   const [confirmFor, setConfirmFor] = useState<{ acceptance: WorkOrderAcceptanceWithLines; error: string | null } | null>(null);
   const canBilling = may('view', 'salesInvoice');
-  const billing = useWorkOrderBilling(projectId, canBilling && Boolean(wo.data) && area === 'billing');
+  const billing = useWorkOrderBilling(projectId, canBilling && Boolean(wo.data) && area === 'billing', id);
   const billedMonths = useWorkOrderBilledMonths(id, canBilling && area === 'billing');
   const maySeePrices = useMaySeePrices();
   const canPlanView = may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
@@ -387,7 +387,7 @@ const WorkOrderDetail: React.FC = () => {
         else void qc.prefetchQuery(projectPlanVsActualQuery(orgId, projectId, true, planScope));
       }
     } else if (next === 'billing' && canBilling) {
-      void qc.prefetchQuery(workOrderBillingQuery(orgId, projectId));
+      void qc.prefetchQuery(workOrderBillingRowQuery(orgId, projectId, row.id));
       void qc.prefetchQuery(workOrderBilledMonthsQuery(orgId, row.id));
     } else if (next === 'checks') void qc.prefetchQuery(workOrderStepsQuery(orgId, row.id));
     // #3249: the Issues tab's count rides the record read; hovering the tab starts its two lists so opening it is instant.
