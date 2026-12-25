@@ -160,7 +160,7 @@ const lateDays = (target: string, today: string) => Math.max(1, Math.floor((Date
  * Exceptions that need a person, from signals the page already shows. Not used for `delivery`
  * (engineer): their overdue count heads My open tasks instead.
  */
-export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'pm' | 'delivery'): {
+export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'pm' | 'delivery', options?: { moneyReads?: boolean }): {
   items: AttentionItem[];
   myVisibleTaskKeys: ReadonlySet<string>;
   /** Union of every source: the "nothing needs attention" conclusion still waits for all of them. */
@@ -175,18 +175,19 @@ export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'p
   const { currentUser } = useAuth();
   const { realRole } = useEffectiveRole();
   const base = `/projects/${project.id}`;
+  // The money sources (budget versions, invoices, purchases) feed attention rows only: a screen that shows none turns them off.
+  const money = lens !== 'delivery' && options?.moneyReads !== false;
   const milestones = useMilestones(project.id);
   // Only the delivery lens displays task attention. The lower timeline owns its own shared query.
   const tasks = useTasks(lens === 'delivery' ? project.id : '');
   const organizationDay = useFxOrgDay(true);
-  const budget = useBudgetPosition(project, lens !== 'delivery');
-  const receivables = useOverdueReceivables(project, lens !== 'delivery');
-  const canApprove = lens !== 'delivery' && may('transition', 'procurement');
+  const budget = useBudgetPosition(project, money);
+  const receivables = useOverdueReceivables(project, money);
+  const canApprove = money && may('transition', 'procurement');
   const procurements = useProjectProcurements(canApprove ? project.id : null);
-  const isPending = organizationDay.isPending || milestones.isPending || (lens === 'delivery' && tasks.isPending) || (lens !== 'delivery' && (
+  const isPending = organizationDay.isPending || milestones.isPending || (lens === 'delivery' && tasks.isPending) || (money && (
     budget.isPending || budget.actualsPending || budget.budgetPositionPending || receivables.isPending || (canApprove && procurements.isPending)
   ));
-  const money = lens !== 'delivery';
   const pendingSources = [
     ...(organizationDay.isPending ? ['today'] : []),
     ...(milestones.isPending ? ['phases'] : []),
@@ -210,9 +211,9 @@ export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'p
   const failedRead = organizationDay.isError ? 'today'
     : milestones.isError ? 'phases'
     : lens === 'delivery' && tasks.isError ? 'tasks'
-    : lens !== 'delivery' && budget.isError ? 'budget'
-      : lens !== 'delivery' && (budget.actualsError || budget.budgetPositionError) ? 'spending'
-        : lens !== 'delivery' && receivables.isError ? 'receivables'
+    : money && budget.isError ? 'budget'
+      : money && (budget.actualsError || budget.budgetPositionError) ? 'spending'
+        : money && receivables.isError ? 'receivables'
           : canApprove && procurements.isError ? 'procurements'
             : null;
   const error = failedRead ? {

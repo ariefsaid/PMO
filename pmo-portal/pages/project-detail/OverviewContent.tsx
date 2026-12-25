@@ -27,7 +27,7 @@ const PipelineRecordBlocks: React.FC<{ project: ProjectWithRefs }> = ({ project 
 /** The overview, led by the approved role-specific composition: money cockpit for finance roles, task lead for engineers. */
 const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean; lens: 'money' | 'delivery'; onOpen: (a: Area) => void; planner?: PhasePlannerRequest }> = ({ project, isPipeline, lens, onOpen, planner }) => {
   const { t } = useTranslation('project');
-  const attention = useProjectAttention(project, lens);
+  const attention = useProjectAttention(project, lens, { moneyReads: !(isPipeline && lens === 'money') }); // a deal's money view shows no attention rows
   const attentionProps = { items: attention.items, isPending: attention.isPending, pendingSources: attention.pendingSources, error: attention.error, excludeKeys: lens === 'delivery' ? attention.myVisibleTaskKeys : undefined };
   const visibleDeliveryAttention = lens === 'delivery'
     ? attention.items.filter((item) => !attention.myVisibleTaskKeys.has(item.key))
