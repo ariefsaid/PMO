@@ -3,6 +3,8 @@
 -- 2. The two lists ask for figures only for projects with an Active budget, because the route compares them with that budget and
 --    answers no_active_budget without it. The same caller, the same row rules and the same snapshot decide in both places.
 -- Every answer, permission, volatility and security setting stays the same (3096_figures_only_when_used.test.sql).
+-- drops: get_procurement_approval_routes(uuid[]) | "where x.project_id is not null and x.budget_category is not null and x.amount >= 0) as ids" | the same conditions stay and the Active budget condition follows them
+-- drops: get_expense_claim_approval_routes(uuid[]) | "where x.project_id is not null and x.budget_category is not null and x.amount >= 0) as ids" | the same conditions stay and the Active budget condition follows them
 -- Source: the head definitions (3054). Rollback: rollback/3096_figures_only_when_used_down.sql.
 
 CREATE OR REPLACE FUNCTION public.spend_approval_project_figures(p_project_ids uuid[])
