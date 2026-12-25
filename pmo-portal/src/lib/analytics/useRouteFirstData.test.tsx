@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render } from '@testing-library/react';
-import { MemoryRouter, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,7 +20,11 @@ vi.mock('./route', async (importOriginal) => {
   };
 });
 
+vi.mock('@/src/hooks/useResolvedLocale', () => ({ useOrgDefaultsReady: () => true }));
+
 import { useRouteFirstData } from './useRouteFirstData';
+import { RequireAuth } from '@/src/auth/RequireAuth';
+import { AuthContext } from '@/src/auth/AuthContext';
 
 let nav: (to: string) => void;
 const Probe: React.FC = () => {
@@ -449,5 +453,25 @@ describe('useRouteFirstData', () => {
     } finally {
       marker.remove();
     }
+  });
+
+  it('#3757: the first open counts the wait for sign-in data, instead of settling at 300 ms behind the start-up screen', async () => {
+    const auth = (loading: boolean) => ({ session: { user: { id: 'u' } }, currentUser: loading ? null : { id: 'u', org_id: 'o' }, role: loading ? null : 'Admin', loading, profileError: null }) as never;
+    const client = new QueryClient();
+    const tree = (loading: boolean) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/projects']}>
+          <Probe />
+          <AuthContext.Provider value={auth(loading)}><Routes><Route element={<RequireAuth />}><Route path="*" element={<h1 data-first-content="ready">Projects</h1>} /></Route></Routes></AuthContext.Provider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tree(true));
+    await advance(9_000);
+    expect(capture).not.toHaveBeenCalled();
+    rerender(tree(false));
+    await advance(400);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls[0][1].duration_ms).toBeGreaterThanOrEqual(9_000);
   });
 });
