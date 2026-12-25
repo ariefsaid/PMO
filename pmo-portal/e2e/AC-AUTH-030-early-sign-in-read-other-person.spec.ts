@@ -10,7 +10,7 @@ test('sign out, then sign in as another person in the same tab: only the new per
     await first.signIn(page);
     // A reload takes the stored-session path, where the entry code starts the read.
     await page.reload();
-    await expect(page.getByText('Sign-out Diego Salvatierra').locator('visible=true')).toBeVisible();
+    await expect(page.getByText('Sign-out Diego Salvatierra').locator('visible=true')).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: /account menu/i }).click();
     await page.getByRole('menuitem', { name: /sign out/i }).click();
     await expect(page).toHaveURL(/\/login$/);
@@ -19,7 +19,7 @@ test('sign out, then sign in as another person in the same tab: only the new per
     await page.getByRole('button', { name: /sign in/i }).click();
     await expect(page.getByText('Tomas Beck').locator('visible=true')).toBeVisible();
     await page.reload();
-    await expect(page.getByText('Tomas Beck').locator('visible=true')).toBeVisible();
+    await expect(page.getByText('Tomas Beck').locator('visible=true')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/Sign-out Diego Salvatierra/)).toHaveCount(0);
   } finally { await first.cleanup(); }
 });

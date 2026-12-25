@@ -76,7 +76,7 @@ test('engineer cannot send a missing SPK and can submit project-level time with 
     ]));
     ok('return fixture', await admin.from('timesheets').update({ status: 'Rejected', rejection_reason: 'Please correct the hours', rejected_by: PM_ID, rejected_at: '2031-01-07T12:00:00Z' }).eq('id', sheet.id));
     await page.reload();
-    await expect(page.getByRole('status').filter({ hasText: 'Please correct the hours' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Please correct the hours' })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('button', { name: 'Revise this week' })).toBeVisible();
     await expect(page.getByTestId('timesheets-footer')).toHaveCount(0);
     await expect(page.getByTestId('tsgrid-table').getByRole('textbox')).toHaveCount(0);

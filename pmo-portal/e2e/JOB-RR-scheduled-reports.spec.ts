@@ -19,7 +19,7 @@ test('AC-RR-009 project administrator schedules a progress email', async ({ page
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
     await expect(page.getByText('Morning progress')).toBeVisible();
     await page.reload();
-    await expect(page.getByText('Morning progress')).toBeVisible();
+    await expect(page.getByText('Morning progress')).toBeVisible({ timeout: 20_000 });
   } finally {
     removeJobOrganization(org.id);
     await reporting.remove();

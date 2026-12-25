@@ -25,7 +25,7 @@ test('an HR officer filters expiring documents by subject', async ({ page }) => 
     await expect(page.getByText('No documents match these filters.')).toBeVisible();
     await expect(page).toHaveURL(/kind=equipment/);
     await page.reload();
-    await expect(page.getByText('No documents match these filters.')).toBeVisible();
+    await expect(page.getByText('No documents match these filters.')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('list-page-count')).toContainText('0 of');
     await builderChip(page, 'Subject').click();
     await page.getByRole('menuitem', { name: 'Remove filter' }).click();

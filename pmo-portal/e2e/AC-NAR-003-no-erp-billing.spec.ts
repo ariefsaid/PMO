@@ -82,6 +82,8 @@ async function invoiceRow(page: Page) {
   const search = page.getByLabel(localized('Search sales invoices', 'Cari invoice penjualan'));
   await expect(search).toBeVisible({ timeout: 15_000 });
   await search.fill(`${tag} Client`);
+  // The list redraws when the search applies, which closes a row menu opened before it.
+  await expect(page.getByText(/^(?:Showing 1 of|Menampilkan 1 dari) \d+$/)).toBeVisible({ timeout: 15_000 });
   return page.getByRole('row').filter({ hasText: `${tag} Client` });
 }
 

@@ -36,6 +36,8 @@ test('JOB-A1 an administrator assigns the Quantity Surveyor role and that role g
     await admin.signIn(page);
     await page.goto('/administration/users');
     await page.getByLabel('Search users').fill(surveyorName);
+    // The list redraws when the search applies, which closes a row menu opened before it.
+    await expect(page.getByRole('button', { name: 'Row actions' })).toHaveCount(1, { timeout: 20_000 });
     const row = page.getByRole('row', { name: new RegExp(surveyorName) });
     await expect(row).toBeVisible({ timeout: 20_000 });
     await row.getByRole('button', { name: 'Row actions' }).click();

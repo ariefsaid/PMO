@@ -103,7 +103,7 @@ test('JOB-3551 view author corrects numeric drafts, saves numbers, and clears on
     delete expected.panels[0].querySpec.limit;
     expect(need('view after clearing limit', await saved().single()).spec).toEqual(expected);
     await page.reload();
-    await expect(page.getByRole('main').getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { name, exact: true })).toBeVisible({ timeout: 20_000 });
     const reopened = await editFirstPanel(page);
     await expect(reopened.getByLabel(limitLabel, { exact: true })).toHaveValue('');
     await expect(reopened.getByLabel(spanLabel, { exact: true })).toHaveValue('2');

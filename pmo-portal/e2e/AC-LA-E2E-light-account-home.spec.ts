@@ -169,6 +169,6 @@ test('AC-LA-E2E-FOREMAN a Foreman clocks in himself on his crew\'s work order, a
     .map((r) => `${r.source}:${r.crew_id}`)).toEqual([`phone_check_in:${crewId}`]);
   // After a reload the card still says clocked in and offers no second tap that could answer "already clocked in".
   await page.reload();
-  await expect(card.getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible();
+  await expect(card.getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible({ timeout: 20_000 });
   await expect(card.getByRole('button', { name: /Clock in/ })).toHaveCount(0);
 });

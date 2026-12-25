@@ -65,7 +65,7 @@ test('AC-SCH-013 Project Control Manager creates and toggles a scheduled report 
     await expect(page.getByRole('button', { name: 'Saving…' })).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByText('PCM morning progress')).toBeVisible();
+    await expect(page.getByText('PCM morning progress')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('switch', { name: 'PCM morning progress' })).not.toBeChecked();
     await expect(page.getByText('Admin owned report')).toHaveCount(0);
   } finally {

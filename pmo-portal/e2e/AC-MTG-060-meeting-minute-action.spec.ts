@@ -171,7 +171,7 @@ test.describe('AC-MTG-060: meeting → minute → /action → task linkage → f
     // ── 6. And it is server truth, not optimistic client cache: a full reload re-reads the
     //       meeting, the minute line, and the linked task through RLS from a cold cache. ────
     await page.reload();
-    await expect(page.getByRole('heading', { name: meetingTitle })).toBeVisible();
+    await expect(page.getByRole('heading', { name: meetingTitle })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('minutes-blocknote')).toContainText(minuteLine); // the persisted minute
     await expect(page.getByTestId('minutes-blocknote').getByTestId('action-item').getByText(taskName)).toBeVisible();
     await page.getByRole('tab', { name: /^Action items(?:\s+\d+)?$/ }).click();

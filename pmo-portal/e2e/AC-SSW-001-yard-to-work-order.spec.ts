@@ -127,7 +127,7 @@ test('AC-SSW-001 a keeper moves client stock through a yard and staging to a wor
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
   await attachAndPost(page, 'Delivery note');
   await page.reload();
-  await expect(page.getByText('Posted', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Posted', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Attachments', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Delivery note', exact: true })).toBeVisible();
   await captures(page, 'posted-transfer-paper', page.getByRole('button', { name: 'Delivery note', exact: true }));

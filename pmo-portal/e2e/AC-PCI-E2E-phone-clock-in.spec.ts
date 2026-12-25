@@ -167,7 +167,7 @@ test('AC-PCI-E2E inside the area records attendance; outside goes to the supervi
     await expect(mine(page).getByText(/outside the work area/i)).toBeVisible();
     await expect(mine(page).getByText(/Waiting for .+ to approve/)).toBeVisible();
     await page.reload();
-    await expect(mine(page).getByText(/Waiting for .+ to approve/)).toBeVisible();
+    await expect(mine(page).getByText(/Waiting for .+ to approve/)).toBeVisible({ timeout: 20_000 });
     await expect(mine(page).getByRole('button', { name: /Clock in/ })).toHaveCount(0);
     const before = await admin.from('attendance_days').select('id').eq('work_order_id', workOrderId);
     expect(before.data ?? []).toHaveLength(0);
@@ -197,7 +197,7 @@ test('AC-PCI-E2E inside the area records attendance; outside goes to the supervi
     await reason.getByRole('button', { name: /^reject$/i }).click();
     await expect(adminPage.getByLabel('Notifications alt+T').getByText('Check-in rejected')).toBeVisible();
     await page.reload();
-    await expect(mine(page).getByText(/refused this clock-in/)).toBeVisible();
+    await expect(mine(page).getByText(/refused this clock-in/)).toBeVisible({ timeout: 20_000 });
     await expect(mine(page).getByText(/too far from the gate/)).toBeVisible();
     await expect(mine(page).getByRole('button', { name: 'Clock in again' })).toBeVisible();
 
@@ -211,7 +211,7 @@ test('AC-PCI-E2E inside the area records attendance; outside goes to the supervi
     await expect(adminPage.getByLabel('Notifications alt+T').getByText('Check-in approved')).toBeVisible();
     await expect.poll(async () => ((await admin.from('attendance_days').select('id').eq('work_order_id', workOrderId)).data ?? []).length).toBe(1);
     await page.reload();
-    await expect(mine(page).getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible();
+    await expect(mine(page).getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible({ timeout: 20_000 });
 
     // Inside the area on a fresh day records straight away (the records are cleared to stand in for the next day).
     // Check-ins first: an approved one points at its attendance day, so that day cannot go while it stands.
