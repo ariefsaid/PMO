@@ -497,7 +497,7 @@ const WorkOrderDetail: React.FC = () => {
             <WhenNearViewport rootMargin="0px" minHeight={0} force={location.hash === '#site-location'}>
               <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
             </WhenNearViewport>
-            <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} />
+            <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} responsiblePerson={row.responsible_person} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
             {/* The scope section above reads the same data and owns its error and Retry; the curve waits for it. */}
