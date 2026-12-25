@@ -29,7 +29,8 @@ export interface SubcontractAcceptanceModalProps {
   draft: SubcontractAcceptanceWithLines | null;
   preparedByMe?: boolean;
   canConfirm?: boolean;
-  soleOperator?: boolean;
+  /** `null` while the member list is still being read: confirming waits for the answer. */
+  soleOperator?: boolean | null;
   onClose: () => void;
   onSave: (input: Omit<PrepareSubcontractAcceptanceInput, 'poId'>) => Promise<void>;
   onConfirm?: (id: string) => Promise<void>;
@@ -109,7 +110,7 @@ const SubcontractAcceptanceModal: React.FC<SubcontractAcceptanceModalProps> = ({
     }));
   };
 
-  const mayConfirm = Boolean(draft && onConfirm && canConfirm && (!preparedByMe || soleOperator));
+  const mayConfirm = Boolean(draft && onConfirm && canConfirm && (!preparedByMe || soleOperator === true));
 
   return (
     <EntityFormModal open width="lg"
@@ -180,7 +181,7 @@ const SubcontractAcceptanceModal: React.FC<SubcontractAcceptanceModalProps> = ({
               </Button>
             )}
           </div>
-          {preparedByMe && canConfirm && !soleOperator && (
+          {preparedByMe && canConfirm && soleOperator === false && (
             <p className="mt-1 text-sm text-muted-foreground">
               {t('subcontract.acceptance.selfConfirmHint', 'You prepared this. Another Admin or Finance user must confirm it, unless you are the only active member.')}
             </p>
