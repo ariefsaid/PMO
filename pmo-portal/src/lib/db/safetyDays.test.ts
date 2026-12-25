@@ -177,6 +177,19 @@ describe('days', () => {
     expect(h.calls.from.slice(-7)).toEqual(['safety_fitness_checks', 'safety_toolbox_talks', 'safety_toolbox_attendees', 'safety_toolbox_photos', 'safety_checklist_answers', 'safety_permits', 'safety_officer_entries']);
   });
 
+  it('getDay starts the day row and all seven child reads together (#3757)', async () => {
+    h.push({ data: { id: 'd1', org_id: 'o1' }, error: null });
+    const p = getDay('d1');
+    // Nothing awaited yet: every read must already be in flight.
+    expect(h.calls.from).toHaveLength(8);
+    await p;
+  });
+
+  it('getDay still returns null when the day is missing although the child reads ran (#3757)', async () => {
+    h.push({ data: null, error: null });
+    await expect(getDay('d0')).resolves.toBeNull();
+  });
+
   it('rosterWorkers flattens the crew rosters, dedupes a worker in two crews, sorts by display name', async () => {
     h.push({
       data: [
