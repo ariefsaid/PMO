@@ -16,6 +16,7 @@ import { pickOption } from '@/src/test/pickCombobox';
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string, realRole: 'Project Manager' as string, userId: 'u-pm', builtInRole: null as string | null,
   query: null as unknown, mutations: null as unknown, stockItemsArgs: [] as unknown[], searchInputs: [] as Array<{ tagIds?: string[] }>,
+  tagArgs: [] as unknown[][], unitArgs: [] as unknown[][], wizardItems: [] as number[],
   tags: null as null | Record<string, unknown>,
   items: null as null | Record<string, unknown>,
   units: null as null | Record<string, unknown>,
@@ -35,7 +36,12 @@ vi.mock('@/src/lib/repositories/clientRequisitions', () => ({
   clientRequisitionRepository: { searchPickupStorekeepers: h.searchStorekeepers, searchContractLines: h.searchContractLines, contractLineById: h.contractLineById },
 }));
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
-vi.mock('@/src/lib/db/dsrStockIssue', () => ({ getWorkOrderSiteLocation: vi.fn(() => Promise.resolve(null)) }));
+const siteRead = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
+vi.mock('@/src/lib/db/dsrStockIssue', () => ({ getWorkOrderSiteLocation: siteRead }));
+vi.mock('@/src/components/import', () => ({
+  ImportButton: ({ onOpen, label }: { onOpen?: () => void; label?: string }) => <button type="button" onClick={onOpen}>{label}</button>,
+  ImportWizard: ({ descriptor }: { descriptor: unknown }) => { h.wizardItems.push(1); return <div role="dialog" aria-label="import wizard" data-descriptor={descriptor ? 'yes' : 'no'} />; },
+}));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockItems: (...args: unknown[]) => {
     h.stockItemsArgs.push(args);
@@ -48,12 +54,12 @@ vi.mock('@/src/hooks/useStock', () => ({
     return { data: { pages: [{ rows, total: rows.length }] }, isPending: false, isError: false, isFetching: false, isFetchingNextPage: false, hasNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() };
   },
   useStockItemsByIds: (ids: string[]) => h.items ?? ok([{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'un1', tag_id: 't1' }].filter((r) => ids.includes(r.id))),
-  useStockUnits: () => h.units ?? ok([{ id: 'un1', code: 'BAG' }]),
+  useStockUnits: (...args: unknown[]) => { h.unitArgs.push(args); return h.units ?? ok([{ id: 'un1', code: 'BAG' }]); },
   useStockWarehouses: () => ok([{ id: 'w1', code: 'S1', name: 'Site', kind: 'site', project_id: 'p1' }, { id: 'w2', code: 'C', name: 'Central', kind: 'central', project_id: null }]),
   useStockKeepers: () => ok([{ user_id: 'u-keeper', warehouse_id: 'w1' }]),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })([{ user_id: 'u-keeper', warehouse_id: 'w1' }], h.userId),
 }));
-vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => h.tags ?? ok([{ id: 't1', name: 'Free issue', zero_cost: true }, { id: 't2', name: 'Own', zero_cost: false }]) }));
+vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: (...args: unknown[]) => { h.tagArgs.push(args); return h.tags ?? ok([{ id: 't1', name: 'Free issue', zero_cost: true }, { id: 't2', name: 'Own', zero_cost: false }]); } }));
 
 // The owner-material stage table (#3010) has its own test file.
 vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: null, isError: false, isFetching: false, refetch: vi.fn() }), useProjectIdentitiesByIds: () => ({ data: {}, isError: false, isPending: false, isFetching: false, refetch: vi.fn() }) }));
@@ -176,7 +182,7 @@ beforeEach(async () => {
   h.role = 'Project Manager'; h.realRole = 'Project Manager'; h.userId = 'u-pm'; h.builtInRole = null;
   h.query = ok(HAND);
   h.mutations = { create: mut(), updateDraft: mut(), send: mut(), cancel: mut(), schedulePickup: mut(), recordReservation: mut(), recordRelease: mut(), recordPickup: mut() };
-  h.stockItemsArgs.length = 0; h.searchInputs.length = 0; h.tags = null; h.items = null; h.units = null;
+  h.stockItemsArgs.length = 0; h.tagArgs.length = 0; h.unitArgs.length = 0; h.wizardItems.length = 0; siteRead.mockClear(); h.searchInputs.length = 0; h.tags = null; h.items = null; h.units = null;
   h.searchStorekeepers.mockReset();
   h.searchContractLines.mockReset().mockResolvedValue({ rows: [], hasMore: false });
   h.contractLineById.mockReset().mockResolvedValue(null);
@@ -306,10 +312,34 @@ describe('ClientMaterialSection', () => {
     render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" />);
     expect(screen.queryByRole('button', { name: 'Schedule pickup' })).toBeNull();
   });
-  it('bounds the stock items query to zero-cost tags with a page limit', () => {
+  it('W3 reads no tags, items or units until a dialog or the import opens, and never re-reads the site location', async () => {
     renderIt();
+    const lastOpts = (calls: unknown[][], at: number) => (calls.at(-1)?.[at] as { enabled?: boolean } | boolean | undefined);
+    expect((h.stockItemsArgs.at(-1) as [unknown, { enabled: boolean }])[1].enabled).toBe(false);
+    expect(lastOpts(h.tagArgs, 1)).toBe(false);
+    expect((lastOpts(h.unitArgs, 1) as { enabled?: boolean }).enabled).toBe(false);
+    expect(siteRead).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    expect((h.stockItemsArgs.at(-1) as [unknown, { enabled: boolean }])[1].enabled).toBe(true);
+    expect(lastOpts(h.tagArgs, 1)).toBe(true);
+    expect(h.unitArgs.some((a) => (a[1] as { enabled?: boolean } | undefined)?.enabled === true)).toBe(true);
+    expect(siteRead).not.toHaveBeenCalled();
+  });
+  it('W3 the take-off import opens only after the items and units are read', async () => {
+    h.units = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    const view = renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'Import take-off' }));
+    expect(h.tagArgs.at(-1)?.[1]).toBe(true);
+    expect(screen.queryByRole('dialog', { name: 'import wizard' })).toBeNull();
+    h.units = null;
+    view.rerender(section());
+    expect(await screen.findByRole('dialog', { name: 'import wizard' })).toBeVisible();
+  });
+  it('bounds the stock items query to zero-cost tags with a page limit', async () => {
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
     expect(h.stockItemsArgs.length).toBeGreaterThan(0);
-    const [filters, opts] = h.stockItemsArgs[0] as [{ tagIds?: string[]; limit?: number }, { enabled?: boolean }?];
+    const [filters, opts] = h.stockItemsArgs.at(-1) as [{ tagIds?: string[]; limit?: number }, { enabled?: boolean }?];
     expect(filters).toEqual({ tagIds: ['t1'], limit: 1000 });
     expect(opts?.enabled).toBe(true);
   });

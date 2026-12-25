@@ -587,7 +587,7 @@ const WorkOrderDetail: React.FC = () => {
             )}
             {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project} />}
             <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
-            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} />}
+            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} siteWarehouseId={row.site_warehouse_id ?? null} />}
           </>}
           {area === 'checks' && checksReady && <>
             <InspectionsSection workOrderId={row.id} currency={row.currency} />
