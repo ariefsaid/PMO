@@ -11,6 +11,7 @@ import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ plans: [] as unknown[], userId: 'u1' }));
+const projectReads: Array<boolean | undefined> = [];
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
 // The equipment tab row has its own test (EquipmentHome.test.tsx); this page's tests do not set up its sign-in and data.
 vi.mock('./equipment/EquipmentNavigation', () => ({ EquipmentNavigation: () => null }));
@@ -27,8 +28,10 @@ vi.mock('@/src/hooks/useEquipmentPlans', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useProjectOptions: () => ({ ...ok, data: [{ value: 'p1', label: 'Plant upgrade' }] }),
   useVendorOptions: () => ({ ...ok, data: [{ value: 'v1', label: 'Acme Hire' }] }),
+}));
+vi.mock('@/src/hooks/useProjects', () => ({
+  useProjectPickerOptions: (enabled?: boolean) => { projectReads.push(enabled); return { ...ok, data: [{ id: 'p1', name: 'Plant upgrade', short_name: null, code: null }] }; },
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ ...ok, data: [{ id: 'w1', title: 'Foundations' }] }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }) }));
