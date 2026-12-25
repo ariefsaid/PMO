@@ -35,6 +35,22 @@ const WAITING_FACT_ROOTS: ReadonlySet<string> = new Set([
   'waiting-decisions',         // the eleven database-listed kinds
 ]);
 
+/** The last count of this tab, so a page reload inside the count's own 3 minutes does not make the database count again (#3757). */
+const STORAGE_KEY = 'waiting-for-you-count';
+function remembered(key: readonly unknown[]): { data: number; at: number } | undefined {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null') as { key?: unknown; data?: unknown; at?: unknown } | null;
+    if (kept?.key !== JSON.stringify(key) || typeof kept.data !== 'number' || typeof kept.at !== 'number' || kept.at > Date.now()) return undefined;
+    return { data: kept.data, at: kept.at };
+  } catch { return undefined; }
+}
+function remember(key: readonly unknown[], data: number): void {
+  try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ key: JSON.stringify(key), data, at: Date.now() })); } catch { /* storage unavailable: the next load counts again */ }
+}
+function forget(): void {
+  try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable: nothing was kept */ }
+}
+
 /** React to the waiting facts' own invalidations (the cache's `invalidate` action); the count key itself is not in the set, so this never loops. */
 function useRefreshCountOnWaitingFacts(key: readonly unknown[]): void {
   const client = useContext(QueryClientContext);
@@ -44,6 +60,7 @@ function useRefreshCountOnWaitingFacts(key: readonly unknown[]): void {
       const action = (event as { action?: { type?: string } }).action;
       const root = (event as { query?: { queryKey?: unknown[] } }).query?.queryKey?.[0];
       if (action?.type === 'invalidate' && typeof root === 'string' && WAITING_FACT_ROOTS.has(root)) {
+        forget(); // a reload before the new count arrives must count again
         void client.invalidateQueries({ queryKey: key });
       }
     });
@@ -61,7 +78,13 @@ export function useLiveWaitingForYouCount(enabled: boolean) {
   useRefreshCountOnWaitingFacts(key);
   return useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => readWaitingForYouCount({ signal }),
+    queryFn: async ({ signal }) => {
+      const count = await readWaitingForYouCount({ signal });
+      if (!signal.aborted) remember(key, count); // a count that a decision overtook is not kept
+      return count;
+    },
+    initialData: () => remembered(key)?.data,
+    initialDataUpdatedAt: () => remembered(key)?.at,
     staleTime: BADGE_COUNT_STALE_TIME,
     enabled: Boolean(client) && Boolean(orgId && userId) && enabled,
   });

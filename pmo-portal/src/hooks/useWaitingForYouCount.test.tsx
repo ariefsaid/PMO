@@ -26,7 +26,7 @@ const makeWrapper = (client: QueryClient) => ({ children }: { children: React.Re
   <QueryClientProvider client={client}>{children}</QueryClientProvider>
 );
 
-afterEach(() => { cleanup(); h.calls = 0; h.value = 7; h.fail = false; });
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.useRealTimers(); h.calls = 0; h.value = 7; h.fail = false; });
 
 describe('useWaitingForYouCount', () => {
   it('reads the count once for the signed-in viewer', async () => {
@@ -109,5 +109,48 @@ describe('useWaitingForYouCount', () => {
     const before = subscribe.mock.calls.length;
     for (let i = 0; i < 20; i += 1) rerender();
     expect(subscribe.mock.calls.length).toBe(before);
+  });
+
+  describe('a page reload (#3757)', () => {
+    /** A reload is a new query client in the same tab. */
+    const load = () => renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(new QueryClient({ defaultOptions: { queries: { retry: false } } })) });
+
+    it('within 3 minutes shows the kept count and asks nothing; after 3 minutes asks again', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const first = load();
+      await waitFor(() => expect(first.result.current.data).toBe(7));
+      first.unmount();
+      vi.advanceTimersByTime(2.5 * 60_000);
+      const second = load();
+      expect(second.result.current.data).toBe(7);
+      await act(async () => {});
+      expect(h.calls).toBe(1);
+      second.unmount();
+      vi.advanceTimersByTime(60_000);
+      load();
+      await waitFor(() => expect(h.calls).toBe(2));
+    });
+
+    it('asks again when a decision was made and its new count never arrived', async () => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const first = renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(client) });
+      await waitFor(() => expect(first.result.current.data).toBe(7));
+      h.fail = true;
+      client.setQueryData(['procurements', 'org-1', 'requested'], []);
+      await act(async () => { await client.invalidateQueries({ queryKey: ['procurements'] }); });
+      await waitFor(() => expect(h.calls).toBe(2));
+      first.unmount();
+      h.fail = false;
+      h.value = 6;
+      const second = load();
+      await waitFor(() => expect(second.result.current.data).toBe(6));
+    });
+
+    it("never shows another person's count", async () => {
+      sessionStorage.setItem('waiting-for-you-count', JSON.stringify({ key: JSON.stringify(['waiting-for-you-count', 'org-1', 'someone-else']), data: 99, at: Date.now() }));
+      const { result } = load();
+      expect(result.current.data).toBeUndefined();
+      await waitFor(() => expect(result.current.data).toBe(7));
+    });
   });
 });
