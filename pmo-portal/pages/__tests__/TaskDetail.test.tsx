@@ -41,7 +41,8 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 vi.mock('@/src/hooks/useTasks', () => ({
   useTask: () => h.taskQuery,
-  useTasks: () => h.projectTasksQuery,
+  useTasks: (...a: unknown[]) => (h.reads.projectTasks = a, h.projectTasksQuery),
+  useRelatedTasks: () => h.projectTasksQuery,
   useAssignableProfiles: () => ({ data: [{ id: 'eng-1', full_name: 'Sari Dewi', role: 'Engineer' }], isPending: false, isError: false, refetch: vi.fn() }),
   useTaskMutations: () => h.mutations,
 }));
@@ -239,8 +240,10 @@ describe('/tasks/:id TaskDetail page (#3281)', () => {
     h.taskQuery.isPending = false;
     renderPage();
     for (const list of ['milestones', 'taskGroups', 'workOrders']) expect(h.reads[list], list).toEqual([task.project_id, false]);
+    expect(h.reads.projectTasks).toEqual([task.project_id, { enabled: false }]);
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
     for (const list of ['milestones', 'taskGroups', 'workOrders']) expect(h.reads[list], list).toEqual([task.project_id, true]);
+    expect(h.reads.projectTasks).toEqual([task.project_id, { enabled: true }]);
   });
 
   it('reads the meeting only when it names the trail (#3757)', () => {

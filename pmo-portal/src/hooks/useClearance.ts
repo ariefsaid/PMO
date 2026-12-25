@@ -13,41 +13,40 @@ const KEY = 'clearance';
 export function useClearanceItems() {
   return useOrgQuery([KEY, 'items'], () => clearanceRepository.items());
 }
-export function useClearanceSummary() {
-  return useOrgQuery([KEY, 'summary'], () => clearanceRepository.summary());
+/**
+ * The list's two batch reads for the people on the page (#2800, #3757): their summary rows, and their due rows with the
+ * database's overdue answer. `personIds` is undefined until the page of people is known. A person opened from the list
+ * takes their rows from these answers, so opening a person adds no second read.
+ */
+export function useClearanceSummary(personIds: readonly string[] | undefined) {
+  return useOrgQuery([KEY, 'summary', 'people', personIds], () => clearanceRepository.summary(personIds!), { enabled: Boolean(personIds?.length) });
+}
+export function useClearanceDue(personIds: readonly string[] | undefined) {
+  return useOrgQuery([KEY, 'due', 'people', personIds], () => clearanceRepository.due(personIds!), { enabled: Boolean(personIds?.length) });
 }
 
 /**
- * Per-(person, item) due day and the database's overdue answer, from ONE batch read (#2800). Both the people list's
- * count and the person's own checklist read this same key, so opening a person adds no second read. Gated like the
- * checklist read: while the organisation's switch is off nothing is fetched.
- */
-export function useClearanceDue(on = true) {
-  return useOrgQuery([KEY, 'due'], () => clearanceRepository.due(), { enabled: on });
-}
-/** `on` is the organisation switch: while it is off nothing is fetched. */
-/**
- * One person's summary row and due rows (the person's own page): two one-person reads instead of the whole organisation's
- * batch. Opened from the people list, the list's batch is already cached and the person's rows are taken from it (no read).
- * `on` is the organisation switch: while it is off nothing is fetched.
+ * One person's summary row and due rows (the person's own page): two one-person reads, or none when the list already holds
+ * the person's rows. `on` is the organisation switch: while it is off nothing is fetched.
  */
 function usePersonSlice<T extends { person_id?: string; personId?: string }>(tail: 'summary' | 'due', personId: string, on: boolean, read: () => Promise<T[]>) {
   const orgId = useAuth().currentUser?.org_id;
   const qc = useQueryClient();
-  const batchKey = [KEY, orgId, tail];
+  const page = () => qc.getQueryCache().findAll({ queryKey: [KEY, orgId, tail, 'people'], predicate: (q) => q.state.data !== undefined && (q.queryKey[4] as string[]).includes(personId) })
+    .sort((x, y) => y.state.dataUpdatedAt - x.state.dataUpdatedAt)[0]?.state;
   return useQuery({
     queryKey: [KEY, orgId, tail, 'person', personId],
     queryFn: read,
     enabled: Boolean(orgId && personId && on),
-    initialData: () => qc.getQueryData<T[]>(batchKey)?.filter((r) => (r.person_id ?? r.personId) === personId),
-    initialDataUpdatedAt: () => qc.getQueryState(batchKey)?.dataUpdatedAt,
+    initialData: () => (page()?.data as T[] | undefined)?.filter((r) => (r.person_id ?? r.personId) === personId),
+    initialDataUpdatedAt: () => page()?.dataUpdatedAt,
   });
 }
 export function usePersonClearanceSummary(personId: string, on = true) {
-  return usePersonSlice('summary', personId, on, () => clearanceRepository.summary(personId));
+  return usePersonSlice('summary', personId, on, () => clearanceRepository.summary([personId]));
 }
 export function usePersonClearanceDue(personId: string, on = true) {
-  return usePersonSlice('due', personId, on, () => clearanceRepository.due(personId));
+  return usePersonSlice('due', personId, on, () => clearanceRepository.due([personId]));
 }
 export function usePersonChecklist(personId: string, on = true) {
   return useOrgQuery([KEY, 'checklist', personId], () => clearanceRepository.checklist(personId), { enabled: Boolean(personId && on) });
