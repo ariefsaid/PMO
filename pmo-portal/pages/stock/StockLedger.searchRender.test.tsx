@@ -21,7 +21,7 @@ vi.mock('@/src/components/templates/table', async (importOriginal) =>
 
 // ── Repository-seam-backed hooks are mocked; the page is the unit under test (mirrors StockLedger.test.tsx). ──
 const { master, reports } = vi.hoisted(() => ({
-  master: { listItems: vi.fn(), listWarehouses: vi.fn() },
+  master: { listItems: vi.fn(), listItemsPage: vi.fn(), listWarehouses: vi.fn() },
   reports: { ledgerPage: vi.fn() },
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reports } } }));
@@ -46,6 +46,7 @@ const entries = Array.from({ length: 60 }, (_, index) => {
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => {
   tableProbe.reset();
+  master.listItemsPage.mockImplementation(async (f: { ids?: string[] }) => ({ rows: [{ id: 'i1', code: 'CEM', name: 'Cement 50kg', archived_at: null }, { id: 'i2', code: 'CAB', name: 'Cable 4mm', archived_at: null }].filter((i) => !f.ids || f.ids.includes(i.id)), total: 2 }));
   master.listItems.mockResolvedValue([{ id: 'i1', code: 'CEM', name: 'Cement 50kg', archived_at: null }]);
   master.listWarehouses.mockResolvedValue([{ id: 'w1', code: 'SITE-A', name: 'Site A', archived_at: null }]);
   reports.ledgerPage.mockResolvedValue({ rows: entries, nextBeforeSeq: null });
