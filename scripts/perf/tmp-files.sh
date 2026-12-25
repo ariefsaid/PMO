@@ -13,5 +13,5 @@ b() { n=$1; shift; (cd pmo-portal && env VITE_ANALYTICS_ENABLED=false VITE_POSTH
 b old A=1 & b mid X_UI=0.25 X_LIB=0.1 X_MORE=0.05 & b far X_UI=0.1 X_LIB=0.05 X_MORE=0.02 X_MAX=4000 & wait
 k=8441; pids=(); ports=("5439:$PORT"); for n in old mid far; do node scripts/perf/serve-dist.mjs "$R/$n" $k >"$R/$n.serve" 2>&1 & pids+=($!); ports+=("$((k-1000)):$k"); k=$((k+1)); done
 node scripts/perf/tmp-link.mjs "${ports[@]}" & pids+=($!); sleep 2
-ARMS=old:7441,mid:7442,far:7443 N=${N:-5} PAGES_FILE="$R/pages.json" OUT="$R/raw.json" SHOT="$R" node scripts/perf/tmp-files.mjs
+ARMS=old:7441,mid:7442,far:7443 PAGES=home,contract,purchase,companies N=${N:-4} PAGES_FILE="$R/pages.json" OUT="$R/raw.json" SHOT="$R" node scripts/perf/tmp-files.mjs
 kill "${pids[@]}" 2>/dev/null; true
