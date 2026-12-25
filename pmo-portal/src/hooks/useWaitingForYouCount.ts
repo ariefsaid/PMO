@@ -55,12 +55,15 @@ function forget(): void {
 /** How long the count waits for a Home read in flight, and how old a finished one may be. */
 const HOME_WAIT_MS = 5_000;
 const HOME_FRESH_MS = 30_000;
+/** The Finance page starts that read in the same moment as the count, so the count looks for it a moment later. */
+const SAME_MOMENT_MS = 50;
 
 /**
- * Home's own read (`my_home_needs`) already lists every waiting item, so counting again beside it does the same work twice in the
+ * Home's own read (`my_home_needs`, also on the Finance page) already lists every waiting item, so counting again beside it does the same work twice in the
  * database (#3757). Undefined = count in the database: Home is not read, is late, failed, has a failed part, or a decision came after it.
  */
 async function countFromHome(client: QueryClient, key: readonly unknown[], orgId: string, userId: string): Promise<number | undefined> {
+  await new Promise((resolve) => { setTimeout(resolve, SAME_MOMENT_MS); });
   const home = client.getQueryCache().findAll({ queryKey: ['home-needs', orgId, userId] })
     .find((q) => q.state.fetchStatus === 'fetching' || Date.now() - q.state.dataUpdatedAt < HOME_FRESH_MS);
   if (!home) return undefined;
