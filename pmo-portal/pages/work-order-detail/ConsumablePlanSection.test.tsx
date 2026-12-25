@@ -9,13 +9,13 @@ const q = (data: unknown, over: Record<string, unknown> = {}) => ({ data, isPend
 const h = vi.hoisted(() => ({
   plan: null as unknown, inputs: null as unknown, prior: null as unknown,
   can: { generate: true, adjust: true, approve: false } as Record<string, boolean>,
-  seenCtx: null as unknown,
+  seenCtx: null as unknown, stockOpts: [] as Array<unknown>,
   generate: { mutateAsync: vi.fn(), isPending: false }, adjust: { mutateAsync: vi.fn(), isPending: false }, approve: { mutateAsync: vi.fn(), isPending: false },
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, _e: string, ctx: unknown) => { h.seenCtx = ctx; return h.can[action] ?? true; } }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1' } }) }));
-vi.mock('@/src/hooks/useStock', () => ({ useStockItems: () => q([{ id: 'rod', code: 'ROD', name: 'Welding rod', unit_id: 'u1', archived_at: null }, { id: 'gas', code: 'GAS', name: 'Gas', unit_id: 'u1', archived_at: null }]) }));
+vi.mock('@/src/hooks/useStock', () => ({ useStockItems: (_f: unknown, o?: unknown) => { h.stockOpts.push(o); return q([{ id: 'rod', code: 'ROD', name: 'Welding rod', unit_id: 'u1', archived_at: null }, { id: 'gas', code: 'GAS', name: 'Gas', unit_id: 'u1', archived_at: null }]); } }));
 vi.mock('@/src/hooks/useUsageStandards', () => ({
   useConsumablePlan: () => h.plan, usePlanInputs: () => h.inputs, useConsumablePlanMutations: () => ({ generate: h.generate, adjust: h.adjust, approve: h.approve }),
 }));
@@ -45,6 +45,14 @@ beforeEach(async () => {
 });
 
 describe('consumable plan section (#2577)', () => {
+  it('W2 reads the stock items only while the Regenerate dialog is open', async () => {
+    h.stockOpts.length = 0;
+    renderSection();
+    expect(h.stockOpts.every((o) => (o as { enabled?: boolean })?.enabled === false)).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: /regenerate/i }));
+    expect((h.stockOpts.at(-1) as { enabled?: boolean })?.enabled).toBe(true);
+  });
+
   it('shows requested quantities by unit before opening the category', () => {
     h.plan = q(plan({ lines: [line(), line({ itemId: 'gas', itemCode: 'GAS', unitCode: 'L', priorQty: '2.000' })] }));
     renderSection();

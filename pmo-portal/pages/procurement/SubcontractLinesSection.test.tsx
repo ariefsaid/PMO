@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   acceptances: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   exceptions: { data: [] as unknown[], isError: false },
   docs: [] as unknown[],
+  docReads: [] as boolean[], userReads: [] as Array<boolean | undefined>,
   issue: vi.fn(),
   requestVariation: vi.fn(),
   variations: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
@@ -43,8 +44,8 @@ vi.mock('@/src/hooks/useSubcontract', () => ({
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [{ id: 'u1', status: 'active' }, { id: 'u2', status: 'active' }] }) }));
-vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: () => ({ data: h.docs }) }));
+vi.mock('@/src/hooks/useUsers', () => ({ useUsers: (opts?: { enabled?: boolean }) => { h.userReads.push(opts?.enabled); return { data: opts?.enabled === false ? undefined : [{ id: 'u1', status: 'active' }, { id: 'u2', status: 'active' }], isPending: opts?.enabled === false }; } }));
+vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: (_p: string, enabled = true) => { h.docReads.push(enabled); return { data: h.docs }; } }));
 vi.mock('@/src/hooks/useProgressBilling', () => ({ useBoqItems: () => ({ data: [] }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1' } }) }));
 
@@ -76,6 +77,7 @@ function renderSection(open?: DocumentViewerApi['open'], readOnly = false) {
 }
 
 beforeEach(() => {
+  h.docReads.length = 0; h.userReads.length = 0;
   h.position = { data: TWO, isPending: false, isError: false, refetch: vi.fn() };
   h.draft = { data: [], isPending: false, isError: false, refetch: vi.fn() };
   h.acceptances = { data: [], isPending: false, isError: false, refetch: vi.fn() };
@@ -222,6 +224,22 @@ describe('SubcontractLinesSection', () => {
     expect(screen.queryByText(/No signed document linked/)).toBeNull();
     expect(screen.queryByText('d1')).toBeNull();
     expect(screen.queryByRole('button', { name: /Preview/ })).toBeNull();
+  });
+
+  it('W10 reads the document register and the member list only when the acceptance needs them', async () => {
+    const view = renderSection();
+    await screen.findByRole('row', { name: /L1/ });
+    expect(h.docReads.every((on) => on === false)).toBe(true);
+    expect(h.userReads.every((on) => on === false)).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: /record acceptance/i }));
+    expect(h.docReads.at(-1)).toBe(true);
+    expect(h.userReads.every((on) => on === false)).toBe(true);
+    view.unmount();
+    h.docReads.length = 0;
+    h.acceptances = { data: [{ id: 'a1', status: 'Confirmed', acceptance_date: '2026-10-20', document_id: 'd1', confirm_basis: 'standard', lines: [] }], isPending: false, isError: false, refetch: vi.fn() };
+    renderSection();
+    await screen.findByRole('row', { name: /L1/ });
+    expect(h.docReads.at(-1)).toBe(true);
   });
 
   it('FR-SCA-010 Record acceptance is gated by can(prepare, subcontractAcceptance)', async () => {

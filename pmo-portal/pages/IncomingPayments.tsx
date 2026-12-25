@@ -84,7 +84,6 @@ const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = fals
   const statusFilters = native ? NATIVE_STATUS_FILTERS : data?.some((p) => displayStatus(p) === 'Cancelled') ? [...ERP_STATUS_FILTERS, 'Cancelled' as const] : ERP_STATUS_FILTERS;
   // I-5: the invoice each receipt settles, by its number (the list read already holds them).
   const { data: invoiceList, isPending: invoiceListPending, isError: invoiceListError, refetch: refetchInvoiceList } = useSalesInvoices();
-  const projectOptions = useInvoiceProjectOptions().data ?? [];
   const invoiceNumberById = useMemo(
     () => new Map((invoiceList ?? []).map((inv) => [inv.id, invoiceNumber(inv)])),
     [invoiceList],
@@ -129,6 +128,8 @@ const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = fals
     onSelectionChange?.(next);
   };
   const openPaymentId = searchParams.get('open');
+  // The project names are shown only inside the payment panel.
+  const projectOptions = useInvoiceProjectOptions({ enabled: Boolean(openPaymentId) }).data ?? [];
   const panelPayment = openPaymentId ? all.find((payment) => payment.id === openPaymentId) ?? null : null;
   const setQueryValue = (key: string, value: string) => setSearchParams((current) => {
     const next = new URLSearchParams(current);

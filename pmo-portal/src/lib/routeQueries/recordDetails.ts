@@ -34,3 +34,29 @@ export const subjectDocumentsQuery = (orgId: string | undefined, kind: Parameter
   queryKey: ['document-expiry', orgId, 'subject', kind, subjectId] as const,
   queryFn: () => repositories.documentExpiry.listForSubject(kind, subjectId),
 });
+
+export const salesInvoiceQuery = (orgId: string | undefined, id: string | undefined) => ({
+  queryKey: ['salesInvoice', orgId, id] as const,
+  queryFn: () => repositories.revenue.getInvoice(id!),
+});
+
+export const incomingPaymentQuery = (orgId: string | undefined, id: string | undefined) => ({
+  queryKey: ['incomingPayment', orgId, id] as const,
+  queryFn: () => repositories.revenue.getPayment(id!),
+});
+
+export const quantityChangeQuery = (orgId: string | undefined, id: string | undefined) => ({
+  queryKey: ['quantity-changes', orgId, 'detail', id] as const,
+  queryFn: () => repositories.quantityChange.get(id!),
+});
+
+export const certificateViewQuery = (orgId: string | undefined, id: string | undefined) => ({
+  queryKey: ['subcontract-certificates', orgId, 'view', id] as const,
+  queryFn: () => repositories.subcontractCertificates.view(id!),
+});
+
+/** The material completion read of one work order; its code loads with the read, not with the start-up file. */
+export const materialCompletionQuery = (orgId: string | undefined, id: string | undefined) => ({
+  queryKey: ['wo-material-completion', orgId, id ?? null] as const,
+  queryFn: () => import('@/src/lib/repositories/stockSiteWork').then(({ stockSiteWorkRepository }) => stockSiteWorkRepository.completion(id!)),
+});

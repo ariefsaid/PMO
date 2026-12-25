@@ -79,11 +79,13 @@ const { num, str: text, bool: flag } = v;
 const status = (val: unknown): WorkOrderStatus => v.oneOf(val, STATUSES, 'status');
 
 /** One row per work order on the project (view `work_order_billing`). */
-export async function listWorkOrderBilling(projectId: string): Promise<WorkOrderBillingRow[]> {
-  const { data, error } = await supabase
+export async function listWorkOrderBilling(projectId: string, workOrderId?: string): Promise<WorkOrderBillingRow[]> {
+  const rowsOfProject = supabase
     .from('work_order_billing')
     .select(COLS)
-    .eq('project_id', projectId)
+    .eq('project_id', projectId);
+  // A record page needs its own row only: the filter narrows the read, it does not change who may read the view.
+  const { data, error } = await (workOrderId ? rowsOfProject.eq('work_order_id', workOrderId) : rowsOfProject)
     .limit(WORK_ORDER_BILLING_ROW_LIMIT + 1);
   if (error) throw toAppError(error);
   const rows: ReadonlyArray<Record<string, unknown>> = data ?? [];

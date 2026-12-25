@@ -31,7 +31,10 @@ import { Navigate, matchPath, useLocation, useNavigate, useParams, useRoutes, ty
 import type { QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { ProjectOrdersViewer } from '@/src/hooks/useWorkOrders';
-import { incidentQuery, meetingQuery, personQuery, procurementDetailQuery, siteReportQuery, subjectDocumentsQuery } from '@/src/lib/routeQueries/recordDetails';
+import { certificateViewQuery, incidentQuery, incomingPaymentQuery, materialCompletionQuery, meetingQuery, personQuery, procurementDetailQuery, quantityChangeQuery, salesInvoiceQuery, siteReportQuery, subjectDocumentsQuery } from '@/src/lib/routeQueries/recordDetails';
+import { workOrderQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
+import { orgFeatureQueryKey } from '@/src/hooks/useOrgFeatures';
+import type { ResolvedFeatureSet } from '@/src/lib/features';
 import { preloadProjectActivity, preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadTask, preloadWorkOrder } from '@/src/lib/routeData';
 import { LoadingFallback } from './components/LoadingFallback';
 import { RouteCatalogues } from '@/src/lib/i18n/RouteCatalogues';
@@ -73,6 +76,12 @@ const preloadProjectEntry: NonNullable<PreloadRule['data']> = ({ projectId, tab 
   if (tab === 'activity' || tab === 'history') preloadProjectActivity(client, orgId, projectId);
   else preloadProjectHeader(client, orgId, projectId, overviewAccess, tab !== 'contract' && tab !== 'billing' && tab !== 'work-orders');
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A module the organisation switched off starts no read. While the answer is unknown the page holds anyway, so the read may start. */
+const featureIsOn = (client: QueryClient, orgId: string, key: EntitleableKey): boolean =>
+  client.getQueryData<ResolvedFeatureSet>(orgFeatureQueryKey(orgId))?.display[key] !== false;
 
 const PRELOAD_RULES: PreloadRule[] = [
     {
@@ -130,6 +139,29 @@ const PRELOAD_RULES: PreloadRule[] = [
     ...['/procurement/:procurementId', '/procurement/:procurementId/:tab'].map((path): PreloadRule => ({ path, data: ({ procurementId }, { orgId, client, viewer }) => {
             if (procurementId) void client.prefetchQuery(procurementDetailQuery(orgId, procurementId, viewer?.id, viewer?.role));
         } })),
+    // The print page reads the same record, under the same key.
+    { path: '/procurement/:procurementId/purchase-orders/:orderId/print', data: ({ procurementId }, { orgId, client, viewer }) => {
+            if (procurementId && featureIsOn(client, orgId, 'procurement')) void client.prefetchQuery(procurementDetailQuery(orgId, procurementId, viewer?.id, viewer?.role));
+        } },
+    // Money records start with the same view right the page checks; a screen the organisation switched off starts nothing.
+    { path: '/sales-invoices/:invoiceId', data: ({ invoiceId }, { orgId, client, canViewBilling }) => {
+            if (invoiceId && canViewBilling && featureIsOn(client, orgId, 'sales_invoices')) void client.prefetchQuery(salesInvoiceQuery(orgId, invoiceId));
+        } },
+    { path: '/incoming-payments/:receiptId', data: ({ receiptId }, { orgId, client, canViewBilling }) => {
+            if (receiptId && canViewBilling) void client.prefetchQuery(incomingPaymentQuery(orgId, receiptId));
+        } },
+    { path: '/quantity-changes/:requestId', data: ({ requestId }, { orgId, client }) => {
+            if (requestId) void client.prefetchQuery(quantityChangeQuery(orgId, requestId));
+        } },
+    { path: '/subcontract-certificates/:certificateId', data: ({ certificateId }, { orgId, client }) => {
+            if (certificateId && featureIsOn(client, orgId, 'procurement')) void client.prefetchQuery(certificateViewQuery(orgId, certificateId));
+        } },
+    { path: '/work-orders/:id/material-completion', data: ({ id }, { orgId, client }) => {
+            if (id && UUID.test(id) && featureIsOn(client, orgId, 'stock')) {
+                void client.prefetchQuery(workOrderQuery(orgId, id));
+                void client.prefetchQuery(materialCompletionQuery(orgId, id));
+            }
+        } },
     ...['/meetings/:meetingId', '/meetings/:meetingId/:tab'].map((path): PreloadRule => ({ path, data: ({ meetingId }, { orgId, client }) => {
             if (meetingId) void client.prefetchQuery(meetingQuery(orgId, meetingId));
         } })),

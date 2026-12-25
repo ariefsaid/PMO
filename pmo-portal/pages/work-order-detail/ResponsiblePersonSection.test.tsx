@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({ own: [] as boolean[], candidates: [] as boolean[],
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canEdit }));
 vi.mock('@/src/hooks/useWorkOrderResponsible', () => ({
   useWorkOrderResponsiblePerson: (_id: string, enabled = true) => { h.own.push(enabled); return { data: h.currentError ? undefined : h.current, isError: h.currentError, refetch: h.retry }; },
-  useResponsibleCandidates: (enabled: boolean) => { h.candidates.push(enabled); return { data: h.peopleError || h.peoplePending ? undefined : h.people, isError: h.peopleError, isFetching: h.fetching, refetch: h.retry }; },
+  useResponsibleCandidates: (enabled: boolean) => { h.candidates.push(enabled); return { data: !enabled || h.peopleError || h.peoplePending ? undefined : h.people, isError: h.peopleError, isFetching: h.fetching, refetch: h.retry }; },
   useSetResponsiblePerson: () => ({ mutate: h.mutate, isPending: false, isError: false, error: null }),
 }));
 
@@ -72,7 +72,15 @@ describe('AC-UW-011 the work order names its responsible person', () => {
     await userEvent.click(screen.getByLabelText('Site engineer for this work order'));
     expect(h.candidates.at(-1)).toBe(true);
   });
-  it('reads the list at once when the record names a person, so the name can be shown', () => {
+  it('W8 shows the name the record carries, with the Inactive mark, and reads no list until the field opens', async () => {
+    h.canEdit = true; h.people = [];
+    render(<ResponsiblePersonSection workOrderId="w1" responsiblePersonId="p3" responsiblePerson={{ full_name: 'Gone Gina', status: 'disabled' }} />);
+    expect(h.candidates.every((on) => on === false)).toBe(true);
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Gone Gina · Inactive');
+    await userEvent.click(screen.getByLabelText('Site engineer for this work order'));
+    expect(h.candidates.at(-1)).toBe(true);
+  });
+  it('reads the list at once when the record names a person but not their name, so the name can be shown', () => {
     h.canEdit = false;
     render(<ResponsiblePersonSection workOrderId="w1" responsiblePersonId="p2" />);
     expect(h.candidates.at(-1)).toBe(true);
