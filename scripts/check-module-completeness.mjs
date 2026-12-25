@@ -262,6 +262,12 @@ export const ALLOWLIST = [
     restore: 'Remove when a Full-only assistant read entity or named read tool ships.',
   },
   {
+    ids: ['enforcement:3097_parent_checks_in_functions.sql:opm_no_overhead'],
+    reason:
+      'a restrictive SELECT rule that only narrows its permissive twin; 2952 created it by a catalogue loop, so its kind is not in the migration text (3097_parent_checks_in_functions.test.sql reads it from the catalogue)',
+    restore: 'None: history does not change.',
+  },
+  {
     ids: [
       'enforcement:0646_rls_caller_initplans.sql:stock_items_select',
       'enforcement:0646_rls_caller_initplans.sql:stock_units_select',
