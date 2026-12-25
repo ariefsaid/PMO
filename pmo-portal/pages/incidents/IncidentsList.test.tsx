@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   allTotal: 0,
   exportArgs: [] as Array<Record<string, unknown>>,
   createMutate: vi.fn(),
+  woCalls: [] as Array<[string, boolean | undefined]>,
+  optionCalls: [] as Array<{ enabled?: boolean } | undefined>,
   wo: { data: undefined as unknown, isPending: false, isError: false, isFetching: false, refetch: vi.fn() },
 }));
 
@@ -43,8 +45,8 @@ vi.mock('@/src/hooks/useIncidents', () => ({
 }));
 vi.mock('@/src/hooks/useIssueClosingReport', () => ({ useIssueClosingReportSettings: () => ({ data: { enabled: false } }) }));
 vi.mock('@/src/hooks/useIncidentTypes', () => ({ useIncidentTypes: () => ({ data: [{ id: 'it1', label: 'Leak', archived_at: null }] }) }));
-vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [{ value: 'p1', label: 'Plant A' }] }) }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => h.wo }));
+vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: (opts?: { enabled?: boolean }) => { h.optionCalls.push(opts); return { data: [{ value: 'p1', label: 'Plant A' }] }; } }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: (id: string, enabled?: boolean) => { h.woCalls.push([id, enabled]); return h.wo; } }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' }, role: 'Engineer' }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer' }) }));
@@ -79,6 +81,8 @@ function LocationProbe() {
 describe('#3282 IncidentsList embedded work-order scope', () => {
   beforeEach(() => {
     h.pageArgs.length = 0;
+    h.woCalls.length = 0;
+    h.optionCalls.length = 0;
     h.exportArgs.length = 0;
     h.createMutate.mockReset();
     h.rows = [makeIncident({ id: 'i1', type: 'Leaking flange' })];
@@ -126,6 +130,22 @@ describe('#3282 IncidentsList embedded work-order scope', () => {
       </MemoryRouter>
     </ToastProvider></QueryClientProvider>,
   );
+
+  it('W1 a scoped list does not read every project, and reads work orders only when grouped by them', () => {
+    const view = renderGrouped();
+    expect(h.optionCalls.every((o) => o?.enabled === false)).toBe(true);
+    expect(h.woCalls.at(-1)).toEqual(['p1', true]);
+    view.unmount();
+    h.woCalls.length = 0;
+    render(
+      <QueryClientProvider client={makeTestQueryClient()}><ToastProvider>
+        <MemoryRouter initialEntries={['/projects/p1/issues']}>
+          <IncidentsList scope={{ projectId: 'p1' }} embedded />
+        </MemoryRouter>
+      </ToastProvider></QueryClientProvider>,
+    );
+    expect(h.woCalls.every(([, enabled]) => enabled === false)).toBe(true);
+  });
 
   it('#3546 names the work order group once the project work orders resolve', () => {
     renderGrouped();
