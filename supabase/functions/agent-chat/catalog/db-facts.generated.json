@@ -58311,6 +58311,293 @@
     },
     {
       "schema": "public",
+      "name": "rule_own_procurement_quotations",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_own_procurement_receipts",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_own_procurements",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_own_procurements_masked",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_own_purchase_orders",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_own_purchase_requests_masked",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_own_rfqs",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_project_or_own_procurement_quotations",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_project_or_own_procurements",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_project_or_own_purchase_orders",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_project_or_own_purchase_requests",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_project_or_own_rfqs",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_receives_stock_transfers",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_rental_procurements",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_rental_purchase_types",
+      "arguments": "",
+      "argumentNames": [
+        "o_org_id",
+        "o_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_crew_tool_reports",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_dsr_stock_postings",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_expense_claims",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_incident_reports",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_material_requests",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_opening_balances",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_payments",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_po_variations",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_procurement_invoices",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_procurement_items",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_procurement_quotations",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_procurement_receipts",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_procurements",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_progress_claims",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_purchase_orders",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_purchase_requests",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_rfqs",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_stock_document_lines",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_stock_document_lines_line",
+      "arguments": "",
+      "argumentNames": [
+        "o_document_id",
+        "o_item_id",
+        "o_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_stock_documents",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_stock_transfers",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_subcontract_acceptances",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_subcontract_certificates",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_tasks",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_third_party_inspections",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "run_document_expiry_warnings",
       "arguments": "p_today date DEFAULT NULL::date",
       "argumentNames": [
