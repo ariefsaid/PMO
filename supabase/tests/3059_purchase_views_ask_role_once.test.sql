@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap;
 select plan(15);
 select matches(pg_get_viewdef(('public.' || v)::regclass),
-  'SELECT actor_built_in_role\(\) AS actor_built_in_role\) IS DISTINCT FROM ''operational_manager''::text\) OR actor_sees_(spend|procurement)\(', v || ' asks once, then checks the row')
+  'SELECT actor_built_in_role\(\) AS actor_built_in_role\) IS DISTINCT FROM ''operational_manager''::text\) OR \(\((project_id IS NOT NULL|procurement_id IS NULL)\) OR', v || ' asks once, then checks the row')
   from unnest(array['equipment_plan_lines_masked', 'procurement_items_masked', 'procurements_masked', 'purchase_orders_masked', 'purchase_requests_masked']) v;
 select ok((select reloptions @> array['security_barrier=true', 'security_invoker=false'] from pg_class where oid = ('public.' || v)::regclass), v || ' is still a barrier view')
   from unnest(array['equipment_plan_lines_masked', 'procurement_items_masked', 'procurements_masked', 'purchase_orders_masked', 'purchase_requests_masked']) v;
