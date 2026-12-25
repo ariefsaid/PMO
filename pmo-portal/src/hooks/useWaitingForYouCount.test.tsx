@@ -172,6 +172,14 @@ describe('useWaitingForYouCount', () => {
       expect(h.calls).toBe(0);
     });
 
+    it('takes the number of a list read that starts in the same moment, as on the Finance page', async () => {
+      const client = newClient();
+      const { result } = mount(client);
+      void client.fetchQuery({ queryKey: ['home-needs', 'org-1', 'me', 'Finance', true], queryFn: async () => needs() });
+      await waitFor(() => expect(result.current.data).toBe(3));
+      expect(h.calls).toBe(0);
+    });
+
     it('takes the number of a Home read that just ended; a Home read with a failed part is not trusted', async () => {
       const client = newClient();
       client.setQueryData(homeKey, needs());

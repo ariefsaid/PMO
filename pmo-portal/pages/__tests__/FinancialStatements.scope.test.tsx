@@ -183,7 +183,7 @@ describe('Financial statements company scope (AC-007)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Statement' }), { target: { value: 'profit_and_loss' } });
     await screen.findByRole('option', { name: /PRJ-42 · North Terminal/ });
     fireEvent.change(screen.getByRole('combobox', { name: 'Scope' }), { target: { value: projectId } });
-    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ projectId, statement: 'profit_and_loss' })));
+    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ projectId, statement: 'profit_and_loss' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) })));
 
     projectGetSpy.mockRejectedValueOnce(new Error('private project lookup failure'));
     await client.invalidateQueries({ queryKey: ['financial-statements', 'mapped-project-name'] });
@@ -197,7 +197,7 @@ describe('Financial statements company scope (AC-007)', () => {
     await userEvent.click(within(error!).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Current native row')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Scope' })).toHaveValue(projectId);
-    expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ projectId, statement: 'profit_and_loss' }));
+    expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ projectId, statement: 'profit_and_loss' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) }));
     expect(projectGetSpy).toHaveBeenCalledTimes(3);
   });
 
@@ -238,7 +238,7 @@ describe('Financial statements company scope (AC-007)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Statement' }), { target: { value: 'profit_and_loss' } });
     await screen.findByRole('option', { name: /PRJ-42 · North Terminal/ });
     fireEvent.change(screen.getByRole('combobox', { name: 'Scope' }), { target: { value: projectId } });
-    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ projectId, statement: 'profit_and_loss' })));
+    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ projectId, statement: 'profit_and_loss' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) })));
     expect(screen.getByRole('combobox', { name: 'Scope' })).toHaveValue(projectId);
     expect(screen.getByText('Current native row')).toBeInTheDocument();
 
@@ -257,7 +257,7 @@ describe('Financial statements company scope (AC-007)', () => {
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Scope' }), { target: { value: 'company' } });
     expect(await screen.findByText('Current native row')).toBeInTheDocument();
-    expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'profit_and_loss' }));
+    expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'profit_and_loss' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) }));
   });
 
   // #1930: an accepted "Refresh now" must refetch the statement read so republished figures
@@ -283,7 +283,7 @@ describe('Financial statements company scope (AC-007)', () => {
     expect(screen.queryByText('Current native row')).not.toBeInTheDocument();
     expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({
       periodKind: 'month', periodStart: '2026-09-01', statement: 'trial_balance', viewKind: 'account_breakdown',
-    }));
+    }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) }));
   });
 
   it('#1930: a coalesced Refresh now leaves the statement read untouched', async () => {
@@ -399,17 +399,17 @@ describe('Financial statements company scope (AC-007)', () => {
     await screen.findByText('Current native row');
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Period type' }), { target: { value: 'quarter' } });
-    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ periodKind: 'quarter', periodStart: '2026-04-01' })));
+    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ periodKind: 'quarter', periodStart: '2026-04-01' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) })));
     fireEvent.change(screen.getByRole('combobox', { name: 'Statement' }), { target: { value: 'balance_sheet' } });
     expect(await screen.findByText(/As at 30 Jun 2026/)).toBeInTheDocument();
     expect(screen.getAllByText(/As at/)).toHaveLength(1);
     expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({
       periodKind: 'quarter', periodStart: '2026-04-01', statement: 'balance_sheet', viewKind: 'account_breakdown',
-    }));
+    }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) }));
     expect(screen.getByRole('table')).toHaveAccessibleName(/As at 30 Jun 2026/);
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Period type' }), { target: { value: 'fiscal_year' } });
-    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ periodKind: 'fiscal_year', periodStart: '2026-04-01' })));
+    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ periodKind: 'fiscal_year', periodStart: '2026-04-01' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) })));
   });
 
   it('AC-008 support: delayed complete reads retry the same selection and retain the saved update time and values during a failed refresh', async () => {
@@ -438,7 +438,7 @@ describe('Financial statements company scope (AC-007)', () => {
     expect(screen.getByTestId('snapshot-provenance')).toHaveTextContent(updated ?? '');
     expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({
       periodKind: 'month', periodStart: '2026-09-01', statement: 'trial_balance', viewKind: 'account_breakdown',
-    }));
+    }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) }));
     expect(screen.queryByText('private refresh failure')).not.toBeInTheDocument();
   });
 
@@ -492,16 +492,16 @@ describe('Financial statements company scope (AC-007)', () => {
     renderPage();
     await screen.findByText('Current native row');
     fireEvent.change(screen.getByRole('combobox', { name: 'Statement' }), { target: { value: 'profit_and_loss' } });
-    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'profit_and_loss' })));
+    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'profit_and_loss' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) })));
     fireEvent.change(screen.getByRole('combobox', { name: 'Scope' }), { target: { value: projectId } });
-    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ projectId, statement: 'profit_and_loss', viewKind: 'account_breakdown' })));
+    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ projectId, statement: 'profit_and_loss', viewKind: 'account_breakdown' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) })));
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Statement' }), { target: { value: 'trial_balance' } });
-    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'trial_balance' })));
+    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'trial_balance' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) })));
     expect(requestedInputs().some((input) => input.projectId === projectId && input.statement === 'trial_balance')).toBe(false);
     expect(screen.queryByRole('combobox', { name: 'Scope' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox', { name: 'Statement' }), { target: { value: 'profit_and_loss' } });
-    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'profit_and_loss' })));
+    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'profit_and_loss' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) })));
     expect(screen.getByRole('combobox', { name: 'Scope' })).toHaveValue('company');
     expect(screen.queryByText('Native Mapped Project')).not.toBeInTheDocument();
   });
@@ -510,9 +510,9 @@ describe('Financial statements company scope (AC-007)', () => {
     const { client } = renderPage();
     await screen.findByText('Current native row');
     fireEvent.change(screen.getByRole('combobox', { name: 'Statement' }), { target: { value: 'profit_and_loss' } });
-    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'profit_and_loss' })));
+    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ statement: 'profit_and_loss' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) })));
     fireEvent.change(screen.getByRole('combobox', { name: 'Scope' }), { target: { value: projectId } });
-    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ projectId, statement: 'profit_and_loss' })));
+    await waitFor(() => expect(readSpy).toHaveBeenLastCalledWith(expect.objectContaining({ projectId, statement: 'profit_and_loss' }), expect.objectContaining({ state: 'complete', scopes: expect.any(Array) })));
 
     catalogueSpy.mockResolvedValue(catalogue(false));
     await client.invalidateQueries({

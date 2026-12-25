@@ -188,7 +188,7 @@ const FinancialStatements: React.FC = () => {
     if (changed) return false;
     return Date.now() < refreshWatch.deadline ? REFRESH_POLL_INTERVAL_MS : false;
   };
-  const readQuery = useFinancialStatement(selection, Boolean(catalogueQuery.eligible && selection), pollStatementRead);
+  const readQuery = useFinancialStatement(selection, Boolean(catalogueQuery.eligible && selection), pollStatementRead, catalogue);
   const detailRead = readQuery.data;
   const isValidRead = selection !== null && completeDetailRead(detailRead);
   if (isValidRead && detailRead !== undefined && detailRead.state === 'complete' && detailRead.generation !== null) {

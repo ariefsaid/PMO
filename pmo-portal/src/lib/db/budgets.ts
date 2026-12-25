@@ -650,6 +650,14 @@ export async function listBudgetVersions(projectId: string): Promise<BudgetVersi
   return listBudgetVersionsPaged(projectId);
 }
 
+const askErpnextBinding = async () =>
+  await supabase.from('external_org_bindings').select('version_major,activated_at').eq('external_tier', 'erpnext').maybeSingle();
+let erpnextBindingInFlight: ReturnType<typeof askErpnextBinding> | null = null;
+/** The two archive readers below run together, so they share one read of the ERPNext binding (#3757). */
+function readErpnextBinding() {
+  return erpnextBindingInFlight ??= askErpnextBinding().finally(() => { erpnextBindingInFlight = null; });
+}
+
 /**
  * Reads live ERPNext v16 account budgets for a project's versions. These rows drive
  * the archive prompt and the FR-BUD-122 project banner; the archive RPC re-checks
@@ -658,11 +666,7 @@ export async function listBudgetVersions(projectId: string): Promise<BudgetVersi
 export async function listBudgetArchiveLiveTargets(versionIds: readonly string[]): Promise<BudgetArchiveLiveTarget[]> {
   if (versionIds.length === 0) return [];
   // The binding read and the mirror scan are independent: one wave, not two.
-  const bindingRead = supabase
-    .from('external_org_bindings')
-    .select('version_major,activated_at')
-    .eq('external_tier', 'erpnext')
-    .maybeSingle();
+  const bindingRead = readErpnextBinding();
   const mirrorScan = fetchAllPages(async (from, to) => {
     const result = await supabase
       .from('budget_push_mirror_rows')
@@ -706,11 +710,7 @@ export async function listBudgetArchiveLiveTargets(versionIds: readonly string[]
  */
 export async function listLegacyBudgetArchiveLiveTargets(versionIds: readonly string[]): Promise<BudgetArchiveLiveTarget[]> {
   if (versionIds.length === 0) return [];
-  const bindingRead = supabase
-    .from('external_org_bindings')
-    .select('version_major,activated_at')
-    .eq('external_tier', 'erpnext')
-    .maybeSingle();
+  const bindingRead = readErpnextBinding();
   const mirrorScan = fetchAllPages(async (from, to) => {
     const result = await supabase
       .from('budget_version_erp_mirror')

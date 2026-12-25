@@ -23,5 +23,6 @@ it('does not start the count while a lazy route has not drawn its first content'
   view.rerender(wrap(<h1>Sales</h1>));
   await act(async () => { await vi.advanceTimersByTimeAsync(50); });
   expect(screen.getByText('Sales')).toBeInTheDocument();
+  await act(async () => { await vi.advanceTimersByTimeAsync(50); }); // the count first looks for a list read that starts with it
   expect(reads).toHaveBeenCalledTimes(1);
 });
