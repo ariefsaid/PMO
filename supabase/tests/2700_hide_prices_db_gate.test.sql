@@ -179,7 +179,7 @@ select is((select md5(string_agg(tablename || '|' || policyname || '|' || permis
                                  E'\n' order by tablename, policyname))
              from pg_policies where schemaname = 'public' and cmd in ('SELECT', 'ALL') and policyname <> 'price_hidden_deny'
               and tablename in ('procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines','po_variations','po_variation_lines','equipment_plans','equipment_plan_lines')),
-  '502499c51ec3fd7029b84ec9b8dc0194', 'AC-HPG-006 the read rules the masked views copy are unchanged (policy hash of the nine tables)');
+  '89ab9cf5868647113b6b4cdf12991d50', 'AC-HPG-006 the read rules the masked views copy are unchanged (policy hash of the nine tables)');
 
 -- Every table that carries a price the ruling names refuses a person who may not see prices.
 select is_empty($$ select t from unnest(array['procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines',

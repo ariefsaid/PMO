@@ -1,4 +1,4 @@
--- 3097: a read rule holds its parent check in a function, so the database works it out only when the role does not answer the rule.
+-- 3097: a read rule asks a function for the parent records the person may see, once per read and only when the role does not answer the rule.
 -- A check written inside the rule is planned for every read with all the rules of the parent. These tests stop that from coming back.
 begin;
 create extension if not exists pgtap;
@@ -8,8 +8,8 @@ select is_empty($$select tablename, policyname from pg_policies where schemaname
     and qual ~ 'EXISTS \(' and tablename not in ('project_documents', 'work_order_history')$$,
   'no narrowing read rule holds a parent check itself: put it in a rule_ function');
 select is_empty($$select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^rule_(sees|own|project_or_own|receives|rental)_'
-    and (prosecdef or provolatile <> 's' or prolang <> (select oid from pg_language where lanname = 'plpgsql'))$$,
-  'every rule_ function runs as the caller, is stable, and is plpgsql');
+    and (pronargs > 0 or prosecdef or provolatile <> 's' or prolang <> (select oid from pg_language where lanname = 'plpgsql'))$$,
+  'every rule_ function answers for the whole read (no argument), runs as the caller, is stable, and is plpgsql');
 select is_empty($$select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^rule_(sees|own|project_or_own|receives|rental)_'
     and (has_function_privilege('anon', oid, 'execute') or not has_function_privilege('authenticated', oid, 'execute'))$$,
   'signed-in people may run the rule_ functions, and visitors may not');
