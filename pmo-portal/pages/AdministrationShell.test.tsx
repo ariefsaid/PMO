@@ -497,11 +497,12 @@ describe('Administration route-backed shell', () => {
 
   it('keeps general organization settings in their named view with one page Save', async () => {
     renderShell('/administration/integrations');
-    const feedback = await screen.findByText('Feedback and surveys');
-    expect(feedback).not.toBeVisible();
+    const settingsView = await screen.findByRole('button', { name: 'Organization settings' });
+    // The settings view reads its own data, so it is not on the page before a person opens it (#3757).
+    expect(screen.queryByText('Feedback and surveys')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Organization settings' }));
-    expect(feedback).toBeVisible();
+    fireEvent.click(settingsView);
+    expect(await screen.findByText('Feedback and surveys')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(screen.getByText('Organization integrations panel')).not.toBeVisible();
   });

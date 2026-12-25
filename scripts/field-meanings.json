@@ -754,7 +754,7 @@
         "stores": "id",
         "local": "projectId",
         "options": "projectOptions.filter((option) => option.value).map((option) => ({ ...option, disabled: projectsQuery.isPending || projectsQuery.isError }))",
-        "sourceCall": "const projectsQuery = useProjectPickerOptions();",
+        "sourceCall": "const projectsQuery = useProjectPickerOptions(canReview);",
         "optionFlow": [
           "const projectOptions = useMemo(() => { const projects = projectsQuery.data ?? []; return [{ value: '', label: t('timesheets:review.allProjects', 'All projects') }, ...projects.map((p) => ({ value: p.id, label: projectDisplayName(p) }))]; }, [projectsQuery.data, t]);"
         ],

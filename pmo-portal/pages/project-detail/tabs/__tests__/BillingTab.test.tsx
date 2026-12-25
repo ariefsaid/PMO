@@ -303,10 +303,9 @@ describe('BillingTab', () => {
   });
 
   it('W6 on the Contract tab the document register is read only once a claim drawer or evidence dialog opens', async () => {
-    const view = renderTab('c1', '/', 'contract-time-materials');
+    renderTab('c1', '/', 'contract-time-materials');
     expect(h.docEnabled.length).toBeGreaterThan(0);
     expect(h.docEnabled.every((enabled) => enabled === false)).toBe(true);
-    view.unmount?.();
     cleanup();
     h.docEnabled.length = 0;
     renderTab('c1', '/projects/p1/contract?open=k1&openType=billingClaim', 'contract-time-materials');

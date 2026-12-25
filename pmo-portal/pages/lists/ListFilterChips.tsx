@@ -58,8 +58,8 @@ function listFilterFields(defs: readonly ListFilterDef[], t: TFunction): FilterF
     return {
       id: def.key, label: def.label, type: 'select',
       options: def.options ?? [],
-      ...(def.loadOptions ? { loadOptions: def.loadOptions } : {}),
-      ...(def.resolveValues ? { resolveValues: def.resolveValues } : {}),
+      loadOptions: def.loadOptions,
+      resolveValues: def.resolveValues,
       // Leave room for the chip menu. The filter button keeps its full accessible name.
       renderValue: ({ options, value, labels }) => {
         const option = options[0];
