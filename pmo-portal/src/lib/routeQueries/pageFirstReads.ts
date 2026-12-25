@@ -231,7 +231,6 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       void start({ queryKey: ['equipment-assets', orgId, 'one', assetId], queryFn: () => repositories.equipment.getAsset(assetId) });
       if (!client.getQueryData(projectKeys.all(orgId))) void start({ queryKey: [...projectKeys.all(orgId), 'picker'], queryFn: () => repositories.project.listPickerOptions() });
       void start({ queryKey: ['equipment-usage-totals', orgId, usage], queryFn: () => repositories.equipment.listUsageTotals(usage) });
-      void start({ queryKey: ['equipment-usage', orgId, usage], queryFn: () => repositories.equipment.listUsage(usage) });
       void start(subjectDocumentsQuery(orgId, 'equipment', assetId));
       // The page hides the rental terms while someone views as another role. An equipment officer's right depends on who owns the machine.
       if (identity.role === identity.profileRole && can('manage', 'equipmentAvailability', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null, record: { ownership: 'owned' } })) void start({ queryKey: ['equipment-availability', orgId, 'terms', assetId], queryFn: () => repositories.equipmentAvailability.listRentalTerms(assetId) });

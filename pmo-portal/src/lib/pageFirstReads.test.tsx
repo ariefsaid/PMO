@@ -54,7 +54,7 @@ import { useAttendanceTarget } from '@/src/hooks/useAttendanceRate';
 import { useCheckInRequests } from '@/src/hooks/usePhoneCheckIn';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useProjectConsumption, useStockDocuments, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
-import { useEquipmentAllocations, useEquipmentAsset, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
+import { useEquipmentAllocations, useEquipmentAsset, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
 import { useRentalTermHistory } from '@/src/hooks/useEquipmentAvailability';
 import { useUserView } from '@/src/hooks/useUserViews';
 import { useIssueClosingReport, useIssueClosingReportSettings } from '@/src/hooks/useIssueClosingReport';
@@ -194,8 +194,8 @@ it('projects: an Engineer opens on their own projects, so no row figures start',
 
 it('a machine: the page finds the machine, its usage, costs and documents already read', async () => {
   const range = { from: monthStart(orgDayNow(), -11), to: orgDayNow() };
-  expect(await lateKeys('/equipment/assets/m1', 8, () => {
-    useEquipmentAsset('m1'); useProjectPickerOptions(); useEquipmentUsageTotals({ assetId: 'm1', ...range }); useEquipmentUsage({ assetId: 'm1', ...range });
+  expect(await lateKeys('/equipment/assets/m1', 7, () => {
+    useEquipmentAsset('m1'); useProjectPickerOptions(); useEquipmentUsageTotals({ assetId: 'm1', ...range });
     useEquipmentCosting(false, 'm1'); useEquipmentAllocations({ assetId: 'm1', ...range }); useSubjectDocuments('equipment', 'm1'); useRentalTermHistory('m1', true);
   })).toEqual([]);
 });
@@ -204,6 +204,8 @@ it('a machine: the page starts the one machine and its costing by id, not the re
   prefetchPrimaryRoute(fresh(), '/equipment/assets/m1', identity);
   await waitFor(() => expect(r.asset).toHaveBeenCalledWith('m1'));
   await waitFor(() => expect(r.costing).toHaveBeenCalledWith(false, 'm1'));
+  // The usage records fill a closed breakdown: the page reads them when it opens.
+  expect(r.usage).not.toHaveBeenCalled();
   expect(r.assets).not.toHaveBeenCalled();
 });
 
