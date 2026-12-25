@@ -14,6 +14,7 @@ const h = vi.hoisted(() => {
     return builder;
   };
   builder.range = () => builder;
+  builder.limit = () => builder;
   builder.in = (...args: unknown[]) => {
     calls.eq.push(['in', ...args]);
     return builder;
