@@ -37,6 +37,7 @@ function makeI18n(lng: 'en' | 'id') {
 const h = vi.hoisted(() => ({
   detail: null as unknown,
   detailPending: false,
+  settingsStrict: [] as boolean[],
   hoursReads: [] as (string | undefined)[],
   dayHoursReads: [] as (string | undefined)[],
   names: undefined as unknown as Array<{ id: string; full_name: string }> | undefined,
@@ -136,7 +137,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.qsRevenue }) }));
 vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
-  useDsrStockSettings: () => ({ data: { enabled: h.stockOn, items: 'all' } }),
+  useDsrStockSettings: (_enabled?: boolean, strict?: boolean) => (h.settingsStrict.push(strict === true), { data: { enabled: h.stockOn, items: 'all' } }),
   useDsrStockPreviewFacts: (_input: unknown, enabled: boolean) => ({ isError: enabled && h.stockError, data: enabled ? h.stockFacts : undefined }),
 }));
 
@@ -186,7 +187,7 @@ const chooseReportAction = async (label: string) => {
 
 beforeEach(() => {
   h.observeDetailCache = false;
-  h.detailPending = false; h.hoursReads = []; h.dayHoursReads = [];
+  h.detailPending = false; h.settingsStrict = []; h.hoursReads = []; h.dayHoursReads = [];
   h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
   h.userId = 'eng'; h.realRole = 'Engineer'; h.pm = 'pm'; h.pmName = 'Rina Wati'; h.noItems = false; h.equipment = []; h.peopleHours = '8';
   h.route = { routeKind: 'finance_admin', approvers: [] };
@@ -235,6 +236,12 @@ describe('site report record — walk fixes', () => {
     renderPage();
     expect(h.hoursReads).toContain('r1');
     expect(h.dayHoursReads).toContain('r1');
+  });
+  it('reads the stock setting under one key whether or not the report has stock lines (#3757)', () => {
+    h.detail = make('submitted');
+    renderPage();
+    expect(h.settingsStrict.length).toBeGreaterThan(0);
+    expect(h.settingsStrict.every(Boolean)).toBe(true);
   });
   it('renders inside the record template with the parent in the top bar', () => {
     h.detail = make('draft');

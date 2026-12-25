@@ -247,7 +247,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
   const m = useDailySiteReportMutations(report.project_id);
   const checkStock = mayValidate && detail.consumables.length > 0;
-  const settingsRead = useDsrStockSettings(true, checkStock);
+  // Always the strict read: one cached answer for every state of the page. A failed read still means "off" unless stock is being checked (#3757).
+  const settingsRead = useDsrStockSettings(true, true);
   const stockSettings = settingsRead.data;
   const stockOn = stockSettings?.enabled === true;
   const stockPreviewOn = stockOn && checkStock;
