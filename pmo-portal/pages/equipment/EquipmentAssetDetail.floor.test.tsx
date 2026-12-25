@@ -19,7 +19,10 @@ const assetPages = (rows: unknown[], over: Record<string, unknown> = {}) => ({
   fetchNextPage: h.fetchAssetPage, refetch: vi.fn(), ...over,
 });
 vi.mock('@/src/hooks/useEquipment', () => ({
-  useEquipmentAssetPages: () => h.assets,
+  useEquipmentAsset: (id: string) => {
+    const a = h.assets as { data?: { pages: Array<{ rows: Array<{ id: string }> }> }; isPending: boolean; isError: boolean; refetch: () => void };
+    return { data: a.data ? a.data.pages.flatMap((page) => page.rows).find((row) => row.id === id) ?? null : undefined, isPending: a.isPending, isError: a.isError, refetch: a.refetch };
+  },
   useEquipmentCosting: (history?: boolean) => { h.costingArgs.push(history); return h.costing; },
   useEquipmentAllocations: () => h.allocations,
   useEquipmentUsageTotals: () => h.totals,

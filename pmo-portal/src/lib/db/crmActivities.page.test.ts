@@ -11,6 +11,7 @@ const h = vi.hoisted(() => {
     select: [] as unknown[],
     eq: [] as unknown[],
     in: [] as unknown[],
+    is: [] as unknown[],
     or: [] as unknown[],
     order: [] as unknown[],
     limit: [] as unknown[],
@@ -20,7 +21,7 @@ const h = vi.hoisted(() => {
     (calls[name] as unknown[]).push(args.length === 1 ? args[0] : args);
     return builder;
   };
-  for (const k of ['select', 'eq', 'in', 'or', 'order', 'limit'] as const) builder[k] = chain(k);
+  for (const k of ['select', 'eq', 'in', 'is', 'or', 'order', 'limit'] as const) builder[k] = chain(k);
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const from = vi.fn((table: string) => {
     calls.from.push(table);
@@ -35,6 +36,7 @@ import {
   ACTIVITY_PAGE_SIZE,
   listActivitiesPage,
   listActivitiesForContactsPage,
+  listActivitiesForCompanyPage,
 } from './crmActivities';
 import { AppError } from '@/src/lib/appError';
 
@@ -108,5 +110,22 @@ describe('#1990 listActivitiesForContactsPage', () => {
     const page = await listActivitiesForContactsPage([], null);
     expect(h.from).not.toHaveBeenCalled();
     expect(page).toEqual({ rows: [], nextCursor: null });
+  });
+});
+
+describe('#3757 listActivitiesForCompanyPage', () => {
+  it('reads one page by company through an inner join on live contacts, newest-first, without a contact list', async () => {
+    h.result.value = { data: [row(0), row(1)], error: null };
+    const page = await listActivitiesForCompanyPage('co1', null);
+    expect(h.calls.from).toEqual(['crm_activities']);
+    expect(h.calls.select).toEqual(['*, person:contacts!inner(company_id, archived_at)']);
+    expect(h.calls.eq).toContainEqual(['person.company_id', 'co1']);
+    expect(h.calls.is).toContainEqual(['person.archived_at', null]);
+    expect(h.calls.order).toEqual([
+      ['occurred_at', { ascending: false }],
+      ['id', { ascending: false }],
+    ]);
+    expect(h.calls.limit).toEqual([ACTIVITY_PAGE_SIZE + 1]);
+    expect(page.rows).toHaveLength(2);
   });
 });

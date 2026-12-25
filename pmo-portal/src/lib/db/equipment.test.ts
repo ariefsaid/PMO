@@ -18,9 +18,10 @@ const h = vi.hoisted(() => {
   const chain = (name: keyof typeof calls) => (...a: unknown[]) => { (calls[name] as unknown[]).push(a.length === 1 ? a[0] : a); return builder; };
   for (const k of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'limit', 'range', 'insert', 'update', 'delete', 'or', 'not'] as const) builder[k] = chain(k);
   builder.single = () => { calls.single++; return builder; };
+  builder.maybeSingle = () => builder;
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
-  const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Promise.resolve(result.value); });
+  const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Object.assign(Promise.resolve(result.value), { eq: (...e: unknown[]) => { calls.eq.push(e); return Promise.resolve(result.value); } }); });
   return { from, rpc, calls, result };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
@@ -110,6 +111,17 @@ describe('AC-EQU-017 asset reference reads and writes', () => {
     expect(h.calls.is).toEqual([['archived_at', null]]);
     expect(h.calls.order).toEqual(['code', 'id']);
     expect(h.calls.range).toEqual([[0, LIST_LIMIT]]);
+  });
+
+  it('#3757 getAsset reads one live machine by id, and null when it is missing or archived', async () => {
+    h.result.value = { data: null, error: null };
+    expect(await dal.getAsset('a1')).toBeNull();
+    expect(h.calls.from).toEqual(['equipment_assets']);
+    expect(h.calls.eq).toEqual([['id', 'a1']]);
+    expect(h.calls.is).toEqual([['archived_at', null]]);
+    expect(h.calls.range).toEqual([]);
+    h.result.value = { data: { id: 'a1' }, error: null };
+    expect(await dal.getAsset('a1')).toEqual({ id: 'a1' });
   });
 
   it('C8 EquipmentAssets.tsx:117 resumes the bounded register at the next offset', async () => {
@@ -297,6 +309,9 @@ describe('AC-EQU-017 costing settings and preview', () => {
       ['list_equipment_costing', { p_include_history: false }],
       ['list_equipment_costing', { p_include_history: true }],
     ]);
+    h.calls.eq.length = 0;
+    await dal.listCosting(false, 'a1');
+    expect(h.calls.eq).toEqual([['asset_id', 'a1']]);
   });
 
   it('AC-EQU-017 saveCosting returns the key, version and whether anything changed', async () => {

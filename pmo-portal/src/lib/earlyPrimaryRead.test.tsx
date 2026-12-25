@@ -124,6 +124,20 @@ it('starts project and work-order records with the same keys used by their scree
   expect(reads.workOrder).toHaveBeenCalledTimes(1);
 });
 
+it('#3757 the old sales address starts the project read at once, only while the sales pipeline is on', async () => {
+  reads.project.mockReset().mockResolvedValue({ id: 'p1' });
+  const off = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  off.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { sales_pipeline: false }, states: {} });
+  prefetchPrimaryRoute(off, '/sales/p1', identity);
+  await new Promise((done) => setTimeout(done, 20));
+  expect(reads.project).not.toHaveBeenCalled();
+  const on = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  on.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { sales_pipeline: true }, states: {} });
+  prefetchPrimaryRoute(on, '/sales/p1', identity);
+  await waitFor(() => expect(on.getQueryData(['project', 'org-1', 'p1'])).toEqual({ id: 'p1' }));
+  expect(reads.project).toHaveBeenCalledTimes(1);
+});
+
 it('starts the work-order list but leaves the materials view to its own query', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   reads.workOrders.mockReset().mockResolvedValue([]);

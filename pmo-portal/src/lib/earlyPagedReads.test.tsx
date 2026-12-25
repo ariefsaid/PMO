@@ -19,7 +19,6 @@ const identity = { userId: 'user-1', orgId: 'org-1', role: 'Admin' as const, pro
 // early read that stored a ready-made page list was wrapped a second time and the breadcrumb crashed the whole app.
 it.each([
   ['/equipment', ['equipment-assets', 'org-1', 'pages'], 0],
-  ['/equipment/assets/a1', ['equipment-assets', 'org-1', 'pages'], 0],
   ['/stock/ledger', ['stock-ledger', 'org-1', {}], undefined],
   ['/stock/documents', ['stock-documents', 'org-1', {}], undefined],
   ['/contacts/c1', ['contact-meetings', 'org-1', 'c1'], 0],

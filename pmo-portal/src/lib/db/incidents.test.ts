@@ -221,6 +221,15 @@ describe('AC-IN-002 getIncident', () => {
     expect(row?.type).toBe('Spill');
   });
 
+  it('#3757: reads the assignee, project and work order names with the issue', async () => {
+    h.result.value = { data: { id: 'i1' }, error: null };
+    await getIncident('i1');
+    const select = String(h.calls.select?.[0] ?? '');
+    expect(select).toContain('assignee:profiles!assignee_id(full_name, email)');
+    expect(select).toContain('project:projects!project_id(name, short_name)');
+    expect(select).toContain('work_order:work_orders!work_order_id(wo_number, title)');
+  });
+
   it('AC-IN-002: returns null when no row found', async () => {
     h.result.value = { data: null, error: null };
     await expect(getIncident('missing')).resolves.toBeNull();

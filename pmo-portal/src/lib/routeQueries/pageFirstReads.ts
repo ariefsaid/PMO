@@ -228,15 +228,14 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       const { orgId } = identity;
       const today = orgDayNow();
       const usage = { assetId, from: addMonths(today, -11), to: today };
-      void start(firstPage(['equipment-assets', orgId, 'pages'], () => repositories.equipment.listAssets(0), 0));
+      void start({ queryKey: ['equipment-assets', orgId, 'one', assetId], queryFn: () => repositories.equipment.getAsset(assetId) });
       if (!client.getQueryData(projectKeys.all(orgId))) void start({ queryKey: [...projectKeys.all(orgId), 'picker'], queryFn: () => repositories.project.listPickerOptions() });
       void start({ queryKey: ['equipment-usage-totals', orgId, usage], queryFn: () => repositories.equipment.listUsageTotals(usage) });
-      void start({ queryKey: ['equipment-usage', orgId, usage], queryFn: () => repositories.equipment.listUsage(usage) });
       void start(subjectDocumentsQuery(orgId, 'equipment', assetId));
       // The page hides the rental terms while someone views as another role. An equipment officer's right depends on who owns the machine.
       if (identity.role === identity.profileRole && can('manage', 'equipmentAvailability', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null, record: { ownership: 'owned' } })) void start({ queryKey: ['equipment-availability', orgId, 'terms', assetId], queryFn: () => repositories.equipmentAvailability.listRentalTerms(assetId) });
       if (!may('view', 'equipmentCosting')) return;
-      void start({ queryKey: ['equipment-costing', orgId, false], queryFn: () => repositories.equipment.listCosting(false) });
+      void start({ queryKey: ['equipment-costing', orgId, false, assetId], queryFn: () => repositories.equipment.listCosting(false, assetId) });
       void start({ queryKey: ['equipment-allocations', orgId, usage], queryFn: () => repositories.equipment.listAllocations(usage) });
     },
   },
@@ -264,7 +263,6 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       if (!may('view', 'contact')) return;
       void start({ queryKey: ['contact', orgId, id], queryFn: () => repositories.contact.get(id) });
       void start(firstPage(['contact-meetings', orgId, id], () => repositories.meeting.listForContact(id, 0), 0));
-      void start({ queryKey: ['companies', orgId, 'options'], queryFn: ({ signal }) => repositories.company.listOptions(signal), staleTime: 5 * 60_000 });
     },
   },
   '/views/': {

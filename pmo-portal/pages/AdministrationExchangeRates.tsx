@@ -14,7 +14,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useFxRates, useFxRateMutations } from '@/src/hooks/useFxRates';
 import { FX_RATE_PAGE_SIZE } from '@/src/lib/db/fxRates';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
-import { useUsers } from '@/src/hooks/useUsers';
+import { useProfileNamesByIds } from '@/src/hooks/useProfileNames';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
 import { missingFxRateDates } from '@/src/lib/import/fxRatePreview';
@@ -58,9 +58,12 @@ const AdministrationExchangeRates: React.FC = () => {
   const rates = useFxRates(cursor, ...(pageSize === FX_RATE_PAGE_SIZE ? [] : [pageSize] as const));
   // C13 (#1012, migration 0291): the rate trigger stamps `created_by` / `updated_by` / `updated_at`
   // on every row and the screen never rendered them, so "who set this rate" had no answer here.
-  // The directory is a SECOND, independent read: if it fails the rates stay readable and the person
-  // is named as unknown (with the error card and its own Retry under the table), never left blank.
-  const users = useUsers();
+  // The names are a SECOND, independent read, only for the people on this page: if it fails the rates
+  // stay readable and the person is named as unknown (with the error card and its own Retry under the
+  // table), never left blank.
+  const users = useProfileNamesByIds(
+    (rates.data?.rows ?? []).flatMap((row) => { const id = row.updated_by ?? row.created_by; return id ? [id] : []; }),
+  );
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [manualError, setManualError] = useState<SubmitError | null>(null);

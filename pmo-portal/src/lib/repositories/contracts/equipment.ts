@@ -3,6 +3,7 @@ import type * as dal from '@/src/lib/db/equipment';
 
 export interface EquipmentRepository {
   listAssets: typeof dal.listAssets;
+  getAsset: typeof dal.getAsset;
   countAssets: typeof dal.countAssets;
   searchAssetPickerOptions: typeof dal.searchAssetPickerOptions;
   identitiesByIds: typeof dal.listAssetIdentitiesByIds;
