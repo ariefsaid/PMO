@@ -5,7 +5,7 @@ import React from 'react';
 
 const { equipment, externalDomainOwnership } = vi.hoisted(() => ({
   equipment: {
-    listAssets: vi.fn(), countAssets: vi.fn(), createAsset: vi.fn(), updateAsset: vi.fn(), listUsage: vi.fn(), saveUsage: vi.fn(),
+    listAssets: vi.fn(), getAsset: vi.fn(), countAssets: vi.fn(), createAsset: vi.fn(), updateAsset: vi.fn(), listUsage: vi.fn(), saveUsage: vi.fn(),
     transitionUsage: vi.fn(), approveWeek: vi.fn(), archiveUsage: vi.fn(), listUsageTotals: vi.fn(), listCosting: vi.fn(),
     saveCosting: vi.fn(), endCosting: vi.fn(), previewCosting: vi.fn(), listAllocations: vi.fn(),
     listRegister: vi.fn(), listMaintenance: vi.fn(), listPickers: vi.fn(), listPendingChanges: vi.fn(),
@@ -18,7 +18,7 @@ let org: string | undefined = 'org-1';
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: org } }) }));
 
 import {
-  EQUIPMENT_QUERY_ROOTS, useEquipmentAssetPages, useEquipmentUsage, useEquipmentUsageTotals, useEquipmentCosting,
+  EQUIPMENT_QUERY_ROOTS, useEquipmentAsset, useEquipmentAssetPages, useEquipmentUsage, useEquipmentUsageTotals, useEquipmentCosting,
   useEquipmentAllocations, useSaveUsage, useTransitionUsage, useApproveWeek, useArchiveUsage, useSaveCosting,
   useEndCosting, usePreviewCosting,
 } from './useEquipment';
@@ -147,6 +147,21 @@ describe('AC-EQU-017 equipment hooks', () => {
       const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
       for (const root of roots) expect(keys).toContain(root);
     }
+  });
+
+  it('#3757 one machine and its costing are read by id, and a costing save reads both again', async () => {
+    equipment.getAsset.mockResolvedValue({ id: 'a1' });
+    equipment.listCosting.mockResolvedValue([]);
+    const { result } = renderHook(() => ({
+      asset: useEquipmentAsset('a1'), costing: useEquipmentCosting(false, 'a1'), save: useSaveCosting(),
+    }), { wrapper: wrap(fresh()) });
+    await waitFor(() => expect(result.current.asset.isSuccess && result.current.costing.isSuccess).toBe(true));
+    expect(equipment.getAsset).toHaveBeenCalledExactlyOnceWith('a1');
+    expect(equipment.listCosting).toHaveBeenCalledExactlyOnceWith(false, 'a1');
+    expect(equipment.listAssets).not.toHaveBeenCalled();
+    await act(async () => { await result.current.save.mutateAsync({ asset_id: 'a1', basis: 'none', effective_from: '2026-09-01' }); });
+    await waitFor(() => expect(equipment.getAsset).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(equipment.listCosting).toHaveBeenCalledTimes(2));
   });
 
   it('#2112 a usage save or archive leaves the asset list alone', async () => {

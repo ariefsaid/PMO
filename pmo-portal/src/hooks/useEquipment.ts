@@ -64,11 +64,20 @@ export function useEquipmentUsageTotals(q: { projectId?: string; assetId?: strin
     enabled: Boolean(orgId && q.from && q.to) && namesOne(q),
   });
 }
-export function useEquipmentCosting(includeHistory = false) {
+/** One machine by id (#3757), live only: an archived or unreadable machine comes back null. */
+export function useEquipmentAsset(id: string | undefined) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['equipment-costing', orgId, includeHistory],
-    queryFn: () => repositories.equipment.listCosting(includeHistory),
+    queryKey: ['equipment-assets', orgId, 'one', id ?? ''],
+    queryFn: () => repositories.equipment.getAsset(id as string),
+    enabled: Boolean(orgId && id),
+  });
+}
+export function useEquipmentCosting(includeHistory = false, assetId?: string) {
+  const orgId = useOrgId();
+  return useQuery({
+    queryKey: ['equipment-costing', orgId, includeHistory, ...(assetId ? [assetId] : [])],
+    queryFn: () => assetId ? repositories.equipment.listCosting(includeHistory, assetId) : repositories.equipment.listCosting(includeHistory),
     enabled: Boolean(orgId),
   });
 }

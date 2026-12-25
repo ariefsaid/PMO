@@ -295,7 +295,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
     // #3097: the machines on a work order (list, assign, take off).
     // ux3551: the server-searched asset picker (searched options, and the by-id naming read).
     expect(Object.keys(repositories.equipment).sort()).toEqual(
-      ['acceptAssetMatches', 'approveWeek', 'archiveUsage', 'assignEquipmentToWorkOrder', 'countAssets', 'createAsset', 'deleteAsset', 'endCosting', 'identitiesByIds', 'listAllocations', 'listAssetMatches', 'listAssets', 'listCosting',
+      ['acceptAssetMatches', 'approveWeek', 'archiveUsage', 'assignEquipmentToWorkOrder', 'countAssets', 'createAsset', 'deleteAsset', 'endCosting', 'getAsset', 'identitiesByIds', 'listAllocations', 'listAssetMatches', 'listAssets', 'listCosting',
         'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'listWorkOrderEquipment', 'previewCosting', 'saveCosting', 'saveUsage', 'searchAssetPickerOptions', 'sendEquipmentCommand', 'transitionUsage', 'unassignEquipmentFromWorkOrder', 'updateAsset'].sort(),
     );
   });
