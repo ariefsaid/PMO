@@ -75,8 +75,7 @@ for (const lang of LANGS) {
 
       test(`(1) /sales: held Won+Lost reads hold their space`, async ({ page }) => {
         await pinLocale(page, lang.code, lang.numberLocale);
-        await signIn(page, 'exec@acme.test');
-        await page.goto('/sales');
+        await signIn(page, 'exec@acme.test', { goto: '/sales' });
         await expect(page.getByRole('searchbox').first()).toBeVisible();
         let release: () => void = () => undefined;
         const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -106,8 +105,7 @@ for (const lang of LANGS) {
 
       test(`(2) Receivables: chip row holds its space until the mode lands`, async ({ page }) => {
         await pinLocale(page, lang.code, lang.numberLocale);
-        await signIn(page, 'finance@acme.test');
-        await page.goto('/finance/receivables');
+        await signIn(page, 'finance@acme.test', { goto: '/finance/receivables' });
         await page.waitForLoadState('networkidle').catch(() => undefined);
         let release: () => void = () => undefined;
         const gate = new Promise<void>((resolve) => { release = resolve; });

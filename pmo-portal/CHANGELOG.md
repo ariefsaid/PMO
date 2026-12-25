@@ -10,6 +10,20 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.55.1](https://github.com/ariefsaid/PMO/compare/v0.55.0...v0.55.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* Approvals reads each list once and the waiting count is kept between pages ([#3760](https://github.com/ariefsaid/PMO/issues/3760)) ([aea5161](https://github.com/ariefsaid/PMO/commit/aea51613691925768dbe303edf4d92e0358a12b3))
+* the page timer counts the wait for sign-in data on the first open ([36a5f54](https://github.com/ariefsaid/PMO/commit/36a5f548b21865c980b455d3070ee08b840f3d1a))
+
+
+### Performance
+
+* Approvals lists wait up to 5 s for the shared inbox read instead of reading twice ([#3757](https://github.com/ariefsaid/PMO/issues/3757)) ([0cfd37e](https://github.com/ariefsaid/PMO/commit/0cfd37ee15aa6c35caebef9c0b0fd2a9b888e0f9))
+* the waiting count survives a page reload for its own 3 minutes ([#3757](https://github.com/ariefsaid/PMO/issues/3757)) ([c2bdedb](https://github.com/ariefsaid/PMO/commit/c2bdedb8b060aafb9a66c468ec40bcde3ddce20a))
+
 ## [0.55.0](https://github.com/ariefsaid/PMO/compare/v0.54.1...v0.55.0) (2026-12-25)
 
 
