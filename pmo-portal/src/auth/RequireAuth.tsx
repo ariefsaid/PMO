@@ -22,6 +22,7 @@ import { useOrgDefaultsReady } from '@/src/hooks/useResolvedLocale';
 /** Full-page loading state — the shape of an app page while the session resolves. */
 const AuthLoading: React.FC = () => (
   <div
+    data-first-content="pending" // the page timer (useRouteFirstData) counts this wait as part of the open
     className="min-h-[100dvh] bg-secondary/35"
   >
     <ListState
