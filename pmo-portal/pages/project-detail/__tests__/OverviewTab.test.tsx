@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { makeTestQueryClient } from '@/test/testQueryClient';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -11,7 +13,7 @@ import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
  * ProjectSections. Keep this guard path bound to the active Overview area and its role lenses.
  * Money arithmetic, honest unknowns and a11y details remain owned by the focused live suites.
  */
-const h = vi.hoisted(() => ({ role: 'Finance' as string }));
+const h = vi.hoisted(() => ({ role: 'Finance' as string, attentionArgs: [] as unknown[][] }));
 
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role, canImpersonate: false, viewAs: vi.fn() }),
@@ -39,7 +41,7 @@ vi.mock('../ProjectActivity', () => ({
 }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({
   useOverdueReceivables: () => ({ data: null, isPending: false, isError: false, refetch: vi.fn() }),
-  useProjectAttention: () => ({ items: [], isPending: false, error: null, myVisibleTaskKeys: new Set() }),
+  useProjectAttention: (...args: unknown[]) => { h.attentionArgs.push(args); return { items: [], isPending: false, error: null, myVisibleTaskKeys: new Set() }; },
 }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 
@@ -62,9 +64,27 @@ const renderOverview = async (role = 'Finance', moneyInScope = true) => {
   return view;
 };
 
-beforeEach(() => { h.role = 'Finance'; });
+beforeEach(() => { h.role = 'Finance'; h.attentionArgs.length = 0; });
 
 describe('active project Overview role composition', () => {
+  it('W11 a deal in the money view reads no attention sources; an active project still does', async () => {
+    const view = render(
+      <QueryClientProvider client={makeTestQueryClient()}>
+        <MemoryRouter>
+          <ProjectMoneyScopeContext.Provider value>
+            <ProjectSections project={project} area="overview" setArea={vi.fn()} isPipeline header={<h1>Alpha</h1>} />
+          </ProjectMoneyScopeContext.Provider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(h.attentionArgs.length).toBeGreaterThan(0), { timeout: 8000 });
+    expect(h.attentionArgs.every((args) => (args[2] as { moneyReads?: boolean }).moneyReads === false)).toBe(true);
+    view.unmount();
+    h.attentionArgs.length = 0;
+    await renderOverview();
+    expect(h.attentionArgs.every((args) => (args[2] as { moneyReads?: boolean }).moneyReads === true)).toBe(true);
+  });
+
   it('AC-PFIN-019: Finance sees the money cockpit alongside project costs and delivery', async () => {
     await renderOverview();
 

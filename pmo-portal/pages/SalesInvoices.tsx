@@ -14,7 +14,6 @@ import { buildInvoiceRowMenu } from './sales-invoices/salesInvoiceRowMenu';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { repositories } from '@/src/lib/repositories';
 import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -27,6 +26,7 @@ import { EfakturModal } from '@/src/components/EfakturModal';
 import { issuedWithinMonthWindow, monthWindowFromParams } from '@/src/lib/finance/invoicePeriod';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ExportButton } from '@/src/components/export';
+import { salesInvoiceQuery } from '@/src/lib/routeQueries/recordDetails';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -181,8 +181,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   // list already loaded shows while that read is in flight (#2197 A4).
   const listedTarget = invoiceId ? all.find((inv) => inv.id === invoiceId) : undefined;
   const unlisted = useQuery({
-    queryKey: ['salesInvoice', currentUser?.org_id, invoiceId],
-    queryFn: () => repositories.revenue.getInvoice(invoiceId!),
+    ...salesInvoiceQuery(currentUser?.org_id, invoiceId),
     enabled: Boolean(invoiceId && currentUser?.org_id),
     retry: false,
   });

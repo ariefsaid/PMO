@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   saveAsTemplate: vi.fn(),
   save: vi.fn(),
   checklistEnabled: true,
+  registerReads: [] as boolean[], namedReads: [] as Array<{ ids: string[]; enabled: boolean }>,
   docsError: false, usersError: false, retry: vi.fn(),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.effectiveRole ?? h.role }) }));
@@ -43,8 +44,10 @@ vi.mock('@/src/hooks/useBillingSteps', () => ({
     archive: { mutateAsync: vi.fn(), isPending: false },
   }),
 }));
+const DOCS = [{ id: 'd1', title: 'Survey sheet A', status: 'Approved', file_path: 'o/p/d1/f.pdf' }, { id: 'd2', title: 'Draft note', status: 'Draft', file_path: 'x' }];
 vi.mock('@/src/hooks/useDocuments', () => ({
-  useDocuments: () => ({ data: [{ id: 'd1', title: 'Survey sheet A', status: 'Approved', file_path: 'o/p/d1/f.pdf' }, { id: 'd2', title: 'Draft note', status: 'Draft', file_path: 'x' }], isPending: false, isError: h.docsError, refetch: h.retry }),
+  useDocuments: (_p: string, enabled = true) => { h.registerReads.push(enabled); return { data: enabled ? DOCS : undefined, isPending: false, isError: h.docsError, refetch: h.retry }; },
+  useWorkOrderDocuments: (_p: string, _wo: string, ids: string[], enabled = true) => { h.namedReads.push({ ids, enabled }); return { data: enabled ? DOCS.filter((d) => ids.includes(d.id)) : undefined }; },
 }));
 vi.mock('@/src/hooks/useUsers', () => ({
   useUsers: () => ({ data: [
@@ -81,6 +84,7 @@ function renderIt(props: Partial<React.ComponentProps<typeof BillingStepsSection
 }
 
 beforeEach(() => {
+  h.registerReads.length = 0; h.namedReads.length = 0;
   h.effectiveRole=null; h.role = 'Finance'; h.key = 'billing_officer'; h.steps = steps(); h.checklistEnabled = true; h.state = { isError: false, refetch: vi.fn() };
   for (const f of [h.complete, h.skip, h.assign, h.attach, h.markEvidence, h.add, h.saveAsTemplate, h.save]) f.mockReset().mockResolvedValue(undefined);
 
@@ -126,6 +130,16 @@ describe('BillingStepsSection', () => {
   it('AC-WQE-006 Finance cannot mark an existing work-order step', () => {
     renderIt();
     expect(screen.queryByRole('checkbox', { name: 'Documents here count as claim evidence' })).not.toBeInTheDocument();
+  });
+
+  it('W7 names the attached documents by their ids and reads the whole register only when a drawer opens', async () => {
+    renderIt();
+    expect(h.registerReads.length).toBeGreaterThan(0);
+    expect(h.registerReads.every((enabled) => enabled === false)).toBe(true);
+    expect(h.namedReads.at(-1)).toEqual({ ids: ['d1'], enabled: true });
+    expect(screen.getAllByRole('link', { name: 'Survey sheet A' }).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getAllByRole('button', { name: /^Update/ })[0]);
+    expect(h.registerReads.at(-1)).toBe(true);
   });
 
   it('AC-WBS-012 shows the chain: step, role, person, target, status, documents', () => {

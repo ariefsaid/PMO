@@ -176,7 +176,6 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   const projectBilling = useProjectBilling(projectId);
   const lines = useProjectWorkOrderLines(projectId);
   const acceptancesQuery = useWorkOrderAcceptances(projectId);
-  const documents = useDocuments(projectId);
   const quantityMutations = useWorkOrderAcceptanceMutations(projectId);
   const billingMutations = useProgressBillingMutations(projectId);
   const claimsQuery = useProjectClaims(projectId);
@@ -279,6 +278,8 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   const [createdInvoice, setCreatedInvoice] = useState<{ id: string; native: boolean } | null>(null);
   const [claimFor, setClaimFor] = useState<WorkOrderRow | null>(null);
   const [evidenceFor, setEvidenceFor] = useState<string | null>(null);
+  // The order cards use the register; the Contract tab (no cards) needs it only for its claim drawer, BAST form and evidence dialog.
+  const documents = useDocuments(projectId, showOrderList || Boolean(claimDrawerFor) || Boolean(bastFor) || Boolean(evidenceFor));
   const [raiseFor, setRaiseFor] = useState<{ claim: ProgressClaimWithInvoice; idempotencyKey: string } | null>(null);
   const [withdrawClaimFor, setWithdrawClaimFor] = useState<ProgressClaimWithInvoice | null>(null);
   const claimScopeReady = !lines.isPending && !lines.isError && !boq.isPending && !boq.isError && !claimsQuery.isPending && !claimsQuery.isError;

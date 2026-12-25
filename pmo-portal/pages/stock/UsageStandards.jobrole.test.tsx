@@ -31,6 +31,7 @@ vi.mock('@/src/hooks/useUsageStandards', () => ({
 }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockItems: () => q([{ id: 'i1', code: 'ROD', name: 'Welding rod', unit_id: 'u1', archived_at: null }]),
+  useStockItemsByIds: () => q([{ id: 'i1', code: 'ROD', name: 'Welding rod', unit_id: 'u1', archived_at: null }]),
   useStockUnits: () => q([{ id: 'u1', code: 'KG' }]),
 }));
 

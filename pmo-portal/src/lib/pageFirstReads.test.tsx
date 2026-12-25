@@ -53,7 +53,7 @@ import { useCrews } from '@/src/hooks/useCrews';
 import { useAttendanceTarget } from '@/src/hooks/useAttendanceRate';
 import { useCheckInRequests } from '@/src/hooks/usePhoneCheckIn';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
-import { useProjectConsumption, useStockDocuments, useStockItems, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
+import { useProjectConsumption, useStockDocuments, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
 import { useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
 import { useRentalTermHistory } from '@/src/hooks/useEquipmentAvailability';
 import { useUserView } from '@/src/hooks/useUserViews';
@@ -138,9 +138,10 @@ it('crews: the page finds the crews, requests, people and target already read', 
   expect(await lateKeys('/crews', 5, () => { useCrews(); useCheckInRequests(); useAssignableProfiles(); useAttendanceTarget(); useStoredOrgSwitch('crewLoans'); })).toEqual([]);
 });
 
-it('stock ledger: the page finds its movements, items and locations already read', async () => {
-  expect(await lateKeys('/stock/ledger', 3, () => { useStockItems(true); useStockWarehouses(true); useStockLedger({}); })).toEqual([]);
+it('stock ledger: the page finds its movements and locations already read, and the catalogue is not read for a closed filter (#3757)', async () => {
+  expect(await lateKeys('/stock/ledger', 2, () => { useStockWarehouses(true); useStockLedger({}); })).toEqual([]);
   expect(r.ledger).toHaveBeenCalledTimes(1);
+  expect(r.items).not.toHaveBeenCalled();
 });
 
 it('stock documents: the page finds its first page and locations already read', async () => {

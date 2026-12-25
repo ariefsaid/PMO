@@ -16,7 +16,7 @@ import type { StockLedgerRow } from '@/src/lib/db/stockReports';
 import stockEn from '@/public/locales/en/stock.json';
 
 const { master, reports } = vi.hoisted(() => ({
-  master: { listItems: vi.fn(), listWarehouses: vi.fn() },
+  master: { listItems: vi.fn(), listItemsPage: vi.fn(), listWarehouses: vi.fn() },
   reports: { ledgerPage: vi.fn() },
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reports } } }));
@@ -67,6 +67,7 @@ beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true);
 beforeEach(() => {
   vi.clearAllMocks();
   master.listItems.mockResolvedValue([{ id: 'i1', code: 'CEM', name: 'Cement 50kg', archived_at: null }]);
+  master.listItemsPage.mockImplementation(async (f: { ids?: string[] }) => ({ rows: [{ id: 'i1', code: 'CEM', name: 'Cement 50kg', archived_at: null }].filter((i) => !f.ids || f.ids.includes(i.id)), total: 1 }));
   master.listWarehouses.mockResolvedValue([{ id: 'w1', code: 'SITE-A', name: 'Site A', archived_at: null }]);
   reports.ledgerPage.mockReset().mockResolvedValue({ rows: [entry(2)], nextBeforeSeq: null });
 });
@@ -423,15 +424,34 @@ describe('FR-STK-041 floor: every control on the trace still works', () => {
 });
 
 describe('#3546 ledger views: lookups, search and partial traces', () => {
-  it('a failed item lookup leaves the loaded entries visible, says so, and retries only that read', async () => {
-    master.listItems.mockRejectedValueOnce(new AppError('boom'));
+  it('reads no item catalogue until the item filter opens, then reads it once (#3757)', async () => {
+    const user = userEvent.setup();
     renderPage();
+    await findActorNames();
+    expect(master.listItems).not.toHaveBeenCalled();
+    expect(master.listItemsPage).not.toHaveBeenCalled();
+    await addBuilderFilter(user, 'Item', { value: /CEM/ });
+    expect(master.listItems).toHaveBeenCalledTimes(1);
+  });
+
+  it('names an item given in the address by its id alone (#3757)', async () => {
+    renderPage('/stock/ledger?item=i1');
+    await findActorNames();
+    expect(master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ ids: ['i1'] }));
+    expect(master.listItems).not.toHaveBeenCalled();
+    expect(await screen.findByText('Cement 50kg · CEM')).toBeInTheDocument();
+  });
+
+  it('a failed item lookup leaves the loaded entries visible, says so, and retries only that read', async () => {
+    master.listItemsPage.mockRejectedValueOnce(new AppError('boom'));
+    renderPage('/stock/ledger?item=i1');
     expect(await screen.findByText('The item and warehouse choices could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('Stock could not be loaded.')).not.toBeInTheDocument();
     expect(screen.getByText('ISS-2')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await vi.waitFor(() => expect(screen.queryByText('The item and warehouse choices could not be loaded.')).not.toBeInTheDocument());
-    expect(master.listItems).toHaveBeenCalledTimes(2);
+    expect(master.listItemsPage).toHaveBeenCalledTimes(2);
+    expect(master.listItems).not.toHaveBeenCalled();
     expect(master.listWarehouses).toHaveBeenCalledTimes(1);
     expect(reports.ledgerPage).toHaveBeenCalledTimes(1);
   });
@@ -485,7 +505,7 @@ it('keeps a failed lookup recoverable even on an empty ledger', async () => {
   renderPage();
   await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   await vi.waitFor(() => expect(master.listWarehouses).toHaveBeenCalledTimes(2));
-  expect(master.listItems).toHaveBeenCalledTimes(1);
+  expect(master.listItems).not.toHaveBeenCalled();
   expect(reports.ledgerPage).toHaveBeenCalledTimes(1);
 });
 

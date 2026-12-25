@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
-import { workOrderBillingQuery, workOrderBilledMonthsQuery } from '@/src/lib/routeQueries/useWorkOrderBilling';
+import { workOrderBillingQuery, workOrderBillingRowQuery, workOrderBilledMonthsQuery } from '@/src/lib/routeQueries/useWorkOrderBilling';
 export { workOrderBillingQuery, workOrderBilledMonthsQuery } from '@/src/lib/routeQueries/useWorkOrderBilling';
 
 /** OD-BILL-1: work-order billing reads over the repository seam (ADR-0017). Keys carry org_id (tenant scope). */
 export const UNBILLED_WORK_ORDERS_LIMIT = 8;
 
 /** Per-work-order billing for one project. `enabled` = the caller may see billing (salesInvoice.view). */
-export function useWorkOrderBilling(projectId: string, enabled = true) {
-  return useQuery(workOrderBillingQuery(useAuth().currentUser?.org_id, projectId, enabled));
+export function useWorkOrderBilling(projectId: string, enabled = true, workOrderId?: string) {
+  const orgId = useAuth().currentUser?.org_id;
+  return useQuery(workOrderId ? workOrderBillingRowQuery(orgId, projectId, workOrderId, enabled) : workOrderBillingQuery(orgId, projectId, enabled));
 }
 
 /** Billed per month for one work order. Keyed under 'work-order-billing' so billing invalidation refreshes it. */

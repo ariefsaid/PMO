@@ -47,10 +47,10 @@ const CostAttribution: React.FC = () => {
   const { toast } = useToast();
   const qc = useQueryClient();
   const currency = useOrgCurrency();
-  const projects = useProjectOptions();
   const toError = useRuleErrorCopy();
   const [form, setForm] = useState<{ rule: CostAttributionRule | null; key?: string; values?: RuleFormValues } | null>(null);
   const [ending, setEnding] = useState<CostAttributionRule | null>(null);
+  const projects = useProjectOptions({ enabled: form !== null }); // only the rule form lists projects
 
   const rules = useQuery({ queryKey: QUERY_KEY, queryFn: () => listCostAttributionRules() });
   const reload = () => qc.invalidateQueries({ queryKey: QUERY_KEY });

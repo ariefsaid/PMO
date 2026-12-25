@@ -163,19 +163,20 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const toolsDataOpen = mode !== 'contract-tools' || contractLinesOpen || Boolean(searchParams.get('open'));
   const claims = useProjectClaims(toolsDataOpen ? projectId : '');
   const allocations = useProjectWorkOrderLines(toolsDataOpen ? projectId : '');
-  const documents = useDocuments(toolsDataOpen ? projectId : '');
+  // On the Contract tab the register feeds only the claim drawer and the evidence dialog (the time-and-materials view shows neither): read it when one opens.
+  const documents = useDocuments(toolsDataOpen ? projectId : '', mode === 'full' || (mode === 'contract-tools' && (Boolean(claimDetailFor) || Boolean(evidenceFor))));
   const boqRows = useMemo(() => boq.data ?? [], [boq.data]);
   const boqImportDescriptor = useMemo(() => makeContractLineImportDescriptor(projectId, t, currency), [projectId, t, currency]);
   const claimRows = useMemo(() => claims.data ?? [], [claims.data]);
   const [catalogueLocations, setCatalogueLocations] = useState<Record<string, string>>({});
   useEffect(() => {
-    if (!toolsDataOpen || !boqRows.some((row) => row.catalogue_variant_id)) return;
+    if (!toolsDataOpen || mode === 'contract-time-materials' || !boqRows.some((row) => row.catalogue_variant_id)) return;
     let active = true;
     void repositories.rateCatalogue.listVariants(projectId).then((variants) => {
       if (active) setCatalogueLocations(Object.fromEntries(variants.map((variant) => [variant.id, variant.name])));
     }).catch(() => { if (active) setCatalogueLocations({}); });
     return () => { active = false; };
-  }, [boqRows, projectId, toolsDataOpen]);
+  }, [boqRows, projectId, toolsDataOpen, mode]);
   const canViewMoney = may('view', 'salesInvoice');
   const canReadClaims = may('view', 'progressClaim');
   const openRecordId = searchParams.get('open');

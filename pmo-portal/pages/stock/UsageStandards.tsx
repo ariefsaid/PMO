@@ -16,7 +16,7 @@ import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { StockTabs } from '@/src/components/stock/StockTabs';
-import { useStockItems, useStockUnits } from '@/src/hooks/useStock';
+import { useStockItems, useStockItemsByIds, useStockUnits } from '@/src/hooks/useStock';
 import { useStandardMatchCounts, useUsageStandardMutations, useUsageStandards } from '@/src/hooks/useUsageStandards';
 import { USAGE_STANDARDS_PAGE_SIZE, type UsageStandardRow, type UsageStandardInput } from '@/src/lib/repositories/usageStandards';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -51,7 +51,10 @@ const UsageStandards: React.FC = () => {
 
   const list = useUsageStandards({ includeArchived: showArchived, itemId: values.item || undefined, workUnit: values.unit || undefined, page: page - 1, ...(pageSize === USAGE_STANDARDS_PAGE_SIZE ? {} : { pageSize }) });
   const counts = useStandardMatchCounts();
-  const items = useStockItems(true);
+  // The table needs only the items its rows name. The whole catalogue is read when the item filter or the form opens (#3757).
+  const allItems = useStockItems(true, { enabled: false });
+  const rowItemIds = useMemo(() => [...(list.data?.rows ?? []).map((r) => r.itemId), ...(values.item ? [values.item] : [])], [list.data, values.item]);
+  const items = useStockItemsByIds(rowItemIds);
   const units = useStockUnits(true);
   const m = useUsageStandardMutations();
   const canCreate = may('create', 'usageStandard', ctx);
@@ -68,7 +71,7 @@ const UsageStandards: React.FC = () => {
   }, [loaded, search, items.data]);
   const lookupsFailed = items.isError || units.isError;
   const state: 'loading' | 'empty' | 'error' | undefined = list.isError || lookupsFailed ? 'error'
-    : list.isPending || items.isPending || units.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+    : list.isPending || (rowItemIds.length > 0 && items.isPending) || units.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
   // Retry only a read that failed and is idle; a press while it runs sends nothing (#3546).
   const inflight = useRef(new Set<string>());
   const retry = (key: string, r: { isError: boolean; isFetching?: boolean; refetch: () => unknown }) => {
@@ -132,7 +135,13 @@ const UsageStandards: React.FC = () => {
 
   const columnVisibility = useColumnVisibility('stock-usage-standards', columns);
   const filterDefs = [
-    { key: 'item', label: t('filters.item', 'Item'), kind: 'select' as const, options: (items.data ?? []).map((i) => ({ value: i.id, label: `${i.name} · ${i.code}` })) },
+    { key: 'item', label: t('filters.item', 'Item'), kind: 'select' as const,
+      options: (items.data ?? []).filter((i) => i.id === values.item).map((i) => ({ value: i.id, label: `${i.name} · ${i.code}` })),
+      loadOptions: async () => {
+        const read = allItems.data ? { data: allItems.data, error: null } : await allItems.refetch();
+        if (read.error) throw read.error;
+        return (read.data ?? []).map((i) => ({ value: i.id, label: `${i.name} · ${i.code}` }));
+      } },
     { key: 'unit', label: t('filters.workUnit', 'Work unit'), kind: 'text' as const },
     { key: 'archived', label: t('filters.showArchived', 'Show archived'), kind: 'select' as const, options: [{ value: 'true', label: t('filters.showArchived', 'Show archived') }] },
   ];
@@ -194,7 +203,7 @@ const UsageStandards: React.FC = () => {
       {form && (
         <StandardForm
           row={form.row}
-          items={(items.data ?? []).filter((i) => !i.archived_at || i.id === form.row?.itemId)}
+          known={items.data ?? []}
           unitCode={unitCode}
           errorCopy={errorCopy}
           onClose={() => setForm(null)}
@@ -221,13 +230,16 @@ const UsageStandards: React.FC = () => {
 
 const StandardForm: React.FC<{
   row: UsageStandardRow | null;
-  items: Array<{ id: string; code: string; name: string; unit_id: string }>;
+  /** Items already read for the table, so an edited row shows its item before the whole list arrives. */
+  known: Array<{ id: string; code: string; name: string; unit_id: string }>;
   unitCode: Map<string, string>;
   errorCopy: (err: unknown, op: 'create' | 'update') => SubmitError;
   onClose: () => void;
   onSave: (input: UsageStandardInput) => Promise<void>;
-}> = ({ row, items, unitCode, errorCopy, onClose, onSave }) => {
+}> = ({ row, known, unitCode, errorCopy, onClose, onSave }) => {
   const { t } = useTranslation('usageStandards');
+  const all = useStockItems(true);
+  const items = (all.data ?? []).filter((i) => !i.archived_at || i.id === row?.itemId);
   const isEdit = row !== null;
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   const validate = (v: Values) => {
@@ -248,7 +260,7 @@ const StandardForm: React.FC<{
   });
   const f = { item: form.fieldProps('itemId'), unit: form.fieldProps('workUnit'), prefix: form.fieldProps('boqCodePrefix'), qty: form.fieldProps('qtyPerUnit'), margin: form.fieldProps('marginPct') };
   const itemChoices = items.map((i) => ({ value: i.id, label: `${i.name} · ${i.code}`, wrapLabel: true }));
-  const chosen = items.find((i) => i.id === form.values.itemId);
+  const chosen = items.find((i) => i.id === form.values.itemId) ?? known.find((i) => i.id === form.values.itemId);
   const summary = (['itemId', 'workUnit', 'boqCodePrefix', 'qtyPerUnit', 'marginPct'] as const).filter((k) => form.errors[k]).map((k) => ({ fieldId: form.fieldProps(k).id, message: form.errors[k] as string }));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -263,9 +275,10 @@ const StandardForm: React.FC<{
       submitLabel={isEdit ? t('form.submitEdit', 'Save changes') : t('form.submitNew', 'Add standard')} onSubmit={submit} onClose={onClose}
       loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete} errorSummary={summary.length ? summary : undefined} submitError={saveError}>
       <FormGrid>
-        <Combobox searchSurface="stock-item-picker" module="stock" id={f.item.id} label={t('form.item', 'Consumable')} noun="item" required value={f.item.value || null} selectedOption={itemChoices.find((o) => o.value === f.item.value) ?? null} onChange={f.item.onChange} error={f.item.error}
+        <Combobox searchSurface="stock-item-picker" module="stock" id={f.item.id} label={t('form.item', 'Consumable')} noun="item" required value={f.item.value || null} selectedOption={itemChoices.find((o) => o.value === f.item.value) ?? (chosen ? { value: chosen.id, label: `${chosen.name} · ${chosen.code}`, wrapLabel: true } : null)} onChange={f.item.onChange} error={f.item.error}
           disabled={isEdit} helper={isEdit ? t('form.itemLocked', 'To change the item, archive this standard and add a new one.') : undefined}
-          placeholder={t('form.itemPlaceholder', 'Choose an item')} loadOptions={() => Promise.resolve(itemChoices)} />
+          placeholder={t('form.itemPlaceholder', 'Choose an item')} statusOverride={all.isPending ? 'loading' : all.isError ? 'error' : undefined} onRetry={() => void all.refetch()}
+          loadOptions={() => Promise.resolve(itemChoices)} />
         <TextField id={f.unit.id} label={t('form.workUnit', 'Unit of work')} required helper={t('form.workUnitHelp', 'Matched to the contract line unit, ignoring case and spaces.')}
           value={f.unit.value} onChange={f.unit.onChange} onBlur={f.unit.onBlur} error={f.unit.error} fullWidth />
         <TextField id={f.prefix.id} label={t('form.prefix', 'Contract line code starts with (optional)')} helper={t('form.prefixHelp', 'Leave empty to apply to every contract line with this unit.')}

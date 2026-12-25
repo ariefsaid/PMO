@@ -19,7 +19,9 @@ import { FormErrorStrip } from '@/src/components/blocks/form';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
-import { useProjectOptions, useVendorOptions } from '@/src/hooks/useFkOptions';
+import { useVendorOptions } from '@/src/hooks/useFkOptions';
+import { useProjectPickerOptions } from '@/src/hooks/useProjects';
+import { projectDisplayName, projectOptionSub } from '@/src/lib/projectDisplayName';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { useRefusalLine } from '@/src/lib/refusals';
@@ -276,10 +278,16 @@ const EquipmentPlansPage: React.FC = () => {
   const navigate = useNavigate();
   const isAdmin = usePermission()('manage', 'equipmentPlan');
   const settings = useEquipmentPlanSettings();
-  const projects = useProjectOptions();
+  // The narrow picker read gives the same active projects as the full list; nothing reads it while the plan is off (#3757).
+  const projectRows = useProjectPickerOptions(settings.data?.enabled === true);
+  const projects = useMemo(() => ({
+    ...projectRows,
+    data: projectRows.data?.map((p) => ({ value: p.id, label: projectDisplayName(p), sub: projectOptionSub(p) })),
+  }), [projectRows]);
   const [projectId, setProjectId] = useState('');
   const [month, setMonth] = useState(monthStart(orgDayDate()));
-  const plans = usePlansForMonth(month, settings.data?.enabled === true);
+  // The plans show only once a project is chosen, so they are read then.
+  const plans = usePlansForMonth(month, settings.data?.enabled === true && projectId !== '');
   const plan = plans.data?.find((p) => p.projectId === projectId) ?? null;
   const months = monthOptions();
 

@@ -186,7 +186,6 @@ const PAGES: Record<string, Page> = {
   '/stock/ledger': {
     feature: 'stock',
     reads: ({ client, identity: { orgId, userId }, start }) => {
-      void start({ queryKey: ['stock-items', orgId, 'all'], queryFn: () => repositories.stock.master.listItems(true) });
       void start(stockWarehouses(orgId));
       void start(firstPage(['stock-ledger', orgId, {}], () => repositories.stock.reports.ledgerPage({ limit: STOCK_LEDGER_PAGE_SIZE }, readStockItemTags(client, orgId, userId))));
     },

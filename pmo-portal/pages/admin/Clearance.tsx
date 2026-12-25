@@ -7,7 +7,7 @@ import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSectio
 import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { usePermission } from '@/src/auth/usePermission';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
-import { usePeople } from '@/src/hooks/usePeople';
+import { usePeoplePage } from '@/src/hooks/usePeople';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import {
   useClearanceDue, useClearanceItems, useClearanceSummary,
@@ -15,6 +15,7 @@ import {
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { clearanceOverdueByPerson } from '@/src/lib/checklistDue';
 import { usePageSize } from '@/src/hooks/usePageSize';
+import { useClampPage } from '@/src/hooks/usePageParam';
 
 const ItemsSection: React.FC = () => {
   const { t } = useTranslation('administration');
@@ -52,30 +53,33 @@ const PeopleSection: React.FC = () => {
   const { t } = useTranslation('administration');
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
-  const people = usePeople();
-  const summary = useClearanceSummary();
-  const due = useClearanceDue();
+  const [pageSize, setPageSize] = usePageSize(50);
+  const requestedPage = Number(params.get('page'));
+  const page = Math.max(1, Number.isInteger(requestedPage) ? requestedPage : 1);
+  // One page of people, then the checklist state of those people only (#3757).
+  const people = usePeoplePage({ status: 'active', page, pageSize });
+  const visiblePeople = people.data?.rows ?? [];
+  const personIds = people.data?.rows.map((p) => p.id);
+  const summary = useClearanceSummary(personIds);
+  const due = useClearanceDue(personIds);
   const byPerson = useMemo(() => new Map((summary.data ?? []).map((s) => [s.person_id, s])), [summary.data]);
   // One batch read from `person_clearance_due`: the database's own overdue answer per (person, item) (#2800).
   const overdueByPerson = useMemo(() => clearanceOverdueByPerson(due.data ?? []), [due.data]);
   const failed = people.isError || summary.isError || due.isError;
-  const total = people.data?.length ?? 0;
-  const [pageSize, setPageSize] = usePageSize(50);
-  const requestedPage = Number(params.get('page'));
-  const page = Math.min(Math.max(1, Number.isInteger(requestedPage) ? requestedPage : 1), Math.max(1, Math.ceil(total / pageSize)));
-  const visiblePeople = (people.data ?? []).slice((page - 1) * pageSize, page * pageSize);
-  const setPage = (nextPage: number) => {
+  const total = people.data?.total ?? 0;
+  const setPage = (nextPage: number, options?: { replace: boolean }) => {
     const next = new URLSearchParams(params);
     if (nextPage === 1) next.delete('page'); else next.set('page', String(nextPage));
-    setParams(next);
+    setParams(next, options);
   };
+  useClampPage(page, people.isPlaceholderData ? undefined : people.data?.total, pageSize, setPage);
   return (
     <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('clearance.people.heading', 'Who is cleared')} headingId="clearance-people-heading">
-      {failed ? <ListState variant="error" title={t('clearance.people.loadError', 'The people could not be loaded.')} onRetry={() => { void people.refetch(); void summary.refetch(); void due.refetch(); }} />
-        : people.isPending || summary.isPending || due.isPending ? <ListState variant="loading" rows={4} />
-        : people.data.length === 0 ? (
+      {failed ? <ListState variant="error" title={t('clearance.people.loadError', 'The people could not be loaded.')} onRetry={() => { void people.refetch(); if (personIds?.length) { void summary.refetch(); void due.refetch(); } }} />
+        : people.isPending ? <ListState variant="loading" rows={4} />
+        : total === 0 ? (
           <ListState variant="empty" title={t('clearance.people.emptyTitle', 'No people in the register')} sub={t('clearance.people.emptySub', 'Add people under People first; then their checklist appears here.')} />
-        ) : (
+        ) : summary.isPending || due.isPending ? <ListState variant="loading" rows={4} /> : (
           <>
           <ul className="divide-y divide-border">
             {visiblePeople.map((p) => {

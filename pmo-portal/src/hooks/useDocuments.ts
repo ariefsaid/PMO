@@ -16,13 +16,13 @@ import type { MicrosoftReferenceInput } from '@/src/lib/m365/reference';
  * impersonation / account-switch (defence-in-depth; RLS is the enforcement authority).
  * Disabled until both orgId and projectId are present.
  */
-export function useDocuments(projectId: string) {
+export function useDocuments(projectId: string, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<ProjectDocumentRow[]>({
     queryKey: ['project-documents', orgId, projectId],
     queryFn: () => repositories.document.list(projectId),
-    enabled: Boolean(orgId && projectId),
+    enabled: enabled && Boolean(orgId && projectId),
   });
 }
 

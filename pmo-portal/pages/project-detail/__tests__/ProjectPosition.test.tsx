@@ -37,6 +37,9 @@ const state = vi.hoisted(() => ({
   boqItems: [] as unknown[],
   tasks: [] as unknown[],
   taskReads: [] as string[],
+  versionReads: [] as string[],
+  invoiceReads: [] as Array<boolean | undefined>,
+  procurementReads: [] as Array<string | null>,
 }));
 
 vi.mock('@/src/auth/usePermission', () => ({
@@ -57,7 +60,7 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ effectiveRole: state.role, realRole: state.role }),
 }));
 vi.mock('@/src/hooks/useBudget', () => ({
-  useBudgetVersions: () => ({ data: state.versions, isPending: false, isError: false, refetch: vi.fn() }),
+  useBudgetVersions: (id: string) => { state.versionReads.push(id); return { data: state.versions, isPending: false, isError: false, refetch: vi.fn() }; },
 }));
 vi.mock('@/src/hooks/useProjectFinances', () => ({
   useProjectFinances: () => ({ data: state.finances, isPending: state.financePending, isError: state.financeError, refetch: state.financeRefetch }),
@@ -71,7 +74,7 @@ vi.mock('@/src/hooks/useProjectBudgetPositions', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useRevenue', () => ({
-  useSalesInvoices: () => ({ data: state.invoices, isPending: state.invoicesPending, isError: state.invoicesError, refetch: state.invoicesRefetch }),
+  useSalesInvoices: (_p: string, opts?: { enabled?: boolean }) => { state.invoiceReads.push(opts?.enabled); return { data: state.invoices, isPending: state.invoicesPending, isError: state.invoicesError, refetch: state.invoicesRefetch }; },
 }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({
   useFxOrgDay: () => ({ day: state.orgDay, isPending: false, isError: false, retry: vi.fn() }),
@@ -90,7 +93,7 @@ vi.mock('@/src/hooks/useMilestones', () => ({
   useMilestoneMutations: () => ({ create: { mutateAsync: vi.fn() }, update: { mutateAsync: vi.fn() }, remove: { mutateAsync: vi.fn() } }),
 }));
 vi.mock('@/src/hooks/useProcurements', () => ({
-  useProjectProcurements: () => ({ data: state.procurements, isPending: state.procurementsPending, isError: state.procurementsError, refetch: state.procurementsRefetch }),
+  useProjectProcurements: (id: string | null) => { state.procurementReads.push(id); return { data: state.procurements, isPending: state.procurementsPending, isError: state.procurementsError, refetch: state.procurementsRefetch }; },
   useProjectCommittedSpend: () => ({ data: 0, otherCurrencies: [], commitmentSource: 'pmo', ledgerBasis: 'erp', ownershipPending: false, ownershipError: false, isPending: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useProgressBilling', () => ({ useBoqItems: () => ({ data: state.boqItems, isPending: false, isError: false, refetch: vi.fn() }), useProjectBilling: () => ({ data: { contractNet: 1_000, ...state.billing }, isPending: false, isError: false, refetch: vi.fn() }) }));
@@ -172,6 +175,18 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('project money position', () => {
+  it('W11 reads no budget versions, invoices or purchases when the screen shows no attention rows', () => {
+    state.versionReads.length = 0; state.invoiceReads.length = 0; state.procurementReads.length = 0;
+    const view = renderHook(() => useProjectAttention(project(), 'money', { moneyReads: false }));
+    expect(state.versionReads.every((id) => id === '')).toBe(true);
+    expect(state.invoiceReads.every((on) => on === false)).toBe(true);
+    expect(state.procurementReads.every((id) => id === null)).toBe(true);
+    expect(view.result.current.isPending).toBe(false);
+    view.unmount();
+    state.versionReads.length = 0;
+    renderHook(() => useProjectAttention(project(), 'money'));
+    expect(state.versionReads.at(-1)).toBe('p1');
+  });
   it('starts the task read for the delivery lens only', () => {
     const view = renderHook(({ lens }: { lens: 'pm' | 'money' | 'delivery' }) => useProjectAttention(project(), lens), { initialProps: { lens: 'pm' } });
     expect(state.taskReads).toEqual([]);

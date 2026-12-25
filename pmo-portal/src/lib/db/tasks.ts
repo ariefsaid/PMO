@@ -120,6 +120,9 @@ type RawTask = Omit<TaskWithRefs, 'dependencies'> & {
   dependencies: { depends_on_id: string }[] | null;
 };
 
+/** One task's own circle: its subtasks, and the tasks named by id (its parent and the tasks it waits for). */
+export interface TaskRelation { taskId: string; ids: readonly string[] }
+
 /**
  * List the tasks for one project (AC-TASK-001) with their assignee profile + dependency edges.
  * org_id is NEVER sent — RLS (tasks_select: org_id = auth_org_id()) scopes rows. Ordered by
@@ -131,7 +134,7 @@ type RawTask = Omit<TaskWithRefs, 'dependencies'> & {
  */
 export async function listTasks(
   projectId: string,
-  opts: { workOrderId?: string | 'none'; signal?: AbortSignal } = {},
+  opts: { workOrderId?: string | 'none'; relatedTo?: TaskRelation; signal?: AbortSignal } = {},
 ): Promise<TaskWithRefs[]> {
   // An exact count avoids an empty second request when the project has exactly one full page.
   const rows = await fetchAllPagesParallel((from, to, withCount) => {
@@ -143,6 +146,7 @@ export async function listTasks(
     // #2531 FR-TWOP-003: filter by work order; 'none' lists the tasks linked to no work order.
     if (opts.workOrderId === 'none') q = q.is('work_order_id', null);
     else if (opts.workOrderId) q = q.eq('work_order_id', opts.workOrderId);
+    if (opts.relatedTo) q = q.or([`parent_task_id.eq.${opts.relatedTo.taskId}`, ...(opts.relatedTo.ids.length ? [`id.in.(${opts.relatedTo.ids.join(',')})`] : [])].join(','));
     return q
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })

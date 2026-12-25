@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -25,12 +25,15 @@ interface Props {
 export const SiteReportWho: React.FC<Props> = ({ form, editable, onChange }) => {
   const { t } = useTranslation('siteReport');
   const orgId = useAuth().currentUser?.org_id;
-  // The crew list is read only to edit or to name the report's crew; a read-only report with no crew shows none.
-  const crews = useCrews(editable || Boolean(form.crewId));
+  // The crew and people lists are read when a picker opens, or when a saved choice needs its name (#3757).
+  const [crewsOpened, setCrewsOpened] = useState(false);
+  const [peopleOpened, setPeopleOpened] = useState(false);
+  const wantCrews = (editable && crewsOpened) || Boolean(form.crewId);
+  const crews = useCrews(wantCrews);
   const people = useQuery({
     queryKey: ['daily-site-reports', orgId, 'lookup', 'link-people'],
     queryFn: () => repositories.dailySiteReport.listLinkPeople(),
-    enabled: Boolean(orgId) && (editable || Boolean(form.personId)),
+    enabled: Boolean(orgId) && ((editable && peopleOpened) || Boolean(form.personId)),
     staleTime: 300_000,
   });
   const { liveAreas, areas } = useWorkOrderLists();
@@ -44,11 +47,11 @@ export const SiteReportWho: React.FC<Props> = ({ form, editable, onChange }) => 
   return (
     <RecordSection title={t('who.title', 'Crew and area')}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <CrewPicker value={form.crewId} disabled={!editable} crews={crews.data ?? []}
-          read={{ pending: crews.isPending && (editable || Boolean(form.crewId)), error: crews.isError, retry: () => { if (!crews.isFetching) void crews.refetch(); } }}
+        <CrewPicker onOpen={() => setCrewsOpened(true)} value={form.crewId} disabled={!editable} crews={crews.data ?? []}
+          read={{ pending: crews.isPending, error: crews.isError, retry: () => { if (!crews.isFetching) void crews.refetch(); } }}
           onChange={(v) => onChange(v ? { crewId: v, personId: '' } : { crewId: '' })} />
-        <PersonPicker value={form.personId} disabled={!editable || Boolean(form.crewId)} people={people.data ?? []}
-          read={{ pending: people.isPending && people.fetchStatus !== 'idle', error: people.isError, retry: () => { if (!people.isFetching) void people.refetch(); } }}
+        <PersonPicker onOpen={() => setPeopleOpened(true)} value={form.personId} disabled={!editable || Boolean(form.crewId)} people={people.data ?? []}
+          read={{ pending: people.isPending, error: people.isError, retry: () => { if (!people.isFetching) void people.refetch(); } }}
           onChange={(v) => onChange({ personId: v })}
           helper={form.crewId ? t('who.personHelp', 'A report names a crew or a person, not both. Clear the crew to name a person.') : undefined} />
         {showArea && (

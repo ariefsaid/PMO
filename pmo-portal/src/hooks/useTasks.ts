@@ -41,6 +41,18 @@ export function useTasks(projectId: string, options?: { tab?: boolean; enabled?:
   return { ...query, data: Array.isArray(query.data) ? query.data : related?.tasks, related };
 }
 
+/** The tasks a task's own page shows: its subtasks, its parent and the tasks it waits for, not the whole project's list (#3757). */
+export function useRelatedTasks(task: TaskWithRefs | null, enabled = true) {
+  const orgId = useAuth().currentUser?.org_id;
+  const projectId = task?.project_id ?? '';
+  const ids = [...(task?.dependencies.map((d) => d.depends_on_id) ?? []), ...(task?.parent_task_id ? [task.parent_task_id] : [])].sort();
+  return useQuery({
+    queryKey: [...projectTasksQuery(orgId, projectId).queryKey, 'related', task?.id, ids],
+    queryFn: ({ signal }) => repositories.task.list(projectId, { relatedTo: { taskId: task!.id, ids }, signal }),
+    enabled: enabled && Boolean(orgId && projectId),
+  });
+}
+
 /**
  * The assignee-picker source: all profiles in the org. Org-scoped query key; lightly cached
  * (people change rarely). Consumed by the Tasks assignee `<Combobox>`.

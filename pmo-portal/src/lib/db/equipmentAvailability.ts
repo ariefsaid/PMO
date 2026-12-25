@@ -27,18 +27,28 @@ export interface RentalTermInput {
   asset_id: string; vendor_id: string; rate: string; basis: 'hour' | 'day' | 'month'; currency: string; rented_from: string; rented_to?: string | null;
 }
 
-/** Latest recorded state per machine, including previous months. Each response is bounded and deterministically ordered. */
+/**
+ * Latest recorded state per machine, including previous months. One row per machine is read, newest first inside each asset
+ * (every active member who reads a status day also reads the asset, so the embed hides nothing), instead of the status history
+ * of the whole page until each machine is found (#3757).
+ */
 export async function listLatestStatusDays(assetIds: string[], asOf: string): Promise<StatusDayRow[]> {
   if (!assetIds.length) return [];
-  const found = new Map<string, StatusDayRow>();
-  for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await supabase.from('equipment_status_days').select('asset_id, status_date, status, note')
-      .in('asset_id', assetIds).lte('status_date', asOf).order('status_date', { ascending: false }).order('asset_id').range(offset, offset + 999);
+  const found: StatusDayRow[] = [];
+  const CHUNK = 200;
+  for (let at = 0; at < assetIds.length; at += CHUNK) {
+    const ids = assetIds.slice(at, at + CHUNK);
+    const { data, error } = await supabase.from('equipment_assets').select('id, equipment_status_days(status_date, status, note)')
+      .in('id', ids).lte('equipment_status_days.status_date', asOf)
+      .order('status_date', { ascending: false, referencedTable: 'equipment_status_days' }).limit(1, { referencedTable: 'equipment_status_days' })
+      .order('id').range(0, ids.length - 1);
     if (error) throw toAppError(error);
-    const page = (data ?? []) as StatusDayRow[];
-    for (const row of page) if (!found.has(row.asset_id)) found.set(row.asset_id, row);
-    if (page.length < 1000 || found.size === assetIds.length) return [...found.values()];
+    for (const asset of (data ?? []) as unknown as Array<{ id: string; equipment_status_days: Array<Omit<StatusDayRow, 'asset_id'>> | null }>) {
+      const latest = asset.equipment_status_days?.[0];
+      if (latest) found.push({ asset_id: asset.id, status_date: latest.status_date, status: latest.status, note: latest.note });
+    }
   }
+  return found;
 }
 export interface EquipmentProofState { asset_id: string; proven: boolean }
 export async function listEquipmentProofs(assetIds: string[], date: string): Promise<EquipmentProofState[]> {

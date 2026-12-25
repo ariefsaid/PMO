@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { stockSiteWorkRepository } from '@/src/lib/repositories/stockSiteWork';
 import { useAuth } from '@/src/auth/useAuth';
+import { materialCompletionQuery } from '@/src/lib/routeQueries/recordDetails';
 
 /** The org's stock tags (#2523). The tag's name is data: screens render it, never a hardcoded word for client-supplied stock. */
 export function useStockTags(includeArchived = false, enabled = true) {
@@ -21,8 +22,7 @@ export function useWorkOrderStockBalance(f: { workOrderId?: string; projectId?: 
 export function useWorkOrderMaterialCompletion(workOrderId: string | undefined, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['wo-material-completion', orgId, workOrderId ?? null],
-    queryFn: () => stockSiteWorkRepository.completion(workOrderId!),
+    ...materialCompletionQuery(orgId, workOrderId),
     enabled: Boolean(orgId) && Boolean(workOrderId) && enabled,
   });
 }

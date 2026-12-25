@@ -10,7 +10,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { can as authCan } from '@/src/auth/policy';
 import { saveDependencyEdges } from '@/src/lib/saveDependencyEdges';
-import { useTask, useTaskMutations, useTasks } from '@/src/hooks/useTasks';
+import { useRelatedTasks, useTask, useTaskMutations, useTasks } from '@/src/hooks/useTasks';
 import { useProject } from '@/src/hooks/useProjects';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useMeeting } from '@/src/hooks/useMeetings';
@@ -56,9 +56,8 @@ const TaskDetail: React.FC = () => {
 
   const projectQuery = useProject(projectId || undefined);
   const workOrderQuery = useWorkOrder(workOrderId || undefined);
-  const meetingQuery = useMeeting(meetingId || undefined);
-  const projectTasksQuery = useTasks(projectId, { enabled: Boolean(projectId) });
-  const sourceIssuesQuery = useTaskSourceIssues(task ? [task.id] : []);
+  const meetingQuery = useMeeting(projectId ? undefined : meetingId || undefined) /* names the meeting in the trail of a task without a project */;
+  const sourceIssuesQuery = useTaskSourceIssues(id ? [id] : []);
 
   const route = useTaskRouteState(projectId);
   const routeKnown = route !== 'unknown';
@@ -67,9 +66,12 @@ const TaskDetail: React.FC = () => {
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const { data: milestones } = useMilestones(projectId);
-  const { data: taskGroups } = useTaskGroups(projectId);
-  const workOrdersQuery = useProjectWorkOrders(projectId);
+  // Only the edit form lists these, so they are read when it opens (#3757).
+  const relatedTasksQuery = useRelatedTasks(task);
+  const projectTasksQuery = useTasks(projectId, { enabled: editing });
+  const { data: milestones } = useMilestones(projectId, editing);
+  const { data: taskGroups } = useTaskGroups(projectId, editing);
+  const workOrdersQuery = useProjectWorkOrders(projectId, editing);
   const workOrders = workOrdersQuery.data;
 
   const {
@@ -185,7 +187,7 @@ const TaskDetail: React.FC = () => {
     );
   }
 
-  const allTasks: TaskWithRefs[] = projectTasksQuery.data ?? [];
+  const relatedTasks: TaskWithRefs[] = relatedTasksQuery.data ?? [];
   const canEdit =
     routeKnown &&
     authCan('edit', 'task', {
@@ -304,7 +306,7 @@ const TaskDetail: React.FC = () => {
       >
         <TaskRecordBody
           task={task}
-          allTasks={allTasks}
+          allTasks={relatedTasks}
           externallyOwned={externallyOwned}
           pendingPush={pendingPush}
           sourceIssueId={sourceIssueId}
@@ -316,8 +318,8 @@ const TaskDetail: React.FC = () => {
             canSetStatus,
             onMarkDone: handleMarkDone,
           }}
-          relatedError={projectId ? projectTasksQuery.isError : false}
-          onRetryRelated={() => void projectTasksQuery.refetch()}
+          relatedError={projectId ? relatedTasksQuery.isError : false}
+          onRetryRelated={() => void relatedTasksQuery.refetch()}
         />
       </RecordShell>
 
@@ -326,7 +328,7 @@ const TaskDetail: React.FC = () => {
           key={task.id}
           task={task}
           projectId={projectId}
-          allTasks={allTasks}
+          allTasks={projectTasksQuery.data ?? relatedTasks}
           milestones={milestones ?? []}
           taskGroups={activeTaskGroups}
           workOrders={workOrders ?? []}

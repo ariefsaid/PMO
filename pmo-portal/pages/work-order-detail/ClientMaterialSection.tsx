@@ -1,8 +1,8 @@
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ImportButton } from '@/src/components/import';
+import { ImportButton, ImportWizard } from '@/src/components/import';
 import { makeClientTakeoffImportDescriptor } from '@/src/lib/import';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -14,7 +14,6 @@ import { useOptionalToast } from '@/src/components/blocks/Toast';
 import { useAuth } from '@/src/auth/useAuth';
 import { isLightAccount } from '@/src/auth/lightAccount';
 import { usePermission } from '@/src/auth/usePermission';
-import { getWorkOrderSiteLocation } from '@/src/lib/db/dsrStockIssue';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { Action } from '@/src/auth/policy';
 import { useClientRequisitionMutations, useWorkOrderClientMaterial } from '@/src/hooks/useClientRequisitions';
@@ -34,6 +33,8 @@ interface Props {
   projectId: string;
   /** The work order's status: a Closed or Cancelled work order takes no new requisition. */
   workOrderStatus: string;
+  /** The work order's own site location, from the record the page already read. */
+  siteWarehouseId?: string | null;
 }
 
 const STATUS_VARIANT: Record<ClientRequisitionStatus, StatusVariant> = { draft: 'draft', open: 'progress', cancelled: 'neutral' };
@@ -65,7 +66,7 @@ export const ClientMaterialSection: React.FC<Props> = (props) => (
   </>
 );
 
-const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumber, projectId, workOrderStatus }) => {
+const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumber, projectId, workOrderStatus, siteWarehouseId = null }) => {
   const { t } = useTranslation('workOrders');
   const { t: tAll } = useTranslation();
   const submitError = useSubmitError();
@@ -78,17 +79,20 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const m = useClientRequisitionMutations();
   const maySchedule = !viewOnly && !isLightAccount(currentUser) && may('create', 'task');
   const toast = useOptionalToast();
-  const tags = useStockTags();
+  // The pickers (form dialog, take-off import) are the only readers of tags, items and units: read them when one opens.
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [importing, setImporting] = useState(false);
+  const needsChoices = dialog?.kind === 'new' || dialog?.kind === 'edit' || importing;
+  const tags = useStockTags(false, needsChoices);
   const zeroCostTagIds = useMemo(() => (tags.data ?? []).filter((tg) => tg.zero_cost).map((tg) => tg.id), [tags.data]);
   const zeroCostTagSet = useMemo(() => new Set(zeroCostTagIds), [zeroCostTagIds]);
-  const itemsEnabled = zeroCostTagIds.length > 0;
+  const itemsEnabled = needsChoices && zeroCostTagIds.length > 0;
   const items = useStockItems(
     { tagIds: zeroCostTagIds, limit: 1000 },
     { enabled: itemsEnabled },
   );
-  const units = useStockUnits();
+  const units = useStockUnits(false, { enabled: needsChoices });
   const warehouses = useStockWarehouses();
-  const [dialog, setDialog] = useState<Dialog | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const title = t('clientMaterial.title', 'Client material');
@@ -122,12 +126,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   );
   const mine = useMyStockLocations();
   // The work order's own site location (1320): the pickup dialog preselects it when the offered locations include it.
-  const [workOrderSiteId, setWorkOrderSiteId] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    getWorkOrderSiteLocation(workOrderId).then((id) => { if (live) setWorkOrderSiteId(id ?? null); }).catch(() => { if (live) setWorkOrderSiteId(null); });
-    return () => { live = false; };
-  }, [workOrderId]);
+  const workOrderSiteId = siteWarehouseId;
   // Only an Admin may record a pickup without keeping the location (the policy's keeper test fails for them): any location of the project.
   const isKeeper = projectLocations.some((w) => mine.keeps(w.id));
   const isAdmin = may('recordPickup', 'clientRequisition', { currentUserId: userId, record: { status: 'open', isKeeper: false, viewOnly } });
@@ -154,7 +153,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
 
   const newButton = canCreate ? (
     <>
-      <ImportButton entity="clientRequisition" descriptor={takeoffDescriptor} onImported={() => void q.refetch()} label={t('clientMaterial.importTakeoff', 'Import take-off')} />
+      <ImportButton entity="clientRequisition" descriptor={takeoffDescriptor} onOpen={() => setImporting(true)} label={t('clientMaterial.importTakeoff', 'Import take-off')} />
       <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'new' })}>{t('clientMaterial.newRequisition', 'New requisition')}</Button>
     </>
   ) : undefined;
@@ -300,6 +299,9 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
         </div>
       )}
 
+      {importing && !tags.isPending && !(itemsEnabled && items.isPending) && !units.isPending && (
+        <ImportWizard descriptor={takeoffDescriptor} onClose={(didImport) => { setImporting(false); if (didImport) void q.refetch(); }} />
+      )}
       {dialog?.kind === 'new' && (
         <RequisitionFormDialog title={t('clientMaterial.form.newTitle', 'New client requisition')} submitLabel={t('clientMaterial.form.create', 'Create requisition')}
           scope={scope} workOrderId={workOrderId} choices={choices} initial={{ clientReference: '', lines: [] }} onClose={() => setDialog(null)}

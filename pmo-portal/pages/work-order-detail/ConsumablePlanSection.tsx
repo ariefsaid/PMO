@@ -64,7 +64,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
   const [editing, setEditing] = useState<{ line: ConsumablePlanLine | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputs = usePlanInputs(workOrderId, previewing);
-  const stockItems = useStockItems(true);
+  const stockItems = useStockItems(true, { enabled: previewing });
 
   const title = t('plan.title', 'Consumables');
   const sourceLabel = (s: SourceKey) => t(`plan.source.${s}`, { standard: 'From standards', adjusted: 'Adjusted', allowance: 'From material allowance', none: 'No plan' }[s]);

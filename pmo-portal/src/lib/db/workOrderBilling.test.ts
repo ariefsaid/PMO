@@ -60,6 +60,11 @@ describe('work-order billing DAL (OD-BILL-1)', () => {
     expect(h.calls.eq).toEqual([['project_id', 'p1']]);
     expect(h.calls.limit).toEqual([501]);
   });
+  it('W5 one work order reads only its own billing row', async () => {
+    h.state.rows = { data: [ROW], error: null };
+    expect(await listWorkOrderBilling('p1', 'wo-1')).toHaveLength(1);
+    expect(h.calls.eq).toEqual([['project_id', 'p1'], ['work_order_id', 'wo-1']]);
+  });
   it('NFR-BWO-005 a missing figure is an error, never a zero', async () => {
     h.state.rows = { data: [{ ...ROW, remaining: null }], error: null };
     await expect(listWorkOrderBilling('p1')).rejects.toMatchObject({ code: 'malformed-billing' });

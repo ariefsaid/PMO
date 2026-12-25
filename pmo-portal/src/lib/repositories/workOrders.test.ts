@@ -43,7 +43,7 @@ describe('workOrderRepository', () => {
     ['cancel', 'cancelWorkOrder', ['wo1', 'Client withdrew']],
     ['reopen', 'reopenWorkOrder', ['wo1', 'Closed prematurely']],
     ['drawdown', 'getProjectDrawdown', ['p1']],
-    ['billing', 'listWorkOrderBilling', ['p1']],
+    ['billing', 'listWorkOrderBilling', ['p1', 'wo1']],
     ['unbilled', 'getUnbilledWorkOrders', [10]],
   ]);
 });

@@ -91,6 +91,17 @@ describe('stockTransfers DAL', () => {
     await setHandoverScope('transfers_and_issues');
     expect(h.rpc).toHaveBeenCalledWith('set_stock_handover_scope', { p_scope: 'transfers_and_issues' });
   });
+  it('the receiving items are asked for together with the transfer, not after it (#3757)', async () => {
+    h.queue.push({ data: { id: 't', number: 'TST-1', from_warehouse_id: 'a', to_warehouse_id: 'b', transit_warehouse_id: 'c', status: 'Sent', sent_by: 'u', sent_at: 'x', stock_transfer_lines: [] }, error: null });
+    const pending = getStockTransfer('t');
+    expect(h.rpc).toHaveBeenCalledWith('stock_transfer_receiving_items', { p_transfer: 't' });
+    await pending;
+  });
+  it('a missing transfer is still not found when the receiving items read also fails (#3757)', async () => {
+    h.queue.push({ data: null, error: null }); // transfer
+    h.queue.push({ data: null, error: { message: 'denied', code: '42501' } }); // receiving items
+    await expect(getStockTransfer('t')).resolves.toBeNull();
+  });
   it('AC-TST-024 a transfer maps its lines in order with quantities as strings', async () => {
     h.queue.push({ data: { id: 't', number: 'TST-1', from_warehouse_id: 'a', to_warehouse_id: 'b', transit_warehouse_id: 'c', status: 'Sent', sent_by: 'u', sent_at: 'x',
       stock_transfer_lines: [{ id: 'l2', line_no: 2, item_id: 'i2', qty_sent: '3.000' }, { id: 'l1', line_no: 1, item_id: 'i1', qty_sent: '1.000' }] }, error: null });

@@ -72,7 +72,7 @@ const TimesheetReviewPage: React.FC = () => {
   // The database filters, searches, counts and pages. Reading every sheet to show one page took longer with each week recorded.
   const filters = useMemo(() => ({ from, to, projectId, personId }), [from, to, projectId, personId]);
   const query = useTimesheetReviewPage({ ...filters, search: search.trim(), page, pageSize }, canReview);
-  const projectsQuery = useProjectPickerOptions();
+  const projectsQuery = useProjectPickerOptions(canReview);
   // One week's entries are a side panel over the same record (map #3277 rule 8): `?open=<sheet id>` is
   // the panel, so a shared link or a reload opens the same week and Back closes it. A week that is not
   // on this page is read by its id, so a filter or a page number never breaks an older link.

@@ -18,7 +18,7 @@ vi.mock('@/src/lib/repositories/clearance', () => ({
 vi.mock('@/src/lib/repositories/orgSwitches', async (orig) => ({ ...(await orig<typeof import('@/src/lib/repositories/orgSwitches')>()), orgSwitchRepository: { read: () => Promise.resolve(true), write: vi.fn() } }));
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
-    people: { list: vi.fn().mockResolvedValue([]) },
+    people: { listPage: vi.fn().mockResolvedValue({ rows: [], total: 0 }) },
     documentExpiry: { getPerson: vi.fn().mockResolvedValue({ id: 'p1', name: 'Test Person', code: 'P-1' }) },
   },
 }));
@@ -35,17 +35,17 @@ const wrap = (ui: React.ReactNode, path = '/') => render(
 
 describe('Clearance in Bahasa', () => {
   it('loads checklist items before the people section', async () => {
-    vi.mocked(repositories.people.list).mockClear();
+    vi.mocked(repositories.people.listPage).mockClear();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const page = (ready: boolean) => <BahasaProvider><QueryClientProvider client={client}><ToastProvider><MemoryRouter>
       <AfterFirstDataContext.Provider value={ready}><Clearance /></AfterFirstDataContext.Provider>
     </MemoryRouter></ToastProvider></QueryClientProvider></BahasaProvider>;
     const view = render(page(false));
     expect(await screen.findByText('Belum ada butir daftar periksa')).toBeInTheDocument();
-    expect(repositories.people.list).not.toHaveBeenCalled();
+    expect(repositories.people.listPage).not.toHaveBeenCalled();
     view.rerender(page(true));
     expect(await screen.findByText('Belum ada orang di daftar')).toBeInTheDocument();
-    expect(repositories.people.list).toHaveBeenCalled();
+    expect(repositories.people.listPage).toHaveBeenCalled();
   });
   it('translates the section', async () => {
     wrap(<Clearance />);

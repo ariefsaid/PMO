@@ -93,6 +93,8 @@ export async function listPeoplePage(input: {
     .order('code', { ascending: true })
     .order('id', { ascending: true })
     .range(from, from + pageSize - 1);
+  // A page past the last one is answered PGRST103: an empty page over the real total, so the pager corrects down.
+  if (error?.code === 'PGRST103' && input.page > 1) return { rows: [], total: (await listPeoplePage({ ...input, page: 1 })).total };
   if (error) fail(error);
   // An absent exact count is the server failing to answer "how many people match". Converting it to `0`
   // would render a verified-looking empty register over a set that may hold thousands, so the read is

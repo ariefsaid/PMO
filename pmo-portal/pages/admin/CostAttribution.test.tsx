@@ -16,11 +16,12 @@ const h = vi.hoisted(() => ({
   preview: vi.fn(),
   save: vi.fn(),
   end: vi.fn(),
+  projectOptions: undefined as { enabled?: boolean } | undefined,
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useProjectOptions: () => ({
+  useProjectOptions: (options?: { enabled?: boolean }) => (h.projectOptions = options, {
     isPending: false,
     isError: false,
     refetch: vi.fn(),
@@ -94,6 +95,14 @@ describe('AC-CAT-014 Cost attribution screen', () => {
     expect(screen.getByRole('table', { name: 'Cost attribution' })).toBeInTheDocument();
   });
 
+  it('reads the projects when the rule form opens, not with the page (#3757)', async () => {
+    h.list.mockResolvedValue([payroll]);
+    renderScreen();
+    await screen.findByText('Engineer payroll');
+    expect(h.projectOptions).toEqual({ enabled: false });
+    await userEvent.click(screen.getByRole('button', { name: /Add rule/ }));
+    expect(h.projectOptions).toEqual({ enabled: true });
+  });
   it('lists each rule with its match, targets with percentages, dates and version', async () => {
     renderScreen();
     const row = (await screen.findByText('Engineer payroll')).closest('li') as HTMLElement;

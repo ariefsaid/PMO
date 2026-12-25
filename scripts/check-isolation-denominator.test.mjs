@@ -6,12 +6,12 @@
  * The live catalog/discovery orchestration is exercised by the CLI's normal run and its --self-test.
  */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { unionDenominatorFragments, DENOMINATOR_PATH, compareDenominators, formatEntry, INTEGER_PK_TABLES, preserveTableExpectations, readDenominator, validateDenominator, validateProbeInputs } from './check-isolation-denominator.mjs';
 
 test('site report isolation probe selects only authenticated progress columns', () => {
@@ -271,8 +271,17 @@ test('validateDenominator rejects an unexpected root key (manifest is exactly fo
   assert.throws(() => validateDenominator({ ...fixture(), unexpected: [] }), /unexpected root key/);
 });
 
+// The probe starts one process per request, about a thousand in a full run, so these tests run side by side.
+const PROBES_AT_ONCE = 4;
+const runScript = (script, options) => new Promise((resolve) => {
+  const child = spawn('bash', [script], options);
+  const out = { stdout: '', stderr: '' };
+  for (const k of ['stdout', 'stderr']) child[k].setEncoding('utf8').on('data', (d) => { out[k] += d; });
+  child.on('close', (status, signal) => resolve({ status, signal, ...out }));
+});
+
 // Exercise the shipped shell entrypoints; only the HTTP transport is substituted.
-function probeFixture(mode, { full = false, override, runner = false, missingAcceptance = false } = {}) {
+async function probeFixture(mode, { full = false, override, runner = false, missingAcceptance = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'isolation-behavior-'));
   try {
     const denominator = unionDenominatorFragments();
@@ -344,68 +353,69 @@ process.stdout.write(String(code));
     }
     if (runner) Object.assign(env, { SMOKE_EMAIL: 'synthetic', SMOKE_PASSWORD: 'synthetic' });
     // Only a guard against a hang: a full probe starts one shell per table and passed 300 s on a busy machine.
-    const result = spawnSync('bash', [runner ? 'scripts/post-deploy-probes.sh' : 'scripts/isolation-probe.sh'], {env, encoding: 'utf8', timeout: 900000});
+    const result = await runScript(runner ? 'scripts/post-deploy-probes.sh' : 'scripts/isolation-probe.sh', {env, timeout: 900000});
     result.captured = fs.existsSync(env.PROBE_CAPTURE) ? fs.readFileSync(env.PROBE_CAPTURE, 'utf8') : '';
     return result;
   } finally { fs.rmSync(dir, {recursive:true, force:true}); }
 }
 
-for (const mode of ['invalid-token', 'wrong-org']) test(`probe refuses ${mode} before probes`, () => {
-  const r = probeFixture(mode);
+describe('the probe scripts', { concurrency: PROBES_AT_ONCE }, () => {
+for (const mode of ['invalid-token', 'wrong-org']) test(`probe refuses ${mode} before probes`, async () => {
+  const r = await probeFixture(mode);
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(r.stderr, /JWT_B.*(valid|org)/);
   assert.doesNotMatch(r.stdout + r.stderr, /rpc .*→/);
 });
-test('operator B is refused before probing non-operator expectations', () => {
-  const r = probeFixture('operator');
+test('operator B is refused before probing non-operator expectations', async () => {
+  const r = await probeFixture('operator');
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(r.stderr, /verified non-operator/);
 });
-test('write mode is refused when tenant A is not a test organisation', () => {
-  const r = probeFixture('live-org');
+test('write mode is refused when tenant A is not a test organisation', async () => {
+  const r = await probeFixture('live-org');
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(r.stderr, /lifecycle_state = test/);
   assert.doesNotMatch(r.stdout + r.stderr, /rpc .*→/);
 });
-test('runner refuses invalid B before either smoke starts', () => {
-  const r = probeFixture('invalid-token', {runner:true});
+test('runner refuses invalid B before either smoke starts', async () => {
+  const r = await probeFixture('invalid-token', {runner:true});
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(r.stderr, /JWT_B.*valid/);
 });
-for (const runner of [false, true]) for (const override of ['', [], [{table:'profiles', pk:'id', has_org:true}]]) test(`override rejected (${runner ? 'runner' : 'standalone'}, ${JSON.stringify(override)})`, () => {
-  const r = probeFixture('baseline', {override, runner});
+for (const runner of [false, true]) for (const override of ['', [], [{table:'profiles', pk:'id', has_org:true}]]) test(`override rejected (${runner ? 'runner' : 'standalone'}, ${JSON.stringify(override)})`, async () => {
+  const r = await probeFixture('baseline', {override, runner});
   assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.match(r.stderr, /TABLES_JSON/);
 });
-for (const mode of ['unexpected-rpc', 'unexpected-verified-target', 'run-401', 'bad-shape', 'unexpected-empty', 'unexpected-shape-status']) test(`${mode} is a probe error, never a denial`, () => {
-  const r = probeFixture(mode);
+for (const mode of ['unexpected-rpc', 'unexpected-verified-target', 'run-401', 'bad-shape', 'unexpected-empty', 'unexpected-shape-status']) test(`${mode} is a probe error, never a denial`, async () => {
+  const r = await probeFixture(mode);
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(r.stdout, /probe_errors: [1-9]/);
 });
-test('service-read member fact is encoded as JSON, not interpolated', () => {
-  const r = probeFixture('quoted-email');
+test('service-read member fact is encoded as JSON, not interpolated', async () => {
+  const r = await probeFixture('quoted-email');
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
-test('nullable tenant read accepts an invisible snapshot and flags returned foreign data', () => {
-  const hidden = probeFixture('baseline');
+test('nullable tenant read accepts an invisible snapshot and flags returned foreign data', async () => {
+  const hidden = await probeFixture('baseline');
   assert.equal(hidden.status, 0, hidden.stdout + hidden.stderr);
   assert.match(hidden.stderr, /get_budget_distribution_snapshot \(invisible tenant snapshot\)/);
-  const leaked = probeFixture('snapshot-leak');
+  const leaked = await probeFixture('snapshot-leak');
   assert.equal(leaked.status, 1, leaked.stdout + leaked.stderr);
   assert.match(leaked.stderr, /LEAK.*get_budget_distribution_snapshot.*cross-tenant snapshot/);
 });
-test('non-empty operator list is counted across command substitution', () => {
-  const r = probeFixture('subshell-leak');
+test('non-empty operator list is counted across command substitution', async () => {
+  const r = await probeFixture('subshell-leak');
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /leaks: 1\s/);
 });
-test('PATCH 204 is UNKNOWN and causes exit 4', () => {
-  const r = probeFixture('patch-204', {full:true});
+test('PATCH 204 is UNKNOWN and causes exit 4', async () => {
+  const r = await probeFixture('patch-204', {full:true});
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(r.stderr, /PROBE-ERROR.*update.*204/);
 });
-test('no-org rows follow their declared none expectation', () => {
-  const r = probeFixture('no-org-leak', {full:true});
+test('no-org rows follow their declared none expectation', async () => {
+  const r = await probeFixture('no-org-leak', {full:true});
   assert.equal(r.status, 1, r.stdout + r.stderr);
   for (const table of ['record_changes_store', 'record_changes']) {
     for (const action of ['blind read', 'by-id read', 'update']) {
@@ -415,51 +425,51 @@ test('no-org rows follow their declared none expectation', () => {
   }
   assert.match(r.stdout + r.stderr, /LEAK.*clickup_webhook_inbox/);
 });
-test('a child row without a visible parent is reported as a cross-org leak', () => {
-  const r = probeFixture('blind-child-leak', {full:true, override:'matching'});
+test('a child row without a visible parent is reported as a cross-org leak', async () => {
+  const r = await probeFixture('blind-child-leak', {full:true, override:'matching'});
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout + r.stderr, /work_order_acceptance_lines blind read returned foreign-parent rows/);
 });
 
 // #2076 — catalogue drift: three expectations were wrong, not the app.
-test('get_finance_hub_figures is an own-org read: own figures pass, another tenant id in the body is a leak', () => {
+test('get_finance_hub_figures is an own-org read: own figures pass, another tenant id in the body is a leak', async () => {
   const entry = readDenominator(DENOMINATOR_PATH).rpcs.find(r => r.name === 'get_finance_hub_figures');
   assert.equal(entry.class, 'read');
   assert.equal(entry.shape, 'own-org-no-foreign-ids');
-  const own = probeFixture('baseline');
+  const own = await probeFixture('baseline');
   assert.equal(own.status, 0, own.stdout + own.stderr);
   assert.match(own.stdout + own.stderr, /PASS\s+rpc get_finance_hub_figures/);
-  const leaked = probeFixture('finance-hub-leak');
+  const leaked = await probeFixture('finance-hub-leak');
   assert.equal(leaked.status, 1, leaked.stdout + leaked.stderr);
   assert.match(leaked.stderr, /LEAK.*get_finance_hub_figures/);
 });
-test('a 403 on the external_command_outbox blind read is an expected denial, not a probe error', () => {
-  const r = probeFixture('outbox-403', {full:true});
+test('a 403 on the external_command_outbox blind read is an expected denial, not a probe error', async () => {
+  const r = await probeFixture('outbox-403', {full:true});
   assert.doesNotMatch(r.stdout + r.stderr, /PROBE-ERROR.*external_command_outbox/);
   assert.match(r.stdout + r.stderr, /EXPECTED-DENIAL\s+table external_command_outbox blind read HTTP 403/);
 });
-test('P0002 not-found (HTTP 500) is an expected denial for the native receipt writes', () => {
-  const r = probeFixture('not-found-500');
+test('P0002 not-found (HTTP 500) is an expected denial for the native receipt writes', async () => {
+  const r = await probeFixture('not-found-500');
   assert.doesNotMatch(r.stdout + r.stderr, /PROBE-ERROR.*(record_native_on_account_receipt|apply_native_receipt)/);
   for (const fn of ['record_native_on_account_receipt', 'apply_native_receipt']) assert.match(r.stderr, new RegExp(`EXPECTED-DENIAL\\s+rpc ${fn}`));
 });
 
-test('acceptance probes send a populated allocation fixture and absent by-id fixtures are explicit skips', () => {
-  const populated = probeFixture('baseline');
+test('acceptance probes send a populated allocation fixture and absent by-id fixtures are explicit skips', async () => {
+  const populated = await probeFixture('baseline');
   assert.equal(populated.status, 0, populated.stdout + populated.stderr);
   const payload = JSON.parse(populated.captured.trim());
   assert.ok(payload.p_lines.length > 0);
   assert.equal(payload.p_lines[0].quantity, 1.25);
   assert.ok(payload.p_work_order_id);
 
-  const missing = probeFixture('baseline', {missingAcceptance:true});
+  const missing = await probeFixture('baseline', {missingAcceptance:true});
   assert.equal(missing.status, 3, missing.stdout + missing.stderr);
   assert.match(missing.stderr, /SKIPPED.*confirm_work_order_acceptance.*fixture/);
   assert.match(missing.stderr, /SKIPPED.*withdraw_work_order_acceptance.*fixture/);
 });
 
-test('full denominator, exact override and explicit no-org N/A pass strict mode', () => {
-  const r = probeFixture('baseline', {full:true, override:'matching'});
+test('full denominator, exact override and explicit no-org N/A pass strict mode', async () => {
+  const r = await probeFixture('baseline', {full:true, override:'matching'});
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /N\/A.*clickup_webhook_inbox/);
   assert.match(r.stdout, /probe_errors: 0.*skipped: 0/);
@@ -539,4 +549,5 @@ test('#2589 fragments: a second fragment adds to the union, a duplicate across f
     fs.writeFileSync(path.join(dir, 'c.json'), JSON.stringify({ surprise: [] }));
     assert.throws(() => unionDenominatorFragments(dir), /unexpected key surprise/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
 });

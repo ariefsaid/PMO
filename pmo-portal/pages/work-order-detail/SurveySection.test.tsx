@@ -11,6 +11,7 @@ import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/
 import { attachSurveyDocuments, recordSurvey, type SurveyRecord } from '@/src/lib/db/surveyRecords';
 
 const h = vi.hoisted(() => ({
+  registerReads: [] as boolean[], namedReads: [] as Array<{ ids: string[]; enabled: boolean }>,
   role: 'Finance' as string,
   userId: 'u-fin',
   records: [] as unknown[],
@@ -29,7 +30,11 @@ vi.mock('@/src/hooks/useSurveyRecords', () => ({
     attachDocuments: { mutateAsync: h.attachDocuments }, record: { mutateAsync: h.record, isPending: false }, confirm: { mutateAsync: h.confirm, isPending: false }, discard: { mutateAsync: h.discard, isPending: false },
   }),
 }));
-vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: () => ({ data: [{ id: 'd1', title: 'Quality certificate', status: 'Issued', file_path: 'o/p/d1.pdf' }, { id: 'd3', title: 'Survey sheet', status: 'Issued', file_path: 'o/p/d3.pdf' }, { id: 'd2', title: 'Draft note', status: 'Draft', file_path: 'o/p/d2.pdf' }], isPending: false, isError: false }) }));
+const DOCS = [{ id: 'd1', title: 'Quality certificate', status: 'Issued', file_path: 'o/p/d1.pdf' }, { id: 'd3', title: 'Survey sheet', status: 'Issued', file_path: 'o/p/d3.pdf' }, { id: 'd2', title: 'Draft note', status: 'Draft', file_path: 'o/p/d2.pdf' }];
+vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocuments: (_p: string, enabled = true) => { h.registerReads.push(enabled); return { data: enabled ? DOCS : undefined, isPending: false, isError: false }; },
+  useWorkOrderDocuments: (_p: string, _wo: string, ids: string[], enabled = true) => { h.namedReads.push({ ids, enabled }); return { data: enabled ? DOCS.filter((d) => ids.includes(d.id)) : undefined }; },
+}));
 import { AreaHelpProvider } from './AreaHelp';
 import { SurveySection } from './SurveySection';
 
@@ -47,6 +52,7 @@ function renderIt(props: Partial<React.ComponentProps<typeof SurveySection>> = {
 }
 
 beforeEach(() => {
+  h.registerReads.length = 0; h.namedReads.length = 0;
   h.role = 'Finance'; h.userId = 'u-fin'; h.records = [];
   h.state = { isError: false, refetch: vi.fn() };
   h.rpc.mockReset(); h.attachDocuments.mockReset();
@@ -132,6 +138,16 @@ describe('AC-SCR-013 SurveySection', () => {
   it('a closed work order says surveys are recorded while it is issued', () => {
     renderIt({ status: 'Closed' });
     expect(screen.getByTestId('survey-hint')).toHaveTextContent('Surveys are recorded while the work order is issued.');
+  });
+
+  it('W7 names the attached documents by id and reads the whole register only when the record form opens', async () => {
+    h.records = [rec({ id: 'r1', status: 'confirmed' })];
+    const user = renderIt();
+    expect(h.registerReads.every((enabled) => enabled === false)).toBe(true);
+    expect(h.namedReads.at(-1)).toEqual({ ids: ['d1'], enabled: true });
+    expect(screen.getByRole('link', { name: 'Quality certificate' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Record a survey' }));
+    expect(h.registerReads.at(-1)).toBe(true);
   });
 
   it('records a survey with a typed participant and an attached document, and refuses quality-ready above surveyed before sending', async () => {

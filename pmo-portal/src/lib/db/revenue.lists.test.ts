@@ -203,6 +203,20 @@ describe('db/revenue listIncomingPayments — same cap, same fix', () => {
     ]);
   });
 
+  it('W13 the invoice-filtered read leaves out a PMO receipt that only points at the invoice, which the whole list keeps', async () => {
+    h.state.pages.incoming_payments = [paymentRows(1)];
+
+    await listIncomingPayments({ salesInvoiceId: 'inv-123' });
+
+    const receiptRead = h.state.calls.find((c) => c.table === 'incoming_payments')!;
+    expect(receiptRead.or?.[0]).toContain('and(sales_invoice_id.eq.inv-123,pmo_native.eq.false)');
+    // The pointer clause is bound to ERP receipts: no clause names a PMO receipt by its pointer alone.
+    expect(receiptRead.or?.[0]?.replace('and(sales_invoice_id.eq.inv-123,pmo_native.eq.false)', '')).not.toMatch(/sales_invoice_id\.eq/);
+    h.state.calls.length = 0;
+    await listIncomingPayments();
+    expect(h.state.calls.find((c) => c.table === 'incoming_payments')!.or).toEqual([]);
+  });
+
   it('AC-NPA-008 (#1415) the embed carries only LIVE allocations into the row; a reversed one never settles anything', async () => {
     h.state.pages.incoming_payments = [[{
       id: 'ip-1', customer: null,

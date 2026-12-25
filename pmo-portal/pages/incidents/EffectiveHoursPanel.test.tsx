@@ -5,7 +5,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const h = vi.hoisted(() => ({ rows: [] as unknown[], isPending: false, isError: false }));
-vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [{ value: 'p1', label: 'Project One' }] }) }));
+const projects = vi.hoisted(() => ({ options: undefined as { enabled?: boolean } | undefined, refetch: vi.fn(async () => ({ data: [{ value: 'p1', label: 'Project One' }] })) }));
+vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: (options?: { enabled?: boolean }) => { projects.options = options; return { data: undefined, refetch: projects.refetch }; } }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({
   useProjectWorkOrders: (id: string) => ({ data: id ? [{ id: 'w1', wo_number: 'WO-1', title: 'Pipe', status: 'Issued' }] : [] }),
 }));
@@ -27,6 +28,14 @@ async function pick() {
 }
 
 describe('AC-ICM-012 effective working hours panel', () => {
+  it('reads the projects when the picker opens, not with the page (#3757)', async () => {
+    render(<EffectiveHoursPanel from="2026-11-01" to="2026-11-30" />);
+    expect(projects.options).toEqual({ enabled: false });
+    expect(projects.refetch).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole('combobox', { name: /Project/ }));
+    expect(await screen.findByText('Project One')).toBeVisible();
+    expect(projects.refetch).toHaveBeenCalledOnce();
+  });
   it('asks for a work order first', () => {
     render(<EffectiveHoursPanel from="2026-11-01" to="2026-11-30" />);
     expect(screen.getByTestId('effective-hours-hint')).toBeInTheDocument();

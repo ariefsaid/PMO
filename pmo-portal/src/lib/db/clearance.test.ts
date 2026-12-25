@@ -17,7 +17,7 @@ vi.mock('@/src/lib/supabase/client', () => {
       rpc: (n: string, a: unknown) => {
         h.calls.push([`rpc.${n}`, a]);
         const c: Record<string, unknown> = {};
-        for (const m of ['order', 'range']) c[m] = (...args: unknown[]) => { h.calls.push([`rpc.${n}.${m}`, args]); return c; };
+        for (const m of ['in', 'order', 'range']) c[m] = (...args: unknown[]) => { h.calls.push([`rpc.${n}.${m}`, args]); return c; };
         c.then = (res: (v: unknown) => unknown) => Promise.resolve(h.result).then(res);
         return c;
       },
@@ -86,11 +86,12 @@ describe('FR-CTD-004/009 each person’s due day comes from the database functio
       ],
       error: null,
     };
-    await expect(listPersonClearanceDue()).resolves.toEqual([
+    await expect(listPersonClearanceDue(['p1', 'p2'])).resolves.toEqual([
       { personId: 'p1', itemId: 'i1', dueOn: '2026-11-01', overdue: true },
       { personId: 'p1', itemId: 'i2', dueOn: '2026-11-30', overdue: false },
     ]);
     expect(h.calls).toContainEqual(['rpc.person_clearance_due', undefined]);
+    expect(h.calls).toContainEqual(['rpc.person_clearance_due.in', ['person_id', ['p1', 'p2']]]);
     expect(h.calls).toContainEqual(['rpc.person_clearance_due.order', ['person_id', { ascending: true }]]);
     expect(h.calls).toContainEqual(['rpc.person_clearance_due.order', ['item_id', { ascending: true }]]);
     expect(h.calls).toContainEqual(['rpc.person_clearance_due.range', [0, 999]]);
@@ -100,7 +101,7 @@ describe('FR-CTD-004/009 each person’s due day comes from the database functio
 
   it('reports a failed due read as an error rather than an empty list', async () => {
     h.result = { data: null, error: { message: 'permission denied', code: '42501' } };
-    await expect(listPersonClearanceDue()).rejects.toMatchObject({ code: '42501' });
+    await expect(listPersonClearanceDue(['p1', 'p2'])).rejects.toMatchObject({ code: '42501' });
   });
 });
 
