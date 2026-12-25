@@ -207,7 +207,9 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
   const { t } = useTranslation();
   const q = useEquipmentUsageTotals({ assetId, ...rangeFor(today) });
   const rows = useMemo(() => q.data?.rows ?? [], [q.data]);
-  const records = useEquipmentUsage({ assetId, ...rangeFor(today) });
+  // The visible records fill the lines under a month: read them when the breakdown opens, not with the card (#3757).
+  const [recordsWanted, setRecordsWanted] = useState(false);
+  const records = useEquipmentUsage({ assetId, ...rangeFor(today) }, { enabled: recordsWanted });
   // Work units per month: a trend, drawn once there are three months and one unit to add up.
   const perMonth = useMemo(() => {
     const byMonth = new Map<string, number | null>();
@@ -238,7 +240,7 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
         {/* Nothing yet is one line, not an empty table frame. */}
         {!q.isPending && !q.isError && q.data && rows.length === 0 && <p className="text-muted-foreground">{t('equipment:usage.totalsEmpty', 'No usage in the last 12 months')}</p>}
         {!q.isPending && !q.isError && q.data?.truncated && <p role="status" className="px-[var(--panel-inset)] text-sm">{t('equipment:usage.partialTotals', 'Only some monthly totals are shown.')}</p>}
-        {!q.isPending && !q.isError && q.data && rows.length > 0 && <ExpandableBreakdown
+        {!q.isPending && !q.isError && q.data && rows.length > 0 && <ExpandableBreakdown onOpen={() => setRecordsWanted(true)}
           title={t('equipment:usage.byMonth', 'Usage by month')} itemLabel={t('equipment:allocations.project', 'Project')}
           categoryQuantity={<BreakdownQuantity complete={!q.data.truncated} rows={rows.map((r) => ({ unit: r.unit ? unitLabel(t, r.unit) : '', value: r.work_units }))} />}
           quantityLabel={t('equipment:usage.kindWork', 'Work')} showAllLabel={t('equipment:usage.showAllRecords', 'Show all visible records')}

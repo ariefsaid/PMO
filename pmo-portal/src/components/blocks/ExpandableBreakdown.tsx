@@ -30,13 +30,15 @@ export const ExpandableBreakdown: React.FC<{
   showAllLabel: string;
   items: ReadonlyArray<BreakdownItem>;
   testId?: string;
-}> = ({ title, itemLabel, quantityLabel, actualLabel, categoryQuantity, categoryActual, showAllLabel, items, testId }) => {
+  /** Called when the category opens, so a page can read the lines it shows only then. */
+  onOpen?: () => void;
+}> = ({ title, itemLabel, quantityLabel, actualLabel, categoryQuantity, categoryActual, showAllLabel, items, testId, onOpen }) => {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [openItems, setOpenItems] = useState<string[]>([]);
   const [showAll, setShowAll] = useState<string[]>([]);
   const toggle = (key: string, setter: React.Dispatch<React.SetStateAction<string[]>>) =>
     setter((old) => old.includes(key) ? old.filter((value) => value !== key) : [...old, key]);
-  const rows: BreakdownTableRow[] = [{ key: 'category', label: title, expandable: true, expanded: categoryOpen, onToggle: () => setCategoryOpen(!categoryOpen), cells: { quantity: categoryQuantity, actual: categoryActual } }];
+  const rows: BreakdownTableRow[] = [{ key: 'category', label: title, expandable: true, expanded: categoryOpen, onToggle: () => { if (!categoryOpen) onOpen?.(); setCategoryOpen(!categoryOpen); }, cells: { quantity: categoryQuantity, actual: categoryActual } }];
   if (categoryOpen) for (const item of items) {
     const open = openItems.includes(item.key);
     rows.push({ key: item.key, depth: 1, label: item.label, expandable: true, expanded: open, onToggle: () => toggle(item.key, setOpenItems), cells: { quantity: item.quantity, actual: item.actual } });

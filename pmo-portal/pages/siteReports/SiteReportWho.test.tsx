@@ -9,15 +9,16 @@ const h = vi.hoisted(() => ({
   crewRead: {} as { data?: unknown[]; isPending?: boolean; isError?: boolean },
   people: [{ id: 'p1', name: 'Sari', code: 'P-1' }] as unknown[],
   lists: { areas: [] as unknown[], liveAreas: [] as unknown[] },
+  crewReads: [] as boolean[], peopleReads: 0,
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
-vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews, ...h.crewRead }) }));
+vi.mock('@/src/hooks/useCrews', () => ({ useCrews: (enabled: boolean) => { h.crewReads.push(enabled); return { data: h.crews, ...h.crewRead }; } }));
 vi.mock('@/src/hooks/useWorkOrderLists', () => ({ useWorkOrderLists: () => h.lists }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { dailySiteReport: { listLinkPeople: async () => h.people } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { dailySiteReport: { listLinkPeople: async () => { h.peopleReads += 1; return h.people; } } } }));
 
 import { SiteReportWho } from './SiteReportWho';
 
-afterEach(() => { h.crewRead = {}; });
+afterEach(() => { h.crewRead = {}; h.crewReads = []; h.peopleReads = 0; });
 
 const pickFrom = async (user: ReturnType<typeof userEvent.setup>, field: RegExp, option: RegExp) => {
   await user.click(screen.getByRole('combobox', { name: field }));
@@ -30,6 +31,26 @@ const renderIt = (form: { crewId: string; personId: string; areaId: string }, ed
 };
 
 describe('SiteReportWho', () => {
+  it('reads no crews or people until a picker opens, then reads the one that opened (#3757)', async () => {
+    renderIt({ crewId: '', personId: '', areaId: '' });
+    expect(h.crewReads.every((enabled) => enabled === false)).toBe(true);
+    expect(h.peopleReads).toBe(0);
+    const user = userEvent.setup();
+    await pickFrom(user, /Person/, /Sari/);
+    expect(h.peopleReads).toBe(1);
+    expect(h.crewReads.every((enabled) => enabled === false)).toBe(true);
+    await user.click(screen.getByRole('combobox', { name: /^Crew$/ }));
+    await waitFor(() => expect(h.crewReads.at(-1)).toBe(true));
+  });
+
+  it('reads the saved crew and the saved person at once to show their names (#3757)', async () => {
+    renderIt({ crewId: 'c1', personId: '', areaId: '' });
+    expect(h.crewReads.at(-1)).toBe(true);
+    cleanup();
+    renderIt({ crewId: '', personId: 'p1', areaId: '' });
+    await waitFor(() => expect(h.peopleReads).toBe(1));
+  });
+
   it('AC-SRC-001 choosing a crew sets it and clears any person', async () => {
     const onChange = renderIt({ crewId: '', personId: 'p1', areaId: '' });
     await pickFrom(userEvent.setup(), /^Crew$/, /Pipe crew/);

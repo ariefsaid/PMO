@@ -48,12 +48,12 @@ export function useEquipmentAssetPages({ withTotal = false, enabled = true }: { 
   return { ...pages, total: withTotal ? whole ?? count.data : undefined };
 }
 
-export function useEquipmentUsage(range: { from: string; to: string; assetId?: string; projectId?: string; status?: UsageStatus }) {
+export function useEquipmentUsage(range: { from: string; to: string; assetId?: string; projectId?: string; status?: UsageStatus }, options?: { enabled?: boolean }) {
   const orgId = useOrgId();
   return useQuery({
     queryKey: ['equipment-usage', orgId, range],
     queryFn: () => repositories.equipment.listUsage(range),
-    enabled: Boolean(orgId && range.from && range.to),
+    enabled: Boolean(orgId && range.from && range.to) && (options?.enabled ?? true),
   });
 }
 export function useEquipmentUsageTotals(q: { projectId?: string; assetId?: string; from: string; to: string }) {

@@ -9,13 +9,15 @@ const h = vi.hoisted(() => ({
   routeData: undefined as unknown, routePending: false, routeError: false, routeRefetch: vi.fn(), routeCalls: [] as Array<[string | undefined, boolean]>,
   save: vi.fn(), submit: vi.fn(), approve: vi.fn(), reject: vi.fn(), reopen: vi.fn(),
 }));
+const projectReads: Array<boolean | undefined> = [];
+const monthReads: Array<[string, boolean]> = [];
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
 // The equipment tab row has its own test (EquipmentHome.test.tsx); this page's tests do not set up its sign-in and data.
 vi.mock('./equipment/EquipmentNavigation', () => ({ EquipmentNavigation: () => null }));
 vi.mock('@/src/hooks/useEquipmentPlans', () => ({
   useEquipmentPlanSettings: () => ({ ...ok, data: { enabled: h.enabled, approvalStep: 'spend_approvers', allowSelfApproval: false } }),
   usePlanCategories: () => ({ ...ok, data: [{ id: 'k1', name: 'Cranes', nameId: null, position: 1, active: true }] }),
-  usePlansForMonth: () => ({ ...ok, data: h.plans }),
+  usePlansForMonth: (month: string, enabled: boolean) => { monthReads.push([month, enabled]); return { ...ok, data: h.plans }; },
   useCanApprovePlan: () => ({ ...ok, data: h.canApprove }),
   useEquipmentPlanApprovalRoute: (id: string | undefined, enabled: boolean) => {
     h.routeCalls.push([id, enabled]);
@@ -27,8 +29,10 @@ vi.mock('@/src/hooks/useEquipmentPlans', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useProjectOptions: () => ({ ...ok, data: [{ value: 'p1', label: 'Plant upgrade' }] }),
   useVendorOptions: () => ({ ...ok, data: [{ value: 'v1', label: 'Acme Hire' }] }),
+}));
+vi.mock('@/src/hooks/useProjects', () => ({
+  useProjectPickerOptions: (enabled?: boolean) => { projectReads.push(enabled); return { ...ok, data: [{ id: 'p1', name: 'Plant upgrade', short_name: null, code: null }] }; },
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ ...ok, data: [{ id: 'w1', title: 'Foundations' }] }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: h.currencyResolved ? 'IDR' : 'USD', isResolved: h.currencyResolved, isError: false }) }));
@@ -54,7 +58,22 @@ describe('monthly equipment plan page (#2700)', () => {
   beforeEach(() => {
     h.role = 'Project Manager'; h.userId = 'u1'; h.enabled = true; h.plans = []; h.canApprove = false; h.currencyResolved = true;
     h.routeData = undefined; h.routePending = false; h.routeError = false; h.routeCalls.length = 0;
+    projectReads.length = 0; monthReads.length = 0;
     for (const f of [h.save, h.submit, h.approve, h.reject, h.reopen, h.routeRefetch]) f.mockReset();
+  });
+
+  it('reads no project list while the plan is off (#3757)', () => {
+    h.enabled = false;
+    renderPage();
+    expect(projectReads.length).toBeGreaterThan(0);
+    expect(projectReads.every((enabled) => enabled === false)).toBe(true);
+  });
+
+  it('reads the month plans only once a project is chosen (#3757)', async () => {
+    renderPage();
+    expect(monthReads.every(([, enabled]) => enabled === false)).toBe(true);
+    await pickProject();
+    expect(monthReads.at(-1)?.[1]).toBe(true);
   });
 
   it('shows plan rates and totals in the organisation currency', async () => {

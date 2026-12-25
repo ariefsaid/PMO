@@ -36,6 +36,10 @@ function makeI18n(lng: 'en' | 'id') {
 /** #1522 site report record page: what each role is offered, and what the day shows (AC-DSR-004/005/008/011/013). */
 const h = vi.hoisted(() => ({
   detail: null as unknown,
+  detailPending: false,
+  settingsStrict: [] as boolean[],
+  hoursReads: [] as (string | undefined)[],
+  dayHoursReads: [] as (string | undefined)[],
   names: undefined as unknown as Array<{ id: string; full_name: string }> | undefined,
   observeDetailCache: false,
   revenue: [] as unknown[], revenuePending: false, revenueError: false, retryRevenue: vi.fn(),
@@ -79,11 +83,12 @@ vi.mock('@/src/hooks/useDailySiteReports', () => ({
       enabled: false,
       subscribed: h.observeDetailCache,
     });
-    return { data: h.observeDetailCache ? cached.data ?? h.detail : h.detail, isPending: false, isError: false, refetch: vi.fn() };
+    return { data: h.observeDetailCache ? cached.data ?? h.detail : h.detail, isPending: h.detailPending, isError: false, refetch: vi.fn() };
   },
   useDailySiteReportRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? h.revenue : undefined, isPending: h.revenuePending, isError: h.revenueError, refetch: h.retryRevenue }),
   useWorkOrderValidatedRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? 140 : undefined }),
-  useDsrLookups: (_workOrderId: string, _reportId: string, need: { items: boolean }) => {
+  useDsrLookups: (_workOrderId: string, reportId: string, need: { items: boolean }) => {
+    h.hoursReads.push(reportId);
     if (need.items) h.allItemsRead();
     return {
       idle: { data: [{ id: 'ir1', label: 'Weather' }] }, weather: { data: [{ id: 'wx1', label: 'Rain' }] },
@@ -95,7 +100,7 @@ vi.mock('@/src/hooks/useDailySiteReports', () => ({
   dsrKeys: { detail: (org: string | undefined, id: string | undefined) => ['daily-site-reports', org, 'detail', id] },
 }));
 vi.mock('@/src/hooks/useAttendanceSecondRecords', () => ({
-  useReportDayHours: () => ({ data: { detail: false, mayEnter: false, mayDecide: false, workers: [] }, isPending: false, isError: false, refetch: vi.fn() }),
+  useReportDayHours: (reportId?: string) => (h.dayHoursReads.push(reportId), { data: { detail: false, mayEnter: false, mayDecide: false, workers: [] }, isPending: false, isError: false, refetch: vi.fn() }),
   useSecondRecordMutations: () => ({ enter: { mutate: vi.fn(), isPending: false }, decide: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/src/hooks/useProjects', () => ({
@@ -132,7 +137,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.qsRevenue }) }));
 vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
-  useDsrStockSettings: () => ({ data: { enabled: h.stockOn, items: 'all' } }),
+  useDsrStockSettings: (_enabled?: boolean, strict?: boolean) => (h.settingsStrict.push(strict === true), { data: { enabled: h.stockOn, items: 'all' } }),
   useDsrStockPreviewFacts: (_input: unknown, enabled: boolean) => ({ isError: enabled && h.stockError, data: enabled ? h.stockFacts : undefined }),
 }));
 
@@ -182,6 +187,7 @@ const chooseReportAction = async (label: string) => {
 
 beforeEach(() => {
   h.observeDetailCache = false;
+  h.detailPending = false; h.settingsStrict = []; h.hoursReads = []; h.dayHoursReads = [];
   h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
   h.userId = 'eng'; h.realRole = 'Engineer'; h.pm = 'pm'; h.pmName = 'Rina Wati'; h.noItems = false; h.equipment = []; h.peopleHours = '8';
   h.route = { routeKind: 'finance_admin', approvers: [] };
@@ -223,6 +229,19 @@ describe('site report record — walk fixes', () => {
     h.detail = { ...make('draft'), progress: [] };
     renderPage();
     expect(h.sectionReads.at(-1)).toBe('w1');
+  });
+  it('starts the day hours reads from the URL id while the report is still loading (#3757)', () => {
+    h.detail = null;
+    h.detailPending = true;
+    renderPage();
+    expect(h.hoursReads).toContain('r1');
+    expect(h.dayHoursReads).toContain('r1');
+  });
+  it('reads the stock setting under one key whether or not the report has stock lines (#3757)', () => {
+    h.detail = make('submitted');
+    renderPage();
+    expect(h.settingsStrict.length).toBeGreaterThan(0);
+    expect(h.settingsStrict.every(Boolean)).toBe(true);
   });
   it('renders inside the record template with the parent in the top bar', () => {
     h.detail = make('draft');

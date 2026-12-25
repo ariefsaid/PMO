@@ -1,24 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ range: vi.fn(), ids: vi.fn(), rpc: vi.fn(), signedUrl: vi.fn(), upload: vi.fn() }));
+const h = vi.hoisted(() => ({ range: vi.fn(), ids: vi.fn(), rpc: vi.fn(), signedUrl: vi.fn(), upload: vi.fn(), tables: [] as string[], embedded: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => {
-  const builder = { select: () => builder, gte: () => builder, lte: () => builder, eq: () => builder, in: (column: string, ids: string[]) => { h.ids(column, ids); return builder; }, order: () => builder, limit: () => h.range(0, 999), range: h.range };
-  return { supabase: { from: () => builder, rpc: h.rpc, storage: { from: () => ({ createSignedUrl: h.signedUrl, upload: h.upload }) } } };
+  const builder = { select: () => builder, gte: () => builder, lte: () => builder, eq: () => builder, in: (column: string, ids: string[]) => { h.ids(column, ids); return builder; }, order: (column: string, options?: { referencedTable?: string }) => { if (options?.referencedTable) h.embedded('order', column, options); return builder; }, limit: (n: number, options?: { referencedTable?: string }) => { if (options) { h.embedded('limit', n, options); return builder; } return h.range(0, 999); }, range: h.range };
+  return { supabase: { from: (table: string) => { h.tables.push(table); return builder; }, rpc: h.rpc, storage: { from: () => ({ createSignedUrl: h.signedUrl, upload: h.upload }) } } };
 });
 import { listLatestStatusDays, listRentalTerms, listEquipmentProofs, rentalCheck, proofUrl, setStatus, setStatusBulk, addProof, uploadProof, getMetrics, listDowntimeFlags, setOwnership, saveRentalTerm, changeRentalRate, setWorkingHours, createRentedAsset } from './equipmentAvailability';
 
 describe('status reads', () => {
-  it('returns each machine’s most recent status even when it was before this month', async () => {
-    h.range.mockReset();
+  it('returns each machine’s most recent status, read as one latest row per machine from the asset (#3757)', async () => {
+    h.range.mockReset(); h.tables.length = 0; h.embedded.mockClear();
     h.range.mockResolvedValueOnce({ data: [
-      { asset_id: 'a', status_date: '2026-02-01', status: 'ready', note: null },
-      { asset_id: 'a', status_date: '2026-01-31', status: 'broken', note: null },
-      { asset_id: 'b', status_date: '2026-01-20', status: 'standby', note: null },
+      { id: 'a', equipment_status_days: [{ status_date: '2026-01-31', status: 'broken', note: null }] },
+      { id: 'b', equipment_status_days: [{ status_date: '2026-01-20', status: 'standby', note: 'x' }] },
+      { id: 'c', equipment_status_days: [] },
     ], error: null });
-    expect(await listLatestStatusDays(['a', 'b'], '2026-02-02')).toEqual([
-      expect.objectContaining({ asset_id: 'a', status: 'ready' }),
-      expect.objectContaining({ asset_id: 'b', status: 'standby' }),
+    expect(await listLatestStatusDays(['a', 'b', 'c'], '2026-02-02')).toEqual([
+      { asset_id: 'a', status_date: '2026-01-31', status: 'broken', note: null },
+      { asset_id: 'b', status_date: '2026-01-20', status: 'standby', note: 'x' },
     ]);
+    expect(h.tables).toEqual(['equipment_assets']);
+    expect(h.range).toHaveBeenCalledTimes(1);
+    expect(h.embedded).toHaveBeenCalledWith('limit', 1, { referencedTable: 'equipment_status_days' });
+    expect(h.embedded).toHaveBeenCalledWith('order', 'status_date', { ascending: false, referencedTable: 'equipment_status_days' });
   });
 
   it('returns rental history beyond the server page cap', async () => {
@@ -35,7 +39,7 @@ describe('status reads', () => {
     h.range.mockReset().mockResolvedValue({ data: [], error: null });
     h.ids.mockClear();
     await listLatestStatusDays(['a', 'b'], '2026-09-30');
-    expect(h.ids).toHaveBeenCalledWith('asset_id', ['a', 'b']);
+    expect(h.ids).toHaveBeenCalledWith('id', ['a', 'b']);
   });
 
   it('requests proof status for the selected page and day', async () => {

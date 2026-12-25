@@ -208,10 +208,16 @@ function useReadStockItemTags() {
 const DOC_PAGE = STOCK_DOCUMENTS_PAGE_SIZE;
 
 /** Stock reads and document writes (#1512 S3). Quantities and money are decimal strings. */
-export function useStockOnHand(f: { warehouseId?: string; itemId?: string; includeZero?: boolean }, enabled = true) {
+export function useStockOnHand(f: { warehouseId?: string; itemId?: string; includeZero?: boolean }, enabled = true, options?: { tags?: boolean }) {
   const readTags = useReadStockItemTags();
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-on-hand', orgId, f], queryFn: () => repositories.stock.reports.onHand(f, readTags), enabled: Boolean(orgId) && enabled });
+  // A screen that shows only quantities skips the tag names; its rows carry none, so it keeps its own cache entry (#3757).
+  const withTags = options?.tags !== false;
+  return useQuery({
+    queryKey: withTags ? ['stock-on-hand', orgId, f] : ['stock-on-hand', orgId, f, 'no-tags'],
+    queryFn: () => repositories.stock.reports.onHand(f, withTags ? readTags : () => Promise.resolve([])),
+    enabled: Boolean(orgId) && enabled,
+  });
 }
 /** One server page of the on-hand list (2879). The previous page stays on screen while the next one loads, so paging and typing never blank the table. */
 export function useStockOnHandPage(f: StockOnHandPageFilter, enabled = true) {

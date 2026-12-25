@@ -140,11 +140,14 @@ export async function listStockTransfers(status?: TransferStatus): Promise<Stock
   return rows.map(mapTransfer);
 }
 export async function getStockTransfer(id: string): Promise<StockTransfer | null> {
-  const { data, error } = await supabase.from('stock_transfers').select('*, stock_transfer_lines(*), stock_transfer_site_counts(counted_by, counted_at, counts), reference:project_documents!stock_transfers_reference_document_id_fkey(id, project_id)').eq('id', id).maybeSingle();
+  // The receiving items need only the id, so they start with the transfer (#3757). A missing transfer is checked first.
+  const [{ data, error }, metadata] = await Promise.all([
+    supabase.from('stock_transfers').select('*, stock_transfer_lines(*), stock_transfer_site_counts(counted_by, counted_at, counts), reference:project_documents!stock_transfers_reference_document_id_fkey(id, project_id)').eq('id', id).maybeSingle(),
+    supabase.rpc('stock_transfer_receiving_items', { p_transfer: id }),
+  ]);
   if (error) throw toAppError(error);
   if (!data) return null;
   const transfer = mapTransfer(data);
-  const metadata = await supabase.rpc('stock_transfer_receiving_items', { p_transfer: id });
   if (metadata.error) throw toAppError(metadata.error);
   const items = new Map((metadata.data ?? []).map((i) => [i.item_id, i]));
   return { ...transfer, fromWarehouseName: metadata.data?.[0]?.from_name, toWarehouseName: metadata.data?.[0]?.to_name,

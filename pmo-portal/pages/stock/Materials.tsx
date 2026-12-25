@@ -89,7 +89,7 @@ const Materials: React.FC = () => {
   const tags = useStockTags(true, tagsEnabled);
   const tagsReady = !tagsEnabled || tags.isSuccess;
   const categories = useStockMaterialCategories();
-  const onHand = useStockOnHand({ includeZero: true });
+  const onHand = useStockOnHand({ includeZero: true }, true, { tags: false });
   const m = useStockMasterMutations();
   const tagRetry = lookupRecovery(tags);
   const tagsDown = tagsEnabled && tagRetry.visible;

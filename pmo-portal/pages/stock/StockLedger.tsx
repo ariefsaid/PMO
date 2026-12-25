@@ -14,7 +14,7 @@ import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { StockItemTag } from '@/src/components/stock/StockItemTag';
-import { useStockItems, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
+import { useStockItems, useStockItemsByIds, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
 import { useStockCurrency } from '@/src/hooks/useStockCurrency';
 import { formatQuantity, formatStockValue } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -142,7 +142,9 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   const projectId = fixedProject ?? (params.get('project') ?? '');
   const documentId = params.get('document') ?? '';
 
-  const items = useStockItems(true);
+  // The catalogue is read when the item filter opens; an item named in the address is read by its id for the chip (#3757).
+  const allItems = useStockItems(true, { enabled: false });
+  const items = useStockItemsByIds(itemId ? [itemId] : []);
   const warehouses = useStockWarehouses(true);
   const ledger = useStockLedger({
     ...(itemId ? { itemId } : {}), ...(warehouseId ? { warehouseId } : {}), ...(projectId ? { projectId } : {}),
@@ -257,7 +259,13 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   if (embedded) return body;
   const filterValues = { item: itemId, warehouse: warehouseId, from, to, document: documentId };
   const filterDefs = [
-    { key: 'item', label: t('ledger.filters.item'), kind: 'select' as const, options: (items.data ?? []).map((i) => ({ value: i.id, label: `${i.name} · ${i.code}` })) },
+    { key: 'item', label: t('ledger.filters.item'), kind: 'select' as const,
+      options: (items.data ?? []).filter((i) => i.id === itemId).map((i) => ({ value: i.id, label: `${i.name} · ${i.code}` })),
+      loadOptions: async () => {
+        const read = allItems.data ? { data: allItems.data, error: null } : await allItems.refetch();
+        if (read.error) throw read.error;
+        return (read.data ?? []).map((i) => ({ value: i.id, label: `${i.name} · ${i.code}` }));
+      } },
     { key: 'warehouse', label: t('ledger.filters.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} · ${w.code}` })) },
     { key: 'from', label: t('ledger.filters.from'), kind: 'date' as const },
     { key: 'to', label: t('ledger.filters.to'), kind: 'date' as const },

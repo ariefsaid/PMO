@@ -20,7 +20,7 @@ import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useBelowReorder, useReorderSuggestion, useSetReorderLevel, useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
+import { useBelowReorder, useReorderSuggestion, useSetReorderLevel, useStockItemsByIds, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { formatQuantity, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
@@ -62,13 +62,13 @@ const StockReorder: React.FC = () => {
   const setClearTarget = (target: ClearTarget | null) => { setSubmitError(null); setClearTargetRaw(target); };
 
   const warehouses = useStockWarehouses(false);
-  const items = useStockItems(true);
+  const picked = useStockItemsByIds(itemId ? [itemId] : []);
   const units = useStockUnits(true);
   const worklist = useBelowReorder();
   const suggestion = useReorderSuggestion(warehouseId || undefined, itemId || undefined);
   const setM = useSetReorderLevel();
 
-  const item = (items.data ?? []).find((i) => i.id === itemId);
+  const item = (picked.data ?? []).find((i) => i.id === itemId);
   const unitCode = stockUnitCode((units.data ?? []).find((u) => u.id === item?.unit_id)?.code ?? '', t);
   const suggestionRetry = lookupRecovery(suggestion);
   const s = suggestion.data;
