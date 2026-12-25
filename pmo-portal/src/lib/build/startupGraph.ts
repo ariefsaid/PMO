@@ -28,6 +28,10 @@ export const PAGE_COMMON_MAX_MODULE_BYTES = 8000;
 /** #3617: what the first-paint hint modules import, less those modules. One chunk keeps the hint light and saves pages several tiny files. */
 export const firstPaintDataModules = new Set<string>();
 
+export const pageReach = new Map<string, number>();
+export const pageSize = new Map<string, number>();
+export const reachSize = (id: string): number => pageSize.get(id) ?? 0;
+export const reachShare = (id: string): number => pageReach.get(id) ?? 0;
 export const isStartupModule = (id: string): boolean => startupModules.has(id);
 export const isFirstPaintDataModule = (id: string): boolean => firstPaintDataModules.has(id);
 export const isRouteTableModule = (id: string): boolean => routeTableModules.has(id);
@@ -67,6 +71,7 @@ export function startupGraph({ keepLight = [] }: { keepLight?: readonly string[]
       // The always-loaded vendor chunks; the chart package loads only with chart pages.
       const vendorLike = (id: string) => { const chunk = vendorChunkFor(id); return !!chunk && chunk !== 'vendor-recharts'; };
       for (const page of pages) for (const id of staticClosure(page, info, loaded)) if (id !== page) reach.set(id, (reach.get(id) ?? 0) + 1);
+      pageReach.clear(); for (const [id, n] of reach) { pageReach.set(id, n / pages.length); pageSize.set(id, info(id)?.code?.length ?? 0); }
       // The table and form chunks bring their own imports along; a common module must not need one of those.
       const tableOrForm = new Set(ids.filter((id) => { const chunk = sharedChunkFor(id); return chunk && chunk !== 'app-shared-core'; })
         .flatMap((id) => [...staticClosure(id, info, loaded)]));

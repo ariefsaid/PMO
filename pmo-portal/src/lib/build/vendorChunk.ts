@@ -13,7 +13,7 @@
  * (`react-router-devtools`, `@react-router/*`).
  */
 
-import { isFirstPaintDataModule, isPageCommonModule, isRouteTableModule, isStartupModule } from './startupGraph';
+import { isFirstPaintDataModule, isPageCommonModule, isRouteTableModule, isStartupModule, reachShare, reachSize } from './startupGraph';
 
 /** Chunk names are stable — they become long-lived browser cache keys. */
 export type VendorChunk =
@@ -135,10 +135,13 @@ export function codeSplittingGroups() {
   return [
     { name: (id: string) => vendorChunkFor(id) ?? null },
     { name: 'app-entry', tags: ['$initial' as const] },
-    { name: 'app-startup', test: isStartupModule },
+    { name: 'app-startup', test: isStartupModule, reachShare, reachSize },
     { name: 'app-routes', test: isRouteTableModule },
     { name: (id: string) => sharedChunkFor(id) ?? null },
     { name: 'app-data', test: isFirstPaintDataModule },
     { name: 'app-common', test: isPageCommonModule },
+    ...(process.env.X_UI ? [{ name: 'app-ui', test: (id: string) => reachShare(id) >= Number(process.env.X_UI) && /@base-ui|floating-ui|src\/components\//.test(id) }] : []),
+    ...(process.env.X_LIB ? [{ name: 'app-lib', test: (id: string) => reachShare(id) >= Number(process.env.X_LIB) && !/@base-ui|floating-ui|src\/components\/|recharts/.test(id) && !/node_modules/.test(id) }] : []),
+    ...(process.env.X_MORE ? [{ name: 'app-more', test: (id: string) => reachShare(id) >= Number(process.env.X_MORE) && !/recharts|node_modules/.test(id) && reachSize(id) <= Number(process.env.X_MAX ?? 1e9) }] : []),
   ];
 }
