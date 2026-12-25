@@ -14,7 +14,8 @@ import { median, pageLoadFiles } from './pageFiles';
 // 22 Dec: 25 to 28. Sharing more small modules (PAGE_COMMON_SHARE 0.5) adds files. Three timing runs showed no measurable gain; a comparison on one revision decides whether it stays.
 // Later on 22 Dec: 28 to 29. CI counted 28.5 once that change and the redesigned screens were in one build.
 // 24 Dec: 29 to 27. The smaller start-up group takes a build with CI's settings from 29 to 27. A build with analytics off counts 24, so do not use that one.
-const MAX_MEDIAN_PAGE_FILES = 27;
+// 26 Dec (#3757): 27 to 17, the 13 Dec target. The app-ui, app-lib and app-more chunks take the build from 27 to 14.
+const MAX_MEDIAN_PAGE_FILES = 17;
 const dist = resolve(__dirname, '../../../dist');
 
 describe('page load files (counter)', () => {

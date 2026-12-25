@@ -27,7 +27,7 @@ const { master, profile, project, reports, tags } = vi.hoisted(() => ({
   tags: { list: vi.fn(), create: vi.fn(), update: vi.fn(), archive: vi.fn() },
   profile: { listOrgProfiles: vi.fn() },
   project: { listIdentity: vi.fn() },
-  reports: { onHand: vi.fn() },
+  reports: { itemQuantities: vi.fn() },
 }));
 vi.mock('@/src/lib/repositories/stockSiteWork', () => ({ stockSiteWorkRepository: { tags } }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reports }, profile, project } }));
@@ -75,7 +75,7 @@ beforeEach(() => {
   for (const k of ['createUnit', 'updateUnit', 'createItem', 'updateItem', 'createWarehouse', 'updateWarehouse', 'archive', 'setKeeper'] as const) master[k].mockResolvedValue(undefined);
   profile.listOrgProfiles.mockResolvedValue([]);
   project.listIdentity.mockResolvedValue([]);
-  reports.onHand.mockResolvedValue([]);
+  reports.itemQuantities.mockResolvedValue({});
 });
 
 describe('near-duplicate warning on a new stock item (AC-NDI-001, 007)', () => {

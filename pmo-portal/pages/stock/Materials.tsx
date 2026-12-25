@@ -19,9 +19,9 @@ import { makeStockItemImportDescriptor } from '@/src/lib/import';
 import { repositories } from '@/src/lib/repositories';
 import { stockUnitName } from '@/src/lib/i18n/stockUnitLabel';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
-import { useStockItemsPage, useStockMasterMutations, useStockMaterialCategories, useStockOnHand, useStockUnits } from '@/src/hooks/useStock';
+import { useStockItemsPage, useStockMasterMutations, useStockMaterialCategories, useStockItemQuantities, useStockUnits } from '@/src/hooks/useStock';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
-import { formatQuantity, sumDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useRefusalText } from '@/src/lib/refusals';
 import { StockTabs } from '@/src/components/stock/StockTabs';
@@ -89,7 +89,7 @@ const Materials: React.FC = () => {
   const tags = useStockTags(true, tagsEnabled);
   const tagsReady = !tagsEnabled || tags.isSuccess;
   const categories = useStockMaterialCategories();
-  const onHand = useStockOnHand({ includeZero: true }, true, { tags: false });
+  const onHand = useStockItemQuantities();
   const m = useStockMasterMutations();
   const tagRetry = lookupRecovery(tags);
   const tagsDown = tagsEnabled && tagRetry.visible;
@@ -126,16 +126,6 @@ const Materials: React.FC = () => {
   const unitName = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, stockUnitName(u, t)])), [units.data, t]);
   const categoryName = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c.name])), [categories.data]);
   const tagName = useMemo(() => new Map((tags.data ?? []).map((tag) => [tag.id, tag.name])), [tags.data]);
-  const onHandByItem = useMemo(() => {
-    const quantities = new Map<string, string[]>();
-    for (const row of onHand.data ?? []) {
-      const values = quantities.get(row.itemId);
-      if (values) values.push(row.qtyOnHand);
-      else quantities.set(row.itemId, [row.qtyOnHand]);
-    }
-    return new Map([...quantities].map(([itemId, values]) => [itemId, sumDecimal(values)]));
-  }, [onHand.data]);
-
   const filterDefs = useMemo<ListFilterDef[]>(() => [
     { key: 'category', label: t('materialList.filters.category', 'Category'), kind: 'select', options: (categories.data ?? []).map((c) => ({ value: c.id, label: c.name })) },
     { key: 'heat', label: t('materialList.filters.heatNumber', 'Needs heat number'), kind: 'select', options: [{ value: 'true', label: t('materialList.heatRequired', 'Required') }] },
@@ -188,13 +178,13 @@ const Materials: React.FC = () => {
     },
     ...(tagsEnabled && ((tags.data && tags.data.length > 0) || tagsDown) ? [{ key: 'tag', header: t('setup.form.item.tag'), label: t('setup.form.item.tag'), cell: (r: StockItemPageRow) => <span>{!r.tag_id ? '–' : tagName.get(r.tag_id) ?? (tagsDown ? t('materialList.tagUnavailable', 'Unavailable') : '–')}</span> } as Column<StockItemPageRow>] : []),
     { key: 'onHand', header: t('setup.columns.onHand', 'On hand'), label: t('setup.columns.onHand', 'On hand'), align: 'num',
-      cell: (r) => <span className="tabular-nums">{balanceState ?? formatQuantity(onHandByItem.get(r.id) ?? '0', getNumberLocale())}</span>,
-      exportValue: (r) => balanceState ? '' : onHandByItem.get(r.id) ?? '0' },
+      cell: (r) => <span className="tabular-nums">{balanceState ?? formatQuantity(onHand.data?.[r.id] ?? '0', getNumberLocale())}</span>,
+      exportValue: (r) => balanceState ? '' : onHand.data?.[r.id] ?? '0' },
     { key: 'lead', header: t('setup.columns.leadTime'), label: t('setup.columns.leadTime'), align: 'num', sortKey: 'lead_time_days', cell: (r) => <span className="tabular-nums">{r.lead_time_days === null ? '–' : `${r.lead_time_days} ${t('setup.leadTimeDays')}`}</span> },
     { key: 'description', header: t('setup.columns.description'), label: t('setup.columns.description'), colClassName: 'hidden xl:table-cell', cell: (r) => <span className="line-clamp-1 text-sm text-muted-foreground">{r.description ?? ''}</span> },
     { key: 'status', header: t('setup.columns.status'), label: t('setup.columns.status'), cell: (r) => archivedPill(r) ?? <span className="text-sm text-muted-foreground">{t('setup.active')}</span> },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- archivedPill reads only `t`, already in this list
-  ], [t, unitName, categoryName, tagName, tagsEnabled, tags.data, tagsDown, onHandByItem, balanceState]);
+  ], [t, unitName, categoryName, tagName, tagsEnabled, tags.data, tagsDown, onHand.data, balanceState]);
 
   const columnVisibility = useColumnVisibility('stock-materials', columns, currentUser?.id);
   const groupByFn = useMemo<((r: StockItemPageRow) => string) | undefined>(() => {

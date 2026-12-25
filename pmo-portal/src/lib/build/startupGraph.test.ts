@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstPaintDataModules, isPageCommonModule, isRouteTableModule, isStartupModule, PAGE_COMMON_MAX_MODULE_BYTES, PAGE_COMMON_SHARE, pageCommonModules, routeTableModules, startupGraph, startupModules } from './startupGraph';
+import { firstPaintDataModules, isPageCommonModule, isPageLibModule, isRouteTableModule, isStartupModule, PAGE_COMMON_MAX_MODULE_BYTES, PAGE_COMMON_SHARE, pageCommonModules, routeTableModules, startupGraph, startupModules } from './startupGraph';
 import { codeSplittingGroups } from './vendorChunk';
 
 type Info = { importedIds: string[]; dynamicallyImportedIds?: string[]; code?: string };
@@ -89,7 +89,24 @@ describe('#3428 startup graph', () => {
     }, ['src/lib/repositories/projects.ts']);
     expect([...pageCommonModules]).toEqual(['/app/other.ts']);
     expect([...firstPaintDataModules]).toEqual(['/app/searchWords.ts']); // its own small chunk; the hint file stays apart
-    expect(codeSplittingGroups().at(-2)).toMatchObject({ name: 'app-data' });
-    expect(codeSplittingGroups().at(-1)).toMatchObject({ name: 'app-common' });
+    expect(codeSplittingGroups().map((group) => group.name).slice(-5)).toEqual(['app-data', 'app-common', 'app-ui', 'app-lib', 'app-more']);
+  });
+
+  it('#3757 shares what a part of the pages reaches, by kind, and leaves a page its own parts', () => {
+    const page = (n: number) => `/app/pages/P${n}.tsx`;
+    const part = '/app/src/components/Part.tsx', lib = '/app/src/lib/db/orders.ts', few = '/app/src/components/Few.tsx', own = '/app/src/lib/own.ts', pack = '/x/node_modules/other/index.js';
+    const base = '/x/node_modules/@base-ui/react/dialog.mjs';
+    const uses = (n: number) => [...(n < 5 ? [part, base, pack] : []), ...(n < 2 ? [lib] : []), ...(n < 1 ? [few] : [])];
+    const pages = Array.from({ length: 20 }, (_, n) => page(n));
+    run({
+      '/app/startupApp.tsx': { importedIds: [] },
+      '/app/appRoutes.tsx': { importedIds: ['/app/routePreload.ts'] },
+      '/app/routePreload.ts': { importedIds: [], dynamicallyImportedIds: [...pages, '/app/pages/Last.tsx'].slice(0, 20) },
+      ...Object.fromEntries(pages.map((id, n) => [id, { importedIds: [...uses(n), ...(n === 19 ? [own] : [])] }])),
+      ...Object.fromEntries([part, lib, few, own, pack, base].map((id) => [id, { importedIds: [], code: 'x'.repeat(PAGE_COMMON_MAX_MODULE_BYTES + 1) }])),
+    });
+    const chunkOf = (id: string) => codeSplittingGroups().slice(-3).find((group) => (group as { test: (id: string) => boolean }).test(id))?.name;
+    expect([part, base, lib, few, pack].map(chunkOf)).toEqual(['app-ui', 'app-ui', 'app-lib', 'app-more', undefined]);
+    expect(isPageLibModule(own)).toBe(false);
   });
 });

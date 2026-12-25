@@ -13,7 +13,7 @@
  * (`react-router-devtools`, `@react-router/*`).
  */
 
-import { isFirstPaintDataModule, isPageCommonModule, isRouteTableModule, isStartupModule } from './startupGraph';
+import { isFirstPaintDataModule, isPageCommonModule, isPageLibModule, isPageMoreModule, isPageUiModule, isRouteTableModule, isStartupModule } from './startupGraph';
 
 /** Chunk names are stable — they become long-lived browser cache keys. */
 export type VendorChunk =
@@ -129,6 +129,7 @@ export function sharedChunkFor(id: string): SharedChunk | undefined {
  * 4. `app-routes` (#3617): the route table, its preloaders and route matching, loaded beside the startup code;
  * 5. narrow shared-route chunks; route entry modules remain separate;
  * 6. `app-data` and `app-common` (#3617): the first-paint hint's imports, and small modules a quarter of the pages reach.
+ * 7. `app-ui`, `app-lib` and `app-more` (#3757): what a part of the pages shares and the common chunk leaves out.
  * Do not add `maxSize` (it broke sign-in); changes to the shared set need byte and route measurements.
  */
 export function codeSplittingGroups() {
@@ -140,5 +141,8 @@ export function codeSplittingGroups() {
     { name: (id: string) => sharedChunkFor(id) ?? null },
     { name: 'app-data', test: isFirstPaintDataModule },
     { name: 'app-common', test: isPageCommonModule },
+    { name: 'app-ui', test: isPageUiModule },
+    { name: 'app-lib', test: isPageLibModule },
+    { name: 'app-more', test: isPageMoreModule },
   ];
 }

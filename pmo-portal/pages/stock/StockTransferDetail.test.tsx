@@ -33,7 +33,7 @@ vi.mock('@/src/hooks/useStockTransfers', () => ({
     isFetched: h.confirm.fetching || !h.confirm.pending, isPending: h.confirm.pending, isError: h.confirm.error, isFetching: h.confirm.fetching, refetch: h.confirm.refetch,
   }),
   useHandoverPhotoUrl: (path: string | null) => ({ data: path ? `https://signed/${path}` : undefined }),
-  useProofStatus: () => ({ data: [] }),
+  useTransferProofStatus: () => ({ data: null }),
   useTransferSettings: () => ({ data: { mode: 'two_step', proofTiming: h.timing } }),
   useTransferRefresh: () => async () => [],
 }));

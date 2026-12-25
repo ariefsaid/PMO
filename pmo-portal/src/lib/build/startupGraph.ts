@@ -22,6 +22,21 @@ export const routeTableModules = new Set<string>();
 export const pageCommonModules = new Set<string>();
 /** The share of lazy pages that must reach a module. Fewer files beat fewer bytes on a slow phone: 0.25 gave a median of 20.5 files per page for 46 KB more script; 0.08 gave 17.5 for 220 KB more (20 Dec). 0.5 (22 Dec) added files and showed no gain, so it went back. */
 export const PAGE_COMMON_SHARE = 0.25;
+/**
+ * #3757: the share of lazy pages that reaches each module. The common chunk above leaves out every module that imports a large part,
+ * so each redesigned screen part put more tiny files on every page: a median of 46 per first open, 185 on a project's contract tab.
+ * Three more shared chunks take what it leaves (codeSplittingGroups). On a phone at 4x CPU and Fast 4G (26 Dec, four rounds) Home
+ * showed its content 0.4 s sooner and a contract tab 0.2 s sooner. Sharing still more (from 2 pages in 100) loaded 46 kB more and gained nothing.
+ */
+export const pageReach = new Map<string, number>();
+export const PAGE_UI_SHARE = 0.25;
+export const PAGE_LIB_SHARE = 0.1;
+export const PAGE_MORE_SHARE = 0.05;
+const reaches = (id: string, share: number): boolean => (pageReach.get(id) ?? 0) >= share;
+const UI_MODULE = /\/node_modules\/(@base-ui|@floating-ui)\/|\/src\/components\//;
+export const isPageUiModule = (id: string): boolean => UI_MODULE.test(id) && reaches(id, PAGE_UI_SHARE);
+export const isPageLibModule = (id: string): boolean => !UI_MODULE.test(id) && !id.includes('/node_modules/') && reaches(id, PAGE_LIB_SHARE);
+export const isPageMoreModule = (id: string): boolean => !id.includes('/node_modules/') && reaches(id, PAGE_MORE_SHARE);
 /** Largest module source, in bytes, that may join the common chunk. */
 export const PAGE_COMMON_MAX_MODULE_BYTES = 8000;
 
@@ -67,6 +82,8 @@ export function startupGraph({ keepLight = [] }: { keepLight?: readonly string[]
       // The always-loaded vendor chunks; the chart package loads only with chart pages.
       const vendorLike = (id: string) => { const chunk = vendorChunkFor(id); return !!chunk && chunk !== 'vendor-recharts'; };
       for (const page of pages) for (const id of staticClosure(page, info, loaded)) if (id !== page) reach.set(id, (reach.get(id) ?? 0) + 1);
+      pageReach.clear();
+      for (const [id, count] of reach) pageReach.set(id, count / pages.length);
       // The table and form chunks bring their own imports along; a common module must not need one of those.
       const tableOrForm = new Set(ids.filter((id) => { const chunk = sharedChunkFor(id); return chunk && chunk !== 'app-shared-core'; })
         .flatMap((id) => [...staticClosure(id, info, loaded)]));

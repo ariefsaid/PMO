@@ -27,7 +27,7 @@ const h = vi.hoisted(() => ({
   may: (_action: string, _entity: string): boolean => true,
 }));
 
-vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: h.master, reports: { onHand: vi.fn() } } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: h.master, reports: { itemQuantities: vi.fn() } } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may, useBuiltInRoleKey: () => 'storekeeper' }));

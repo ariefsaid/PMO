@@ -54,3 +54,28 @@ it('a late first panel joins a pending access recheck instead of consuming old m
   expect((await results).map(r => r.status)).toEqual(['rejected', 'rejected']);
   expect(rpc).toHaveBeenCalledTimes(2);
 });
+
+it('asks again when a figure is saved while the shared read is on its way', async () => {
+  let first!: (value: ReturnType<typeof bundle>) => void;
+  rpc.mockReset().mockReturnValueOnce(new Promise(done => { first = done; })).mockResolvedValueOnce(bundle('2026-12-22'));
+  const client = new QueryClient();
+  const read = projectCostRead(client, 'org', 'viewer', 'Finance', 'open');
+  const shown = read.performance('p');
+  await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+  await client.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', 'org', 'p'] });
+  first(bundle('2026-12-21'));
+  expect((await shown).asOf).toBe('2026-12-22');
+  expect(rpc).toHaveBeenCalledTimes(2);
+});
+
+it('one save that refreshes several panels in one go still costs one read', async () => {
+  rpc.mockReset().mockResolvedValue(bundle('2026-12-21'));
+  const client = new QueryClient();
+  const read = projectCostRead(client, 'org', 'viewer', 'Finance', 'open');
+  await Promise.all([read.performance('p'), read.idle('p')]);
+  const again = [read.performance('p')];
+  void read.invalidate('p');
+  again.push(read.idle('p') as never);
+  await Promise.all(again);
+  expect(rpc).toHaveBeenCalledTimes(2);
+});

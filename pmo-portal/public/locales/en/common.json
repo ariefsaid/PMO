@@ -2584,7 +2584,27 @@
       "financialStatements": "Financial statements",
       "managementPack": "Reports",
       "stock": "Stock",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "clearance": "Clearance",
+      "people": "People",
+      "leave": "Leave",
+      "crews": "Crews",
+      "equipmentAssets": "Assets",
+      "equipment": "Equipment",
+      "expiringDocuments": "Expiring documents",
+      "billingBoard": "Billing board",
+      "billingPlan": "Billing plan",
+      "overdueCount": "{{count}} overdue invoices",
+      "payables": "Payables",
+      "receivables": "Receivables",
+      "financeReports": "Reports",
+      "statements": "Statements",
+      "finance": "Finance",
+      "siteCash": "Site cash",
+      "journals": "Journals",
+      "materialRequests": "Material requests",
+      "safety": "Safety summary",
+      "siteReports": "Site reports"
     },
     "notifications": {
       "empty": "No notifications yet.",
@@ -2638,7 +2658,8 @@
         "crm": "Sales",
         "delivery": "Delivery",
         "finance": "Finance",
-        "workforce": "My work"
+        "workforce": "My work",
+        "hr": "HR"
       },
       "myViews": "My Views",
       "primaryNavigation": "Primary navigation",

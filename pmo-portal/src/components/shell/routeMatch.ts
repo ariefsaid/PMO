@@ -140,12 +140,12 @@ export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }
   '/stock/new/count': { label: 'Stock count', i18nKey: 'stock:kinds.count' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/new/adjustment': { label: 'Adjustment', i18nKey: 'stock:kinds.adjustment' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/equipment/availability': { label: 'Availability', i18nKey: 'equipment:availability.title' }, // i18n-exempt: translated at render
-  '/equipment/assets': { label: 'Assets', i18nKey: 'equipment:nav.assets' }, // i18n-exempt: fallback label is replaced from i18nKey at render
-  '/equipment/expiring': { label: 'Expiring documents', i18nKey: 'equipment:nav.expiring' }, // i18n-exempt: fallback label is replaced from i18nKey at render
+  '/equipment/assets': { label: 'Assets', i18nKey: 'shell.nav.equipmentAssets' }, // i18n-exempt: fallback label is replaced from i18nKey at render
+  '/equipment/expiring': { label: 'Expiring documents', i18nKey: 'shell.nav.expiringDocuments' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/equipment-plans': { label: 'Monthly equipment plan', i18nKey: 'equipmentPlans:title' }, // i18n-exempt: translated at render
   '/equipment-plans/settings': { label: 'Monthly plan settings', i18nKey: 'equipmentPlans:settings.title' }, // i18n-exempt: translated at render
-  '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb // i18n-exempt: translated at render
-  '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb // i18n-exempt: translated at render
+  '/finance/billing-board': { label: 'Billing board', i18nKey: 'shell.nav.billingBoard' }, // i18n-exempt: translated from i18nKey by Breadcrumb // i18n-exempt: translated at render
+  '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'shell.nav.billingPlan' }, // i18n-exempt: translated from i18nKey by Breadcrumb // i18n-exempt: translated at render
   '/timesheets/review': { label: 'Timesheet review', i18nKey: 'timesheets:review.title' }, // i18n-exempt: translated at render
   '/site-reports/crews': { label: 'Crews on time', i18nKey: 'siteReport:crews.title' }, // i18n-exempt: translated at render
   '/projects/work-in-hand': { label: 'Work in hand', i18nKey: 'workInHand:title' }, // i18n-exempt: translated at render
@@ -240,17 +240,17 @@ export function breadcrumbForPath(
 
   if (pathname === '/finance') {
     return [{ label: 'Finance', // i18n-exempt: translated from i18nKey by Breadcrumb
-      i18nKey: 'financeHub:hub.title' }];
+      i18nKey: 'shell.nav.finance' }];
   }
   const financeSpecialPages: Record<string, { label: string; i18nKey: string }> = {
-    '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb
-    '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb
+    '/finance/billing-board': { label: 'Billing board', i18nKey: 'shell.nav.billingBoard' }, // i18n-exempt: translated from i18nKey by Breadcrumb
+    '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'shell.nav.billingPlan' }, // i18n-exempt: translated from i18nKey by Breadcrumb
     '/finance/opening-balances': { label: 'Opening balances', i18nKey: 'financeHub:hub.openingBalances' }, // i18n-exempt: translated from i18nKey by Breadcrumb
   };
   if (financeSpecialPages[pathname]) {
     return [
       { label: 'Finance', // i18n-exempt: translated from i18nKey by Breadcrumb
-        i18nKey: 'financeHub:hub.title', href: '/finance', onClick: () => navigate?.('/finance') },
+        i18nKey: 'shell.nav.finance', href: '/finance', onClick: () => navigate?.('/finance') },
       financeSpecialPages[pathname],
     ];
   }
@@ -259,16 +259,16 @@ export function breadcrumbForPath(
   if (invoiceRecord || paymentRecord) {
     return [
       { label: 'Finance', // i18n-exempt: translated from i18nKey by Breadcrumb
-        i18nKey: 'financeHub:hub.title', href: '/finance', onClick: () => navigate?.('/finance') },
+        i18nKey: 'shell.nav.finance', href: '/finance', onClick: () => navigate?.('/finance') },
       { label: 'Receivables', // i18n-exempt: translated from i18nKey by Breadcrumb
-        i18nKey: 'financeHub:hub.receivables', href: paymentRecord ? '/finance/receivables?view=payments' : '/finance/receivables', onClick: () => navigate?.(paymentRecord ? '/finance/receivables?view=payments' : '/finance/receivables') },
+        i18nKey: 'shell.nav.receivables', href: paymentRecord ? '/finance/receivables?view=payments' : '/finance/receivables', onClick: () => navigate?.(paymentRecord ? '/finance/receivables?view=payments' : '/finance/receivables') },
       { label: paymentRecord ? 'Payment record' : 'Invoice record', i18nKey: paymentRecord ? 'financeHub:nav.paymentRecord' : 'shell.nav.invoiceRecord' },
     ];
   }
   if (pathname === '/finance/work-in-hand') {
     return [
       { label: 'Finance', // i18n-exempt: translated from i18nKey by Breadcrumb
-        i18nKey: 'financeHub:hub.title', href: '/finance', onClick: () => navigate?.('/finance') },
+        i18nKey: 'shell.nav.finance', href: '/finance', onClick: () => navigate?.('/finance') },
       { label: 'Work in hand', // i18n-exempt: translated from i18nKey by Breadcrumb
         i18nKey: 'workInHand:title' },
     ];
@@ -286,7 +286,7 @@ export function breadcrumbForPath(
     return [
       {
         label: 'Finance', // i18n-exempt: translated from i18nKey by Breadcrumb
-        i18nKey: 'financeHub:hub.title',
+        i18nKey: 'shell.nav.finance',
         href: '/finance',
         onClick: () => navigate?.('/finance'),
       },

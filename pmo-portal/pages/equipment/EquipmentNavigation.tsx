@@ -22,7 +22,7 @@ export function EquipmentNavigation({ hours = false }: { hours?: boolean }) {
     { to: '/equipment/availability', label: t('equipment:availability.title', 'Availability') },
     ...(planFeature && plan.data?.enabled ? [{ to: '/equipment-plans', label: t('equipment:home.monthlyPlan', 'Monthly equipment plan') }] : []),
     ...(planFeature && plan.data && !plan.data.enabled && canManagePlan ? [{ to: '/equipment-plans/settings', label: t('equipment:home.turnOnPlan', 'Turn on the monthly equipment plan') }] : []),
-    { to: '/equipment/expiring', label: t('equipment:nav.expiring', 'Expiring documents') },
+    { to: '/equipment/expiring', label: t('shell.nav.expiringDocuments', 'Expiring documents') },
     { to: '/equipment/assets', label: t('equipment:home.register', 'All equipment and rental terms') },
   ]} />;
 }

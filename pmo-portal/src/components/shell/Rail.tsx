@@ -95,7 +95,7 @@ const FinanceOverdueCountValue: React.FC<{ enabled: boolean }> = ({ enabled }) =
       <span aria-hidden="true" className="sr-only">{count}</span>
       {/* Same shape as the Approvals count: the link reads "Finance, 3 overdue invoices". */}
       <span className="sr-only">
-        , {t('financeHub:hub.overdueCount', '{{count}} overdue invoices', { count })}
+        , {t('shell.nav.overdueCount', '{{count}} overdue invoices', { count })}
       </span>
     </span>
   );
@@ -277,8 +277,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     const region = scrollRegionRef.current;
     if (!region) return;
     const updateCue = () => setHasScrollCue(region.scrollHeight > region.clientHeight + 1);
-    updateCue();
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === 'undefined') { updateCue(); return; }
+    // The observer reports once when it starts, after the browser's own layout: measuring here would force a second one.
     const observer = new ResizeObserver(updateCue);
     observer.observe(region);
     return () => observer.disconnect();
@@ -305,26 +305,26 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     '/stock': t('shell.nav.stock', 'Stock'),
     '/timesheets': t('shell.nav.timesheets', 'Timesheets'),
     '/expenses': t('shell.nav.expenses', 'Expenses'),
-    '/imprest': t('imprest:nav.siteCash', 'Site cash'),
-    '/material-requests': t('materialRequests:nav.materialRequests', 'Material requests'),
-    '/equipment': t('equipment:nav.equipment', 'Equipment'),
-    '/equipment/assets': t('equipment:nav.assets', 'Equipment assets'),
+    '/imprest': t('shell.nav.siteCash', 'Site cash'),
+    '/material-requests': t('shell.nav.materialRequests', 'Material requests'),
+    '/equipment': t('shell.nav.equipment', 'Equipment'),
+    '/equipment/assets': t('shell.nav.equipmentAssets', 'Assets'),
     '/work-orders': terms.clientWorkOrder,
-    '/safety': t('safety:summary.title', 'Safety summary'),
-    '/finance/billing-board': t('finance:billingBoard.title', 'Billing board'),
-    '/finance/billing-plan': t('finance:billingPlan.title', 'Billing plan'),
-    '/site-reports': t('siteReport:nav', 'Site reports'),
-    '/people': t('administration:people.navLabel', 'People'),
-    '/crews': t('crews:nav.crews', 'Crews'),
-    '/leave': t('crews:leave.title', 'Leave'),
-    '/clearance': t('administration:clearance.navLabel', 'Clearance'),
-    '/expiring-documents': t('equipment:nav.expiring', 'Expiring documents'),
-    '/finance': t('financeHub:nav.finance', 'Finance'),
-    '/finance/receivables': t('financeHub:hub.receivables', 'Receivables'),
-    '/finance/payables': t('financeHub:hub.payables', 'Payables'),
-    '/finance/reports': t('financeHub:hub.reports', 'Reports'),
-    '/finance/statements': t('financeHub:hub.statements', 'Statements'),
-    '/journals': t('journals:nav.journals', 'Journals'),
+    '/safety': t('shell.nav.safety', 'Safety summary'),
+    '/finance/billing-board': t('shell.nav.billingBoard', 'Billing board'),
+    '/finance/billing-plan': t('shell.nav.billingPlan', 'Billing plan'),
+    '/site-reports': t('shell.nav.siteReports', 'Site reports'),
+    '/people': t('shell.nav.people', 'People'),
+    '/crews': t('shell.nav.crews', 'Crews'),
+    '/leave': t('shell.nav.leave', 'Leave'),
+    '/clearance': t('shell.nav.clearance', 'Clearance'),
+    '/expiring-documents': t('shell.nav.expiringDocuments', 'Expiring documents'),
+    '/finance': t('shell.nav.finance', 'Finance'),
+    '/finance/receivables': t('shell.nav.receivables', 'Receivables'),
+    '/finance/payables': t('shell.nav.payables', 'Payables'),
+    '/finance/reports': t('shell.nav.financeReports', 'Reports'),
+    '/finance/statements': t('shell.nav.statements', 'Statements'),
+    '/journals': t('shell.nav.journals', 'Journals'),
     '/approvals': t('shell.nav.approvals', 'Approvals'),
     '/companies': t('shell.nav.companies', 'Companies'),
     // No rail item any more (FIN-S9), but the breadcrumb and command palette share this key.
@@ -357,7 +357,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     Delivery: t('shell.rail.group.delivery', 'Delivery'),
     Sales: t('shell.rail.group.crm', 'Sales'),
     Finance: t('shell.rail.group.finance', 'Finance'),
-    HR: t('administration:people.navGroup', 'HR'),
+    HR: t('shell.rail.group.hr', 'HR'),
   };
   const administrationPath = role === UserRole.Finance ? '/administration/exchange-rates' : role === UserRole.ProjectManager || (holdsPersonDocuments && role === UserRole.Engineer) ? '/administration/people' : '/administration';
   const renderLabel = (item: NavItem) => {

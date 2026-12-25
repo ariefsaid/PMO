@@ -289,7 +289,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       const detail = pathname !== '/administration/clearance';
       return [
         { label: t('admin.nav.title', 'Administration'), href: '/administration', onClick: () => breadcrumbNavigate('/administration') },
-        { label: t('administration:clearance.navLabel', 'Clearance'), ...(detail ? { href: '/administration/clearance', onClick: () => breadcrumbNavigate('/administration/clearance') } : {}) },
+        { label: t('shell.nav.clearance', 'Clearance'), ...(detail ? { href: '/administration/clearance', onClick: () => breadcrumbNavigate('/administration/clearance') } : {}) },
         ...(detail ? [{ label: table?.recordLabelForPath(pathname, cachedLists) ?? t('administration:clearance.person.heading', 'Cleared-for-site checklist') }] : []),
       ];
     }
@@ -310,12 +310,12 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       const listPath = canonicalReceivablesList();
       return [
         {
-          label: t('financeHub:nav.finance', 'Finance'),
+          label: t('shell.nav.finance', 'Finance'),
           href: '/finance',
           onClick: () => breadcrumbNavigate('/finance'),
         },
         {
-          label: t('financeHub:hub.receivables', 'Receivables'),
+          label: t('shell.nav.receivables', 'Receivables'),
           href: listPath,
           onClick: () => breadcrumbNavigate(listPath),
         },
@@ -326,12 +326,12 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       const listPath = canonicalReceivablesList(true);
       return [
         {
-          label: t('financeHub:nav.finance', 'Finance'),
+          label: t('shell.nav.finance', 'Finance'),
           href: '/finance',
           onClick: () => breadcrumbNavigate('/finance'),
         },
         {
-          label: t('financeHub:hub.receivables', 'Receivables'),
+          label: t('shell.nav.receivables', 'Receivables'),
           href: listPath,
           onClick: () => breadcrumbNavigate(listPath),
         },

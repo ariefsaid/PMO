@@ -152,12 +152,12 @@ describe('Story 12.5 — Plain Indonesian menu labels and org_terminology overri
     const enI18n = createTerminologyI18n('en');
 
     // Distinct registry entries and destinations.
-    expect(NAV_REGISTRY.find((entry) => entry.path === '/material-requests')?.labelKey).toBe('materialRequests:nav.materialRequests');
-    expect(NAV_REGISTRY.find((entry) => entry.path === '/imprest')?.labelKey).toBe('imprest:nav.siteCash');
+    expect(NAV_REGISTRY.find((entry) => entry.path === '/material-requests')?.labelKey).toBe('shell.nav.materialRequests');
+    expect(NAV_REGISTRY.find((entry) => entry.path === '/imprest')?.labelKey).toBe('shell.nav.siteCash');
     expect(NAV_REGISTRY.find((entry) => entry.path === '/expenses')?.labelKey).toBe('shell.nav.expenses');
 
     // Distinct Indonesian wording: employee advances live under /expenses ("Biaya"), site floats under /imprest ("Kas lapangan").
-    expect(idI18n.t('imprest:nav.siteCash')).toBe('Kas lapangan');
+    expect(idI18n.t('shell.nav.siteCash')).toBe('Kas lapangan');
     expect(idI18n.t('imprest:list.title')).toBe('Kas lapangan');
     expect(idI18n.t('common:shell.nav.expenses')).toBe('Biaya');
     expect(idI18n.t('expenseClaims:list.views.advances')).toBe('Uang muka karyawan');
@@ -169,8 +169,8 @@ describe('Story 12.5 — Plain Indonesian menu labels and org_terminology overri
     expect(SHIPPED_FORMS.id.imprest.singular).toEqual(['kas lapangan']);
 
     // English parity remains intact.
-    expect(enI18n.t('materialRequests:nav.materialRequests')).toBe('Material requests');
-    expect(enI18n.t('imprest:nav.siteCash')).toBe('Site cash');
+    expect(enI18n.t('shell.nav.materialRequests')).toBe('Material requests');
+    expect(enI18n.t('shell.nav.siteCash')).toBe('Site cash');
     expect(enI18n.t('common:shell.nav.expenses')).toBe('Expenses');
     expect(enI18n.t('expenseClaims:list.views.advances')).toBe('Advances');
     expect(enI18n.t('expenseClaims:actions.requestAdvance')).toBe('Request advance');
