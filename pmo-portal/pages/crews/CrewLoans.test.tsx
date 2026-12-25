@@ -40,9 +40,9 @@ const view = () => render(<ToastProvider><CrewLoans /></ToastProvider>);
 const fillLoanSpan = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getAllByRole('button', { name: /Lend worker|Pinjamkan pekerja/ })[0]);
   const dialog = screen.getByRole('dialog');
-  await pickOption(within(dialog).getByRole('combobox', { name: /Home crew|Kru asal/ }), /^A1 /);
+  await pickOption(within(dialog).getByRole('combobox', { name: /Home crew|Kru asal/ }), / · A1$/);
   await pickOption(within(dialog).getByRole('combobox', { name: /Person|Pilih orang/ }), /Lent Worker/);
-  await pickOption(within(dialog).getByRole('combobox', { name: /Host crew|Kru tujuan/ }), /^B1 /);
+  await pickOption(within(dialog).getByRole('combobox', { name: /Host crew|Kru tujuan/ }), / · B1$/);
   // The end first, so the range is never inverted while both are typed; the field reads an ISO day on blur.
   const to = within(dialog).getByLabelText(/^To/);
   const from = within(dialog).getByLabelText(/^From/);
@@ -107,9 +107,9 @@ describe('AC-LOAN-010 crew loans card', () => {
     h.schedule = [];
     view();
     await user.click(screen.getAllByRole('button', { name: 'Lend worker' })[0]);
-    await pickOption(screen.getByRole('combobox', { name: /Home crew/ }), /^A1 /);
+    await pickOption(screen.getByRole('combobox', { name: /Home crew/ }), / · A1$/);
     await pickOption(screen.getByRole('combobox', { name: /Person/ }), /Lent Worker/);
-    await pickOption(screen.getByRole('combobox', { name: /Host crew/ }), /^B1 /);
+    await pickOption(screen.getByRole('combobox', { name: /Host crew/ }), / · B1$/);
     expect(screen.getByTestId('loan-host-coverage')).toHaveTextContent('Host crew is not on any work order');
     expect(screen.getByTestId('loan-host-coverage')).toHaveAttribute('role', 'alert');
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lend worker' })).toBeDisabled();
@@ -149,10 +149,10 @@ describe('AC-LOAN-010 crew loans card', () => {
     try {
       view();
       await user.click(screen.getAllByRole('button', { name: 'Lend worker' })[0]);
-      await pickOption(screen.getByRole('combobox', { name: /Home crew/ }), /^A1 /);
+      await pickOption(screen.getByRole('combobox', { name: /Home crew/ }), / · A1$/);
       await pickOption(screen.getByRole('combobox', { name: /Person/ }), /Lent Worker/);
       h.schedule = [{ valid_from: '2000-01-01', valid_to: null }];
-      await pickOption(screen.getByRole('combobox', { name: /Host crew/ }), /^B1 /);
+      await pickOption(screen.getByRole('combobox', { name: /Host crew/ }), / · B1$/);
       await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lend worker' }));
       await waitFor(() => expect(h.lend).toHaveBeenCalledWith(expect.objectContaining({ valid_from: '2026-11-26', valid_to: '2026-11-26' })));
     } finally {
@@ -165,10 +165,10 @@ describe('AC-LOAN-010 crew loans card', () => {
     const user = userEvent.setup();
     view();
     await user.click(screen.getAllByRole('button', { name: 'Lend worker' })[0]);
-    await pickOption(screen.getByRole('combobox', { name: /Home crew/ }), /^A1 /);
+    await pickOption(screen.getByRole('combobox', { name: /Home crew/ }), / · A1$/);
     await pickOption(screen.getByRole('combobox', { name: /Person/ }), /Lent Worker/);
     h.schedule = [{ valid_from: '2000-01-01', valid_to: null }];
-    await pickOption(screen.getByRole('combobox', { name: /Host crew/ }), /^B1 /);
+    await pickOption(screen.getByRole('combobox', { name: /Host crew/ }), / · B1$/);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lend worker' }));
     await waitFor(() => expect(h.lend).toHaveBeenCalledWith(expect.objectContaining({ worker_id: 'w1', home_crew_id: 'a', host_crew_id: 'b' })));
   });
@@ -235,15 +235,15 @@ describe('AC-LOAN-010 crew loans card', () => {
     it('keeps dates and selections when the member lookup fails, and refocuses the field after Retry', async () => {
       const user = userEvent.setup();
       const dlg0 = await openLend(user);
-      await pickOption(dlg0.getByRole('combobox', { name: /Home crew/ }), /^A1 /);
+      await pickOption(dlg0.getByRole('combobox', { name: /Home crew/ }), / · A1$/);
       const from = dlg0.getByLabelText(/^From/);
       await user.clear(from); await user.type(from, '2026-03-02'); await user.tab();
       h.q = { members: { data: undefined, isError: true, isFetching: false, fetchStatus: 'idle' } };
-      await pickOption(dlg0.getByRole('combobox', { name: /Host crew/ }), /^B1 /);
+      await pickOption(dlg0.getByRole('combobox', { name: /Host crew/ }), / · B1$/);
       const dlg = within(screen.getByRole('dialog'));
       expect(dlg.getByTestId('loan-people-status')).toHaveAttribute('role', 'alert');
       expect(dlg.getByLabelText(/^From/)).toHaveValue('2 Mar 2026');
-      expect(dlg.getByRole('combobox', { name: /Host crew/ })).toHaveTextContent('B1 · Host crew');
+      expect(dlg.getByRole('combobox', { name: /Host crew/ })).toHaveTextContent('Host crew · B1');
       h.refetch.mockClear();
       await user.click(dlg.getByRole('button', { name: 'Retry' }));
       expect(h.refetch).toHaveBeenCalledTimes(1);
@@ -253,7 +253,7 @@ describe('AC-LOAN-010 crew loans card', () => {
       const user = userEvent.setup();
       h.q = { workers: { data: undefined, isLoading: true, fetchStatus: 'fetching' } };
       const dlg0 = await openLend(user);
-      await pickOption(dlg0.getByRole('combobox', { name: /Home crew/ }), /^A1 /);
+      await pickOption(dlg0.getByRole('combobox', { name: /Home crew/ }), / · A1$/);
       await user.click(dlg0.getByRole('combobox', { name: /Person/ }));
       expect(await screen.findByRole('option', { name: 'Loading name…' })).toBeInTheDocument();
     });
@@ -271,13 +271,13 @@ describe('AC-LOAN-010 crew loans card', () => {
       const dlg = await openLend(user);
       const person = dlg.getByRole('combobox', { name: /Person/ });
       expect(person).toBeDisabled();
-      await pickOption(dlg.getByRole('combobox', { name: /Home crew/ }), /^A1 /);
+      await pickOption(dlg.getByRole('combobox', { name: /Home crew/ }), / · A1$/);
       await user.click(person);
       expect(await screen.findByRole('option', { name: 'Lent Worker' })).toBeInTheDocument();
       await user.type(await screen.findByRole('combobox', { name: /Search people/ }), 'Second');
       expect(screen.queryByRole('option', { name: 'Lent Worker' })).not.toBeInTheDocument();
       await user.click(await screen.findByRole('option', { name: 'Second Person' }));
-      await pickOption(dlg.getByRole('combobox', { name: /Host crew/ }), /^B1 /);
+      await pickOption(dlg.getByRole('combobox', { name: /Host crew/ }), / · B1$/);
       await user.click(dlg.getByRole('button', { name: 'Lend worker' }));
       await waitFor(() => expect(h.lend).toHaveBeenCalledWith(expect.objectContaining({
         worker_id: 'w2', home_crew_id: 'a', host_crew_id: 'b',
@@ -288,15 +288,15 @@ describe('AC-LOAN-010 crew loans card', () => {
       const user = userEvent.setup();
       const dlg0 = await openLend(user);
       h.q = { schedule: { data: undefined, isLoading: true, fetchStatus: 'fetching' } };
-      await pickOption(dlg0.getByRole('combobox', { name: /Home crew/ }), /^A1 /);
-      await pickOption(dlg0.getByRole('combobox', { name: /Host crew/ }), /^B1 /);
+      await pickOption(dlg0.getByRole('combobox', { name: /Home crew/ }), / · A1$/);
+      await pickOption(dlg0.getByRole('combobox', { name: /Host crew/ }), / · B1$/);
       expect(within(screen.getByRole('dialog')).getByTestId('loan-schedule-status')).toHaveTextContent('Checking the host crew');
     });
 
     it('says a crew with no current members is empty only after a successful read', async () => {
       const user = userEvent.setup();
       const dlg0 = await openLend(user);
-      await pickOption(dlg0.getByRole('combobox', { name: /Home crew/ }), /^B1 /); // mock: no members for crew b
+      await pickOption(dlg0.getByRole('combobox', { name: /Home crew/ }), / · B1$/); // mock: no members for crew b
       expect(within(screen.getByRole('dialog')).getByTestId('loan-people-status')).toHaveTextContent('No one is on this crew right now');
     });
   });

@@ -29,6 +29,23 @@ describe('work order money reads', () => {
     fetchRows.mockResolvedValue({ data: null, error: { code: '42501', message: 'refused' } });
     expect(await listWorkOrderCostLinks([line('equipment_usage', 'a')])).toEqual({});
   });
+  it('requests every source table and id group before any answers', async () => {
+    const ids = Array.from({ length: 201 }, (_, i) => `po${i}`);
+    const lines = [...ids.map((id) => line('purchase_order', id)), line('purchase_request', 'pr'), line('vendor_bill', 'bill')];
+    const open: Array<() => void> = [];
+    fetchRows.mockReset().mockImplementation(() => new Promise((resolve) => open.push(() => resolve({ data: [], error: null }))));
+    const money = listWorkOrderCostMoney(lines);
+    await vi.waitFor(() => expect(fetchRows).toHaveBeenCalledTimes(4));
+    expect(fetchRows.mock.calls.map(([table]) => table).sort()).toEqual(['procurement_invoices', 'purchase_orders', 'purchase_orders', 'purchase_requests']);
+    open.forEach((release) => release());
+    await money;
+    fetchRows.mockReset().mockImplementation(() => new Promise((resolve) => open.push(() => resolve({ data: [], error: null }))));
+    open.length = 0;
+    const links = listWorkOrderCostLinks([...lines, line('goods_receipt', 'gr'), line('equipment_usage', 'eq')]);
+    await vi.waitFor(() => expect(fetchRows).toHaveBeenCalledTimes(6));
+    open.forEach((release) => release());
+    await links;
+  });
   it('marks a partially unreadable source restricted rather than showing partial totals', async () => {
     fetchRows.mockResolvedValue({ data: [{ id: 'bill1', amount: 10, currency: 'USD' }], error: null });
     const result = await listWorkOrderCostMoney([line('vendor_bill', 'bill1'), line('vendor_bill', 'bill2')]);

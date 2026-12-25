@@ -77,7 +77,7 @@ async function fillIssue(qty = '5') {
   await pickOption(await screen.findByLabelText(/^Work item/), /W-1/);
   await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
   await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-  await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+  await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
   await userEvent.type(screen.getByLabelText(/^Quantity/), qty);
 }
 

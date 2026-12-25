@@ -18,8 +18,10 @@ export function useHeadcountMutations() {
   const qc = useQueryClient();
   const orgId = useOrgId();
   const refresh = async () => {
-    await qc.invalidateQueries({ queryKey: ['headcount-day'] });
-    await qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId] });
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['headcount-day'] }),
+      qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId] }),
+    ]);
   };
   return {
     record: useMutation({ mutationFn: (v: HeadcountInput) => headcountRepository.record(v), onSuccess: refresh }),

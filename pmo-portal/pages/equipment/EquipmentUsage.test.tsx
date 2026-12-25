@@ -68,7 +68,7 @@ vi.mock('@/src/hooks/useProjects', () => ({
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({ useLatestStatusDays: () => ({ data: h.latest }) }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => false }));
 vi.mock('@/src/hooks/useEquipmentPlans', () => ({ useEquipmentPlanSettings: () => ({ data: undefined }) }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [{ id: 'wo1', wo_number: 'WO-12', title: 'Pile cap', status: 'Active' }, { id: 'wo2', wo_number: 'WO-13', title: 'Frame', status: 'Active' }], isLoading: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrderNames: () => ({ data: [{ id: 'wo1', wo_number: 'WO-12', title: 'Pile cap' }, { id: 'wo2', wo_number: 'WO-13', title: 'Frame' }], isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [{ id: 'd1', code: 'CIV', name: 'Civil' }] }) }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [{ id: 'u-eng', full_name: 'Engineer' }, { id: 'u-pm', full_name: 'Reviewer' }] }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'org1' } }) }));
@@ -481,7 +481,7 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     await user.click(screen.getByRole('button', { name: 'Add row' }));
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
     await user.click(screen.getByRole('combobox', { name: 'Equipment' }));
-    await user.click(await screen.findByRole('option', { name: /EQU-1 · Loader 1/ }));
+    await user.click(await screen.findByRole('option', { name: /Loader 1 · EQU-1/ }));
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
     await user.click(screen.getByRole('combobox', { name: 'Project' }));
     await user.click(await screen.findByRole('option', { name: /^EQU P1$/ }));
@@ -501,7 +501,7 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     const first = renderPage();
     await user.click(screen.getByRole('button', { name: 'Add row' }));
     await user.click(screen.getByRole('combobox', { name: 'Equipment' }));
-    await user.click(await screen.findByRole('option', { name: /EQU-1 · Loader 1/ }));
+    await user.click(await screen.findByRole('option', { name: /Loader 1 · EQU-1/ }));
     await user.click(screen.getByRole('combobox', { name: 'Project' }));
     await user.click(await screen.findByRole('option', { name: /^EQU P1$/ }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
@@ -629,7 +629,7 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Add row' }));
     await user.click(screen.getByRole('combobox', { name: 'Equipment' }));
-    const option = await screen.findByRole('option', { name: /EQU-1 · Loader 1/ });
+    const option = await screen.findByRole('option', { name: /Loader 1 · EQU-1/ });
     expect(option).toHaveTextContent('Broken');
     await user.click(option);
     await user.click(screen.getByRole('combobox', { name: 'Project' }));

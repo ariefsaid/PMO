@@ -36,7 +36,7 @@ test('AC-STK-001: a storekeeper issues 30 of 100 bags to a project work item and
 
   // Then 1: the warehouse shows 70
   await page.goto('/stock');
-  await addBuilderFilter(page, 'Warehouse', { option: `${wh.code} - ${wh.name}` });
+  await addBuilderFilter(page, 'Warehouse', { option: `${wh.name} · ${wh.code}` });
   await expect(await onHandCell(page, item.code), 'the warehouse shows exactly 70 of that item').toHaveText(/^70\s+\S+$/);
 
   // Then 2: the trace names the actor, the project and the work item

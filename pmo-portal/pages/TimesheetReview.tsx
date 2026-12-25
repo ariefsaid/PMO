@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { usePageSize } from '@/src/hooks/usePageSize';
-import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -14,9 +14,10 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { ExportButton } from '@/src/components/export';
+import { ExportAllButton } from '@/src/components/export';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
-import { useTimesheetsForReview } from '@/src/hooks/useTimesheets';
+import { useTimesheetReviewPage } from '@/src/hooks/useTimesheets';
+import { repositories } from '@/src/lib/repositories';
 import { useOpenParam } from '@/src/hooks/useOpenParam';
 import type { TimesheetForReview } from '@/src/lib/db/timesheets';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
@@ -52,13 +53,12 @@ const TimesheetReviewPage: React.FC = () => {
   const may = usePermission();
   const canReview = may('review', 'timesheet');
 
-  const { values, setFilters, clear: clearFilters } = useUrlFilters(['from', 'to', 'project', 'person', 'page', 'q']);
+  const { values, setFilters, clear: clearFilters, search: searchInput, setSearch } = useDebouncedUrlFilters(['from', 'to', 'project', 'person', 'page', 'q'], { page: '' });
   const from = values.from;
   const to = values.to;
   const projectId = values.project;
   const personId = values.person;
   const search = values.q ?? '';
-  const setSearch = (next: string) => setFilters({ q: next, page: '' });
   const hasActiveFilters = Boolean(from || to || projectId || personId || search.trim());
 
   const [pageSize, setPageSize] = usePageSize(REVIEW_PAGE_SIZE);
@@ -69,28 +69,31 @@ const TimesheetReviewPage: React.FC = () => {
     [setFilters],
   );
 
-  const query = useTimesheetsForReview(undefined, canReview);
+  // The database filters, searches, counts and pages. Reading every sheet to show one page took longer with each week recorded.
+  const filters = useMemo(() => ({ from, to, projectId, personId }), [from, to, projectId, personId]);
+  const query = useTimesheetReviewPage({ ...filters, search: search.trim(), page, pageSize }, canReview);
   const projectsQuery = useProjectPickerOptions();
   // One week's entries are a side panel over the same record (map #3277 rule 8): `?open=<sheet id>` is
-  // the panel, so a shared link or a reload opens the same week and Back closes it. The id is looked up
-  // across EVERY sheet, not just the filtered page, so a filter never breaks an older link.
+  // the panel, so a shared link or a reload opens the same week and Back closes it. A week that is not
+  // on this page is read by its id, so a filter or a page number never breaks an older link.
   const [openId, setOpenId] = useOpenParam();
 
-  const allSheets = useMemo(() => query.data ?? [], [query.data]);
-  const openSheet = openId ? allSheets.find((s) => s.id === openId) ?? null : null;
+  const rows = useMemo(() => query.data?.rows ?? [], [query.data]);
+  const total = query.data?.total ?? 0;
+  const people = query.data?.people;
+  const onPage = openId ? rows.find((s) => s.id === openId) : undefined;
+  const linked = useTimesheetReviewPage({ sheetId: openId ?? '' }, canReview && Boolean(openId) && !query.isPending && !onPage);
+  const openSheet = openId ? onPage ?? linked.data?.rows[0] ?? null : null;
 
   const personOptions = useMemo(() => {
-    const byId = new Map<string, string>();
-    for (const s of allSheets) {
-      const label = s.owner?.full_name?.trim() || t('timesheets:review.unnamedPerson', 'Unnamed person');
-      if (!byId.has(s.user_id)) byId.set(s.user_id, label);
-    }
-    const sorted = [...byId.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    const sorted = (people ?? [])
+      .map((p) => [p.id, p.full_name?.trim() || t('timesheets:review.unnamedPerson', 'Unnamed person')] as const)
+      .sort((a, b) => a[1].localeCompare(b[1]));
     return [
       { value: '', label: t('timesheets:review.allPeople', 'All people') },
       ...sorted.map(([value, label]) => ({ value, label })),
     ];
-  }, [allSheets, t]);
+  }, [people, t]);
 
   const projectOptions = useMemo(() => {
     const projects = projectsQuery.data ?? [];
@@ -100,24 +103,11 @@ const TimesheetReviewPage: React.FC = () => {
     ];
   }, [projectsQuery.data, t]);
 
-  const filtered = useMemo(() => {
-    return allSheets.filter((sheet) => {
-      if (personId && sheet.user_id !== personId) return false;
-      const weekEnd = shiftIsoDays(sheet.week_start_date, 6);
-      if (from && weekEnd < from) return false;
-      if (to && sheet.week_start_date > to) return false;
-      if (projectId && !sheet.entries.some((e) => e.project_id === projectId)) return false;
-      return timesheetReviewSearchMatches(sheet, search);
-    });
-  }, [allSheets, personId, from, to, projectId, search]);
+  useClampPage(page, query.data && !query.isPlaceholderData ? total : undefined, pageSize, setPage);
 
-  useClampPage(page, filtered.length, pageSize, setPage);
-
-  const startIndex = (page - 1) * pageSize;
-  const pagedRows = useMemo(
-    () => filtered.slice(startIndex, startIndex + pageSize),
-    [filtered, startIndex, pageSize],
-  );
+  // The export still holds every matching sheet, so it reads them when it is asked for.
+  const readAllMatching = async () =>
+    (await repositories.timesheet.listForReview(filters)).filter((sheet) => timesheetReviewSearchMatches(sheet, search));
   const columns = useMemo(() => reviewColumns(t, projectId), [t, projectId]);
   const columnVisibility = useColumnVisibility(TIMESHEET_REVIEW_LIST_ID, columns);
   const [groupBy, setGroupBy] = useState<'none' | 'person' | 'project' | 'status'>('none');
@@ -141,8 +131,8 @@ const TimesheetReviewPage: React.FC = () => {
   return (
     <ListPage
       title={t('timesheets:review.title', 'Timesheet review')}
-      count={query.isPending ? undefined : filtered.length}
-      total={hasActiveFilters && !query.isPending ? allSheets.length : undefined}
+      count={query.isPending ? undefined : total}
+      total={hasActiveFilters && !query.isPending ? query.data?.all : undefined}
       headerSecondaryActions={
         <Link to="/timesheets" className={buttonClasses('outline')}>
           <Icon name="clock" />
@@ -150,13 +140,13 @@ const TimesheetReviewPage: React.FC = () => {
         </Link>
       }
       searchConfig={{
-        value: search,
+        value: searchInput,
         onChange: setSearch,
         placeholder: t('timesheets:review.searchPlaceholder', 'Search timesheets…'),
         ariaLabel: t('timesheets:review.search', 'Search timesheets'),
         searchSurface: 'timesheet-review-list',
         module: 'timesheets',
-        resultCount: filtered.length,
+        resultCount: total,
       }}
       filterBuilder={
         <>
@@ -177,8 +167,8 @@ const TimesheetReviewPage: React.FC = () => {
       groupConfig={{ label: t('ui:listPage.groupBy', 'Group by'), value: groupBy,
         onChange: (value) => setGroupBy(value as typeof groupBy), options: groupOptions }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={!query.isPending && !query.isError ? { shown: pagedRows.length, total: filtered.length } : undefined}
-      exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportButton rows={filtered} columns={columns} entity={t('timesheets:review.title', 'Timesheet review')} /> }}
+      showing={!query.isPending && !query.isError ? { shown: rows.length, total } : undefined}
+      exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportAllButton<TimesheetForReview> fetchRows={readAllMatching} hasRows={total > 0} columns={columns} entity={t('timesheets:review.title', 'Timesheet review')} /> }}
     >
       {query.isPending ? (
         <ListState variant="loading" shape="table" columns={5} rows={5} />
@@ -189,7 +179,7 @@ const TimesheetReviewPage: React.FC = () => {
           sub={t('timesheets:review.errorSub', 'Check your connection and try again.')}
           onRetry={() => void query.refetch()}
         />
-      ) : filtered.length === 0 ? (
+      ) : total === 0 ? (
         <Card clip>
           <ListState
             variant="empty"
@@ -216,8 +206,8 @@ const TimesheetReviewPage: React.FC = () => {
       ) : (
         <div className="space-y-3">
           <Card clip data-testid="timesheet-review-list">
-            <ReviewTable rows={pagedRows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} groupBy={groupBy}
-              projectFilterId={projectId} total={filtered.length} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
+            <ReviewTable rows={rows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} groupBy={groupBy}
+              projectFilterId={projectId} total={total} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
               openSheet={openSheet} onOpen={setOpenId} />
           </Card>
         </div>

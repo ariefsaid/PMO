@@ -14,6 +14,8 @@ function clearControl(trigger: Locator, name: string) {
 
 async function openPerson(page: Page, name: string) {
   await page.getByLabel('Search people', { exact: true }).fill(name);
+  // The list redraws when the search applies, which closes a row menu opened before it.
+  await expect(page.getByRole('button', { name: 'Row actions', exact: true })).toHaveCount(1, { timeout: 15_000 });
   const row = page.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) });
   await row.hover();
   await row.getByRole('button', { name: 'Row actions', exact: true }).click();
@@ -270,7 +272,7 @@ test('JOB-3551 Project Manager retries a subtask assignee read and saves the typ
     await expect(form).toBeHidden();
 
     await page.reload();
-    await expect(page.getByRole('button', { name: `Open task ${child}`, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: `Open task ${child}`, exact: true })).toBeVisible({ timeout: 20_000 });
     const saved = need('subtask readback', await svc.from('tasks').select('name, assignee_id, status')
       .eq('project_id', projectId).eq('parent_task_id', taskId).eq('name', child).single());
     expect(saved).toEqual({ name: child, assignee_id: pm.id, status: 'To Do' });

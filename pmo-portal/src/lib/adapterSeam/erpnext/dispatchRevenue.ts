@@ -178,10 +178,11 @@ async function readReceiptAccountCurrencies(
     return typeof currency === 'string' && currency ? currency : null;
   };
   const config = binding.config ?? {};
-  return {
-    paid_from_account_currency: await currencyOf(config.default_receivable_account),
-    paid_to_account_currency: await currencyOf(config.default_cash_account ?? config.default_bank_account),
-  };
+  // #2117: two independent reads with no refusal between them; the first is awaited first, so its failure still wins.
+  const from = currencyOf(config.default_receivable_account);
+  const to = currencyOf(config.default_cash_account ?? config.default_bank_account);
+  to.catch(() => undefined);
+  return { paid_from_account_currency: await from, paid_to_account_currency: await to };
 }
 
 const ARTICLE_ACCOUNT = { pph23: 'pph23_prepaid_account', pph4_2: 'pph4_2_prepaid_account' } as const;
@@ -665,21 +666,31 @@ export async function resolveProgressClaimInvoice(deps: ErpDispatchFactoryDeps, 
   // before a draft exists rather than book the amounts in the wrong currency.
   await assertClaimCurrencyMatchesErp(deps, binding, client, claim.currency, record.customerId);
   // #1820: ERPNext recomputes each line amount at the site's precision; a line that would book away from its signed amount is sent as 1 × that amount.
+  // #2117: the precision read and the negative-rates read have no refusal between them, so they start together. The
+  // precision is awaited first, so a failure reads in the same order as before; the other read never goes unhandled.
+  const precisionRead = progressLines ? readErpPrecision(client, binding.version_major, claim.currency) : null;
+  const needsNegativeRates = Number(claim.dp_recovery_amount) > 0;
+  const negativeRatesRead = needsNegativeRates ? negativeRatesAllowedOrAction(client) : null;
+  // The tax template is asked for beside them and judged last. A binding without a company reads no template.
+  const company = binding.config?.company;
+  const taxRowsRead = subjectToVat && typeof company === 'string' && company ? resolveSalesTaxRows(client, company, fraction) : null;
+  precisionRead?.catch(() => undefined);
+  taxRowsRead?.catch(() => undefined);
+  negativeRatesRead?.catch(() => undefined);
   if (progressLines) {
-    record.items = reshapeProgressLines(progressLines, await readErpPrecision(client, binding.version_major, claim.currency), claim.currency);
+    record.items = reshapeProgressLines(progressLines, await precisionRead, claim.currency);
   }
   // DD-PBL-12a: a recovery line is a negative rate, which ERPNext refuses at submit unless the site allows it.
   // Fail fast (before a draft exists) with the action to take; onboarding enables it, this catches a site that never
   // ran onboarding or had it switched back off.
-  if (Number(claim.dp_recovery_amount) > 0 && !(await negativeRatesAllowedOrAction(client))) {
+  if (negativeRatesRead && !(await negativeRatesRead)) {
     throw new AppError('ERPNext does not allow negative rates yet, which this claim needs to recover the down payment. An ERP administrator must turn on "Allow Negative rates for Items" in Selling Settings (or re-run ERP onboarding), then raise the invoice again.', 'config-rejected');
   }
   // DD-PBL-12b: ERPNext does not expand a template named over REST, so the tax rows are sent explicitly.
   // OD-TAX-4: a project that is not subject to VAT sends no tax rows and reads no template (the flag is read above, server-side).
   if (subjectToVat) {
-    const company = binding.config?.company;
-    if (typeof company !== 'string' || !company) throw new AppError(MISSING_TAX_SETUP, 'config-rejected');
-    record.taxes = requireTaxRows(await resolveSalesTaxRows(client, company, fraction));
+    if (!taxRowsRead) throw new AppError(MISSING_TAX_SETUP, 'config-rejected');
+    record.taxes = requireTaxRows(await taxRowsRead);
   } else {
     delete record.taxes;
   }

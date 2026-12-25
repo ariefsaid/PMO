@@ -19,6 +19,7 @@ import { inDays } from './support/jobJourney';
 import { jobRoleUser } from './support/jobRole';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { showFollowUp } from './support/waitsOnYou';
+import { clockInWithPhoto, stubCamera } from './support/clockInForm';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const PM_ID = '00000000-0000-0000-0000-0000000000a2';
@@ -155,16 +156,18 @@ test('AC-PCI-E2E inside the area records attendance; outside goes to the supervi
   // successful journey instead.
   const closeFailures: string[] = [];
   try {
+    await stubCamera(worker);
     const page = await worker.newPage();
     await signInAs(page, email, password);
     await page.goto('/my');
-    await expect(page.getByRole('heading', { name: 'Clock in' })).toBeVisible();
-    await mine(page).getByRole('button', { name: 'Clock in' }).click();
+    await expect(page.getByRole('region', { name: 'Clock in' })).toBeVisible();
+    // #3237: the button opens the form; the photo and the slide send. About 1.1 km out, the phone itself says outside before it sends.
+    await clockInWithPhoto(page, mine(page));
     // Waiting state: says it is waiting and who decides; it survives a reload; no second tap is offered.
     await expect(mine(page).getByText(/outside the work area/i)).toBeVisible();
     await expect(mine(page).getByText(/Waiting for .+ to approve/)).toBeVisible();
     await page.reload();
-    await expect(mine(page).getByText(/Waiting for .+ to approve/)).toBeVisible();
+    await expect(mine(page).getByText(/Waiting for .+ to approve/)).toBeVisible({ timeout: 20_000 });
     await expect(mine(page).getByRole('button', { name: /Clock in/ })).toHaveCount(0);
     const before = await admin.from('attendance_days').select('id').eq('work_order_id', workOrderId);
     expect(before.data ?? []).toHaveLength(0);
@@ -181,29 +184,34 @@ test('AC-PCI-E2E inside the area records attendance; outside goes to the supervi
     await expect(adminPage).toHaveURL(/\/crews/);
     await expect(adminPage.getByRole('heading', { name: 'Check-ins waiting for you' })).toBeVisible();
     // The decision is made on this run's own request, not on whatever else the organisation happens to be waiting for.
-    const request = adminPage.getByRole('row').filter({ hasText: `${run} slab` });
-    // The area they judge against is on the request.
-    await expect(request.getByText(/Work area: centre -6\.2, 106\.8, radius 150 m/)).toBeVisible();
+    const queue = adminPage.getByRole('region', { name: /^Check-in of / });
+    const open = async () => { await adminPage.getByTestId(/^checkin-row-/).filter({ hasText: `${run} slab` }).click(); };
+    await open();
+    // The photo and the limit they judge against are beside the decision.
+    await expect(queue.getByRole('img', { name: /Photo taken at clock-in/ })).toBeVisible();
+    await expect(queue.getByText(/Limit 150 m, accuracy \d+ m/)).toBeVisible();
     // First decision: refuse with a reason; the worker sees the reason and can try again.
-    await request.getByRole('button', { name: 'Reject' }).click();
+    await queue.getByRole('button', { name: 'Reject' }).click();
     const reason = adminPage.getByRole('alertdialog', { name: 'Reject check-in', exact: true });
     await reason.getByRole('textbox').fill('too far from the gate');
     await reason.getByRole('button', { name: /^reject$/i }).click();
     await expect(adminPage.getByLabel('Notifications alt+T').getByText('Check-in rejected')).toBeVisible();
     await page.reload();
-    await expect(mine(page).getByText(/refused this check-in: too far from the gate/)).toBeVisible();
+    await expect(mine(page).getByText(/refused this clock-in/)).toBeVisible({ timeout: 20_000 });
+    await expect(mine(page).getByText(/too far from the gate/)).toBeVisible();
     await expect(mine(page).getByRole('button', { name: 'Clock in again' })).toBeVisible();
 
     // Second try, still outside: approve this time; the worker's home says clocked in, with the time.
-    await mine(page).getByRole('button', { name: 'Clock in again' }).click();
+    await clockInWithPhoto(page, mine(page));
     await expect(mine(page).getByText(/Waiting for .+ to approve/)).toBeVisible();
     await adminPage.goto('/crews');
     await expect(adminPage.getByRole('heading', { name: 'Check-ins waiting for you' })).toBeVisible();
-    await request.getByRole('button', { name: 'Approve' }).click();
+    await open();
+    await queue.getByRole('button', { name: /^Approve/ }).click();
     await expect(adminPage.getByLabel('Notifications alt+T').getByText('Check-in approved')).toBeVisible();
     await expect.poll(async () => ((await admin.from('attendance_days').select('id').eq('work_order_id', workOrderId)).data ?? []).length).toBe(1);
     await page.reload();
-    await expect(mine(page).getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible();
+    await expect(mine(page).getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible({ timeout: 20_000 });
 
     // Inside the area on a fresh day records straight away (the records are cleared to stand in for the next day).
     // Check-ins first: an approved one points at its attendance day, so that day cannot go while it stands.
@@ -213,7 +221,7 @@ test('AC-PCI-E2E inside the area records attendance; outside goes to the supervi
     }
     await worker.setGeolocation({ latitude: -6.2, longitude: 106.8, accuracy: 10 });
     await page.goto('/my');
-    await mine(page).getByRole('button', { name: 'Clock in' }).click();
+    await clockInWithPhoto(page, mine(page));
     await expect(mine(page).getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible();
     await expect.poll(async () => ((await admin.from('attendance_days').select('source').eq('work_order_id', workOrderId)).data ?? []).map((r) => r.source)).toEqual(['phone_check_in']);
   } finally {

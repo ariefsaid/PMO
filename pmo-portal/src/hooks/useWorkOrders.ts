@@ -1,4 +1,4 @@
-import { projectWorkOrdersQuery } from '@/src/lib/routeQueries/useWorkOrders';
+import { projectWorkOrdersQuery, projectWorkOrderNamesQuery } from '@/src/lib/routeQueries/useWorkOrders';
 import { allWorkOrdersQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
 export { projectWorkOrdersQuery, type ProjectOrdersViewer } from '@/src/lib/routeQueries/useWorkOrders';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -20,6 +20,12 @@ import { useAuth } from '@/src/auth/useAuth';
 
 export function useProjectWorkOrders(projectId: string, enabled = true) {
   const query = projectWorkOrdersQuery(useAuth().currentUser, projectId);
+  return useQuery({ ...query, enabled: enabled && query.enabled });
+}
+
+/** A project's orders as id, number and title only: for a screen that shows an order's number, not its money or status. */
+export function useProjectWorkOrderNames(projectId: string, enabled = true) {
+  const query = projectWorkOrderNamesQuery(useAuth().currentUser, projectId);
   return useQuery({ ...query, enabled: enabled && query.enabled });
 }
 
@@ -64,6 +70,7 @@ export function invalidateWorkOrderQueries(qc: QueryClient, orgId: string | unde
   void qc.invalidateQueries({ queryKey: ['project-billing', orgId, projectId] });
   void qc.invalidateQueries({ queryKey: ['work-order-lines', orgId] });
   void qc.invalidateQueries({ queryKey: ['work-order-acceptances', orgId, projectId] });
+  void qc.invalidateQueries({ queryKey: ['work-order-acceptances', orgId, 'work-order'] });
   void qc.invalidateQueries({ queryKey: ['work-order', orgId] }); // the work order's own page (#2898: issued or cancelled there)
 }
 

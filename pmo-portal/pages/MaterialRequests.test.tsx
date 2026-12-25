@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   detail: vi.fn(),
   workOrderRead: vi.fn(),
   allFilters: vi.fn(),
+  woEnabled: vi.fn(),
   waiting: [{ requestId: 'r2', stepPosition: 2, role: 'Finance', label: 'Billable change', actingFor: null, submittedAt: '2026-11-19T08:00:00Z' }] as unknown[],
   workOrders: [{ id: 'w', wo_number: 'WO-0042', title: 'Slab pour', project_id: 'p', project_name: 'Harbour Road' }],
 }));
@@ -25,7 +26,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
 }));
 vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: (id?: string) => { h.workOrderRead(id); return { data: { id: 'w', wo_number: 'WO-0042', title: 'Slab pour' } }; } }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p', name: 'Harbour Road', short_name: null, code: null }] }) }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useAllWorkOrders: () => ({ data: h.workOrders, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useAllWorkOrders: (enabled?: boolean) => { h.woEnabled(enabled); return { data: h.workOrders, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
 
 import MaterialRequestsPage from './MaterialRequests';
@@ -170,13 +171,28 @@ describe('material requests list', () => {
     expect(h.allFilters).toHaveBeenLastCalledWith(expect.objectContaining({ workOrderId: 'w' }));
   });
 
+  it('reads no work orders until the filter menu opens or the address names one', async () => {
+    const user = userEvent.setup();
+    h.woEnabled.mockClear();
+    renderPage('/material-requests?view=all');
+    expect(h.woEnabled.mock.calls.every(([on]) => on === false)).toBe(true);
+    await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
+    expect(h.woEnabled).toHaveBeenLastCalledWith(true);
+  });
+
+  it('reads the work orders at once when the address carries a work order filter', () => {
+    h.woEnabled.mockClear();
+    renderPage('/material-requests?view=all&workOrderId=w');
+    expect(h.woEnabled).toHaveBeenCalledWith(true);
+    expect(h.woEnabled.mock.calls.every(([on]) => on === true)).toBe(true);
+  });
+
   it('AC-3287 an Engineer filters all requests by needed date through the shared list filter', async () => {
     const user = userEvent.setup();
     renderPage('/material-requests?view=all');
 
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     await user.click(await screen.findByRole('option', { name: 'Needed from' }));
-    await user.click(await screen.findByRole('option', { name: 'is on or after' }));
     const date = await screen.findByLabelText('Needed from');
     await user.type(date, '2026-11-20');
     await user.keyboard('{Enter}');

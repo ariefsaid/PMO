@@ -25,10 +25,14 @@ const { listState, profilesState, mutations } = vi.hoisted(() => ({
   },
 }));
 
+// The hook's `batch` runs the fan-out and refreshes once; here it only passes the run through.
+let batchRuns = 0;
+function passBatch<T>(run: () => Promise<T>) { batchRuns += 1; return run(); }
+const mutationsWithBatch = new Proxy({} as Record<string, unknown>, { get: (_t, k) => (k === 'batch' ? passBatch : (mutations as Record<string | symbol, unknown>)[k]) });
 vi.mock('@/src/hooks/useTasks', () => ({
   useTasks: () => listState,
   useAssignableProfiles: () => profilesState,
-  useTaskMutations: () => mutations,
+  useTaskMutations: () => mutationsWithBatch,
 }));
 vi.mock('@/src/hooks/useMilestones', () => ({
   useMilestones: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
@@ -101,6 +105,7 @@ beforeEach(() => {
     m.mutateAsync.mockResolvedValue(undefined);
     m.isPending = false;
   });
+  batchRuns = 0;
   realRole = 'Project Manager';
   currentUserId = 'pm-1';
 });
@@ -122,6 +127,16 @@ describe('TasksTab floor — bulk actions', () => {
     expect(mutations.updateStatus.mutateAsync).toHaveBeenCalledTimes(2);
     expect(mutations.updateStatus.mutateAsync).toHaveBeenCalledWith({ id: 't1', status: 'In Progress' });
     expect(mutations.updateStatus.mutateAsync).toHaveBeenCalledWith({ id: 't2', status: 'In Progress' });
+  });
+
+  it('bulk edit saves every selected task inside one batch, so the lists refresh once', async () => {
+    renderTab();
+    await selectBoth();
+    await userEvent.click(screen.getByRole('button', { name: 'Change status' }));
+    await userEvent.selectOptions(screen.getByLabelText('New status for selected tasks'), 'In Progress');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(mutations.updateStatus.mutateAsync).toHaveBeenCalledTimes(2);
+    expect(batchRuns).toBe(1);
   });
 
   it('floor: Bulk due date change sends the entered date to every selected task', async () => {

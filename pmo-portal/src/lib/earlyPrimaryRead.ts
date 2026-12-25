@@ -8,22 +8,36 @@ import { homeNeedsQuery } from './routeQueries/useHomeNeeds';
 import { wrap } from './repositories/repositoryErrors';
 import { financeHubKey } from './finance/financeHubKey';
 import { inboxKey } from './approvals/inboxKey';
+import { CompanyDashboard, EngineerDashboard } from '@/src/components/dashboard/roleHomes';
 import { myTasksQuery } from './routeQueries/useMyTasks';
 import { timesheetVisibleRange, timesheetWeek, timesheetWindowFloor, timesheetsQuery } from './routeQueries/useTimesheets';
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
-import { can, listsOwnProjectsOnly } from '@/src/auth/policy';
+import { can, isDeliveryRole, listsOwnProjectsOnly } from '@/src/auth/policy';
 import { expensePageQuery } from './routeQueries/useExpenseClaims';
 import { stockOnHandPageQuery } from './routeQueries/useStockOnHand';
+import { projectListHealthQuery } from './routeQueries/projectListHealth';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
-import { canShowProcurementHeadline, procurementHeadlineKey } from './procurement/procurementHeadline';
+import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from './procurement/procurementHeadline';
+import { projectAreaReads } from './projectAreaReads';
+import { erpOrphansQuery, moneyScopeQuery } from './routeQueries/projectArea';
+import { recordHistoryQuery } from './recordHistoryQuery';
+import { repositories } from './repositories';
+import { SESSION_QUERY_OPTIONS } from './queryPolicies';
 import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 
 const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> = {
   Admin: 'company', Executive: 'company', Finance: 'company', 'Project Manager': 'manager', Engineer: 'engineer',
 };
 const projectManagerRole = 'Project Manager';
+
+/** Pages whose first reads are in routeQueries/pageFirstReads. That file loads only for them. */
+const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment', '/finance/reports', '/calendar', '/incidents/closing-time',
+  '/finance/payables', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/projects/work-in-hand', '/finance/work-in-hand', '/sales',
+  '/expiring-documents', '/equipment/expiring', '/administration/integrations'];
+/** Record pages whose first reads are in that file too. */
+const RECORD_FIRST_READ = /^\/(?:(?:companies|contacts)\/[^/]+(?:\/[^/]+)?|(?:equipment\/assets|expenses|imprest|views)\/(?!new$)[^/]+)$/;
 
 export interface EarlyIdentity {
   userId: string;
@@ -37,25 +51,42 @@ export interface EarlyIdentity {
   isCurrent: () => boolean;
 }
 
-function prefetch<T>(client: QueryClient, identity: EarlyIdentity, query: { queryKey: readonly unknown[]; queryFn: (context: { signal: AbortSignal }) => Promise<T>; staleTime?: number }): void {
-  void client.prefetchQuery({
-    ...query,
+export function prefetch<T>(client: QueryClient, identity: Pick<EarlyIdentity, 'isCurrent'>, query: { queryKey: readonly unknown[]; queryFn: (context: { signal: AbortSignal; client: QueryClient }) => Promise<T>; staleTime?: number; initialPageParam?: unknown }): Promise<void> {
+  const { initialPageParam, ...plain } = query;
+  const options = {
+    ...plain,
     retry: false,
-    queryFn: async (context) => {
+    queryFn: async (context: { signal: AbortSignal; client: QueryClient }) => {
       if (!identity.isCurrent()) throw new Error('Session changed');
       const result = await query.queryFn(context);
       if (!identity.isCurrent()) throw new Error('Session changed');
       return result;
     },
-  });
+  };
+  // A paged list must start as one: the library wraps the answer in its page list, and wraps a ready-made page list twice
+  // when the page's hook created the query first.
+  return 'initialPageParam' in query
+    ? client.prefetchInfiniteQuery({ ...options, initialPageParam })
+    : client.prefetchQuery(options);
 }
 
 export function prefetchPrimaryRoute(client: QueryClient, href: string, identity: EarlyIdentity | undefined): void {
   if (!identity?.orgId || identity.invitePending || identity.lightAccount || !identity.isCurrent() || !sessionTokenMatchesUser(identity.token, identity.userId)) return;
   let url: URL;
   try { url = new URL(href, 'http://localhost'); } catch { return; }
+  // This old address only forwards to the Purchases tab (pages/ErpPurchases.tsx).
+  if (url.pathname === '/erp-purchases') url = new URL('/procurement?tab=orphans', url);
   const sessionClient = () => createSessionReadClient(identity.token);
   const path = url.pathname.replace(/\/$/, '') || '/';
+  // The home page holds one file per kind of home, so the role picks which one starts here.
+  if (path === '/' && identity.role && homeReadByRole[identity.role] === 'company') CompanyDashboard.preload().catch(() => undefined);
+  if (path === '/' && identity.role && homeReadByRole[identity.role] === 'engineer') EngineerDashboard.preload().catch(() => undefined);
+  const startMyTasks = () => prefetch(client, identity, { ...myTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listByAssignee(sessionClient(), identity.userId)) });
+  const startPageReads = () => {
+    // The Calendar reads the same month whatever its filters are; every other page here starts only without filters.
+    if (url.search && path !== '/calendar') return;
+    void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query), url.searchParams)).catch(() => undefined);
+  };
   if (path === '/expenses') {
     if (!can('view', 'expenseClaim', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
     void import('./expenses/expensePageFilters').then(({ expenseRouteFilters }) => {
@@ -94,13 +125,19 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   }
   if (path === '/procurement') {
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    const orphans = url.searchParams.get('tab') === 'orphans' && orphanTabRoles.has(identity.profileRole);
     if (!features || !(features.display.procurement ?? FEATURE_ENV_DEFAULT.procurement)
-      || !can('view', 'procurement', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })
-      || (url.searchParams.get('tab') === 'orphans' && ['Admin', 'Finance'].includes(identity.profileRole))) return;
+      // An Engineer has no Purchases link but does have the page: their own requests, which the database narrows.
+      || !(isDeliveryRole(identity.profileRole) || can('view', 'procurement', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null }))) return;
+    if (orphans) { prefetch(client, identity, erpOrphansQuery(identity.orgId)); return; }
     // The Project Manager list resolves scope and rights together in the first page.
     if (identity.profileRole === projectManagerRole) {
       prefetch(client, identity, { queryKey: ['procurements', identity.orgId, 'scoped-first', identity.userId], queryFn: ({ signal }) => import('./repositories/procurement').then(({ sessionProcurementReads }) => sessionProcurementReads.scopedPage(sessionClient(), signal)) });
       return;
+    }
+    // The answer that narrows an Engineer's rows, read beside them rather than when the page mounts.
+    if (isDeliveryRole(identity.profileRole) && !client.getQueryState(['purchase-case-read', identity.orgId])) {
+      prefetch(client, identity, { queryKey: ['purchase-case-read', identity.orgId], queryFn: () => repositories.procurement.mayReadPurchaseCases(), ...SESSION_QUERY_OPTIONS });
     }
     const fullQuery = client.getQueryState(procurementsKey(identity.orgId, true, true));
     if (canShowProcurementHeadline(identity.profileRole, url.search) && !fullQuery?.data && fullQuery?.fetchStatus !== 'fetching') {
@@ -127,9 +164,13 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     const match = url.searchParams.get('week')?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     const date = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined;
     if (date && Number.isNaN(date.getTime())) return;
-    const range = date ? timesheetVisibleRange(timesheetWeek(date)) : undefined;
-    const opts = range ?? {};
-    prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, range?.fromWeek, range?.toWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, opts)) });
+    const start = (day: Date) => {
+      const range = timesheetVisibleRange(timesheetWeek(day));
+      prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, range.fromWeek, range.toWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, range)) });
+    };
+    // No ?week= : the page shows the organisation's current week, so the read uses the same window (not the whole history).
+    if (date) start(date);
+    else void import('@/src/hooks/useOrgToday').then(({ orgDayDate }) => { if (identity.isCurrent()) start(orgDayDate()); });
     return;
   }
   if (path === '/companies' || path === '/contacts') {
@@ -150,11 +191,56 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     }
     return;
   }
-  if (path === '/projects') prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
-  else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'company') prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) });
-  else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'manager') prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
+  if (PAGE_FIRST_READ_PATHS.includes(path) || RECORD_FIRST_READ.test(path)) { startPageReads(); return; }
+  if (path === '/incidents' || path === '/site-reports' || path === '/meetings') {
+    const entity = path === '/incidents' ? 'incident' : path === '/site-reports' ? 'dailySiteReport' : 'meeting';
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    if (path === '/incidents' && (!features || !(features.display.incidents ?? FEATURE_ENV_DEFAULT.incidents))) return;
+    if (!can('view', entity, { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
+    // Only the unfiltered first page starts here: any address filter changes the page's key.
+    const filtered = (keys: string[]) => keys.some((key) => url.searchParams.has(key));
+    void import('./routeQueries/listFirstReads').then(async (reads) => {
+      if (!identity.isCurrent()) return;
+      if (path === '/incidents' && !filtered(['q', 'status', 'due', 'page', 'project', 'pageSize', 'groupBy'])) {
+        const { incidentsPageQuery } = await import('./routeQueries/projectArea');
+        const { INCIDENTS_PAGE_SIZE } = await import('./db/incidentsPageSize');
+        prefetch(client, identity, incidentsPageQuery(identity.orgId, { page: 1, pageSize: INCIDENTS_PAGE_SIZE }));
+      } else if (path === '/site-reports' && !filtered(['crew', 'status', 'page', 'pageSize'])) {
+        prefetch(client, identity, reads.siteReportsListQuery(identity.orgId, {}, 0));
+      } else if (path === '/meetings' && !filtered(['q', 'project', 'archived'])) {
+        const pagesRead = reads.meetingsPagesQuery(identity.orgId);
+        void client.prefetchInfiniteQuery({ ...pagesRead, retry: false, queryFn: (context) => { if (!identity.isCurrent()) throw new Error('Session changed'); return pagesRead.queryFn(context); } });
+        prefetch(client, identity, reads.meetingsCountQuery(identity.orgId));
+      }
+    }).catch(() => undefined);
+    return;
+  }
+  if (path === '/projects') {
+    const list = prefetch(client, identity, { ...projectsQuery(identity.orgId), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.list(sessionClient(), identity.orgId)) });
+    // The risk flags gate the rows' money cells, so they start with the list rather than at page mount.
+    const health = prefetch(client, identity, projectListHealthQuery(identity.orgId, identity.userId, identity.profileRole, identity.builtInRoleKey));
+    if (identity.role && homeReadByRole[identity.role] === 'engineer') startMyTasks();
+    // The list and the flags set the order, so they set which rows are on the first page. The rows' figures follow them.
+    // An Engineer opens on their own projects, which wait for their tasks.
+    if (identity.role && homeReadByRole[identity.role] !== 'engineer') void Promise.all([list, health]).then(startPageReads);
+  }
+  else if (path === '/' && identity.role && ['company', 'manager'].includes(homeReadByRole[identity.role] ?? '')) {
+    const figures = homeReadByRole[identity.role] === 'company' ? prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) }) : undefined;
+    if (figures) void import('./homeFigureReads').then(async ({ orgContextRead, companyFigureReads }) => {
+      // The first figures follow the dashboard read rather than run beside it, so the database gets one heavy read at a time.
+      await Promise.all([figures, prefetch(client, identity, orgContextRead(identity.orgId))]);
+      if (!identity.isCurrent()) return;
+      for (const query of companyFigureReads(client, identity.orgId, url.searchParams)) if (!client.getQueryState(query.queryKey)) void prefetch<unknown>(client, identity, query);
+    }).catch(() => undefined);
+    // The company home's portfolio chain starts from this switch, so it is read with the figures.
+    if (homeReadByRole[identity.role] === 'company') void import('./routeQueries/useOrgSwitch').then(({ orgSwitchQuery }) => { if (identity.isCurrent()) void prefetch(client, identity, orgSwitchQuery(identity.orgId, 'managementViews')); }).catch(() => undefined);
+    // The manager's "Waits on you" keeps a loading row until the person's own tasks are here.
+    if (homeReadByRole[identity.role] === 'manager') startMyTasks();
+    // "Waits on you" is on the first screen of both homes, so it does not wait for the figures.
+    prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
+  }
   else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'engineer') {
-    prefetch(client, identity, { ...myTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listByAssignee(sessionClient(), identity.userId)) });
+    startMyTasks();
     const fromWeek = timesheetWindowFloor(new Date(), 4);
     prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, fromWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, { fromWeek })) });
   }
@@ -166,7 +252,32 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
       if (project && project[1] !== 'new' && project[1] !== 'work-in-hand') {
         const id = decodeURIComponent(project[1]);
         prefetch(client, identity, { ...projectQuery(identity.orgId, id), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.getWithRefs(sessionClient(), id, identity.orgId)) });
-
+        if (project[2] === 'activity' || project[2] === 'history') {
+          const history = recordHistoryQuery(identity.orgId, 'project', id, true);
+          void client.prefetchInfiniteQuery({ ...history, retry: false, queryFn: (context) => { if (!identity.isCurrent()) throw new Error('Session changed'); return history.queryFn(context); } });
+        }
+        if (project[2] === 'documents' && !['page', 'pageSize', 'open', 'documentsView'].some((key) => url.searchParams.get(key))) {
+          void import('./documents/registerFirstPage').then(async ({ documentRegisterFirstPageQuery }) => {
+            const register = await documentRegisterFirstPageQuery(identity.orgId, id);
+            if (identity.isCurrent() && !client.getQueryState(register.queryKey)) void prefetch(client, identity, register);
+          }).catch(() => undefined);
+        }
+        if (project[2] === 'materials') startPageReads();
+        const reads = projectAreaReads(client, identity, id, project[2], url.searchParams);
+        for (const query of reads) {
+          // Only the first read of a section starts here; its own hook owns every later one.
+          if (!query.afterMoneyScope && !query.outsideMoneyScope && !client.getQueryState(query.queryKey)) prefetch(client, identity, query);
+        }
+        const gated = reads.filter((query) => query.afterMoneyScope || query.outsideMoneyScope);
+        if (gated.length) {
+          // Which of these the page shows depends on whether the project is in the person's money scope, so they wait for that answer.
+          const scope = moneyScopeQuery(identity.userId);
+          void prefetch(client, identity, scope).then(() => {
+            const mine = client.getQueryData<string[]>(scope.queryKey);
+            if (!identity.isCurrent() || !mine) return;
+            for (const query of gated) if (Boolean(query.afterMoneyScope) === mine.includes(id) && !client.getQueryState(query.queryKey)) prefetch(client, identity, query);
+          });
+        }
       }
       else if (order && order[2] !== 'material-completion') prefetch(client, identity, { ...workOrderQuery(identity.orgId, decodeURIComponent(order[1])), queryFn: () => import('./repositories/workOrders').then(({ sessionWorkOrderReads }) => sessionWorkOrderReads.get(sessionClient(), decodeURIComponent(order[1]))) });
     } catch { /* An invalid encoded route is handled by the router. */ }

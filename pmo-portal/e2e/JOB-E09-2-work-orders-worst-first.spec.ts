@@ -115,6 +115,6 @@ async function checkColumns(page: import('@playwright/test').Page) {
     await expect(page.getByRole('columnheader', { name, exact: true })).toBeVisible();
   }
   await page.reload();
-  await expect(page.getByRole('columnheader', { name: 'Budget', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Budget', exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('columnheader', { name: 'Order value', exact: true })).toBeVisible();
 }

@@ -8,11 +8,13 @@ import { getProjectsMilestoneDates } from './milestones';
 import { supabase } from '@/src/lib/supabase/client';
 
 const rpcSpy = supabase.rpc as ReturnType<typeof vi.fn>;
+const gteSpy = vi.fn();
+const lteSpy = vi.fn();
 
-beforeEach(() => rpcSpy.mockReset());
+beforeEach(() => { rpcSpy.mockReset(); gteSpy.mockReset(); lteSpy.mockReset(); });
 
 function rpcRows(result: unknown) {
-  const query = { order: () => query, range: () => query, then: (resolve: (value: unknown) => unknown) => resolve(result) };
+  const query = { gte: gteSpy.mockImplementation(() => query), lte: lteSpy.mockImplementation(() => query), order: () => query, range: () => query, then: (resolve: (value: unknown) => unknown) => resolve(result) };
   return query;
 }
 
@@ -31,6 +33,30 @@ describe('getProjectsMilestoneDates', () => {
     const out = await getProjectsMilestoneDates(['p1']);
     expect(out).toEqual([{ id: 'm1', projectId: 'p1', name: 'Kickoff', targetDate: '2026-06-12' }]);
     expect(rpcSpy).toHaveBeenCalledWith('get_projects_milestone_dates', { p_ids: ['p1'] });
+  });
+
+  it('carries the phase done value the read returns, and leaves it out when the read has none', async () => {
+    rpcSpy.mockReturnValue(rpcRows({
+      data: [
+        { id: 'm1', project_id: 'p1', name: 'A', target_date: '2026-06-12', done: true },
+        { id: 'm2', project_id: 'p1', name: 'B', target_date: '2026-06-13', done: false },
+        { id: 'm3', project_id: 'p1', name: 'C', target_date: '2026-06-14' },
+      ],
+      error: null,
+    }));
+    const out = await getProjectsMilestoneDates(['p1']);
+    expect(out.map((m) => m.done)).toEqual([true, false, undefined]);
+  });
+
+  it('asks only for the visible days when given a range, and for all dates when not', async () => {
+    rpcSpy.mockReturnValue(rpcRows({ data: [], error: null }));
+    await getProjectsMilestoneDates(['p1'], { from: '2026-06-01', to: '2026-07-12' });
+    // the window is an argument of the function, not a filter on its result rows
+    expect(rpcSpy).toHaveBeenLastCalledWith('get_projects_milestone_dates', { p_ids: ['p1'], p_from: '2026-06-01', p_to: '2026-07-12' });
+    expect(gteSpy).not.toHaveBeenCalled();
+    expect(lteSpy).not.toHaveBeenCalled();
+    await getProjectsMilestoneDates(['p1']);
+    expect(rpcSpy).toHaveBeenLastCalledWith('get_projects_milestone_dates', { p_ids: ['p1'] });
   });
 
   it('returns [] when the RPC yields null data', async () => {

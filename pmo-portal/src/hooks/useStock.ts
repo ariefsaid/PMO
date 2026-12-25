@@ -1,9 +1,10 @@
+import { readStockItemTags, STOCK_DOCUMENTS_PAGE_SIZE, STOCK_LEDGER_PAGE_SIZE } from '@/src/lib/routeQueries/pageFirstReads';
+import { projectConsumptionQuery } from '@/src/lib/routeQueries/projectArea';
 import { stockOnHandPageQuery } from '@/src/lib/routeQueries/useStockOnHand';
 import { useMemo } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
-import { LIST_STALE_TIME } from '@/src/lib/queryPolicies';
 import { can } from '@/src/auth/policy';
 import type { StockItemFilters, StockItemInput, StockItemPageFilter, StockUnitInput, StockWarehouseInput } from '@/src/lib/db/stockMaster';
 import type { StockDocumentFilters, StockDocumentInput } from '@/src/lib/db/stockDocuments';
@@ -69,7 +70,12 @@ export function useStockItemsByIds(ids: string[]) {
   const unique = useMemo(() => [...new Set(ids.filter(Boolean))].sort(), [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   return useQuery({
     queryKey: ['stock-items', orgId, 'by-ids', unique],
-    queryFn: () => repositories.stock.master.listItemsPage({ ids: unique, includeArchived: true, page: 1, pageSize: 200 }),
+    // A page holds 200 rows: more ids are read in groups of 200 together, so every name above that is still found.
+    queryFn: async () => {
+      const groups = Array.from({ length: Math.ceil(unique.length / 200) }, (_, i) => unique.slice(i * 200, (i + 1) * 200));
+      const pages = await Promise.all(groups.map((ids) => repositories.stock.master.listItemsPage({ ids, includeArchived: true, page: 1, pageSize: 200 })));
+      return { rows: pages.flatMap((page) => page.rows), total: pages.reduce((sum, page) => sum + page.total, 0) };
+    },
     select: (page) => page.rows,
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId) && unique.length > 0,
@@ -196,25 +202,10 @@ export function useStockKeeperCandidates(enabled = true) {
  *  being read, so the names come from that one list; any other screen asks the narrow tagged-items read as before. */
 function useReadStockItemTags() {
   const { currentUser } = useAuth();
-  const qc = useQueryClient();
-  return () => {
-    const orgId = currentUser?.org_id;
-    const itemsKey = ['stock-items', orgId, 'all'];
-    const listed = qc.getQueryState(itemsKey);
-    if (listed && (listed.data !== undefined || listed.fetchStatus === 'fetching')) {
-      return qc.fetchQuery({ queryKey: itemsKey, queryFn: () => repositories.stock.master.listItems(true), staleTime: LIST_STALE_TIME, retry: false })
-        .then((rows) => rows.flatMap((r) => (r.tag?.name ? [{ itemId: r.id, tagName: r.tag.name }] : [])));
-    }
-    return qc.fetchQuery({
-      queryKey: ['stock-tags', orgId, 'item-names', currentUser?.id],
-      queryFn: () => repositories.stock.master.listItemTagNames(),
-      staleTime: 5 * 60_000,
-      retry: false,
-    });
-  };
+  return readStockItemTags(useQueryClient(), currentUser?.org_id, currentUser?.id);
 }
 
-const DOC_PAGE = 50;
+const DOC_PAGE = STOCK_DOCUMENTS_PAGE_SIZE;
 
 /** Stock reads and document writes (#1512 S3). Quantities and money are decimal strings. */
 export function useStockOnHand(f: { warehouseId?: string; itemId?: string; includeZero?: boolean }, enabled = true) {
@@ -232,7 +223,7 @@ export function useStockLedger(f: StockLedgerFilters) {
   const orgId = useAuth().currentUser?.org_id;
   return useInfiniteQuery({
     queryKey: ['stock-ledger', orgId, f],
-    queryFn: ({ pageParam }) => repositories.stock.reports.ledgerPage({ ...f, beforeSeq: pageParam, limit: 100 }, readTags),
+    queryFn: ({ pageParam }) => repositories.stock.reports.ledgerPage({ ...f, beforeSeq: pageParam, limit: STOCK_LEDGER_PAGE_SIZE }, readTags),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.nextBeforeSeq ?? undefined,
     enabled: Boolean(orgId),
@@ -284,10 +275,6 @@ export function useIssuableWorkItems(projectId: string | undefined) {
   return useQuery({ queryKey: ['stock-work-items', orgId, projectId], queryFn: () => repositories.stock.documents.issuableWorkItems(projectId as string), enabled: Boolean(orgId && projectId) });
 }
 
-export function useProjectIssueLines(projectId: string | undefined) {
-  const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-issue-lines', orgId, projectId], queryFn: () => repositories.stock.documents.issueLines(projectId as string), enabled: Boolean(orgId && projectId) });
-}
 /**
  * #3558: the source lines of a stock return, one bounded page at a time. The key carries the project and the search text, so a late
  * answer to an earlier search or project lands under its own key and never in the current list. Off until the list is opened.
@@ -343,8 +330,7 @@ export function useStockDocumentMutations() {
 export function useProjectConsumption(projectId: string | undefined, from: string, to: string) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['stock-consumption', orgId, projectId, from, to],
-    queryFn: () => repositories.stock.consumption.report(projectId as string, from, to),
+    ...projectConsumptionQuery(orgId, projectId as string, from, to),
     enabled: Boolean(orgId && projectId),
   });
 }

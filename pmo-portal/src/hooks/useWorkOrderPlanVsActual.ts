@@ -17,10 +17,15 @@ export function invalidateProjectPlanVsActual(qc: QueryClient, orgId: string | u
   return qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId] });
 }
 
+/** A plan or split save waits for the project's order table, which the screen shows. The dashboard and pack figures refresh on their own. */
 function useInvalidate() {
   const qc = useQueryClient();
   const { currentUser } = useAuth();
-  return () => invalidateProjectPlanVsActual(qc, currentUser?.org_id);
+  const orgId = currentUser?.org_id;
+  return () => {
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId], predicate: (q) => q.queryKey[2] !== 'project-table' });
+    return qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
+  };
 }
 
 export function useSaveWorkOrderPlan(projectId: string) {

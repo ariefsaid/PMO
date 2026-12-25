@@ -17,6 +17,13 @@ describe('shared query freshness defaults', () => {
     });
   });
 
+  it('does not send a read that timed out a second time, but still retries a dropped connection once', () => {
+    expect(retryUnlessRefused(0, new DOMException('The request timed out', 'TimeoutError'))).toBe(false);
+    expect(retryUnlessRefused(0, { message: 'TimeoutError: The request timed out' })).toBe(false);
+    expect(retryUnlessRefused(0, new TypeError('Failed to fetch'))).toBe(true);
+    expect(retryUnlessRefused(1, new TypeError('Failed to fetch'))).toBe(false);
+  });
+
   it('defines separate freshness windows for session settings and money figures', () => {
     expect(SESSION_STALE_TIME).toBe(Infinity);
     expect(SESSION_QUERY_OPTIONS).toMatchObject({ staleTime: Infinity, gcTime: Infinity });
@@ -36,7 +43,7 @@ describe('shared query freshness defaults', () => {
 
 describe('retry policy', () => {
   it('never retries a refused read, retries other failures once', () => {
-    for (const err of [{ code: '42501' }, { code: 'PGRST301' }, { status: 401 }, { status: 403 }]) {
+    for (const err of [{ code: '42501' }, { code: 'PGRST301' }, { code: 'P0002' }, { status: 401 }, { status: 403 }]) {
       expect(retryUnlessRefused(0, err)).toBe(false);
     }
     const network = new TypeError('Failed to fetch');

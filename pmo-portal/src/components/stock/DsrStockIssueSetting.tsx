@@ -46,7 +46,7 @@ export const DsrStockIssueSetting: React.FC<{ deferred?: boolean; readOnly?: boo
     {shown.enabled && <SettingFieldRow label={t('dsrIssue.items')} mark={<SettingsChangedMark changed={deferred && draft !== null && draft.items !== q.data?.items} />}>
       <SelectField label={t('dsrIssue.items')} hideLabel fullWidth disabled={locked} value={shown.items} onChange={(v) => apply(true, v as 'all' | 'consumables')} options={[{ value: 'all', label: t('dsrIssue.itemsAll') }, { value: 'consumables', label: t('dsrIssue.itemsConsumables') }]} />
     </SettingFieldRow>}
-    <div hidden={!shown.enabled || shown.items !== 'consumables'} className="px-4 py-4">{flags.isError ? <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void flags.refetch()} /> : <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label={t('dsrIssue.flagList')}>{(flags.data ?? []).map((item) => <ConsumableRow key={item.id} id={item.id} name={`${item.code} - ${item.name}`} checked={item.consumable} deferred={deferred} readOnly={readOnly} />)}</ul>}</div>
+    <div hidden={!shown.enabled || shown.items !== 'consumables'} className="px-4 py-4">{flags.isError ? <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void flags.refetch()} /> : <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label={t('dsrIssue.flagList')}>{(flags.data ?? []).map((item) => <ConsumableRow key={item.id} id={item.id} name={`${item.name} · ${item.code}`} checked={item.consumable} deferred={deferred} readOnly={readOnly} />)}</ul>}</div>
     {error && <p role="alert" className="px-4 py-3 text-control text-destructive-text">{error}</p>}
   </>;
 };

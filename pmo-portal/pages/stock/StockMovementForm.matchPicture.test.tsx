@@ -63,7 +63,7 @@ async function fillReceipt(qty: string, cost: string) {
   await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
   await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
   await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-  await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+  await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
   await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), qty);
   await userEvent.type(screen.getByLabelText(/^(Unit cost|Biaya satuan)/), cost);
 }
@@ -186,7 +186,7 @@ describe('form bar: the receive form as the approved picture draws it', () => {
       await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
       await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
       await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-      await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+      await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
       await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
       const cost = screen.getByLabelText(/^(Unit cost|Biaya satuan)/);
       await userEvent.type(cost, typed);
@@ -216,7 +216,7 @@ describe('form bar: the receive form as the approved picture draws it', () => {
       await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
       await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
       await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-      await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+      await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
       await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
       const cost = screen.getByLabelText(/^(Unit cost|Biaya satuan)/);
       await userEvent.type(cost, typed);
@@ -242,7 +242,7 @@ describe('form bar: the receive form as the approved picture draws it', () => {
         await pickOption(await screen.findByLabelText(/^(Warehouse|Gudang)/), /SITE-A/);
         await userEvent.click(screen.getByRole('combobox', { name: /^(Item|Barang)/ }));
         await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
-        await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+        await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg · CEM/ }));
         await userEvent.type(screen.getByLabelText(/^(Quantity|Kuantitas)/), '4');
         const cost = screen.getByLabelText(/^(Unit cost|Biaya satuan)/);
         await userEvent.type(cost, typed);

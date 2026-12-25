@@ -59,8 +59,9 @@ vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => state.projects })
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => state.procurements }));
 vi.mock('@/src/hooks/useDashboard', () => ({ useSalesPipeline: () => state.pipeline }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => stateCC.companies }));
-vi.mock('@/src/hooks/useContacts', () => ({ useContacts: () => stateCC.contacts }));
-vi.mock('@/src/hooks/useIncidents', () => ({ useIncidents: () => stateCC.incidents }));
+vi.mock('@/src/hooks/useContacts', () => ({ useContactNames: () => stateCC.contacts }));
+const useIncidentsSpy = vi.hoisted(() => vi.fn());
+vi.mock('@/src/hooks/useIncidents', () => ({ useIncidents: (...args: unknown[]) => { useIncidentsSpy(...args); return stateCC.incidents; } }));
 
 import { useRecordSearch, rankRecords } from '../useRecordSearch';
 
@@ -283,6 +284,12 @@ describe('useRecordSearch — index of the 3 cached lists', () => {
     const inc = result.current.records.find((r) => r.title === 'Near Miss');
     // Flag off → no incident entry in the index. See useRecordSearch.features.test.tsx for flag-on.
     expect(inc).toBeUndefined();
+  });
+
+  it('reads the incident register as id and type rows only', () => {
+    useIncidentsSpy.mockClear();
+    renderHook(() => useRecordSearch(navigate), { wrapper: wrapAdmin });
+    expect(useIncidentsSpy).toHaveBeenCalledWith(undefined, expect.objectContaining({ narrow: 'search' }));
   });
 
   it('returns no records (empty index) when all lists are empty', () => {

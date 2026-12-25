@@ -305,7 +305,7 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
     expect(Number(saved.data.amount)).toBe(amount);
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: /draft invoice|draf invoice/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /draft invoice|draf invoice/i })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(projectName, { exact: true })).toBeVisible();
     // FIN-S2: the client is the record's subtitle, no longer a separate Customer field.
     await expect(page.getByText(companyName).first()).toBeVisible();

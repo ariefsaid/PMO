@@ -733,7 +733,7 @@
         "stores": "id",
         "local": "workOrderId",
         "options": "workOrderOptions.map((option) => ({ ...option, disabled: workOrdersQuery.isPending || workOrdersQuery.isError }))",
-        "sourceCall": "const workOrdersQuery = useAllWorkOrders(view === 'all');",
+        "sourceCall": "const workOrdersQuery = useAllWorkOrders(view === 'all' && (filterMenuTouched || Boolean(workOrderId)));",
         "optionFlow": [
           "const workOrderOptions = useMemo(() => (workOrdersQuery.data ?? []).map((workOrder) => ({ value: workOrder.id, label: [workOrder.wo_number, workOrder.title].filter(Boolean).join(' · ') })), [workOrdersQuery.data]);"
         ],
@@ -759,7 +759,8 @@
           "const projectOptions = useMemo(() => { const projects = projectsQuery.data ?? []; return [{ value: '', label: t('timesheets:review.allProjects', 'All projects') }, ...projects.map((p) => ({ value: p.id, label: projectDisplayName(p) }))]; }, [projectsQuery.data, t]);"
         ],
         "read": [
-          "projectId && !sheet.entries.some((e) => e.project_id === projectId)"
+          "useMemo(() => ({ from, to, projectId, personId }), [from, to, projectId, personId])",
+          "useTimesheetReviewPage({ ...filters, search: search.trim(), page, pageSize }, canReview)"
         ]
       }
     },
@@ -773,7 +774,7 @@
         "entity": "warehouse",
         "stores": "id",
         "local": "warehouseId",
-        "options": "(warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))",
+        "options": "(warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} · ${w.code}` }))",
         "sourceCall": "const warehouses = useStockWarehouses(false);",
         "read": [
           "useStockOnHandPage({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}), ...(tag ? { tag } : {}), page: requestedPage, pageSize }, !belowOnly)",

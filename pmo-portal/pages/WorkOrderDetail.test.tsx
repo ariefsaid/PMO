@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import i18n from '@/src/lib/i18n';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq } from '@/src/hooks/useWorkOrderRecord';
+import { useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useIncidentMutations } from '@/src/hooks/useIncidents';
 import { preloadWorkOrder } from '@/src/lib/routeData';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -52,9 +53,9 @@ const h = vi.hoisted(() => ({ liveCost: false, showRealPerformance: false, perfo
   on: {} as Record<string, boolean>,
   reads: { alloc: [] as unknown[], boq: [] as unknown[], claimDocs: [] as unknown[], issues: [] as unknown[], tasks: [] as unknown[], steps: [] as unknown[], costLines: [] as unknown[], billedMonths: [] as unknown[], disciplines: [] as unknown[], acceptances: [] as unknown[] } }));
 vi.mock('@/src/hooks/useWorkOrderRecord', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderTaskCount: (id: string | undefined) => { h.reads.tasks.push(id); return h.tasks; } }));
+  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; } }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: (f: string) => f === 'stock' ? h.stock : f === 'incidents' ? h.issuesOn : false }));
-vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: (project: string, id: string | undefined) => { h.reads.acceptances.push([project, id]); return h.basts; }, useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
+vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: vi.fn((id: string | undefined) => { h.reads.acceptances.push([id]); return h.basts; }), useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.viewerId, role: h.role, org_id: h.orgId } }) }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_p: string, enabled = true) => { h.on.billing = enabled; return h.billing; }, useWorkOrderBilledMonths: (id: string | undefined, enabled: boolean) => { h.reads.billedMonths.push([id, enabled]); h.on.billedMonths = enabled; return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('@/src/hooks/useDocuments', () => ({ useWorkOrderDocuments: (_p: string, _w: string | undefined, _l: string[], enabled = true) => { h.on.docs = enabled; return h.docs; } }));
@@ -516,7 +517,7 @@ describe('WorkOrderDetail', () => {
       expect(view.container.querySelector('[data-first-content="ready"]')).toHaveTextContent('WO-0007');
       expect(h.reads.alloc.at(-1)).toBeUndefined();
       expect(h.reads.boq.at(-1)).toBeUndefined();
-      expect(h.reads.acceptances.at(-1)).toEqual(['', undefined]);
+      expect(h.reads.acceptances.at(-1)).toEqual([undefined]);
       expect(h.on.steps).toBe(false);
       expect(screen.queryByTestId('inspections-section')).not.toBeInTheDocument();
       expect(screen.queryByTestId('safety-today-strip')).not.toBeInTheDocument();
@@ -527,7 +528,7 @@ describe('WorkOrderDetail', () => {
       expect(screen.getByTestId('safety-today-strip')).toBeInTheDocument();
       expect(h.reads.alloc.at(-1)).toBe('w1');
       expect(h.reads.boq.at(-1)).toBe('w1');
-      expect(h.reads.acceptances.at(-1)).toEqual(['p1', 'w1']);
+      expect(h.reads.acceptances.at(-1)).toEqual(['w1']);
       expect(h.on.steps).toBe(true);
     } finally { vi.unstubAllGlobals(); }
   });
@@ -537,6 +538,8 @@ describe('WorkOrderDetail', () => {
     vi.mocked(useWorkOrder).mockImplementationOnce(record.useWorkOrder);
     vi.mocked(useWorkOrderAllocations).mockImplementationOnce(record.useWorkOrderAllocations);
     vi.mocked(useWorkOrderBoq).mockImplementationOnce(record.useWorkOrderBoq);
+    const acceptances = await vi.importActual<typeof import('@/src/hooks/useWorkOrderAcceptances')>('@/src/hooks/useWorkOrderAcceptances');
+    vi.mocked(useWorkOrderAcceptancesFor).mockImplementationOnce(acceptances.useWorkOrderAcceptancesFor);
     const client = new QueryClient();
     const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue(undefined);
     const wasOnline = onlineManager.isOnline();
@@ -555,8 +558,9 @@ describe('WorkOrderDetail', () => {
       );
       try {
         const prefetchedKeys = prefetch.mock.calls.map(([options]) => options.queryKey);
-        // #3063: the record, its allocations and this order's contract lines start from the route.
-        expect(prefetchedKeys).toHaveLength(2);
+        // #3063, #3733: the record, its allocations with contract lines, and its acceptances start from the route.
+        expect(prefetchedKeys).toHaveLength(3);
+        expect(prefetchedKeys).toContainEqual(['work-order-acceptances', 'o1', 'work-order', 'w1']);
         expect(prefetchedKeys).toContainEqual(['work-order-lines', 'o1', 'wo', 'w1', 'scope']);
         expect(client.getQueryCache().getAll().map((query) => query.queryKey)).toEqual(expect.arrayContaining(prefetchedKeys));
       } finally {

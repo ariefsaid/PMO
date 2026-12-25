@@ -45,7 +45,7 @@ const Who: React.FC<{ row: OpeningStock | OpeningWorkOrder }> = ({ row }) => {
 const StockCard: React.FC<{ row: OpeningStock }> = ({ row }) => {
   const { t } = useTranslation('financeHub');
   const columns: Column<OpeningStock['lines'][number]>[] = [
-    { key: 'item', header: t('openingBalances.item', 'Item'), kind: 'text', cell: (l) => `${l.itemCode} · ${l.itemName}` },
+    { key: 'item', header: t('openingBalances.item', 'Item'), kind: 'text', cell: (l) => `${l.itemName} · ${l.itemCode}` },
     { key: 'quantity', header: t('openingBalances.quantity', 'Quantity'), kind: 'number', cell: (l) => formatNumberExact(l.quantity) },
     { key: 'value', header: t('openingBalances.value', 'Value'), kind: 'money', cell: (l) => money(l.value, row.currency) },
   ];

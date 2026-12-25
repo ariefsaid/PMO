@@ -72,8 +72,8 @@ test('JOB-F10 storekeeper confirms a two-step handover with goods and recipient 
     // 1. Sending storekeeper dispatches 2 units to the site storekeeper.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
-    await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+    await chooseOption(page, page, /From warehouse/, `${source.name} · ${source.code}`, source.name);
+    await chooseOption(page, page, /To warehouse/, `${dest.name} · ${dest.code}`, dest.name);
     await pickComboboxOption(page, page, /Receiver/, exactly(receiverRun));
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
@@ -94,13 +94,13 @@ test('JOB-F10 storekeeper confirms a two-step handover with goods and recipient 
     await page.goto(transferPath);
     await expect(page).toHaveURL(new RegExp(`${transferPath}$`));
     const transferRecord = page.getByTestId('record-shell');
-    await expect(transferRecord.getByText(`${item.code} - ${item.name}`, { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(transferRecord.getByText(`${item.name} · ${item.code}`, { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(transferRecord).toContainText(source.name);
     await expect(transferRecord).toContainText(dest.name);
     await expect(page.locator('[data-loading-feedback]')).toHaveCount(0);
     await page.reload();
     await expect(page).toHaveURL(new RegExp(`${transferPath}$`));
-    await expect(transferRecord.getByText(`${item.code} - ${item.name}`, { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(transferRecord.getByText(`${item.name} · ${item.code}`, { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(transferRecord).toContainText(source.name);
     await expect(transferRecord).toContainText(dest.name);
     await expect(page.locator('[data-loading-feedback]')).toHaveCount(0);
@@ -126,7 +126,7 @@ test('JOB-F10 storekeeper confirms a two-step handover with goods and recipient 
 
     await page.goto(transferPath);
     await expect(page).toHaveURL(new RegExp(`${transferPath}$`));
-    await expect(transferRecord.getByText(`${item.code} - ${item.name}`, { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(transferRecord.getByText(`${item.name} · ${item.code}`, { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('[data-loading-feedback]')).toHaveCount(0);
     await page.getByRole('checkbox', { name: 'Confirm the handover in PMO now' }).click();
     await page.getByLabel('Photo of the goods').setInputFiles(photo('goods.jpg'));

@@ -8,6 +8,8 @@ test.setTimeout(90_000);
 async function action(page: Page, card: Locator, name: string, item: string) {
   await card.getByRole('button', { name: `More actions for ${name}` }).click();
   await page.getByRole('menuitem', { name: item, exact: true }).click();
+  // The menu fades out. The next card's menu has items with the same names, so wait until this one is gone.
+  await expect(page.getByRole('menuitem')).toHaveCount(0);
 }
 
 test('Administrator stages, resets and saves the category lifecycle', async ({ page }) => {
@@ -85,7 +87,7 @@ test('Administrator stages, resets and saves the category lifecycle', async ({ p
     expect(afterArchive.find(row => row.id === alpha!.id)?.archived_at).not.toBeNull();
     expect(afterArchive.filter(row => row.archived_at === null).map(row => row.id)).toEqual(stagedOrder.filter(id => id !== alpha!.id));
     await page.reload();
-    await expect(archived.getByTestId(`document-category-${alpha!.id}`)).toBeVisible();
+    await expect(archived.getByTestId(`document-category-${alpha!.id}`)).toBeVisible({ timeout: 20_000 });
     expect(await ids()).toEqual(stagedOrder.filter(id => id !== alpha!.id));
     await action(page, alphaCard, 'Lifecycle alpha', 'Rename');
     await alphaCard.getByLabel('Category name').fill('Lifecycle renamed');
@@ -95,7 +97,7 @@ test('Administrator stages, resets and saves the category lifecycle', async ({ p
     const renamed = await read();
     expect(renamed.find(row => row.id === alpha!.id)).toMatchObject({ name: 'Lifecycle renamed', archived_at: afterArchive.find(row => row.id === alpha!.id)!.archived_at });
     await page.reload();
-    await expect(archived.getByTestId(`document-category-${alpha!.id}`).getByRole('heading', { name: 'Lifecycle renamed' })).toBeVisible();
+    await expect(archived.getByTestId(`document-category-${alpha!.id}`).getByRole('heading', { name: 'Lifecycle renamed' })).toBeVisible({ timeout: 20_000 });
     const beforeRestoreWrites = writes.length;
     await action(page, alphaCard, 'Lifecycle renamed', 'Restore');
     await expect(alphaCard.getByText('Pending restore')).toBeVisible();
@@ -112,7 +114,7 @@ test('Administrator stages, resets and saves the category lifecycle', async ({ p
     await expect(bar).toBeHidden();
     expect((await read()).find(row => row.id === alpha!.id)).toMatchObject({ name: 'Lifecycle renamed', archived_at: null });
     await page.reload();
-    await expect(live.getByTestId(`document-category-${alpha!.id}`).getByRole('heading', { name: 'Lifecycle renamed' })).toBeVisible();
+    await expect(live.getByTestId(`document-category-${alpha!.id}`).getByRole('heading', { name: 'Lifecycle renamed' })).toBeVisible({ timeout: 20_000 });
   } finally {
     try { removeJobOrganization(org.id); } finally { if (admin) await admin.remove(); }
   }

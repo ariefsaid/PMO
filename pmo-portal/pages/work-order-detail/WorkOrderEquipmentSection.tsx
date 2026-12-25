@@ -97,7 +97,7 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
               return (
                 <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]">
                   <span className="min-w-0 whitespace-nowrap font-medium text-foreground">
-                    {row.asset ? `${row.asset.code} · ${row.asset.name}` : row.asset_id}
+                    {row.asset ? `${row.asset.name} · ${row.asset.code}` : row.asset_id}
                   </span>
                   <span className="min-w-0 text-control text-muted-foreground">
                     <span className="sm:hidden">{t('equipment.clientRef', 'Client reference')}: </span>

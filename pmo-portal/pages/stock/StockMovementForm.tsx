@@ -263,11 +263,11 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
     setFieldErrors(errors);
     if (input) setConfirming(true); else focusFirstInvalid();
   }
-  const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.code} - ${w.name}` : ''; };
+  const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.name} · ${w.code}` : ''; };
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
     const check = needsCheck(l) ? ` (${t('quality.summary', { passed: typedQuantityText(l.quality.passed), rejected: typedQuantityText(l.quality.rejected) })})` : '';
-    return `${item ? `${item.code} - ${item.name}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
+    return `${item ? `${item.name} · ${item.code}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
   });
 
   async function submit(post = true) {

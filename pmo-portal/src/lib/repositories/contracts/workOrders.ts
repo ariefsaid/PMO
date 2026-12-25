@@ -47,7 +47,7 @@ export interface MilestoneRepository {
   deliverySummaryForProjects: (ids: string[], signal?: AbortSignal) => Promise<Record<string, ProjectDeliverySummary>>;
   managementOverviewForProjects: (ids: string[]) => Promise<Record<string, ProjectMilestoneOverview>>;
   /** Dated milestones for a set of projects — the read-only calendar view (one batched read). */
-  milestoneDatesForProjects: (ids: string[]) => Promise<MilestoneDate[]>;
+  milestoneDatesForProjects: (ids: string[], range?: { from: string; to: string }) => Promise<MilestoneDate[]>;
   create: (input: MilestoneInput, projectId: string) => Promise<MilestoneRow>;
   update: (id: string, patch: MilestonePatch) => Promise<void>;
   delete: (id: string) => Promise<void>;
@@ -70,6 +70,10 @@ export interface MilestoneRepository {
 export interface WorkOrderRepository {
   claimDocuments(id: string): Promise<string[]>;
   list(projectId: string): Promise<WorkOrderRow[]>;
+  /** One project's orders as id, number and title only (no money or joins), for a screen that names an order. */
+  listNames(projectId: string): Promise<Array<{ id: string; wo_number: string | null; title: string }>>;
+  /** Id and status of every order on several projects in one read, newest first within each project. */
+  listStatusesByProject(projectIds: string[]): Promise<Record<string, Array<{ id: string; status: string }>>>;
   /** Every work order the reader may see across projects (RLS-scoped; no money). */
   listAll(): Promise<WorkOrderListRow[]>;
   listOpenForHome(): Promise<Pick<WorkOrderListRow, 'id' | 'wo_number' | 'title' | 'status'>[]>;
@@ -132,7 +136,7 @@ export interface WorkOrderAcceptanceRepository {
   /** Every acceptance on a project with its lines, newest first; refuses a saturated list. */
   listByProject(projectId: string): Promise<WorkOrderAcceptanceWithLines[]>;
   /** The acceptances of one work order with their lines, newest first; refuses a saturated list. */
-  listByWorkOrder(projectId: string, workOrderId: string): Promise<WorkOrderAcceptanceWithLines[]>;
+  listByWorkOrder(workOrderId: string): Promise<WorkOrderAcceptanceWithLines[]>;
   /** Every BAST the signed-in Admin/Finance user may confirm; the whole caller-scoped waiting read. */
   listAwaitingConfirmation(): Promise<AcceptanceAwaitingConfirmationRow[]>;
   /** The allocations of one work order. */

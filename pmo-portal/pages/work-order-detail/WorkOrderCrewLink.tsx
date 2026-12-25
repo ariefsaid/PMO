@@ -29,7 +29,7 @@ const WorkOrderCrewLinkBody: React.FC<{ workOrderId: string }> = ({ workOrderId 
               <ul className="flex flex-col divide-y divide-border text-control">
                 {(roster.data ?? []).map((c) => (
                   <li key={c.crew_id} className="flex items-center justify-between gap-4 py-2 first:pt-0 last:pb-0">
-                    <span>{c.crew_code} · {c.crew_name}</span>
+                    <span>{c.crew_name} · {c.crew_code}</span>
                     <span className="tabular-nums text-muted-foreground">{t('crewsToday.people', '{{count}} people', { count: c.members.length })}</span>
                   </li>
                 ))}

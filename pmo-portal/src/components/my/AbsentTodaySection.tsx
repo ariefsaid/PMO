@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChevronRightIcon } from 'lucide-react';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useMyAbsence, useReportAbsence } from '@/src/hooks/useMyHome';
@@ -35,9 +36,14 @@ export const AbsentTodaySection: React.FC<{ today: string; workOrders: MyHomeWor
         </p>
       )}
       {!clockedIn && !open ? (
-        <Button variant="outline" onClick={() => setOpen(true)} data-testid="absent-open">
-          {reported ? t('myHome:absent.change', 'Change what I told them') : t('myHome:absent.open', 'I am not coming in today')}
-        </Button>
+        <button type="button" onClick={() => setOpen(true)} data-testid="absent-open"
+          className="grid min-h-[60px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-card border border-border bg-card px-4 py-2 text-left">
+          <span className="min-w-0">
+            <b className="block font-medium">{reported ? t('myHome:absent.change', 'Change what I told them') : t('myHome:absent.open', 'I am not coming in today')}</b>
+            <small className="block text-sm text-muted-foreground">{t('myHome:absent.openSub', 'Your foreman is told')}</small>
+          </span>
+          <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+        </button>
       ) : null}
       {!clockedIn && open ? (
         <div className="space-y-3">

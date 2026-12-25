@@ -79,6 +79,18 @@ describe('a purchase record opened on its Timeline', () => {
   }, 60_000);
 });
 
+describe('the work order number on a purchase record', () => {
+  it('reads only id, number and title of the project\'s work orders, never the whole rows', async () => {
+    const purchaseOrders = [rec('po-1', { po_number: 'PO-1', status: 'Issued', date: '2026-01-10', amount: 48000, currency: 'USD', work_order_id: 'wo-1' })];
+    const calls = recordReads((c) => c.name === 'rest/procurements' && c.single ? procurement({ purchase_orders: purchaseOrders }) : undefined);
+    render(<ReadsHarness role="Admin" path="/procurement/proc-001" route="/procurement/:procurementId/:tab?"><ProcurementDetails /></ReadsHarness>);
+    await waitFor(() => expect(calls.some((c) => c.name === 'rest/work_orders')).toBe(true));
+    const reads = calls.filter((c) => c.name === 'rest/work_orders');
+    expect(reads.length).toBeGreaterThan(0);
+    for (const read of reads) expect(read.search).toMatch(/select=id,wo_number,title(&|$)/);
+  }, 60_000);
+});
+
 describe('the other record tabs', () => {
   it('waits for first content before reading the purchase rules and budget signal', async () => {
     const calls = recordReads((c) => c.name === 'rest/procurements' && c.single ? procurement() : undefined);

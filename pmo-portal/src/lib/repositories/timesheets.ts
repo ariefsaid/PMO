@@ -5,6 +5,7 @@ import { timesheetPushKey } from '@/src/lib/adapterSeam/erpnext/timesheetPushKey
 import {
   listTimesheets,
   listTimesheetsForReview,
+  listTimesheetReviewPage,
   saveTimesheetWeek,
   createDraftTimesheet,
   upsertTimesheetEntries,
@@ -48,6 +49,7 @@ export const timesheetRepository: TimesheetRepository = {
   getPushState,
   list: (...args) => wrap(() => listTimesheets(...args)),
   listForReview: (filters) => wrap(() => listTimesheetsForReview(filters)),
+  listReviewPage: (input) => wrap(() => listTimesheetReviewPage(input)),
   createDraft: (weekStartDate, userId) => wrap(() => createDraftTimesheet(weekStartDate, userId)),
   upsertEntries: (entries) => wrap(() => upsertTimesheetEntries(entries)),
   deleteEntry: (id) => wrap(() => deleteTimesheetEntry(id)),

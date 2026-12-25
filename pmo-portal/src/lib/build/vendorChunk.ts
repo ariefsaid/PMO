@@ -84,6 +84,7 @@ const SHARED_CORE_MODULES = [ // Home and every other family
   'src/hooks/useOrgCurrency.ts',
   'src/hooks/useProjectBudgetPositions.ts',
   'src/lib/dashboardConstants.ts',
+  'src/lib/format.ts', // too large for the common chunk; left out, it keeps every small module that formats out of that chunk too
   'src/lib/status/statusMap.ts',
 ] as const;
 const SHARED_TABLE_MODULES = [ // list screens only: no detail, form or Home route loads them

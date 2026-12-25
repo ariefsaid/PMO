@@ -4,6 +4,8 @@
  * set status. For proof-required tasks it stays disabled, with the reason, until a proof exists. The database
  * refuses Done without proof regardless (migration 0991), so this is the explanation, not the enforcement.
  */
+import { ListState } from '@/src/components/blocks/ListState';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -31,7 +33,9 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
   taskId, status, proofRequired, canAttach, canSetStatus, onMarkDone, asRecordSection = false,
 }) => {
   const { t } = useTranslation('tasks');
-  const { data: proofs = [], isPending, isError } = useTaskProofs(taskId);
+  const query = useTaskProofs(taskId);
+  const { data: proofs = [] } = query;
+  const hold = useHeldFailure(query.isError, query.isPending, { identity: taskId });
   const { add, remove } = useTaskProofMutations(taskId);
   const [message, setMessage] = useState<string | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -65,8 +69,8 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
           ? proofs.length > 0 ? t('proof.attached', { count: proofs.length }) : t('proof.missing')
           : t('proof.optional')}
       </p>
-      {isPending && <p className="text-sm text-muted-foreground">{t('proof.loading')}</p>}
-      {isError && <p role="alert" className="text-sm text-destructive">{t('proof.loadFailed')}</p>}
+      {hold.pending && <p className="text-sm text-muted-foreground">{t('proof.loading')}</p>}
+      {hold.failed && <ListState variant="error" quiet title={t('proof.loadFailed')} retrying={hold.retrying} onRetry={() => void query.refetch()} />}
       <ul className="flex flex-col gap-1">
         {proofs.map((p) => (
           <li key={p.id} className="flex items-center gap-2 text-sm">

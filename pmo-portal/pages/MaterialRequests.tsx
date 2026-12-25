@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
-import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
@@ -46,7 +46,7 @@ const MaterialRequestsPage: React.FC = () => {
   const may = usePermission();
   const labels = useLabels();
   const today = useOrgToday();
-  const { values, setFilters } = useUrlFilters(['view', 'status', 'workOrderId', 'neededFrom', 'neededTo', 'q', 'page']);
+  const { values, setFilters, search: searchInput, setSearch } = useDebouncedUrlFilters(['view', 'status', 'workOrderId', 'neededFrom', 'neededTo', 'q', 'page'], { page: '' });
   // #3589: with no view chosen, the list opens on "Waiting for me" only when something waits; otherwise on every request, so a
   // requester's own draft is never hidden behind an empty queue. A view named in the address always wins.
   const chosenView: View | undefined = values.view === 'all' ? 'all' : values.view === 'waiting' ? 'waiting' : undefined;
@@ -60,7 +60,6 @@ const MaterialRequestsPage: React.FC = () => {
   const [pageSize, setPageSize] = usePageSize(MATERIAL_REQUEST_PAGE_SIZE);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) =>
     setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
-  const setSearch = (next: string) => setFilters({ q: next, page: '' });
   const setView = useCallback((next: View) => setFilters({ view: next, status: '', workOrderId: '', neededFrom: '', neededTo: '', page: '' }), [setFilters]);
   const filter = useMemo(() => ({
     ...(status ? { statuses: [status] as MaterialRequestStatus[] } : {}),
@@ -73,7 +72,9 @@ const MaterialRequestsPage: React.FC = () => {
   const nothingWaits = !waiting.isPending && !waiting.isError && (waiting.data ?? []).length === 0;
   const view: View = chosenView ?? (nothingWaits ? 'all' : 'waiting');
   const list = useMaterialRequestPages(filter, page, view === 'all', pageSize === MATERIAL_REQUEST_PAGE_SIZE ? undefined : pageSize);
-  const workOrdersQuery = useAllWorkOrders(view === 'all');
+  // The work order choices are read when the filter menu is first touched, or when the address already holds a work order filter (its chip needs the label).
+  const [filterMenuTouched, setFilterMenuTouched] = useState(false);
+  const workOrdersQuery = useAllWorkOrders(view === 'all' && (filterMenuTouched || Boolean(workOrderId)));
   const projectsQuery = useProjectPickerOptions();
   const workOrderOptions = useMemo(() => (workOrdersQuery.data ?? []).map((workOrder) => ({
     value: workOrder.id,
@@ -168,7 +169,7 @@ const MaterialRequestsPage: React.FC = () => {
         <Button variant="primary" onClick={() => navigate('/material-requests/new')}><Icon name="plus" />{t('list.new', 'New request')}</Button>
       </CanWrite>}
       headerSecondaryActions={<Link to="/material-requests/settings" className={buttonClasses('outline')}><Icon name="admin" />{t('list.settings', 'Approval settings')}</Link>}
-      searchConfig={{ value: search, onChange: setSearch, placeholder: t('list.searchPlaceholder', 'Search material requests…'),
+      searchConfig={{ value: searchInput, onChange: setSearch, placeholder: t('list.searchPlaceholder', 'Search material requests…'),
         ariaLabel: t('list.search', 'Search material requests'), searchSurface: 'material-requests-list', module: 'material-requests',
         resultCount: view === 'all' ? list.total : waitingCount }}
       viewsConfig={{
@@ -178,6 +179,7 @@ const MaterialRequestsPage: React.FC = () => {
         ], value: view, onChange: setView, ariaLabel: t('list.viewsLabel', 'Request views'), semantics: 'tabs',
       }}
       filterBuilder={view === 'all' ? <>
+        <div onPointerDownCapture={() => setFilterMenuTouched(true)} onKeyDownCapture={() => setFilterMenuTouched(true)}>
         <ListFilterChips
           defs={[
             { key: 'status', label: t('list.columns.status', 'Status'), kind: 'select', options: STATUSES.map((value) => ({ value, label: labels.status[value] })) },
@@ -188,6 +190,7 @@ const MaterialRequestsPage: React.FC = () => {
           values={{ ...(status ? { status } : {}), ...(workOrderId ? { workOrderId } : {}), ...(neededFrom ? { neededFrom } : {}), ...(neededTo ? { neededTo } : {}) }}
           onChange={(next) => setFilters({ status: next.status ?? '', workOrderId: next.workOrderId ?? '', neededFrom: next.neededFrom ?? '', neededTo: next.neededTo ?? '', page: '' })}
         />
+        </div>
         {workOrdersQuery.isError && <ListState quiet variant="error" title={t('list.workOrdersFilterError', "Couldn't load work-order filters")} onRetry={() => void workOrdersQuery.refetch()} />}
         {projectsQuery.isError && <ListState quiet variant="error" title={t('list.projectNamesError', 'Project names could not be loaded.')} onRetry={() => void projectsQuery.refetch()} />}
       </> : undefined}

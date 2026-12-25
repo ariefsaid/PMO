@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.mocked(listVersions).mockResolvedValue({ value: [{ id: '2.0', modified_at: '2026-09-01T10:00:00Z' }], next: null, unsupported_count: 0 } as never);
 });
 
-const loadCatalogue = (lng: string) => JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/common.json`), 'utf8')) as Record<string, unknown>;
+const loadCatalogue = (lng: string) => ({ ...JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/common.json`), 'utf8')), ...JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/commonPages.json`), 'utf8')) }) as Record<string, unknown>;
 async function inLocale(lng: 'en' | 'id', ui: React.ReactElement) {
   const i18n = i18next.createInstance();
   await i18n.init({ lng, fallbackLng: 'en', defaultNS: 'common', resources: { en: { common: loadCatalogue('en') }, id: { common: loadCatalogue('id') } } });

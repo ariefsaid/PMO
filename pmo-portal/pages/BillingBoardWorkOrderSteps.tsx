@@ -1,3 +1,5 @@
+import { ListState } from '@/src/components/blocks/ListState';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React, { useContext, useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -19,13 +21,14 @@ const Body: React.FC<{ projectId: string | null }> = ({ projectId }) => {
   const { t } = useTranslation('billingSteps');
   const roleName = useBuiltInRoleName();
   const query = useBoardWorkOrderSteps(projectId ?? undefined);
+  const hold = useHeldFailure(query.isError, query.isPending, { identity: projectId ?? '' });
   const today = orgDayNow();
   const groups = useMemo(() => {
     const byWo = new Map<string, BoardWorkOrderStep[]>();
     for (const s of query.data ?? []) byWo.set(s.workOrderId, [...(byWo.get(s.workOrderId) ?? []), s]);
     return [...byWo.entries()].map(([id, steps]) => ({ id, steps: steps.sort((a, b) => a.position - b.position) }));
   }, [query.data]);
-  if (query.isError) return <p role="status" className="mt-6 text-control text-muted-foreground">{t('boardError', 'The work-order billing steps could not be loaded.')}</p>;
+  if (hold.failed) return <ListState variant="error" quiet title={t('boardError', 'The work-order billing steps could not be loaded.')} retrying={hold.retrying} onRetry={() => void query.refetch()} className="mt-6" />;
   if (groups.length === 0) return null;
   return <section aria-label={t('boardTitle', 'Work-order billing steps')} className="mt-8" data-testid="billing-board-wo-steps">
     <h2 className="mb-2 text-[14px] font-semibold">{t('boardTitle', 'Work-order billing steps')}</h2>

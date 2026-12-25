@@ -40,6 +40,7 @@ const ReturnLeftoverForm: React.FC<{ workOrderId: string; rows: WorkOrderStockRo
   const { toast } = useToast();
   const errorText = useStockErrorText();
   const sources = useWorkOrderReturnSources(workOrderId);
+  const hold = useHeldFailure(sources.isError, sources.isPending);
   const { create } = useStockDocumentMutations();
   const loc = getNumberLocale();
   const [quantities, setQuantities] = useState<Record<string, string>>({});
@@ -100,10 +101,10 @@ const ReturnLeftoverForm: React.FC<{ workOrderId: string; rows: WorkOrderStockRo
       onSubmit={(e) => void submit(e)} onClose={onClose} loading={create.isPending} dirty={dirty}
       submitDisabled={!dirty || candidates.length === 0} hideSubmit={candidates.length === 0}
       submitError={submitError ? { headline: submitError } : null}>
-      {sources.isLoading ? (
+      {hold.pending ? (
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.loading')}</p>
-      ) : sources.isError ? (
-        <p role="alert" className="text-sm text-destructive">{t('siteWork.balance.error')}</p>
+      ) : hold.failed ? (
+        <ListState variant="error" quiet title={t('siteWork.balance.error')} retrying={hold.retrying} onRetry={() => void sources.refetch()} />
       ) : candidates.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('siteWork.balance.returnNothing')}</p>
       ) : (

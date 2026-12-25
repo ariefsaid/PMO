@@ -23,7 +23,7 @@ it('keeps a staged item flag when the report setting is temporarily switched off
   render(<QueryClientProvider client={new QueryClient()}><SettingsSaveProvider><DsrStockIssueSetting deferred /><SettingsSaveAction /></SettingsSaveProvider></QueryClientProvider>);
   const setting = screen.getByRole('switch'); await userEvent.click(setting);
   await userEvent.selectOptions(screen.getByRole('combobox'), 'consumables');
-  await userEvent.click(screen.getByRole('checkbox', { name: 'P - Pipe' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Pipe · P' }));
   await userEvent.click(setting); await userEvent.click(setting);
-  expect(screen.getByRole('checkbox', { name: 'P - Pipe' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'Pipe · P' })).toBeChecked();
 });

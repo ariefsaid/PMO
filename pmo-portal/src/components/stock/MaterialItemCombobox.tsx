@@ -39,6 +39,10 @@ interface Props {
   id?: string;
   required?: boolean;
   disabled?: boolean;
+  /** Keep the label as the accessible name only (a picker in a grid row under its column head). */
+  hideLabel?: boolean;
+  /** The closed field is one line: the name, then ` · code` in grey (the options keep their two lines). */
+  compactSelected?: boolean;
   /** The caller's `can('create', 'stockItem')`. Only then a missing item gets a link to the Materials screen; otherwise the person is told who to ask. Default: not permitted. */
   mayAddMaterial?: boolean;
 }
@@ -49,7 +53,7 @@ const DEBOUNCE_MS = 250;
  * Find a material by name, code or specification and store its id. The server searches and pages (20 a time, more on demand),
  * only while the list is open, so no screen downloads the catalogue. The chosen item's label comes from a read of that one id.
  */
-export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLabel, onChange, scope, error, id, required, disabled, mayAddMaterial = false }) => {
+export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLabel, onChange, scope, error, id, required, disabled, hideLabel, compactSelected, mayAddMaterial = false }) => {
   const { t } = useTranslation('stock');
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
@@ -75,9 +79,11 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
   const [picked, setPicked] = useState<ComboboxOption | null>(null);
   const chosen = useStockItemsByIds(value && picked?.value !== value ? [value] : []);
   const row = chosen.data?.find((r) => r.id === value);
-  const selectedOption = !value ? null : picked?.value === value ? picked : row ? toOption(row)
+  const chosenOption = !value ? null : picked?.value === value ? picked : row ? toOption(row)
     : { value, label: selectedLabel || (chosen.isError ? t('form.itemLoadFailed', 'This item could not be loaded.')
       : chosen.isPending || chosen.isFetching ? t('form.itemLoading', 'Loading item…') : t('form.itemMissing', 'This item is no longer available')) };
+  const selectedOption = chosenOption && compactSelected && chosenOption.wrapLabel && chosenOption.sub
+    ? { ...chosenOption, wrapLabel: false, inlineSub: true, sub: chosenOption.sub.split(' · ')[0] } : chosenOption;
   // The saved item has no label yet: say why and, for a failed read, offer a retry that cannot stack.
   const showRetry = Boolean(value) && picked?.value !== value && chosen.isError;
   const listStatus: 'loading' | 'error' | 'ready' = scope?.status === 'error' || units.isError || found.isError ? 'error'
@@ -90,7 +96,7 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
 
   return (
     <div>
-    <Combobox searchSurface="material-item-picker" module="stock" id={id} label={label} required={required} disabled={disabled} value={value} error={error} selectedOption={selectedOption}
+    <Combobox searchSurface="material-item-picker" module="stock" id={id} label={label} hideLabel={hideLabel} required={required} disabled={disabled} value={value} error={error} selectedOption={selectedOption}
       placeholder={t('form.itemPlaceholder')} searchPlaceholder={t('form.itemSearch')} noun={t('form.itemNoun')}
       onChange={(v, o) => { setPicked(o); onChange(v); }}
       serverSearch={{

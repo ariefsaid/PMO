@@ -10,7 +10,7 @@ vi.mock('@/src/lib/repositories/workOrders', () => { loaded.push('workOrders'); 
 
 import { preloadForPath, preloadsForPath, namespacesForPath } from './routePreload';
 import * as i18n from '@/src/lib/i18n';
-import { BudgetTab, OverviewContent, TasksTab } from './pages/project-detail/lazyProjectChunks';
+import { BudgetTab, OverviewContent, ProjectActivityDrawer, TasksTab } from './pages/project-detail/lazyProjectChunks';
 
 it('preloads the overview only for its own route, while Budget starts its own tab', () => {
   expect(preloadsForPath('/projects/p1/overview')).toContain(OverviewContent);
@@ -48,12 +48,23 @@ it('/finance loads the financeHub translation file with the route chunk', () => 
   expect(namespacesForPath('/finance')).toContain('financeHub');
 });
 
-it.each(['/projects/p1', '/projects/p1/overview', '/projects/p1/budget', '/projects/p1/tasks', '/projects/p1/activity'])('starts the tasks script on project route %s', (path) => {
-  expect(preloadsForPath(path)).toContain(TasksTab);
+it('starts the tasks script on the tasks route only; other sections load it after their own content', () => {
+  expect(preloadsForPath('/projects/p1/tasks')).toContain(TasksTab);
+  for (const path of ['/projects/p1', '/projects/p1/overview', '/projects/p1/budget', '/projects/p1/activity']) expect(preloadsForPath(path)).not.toContain(TasksTab);
+});
+
+it('the Procurement and Issues list text loads with the route, not when the list mounts', () => {
+  expect(namespacesForPath('/projects/p1/procurement')).toContain('procurementList');
+  expect(namespacesForPath('/projects/p1/issues')).toContain('incidents');
 });
 
 it('starts the tasks repository with the project repository on a task route', async () => {
   preloadForPath('/projects/p1/tasks');
   await vi.waitFor(() => expect(loaded).toContain('tasks'));
   expect(loaded).toContain('projects');
+});
+
+it('starts the Activity drawer with its own address and its old one, and not with another section', () => {
+  for (const path of ['/projects/p1/activity', '/projects/p1/history']) expect(preloadsForPath(path)).toContain(ProjectActivityDrawer);
+  expect(preloadsForPath('/projects/p1/tasks')).not.toContain(ProjectActivityDrawer);
 });

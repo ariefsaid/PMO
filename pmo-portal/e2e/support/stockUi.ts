@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { addBuilderFilter } from './filter-builder';
 import { chooseOption } from '../helpers';
 
-export const whLabel = (w: { code: string; name: string }) => `${w.code} - ${w.name}`;
+export const whLabel = (w: { code: string; name: string }) => `${w.name} · ${w.code}`;
 
 export async function chooseItem(page: Page, code: string) {
   await page.getByRole('combobox', { name: /^Item/ }).click();

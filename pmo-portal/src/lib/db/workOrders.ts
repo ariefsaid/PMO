@@ -215,6 +215,37 @@ export async function listProjectWorkOrders(projectId: string): Promise<WorkOrde
   return attachIssueEligibility(rows);
 }
 
+/** What a screen needs to name an order: its number and title. */
+export type WorkOrderName = { id: string; wo_number: string | null; title: string };
+
+/** One project's orders as names only: no money, no author join and no eligibility lookup. Order is not promised. */
+export async function listProjectWorkOrderNames(projectId: string): Promise<WorkOrderName[]> {
+  return fetchAllRowsByKeyset<WorkOrderName>(async (afterId, limit) => {
+    let q = supabase.from('work_orders').select('id, wo_number, title').eq('project_id', projectId).order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit) as unknown as PromiseLike<{ data: WorkOrderName[] | null; error: { message: string; code?: string } | null }>;
+  });
+}
+
+/**
+ * The status of every work order on several projects, in ONE paged read, for a screen that only needs to know
+ * whether a project has an order it can use. Per project, newest first (the order `listProjectWorkOrders` gives).
+ * Every asked project has an entry, `[]` when it has no order. RLS scopes the rows.
+ */
+export async function listWorkOrderStatusesByProject(projectIds: string[]): Promise<Record<string, Array<{ id: string; status: string }>>> {
+  type Raw = { id: string; status: string; project_id: string; created_at: string };
+  const byProject: Record<string, Array<{ id: string; status: string }>> = Object.fromEntries(projectIds.map((id) => [id, []]));
+  if (projectIds.length === 0) return byProject;
+  const rows = await fetchAllRowsByKeyset<Raw>(async (afterId, limit) => {
+    let q = supabase.from('work_orders').select('id, status, project_id, created_at').in('project_id', projectIds).order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit) as unknown as PromiseLike<{ data: Raw[] | null; error: { message: string; code?: string } | null }>;
+  });
+  rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+  for (const row of rows) byProject[row.project_id]?.push({ id: row.id, status: row.status });
+  return byProject;
+}
+
 /** A work order as the cross-project list shows it: no money, just what to find and open it by. */
 export interface WorkOrderListRow {
   id: string;
@@ -512,16 +543,18 @@ export async function getProjectDrawdown(projectId: string): Promise<ProjectDraw
 
 /** Document evidence on the caller-visible T&M claims for one work order. */
 export async function listWorkOrderClaimDocuments(workOrderId: string): Promise<string[]> {
-  const rows = await fetchAllRowsByKeyset<{ id: string; document_id: string | null }>(async (afterId, limit) => {
+  const [rows, evidence] = await Promise.all([
+    fetchAllRowsByKeyset<{ id: string; document_id: string | null }>(async (afterId, limit) => {
     let q = supabase.from('tm_claims').select('id, document_id').eq('work_order_id', workOrderId).order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
     return q.limit(limit);
-  });
-  const evidence = await fetchAllRowsByKeyset<{ id: string; document_id: string }>(async (afterId, limit) => {
+  }),
+    fetchAllRowsByKeyset<{ id: string; document_id: string }>(async (afterId, limit) => {
     let q = supabase.from('progress_claim_evidence').select('id, document_id, progress_claims!inner(work_order_id)')
       .eq('progress_claims.work_order_id', workOrderId).order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
     return q.limit(limit);
-  });
+  }),
+  ]);
   return [...rows.map((row) => row.document_id).filter((id): id is string => Boolean(id)), ...evidence.map((row) => row.document_id)];
 }

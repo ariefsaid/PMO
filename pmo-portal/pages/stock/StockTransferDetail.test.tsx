@@ -11,7 +11,7 @@ import stockEn from '@/public/locales/en/stock.json';
 import stockId from '@/public/locales/id/stock.json';
 
 const h = vi.hoisted(() => ({
-  dn: true, keepsDest: true, supervised: [] as string[], confirmations: [] as unknown[], transfer: null as unknown, tags: [] as unknown[], items: [] as unknown[], timing: 'before_posting',
+  dn: true, keepsDest: true, supervised: [] as string[], confirmations: [] as unknown[], transfer: null as unknown, tags: [] as unknown[], items: [] as unknown[], itemIdsAsked: [] as string[][], timing: 'before_posting',
   receive: vi.fn(), upload: vi.fn(), resolve: vi.fn(), recall: vi.fn(), record: vi.fn(),
   waiting: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), calls: [] as unknown[][] },
   confirm: { pending: false, error: false, fetching: false, refetch: vi.fn() },
@@ -38,7 +38,7 @@ vi.mock('@/src/hooks/useStockTransfers', () => ({
   useTransferRefresh: () => async () => [],
 }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({ useDeliveryNoteSettings: () => ({ data: { enabled: h.dn, signatureBlocks: [] } }) }));
-vi.mock('@/src/hooks/useStock', () => ({ useMySupervisedSites: () => ({ data: h.supervised }), useMyStockLocations: () => ({ ids: new Set<string>(), keeps: (id?: string | null) => h.keepsDest && id === 'w2', keepsAny: true, isError: false, isPending: false, refetch: () => undefined }), useStockItems: () => ({ data: h.items }), useStockUnits: () => ({ data: [] }), useStockWarehouses: () => ({ data: [{ id: 'w1', name: 'Central store' }, { id: 'w2', name: 'Site one' }] }) }));
+vi.mock('@/src/hooks/useStock', () => ({ useMySupervisedSites: () => ({ data: h.supervised }), useMyStockLocations: () => ({ ids: new Set<string>(), keeps: (id?: string | null) => h.keepsDest && id === 'w2', keepsAny: true, isError: false, isPending: false, refetch: () => undefined }), useStockItems: () => { throw new Error('the whole catalogue must not be read'); }, useStockItemsByIds: (ids: string[]) => { h.itemIdsAsked.push(ids); return { data: h.items }; }, useStockUnits: () => ({ data: [] }), useStockWarehouses: () => ({ data: [{ id: 'w1', name: 'Central store' }, { id: 'w2', name: 'Site one' }] }) }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ({ data: h.tags }) }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'me', full_name: 'Dest Keeper' }] }) }));
 const nameLookup = vi.hoisted(() => vi.fn(() => ({ data: [{ id: 'me', full_name: 'Dest Keeper' }] })));
@@ -57,6 +57,7 @@ const transfer = (extra: Record<string, unknown> = {}) => ({ id: 't1', number: '
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => {
   vi.clearAllMocks();
+  h.itemIdsAsked.length = 0;
   h.waiting.data = undefined; h.waiting.isPending = false; h.waiting.isError = false; h.waiting.refetch.mockReset(); h.waiting.calls.length = 0;
   h.transfer = transfer(); h.keepsDest = true; h.supervised = []; h.confirmations = []; h.tags = []; h.timing = 'before_posting'; h.dn = true;
   h.confirm = { pending: false, error: false, fetching: false, refetch: vi.fn() };
@@ -78,6 +79,12 @@ describe('StockTransferDetail handover photos (F10)', () => {
     expect(screen.getByAltText('Photo of the goods')).toHaveAttribute('src', 'https://signed/o/t1/c1/goods.jpg');
     expect(screen.getByAltText('Photo of the person receiving')).toBeInTheDocument();
     expect(screen.queryByAltText('Photo of the signed paper')).toBeNull();
+  });
+  it('reads only the items on the transfer lines, never the whole catalogue', () => {
+    h.transfer = transfer();
+    renderPage();
+    expect(h.itemIdsAsked.length).toBeGreaterThan(0);
+    expect(new Set(h.itemIdsAsked.at(-1))).toEqual(new Set((h.transfer as { lines: Array<{ itemId: string }> }).lines.map((l) => l.itemId)));
   });
   it('shows the transfer title separately from its number and leads with a recorded recall reason', () => {
     h.transfer = transfer({ status: 'Cancelled', cancelReason: 'Sent in error' });
@@ -345,9 +352,9 @@ describe('StockTransferDetail who it is assigned to (#1122 Waiting 3, AC-WAIT-07
 
 it('AC-SITE-009 an addressed receiver supplies quality even when master items are unavailable', async () => {
  h.items=[];
- h.transfer=transfer({toUserId:'me',fromWarehouseName:'Bound origin',toWarehouseName:'Bound site',lines:[line({itemName:'QC - Delivery goods',needsQualityCheck:true})]});
+ h.transfer=transfer({toUserId:'me',fromWarehouseName:'Bound origin',toWarehouseName:'Bound site',lines:[line({itemName:'Delivery goods · QC',needsQualityCheck:true})]});
  renderPage();
- expect(screen.getByText('QC - Delivery goods')).toBeVisible();
+ expect(screen.getByText('Delivery goods · QC')).toBeVisible();
  expect(screen.getByText(/Bound origin/)).toBeVisible();
  expect(screen.getByText(/Bound site/)).toBeVisible();
  expect(screen.getByRole('button',{name:'Confirm receipt'})).toBeDisabled();
@@ -376,7 +383,7 @@ describe('StockTransferDetail: the supervisor files, the keeper posts (2886)', (
     h.keepsDest = false; h.supervised = ['w2']; h.transfer = transfer({ siteCounts: [{ ...supCount, countedBy: 'me' }] });
     renderPage();
     expect(await screen.findByText('Your count is on record. The keeper receives the delivery.')).toBeVisible();
-    expect(screen.getByTestId('transfer-site-counts')).toHaveTextContent('PIPE - Pipe 9 / 10');
+    expect(screen.getByTestId('transfer-site-counts')).toHaveTextContent('Pipe · PIPE 9 / 10');
     expect(screen.queryByRole('button', { name: 'Record count' })).toBeNull();
   });
   it('S1 the keeper sees the supervisor\'s count and starts from it', async () => {

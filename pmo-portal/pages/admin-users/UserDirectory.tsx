@@ -137,7 +137,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
   // in no crew, they cannot do their day: say so here, with the one action that fixes it. Read only when such a user is listed.
   const fieldRoleKeys = ['foreman', 'field_user'];
   const hasFieldUsers = rows.some((u) => u.built_in_role && fieldRoleKeys.includes(u.built_in_role));
-  const peopleForSetup = usePeople('active');
+  const peopleForSetup = usePeople('active', hasFieldUsers);
   const placements = useAllCrewMembers(hasFieldUsers);
   const todayIso = formatCalendarDayInTimeZone(new Date(), getActiveOrgTimezone());
   const setupGap = (u: UserDirectoryRow): 'unlinked' | 'noCrew' | 'unknown' | null => {

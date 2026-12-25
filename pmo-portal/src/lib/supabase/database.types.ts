@@ -16160,6 +16160,7 @@ export type Database = {
           lng: number | null
           org_id: string
           outcome: string
+          photo_path: string | null
           requester_id: string
           status: string
           work_date: string
@@ -16181,6 +16182,7 @@ export type Database = {
           lng?: number | null
           org_id?: string
           outcome: string
+          photo_path?: string | null
           requester_id: string
           status: string
           work_date: string
@@ -16202,6 +16204,7 @@ export type Database = {
           lng?: number | null
           org_id?: string
           outcome?: string
+          photo_path?: string | null
           requester_id?: string
           status?: string
           work_date?: string
@@ -31988,6 +31991,15 @@ export type Database = {
         Args: { p_week_start: string; p_worker_id: string }
         Returns: Json
       }
+      attendance_hours_not_set: {
+        Args: {
+          p_hours: number
+          p_phone_hours: number
+          p_source: string
+          p_tick_hours: number
+        }
+        Returns: boolean
+      }
       attendance_rate_by_crew: {
         Args: { p_from: string; p_to: string }
         Returns: {
@@ -32653,6 +32665,14 @@ export type Database = {
         Args: { p_wot: string }
         Returns: undefined
       }
+      checkin_photo_clear: { Args: { p_paths: string[] }; Returns: number }
+      checkin_photo_purge_tick: { Args: never; Returns: undefined }
+      checkin_photos_due: {
+        Args: { p_kind: string; p_limit?: number }
+        Returns: {
+          path: string
+        }[]
+      }
       claim_connect_sends: {
         Args: { p_limit: number; p_org_id: string; p_tier: string }
         Returns: {
@@ -33166,6 +33186,15 @@ export type Database = {
       cost_attribution_write: {
         Args: { p_action: string; p_check_accounts: boolean; p_rule: Json }
         Returns: Json
+      }
+      count_daily_reports_by_status: {
+        Args: { p_crew_id?: string }
+        Returns: {
+          draft: number
+          returned: number
+          submitted: number
+          validated: number
+        }[]
       }
       create_budget_draft_from_erp: {
         Args: { p_erp_budget_name: string; p_lines: Json; p_project_id: string }
@@ -35090,8 +35119,9 @@ export type Database = {
         }[]
       }
       get_projects_milestone_dates: {
-        Args: { p_ids: string[] }
+        Args: { p_from?: string; p_ids: string[]; p_to?: string }
         Returns: {
+          done: boolean
           id: string
           name: string
           project_id: string
@@ -36039,6 +36069,17 @@ export type Database = {
         }[]
       }
       list_journals: { Args: { p_from: string; p_to: string }; Returns: Json }
+      list_orders_to_receive: {
+        Args: { p_limit?: number }
+        Returns: {
+          id: string
+          number: string
+          project_name: string
+          supplier_name: string
+          title: string
+          total_count: number
+        }[]
+      }
       list_receiving_orders: { Args: never; Returns: Json }
       list_record_history: {
         Args: {
@@ -37971,6 +38012,7 @@ export type Database = {
           p_lat: number
           p_lng: number
           p_no_position?: boolean
+          p_photo_path?: string
           p_work_order_id: string
         }
         Returns: Json
@@ -37998,6 +38040,8 @@ export type Database = {
           hours: number
           id: string
           outcome: string
+          photo_path: string
+          rostered: boolean
           work_date: string
           work_order_id: string
           work_order_title: string
@@ -38768,6 +38812,12 @@ export type Database = {
         Returns: boolean
       }
       purchase_types_enabled: { Args: { p_org: string }; Returns: boolean }
+      purchases_costed_as_stock: {
+        Args: { p_purchase_ids: string[] }
+        Returns: {
+          purchase_id: string
+        }[]
+      }
       purge_error_events: {
         Args: { p_retention_days?: number }
         Returns: number
@@ -41894,6 +41944,19 @@ export type Database = {
         Returns: boolean
       }
       timesheet_push_key_witness: { Args: { p_key: string }; Returns: string }
+      timesheet_review_page: {
+        Args: {
+          p_from?: string
+          p_page?: number
+          p_person?: string
+          p_project?: string
+          p_search?: string
+          p_sheet?: string
+          p_size?: number
+          p_to?: string
+        }
+        Returns: Json
+      }
       tm_assert_amounts_reader: {
         Args: { p_project: string }
         Returns: undefined
@@ -42558,6 +42621,12 @@ export type Database = {
           number: string
           po_id: string
           status: string
+        }[]
+      }
+      work_order_cost_projects: {
+        Args: never
+        Returns: {
+          project_id: string
         }[]
       }
       work_order_dashboard_costs: {

@@ -45,6 +45,8 @@ export interface ProcurementListOptions {
   signal?: AbortSignal;
   /** Home-only narrow Vendor Invoiced read; the Finance and Payables lists keep their full inputs. */
   homeReadyToPay?: boolean;
+  /** Only the columns record search or the link dialog show: no commitment or approval-route reads. */
+  narrow?: 'search' | 'link';
   withRefs?: boolean;
   withSharedDetails?: boolean;
   /** Dashboards: the shared list's money/stage inputs without `open_commitment` and the record-reference embeds. */
@@ -62,7 +64,7 @@ export interface ProcurementRepository {
   list(): Promise<ProcurementListRow[]>;
   list(opts?: ProcurementListOptions): Promise<ProcurementWithRefs[]>;
   /** One project's procurements (refs + approval routes), filtered server-side. */
-  listByProject(projectId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]>;
+  listByProject(projectId: string, signal?: AbortSignal, opts?: { openCommitments?: boolean }): Promise<ProcurementWithRefs[]>;
   /** The SQL open-commitment position for one project (ADR-0093). */
   getProjectCommittedSpend(projectId: string): Promise<ProjectCommittedSpend>;
   /** Approved-but-not-yet-ordered demand for one project (ADR-0034). */

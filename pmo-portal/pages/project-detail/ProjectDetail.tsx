@@ -44,6 +44,7 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
 import { areaFromParam, type Area } from './projectDetailAreas';
+import { ProjectActivityDrawer } from './lazyProjectChunks';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
@@ -52,7 +53,6 @@ const StageHistory = React.lazy(() => import('./StageHistory'));
 const ProjectFormModal = React.lazy(() => import('../../components/ProjectFormModal'));
 const ProjectDetailRail = React.lazy(() => import('./ProjectDetailRail'));
 const ProjectPerformancePrefetch = React.lazy(() => import('./ProjectPerformance').then((m) => ({ default: m.ProjectPerformancePrefetch })));
-const ProjectActivityDrawer = React.lazy(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectActivityDrawer })));
 
 /** Start the visible Orders table read while its panel chunk loads. */
 const ProjectOrdersReadAhead: React.FC<{ projectId: string }> = ({ projectId }) => {
@@ -393,7 +393,7 @@ const ProjectDetailBody: React.FC = () => {
       {/* #735: the top-bar breadcrumb hides its parent crumbs at <= 920px, so the record shows the in-page BackBar there. */}
       {!isPipelineRecord && showsOverview && <React.Suspense fallback={null}><ProjectPerformancePrefetch projectId={project.id} /></React.Suspense>}
       <ProjectStatementCatalogueProvider projectId={project.id} enabled={showsOverview && moneyInScope && may('view', 'salesInvoice')}>
-        <ContractBatchProvider projectId={project.id} enabled={area === 'contract'}><ProjectSections
+        <ContractBatchProvider projectId={project.id} enabled={area === 'contract'} waiting={overview.isLoading}><ProjectSections
           project={project}
           area={area}
           setArea={setArea}

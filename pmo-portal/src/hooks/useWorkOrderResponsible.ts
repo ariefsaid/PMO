@@ -23,8 +23,10 @@ export function useSetResponsiblePerson(workOrderId: string) {
   return useMutation({
     mutationFn: (personId: string | null) => dal.setWorkOrderResponsiblePerson(workOrderId, personId),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: key(orgId, workOrderId) });
-      await qc.invalidateQueries({ queryKey: ['work-order', orgId, workOrderId] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: key(orgId, workOrderId) }),
+        qc.invalidateQueries({ queryKey: ['work-order', orgId, workOrderId] }),
+      ]);
     },
   }, qc);
 }

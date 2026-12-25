@@ -43,10 +43,11 @@ function LocationProbe() {
   return <><output data-testid="receipt-url">{location.search}</output><output data-testid="receipt-path">{location.pathname}</output></>;
 }
 
+let client: QueryClient;
 async function mount(orderId = 'po') {
   const instance = i18next.createInstance();
   await instance.init({ lng: 'en', resources: { en: { stock: en } }, defaultNS: 'stock' });
-  render(<MemoryRouter initialEntries={[`/stock/new/receive${orderId ? `?order=${orderId}` : ''}`]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><I18nextProvider i18n={instance}><OrderReceiving /><LocationProbe /></I18nextProvider></QueryClientProvider></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[`/stock/new/receive${orderId ? `?order=${orderId}` : ''}`]}><QueryClientProvider client={(client = new QueryClient({ defaultOptions: { queries: { retry: false } } }))}><I18nextProvider i18n={instance}><OrderReceiving /><LocationProbe /></I18nextProvider></QueryClientProvider></MemoryRouter>);
   if (!h.failed) await screen.findByRole('combobox', { name: 'Purchase order' });
   return userEvent.setup();
 }
@@ -234,6 +235,26 @@ describe('receive against order workflow', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
     expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ orderId: 'po', warehouseId: 'wh', lines: [{ item_id: 'line', quantity: '4' }] }));
     expect(await screen.findByText('Receipt posted')).toBeInTheDocument();
+  });
+  it('#3358 a posted receipt marks the Finance hub list of orders to receive stale, so the order is not offered again', async () => {
+    const user = await mount();
+    client.setQueryData(['orders-to-receive', 'org-1'], { rows: [], total: 0 });
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '4');
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
+    expect(await screen.findByText('Receipt posted')).toBeInTheDocument();
+    expect(client.getQueryState(['orders-to-receive', 'org-1'])?.isInvalidated).toBe(true);
+  });
+  it('a posted receipt refreshes the receiving, orders-to-receive and stock families together', async () => {
+    const user = await mount();
+    // The first refresh never finishes. A serial refresh would never ask for the rest.
+    const invalidate = vi.spyOn(client, 'invalidateQueries').mockImplementation(() => new Promise(() => undefined));
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '4');
+    await user.click(screen.getByRole('button', { name: /^Record receipt/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(3));
   });
   it('D4 a line whose item needs a quality check asks how many passed and were rejected before it records, and sends the check with the count', async () => {
     h.flagged = true;

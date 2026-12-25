@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { fetchAllPages } from '@/src/lib/pagedRead';
+import { fetchAllPagesParallel } from '@/src/lib/pagedRead';
 import { likeAny } from '@/src/lib/postgrestLike';
 import type { TablesInsert, TablesUpdate } from '@/src/lib/supabase/database.types';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
@@ -48,8 +48,8 @@ function quote(value: string): string { return `"${value.replace(/[\\"]/g, '\\$&
  *  and the Users directory checks field-setup links. The register SCREEN reads a page instead (`listPeoplePage`),
  *  because rendering 3,220 people at once took minutes (#3257). */
 export async function listPeople(status: PeopleListStatus = 'active'): Promise<PersonListRow[]> {
-  return fetchAllPages<PersonListRow>((from, to) => {
-    const page = table().select(COLUMNS).order('code', { ascending: true }).order('id', { ascending: true });
+  return fetchAllPagesParallel<PersonListRow>((from, to, withCount) => {
+    const page = table().select(COLUMNS, withCount ? { count: 'exact' } : undefined).order('code', { ascending: true }).order('id', { ascending: true });
     const scoped = status === 'former' ? page.not('archived_at', 'is', null) : status === 'all' ? page : page.is('archived_at', null);
     return scoped.range(from, to);
   });

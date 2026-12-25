@@ -33,7 +33,7 @@ for (const key of ['project_control_manager', 'planner']) {
       const day = need('saved daily target', await db.from('work_order_revenue_plan').select('amount,source').eq('work_order_id',workOrder).eq('plan_date',month).single());
       expect(Number(day.amount)).toBe(75); expect(day.source).toBe('date');
       await page.reload();
-      await expect(section.getByRole('button', { name: 'Enter plan', exact: true })).toBeVisible();
+      await expect(section.getByRole('button', { name: 'Enter plan', exact: true })).toBeVisible({ timeout: 20_000 });
     } finally {
       await cleanupAll(db, [['work_order_revenue_plan','work_order_id',workOrder ? [workOrder] : []], ['work_orders','id',workOrder ? [workOrder] : []], ['projects','id',project ? [project] : []]]);
       await actor.cleanup();

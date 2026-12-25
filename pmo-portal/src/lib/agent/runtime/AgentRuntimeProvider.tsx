@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { AgentRuntimeContext } from './AgentRuntimeContext';
 import type { AgentRuntime } from './port';
 import { useAuth } from '@/src/auth/useAuth';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { isFeatureEnabled } from '@/src/lib/features';
 import { trackAgentPanelOpened } from '@/src/lib/analytics';
 import { safeTrack } from '@/src/lib/analytics/safeTrack';
@@ -32,12 +33,14 @@ export const AgentRuntimeProvider: React.FC<AgentRuntimeProviderProps> = ({ chil
   const sessionRef = useRef(session);
   sessionRef.current = session; // updated every render — no dep-array issue
 
-  // Construct the runtime once, only when the flag is on. #3617: it loads on mount instead of inside the startup
-  // files, so a flag-off deployment never downloads it. Consumers already treat a null runtime as "not ready".
+  // Construct the runtime once, only when the flag is on. #3617: it is not in the startup
+  // files, so a flag-off deployment never downloads it. #3745: it waits for the opening screen's content, unless the
+  // panel opens first. Consumers already treat a null runtime as "not ready".
   // This is the ONLY place in the SPA that imports PmoNativeRuntime (port isolation).
   const [runtime, setRuntime] = useState<AgentRuntime | null>(null);
+  const wanted = useAfterFirstData() || open;
   useEffect(() => {
-    if (!isFeatureEnabled('agentAssistant')) return;
+    if (!wanted || !isFeatureEnabled('agentAssistant')) return;
     let live = true;
     void import('./pmoNativeRuntime').then(({ PmoNativeRuntime }) => {
       if (!live) return;
@@ -52,7 +55,7 @@ export const AgentRuntimeProvider: React.FC<AgentRuntimeProviderProps> = ({ chil
       }));
     }, () => undefined);
     return () => { live = false; };
-  }, []);
+  }, [wanted]);
 
   const openPanel = useCallback((prefill?: string) => {
     const nextPrefill = typeof prefill === 'string' ? prefill.trim() : '';

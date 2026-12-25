@@ -67,3 +67,17 @@ it('does not request the money batch outside the existing project scope', async 
   await waitFor(() => expect(h.boq).toHaveBeenCalledWith('p1'));
   expect(h.batch).not.toHaveBeenCalled();
 });
+
+it('sends no second money read while the page summary is on its way, and reads once it has settled without data', async () => {
+  h.boq.mockResolvedValue([]); h.billing.mockResolvedValue({ contractNet: 5 }); h.finances.mockResolvedValue({ value: 7 }); h.milestones.mockResolvedValue([]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45_000 } } });
+  const page = (waiting: boolean) => <QueryClientProvider client={client}><ContractBatchProvider projectId="p1" enabled={false} waiting={waiting}><Leaves /></ContractBatchProvider></QueryClientProvider>;
+  const { rerender } = render(page(true));
+  await new Promise((done) => setTimeout(done, 20));
+  expect(h.finances).not.toHaveBeenCalled();
+  expect(h.billing).not.toHaveBeenCalled();
+  rerender(page(false));
+  await waitFor(() => expect(h.finances).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(h.billing).toHaveBeenCalledTimes(1));
+  expect(h.batch).not.toHaveBeenCalled();
+});

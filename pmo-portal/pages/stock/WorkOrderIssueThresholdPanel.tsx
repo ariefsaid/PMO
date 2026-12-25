@@ -33,7 +33,7 @@ export function WorkOrderIssueThresholdPanel({ deferred = false, readOnly = fals
       if (!parsed.ok) throw new Error('range');
       return workOrderMaterialProgressRepository.setThreshold(parsed.value);
     },
-    onSuccess: async () => { setError(''); setSaved(true); setDraft(null); await qc.invalidateQueries({ queryKey: ['wo-issue-threshold'] }); await qc.invalidateQueries({ queryKey: ['wo-material-progress'] }); },
+    onSuccess: async () => { setError(''); setSaved(true); setDraft(null); await Promise.all([qc.invalidateQueries({ queryKey: ['wo-issue-threshold'] }), qc.invalidateQueries({ queryKey: ['wo-material-progress'] })]); },
     onError: (err) => { setSaved(false); setError(errorText(err) || t('siteWork.materialProgress.setting.saveError')); },
   });
   useSettingsSaveEntry(deferred ? { dirty: !readOnly && draft !== null && draft !== current.data, invalid: !parsed.ok, busy: save.isPending, reset: () => { setDraft(null); setError(''); }, save: async () => { if (!readOnly) await save.mutateAsync(); } } : null);

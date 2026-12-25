@@ -28,8 +28,8 @@ describe('CrewPicker selected crew read state', () => {
     expect(picker).toHaveTextContent('Loading crew…');
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     rerender(<CrewPicker {...props} crews={[savedCrew]} read={{ pending: false, error: false, retry }} />);
-    expect(picker).toHaveTextContent('CR-1 · Pipe crew');
-    expect(await screen.findByRole('option', { name: 'CR-1 · Pipe crew' })).toHaveAttribute('aria-selected', 'true');
+    expect(picker).toHaveTextContent('Pipe crew · CR-1');
+    expect(await screen.findByRole('option', { name: 'Pipe crew · CR-1' })).toHaveAttribute('aria-selected', 'true');
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -40,9 +40,9 @@ describe('CrewPicker selected crew read state', () => {
     const failed = { pending: false, error: true, retry };
     const { rerender } = render(<CrewPicker {...props} crews={[savedCrew]} read={{ pending: true, error: false, retry }} />);
     const picker = screen.getByRole('combobox', { name: 'Crew' });
-    expect(picker).toHaveTextContent('CR-1 · Pipe crew');
+    expect(picker).toHaveTextContent('Pipe crew · CR-1');
     rerender(<CrewPicker {...props} crews={[savedCrew]} read={failed} />);
-    expect(picker).toHaveTextContent('CR-1 · Pipe crew');
+    expect(picker).toHaveTextContent('Pipe crew · CR-1');
     rerender(<CrewPicker {...props} crews={[]} read={{ ...failed, pending: true }} />);
     expect(picker).toHaveTextContent('Saved crew (could not load details)');
     rerender(<CrewPicker {...props} crews={[]} read={{ pending: false, error: false, retry }} />);

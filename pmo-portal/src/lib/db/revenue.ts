@@ -223,7 +223,7 @@ export function toSalesInvoiceRow(row: Record<string, unknown>): SalesInvoiceRow
 }
 
 export async function listSalesInvoices(
-  params?: { projectId?: string; status?: SalesInvoiceStatus; nativeOnly?: boolean; includePaired?: boolean },
+  params?: { projectId?: string; status?: SalesInvoiceStatus; unsettled?: boolean; nativeOnly?: boolean; includePaired?: boolean },
 ): Promise<SalesInvoiceRow[]> {
   const build = (from: number, to: number) => {
     let query = supabase
@@ -231,6 +231,8 @@ export async function listSalesInvoices(
       .select(SALES_INVOICE_SELECT);
     if (params?.projectId) query = query.eq('project_id', params.projectId);
     if (params?.status) query = query.eq('status', params.status);
+    // The finance figures count drafts and open invoices only; settled history would grow this read forever.
+    if (params?.unsettled) query = query.not('status', 'in', '(Paid,Cancelled)');
     if (params?.nativeOnly) query = query.eq('pmo_native', true);
     // ECA-5 (PD-ECA-11): a PMO copy paired to an ERP invoice counts through the ERP invoice only, so it leaves every list
     // that feeds a figure. Only the pairing screen asks for it back.
@@ -323,9 +325,11 @@ async function receiptPushCommands(paymentIds: string[]): Promise<Map<string, {
   const commands = new Map<string, {
     state: string; createdAt: string; updatedAt: string; externalRecordId: string | null; matchedPaymentRefs: string[] | null;
   }>();
-  // Bound PostgREST URL size even when the incoming-payment list spans many pages.
-  for (let i = 0; i < paymentIds.length; i += 500) {
-    const ids = paymentIds.slice(i, i + 500);
+  // Bound PostgREST URL size even when the incoming-payment list spans many pages. The groups hold different ids, so they
+  // read together: the result is the same as reading them one after another.
+  const groups: string[][] = [];
+  for (let i = 0; i < paymentIds.length; i += 500) groups.push(paymentIds.slice(i, i + 500));
+  await Promise.all(groups.map(async (ids) => {
     for (let from = 0; ; from += 500) {
       const { data, error } = await supabase
         .from('external_command_outbox')
@@ -355,7 +359,7 @@ async function receiptPushCommands(paymentIds: string[]): Promise<Map<string, {
       }
       if (rows.length < 500) break;
     }
-  }
+  }));
   return commands;
 }
 

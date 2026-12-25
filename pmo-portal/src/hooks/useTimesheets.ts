@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import type { TimesheetForReview, TimesheetReviewFilters, TimesheetWithEntries } from '@/src/lib/db/timesheets';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { TimesheetReviewPage, TimesheetReviewPageInput, TimesheetWithEntries } from '@/src/lib/db/timesheets';
 import { repositories } from '@/src/lib/repositories';
 import { TIMESHEET_WINDOW_WEEKS, timesheetVisibleRange, timesheetWindowFloor, timesheetsQuery } from '@/src/lib/routeQueries/useTimesheets';
 import { useAuth } from '@/src/auth/useAuth';
@@ -21,14 +21,16 @@ export function useTimesheets(enabled = true, windowWeek?: string, windowWeeks: 
   });
 }
 
-/** 1124d-rolescreens: org-scoped read-only timesheet review query (RLS scopes to HR Officer / Admin). */
-export function useTimesheetsForReview(filters?: TimesheetReviewFilters, enabled = true) {
+/** One page of the read-only organisation review list (RLS scopes it to the HR Officer and Admin). */
+export function useTimesheetReviewPage(input: TimesheetReviewPageInput, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
-  return useQuery<TimesheetForReview[]>({
-    queryKey: ['timesheets', 'review', orgId, userId, filters ?? null],
-    queryFn: () => repositories.timesheet.listForReview(filters),
+  return useQuery<TimesheetReviewPage>({
+    queryKey: ['timesheets', 'review', orgId, userId, input],
+    queryFn: () => repositories.timesheet.listReviewPage(input),
     enabled: enabled && Boolean(orgId && userId),
+    // The last page stays on screen while the next one loads. One linked sheet never stands in for another.
+    placeholderData: input.sheetId ? undefined : keepPreviousData,
   });
 }

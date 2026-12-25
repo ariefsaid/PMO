@@ -11,7 +11,14 @@ export const resolveSpec = (from: string, spec: string): string | null => {
   for (const ext of EXTS) { const p = base + ext; if (existsSync(p) && statSync(p).isFile()) return p; }
   return null;
 };
+// One page reaches about a thousand files and several tests walk the same ones: compile each file once per test file.
+const imports = new Map<string, string[]>();
 export const staticImports = (file: string): string[] => {
+  let known = imports.get(file);
+  if (!known) imports.set(file, known = readStaticImports(file));
+  return known;
+};
+const readStaticImports = (file: string): string[] => {
   if (!/\.(tsx?|mjs|js)$/.test(file)) return [];
   const js = ts.transpileModule(readFileSync(file, 'utf8'), { fileName: file, compilerOptions: { module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX, isolatedModules: true } }).outputText;
   return [...js.matchAll(/^\s*(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm)].map((m) => m[1]);

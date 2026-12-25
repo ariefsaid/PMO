@@ -66,12 +66,35 @@ vi.mock('@/src/lib/analytics', async importOriginal => ({
 
 import { AgentRuntimeProvider } from './AgentRuntimeProvider';
 import { useAgentRuntime, useAgentRuntimeContext } from './AgentRuntimeContext';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('AgentRuntimeProvider', () => {
   // #3617: the runtime loads on mount (out of the startup files), so the probes wait for it.
   const Ready: React.FC<{ children: React.ReactNode }> = ({ children }) => useAgentRuntimeContext().runtime ? <>{children}</> : null;
+
+  describe('before the opening screen shows its content', () => {
+    const State: React.FC = () => {
+      const { runtime, openPanel } = useAgentRuntimeContext();
+      return <button onClick={() => openPanel()}>{runtime ? 'loaded' : 'waiting'}</button>;
+    };
+    const tree = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><AgentRuntimeProvider><State /></AgentRuntimeProvider></AfterFirstDataContext.Provider>;
+
+    it('#3745: the assistant code waits for the content', async () => {
+      const { rerender } = render(tree(false));
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+      expect(screen.getByRole('button')).toHaveTextContent('waiting');
+      rerender(tree(true));
+      await waitFor(() => expect(screen.getByRole('button')).toHaveTextContent('loaded'));
+    });
+
+    it('#3745: opening the panel loads it at once', async () => {
+      render(tree(false));
+      fireEvent.click(screen.getByRole('button'));
+      await waitFor(() => expect(screen.getByRole('button')).toHaveTextContent('loaded'));
+    });
+  });
 
   it('FR-AP-024/025 flag-on: provides a non-null runtime with AgentRuntime methods', async () => {
     const Probe: React.FC = () => {

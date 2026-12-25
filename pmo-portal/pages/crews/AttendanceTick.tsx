@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
+import { settleLimited } from '@/src/lib/settleLimited';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { resolveReadState } from '@/src/lib/ui/readStateModel';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
@@ -24,7 +25,7 @@ import {
   useAttendanceDay, useAttendanceMutations, useAwaitingAttendance, useCrewPlacementsOn, useCrewWorkersByIds, useManagedPeople, useWorkOrderRoster,
 } from '@/src/hooks/useCrews';
 import type { AttendanceDayRow, RosterCrew, RosterMember } from '@/src/lib/repositories/crews';
-import { hoursFieldText, addFollower, buildTickRows, initialTickState, isoWeekStart, type TickError, type TickState, type TickStatus } from '@/src/lib/attendanceTick';
+import { hoursFieldText, addFollower, anyHoursNotSet, buildTickRows, initialTickState, isoWeekStart, type TickError, type TickState, type TickStatus } from '@/src/lib/attendanceTick';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
@@ -44,13 +45,16 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
   const { t } = useTranslation('crews');
   const writeError = useCrewErrorText();
   const { toast } = useToast();
-  const { record, uploadPhoto, generateWeek, clearFollow } = useAttendanceMutations();
+  const { record, uploadPhoto, generateWeek, clearFollow, batch } = useAttendanceMutations();
   const [undoing, setUndoing] = useState<RosterMember | null>(null);
   // Only the placements in force that day, and only those people's names (not every person and every placement).
-  const placements = useCrewPlacementsOn(date, canRecord);
+  // The two lists feed only the closed "add someone" picker, so they are read when it first opens.
+  const [pickerOpened, setPickerOpened] = useState(false);
+  const readPeople = canRecord && pickerOpened;
+  const placements = useCrewPlacementsOn(date, readPeople);
   const placedIds = useMemo(() => [...new Set((placements.data ?? []).map((m) => m.worker_id))], [placements.data]);
-  const workers = useCrewWorkersByIds(placedIds, canRecord);
-  const peopleLoading = canRecord && (placements.isPending || (placedIds.length > 0 && workers.isPending));
+  const workers = useCrewWorkersByIds(placedIds, readPeople);
+  const peopleLoading = readPeople && (placements.isPending || (placedIds.length > 0 && workers.isPending));
   const failedLookup = placements.isError ? placements : placedIds.length > 0 && workers.isError ? workers : null;
   const peopleStatus = failedLookup ? 'error' : peopleLoading ? 'loading' : undefined;
   const [state, setState] = useState<TickState>(() => initialTickState(
@@ -60,7 +64,8 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
   const [errors, setErrors] = useState<Record<string, TickError>>({});
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(() => crew.members.length === 0 || crew.members.some((m) => !held.some((day) => day.worker_id === m.worker_id)));
+  // A clock-in whose hours are not set is something to save: the week cannot be sent until its hours exist (#3237).
+  const [dirty, setDirty] = useState(() => crew.members.length === 0 || crew.members.some((m) => !held.some((day) => day.worker_id === m.worker_id)) || anyHoursNotSet(state));
   const [problem, setProblem] = useState<string | null>(null);
   const statusLabel = (s: TickStatus) => ({
     unmarked: t('crews:status.notYetPresent', 'Not yet present'),
@@ -162,14 +167,15 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
     setBusy(true);
     const weekStart = isoWeekStart(date);
     const refused: string[] = [];
-    for (const m of crew.members) {
-      try { await generateWeek.mutateAsync({ workerId: m.worker_id, weekStart }); } catch (err) {
-        // A person with no present day that week has nothing to send; that is not a refusal.
-        if (!String((err as { message?: string })?.message ?? '').startsWith('ATT_WEEK_EMPTY')) {
-          refused.push(`${m.display_name}: ${writeError(err)}`);
-        }
+    // Four people at a time, one refresh after the last; each refusal is still reported by name, in crew order.
+    const results = await batch(() => settleLimited(crew.members, 4, (m) => generateWeek.mutateAsync({ workerId: m.worker_id, weekStart })));
+    results.forEach((r, i) => {
+      if (r.status !== 'rejected') return;
+      // A person with no present day that week has nothing to send; that is not a refusal.
+      if (!String((r.reason as { message?: string })?.message ?? '').startsWith('ATT_WEEK_EMPTY')) {
+        refused.push(`${crew.members[i].display_name}: ${writeError(r.reason)}`);
       }
-    }
+    });
     setBusy(false);
     if (refused.length > 0) setProblem(refused.join(' · '));
     else toast(t('crews:weekSent', 'Week sent for approval'), undefined, 'success');
@@ -191,6 +197,9 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
                 <StatusPill variant="warn">{hold === 'deferred' ? t('crews:release.status.deferred', 'Release deferred') : t('crews:release.status.pending', 'Release pending')}</StatusPill>
                 <span className="text-xs text-muted-foreground">{t('crews:release.heldReason', 'Cannot be recorded until their direct manager approves the medical release.')}</span>
               </span>
+            )}
+            {state.people[m.worker_id]?.hoursNotSet && (
+              <span className="block text-sm text-muted-foreground" data-testid={`hours-not-set-${m.worker_id}`}>{t('crews:clockedInNoHours', 'Clocked in, hours not entered')}</span>
             )}
             {m.followed && <span className="block text-xs text-muted-foreground">{t('crews:followedFrom', 'Followed from {{crew}}', { crew: m.from_crew_name ?? '—' })}</span>}
             {m.followed && canManage && (
@@ -279,7 +288,7 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
     <Card>
       <CardHead actions={<span className="text-sm text-muted-foreground" data-testid="attendance-present-count">
         {t('crews:presentOf', '{{present}} of {{total}} present', { present: presentCount, total: rows.length })}</span>}>
-        {crew.crew_code} · {crew.crew_name}
+        {crew.crew_name} · {crew.crew_code}
       </CardHead>
       <CardPad>
         {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}
@@ -301,10 +310,10 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
             {canRecord ? (
               <div className="w-full sm:max-w-sm">
                 <Combobox searchSurface="person-picker" module="crews" key={state.followers.length} id="attendance-add-follower" label={t('crews:addFollower', 'Add someone from another crew')} value={null}
-                  loadOptions={async () => addable} onChange={(v) => follow(v)} disabled={busy}
+                  loadOptions={async () => { setPickerOpened(true); return addable; }} onChange={(v) => follow(v)} disabled={busy}
                   statusOverride={peopleStatus} onRetry={() => void failedLookup?.refetch()}
                   placeholder={t('crews:addFollowerPlaceholder', 'Choose a person')}
-                  helper={!peopleStatus && addable.length === 0 ? t('crews:addFollowerNone', 'Nobody else is placed in a crew today.') : t('crews:addFollowerHint', 'For someone who joined this crew today without a loan. Their hours are recorded here.')}
+                  helper={pickerOpened && !peopleStatus && addable.length === 0 ? t('crews:addFollowerNone', 'Nobody else is placed in a crew today.') : t('crews:addFollowerHint', 'For someone who joined this crew today without a loan. Their hours are recorded here.')}
                   noun={t('crews:personNoun', 'person')} nounPlural={t('crews:personNounPlural', 'people')} />
               </div>
             ) : <span />}

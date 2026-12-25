@@ -118,7 +118,7 @@ const AdministrationRoleNames: React.FC = () => {
         description={t('administration:roleNames.intro', 'Rename the built-in roles to match your organisation. Only the displayed name changes; what each role can do stays the same.')}
         notice={
           isLoading ? <ListState variant="loading" />
-            : isError ? <ListState variant="error" onRetry={() => void refetch()} />
+            : isError ? <ListState variant="error" section={t('administration:roleNames.title', 'Role names')} onRetry={() => void refetch()} />
               : undefined
         }
       >

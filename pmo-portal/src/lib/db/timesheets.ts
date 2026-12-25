@@ -97,6 +97,42 @@ export async function listTimesheetsForReview(
   return normalised;
 }
 
+/** One page of the review list, with the figures the page shows around it. */
+export interface TimesheetReviewPage {
+  /** Sheets that match the filters and the search. */
+  total: number;
+  /** Every sheet the reader may see. */
+  all: number;
+  /** Everyone with a sheet, for the person filter. */
+  people: Array<{ id: string; full_name: string | null }>;
+  rows: TimesheetForReview[];
+}
+export type TimesheetReviewPageInput = TimesheetReviewFilters & {
+  search?: string;
+  page?: number;
+  pageSize?: number;
+  /** Read this one sheet and ignore the filters: a shared link to a week the page does not hold. */
+  sheetId?: string;
+};
+
+/** One page of the review list, filtered, searched and counted by the database. Newest week first. */
+export async function listTimesheetReviewPage(input: TimesheetReviewPageInput): Promise<TimesheetReviewPage> {
+  const { data, error } = await supabase.rpc('timesheet_review_page', {
+    p_from: input.from || undefined,
+    p_to: input.to || undefined,
+    p_project: input.projectId || undefined,
+    p_person: input.personId || undefined,
+    p_search: input.search || undefined,
+    p_page: input.page ?? 1,
+    p_size: input.pageSize ?? 25,
+    p_sheet: input.sheetId || undefined,
+  });
+  if (error) throw toAppError(error);
+  const page = data as unknown as TimesheetReviewPage | null;
+  if (!page || !Array.isArray(page.rows)) throw new AppError('The timesheet review list was not readable');
+  return page;
+}
+
 /**
  * List the given user's timesheets + entries for the caller's org. org_id is NEVER sent — RLS
  * (timesheets_select) scopes rows; passing the signed-in user's own id keeps it to own rows even

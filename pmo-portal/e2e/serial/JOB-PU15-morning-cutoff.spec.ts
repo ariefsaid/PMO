@@ -34,7 +34,7 @@ test('JOB-PU15 a request for tomorrow sent after the cut-off is refused naming t
 
     await requester.signIn(page);
     await page.goto('/material-requests/new');
-    await pickComboboxOption(page, page, /^project/i, new RegExp(SEED_PROJECT_NAME));
+    await pickComboboxOption(page, page, /^project/i, new RegExp(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
     await pickComboboxOption(page, page, /^work order/i, new RegExp(wo.wo_number));
     await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
     await page.getByLabel(/^quantity/i).fill('2');

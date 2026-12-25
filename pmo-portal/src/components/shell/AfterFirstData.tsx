@@ -45,10 +45,15 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
         if (firstContent.getAttribute('data-first-content') !== 'ready') return false;
         // The drawer starts translated beyond the right edge. Its mounted result owns
         // readiness even while it is still off screen and the page behind it is ready.
-        if (firstContent.closest('[data-drawer-panel]')) {
+        // The whole panel must have arrived: reads that start mid-slide redraw the page behind and stall the slide.
+        const panel = firstContent.closest('[data-drawer-panel]')?.getBoundingClientRect();
+        if (panel) {
           const rect = firstContent.getBoundingClientRect();
           const inView = rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
-            && rect.left < window.innerWidth && rect.top < window.innerHeight;
+            && rect.left < window.innerWidth && rect.top < window.innerHeight
+            // A pinch zoom narrows innerWidth but not the page, and the ceiling ends this wait in any case.
+            && (expired || (panel.right <= Math.max(window.innerWidth, document.documentElement.clientWidth) + 1
+              && panel.bottom <= Math.max(window.innerHeight, document.documentElement.clientHeight) + 1));
           if (!inView) {
             document.addEventListener('scroll', check, { capture: true, passive: true });
             window.addEventListener('resize', check);

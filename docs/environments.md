@@ -655,6 +655,19 @@ ALTER DATABASE postgres SET app.settings.service_role_key = '<service role key>'
 ALTER DATABASE postgres SET app.settings.telegram_cooldown_seconds = '900';  -- optional, default 900
 ```
 
+### Clock-in photo purge — secret and Vault rows (per deployed project)
+
+The function `checkin-photo-purge` (migration 3093) deletes clock-in photos after 90 days. It needs one function secret and two Vault rows, all created by hand per project and never committed:
+```bash
+supabase secrets set CHECKIN_PHOTO_PURGE_SECRET=<random bearer secret>
+supabase functions deploy checkin-photo-purge
+```
+```sql
+select vault.create_secret('https://<ref>.supabase.co/functions/v1/checkin-photo-purge', 'checkin_photo_purge_fn_url');
+select vault.create_secret('<the same secret>', 'checkin_photo_purge_fn_secret');
+```
+With either Vault row missing, the daily job fails with "clock-in photos are due for deletion" as soon as a photo is due, and the photos stay until the rows exist. After the setup, check `cron.job_run_details` for `checkin-photo-purge-tick`.
+
 ### BetterStack — monitors + status page checklist (AC-OF-012)
 
 - [ ] Monitor 1: the deployed FE URL (Cloudflare Pages), HTTP check, expect 200.

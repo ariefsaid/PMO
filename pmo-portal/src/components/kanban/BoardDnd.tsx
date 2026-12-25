@@ -45,7 +45,8 @@ export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverla
   const aim = (e: DragMoveEvent) => {
     const point = onReorder ? pointer.point : null;
     const id = String(e.active.id);
-    setTarget(point ? findDropTarget(point, 'data-drop-id', id, placeOf, !!e.over && isHome(id, String(e.over.id))) : null);
+    // No column under the pointer: the page scrolled on under a held card. It still lands at the end of its own column.
+    setTarget(point ? findDropTarget(point, 'data-drop-id', id, placeOf, !e.over || isHome(id, String(e.over.id))) : null);
   };
   const end = (e: DragEndEvent) => {
     const hit = target;
@@ -77,7 +78,8 @@ export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverla
           {children}
           <DropLine target={target} />
           {/* --motion-drawer-in / --ease-out: WAAPI easing can't read CSS vars */}
-          <DragOverlay dropAnimation={prefersReducedMotion() ? null : { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }}>{activeId ? renderOverlay(activeId) : null}</DragOverlay>
+          {/* The landing card must not catch the pointer: the next card can be under it for 200 ms. */}
+          <DragOverlay style={{ pointerEvents: 'none' }} dropAnimation={prefersReducedMotion() ? null : { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }}>{activeId ? renderOverlay(activeId) : null}</DragOverlay>
         </DndContext>
       </div>
     </ActiveCard.Provider>

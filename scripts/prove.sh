@@ -146,9 +146,9 @@ else
   fi
   cd "$root/pmo-portal" || exit 1
   run "repo guards" npm run --silent check:guards
-  # ponytail: one whole-tree unit test that a page change can break far from its own tests (batch 2 CI, 12 Dec).
-  # More such tests join this line when CI finds one; the full unit suite stays in CI's shards.
-  run "table id guard" "$root/scripts/with-test-lock.sh" npx vitest run src/components/templates/table/__tests__/DataTable.tableIds.test.ts
+  # The unit tests that scan the source tree: a change can break them far from its own tests (batch 2, 12 Dec; #3752).
+  # They take about 20 s together; the full unit suite stays in CI's shards.
+  run "source tree tests" "$root/scripts/with-test-lock.sh" bash -c 'files=$(grep -rlE "readdirSync|\bclosure\(" src pages test --include="*.test.ts" --include="*.test.tsx") && [ -n "$files" ] && npx vitest run $files'
   run "typecheck" "$root/scripts/with-test-lock.sh" npm run --silent typecheck
   run "lint" npm run --silent lint:ci
 fi

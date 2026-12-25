@@ -33,6 +33,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAssignInvoiceProject, useSalesInvoices, useIncomingPayments } from '@/src/hooks/useRevenue';
 import { useClientCompanyOptions, useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
 import { useProjects } from '@/src/hooks/useProjects';
+import { projectQuery } from '@/src/lib/routeQueries/useProjects';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { InvoiceProjectModal } from '@/src/components/InvoiceProjectModal';
 import { canAttributeInvoice } from '@/src/lib/invoiceProjectAssignment';
@@ -115,9 +116,9 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const [queuePageSize, setQueuePageSize] = useState(50);
   // The client list names a customer filter and checks a create-for-project link; the create form reads its own.
   const customerOptionsQuery = useClientCompanyOptions(Boolean(searchParams.get('customer')) || (searchParams.get('create') === '1' && Boolean(searchParams.get('project'))));
-  const projectOptionsQuery = useInvoiceProjectOptions();
+  // One invoice record names its single project by id (below); only the list and its forms read every project.
+  const projectOptionsQuery = useInvoiceProjectOptions({ enabled: !invoiceId });
   const projectOptions = projectOptionsQuery.data;
-  const projectOptionsPending = projectOptionsQuery.isPending;
   const projectOptionsById = useMemo(() => new Map((projectOptions ?? []).map((option) => [option.value, option])), [projectOptions]);
   const projectsQuery = useProjects({ enabled: embedded });
   const projectsById = useMemo(() => new Map((projectsQuery.data ?? []).map((project) => [project.id, project])), [projectsQuery.data]);
@@ -185,9 +186,15 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     enabled: Boolean(invoiceId && currentUser?.org_id),
     retry: false,
   });
+  const recordProjectId = invoiceId ? (unlisted.isSuccess ? unlisted.data?.project_id : listedTarget?.project_id) ?? undefined : undefined;
+  const recordProject = useQuery({ ...projectQuery(currentUser?.org_id, recordProjectId), staleTime: 60_000 });
+  // The project's contractual name: from the loaded options, or on a record address from the one project read by id.
+  const contractualProjectName = (projectId: string | null | undefined) =>
+    projectOptionsById.get(projectId ?? '')?.contractualName ?? (invoiceId && projectId && projectId === recordProjectId ? recordProject.data?.name : undefined);
+  const projectOptionsPending = invoiceId ? recordProject.isPending && recordProject.fetchStatus !== 'idle' : projectOptionsQuery.isPending;
   const invoiceDisplayLabel = (inv: SalesInvoiceRow) => {
     if (inv.si_number) return inv.si_number;
-    const project = projectOptionsById.get(inv.project_id ?? '')?.contractualName;
+    const project = contractualProjectName(inv.project_id);
     const context = project || inv.customer_name || t('financeCopy.unnamedInvoice', 'invoice');
     return t('financeCopy.draftInvoiceForProject', 'Draft invoice · {{project}}', { project: context });
   };
@@ -273,7 +280,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         </p>
       );
     }
-    const project = projectOptionsById.get(inv.project_id ?? '')?.contractualName;
+    const project = contractualProjectName(inv.project_id);
     const projectContext = project
       ?? (inv.project_id
         ? projectOptionsPending
@@ -412,19 +419,12 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         || [projectOptionsById.get(inv.project_id ?? '')].some((o) => o && (o.label.toLowerCase().includes(q) || o.contractualName?.toLowerCase().includes(q))));
   }, [all, canApproveDraft, currentUser?.id, search, organizationToday, projectOptionsById, searchParams, statusFilter]);
 
-  // FIN-S1: "Overdue only" is also the oldest-overdue-first view, so it needs no separate sort control.
-  const sortedInvoicesBase = useMemo(() => {
-    if (searchParams.get('overdue') !== 'true') return filtered;
-    return filtered
-      .map((invoice, index) => ({
-        invoice,
-        index,
-        // #1457: the one shared overdue rule also provides the oldest-first sort age.
-        age: clientInvoiceOverdueDays(invoice, organizationToday) ?? 0,
-      }))
-      .sort((a, b) => b.age - a.age || a.index - b.index)
-      .map(({ invoice }) => invoice);
-  }, [filtered, organizationToday, searchParams]);
+  // The oldest overdue invoice comes first in every view (DS-7); the rest keep the server's order.
+  const sortedInvoicesBase = useMemo(() => filtered
+    // #1457: the one shared overdue rule also provides the oldest-first sort age.
+    .map((invoice, index) => ({ invoice, index, age: Math.max(0, clientInvoiceOverdueDays(invoice, organizationToday) ?? 0) }))
+    .sort((a, b) => b.age - a.age || a.index - b.index)
+    .map(({ invoice }) => invoice), [filtered, organizationToday]);
   // C6: the Amount header states the basis most listed amounts share, once; only rows on another basis carry their own.
   const sharedTaxBasis = useMemo(() => {
     if (!embedded) return null;
@@ -506,7 +506,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   }
 
   if (invoiceId) {
-    return <SalesInvoiceDetail viewTarget={viewTarget} isPending={!viewTarget && !unlisted.isError && unlisted.isPending && unlisted.fetchStatus !== 'idle'} isError={!viewTarget && unlisted.isError} data={unlisted.isSuccess ? NONE : data} organizationToday={organizationToday} onBack={handleBack} refetch={() => { void unlisted.refetch(); }} recordPrimaryAction={recordPrimaryAction} invoiceDisplayLabel={invoiceDisplayLabel} projectName={viewTarget ? projectOptionsById.get(viewTarget.project_id ?? '')?.contractualName ?? null : null} receiptAwaitingOdoo={viewTarget ? receiptAwaitingOdooForInvoice(viewTarget) : false} odoo={odoo} may={may} pdfDownload={pdfDownload} dialogs={<SalesInvoiceDialogs actions={actions} submitFallback={invoiceDisplayLabel} />} />;
+    return <SalesInvoiceDetail viewTarget={viewTarget} routeInvoiceId={canView ? invoiceId : null} isPending={!viewTarget && !unlisted.isError && unlisted.isPending && unlisted.fetchStatus !== 'idle'} isError={!viewTarget && unlisted.isError} data={unlisted.isSuccess ? NONE : data} organizationToday={organizationToday} onBack={handleBack} refetch={() => { void unlisted.refetch(); }} recordPrimaryAction={recordPrimaryAction} invoiceDisplayLabel={invoiceDisplayLabel} projectName={viewTarget ? contractualProjectName(viewTarget.project_id) ?? null : null} receiptAwaitingOdoo={viewTarget ? receiptAwaitingOdooForInvoice(viewTarget) : false} odoo={odoo} may={may} pdfDownload={pdfDownload} dialogs={<SalesInvoiceDialogs actions={actions} submitFallback={invoiceDisplayLabel} />} />;
   }
 
   const groupRowsBy = groupMode === 'client'

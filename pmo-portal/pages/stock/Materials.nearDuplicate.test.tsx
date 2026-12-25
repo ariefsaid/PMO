@@ -88,7 +88,7 @@ describe('near-duplicate warning on a new stock item (AC-NDI-001, 007)', () => {
 
     const notice = await within(dialog).findByTestId('similar-item-notice');
     expect(notice).toHaveTextContent('A similar item already exists');
-    expect(notice).toHaveTextContent('CEM-50 · Cement 50 kg');
+    expect(notice).toHaveTextContent('Cement 50 kg · CEM-50');
     expect(within(dialog).getByRole('button', { name: 'Create item' })).toBeEnabled();
   });
 

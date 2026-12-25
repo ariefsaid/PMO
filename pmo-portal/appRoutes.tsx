@@ -31,6 +31,7 @@ import { Navigate, matchPath, useLocation, useNavigate, useParams, useRoutes, ty
 import type { QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { ProjectOrdersViewer } from '@/src/hooks/useWorkOrders';
+import { incidentQuery, meetingQuery, personQuery, procurementDetailQuery, siteReportQuery, subjectDocumentsQuery } from '@/src/lib/routeQueries/recordDetails';
 import { preloadProjectActivity, preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadTask, preloadWorkOrder } from '@/src/lib/routeData';
 import { LoadingFallback } from './components/LoadingFallback';
 import { RouteCatalogues } from '@/src/lib/i18n/RouteCatalogues';
@@ -104,10 +105,10 @@ const PRELOAD_RULES: PreloadRule[] = [
             }
         }
     })),
-    ...Object.keys(PROJECT_TAB_CHUNKS)
-      .map((area) => `/projects/:projectId/${area}`)
-      .filter((path) => path !== '/projects/:projectId/orders' && path !== '/projects/:projectId/contract')
-      .map((path) => ({ path, data: preloadProjectEntry })),
+    // The section is written in these paths, so the entry gets it by name. `history` is the old address of Activity.
+    ...[...Object.keys(PROJECT_TAB_CHUNKS), 'history']
+      .filter((area) => area !== 'orders' && area !== 'contract')
+      .map((tab): PreloadRule => ({ path: `/projects/:projectId/${tab}`, data: (params, context, search) => preloadProjectEntry({ ...params, tab }, context, search) })),
     { path: '/projects/:projectId/overview', data: ({ projectId }, { client, orgId, overviewAccess }) => {
             if (projectId)
                 preloadProjectOverview(client, orgId, projectId, overviewAccess);
@@ -124,6 +125,24 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/work-orders/:id', data: ({ id }, { orgId, client }, _search, hash) => {
             if (id)
                 preloadWorkOrder(client, orgId, id, { primaryOnly: isWorkOrderChecksHash(hash ?? '') });
+        } },
+    // Detail pages: the record's own read starts with the navigation, under the page hook's key.
+    ...['/procurement/:procurementId', '/procurement/:procurementId/:tab'].map((path): PreloadRule => ({ path, data: ({ procurementId }, { orgId, client, viewer }) => {
+            if (procurementId) void client.prefetchQuery(procurementDetailQuery(orgId, procurementId, viewer?.id, viewer?.role));
+        } })),
+    ...['/meetings/:meetingId', '/meetings/:meetingId/:tab'].map((path): PreloadRule => ({ path, data: ({ meetingId }, { orgId, client }) => {
+            if (meetingId) void client.prefetchQuery(meetingQuery(orgId, meetingId));
+        } })),
+    ...['/incidents/:incidentId', '/incidents/:incidentId/:tab'].map((path): PreloadRule => ({ path, data: ({ incidentId }, { orgId, client }) => {
+            if (incidentId) void client.prefetchQuery(incidentQuery(orgId, incidentId));
+        } })),
+    { path: '/site-reports/:reportId', data: ({ reportId }, { orgId, client }) => {
+            if (reportId) void client.prefetchQuery(siteReportQuery(orgId, reportId));
+        } },
+    { path: '/equipment/people/:personId', data: ({ personId }, { orgId, client }) => {
+            if (!personId) return;
+            void client.prefetchQuery(personQuery(orgId, personId));
+            void client.prefetchQuery(subjectDocumentsQuery(orgId, 'person', personId));
         } },
     { path: '/tasks/:id', data: ({ id }, { orgId, client }) => {
             if (id)

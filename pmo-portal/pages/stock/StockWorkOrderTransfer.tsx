@@ -29,7 +29,7 @@ import { stockWorkOrderTransferRepository } from '@/src/lib/repositories/stockWo
 
 interface LineState { key: number; itemId: string; quantity: string }
 const PROJECT_KINDS = new Set(['site', 'yard', 'staging']);
-const itemOption = (r?: { itemId: string; itemCode: string; itemName: string; unitCode: string }) => (r ? { value: r.itemId, label: `${r.itemCode} - ${r.itemName}`, sub: r.unitCode, wrapLabel: true } : null);
+const itemOption = (r?: { itemId: string; itemCode: string; itemName: string; unitCode: string }) => (r ? { value: r.itemId, label: `${r.itemName} · ${r.itemCode}`, sub: r.unitCode, wrapLabel: true } : null);
 const woLabel = (w: { wo_number?: string | null; title?: string | null; id: string }): string => [w.wo_number, w.title].filter(Boolean).join(' - ') || w.id;
 
 /** Move leftover from one work order to another: a return from the first and an issue to the second, one document (#2691). Off until an Admin turns it on. */

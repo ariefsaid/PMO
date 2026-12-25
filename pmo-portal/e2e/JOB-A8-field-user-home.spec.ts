@@ -97,7 +97,7 @@ test('JOB-A8 a field user sees only their tasks, clock-in, deliveries and issues
   await expect(page).toHaveURL(/\/my$/, { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'My tasks' })).toBeVisible();
   await expect(page.getByText(taskName, { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Clock in' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Clock in' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'A delivery for you' })).toBeVisible();
   await expect(page.getByRole('link', { name: new RegExp(deliveryNumber) })).toContainText('Count and confirm');
   await expect(page.getByRole('heading', { name: 'Issues I reported' })).toBeVisible();

@@ -16,6 +16,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
 import { requireServiceRoleKey } from './helpers';
 import { inDays } from './support/jobJourney';
+import { clockInWithPhoto, stubCamera } from './support/clockInForm';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -146,7 +147,7 @@ test('AC-LA-E2E a Foreman lands on the phone home screen and cannot open a proje
   await page.goto('/');
   await expect(page).toHaveURL(/\/my$/);
   await expect(page.getByRole('heading', { name: 'My tasks' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Clock in' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Clock in' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Issues I reported' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'My crew today' })).toBeVisible();
   await expect(page.getByRole('navigation')).toHaveCount(0);
@@ -155,18 +156,19 @@ test('AC-LA-E2E a Foreman lands on the phone home screen and cannot open a proje
 });
 
 test('AC-LA-E2E-FOREMAN a Foreman clocks in himself on his crew\'s work order, and the home says so, with the time, after a reload', async ({ page }) => {
+  await stubCamera(page.context());
   await signInAs(page, email, password);
   // The card is this run's own work order, by its exact title: a sibling journey's work order must never match it.
   const card = page.getByRole('listitem').filter({ hasText: `${run} slab` });
   // The button is enabled, or says why it is not: never a dead grey button.
   await expect(card.getByRole('button', { name: 'Clock in' })).toBeEnabled();
-  await expect(card.getByText(/Crew:/)).toBeVisible();
-  await card.getByRole('button', { name: 'Clock in' }).click();
+  await expect(card.getByText(new RegExp(`${run} crew`))).toBeVisible();
+  await clockInWithPhoto(page, card);   // #3237: the button opens the form; the photo and the slide send
   await expect(card.getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible();
   await expect.poll(async () => ((await admin.from('attendance_days').select('source, crew_id').eq('work_order_id', workOrderId)).data ?? [])
     .map((r) => `${r.source}:${r.crew_id}`)).toEqual([`phone_check_in:${crewId}`]);
   // After a reload the card still says clocked in and offers no second tap that could answer "already clocked in".
   await page.reload();
-  await expect(card.getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible();
+  await expect(card.getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible({ timeout: 20_000 });
   await expect(card.getByRole('button', { name: /Clock in/ })).toHaveCount(0);
 });

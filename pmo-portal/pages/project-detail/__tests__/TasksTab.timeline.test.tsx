@@ -63,6 +63,8 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 import TasksTab from '../tabs/TasksTab';
+// The timeline loads its chart on demand. Loading it here keeps the module load out of the tests' waits.
+import '../ProjectGantt';
 
 // Two tasks with dates so the timeline has something to plot
 const seed = [

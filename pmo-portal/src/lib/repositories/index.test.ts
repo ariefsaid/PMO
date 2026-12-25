@@ -306,7 +306,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
     // #1989: listPage/count/listAll — the server-paged directory read, its head count, and the
     // full-set export read.
     expect(Object.keys(repositories.contact).sort()).toEqual(
-      ['archive', 'count', 'create', 'createActivity', 'delete', 'deleteActivity', 'get', 'list', 'listAll', 'listActivities', 'listActivitiesForContacts', 'listActivitiesForContactsPage', 'listActivitiesPage', 'listByCompany', 'listPage', 'update', 'updateActivity'].sort(),
+      ['archive', 'count', 'create', 'createActivity', 'delete', 'deleteActivity', 'get', 'list', 'listAll', 'listActivities', 'listActivitiesForContacts', 'listActivitiesForContactsPage', 'listActivitiesPage', 'listByCompany', 'listNames', 'listPage', 'update', 'updateActivity'].sort(),
     );
   });
 
@@ -438,13 +438,13 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
       ].sort(),
     );
     expect(Object.keys(repositories.timesheet).sort()).toEqual(
-      ['approve', 'createDraft', 'deleteEntry', 'list', 'listAwaitingApproval', 'listForReview', 'pushApproved', 'reject', 'submit', 'upsertEntries', 'saveWeek', 'reopen', 'attestNoErpDocument', 'listReopenableApproved', 'hasApprovalWork', 'getApprovalRoute', 'listPushesNeedingAttention', 'confirmEmployeeLink', 'getPushState'].sort(),
+      ['approve', 'createDraft', 'deleteEntry', 'list', 'listAwaitingApproval', 'listForReview', 'listReviewPage', 'pushApproved', 'reject', 'submit', 'upsertEntries', 'saveWeek', 'reopen', 'attestNoErpDocument', 'listReopenableApproved', 'hasApprovalWork', 'getApprovalRoute', 'listPushesNeedingAttention', 'confirmEmployeeLink', 'getPushState'].sort(),
     );
     expect(Object.keys(repositories.budget).sort()).toEqual(
       ['activateVersion', 'addDocumentLink', 'archiveVersion', 'cloneVersion', 'createLineItem', 'createVersion', 'deriveProjectBudget', 'deleteDraftVersion', 'deleteLineItem', 'findImportTargetDraft', 'findImportedLine', 'getActivationMode', 'getDistribution', 'importLine', 'listArchiveLiveTargets', 'listArchiveTargets', 'listDocumentLinks', 'listLegacyArchiveLiveTargets', 'listOrgDrafts', 'listVersions', 'precheckActivation', 'removeDocumentLink', 'resubmitVersion', 'returnVersion', 'saveDistribution', 'switchDraftMode', 'updateLineItem'].sort(),
     );
     expect(Object.keys(repositories.incident).sort()).toEqual(
-      ['addTask', 'count', 'create', 'createTask', 'delete', 'fileUrl', 'get', 'list', 'listFiles', 'listPage', 'mayTaskIncident', 'setRootCause', 'transition', 'update', 'uploadFile'].sort(),
+      ['addTask', 'count', 'create', 'createTask', 'delete', 'fileUrl', 'get', 'list', 'listFiles', 'listForSearch', 'listPage', 'mayTaskIncident', 'setRootCause', 'transition', 'update', 'uploadFile'].sort(),
     );
     expect(Object.keys(repositories.subcontractCertificates).sort()).toEqual(
       ['approve', 'bill', 'cancel', 'getSubcontractPoById', 'list', 'openBackcharges', 'prepare', 'prepareAcceptance', 'rateLines', 'recordBackcharge', 'returnToPreparer', 'searchSubcontractPos', 'setBackcharge', 'setDeselection', 'setRate', 'submit', 'subcontractPos', 'view'].sort(),

@@ -4,6 +4,8 @@ import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
   listWorkOrderClaimDocuments,
   listProjectWorkOrders,
+  listProjectWorkOrderNames,
+  listWorkOrderStatusesByProject,
   getWorkOrder,
   createWorkOrder,
   importWorkOrders,
@@ -67,6 +69,8 @@ export { milestoneRepository } from './milestones';
 export const workOrderRepository: WorkOrderRepository = {
   claimDocuments: (id) => wrap(() => listWorkOrderClaimDocuments(id)),
   list: (projectId) => wrap(() => listProjectWorkOrders(projectId)),
+  listNames: (projectId) => wrap(() => listProjectWorkOrderNames(projectId)),
+  listStatusesByProject: (projectIds) => wrap(() => listWorkOrderStatusesByProject(projectIds)),
   listAll: () => wrap(() => listAllWorkOrders()),
   listOpenForHome: () => wrap(listOpenWorkOrdersForHome),
   get: (id) => wrap(() => getWorkOrder(id)),
@@ -115,7 +119,7 @@ export const progressBillingRepository: ProgressBillingRepository = {
 /** Contract quantities (ADR-0091): allocations and BAST acceptances. Operational only — never dispatches to an ERP. */
 export const workOrderAcceptanceRepository: WorkOrderAcceptanceRepository = {
   listByProject: (projectId) => wrap(() => listProjectAcceptances(projectId)),
-  listByWorkOrder: (projectId, workOrderId) => wrap(() => listWorkOrderAcceptances(projectId, workOrderId)),
+  listByWorkOrder: (workOrderId) => wrap(() => listWorkOrderAcceptances(workOrderId)),
   listAwaitingConfirmation: () => wrap(() => listAcceptancesAwaitingConfirmation()),
   listLines: (workOrderId) => wrap(() => listWorkOrderLines(workOrderId)),
   listScope: (workOrderId) => wrap(() => listWorkOrderScope(workOrderId)),

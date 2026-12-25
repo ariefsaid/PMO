@@ -149,7 +149,7 @@ export async function getStockTransfer(id: string): Promise<StockTransfer | null
   const items = new Map((metadata.data ?? []).map((i) => [i.item_id, i]));
   return { ...transfer, fromWarehouseName: metadata.data?.[0]?.from_name, toWarehouseName: metadata.data?.[0]?.to_name,
     lines: transfer.lines.map((line) => { const item = items.get(line.itemId); return item ? { ...line,
-      itemName: `${item.item_code} - ${item.item_name}`, needsQualityCheck: item.needs_quality_check, proofRule: item.proof_rule as ProofRule } : line; }) };
+      itemName: `${item.item_name} · ${item.item_code}`, needsQualityCheck: item.needs_quality_check, proofRule: item.proof_rule as ProofRule } : line; }) };
 
 }
 export async function listHandoverConfirmations(transferId: string): Promise<HandoverConfirmation[]> {

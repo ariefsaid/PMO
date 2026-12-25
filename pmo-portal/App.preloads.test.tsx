@@ -18,7 +18,7 @@ vi.mock('@/src/lib/lazyWithPreload', () => {
 
 import { subscribeToRoutePreloads } from './App';
 import { preloadForPath } from './appRoutes';
-import { ProjectDetail, preloadsForPath, namespacesForPath } from './routePreload';
+import { ProjectDetail, preloadsForPath, namespacesForPath, preloadRuleForPath, FIRST_READ_CODE } from './routePreload';
 import { BillingTab, BudgetTab, ContractCascade, OverviewContent, ProjectSCurve, TasksTab, WorkOrdersTab } from './pages/project-detail/lazyProjectChunks';
 import { QueryClient } from '@tanstack/react-query';
 
@@ -29,7 +29,7 @@ it('preloads work in hand rather than treating its path as a project ID', () => 
   const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
   preloadForPath('/projects/work-in-hand', { orgId: 'org', client, overviewAccess: { may: () => true, realRole: 'Finance' } });
   expect(prefetch).not.toHaveBeenCalled();
-  expect(namespacesForPath('/projects/work-in-hand')).toEqual(['workInHand', 'financeHub']);
+  expect(namespacesForPath('/projects/work-in-hand')).toEqual(expect.arrayContaining(['workInHand', 'financeHub']));
   client.clear();
 });
 
@@ -100,7 +100,7 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     ['/settings/profile', ['profilePreferences']],
     ['/stock/ledger', ['stock']],
   ])('%s preloads %j', (route, expected) => {
-    expect(namespacesForPath(route)).toEqual(expected);
+    expect(namespacesForPath(route)).toEqual(expect.arrayContaining(expected));
   });
 
   it.each(['/finance/receivables/payments', '/finance/receivables/invoices', '/incoming-payments', '/sales-invoices'])(
@@ -113,7 +113,8 @@ describe('#2097: route preload rules load the route namespace in parallel with i
   it('preloadForPath asks i18next for the route namespaces (they ride with the chunk)', () => {
     const loadNamespaces = vi.spyOn(i18next, 'loadNamespaces').mockResolvedValue({} as never);
     preloadForPath('/projects');
-    expect(loadNamespaces).toHaveBeenCalledWith(['projects']);
+    expect(loadNamespaces).toHaveBeenCalledWith(namespacesForPath('/projects'));
+    expect(namespacesForPath('/projects')).toContain('projects');
     loadNamespaces.mockRestore();
   });
 
@@ -134,7 +135,7 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     ['/imprest', ['imprest', 'projects']],
     ['/material-requests', ['materialRequests', 'projects']],
   ])('%s preloads its first-paint copy', (route, expected) => {
-    expect(namespacesForPath(route)).toEqual(expected);
+    expect(namespacesForPath(route)).toEqual(expect.arrayContaining(expected));
   });
 
   it('every namespace a rule names is a real catalogue in en AND id', () => {
@@ -165,6 +166,18 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     }
   });
 
+  it('#3745: every page starts the wording of the shared parts with its code, so no late file redraws it', () => {
+    const [notFound] = preloadsForPath('/definitely/not/a/route');
+    for (const route of appRouteConfig) {
+      const pathname = route.path?.startsWith('/') ? route.path.replace(/\/$/, '') || '/' : null;
+      // An old address that only forwards has no page of its own here.
+      if (pathname === null || preloadsForPath(pathname)[0] === notFound) continue;
+      expect(namespacesForPath(pathname), pathname).toEqual(expect.arrayContaining(['ui', 'status', 'projects', 'recordFolders']));
+      expect(new Set(namespacesForPath(pathname)).size, pathname).toBe(namespacesForPath(pathname).length);
+    }
+    expect(namespacesForPath('/login')).toEqual([]);
+  });
+
   it('every route the app serves has a preload rule (a raw route without one shows English chrome)', () => {
     for (const route of appRouteConfig) {
       const pathname = route.path?.startsWith('/') ? route.path.replace(/\/$/, '') || '/' : null;
@@ -177,6 +190,9 @@ describe('#2097: route preload rules load the route namespace in parallel with i
 describe('preloadsForPath (#1834 route-entry preload rules)', () => {
   it('maps static routes to their single route chunk', () => {
     expect(preloadsForPath('/procurement')).toHaveLength(1);
+    // The old address only forwards to Purchases, so it starts the same code.
+    expect(preloadsForPath('/erp-purchases')).toEqual(expect.arrayContaining(preloadsForPath('/procurement')));
+    expect(namespacesForPath('/erp-purchases')).toEqual(expect.arrayContaining([...namespacesForPath('/procurement')]));
     expect(preloadsForPath('/timesheets')).toHaveLength(1);
     expect(preloadsForPath('/meetings')).toHaveLength(1);
   });
@@ -198,15 +214,15 @@ describe('preloadsForPath (#1834 route-entry preload rules)', () => {
     expect(detail[1].preload).toBe(create[1].preload);
   });
 
-  it('project detail navigation starts Overview and Tasks together', () => {
-    expect(preloadsForPath('/projects/41000000-0000-0000-0000-000000000001')).toEqual([ProjectDetail, OverviewContent, TasksTab]);
+  it('project detail navigation starts Overview without the Tasks code', () => {
+    expect(preloadsForPath('/projects/41000000-0000-0000-0000-000000000001')).toEqual([ProjectDetail, OverviewContent]);
   });
 
   it('a deep-linked lazy tab pulls the tab chunks in the same batch', () => {
-    expect(preloadsForPath('/projects/p1/budget')).toEqual([ProjectDetail, BudgetTab, TasksTab]);
+    expect(preloadsForPath('/projects/p1/budget')).toEqual([ProjectDetail, BudgetTab]);
     expect(preloadsForPath('/projects/p1/tasks')).toEqual([ProjectDetail, TasksTab]);
     // Contract renders cascade + billing tools + work orders together.
-    expect(preloadsForPath('/projects/p1/contract')).toEqual([ProjectDetail, ContractCascade, BillingTab, WorkOrdersTab, TasksTab]);
+    expect(preloadsForPath('/projects/p1/contract')).toEqual([ProjectDetail, ContractCascade, BillingTab, WorkOrdersTab]);
   });
 
   it('literal routes beat params: /projects/new is the create page, not the detail bundle', () => {
@@ -258,6 +274,14 @@ it.each(['checks', 'inspections', 'closeout'])('starts only the work order for a
   client.clear();
 });
 
+it("#3745 a page starts the file that reads its data together with its own code", () => {
+  // Without this the page draws first, asks for that file, and only then sends its first read.
+  const addresses = ['/stock/reorder', '/stock/new/receive', '/stock/documents/d1/edit', '/material-requests/m1/edit', '/procurement/p1', '/procurement/p1/items', '/sales-invoices/i1', '/views', '/my-tasks', '/finance/billing-board', '/site-reports/r1'];
+  expect(addresses.filter((address) => !(preloadRuleForPath(address)!.path in FIRST_READ_CODE))).toEqual([]);
+  // A row for an address that is not a page would never run.
+  expect(Object.keys(FIRST_READ_CODE).filter((path) => preloadRuleForPath(path)?.path !== path)).toEqual([]);
+});
+
 it('preserves a legacy Checks hash for the navigation preloader', async () => {
   const router = createMemoryRouter([{ path: '/' }, { path: '/work-orders/:id' }]);
   const calls: string[] = [];
@@ -268,13 +292,14 @@ it('preserves a legacy Checks hash for the navigation preloader', async () => {
   } finally { stop(); router.dispose(); }
 });
 
-it('#2919 starts the work order record and its allocations at route entry; #3079 the other tabs wait for their tab', () => {
+it('#2919 starts the work order record, its allocations and its acceptances at route entry; #3079 the other tabs wait for their tab', () => {
   const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockResolvedValue(undefined);
   try {
     preloadForPath('/work-orders/w1/cost', { orgId: 'o1', client: queryClient });
     expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toEqual([
       ['work-order', 'o1', 'w1'],
       ['work-order-lines', 'o1', 'wo', 'w1', 'scope'],
+      ['work-order-acceptances', 'o1', 'work-order', 'w1'], // #3733: the order ID in the address is enough
     ]);
     prefetch.mockClear();
     preloadForPath('/work-orders/w1');
@@ -300,7 +325,7 @@ it('#2919 starts work order reads during navigation, before the new page can com
     expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toContainEqual(['work-order', 'o1', 'w1']);
     finishLoader();
     await navigation;
-    expect(prefetch).toHaveBeenCalledTimes(2);
+    expect(prefetch).toHaveBeenCalledTimes(3);
   } finally {
     finishLoader();
     unsubscribe?.();
@@ -399,4 +424,29 @@ it('does not preload project reconciliation when billing is not visible', () => 
   } finally {
     prefetch.mockRestore();
   }
+});
+
+it.each([
+  ['/procurement/r1', ['procurement', 'org', 'r1', 'u1', 'Finance']],
+  ['/procurement/r1/lines', ['procurement', 'org', 'r1', 'u1', 'Finance']],
+  ['/meetings/r1', ['meeting', 'org', 'r1']],
+  ['/meetings/r1/minutes', ['meeting', 'org', 'r1']],
+  ['/incidents/r1', ['incident', 'org', 'r1']],
+  ['/incidents/r1/actions', ['incident', 'org', 'r1']],
+  ['/site-reports/r1', ['daily-site-reports', 'org', 'detail', 'r1']],
+  ['/equipment/people/r1', ['people', 'org', 'r1']],
+])('a detail page %s starts its record read under the page key', (path, key) => {
+  const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+  preloadForPath(path, { orgId: 'org', client, viewer: { id: 'u1', role: 'Finance' } as never });
+  expect(prefetch.mock.calls.map(([query]) => query.queryKey)).toContainEqual(key);
+  client.clear();
+});
+
+it('a person record starts its documents read with the person', () => {
+  const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+  preloadForPath('/equipment/people/r1', { orgId: 'org', client });
+  expect(prefetch.mock.calls.map(([query]) => query.queryKey)).toContainEqual(['document-expiry', 'org', 'subject', 'person', 'r1']);
+  client.clear();
 });

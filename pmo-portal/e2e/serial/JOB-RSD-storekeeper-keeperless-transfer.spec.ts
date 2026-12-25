@@ -51,8 +51,8 @@ test('JOB-RSD a storekeeper sends, a second storekeeper receives for a keeperles
     // 1. The storekeeper sends the transfer from the keeperless source.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await chooseOption(page, page, /From warehouse/, `${from.code} - ${from.name}`, from.name);
-    await chooseOption(page, page, /To warehouse/, `${to.code} - ${to.name}`, to.name);
+    await chooseOption(page, page, /From warehouse/, `${from.name} · ${from.code}`, from.name);
+    await chooseOption(page, page, /To warehouse/, `${to.name} · ${to.code}`, to.name);
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('option', { name: new RegExp(item.code) }).click();

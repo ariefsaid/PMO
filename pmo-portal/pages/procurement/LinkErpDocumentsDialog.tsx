@@ -44,7 +44,7 @@ const shared = (values: (string | null)[]) => (new Set(values.map(norm)).size ==
 /** FR-PFE-020 — pick an open purchase and link the documents to it. The server re-checks supplier, project, currency and gates. */
 export const LinkErpDocumentsDialog: React.FC<LinkErpDocumentsDialogProps> = ({ docs, projectId, onClose, onLinked, onPartiallyLinked }) => {
   const { t } = useTranslation('finance');
-  const { data: purchases, isPending: purchasesPending, isError: purchasesError, refetch: refetchPurchases } = useProcurements();
+  const { data: purchases, isPending: purchasesPending, isError: purchasesError, refetch: refetchPurchases } = useProcurements({ narrow: 'link' });
   const link = useLinkErpDocuments();
   const [target, setTarget] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);

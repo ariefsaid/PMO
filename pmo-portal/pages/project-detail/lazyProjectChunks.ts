@@ -36,13 +36,15 @@ export const ContractCascade = lazyWithPreload(() =>
 export const OrdersTab = lazyWithPreload(() =>
   import('../work-orders/WorkOrdersBoard').then((module) => ({ default: module.WorkOrdersBoard })),
 );
+/** Activity opens as a drawer over the Overview; its own address downloads it with the page. */
+export const ProjectActivityDrawer = lazyWithPreload(() => import('./ProjectActivity').then((module) => ({ default: module.ProjectActivityDrawer })));
 export const ProjectSCurve = lazyWithPreload(() => import('./ProjectSCurve'));
 
 /**
  * The contract tab renders ContractCascade around BillingTab (contract tools)
  * and WorkOrdersTab in one go, so preloading one means preloading all three —
  * otherwise the cascade chunk lands and the two inside it start a fresh
- * waterfall. Activity is not lazy (ProjectActivity is a static import).
+ * waterfall.
  * Exported for App.tsx's PRELOAD_RULES (deep-linked tab route entry).
  */
 /** Anything with the lazyWithPreload preload() handle — structural, so each
@@ -60,6 +62,7 @@ export const PROJECT_TAB_CHUNKS: Partial<Record<Area, Preloadable[]>> = {
   issues: [IssuesTab],
   documents: [DocumentsTab],
   contract: [ContractCascade, BillingTab, WorkOrdersTab],
+  activity: [ProjectActivityDrawer],
 };
 
 /** Preload every chunk the given project-detail area needs (idempotent). */

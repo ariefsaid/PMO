@@ -171,9 +171,10 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     return afterPaintIdle(() => setActivityProject(project.id));
   }, [overviewPending, panel, project.id, budgetContentReady]);
   useEffect(() => {
-    if (!firstContentReady || overviewPending || panel !== 'overview') return;
+    if (!firstContentReady || (overviewPending && panel === 'overview')) return;
     return afterPaintIdle(() => {
-      for (const next of AREAS) preloadProjectTab(next);
+      // Overview readies every section. Another section readies Tasks, the most opened one, once its own content shows.
+      for (const next of panel === 'overview' ? AREAS : ['tasks'] as const) preloadProjectTab(next);
     });
   }, [project.id, overviewPending, panel, firstContentReady]);
   const items: TabItem<Area>[] = areas.map((a) => {

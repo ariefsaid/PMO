@@ -38,7 +38,7 @@ const CrewCard: React.FC<{ row: CrewAttendanceRateRow; target: number | null }> 
       <Card>
         <CardHead actions={below ? <BelowTarget /> : undefined}>
           <span className="flex flex-wrap items-center gap-2">
-            {row.crew_code} · {row.crew_name}
+            {row.crew_name} · {row.crew_code}
           </span>
         </CardHead>
         <CardPad>
@@ -78,7 +78,7 @@ const AttendanceRate: React.FC = () => {
     { key: 'crew', header: t('crews:rate.crew', 'Crew'), kind: 'primary', rowHeader: true,
       cell: (row) => (
         <span className="flex flex-wrap items-center gap-2">
-          {row.crew_code} · {row.crew_name}
+          {row.crew_name} · {row.crew_code}
           {isBelowTarget(row) && <BelowTarget />}
         </span>
       ) },

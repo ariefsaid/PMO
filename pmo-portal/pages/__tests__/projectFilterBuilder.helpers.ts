@@ -20,11 +20,10 @@ export async function addBuilderFilter(
   if (options && options.getAttribute('aria-expanded') !== 'true') await user.click(options);
   await user.click(await screen.findByRole('button', { name: /^add filter$/i }, { timeout: 5000 }));
   await user.click(await builderOption(field));
-  // A field with one condition (the shared list chips) skips the condition step.
+  // A field with one condition skips the condition step and opens its values.
   const operator = opts.operator ?? 'is';
   const operatorOption = await builderOption(operator, 400).catch(() => null);
   if (operatorOption) await user.click(operatorOption);
-  else if ([opts.value ?? []].flat().length) await user.click(await screen.findByRole('button', { name: /^select…$/i }));
   for (const v of [opts.value ?? []].flat()) {
     await user.click(await builderOption(v));
   }

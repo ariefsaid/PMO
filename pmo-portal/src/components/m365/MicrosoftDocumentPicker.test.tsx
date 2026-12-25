@@ -3,12 +3,15 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useState } from 'react';
 import i18n from 'i18next';
-import idCatalogue from '../../../public/locales/id/common.json';
+import idCatalogueCommon from '../../../public/locales/id/common.json';
+import idCataloguePages from '../../../public/locales/id/commonPages.json';
 import { MemoryRouter } from 'react-router';
 import { axeViolations } from '@/src/components/__tests__/axe';
 import { AppError } from '@/src/lib/appError';
 import { MicrosoftDocumentPicker, type PickerContext } from './MicrosoftDocumentPicker';
 import { browseDrives, browseOneDrive, browseSites, getPersonalDrive, listChildren, searchDrive, type GraphItem, type GraphReadRequest } from '@/src/lib/m365/graphClient';
+// `commonPages` is `common`'s second fallback namespace: the Microsoft documents copy lives there.
+const idCatalogue = { ...idCatalogueCommon, ...idCataloguePages };
 
 const h = vi.hoisted(() => ({
   hook: {

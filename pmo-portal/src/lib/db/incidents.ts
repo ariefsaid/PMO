@@ -106,8 +106,16 @@ export async function listIncidents(params?: { status?: IncidentStatus; search?:
   });
 }
 
-/** One server page of the Incidents register. 50 matches the other server-paged lists. */
-export const INCIDENTS_PAGE_SIZE = 50;
+/** The two fields the search palette shows for an incident. */
+export type IncidentSearchRow = Pick<IncidentRow, 'id' | 'type'>;
+
+/** The whole register as id and type only: the search palette never shows the long text columns. */
+export async function listIncidentSearchRows(): Promise<IncidentSearchRow[]> {
+  return fetchAllPages((from, to) => supabase.from('incident_reports').select('id, type')
+    .order('incident_date', { ascending: false }).order('id', { ascending: true }).range(from, to)) as Promise<IncidentSearchRow[]>;
+}
+
+export { INCIDENTS_PAGE_SIZE } from './incidentsPageSize';
 
 /**
  * ONE server page of the register (#1991): the optional status filter and the type/location

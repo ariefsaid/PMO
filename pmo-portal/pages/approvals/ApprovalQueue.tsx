@@ -28,6 +28,8 @@ export interface DecisionQueueRowProps {
 // The accent is a selection mark the approved picture draws on the chosen row, not a status stripe on a card.
 const rowShell = (selected: boolean) => cn('relative flex items-center gap-2 pl-2', selected && 'bg-primary/10 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary');
 
+const MONEY_KINDS: ReadonlySet<DecisionQueueItem['kind']> = new Set(['procurement', 'expense', 'invoice', 'imprest']);
+
 export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   item,
   selected,
@@ -50,7 +52,6 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
 
   const requesterText = item.own ? t('approvalInbox:row.ownClaim', 'You submitted this claim') : item.requester
     ?? (item.kind === 'procurement' ? t('approvalInbox:row.unknownRequester', 'Unknown requester') : null);
-  const metaParts = [requesterText].filter(Boolean);
 
   const rowButton = (
     <SelectableTile
@@ -63,15 +64,18 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
     >
       <div data-testid="queue-row-head" className="flex min-w-0 items-baseline justify-between gap-3">
         <span className="line-clamp-2 min-w-0 break-words text-sm font-medium text-foreground" title={item.title}>{item.title}</span>
-        <span data-testid="queue-row-amount" className="shrink-0 text-right text-sm tabular-nums text-foreground">
-          {item.amountLabel ?? '—'}
-        </span>
+        {/* A decision that carries no money shows no dash; a money decision whose amount is unknown does (TE-4). */}
+        {(item.amountLabel || MONEY_KINDS.has(item.kind)) && (
+          <span data-testid="queue-row-amount" className="shrink-0 text-right text-sm tabular-nums text-foreground">
+            {item.amountLabel ?? '—'}
+          </span>
+        )}
       </div>
       <div data-testid="queue-row-meta" className="mt-0.5 flex min-w-0 items-baseline justify-between gap-3 text-xs text-muted-foreground">
-        <span className="min-w-0 truncate" title={[metaParts.join(' · '), item.code, item.kindLabel].filter(Boolean).join(' · ')}>
-          <span data-testid="queue-row-requester">{metaParts.length > 0 ? metaParts.join(' · ') : '—'}</span>
-          {item.code && !item.own && <>{' · '}<span data-testid="queue-row-code" className="record-id text-xs">{item.code}</span></>}
-          {' · '}<span data-testid="queue-row-kind">{item.kindLabel}</span>
+        <span className="min-w-0 truncate" title={[requesterText, item.code, item.kindLabel].filter(Boolean).join(' · ')}>
+          {requesterText && <><span data-testid="queue-row-requester">{requesterText}</span>{' · '}</>}
+          {item.code && !item.own && <><span data-testid="queue-row-code" className="record-id text-xs">{item.code}</span>{' · '}</>}
+          <span data-testid="queue-row-kind">{item.kindLabel}</span>
         </span>
         <span data-testid="queue-row-age" className="shrink-0 tabular-nums">
           {ageText}

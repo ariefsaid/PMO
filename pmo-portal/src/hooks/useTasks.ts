@@ -1,8 +1,10 @@
 import { taskQuery } from '@/src/lib/routeQueries/useTasks';
+import { useBatchedRefresh } from '@/src/hooks/useBatchedRefresh';
 import { invalidateTaskProjections } from './taskQueryKeys';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectTasksQuery } from '@/src/lib/projectRouteQueries';
+import { projectTasksTabQuery } from '@/src/lib/routeQueries/projectArea';
 import { repositories } from '@/src/lib/repositories';
 import type { TaskWithRefs, TaskInput, TaskPatch, TaskStatus } from '@/src/lib/db/tasks';
 import type { ProfileRow } from '@/src/lib/db/profiles';
@@ -32,10 +34,7 @@ export function useTasks(projectId: string, options?: { tab?: boolean; enabled?:
   const orgId = currentUser?.org_id;
   const query = useQuery<TaskWithRefs[] | ProjectTaskTabRead>({
     ...projectTasksQuery(orgId, projectId),
-    ...(options?.tab ? {
-      queryKey: ['tasks', orgId, projectId, 'tab'],
-      queryFn: () => repositories.task.listTab(projectId),
-    } : {}),
+    ...(options?.tab ? projectTasksTabQuery(orgId, projectId) : {}),
     enabled: Boolean(orgId) && Boolean(projectId) && options?.enabled !== false,
   });
   const related = query.data && !Array.isArray(query.data) ? query.data : undefined;
@@ -81,7 +80,9 @@ export function useTaskMutations(projectId: string) {
   const qc = useQueryClient();
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
-  const invalidate = () => invalidateTaskProjections(qc, orgId, projectId);
+  // `batch` holds the per-task refreshes of a fan-out (bulk edit) and refreshes once after the last task.
+  const { refresh, batch } = useBatchedRefresh(() => invalidateTaskProjections(qc, orgId, projectId));
+  const invalidate = () => { void refresh(); };
 
   // ADR-0056 / AC-CUA-060 — the per-task pending-push state for externally-owned writes. Keyed by
   // task id; only ever populated when `routeTaskWrite(projectId) === 'external'` (PMO-owned writes stay idle
@@ -216,5 +217,5 @@ export function useTaskMutations(projectId: string) {
     [],
   );
 
-  return { create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask };
+  return { batch, create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask };
 }

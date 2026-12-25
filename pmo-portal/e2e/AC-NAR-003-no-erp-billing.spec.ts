@@ -82,6 +82,8 @@ async function invoiceRow(page: Page) {
   const search = page.getByLabel(localized('Search sales invoices', 'Cari invoice penjualan'));
   await expect(search).toBeVisible({ timeout: 15_000 });
   await search.fill(`${tag} Client`);
+  // The list redraws when the search applies, which closes a row menu opened before it.
+  await expect(page.getByText(/^(?:Showing 1 of|Menampilkan 1 dari) \d+$/)).toBeVisible({ timeout: 15_000 });
   return page.getByRole('row').filter({ hasText: `${tag} Client` });
 }
 
@@ -149,7 +151,10 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await expect(item).toContainText(financeName);
   await expect(item).toContainText(/(?:Total due|Total tagihan)\s*\S*\s?1[.,]110[.,]000/i);
   await page.getByTestId('decision-bar').getByRole('button', { name: localized('Approve', 'Setujui') }).click();
+  // The open dialog already hides the queue row, so wait for the server's answer too, before the session or page changes.
+  const approved = page.waitForResponse((response) => response.url().includes('/rpc/transition_native_sales_invoice'));
   await page.getByRole('button', { name: localized('Approve invoice', 'Setujui invoice') }).click();
+  expect((await approved).ok()).toBe(true);
   await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
   row = await invoiceRow(page);
   await expect(row.getByText(localizedExact('Unpaid', 'Belum dibayar'))).toBeVisible({ timeout: 15_000 });

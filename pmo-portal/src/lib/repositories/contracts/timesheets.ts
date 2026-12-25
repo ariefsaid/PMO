@@ -10,6 +10,8 @@ import type { listPushesNeedingAttention, confirmEmployeeLink, getPushState } fr
 import type {
   TimesheetForReview,
   TimesheetReviewFilters,
+  TimesheetReviewPage,
+  TimesheetReviewPageInput,
   TimesheetRow,
   TimesheetWithEntries,
 } from '@/src/lib/db/timesheets';
@@ -34,6 +36,8 @@ export interface TimesheetRepository {
   list(userId: string, opts?: { fromWeek?: string; toWeek?: string }): Promise<TimesheetWithEntries[]>;
   /** 1124d-rolescreens: read-only org timesheet list for HR Officer / Admin review. */
   listForReview(filters?: TimesheetReviewFilters): Promise<TimesheetForReview[]>;
+  /** One page of that list, filtered and counted by the database. `listForReview` stays for the export. */
+  listReviewPage(input: TimesheetReviewPageInput): Promise<TimesheetReviewPage>;
   createDraft(weekStartDate: string, userId: string): Promise<TimesheetRow>;
   upsertEntries(entries: EntryUpsert[]): Promise<void>;
   deleteEntry(entry: string | import('@/src/lib/db/timesheets').TimesheetEntryDelete): Promise<void>;

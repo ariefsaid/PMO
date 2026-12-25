@@ -173,6 +173,11 @@ export interface MilestoneDate {
   projectId: string;
   name: string;
   targetDate: string; // YYYY-MM-DD
+  /**
+   * Whether the phase is finished (progress at 100 or more, the same rule as the phase list). Absent means
+   * the read did not say, and the calendar then claims neither "done" nor "late" for the phase.
+   */
+  done?: boolean;
 }
 
 /**
@@ -182,21 +187,26 @@ export interface MilestoneDate {
  * NEVER sent from the client. Empty ids short-circuit to [] (no round-trip). Milestones
  * with a null target_date are excluded server-side (OBS-CAL-001).
  */
-export async function getProjectsMilestoneDates(ids: string[]): Promise<MilestoneDate[]> {
+export async function getProjectsMilestoneDates(ids: string[], range?: { from: string; to: string }): Promise<MilestoneDate[]> {
   if (ids.length === 0) return [];
-  const data = await fetchAllPages((from, to) => supabase.rpc('get_projects_milestone_dates', { p_ids: ids })
+  // The window goes in as arguments so the function counts tasks only for the phases inside it (a filter on its
+  // result rows would run after the count). Both ends are inclusive.
+  const args = range ? { p_ids: ids, p_from: range.from, p_to: range.to } : { p_ids: ids };
+  const data = await fetchAllPages((from, to) => supabase.rpc('get_projects_milestone_dates', args)
     .order('target_date', { ascending: true }).order('id', { ascending: true }).range(from, to));
   const rows = (data ?? []) as Array<{
     id: string;
     project_id: string;
     name: string;
     target_date: string;
+    done?: boolean | null;
   }>;
   return rows.map((r) => ({
     id: r.id,
     projectId: r.project_id,
     name: r.name,
     targetDate: r.target_date,
+    ...(typeof r.done === 'boolean' ? { done: r.done } : {}),
   }));
 }
 

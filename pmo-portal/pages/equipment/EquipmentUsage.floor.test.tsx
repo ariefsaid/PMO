@@ -144,7 +144,7 @@ describe('Equipment usage floor — Add row', () => {
   const pickRow = async (kindLabel = 'Add') => {
     await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Equipment' }));
-    await userEvent.click(await screen.findByRole('option', { name: /EQU-1 · Loader 1/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Loader 1 · EQU-1/ }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Project' }));
     await userEvent.click(await screen.findByRole('option', { name: /EQU P1/ }));
     await userEvent.click(screen.getByRole('button', { name: kindLabel }));

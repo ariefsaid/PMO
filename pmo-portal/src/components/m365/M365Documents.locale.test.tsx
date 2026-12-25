@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import en from '../../../public/locales/en/common.json';
-import id from '../../../public/locales/id/common.json';
+import en from '../../../public/locales/en/commonPages.json';
+import id from '../../../public/locales/id/commonPages.json';
 
 // Flatten nested groups (procurement / budget / defaultLibrary / …) to dotted leaf keys.
 const flat = (o: unknown, prefix = ''): Record<string, string> =>

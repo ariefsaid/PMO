@@ -69,7 +69,7 @@ test('JOB-W9 a request over the free stock is marked borrowing and takes the bor
     // 2. Work order B asks for 70 — more than the 60 free. An engineer raises it on the New request screen.
     await requester.signIn(page);
     await page.goto('/material-requests/new');
-    await pickComboboxOption(page, page, /^project/i, new RegExp(`${run} project`));
+    await pickComboboxOption(page, page, /^project/i, new RegExp(`${run} project`), `${run} project`);
     await pickComboboxOption(page, page, /^work order/i, new RegExp(`WO-B-${run}`));
     await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
     await page.getByLabel(/^quantity/i).fill('70');

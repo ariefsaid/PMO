@@ -33,7 +33,7 @@ import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
-import { canShowProcurementHeadline, procurementHeadlineKey } from '@/src/lib/procurement/procurementHeadline';
+import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from '@/src/lib/procurement/procurementHeadline';
 import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { withLinkedDocuments } from '@/src/lib/procurement/procurementMoney';
 import { useProjects } from '@/src/hooks/useProjects';
@@ -51,7 +51,7 @@ import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import ProcurementBoard from '../components/ProcurementBoard';
 import { readProcurementView, writeProcurementView } from '@/src/hooks/useProcurementView';
 import type { ProcurementView } from '@/src/hooks/useProcurementView';
-import { useListWorkingSet } from '@/src/hooks/useListWorkingSet';
+import { useListWorkingSet, useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { ErpOrphansSection } from './procurement/ErpOrphansSection';
 import { needsYou, type NeedsYouResult } from './procurement/blocks/needsYou';
@@ -199,7 +199,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const scopedPurchaseRead = !fixedProjectId && isProjectManager;
   const legacyMayOrder = useMayOrderPurchases(!scopedPurchaseRead && (isEngineer || ownProjectsOnly));
   const legacyMayReadAllCases = usePurchaseCaseRead(!scopedPurchaseRead && (isEngineer || ownProjectsOnly));
-  const canSeeOrphans = !fixedProjectId && (realRole === 'Finance' || realRole === 'Admin');
+  const canSeeOrphans = !fixedProjectId && realRole != null && orphanTabRoles.has(realRole);
   // A Project Manager reads the certificates of the projects they manage (the list is RLS-scoped).
   const canSeeCertificates = !fixedProjectId && !isEngineer && (isProjectManager || may('view', 'subcontractCertificate'));
   const canApprove = realRole != null && APPROVAL_ROLES.has(realRole);
@@ -245,7 +245,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const mayOrder = scopedPurchaseRead ? scopedQuery.first?.mayOrder === true : legacyMayOrder;
   const mayReadAllCases = scopedPurchaseRead ? scopedQuery.first?.mayReadAllCases === true : legacyMayReadAllCases;
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !fixedProjectId && !scopedPurchaseRead && listScope.ready && loadProcurements && (!stageHeadline || fullListStarted) });
-  const projectProcurementsQuery = useProjectProcurements(fixedProjectId);
+  const projectProcurementsQuery = useProjectProcurements(fixedProjectId, { openCommitments: false });
   const { data, isPending, isError, refetch } = fixedProjectId ? projectProcurementsQuery : scopedPurchaseRead ? scopedQuery : companyQuery;
   // The import wizards' project and supplier lists are read when the More menu (their only entry) first opens.
   const [referencesWanted, setReferencesWanted] = useState(false);
@@ -319,12 +319,15 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   // has committed — a row click's `?open=` in particular — not onto this render's captured copy.
   const updateQuery = useUpdateQuery();
   const search = urlFilters.values.q;
+  // The typed text stays local and reaches the address after a pause, so the list is filtered once for the word, not once for each letter.
+  const [typedSearch, setTypedSearch] = useUrlSearchInput(search, (q) => updateQuery({ q }));
   const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
 
   // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
   // Older cached rows have no embedded document list. Never treat missing evidence as zero.
   const includesDocuments = scopedPurchaseRead && (data ?? scopedQuery.loaded ?? scopedQuery.first?.rows ?? []).every(row => Array.isArray(row.linkedPurchaseDocuments));
-  const legacyDocuments = useErpPurchases(fixedProjectId, { enabled: !includesDocuments && !isEngineer && afterFirstData });
+  // A project's list shows nothing until it has them, so there they start with the rows.
+  const legacyDocuments = useErpPurchases(fixedProjectId, { enabled: !includesDocuments && !isEngineer && (Boolean(fixedProjectId) || afterFirstData) });
   const scopedDocuments = useMemo(() => data?.flatMap(row => row.linkedPurchaseDocuments ?? []), [data]);
   const linkedDocuments = includesDocuments ? { data: scopedDocuments, isPending: false, isError: false, refetch } : legacyDocuments;
   const all = useMemo(() => {
@@ -486,8 +489,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     ? `exact:${workingSet.status}`
     : workingSet.status === 'Ordered' ? 'group:Ordered' : workingSet.status === 'All' ? '' : workingSet.status;
   const clearFilters = useCallback(() => {
+    setTypedSearch('');
     urlFilters.clear();
-  }, [urlFilters]);
+  }, [setTypedSearch, urlFilters]);
   const changeStatusFilter = useCallback((value: string) => {
     const status = value.startsWith('exact:') ? value.slice('exact:'.length) : value;
     urlFilters.setFilter('status', status === 'All' || !status ? '' : status);
@@ -710,8 +714,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       embeddedExportToOptions={embedOrphanExport}
       headerSecondaryActions={undefined}
       searchConfig={tab !== 'orphans' && ready ? {
-        value: search,
-        onChange: (value) => updateQuery({ q: value }),
+        value: typedSearch,
+        onChange: setTypedSearch,
         placeholder: t('search.label', 'Search procurements'),
         ariaLabel: t('search.label', 'Search procurements'),
         searchSurface: 'procurement-list',

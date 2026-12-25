@@ -58,9 +58,6 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
 vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: (opts?: unknown) => { procurementAsks.push(opts); return state.procurements; },
 }));
-vi.mock('@/src/hooks/usePMOverdueTasks', () => ({
-  usePMOverdueTasks: () => state.projectTasks,
-}));
 vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => state.myTasks }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-11-08' }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => state.orgDay }));
