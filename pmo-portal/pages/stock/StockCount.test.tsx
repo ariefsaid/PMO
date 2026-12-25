@@ -99,6 +99,17 @@ beforeEach(() => {
 });
 
 describe('StockCount', () => {
+  it('#3757: a reopened draft starts the warehouse, unit and keeper reads with the draft, not after it', async () => {
+    documents.get.mockReturnValue(new Promise(() => {}));
+    renderAt('/stock/documents/d1/edit');
+    await waitFor(() => {
+      expect(master.listWarehouses).toHaveBeenCalledTimes(1);
+      expect(master.listUnits).toHaveBeenCalledTimes(1);
+      expect(master.listKeepers).toHaveBeenCalledTimes(1);
+    });
+    expect(master.listItems).not.toHaveBeenCalled();
+  });
+
   it('keeps posting enabled for a nonempty invalid count and validates it inline', async () => {
     renderAt('/stock/new/count');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
