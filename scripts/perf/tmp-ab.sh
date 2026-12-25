@@ -2,7 +2,7 @@
 # throw-away: old and new read rules on a large organisation, first one narrowed person at a time, then 100 people
 set -uo pipefail
 DB="$(docker ps --format '{{.Names}}' | grep -x "supabase_db_$(sed -n 's/^project_id *= *"\(.*\)"/\1/p' supabase/config.toml)")"
-URL="$(supabase status -o env 2>/dev/null | sed -n 's/^API_URL="\(.*\)"/\1/p')"; echo "db $DB url $URL"
+URL="$(supabase status -o env 2>/dev/null | sed -n 's/^API_URL="\(.*\)"/\1/p')"; export SUPABASE_ANON_KEY="$(supabase status -o env 2>/dev/null | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')"; echo "db $DB url $URL"
 P=(docker exec -i "$DB" psql -U postgres -XqAt -v ON_ERROR_STOP=1); S=(docker exec -i "$DB" psql -U supabase_admin -d postgres -XqAt -v ON_ERROR_STOP=1)
 scripts/lib/net-lock.sh x supabase db reset 2>&1 | tail -2
 "${P[@]}" < scripts/perf/large-org-seed.sql | tail -2; "${P[@]}" < scripts/perf/large-org-field-seed.sql | tail -2; "${S[@]}" -c "vacuum analyze" 
@@ -28,6 +28,6 @@ do \$\$ declare a text[]; t0 timestamptz; c bigint; m numeric; begin
 select what||' | '||round(ms,1)||' ms | '||n||' rows' from r; rollback;
 Q
 done; }
-mix() { npm --prefix pmo-portal ls ws >/dev/null 2>&1; node scripts/perf/load-mix.mjs --users 100 --ramp 60 --duration 240 --url "$URL" --out "$HOME/tmp/ab-$1" 2>&1 | tail -3; echo "== $1"; sed -n 1,45p "$HOME/tmp/ab-$1/summary.md"; }
-one new; { echo 'begin;'; cat supabase/migrations/rollback/3097*.sql; echo 'commit;'; } | "${S[@]}"; one old
+mix() { mkdir -p "$HOME/tmp/ab-$1"; "${S[@]}" -c 'select pg_stat_statements_reset()' >/dev/null; node scripts/perf/load-mix.mjs --users 100 --ramp 60 --duration 240 --url "$URL" --out "$HOME/tmp/ab-$1" 2>&1 | tail -3; echo "== $1"; cat "$HOME/tmp/ab-$1/summary.md"; "${S[@]}" -c "select 'database seconds '||round((sum(total_exec_time)+sum(total_plan_time))::numeric/1000)||' calls '||sum(calls) from pg_stat_statements"; }
+{ echo 'begin;'; cat supabase/migrations/rollback/3097*.sql; echo 'commit;'; } | "${S[@]}"
 mix old; "${S[@]}" --single-transaction < supabase/migrations/3097_parent_checks_in_functions.sql; mix new
