@@ -10,6 +10,18 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.55.0](https://github.com/ariefsaid/PMO/compare/v0.54.1...v0.55.0) (2026-12-25)
+
+
+### Features
+
+* the new Calendar, phone clock-in with a photo, and faster pages ([#3755](https://github.com/ariefsaid/PMO/issues/3755)) ([0653bb5](https://github.com/ariefsaid/PMO/commit/0653bb59932a810ffe4037ad46410c464d97f2e2))
+
+
+### Bug Fixes
+
+* opening Equipment, the stock lists or a contact no longer crashes when the page asks for its list first ([4d9d4cf](https://github.com/ariefsaid/PMO/commit/4d9d4cf9ba8442813502beef0804b1123c62721f))
+
 ## [0.54.1](https://github.com/ariefsaid/PMO/compare/v0.54.0...v0.54.1) (2026-12-23)
 
 
