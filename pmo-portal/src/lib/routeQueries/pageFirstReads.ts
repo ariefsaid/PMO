@@ -14,7 +14,8 @@ import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
 import { crewsKey } from './listFirstReads';
 import { orgSwitchQuery } from './useOrgSwitch';
-import { subjectDocumentsQuery } from './recordDetails';
+import { certificateViewQuery, incidentQuery, incomingPaymentQuery, meetingQuery, procurementDetailQuery, quantityChangeQuery, salesInvoiceQuery, siteReportQuery, subjectDocumentsQuery } from './recordDetails';
+import { taskQuery } from './useTasks';
 import { erpPurchasesQuery, projectConsumptionQuery, salesInvoicesQuery } from './projectArea';
 import { defaultMonthRange, monthRangeDates } from '@/src/lib/stockFormat';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
@@ -248,6 +249,19 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       void start(projectConsumptionQuery(orgId, id, from, to));
     },
   },
+  // The record itself, under the page's own key, so it loads beside the page's code (#3757). Records with amounts wait for the price answer.
+  '/procurement/': { feature: 'procurement', reads: (id, { identity: { orgId, userId, profileRole }, start }) => { if (isPriceVisibilityResolved()) void start(procurementDetailQuery(orgId, id, userId, profileRole)); } },
+  '/sales-invoices/': { feature: 'sales_invoices', reads: (id, { identity: { orgId }, start, may }) => { if (may('view', 'salesInvoice') && isPriceVisibilityResolved()) void start(salesInvoiceQuery(orgId, id)); } },
+  '/incoming-payments/': { reads: (id, { identity: { orgId }, start, may }) => { if (may('view', 'salesInvoice') && isPriceVisibilityResolved()) void start(incomingPaymentQuery(orgId, id)); } },
+  '/quantity-changes/': { reads: (id, { identity: { orgId }, start }) => { if (isPriceVisibilityResolved()) void start(quantityChangeQuery(orgId, id)); } },
+  '/subcontract-certificates/': { feature: 'procurement', reads: (id, { identity: { orgId }, start }) => { if (isPriceVisibilityResolved()) void start(certificateViewQuery(orgId, id)); } },
+  '/meetings/': { reads: (id, { identity: { orgId }, start }) => void start(meetingQuery(orgId, id)) },
+  '/incidents/': { feature: 'incidents', reads: (id, { identity: { orgId }, start }) => void start(incidentQuery(orgId, id)) },
+  '/site-reports/': { reads: (id, { identity: { orgId }, start }) => void start(siteReportQuery(orgId, id)) },
+  '/tasks/': { reads: (id, { identity: { orgId }, start }) => { const { queryKey, queryFn } = taskQuery(orgId, id); void start({ queryKey, queryFn }); } },
+  '/material-requests/': { reads: (id, { identity: { orgId }, start }) => void start({ queryKey: ['material-requests', orgId, 'one', id], queryFn: () => import('@/src/lib/repositories/materialRequests').then(({ materialRequestRepository }) => materialRequestRepository.get(id)) }) },
+  '/stock/documents/': { feature: 'stock', reads: (id, { identity: { orgId }, start }) => void start({ queryKey: ['stock-document', orgId, id], queryFn: () => repositories.stock.documents.get(id) }) },
+  '/stock/transfers/': { feature: 'stock', reads: (id, { identity: { orgId }, start }) => void start({ queryKey: ['stock-transfer', orgId, id], queryFn: () => import('@/src/lib/repositories/stockTransfers').then(({ stockTransfersRepository }) => stockTransfersRepository.get(id)) }) },
   '/companies/': {
     feature: 'crm',
     // The company's projects and purchases carry prices, so the page starts those itself.

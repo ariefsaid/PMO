@@ -28,15 +28,12 @@ export const PAGE_COMMON_SHARE = 0.25;
  * Three more shared chunks take what it leaves (codeSplittingGroups). On a phone at 4x CPU and Fast 4G (26 Dec, four rounds) Home
  * showed its content 0.4 s sooner and a contract tab 0.2 s sooner. Sharing still more (from 2 pages in 100) loaded 46 kB more and gained nothing.
  */
-export const pageReach = new Map<string, number>();
-export const PAGE_UI_SHARE = 0.25;
-export const PAGE_LIB_SHARE = 0.1;
-export const PAGE_MORE_SHARE = 0.05;
-const reaches = (id: string, share: number): boolean => (pageReach.get(id) ?? 0) >= share;
+export const pageGroup = new Map<string, 'app-read' | 'app-lib' | 'app-ui' | 'app-more'>();
+export const PAGE_READ_SHARE = +(process.env.X_READ ?? 0.45);
+export const PAGE_UI_SHARE = +(process.env.X_UI ?? 0.25);
+export const PAGE_LIB_SHARE = +(process.env.X_LIB ?? 0.1);
+export const PAGE_MORE_SHARE = +(process.env.X_MORE ?? 0.05);
 const UI_MODULE = /\/node_modules\/(@base-ui|@floating-ui)\/|\/src\/components\//;
-export const isPageUiModule = (id: string): boolean => UI_MODULE.test(id) && reaches(id, PAGE_UI_SHARE);
-export const isPageLibModule = (id: string): boolean => !UI_MODULE.test(id) && !id.includes('/node_modules/') && reaches(id, PAGE_LIB_SHARE);
-export const isPageMoreModule = (id: string): boolean => !id.includes('/node_modules/') && reaches(id, PAGE_MORE_SHARE);
 /** Largest module source, in bytes, that may join the common chunk. */
 export const PAGE_COMMON_MAX_MODULE_BYTES = 8000;
 
@@ -61,7 +58,7 @@ const staticClosure = (root: string | undefined, info: (id: string) => { importe
 };
 
 /** `keepLight`: source files whose static graph must stay out of the common chunk, such as the first-paint hint modules. */
-export function startupGraph({ keepLight = [] }: { keepLight?: readonly string[] } = {}): Plugin {
+export function startupGraph({ keepLight = [], sharedReads = () => [] }: { keepLight?: readonly string[]; sharedReads?: (share: number) => readonly string[] } = {}): Plugin {
   return {
     name: 'startup-graph',
     apply: 'build',
@@ -82,8 +79,6 @@ export function startupGraph({ keepLight = [] }: { keepLight?: readonly string[]
       // The always-loaded vendor chunks; the chart package loads only with chart pages.
       const vendorLike = (id: string) => { const chunk = vendorChunkFor(id); return !!chunk && chunk !== 'vendor-recharts'; };
       for (const page of pages) for (const id of staticClosure(page, info, loaded)) if (id !== page) reach.set(id, (reach.get(id) ?? 0) + 1);
-      pageReach.clear();
-      for (const [id, count] of reach) pageReach.set(id, count / pages.length);
       // The table and form chunks bring their own imports along; a common module must not need one of those.
       const tableOrForm = new Set(ids.filter((id) => { const chunk = sharedChunkFor(id); return chunk && chunk !== 'app-shared-core'; })
         .flatMap((id) => [...staticClosure(id, info, loaded)]));
@@ -110,6 +105,29 @@ export function startupGraph({ keepLight = [] }: { keepLight?: readonly string[]
           pageCommonModules.delete(id);
           changed = true;
         }
+      }
+      // One module brings its imports along, so each chunk takes only modules that need nothing of the heavier kinds: data needs
+      // no screen part, a screen part needs no table or form. Otherwise a small data file loads the whole table chunk.
+      pageGroup.clear();
+      const heavy = (id: string) => { const chunk = sharedChunkFor(id); return chunk === 'app-shared-table' || (process.env.X_FORM === '1' && chunk === 'app-shared') || id.includes('/node_modules/recharts/'); };
+      const needs = new Map<string, { ui: boolean; heavy: boolean }>();
+      const needsOf = (id: string) => {
+        let found = needs.get(id);
+        if (!found) { const all = [...staticClosure(id, info, loaded)]; needs.set(id, found = { ui: all.some((dep) => UI_MODULE.test(dep)), heavy: all.some(heavy) }); }
+        return found;
+      };
+      for (const file of sharedReads(PAGE_READ_SHARE)) {
+        const root = find(file);
+        for (const id of staticClosure(root, info, loaded)) { if (process.env.X_WHY && needsOf(id).ui) console.log('READ-UI', file, id.split('/pmo-portal/')[1], (info(id)?.importedIds ?? []).filter((d) => UI_MODULE.test(d)).map((d) => d.split('/').pop()).join()); if (!id.includes('/node_modules/') && !needsOf(id).ui && !sharedChunkFor(id) && !firstPaintDataModules.has(id) && !keepLight.some((f) => id.endsWith('/' + f))) pageGroup.set(id, 'app-read'); }
+      }
+      for (const [id, count] of reach) {
+        if (pageGroup.has(id) || sharedChunkFor(id) || pageCommonModules.has(id) || firstPaintDataModules.has(id) || keepLight.some((file) => id.endsWith('/' + file))) continue;
+        const share = count / pages.length;
+        const { ui, heavy: big } = needsOf(id);
+        const own = !id.includes('/node_modules/');
+        if (!ui && !big && own && share >= PAGE_LIB_SHARE) pageGroup.set(id, 'app-lib');
+        else if (ui && !big && share >= PAGE_UI_SHARE) pageGroup.set(id, 'app-ui');
+        else if (own && share >= PAGE_MORE_SHARE && (process.env.X_MOREHEAVY === '1' || !big)) pageGroup.set(id, 'app-more');
       }
     },
   };

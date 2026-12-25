@@ -37,7 +37,9 @@ const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/
   '/finance/payables', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/projects/work-in-hand', '/finance/work-in-hand', '/sales',
   '/expiring-documents', '/equipment/expiring', '/administration/integrations'];
 /** Record pages whose first reads are in that file too. */
-const RECORD_FIRST_READ = /^\/(?:(?:companies|contacts)\/[^/]+(?:\/[^/]+)?|(?:equipment\/assets|expenses|imprest|views)\/(?!new$)[^/]+)$/;
+const RECORD_FIRST_READ = new RegExp('^/(?:(?:companies|contacts|procurement|meetings|incidents)/(?!new$|closing-time$)[^/]+(?:/[^/]+)?'
+  + '|procurement/[^/]+/purchase-orders/[^/]+/print'
+  + '|(?:equipment/assets|expenses|imprest|views|sales-invoices|incoming-payments|quantity-changes|subcontract-certificates|site-reports|tasks|material-requests|stock/documents|stock/transfers)/(?!new$|crews$|settings$)[^/]+)$');
 
 export interface EarlyIdentity {
   userId: string;

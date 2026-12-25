@@ -13,7 +13,7 @@
  * (`react-router-devtools`, `@react-router/*`).
  */
 
-import { isFirstPaintDataModule, isPageCommonModule, isPageLibModule, isPageMoreModule, isPageUiModule, isRouteTableModule, isStartupModule } from './startupGraph';
+import { isFirstPaintDataModule, isPageCommonModule, isRouteTableModule, isStartupModule, pageGroup } from './startupGraph';
 
 /** Chunk names are stable — they become long-lived browser cache keys. */
 export type VendorChunk =
@@ -138,11 +138,9 @@ export function codeSplittingGroups() {
     { name: 'app-entry', tags: ['$initial' as const] },
     { name: 'app-startup', test: isStartupModule },
     { name: 'app-routes', test: isRouteTableModule },
+    { name: (id: string) => pageGroup.get(id) ?? null },
     { name: (id: string) => sharedChunkFor(id) ?? null },
     { name: 'app-data', test: isFirstPaintDataModule },
     { name: 'app-common', test: isPageCommonModule },
-    { name: 'app-ui', test: isPageUiModule },
-    { name: 'app-lib', test: isPageLibModule },
-    { name: 'app-more', test: isPageMoreModule },
   ];
 }
