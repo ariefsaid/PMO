@@ -32,6 +32,7 @@ vi.mock('@/src/hooks/useTaskSourceIssues', () => ({ useTaskSourceIssues: () => (
 vi.mock('@/src/hooks/useTasks', () => ({
   useTask: () => h.taskDetail,
   useTasks: () => h.projectTasks,
+  useRelatedTasks: () => h.projectTasks,
   useAssignableProfiles: () => ({ data: [] }),
   useTaskMutations: () => ({
     create: { mutateAsync: vi.fn(), isPending: false },
