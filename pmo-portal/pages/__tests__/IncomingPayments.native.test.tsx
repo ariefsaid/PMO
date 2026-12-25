@@ -9,6 +9,7 @@ import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 
 const h = vi.hoisted(() => ({
+  projectReads: [] as Array<boolean | undefined>,
   // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
   customerOptions: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }],
   createPaymentMutate: vi.fn(async (_input: unknown): Promise<{ id: string }> => ({ id: 'ip-new' })),
@@ -51,7 +52,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useClientCompanyOptions: () => ({ data: h.customerOptions }),
-  useInvoiceProjectOptions: () => ({ data: [] }),
+  useInvoiceProjectOptions: (opts?: { enabled?: boolean }) => { h.projectReads.push(opts?.enabled); return { data: [] }; },
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, entity: string) => {
   if (action === 'create' && entity === 'incomingPayment') return h.role === 'Finance';
@@ -143,6 +144,7 @@ function mockPhoneViewport() {
 }
 
 beforeEach(async () => {
+  h.projectReads.length = 0;
   h.role = 'Finance';
   setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' });
   h.createPaymentMutate.mockReset();
@@ -226,6 +228,18 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     await user.click(screen.getByRole('menuitem', { name: 'View payment' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByTestId('incoming-payments-location')).toHaveTextContent('/finance/receivables?view=payments&open=ip-1');
+  });
+
+  it('W9 reads the project names only once a payment panel is open', async () => {
+    h.payments.data = [receipt()];
+    const view = renderAt('/incoming-payments?view=payments');
+    expect(h.projectReads.length).toBeGreaterThan(0);
+    expect(h.projectReads.every((enabled) => enabled === false)).toBe(true);
+    view.unmount();
+    h.projectReads.length = 0;
+    renderAt('/incoming-payments?view=payments&open=ip-1');
+    await screen.findByRole('dialog');
+    expect(h.projectReads.at(-1)).toBe(true);
   });
 
   it('Open full page shows the receipt record and Back returns to the payment list query', async () => {
