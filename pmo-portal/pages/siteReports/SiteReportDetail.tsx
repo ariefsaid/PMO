@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { safeTrack, trackFormOutcome, trackFormRetried, trackFormValidationFailed, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useReportDayHours } from '@/src/hooks/useAttendanceSecondRecords';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -145,6 +146,10 @@ const decisionIcon = (key: string): IconName => {
 const SiteReportDetail: React.FC = () => {
   const { reportId } = useParams<{ reportId: string }>();
   const query = useDailySiteReport(reportId);
+  // Both hours reads need only the URL id, so they start with the report instead of after it (#3757).
+  // The record below asks for the same keys, so it reuses these answers.
+  useDsrLookups(undefined, reportId, { idle: false, weather: false, items: false });
+  useReportDayHours(reportId);
   const { t } = useTranslation('siteReport');
   const navigate = useNavigate();
   const back = <div className="hidden max-[920px]:block"><BackBar label={t('title', 'Site reports')} onBack={() => navigate('/site-reports')} /></div>;
