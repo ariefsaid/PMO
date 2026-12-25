@@ -150,9 +150,9 @@ export async function listActivitiesForContactsPage(
  */
 export function listActivitiesForCompanyPage(companyId: string, cursor: ActivityCursor | null): Promise<ActivityPage> {
   return readActivityPage(
-    (q) => q.eq('contacts.company_id', companyId).is('contacts.archived_at', null),
+    (q) => q.eq('person.company_id', companyId).is('person.archived_at', null),
     cursor,
-    '*, contacts!inner(company_id, archived_at)',
+    '*, person:contacts!inner(company_id, archived_at)',
   );
 }
 

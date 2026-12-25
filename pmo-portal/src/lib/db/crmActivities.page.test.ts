@@ -118,9 +118,9 @@ describe('#3757 listActivitiesForCompanyPage', () => {
     h.result.value = { data: [row(0), row(1)], error: null };
     const page = await listActivitiesForCompanyPage('co1', null);
     expect(h.calls.from).toEqual(['crm_activities']);
-    expect(h.calls.select).toEqual(['*, contacts!inner(company_id, archived_at)']);
-    expect(h.calls.eq).toContainEqual(['contacts.company_id', 'co1']);
-    expect(h.calls.is).toContainEqual(['contacts.archived_at', null]);
+    expect(h.calls.select).toEqual(['*, person:contacts!inner(company_id, archived_at)']);
+    expect(h.calls.eq).toContainEqual(['person.company_id', 'co1']);
+    expect(h.calls.is).toContainEqual(['person.archived_at', null]);
     expect(h.calls.order).toEqual([
       ['occurred_at', { ascending: false }],
       ['id', { ascending: false }],
