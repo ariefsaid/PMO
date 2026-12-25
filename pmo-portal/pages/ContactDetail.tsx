@@ -56,12 +56,12 @@ const ContactDetail: React.FC = () => {
   const meetings = useContactMeetings(contactId);
   // The tab count is unknown until the history answers: undefined hides the count (#3546).
   const meetingCount = meetings.hasNextPage || meetings.isError ? undefined : meetings.data?.length;
-  // PGA02-004: the company directory backs this page's company field and the edit form's company
-  // select — its loading/error state is consumed, not discarded.
-  const { data: companyData, isPending: companiesPending, isError: companiesError, refetch: refetchCompanies } = useCompanyOptions();
   const { update, archive } = useContactMutations();
 
   const [editOpen, setEditOpen] = useState(false);
+  // PGA02-004: the company directory backs the edit form's company select only — its loading/error
+  // state is consumed, not discarded. The company name on the page is one read by id (#3757).
+  const { data: companyData, isPending: companiesPending, isError: companiesError, refetch: refetchCompanies } = useCompanyOptions({ enabled: editOpen });
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [logFormOpen, setLogFormOpen] = useState(false);
 
@@ -84,7 +84,6 @@ const ContactDetail: React.FC = () => {
   const canLog = may('create', 'contactActivity');
 
   const companies = useMemo(() => companyData ?? [], [companyData]);
-  const companyById = useMemo(() => new Map(companies.map((c) => [c.id, companyDisplayName(c)])), [companies]);
   const companyOptions = useMemo(
     () => companies.map((c) => ({ value: c.id, label: companyDisplayName(c) })),
     [companies],
@@ -158,8 +157,6 @@ const ContactDetail: React.FC = () => {
     );
   }
 
-  const companyName = companyById.get(contact.company_id) ?? '—';
-
   const companyOptionsState = companiesPending ? 'pending' as const : companiesError ? 'error' as const : 'ready' as const;
 
   const onMutationError = (err: unknown) => {
@@ -215,7 +212,7 @@ const ContactDetail: React.FC = () => {
         stats={[
           {
             label: t('contactDetail.field.company', 'Company'),
-            value: contact.company_id ? <CompanyNameRefValue companyId={contact.company_id} /> : companyName,
+            value: contact.company_id ? <CompanyNameRefValue companyId={contact.company_id} /> : '—',
           },
           {
             label: t('contactDetail.field.email', 'Email'),
@@ -357,57 +354,35 @@ const Field: React.FC<{ label: string; value: React.ReactNode }> = ({ label, val
 // ── PGA02-004: the contact's company reference, with the directory's states surfaced ──
 
 /**
- * The contact's company reference. A pending directory shows a loading hint, a failed one an
- * explicit unavailable + retry — never a bare dash that poses as "no company". A reference the
- * ready directory does not contain (typically a soft-archived company, which the directory
- * filters out) resolves through the single-company read, which still returns archived rows, and
- * is labelled as archived rather than silently dash-ed.
+ * The contact's company reference, read by id (one row, not the directory). A pending read shows a
+ * loading hint, a failed one an explicit unavailable + retry — never a bare dash that poses as "no
+ * company". A company the viewer cannot read is labelled unavailable; the single-company read still
+ * returns soft-archived rows, which are labelled as archived.
  */
 const CompanyNameRefValue: React.FC<{ companyId: string }> = ({ companyId }) => {
   const { t } = useTranslation();
-  const { data: companyData, isPending: companiesPending, isError: companiesError, refetch: refetchCompanies } = useCompanyOptions();
+  const { data, isPending, isError, refetch } = useCompany(companyId);
 
-  if (companiesPending) {
+  if (isPending) {
     return (
       <span className="text-muted-foreground" role="status">
         {t('contacts.form.company.loading', 'Loading companies…')}
       </span>
     );
   }
-  if (companiesError) {
+  if (isError) {
     return (
       <span className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">{t('contacts.companiesUnavailable', 'The company directory could not be loaded. Company names, filtering and export are unavailable.')}</span>
-        {refetchCompanies && (
-          <Button variant="outline" size="sm" onClick={() => void refetchCompanies()}>
+        {refetch && (
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
             {t('crm:retry', 'Retry')}
           </Button>
         )}
       </span>
     );
   }
-  const inDirectory = (companyData ?? []).find((c) => c.id === companyId);
-  if (inDirectory) {
-    return (
-      <Link
-        to={`/companies/${companyId}`}
-        className="text-primary-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {companyDisplayName(inDirectory)}
-      </Link>
-    );
-  }
-  return <CompanyRefOutsideDirectory companyId={companyId} />;
-};
-
-const CompanyRefOutsideDirectory: React.FC<{ companyId: string }> = ({ companyId }) => {
-  const { t } = useTranslation();
-  const { data, isPending, isError } = useCompany(companyId);
-
-  if (isPending) {
-    return <span className="text-muted-foreground">…</span>;
-  }
-  if (isError || !data) {
+  if (!data) {
     const unavailable = t('contactDetail.field.companyUnavailable', 'This company is not in your company directory.');
     return (
       <span

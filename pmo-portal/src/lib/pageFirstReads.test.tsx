@@ -60,7 +60,7 @@ import { useUserView } from '@/src/hooks/useUserViews';
 import { useIssueClosingReport, useIssueClosingReportSettings } from '@/src/hooks/useIssueClosingReport';
 import { addDays } from '@/src/lib/reports/months';
 import { useExpiringDocuments, useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';
-import { useCompany, useCompanyOptions } from '@/src/hooks/useCompanies';
+import { useCompany } from '@/src/hooks/useCompanies';
 import { useContact, useContactMeetings, useContactsByCompany } from '@/src/hooks/useContacts';
 import { useExpenseClaim, useExpenseClaimLines } from '@/src/hooks/useExpenseClaims';
 import { useImprestCounts, useImprestFloat, useImprestFloatChanges, useImprestFloatClaims, useImprestPlans, useImprestPosition, useImprestPostingStates, useImprestReplenishments } from '@/src/hooks/useImprest';
@@ -248,8 +248,8 @@ it('a company: the page finds the company and its contacts already read, on ever
   expect(await lateKeys('/companies/c2/contacts', 2, () => { useCompany('c2'); useContactsByCompany('c2'); })).toEqual([]);
 });
 
-it('a contact: the page finds the contact, its meetings and the company names already read', async () => {
-  expect(await lateKeys('/contacts/k1', 3, () => { useContact('k1'); useContactMeetings('k1'); useCompanyOptions(); })).toEqual([]);
+it('a contact: the page finds the contact and its meetings already read', async () => {
+  expect(await lateKeys('/contacts/k1', 2, () => { useContact('k1'); useContactMeetings('k1'); })).toEqual([]);
 });
 
 it('an expense: the page finds the record and its lines already read', async () => {

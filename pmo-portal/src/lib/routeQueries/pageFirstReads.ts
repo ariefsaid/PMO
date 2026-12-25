@@ -264,7 +264,6 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       if (!may('view', 'contact')) return;
       void start({ queryKey: ['contact', orgId, id], queryFn: () => repositories.contact.get(id) });
       void start(firstPage(['contact-meetings', orgId, id], () => repositories.meeting.listForContact(id, 0), 0));
-      void start({ queryKey: ['companies', orgId, 'options'], queryFn: ({ signal }) => repositories.company.listOptions(signal), staleTime: 5 * 60_000 });
     },
   },
   '/views/': {
