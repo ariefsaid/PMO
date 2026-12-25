@@ -344,6 +344,12 @@ it('does not start meeting secondary reads for a record that is still loading', 
   expect(readEnabled).toEqual({ attendees: false, grants: false, actions: false });
 });
 
+it('#3757: the action items start at once when their tab is the address, the other reads keep waiting', () => {
+  meetingState.isPending = true;
+  render(<AfterFirstDataContext.Provider value={false}>{pageTree('Project Manager', 'actionitems')}</AfterFirstDataContext.Provider>);
+  expect(readEnabled).toEqual({ attendees: false, grants: false, actions: true });
+});
+
 it('#3553: project search reads nothing until the author opens the picker in Edit details, then searches by text', async () => {
   projectPickerRead.mockImplementation(async ({ query }: { query: string }) => ({
     rows: [{ id: 'p9', name: 'Quay Wall', short_name: null, code: 'QW-9' }].filter((r) => !query || r.name.toLowerCase().includes(query.toLowerCase())),
