@@ -12,6 +12,12 @@ test('admin finds the nine Administration groups and their destinations', async 
   for (const [name, path] of [['Leave and phone check-in', '/administration/leave-phone'], ['Site clearance', '/administration/site-clearance'], ['Quantity change limit', '/administration/quantity-limit'], ['Work order import and opening balances', '/administration/setup-workflows'], ['Purchase types', '/administration/purchase-types'], ['Material requests', '/administration/material-requests'], ['Stock transfers and reservations', '/administration/stock-transfers'], ['Monthly equipment plan', '/administration/equipment-plan'], ['Equipment targets', '/administration/equipment-targets']]) {
     await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('href', path);
   }
+});
+
+test('admin opens each accounting and project settings group from the navigation', async ({ page }) => {
+  await pinEnglishLocale(page);
+  await signIn(page, 'admin@acme.test', { goto: '/administration/users' });
+  const nav = page.getByRole('navigation', { name: 'Administration sections' });
   for (const [name, id] of [['Tax and fiscal year', 'accounting-tax'], ['Spend approvals', 'accounting-approvals'], ['Purchasing rules', 'accounting-orders'], ['Costs and account mapping', 'accounting-posting'], ['Numbering and project lists', 'projects-numbering'], ['Daily site reports', 'projects-site'], ['Work orders', 'projects-work-orders'], ['Issues', 'projects-issues']]) {
     await nav.getByRole('link', { name, exact: true }).click();
     // The first accounting group is the page itself; every other group has its own anchor.

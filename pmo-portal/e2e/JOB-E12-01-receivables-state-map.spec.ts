@@ -14,7 +14,7 @@ const SEEDED_PAID_INVOICE_NUMBER = 'DEMO-SI-2402-001';
 const SEEDED_RECEIVED_PAYMENT_ID = 'b5010000-0000-0000-0000-000000000001';
 const SEEDED_RECEIVED_PAYMENT_NUMBER = 'DEMO-IP-2402-001';
 
-test('E12-REQ-01 Finance finds one paid invoice in tab, list row, drawer, record header and phone filter, all reading Lunas', async ({ page }) => {
+test('E12-REQ-01 Finance finds one paid invoice in tab, list row, drawer and record header, all reading Lunas', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await overrideProfile(page, localePatch('id'));
   await signIn(page, 'finance@acme.test');
@@ -51,9 +51,12 @@ test('E12-REQ-01 Finance finds one paid invoice in tab, list row, drawer, record
   await expect(recordHeader).toBeVisible();
   await expect(recordHeader.locator('[data-slot="badge"]', { hasText: 'Lunas' })).toBeVisible();
   await expect(recordHeader.locator('[data-slot="badge"]', { hasText: 'Dibayar' })).toHaveCount(0);
+});
 
-  // 2. Phone filter select reads "Lunas" for Paid.
+test('E12-REQ-01 Finance reads Lunas for a paid invoice in the phone filter and list', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await overrideProfile(page, localePatch('id'));
+  await signIn(page, 'finance@acme.test');
   await page.goto(`/finance/receivables?status=Paid&q=${encodeURIComponent(SEEDED_PAID_INVOICE_NUMBER)}`);
   const statusSelect = page.getByRole('combobox', { name: 'Filter berdasarkan status', exact: true });
   await expect(statusSelect).toBeVisible();
