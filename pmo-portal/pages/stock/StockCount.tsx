@@ -172,6 +172,12 @@ const StockCount: React.FC = () => {
   const { kind: kindParam, documentId } = useParams<{ kind: string; documentId: string }>();
   const existing = useStockDocument(documentId);
   const costs = useStockDocumentCosts(documentId);
+  // The currency, warehouse, unit and keeper reads do not use the draft: they start with it, and the form
+  // finds them already read (same keys, #3757). The item catalogue read stays in the form.
+  useGoverningCurrency({});
+  useStockWarehouses(false);
+  useStockUnits(true);
+  useMyStockLocations(true, { skipAdmin: true });
   if (documentId) {
     if (existing.isPending || costs.isPending) return <Shell title={t('kinds.count')}><ListState variant="loading" rows={4} framed /></Shell>;
     if (existing.isError || costs.isError) return <Shell title={t('kinds.count')}><ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => { void existing.refetch(); void costs.refetch(); }} /></Shell>;

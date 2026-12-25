@@ -16,7 +16,13 @@ export interface IncidentTaskLine {
   tasks: { id: string; name: string; status: string; assignee_id: string | null; end_date: string | null; project_id: string } | null;
 }
 /** An issue with its tasks (oldest first) embedded; `incident_tasks` is absent on legacy fixtures. */
-export type IncidentDetailRow = IncidentRow & { incident_tasks?: IncidentTaskLine[] };
+export type IncidentDetailRow = IncidentRow & {
+  incident_tasks?: IncidentTaskLine[];
+  /** The names the page shows, read with the issue; null when row security hides the row from the caller. */
+  assignee?: { full_name: string | null; email: string | null } | null;
+  project?: { name: string; short_name: string | null } | null;
+  work_order?: { wo_number: string | null; title: string } | null;
+};
 
 /**
  * The fields a "File incident" form supplies. org_id, status and reported_by are NEVER
@@ -169,7 +175,7 @@ export async function countIncidents(scope?: { projectId?: string; workOrderId?:
 export async function getIncident(id: string): Promise<IncidentDetailRow | null> {
   const { data, error } = await supabase
     .from('incident_reports')
-    .select('*, incident_tasks(created_at, tasks(id, name, status, assignee_id, end_date, project_id))')
+    .select('*, assignee:profiles!assignee_id(full_name, email), project:projects!project_id(name, short_name), work_order:work_orders!work_order_id(wo_number, title), incident_tasks(created_at, tasks(id, name, status, assignee_id, end_date, project_id))')
     .eq('id', id)
     .order('created_at', { referencedTable: 'incident_tasks', ascending: true })
     .maybeSingle();

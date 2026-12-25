@@ -20,7 +20,10 @@ const assetPages = (rows: unknown[], over: Record<string, unknown> = {}) => ({
   fetchNextPage: h.fetchAssetPage, refetch: vi.fn(), ...over,
 });
 vi.mock('@/src/hooks/useEquipment', () => ({
-  useEquipmentAssetPages: () => h.assets,
+  useEquipmentAsset: (id: string) => {
+    const a = h.assets as { data?: { pages: Array<{ rows: Array<{ id: string }> }> }; isPending: boolean; isError: boolean; refetch: () => void };
+    return { data: a.data ? a.data.pages.flatMap((page) => page.rows).find((row) => row.id === id) ?? null : undefined, isPending: a.isPending, isError: a.isError, refetch: a.refetch };
+  },
   useEquipmentCosting: (history?: boolean) => { h.costingArgs.push(history); return h.costing; },
   useEquipmentAllocations: () => h.allocations,
   useEquipmentUsage: (_range: unknown, options?: { enabled?: boolean }) => { h.usageEnabled.push(options?.enabled); return h.usage; },
@@ -208,17 +211,7 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     expect(screen.getByRole('group', { name: /calculation/i })).toHaveTextContent('—');
   });
 
-  it('C8b F2 an asset past the first page is reachable instead of being reported as not found', async () => {
-    h.assets = assetPages([{ id: 'a-other', code: 'EQU-9', name: 'Grader 9', default_unit: 'hours', external_ref: null, external_tier: null, archived_at: null }], { hasNextPage: true });
-    renderPage();
-    expect(screen.queryByText('This asset was not found')).toBeNull();
-    expect(screen.getByText('1 loaded, more available')).toBeInTheDocument();
-    expect(screen.getByText('This machine may be on a later page.')).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Load more' }));
-    expect(h.fetchAssetPage).toHaveBeenCalledOnce();
-  });
-
-  it('C8b F2 with every page loaded, an absent asset is still reported as not found', () => {
+  it('#3757 an absent or archived asset is reported as not found', () => {
     h.assets = assetPages([{ id: 'a-other', code: 'EQU-9', name: 'Grader 9', default_unit: 'hours', external_ref: null, external_tier: null, archived_at: null }]);
     renderPage();
     expect(screen.getByText('This asset was not found')).toBeInTheDocument();

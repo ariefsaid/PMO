@@ -9,7 +9,7 @@ const { contact, meeting } = vi.hoisted(() => ({
     list: vi.fn(),
     listByCompany: vi.fn(),
     listActivitiesPage: vi.fn(),
-    listActivitiesForContactsPage: vi.fn(),
+    listActivitiesForCompanyPage: vi.fn(),
     get: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -168,28 +168,29 @@ describe('useContactMeetings (DD-MTG-6)', () => {
 });
 
 describe('useCompanyActivities', () => {
-  it('reads the newest page for the company contacts in one batched call', async () => {
-    contact.listActivitiesForContactsPage.mockResolvedValue({ rows: [{ id: 'a9' }], nextCursor: null });
-    const { result } = renderHook(() => useCompanyActivities(['ct2', 'ct1']), { wrapper: wrap(freshClient()) });
+  it('reads the newest page by company id in one call, without the contact list', async () => {
+    contact.listActivitiesForCompanyPage.mockResolvedValue({ rows: [{ id: 'a9' }], nextCursor: null });
+    const { result } = renderHook(() => useCompanyActivities('co1'), { wrapper: wrap(freshClient()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(contact.listActivitiesForContactsPage).toHaveBeenCalledWith(['ct2', 'ct1'], null);
+    expect(contact.listActivitiesForCompanyPage).toHaveBeenCalledWith('co1', null);
+    expect(contact.listByCompany).not.toHaveBeenCalled();
     expect(result.current.data).toEqual([{ id: 'a9' }]);
   });
 
-  it('stays disabled with no contacts', () => {
-    const { result } = renderHook(() => useCompanyActivities([]), { wrapper: wrap(freshClient()) });
+  it('stays disabled with no company id', () => {
+    const { result } = renderHook(() => useCompanyActivities(undefined), { wrapper: wrap(freshClient()) });
     expect(result.current.fetchStatus).toBe('idle');
-    expect(contact.listActivitiesForContactsPage).not.toHaveBeenCalled();
+    expect(contact.listActivitiesForCompanyPage).not.toHaveBeenCalled();
   });
 
   it('logging an activity refetches the loaded timeline so the new row is on top', async () => {
-    contact.listActivitiesForContactsPage
+    contact.listActivitiesForCompanyPage
       .mockResolvedValueOnce({ rows: [{ id: 'old' }], nextCursor: null })
       .mockResolvedValue({ rows: [{ id: 'new' }, { id: 'old' }], nextCursor: null });
     contact.createActivity.mockResolvedValue({ id: 'new' });
     const client = freshClient();
     const { result } = renderHook(
-      () => ({ acts: useCompanyActivities(['ct1']), mut: useContactMutations() }),
+      () => ({ acts: useCompanyActivities('co1'), mut: useContactMutations() }),
       { wrapper: wrap(client) },
     );
     await waitFor(() => expect(result.current.acts.isSuccess).toBe(true));

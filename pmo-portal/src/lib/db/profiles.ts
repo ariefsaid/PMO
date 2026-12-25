@@ -32,3 +32,11 @@ export async function listOrgProfileNames(): Promise<Array<Pick<ProfileRow, 'id'
     supabase.from('profiles').select('id,full_name').order('full_name').order('id').range(from, to),
   );
 }
+
+/** Display names for the listed ids only; RLS scopes the lookup to the viewer's organisation. */
+export async function listProfileNamesByIds(ids: readonly string[]): Promise<Array<Pick<ProfileRow, 'id' | 'full_name'>>> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from('profiles').select('id,full_name').in('id', [...ids]).limit(ids.length);
+  if (error) throw toAppError(error);
+  return data ?? [];
+}

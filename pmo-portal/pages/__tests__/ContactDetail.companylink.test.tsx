@@ -61,6 +61,7 @@ vi.mock('@/src/hooks/useContacts', () => ({
 
 vi.mock('@/src/hooks/useCompanies', () => ({
   useCompanyOptions: () => companiesState,
+  useCompany: (id: string) => ({ data: companiesState.data.find((c) => c.id === id) ?? null, isPending: false, isError: false, refetch: vi.fn() }),
 }));
 
 import ContactDetail from '../ContactDetail';

@@ -6,6 +6,7 @@ import type { EquipmentRepository } from './contracts/equipment';
 
 export const equipmentRepository: EquipmentRepository = {
   listAssets: (offset) => wrap(() => dal.listAssets(offset)),
+  getAsset: (id) => wrap(() => dal.getAsset(id)),
   countAssets: () => wrap(() => dal.countAssets()),
   searchAssetPickerOptions: (input) => wrap(() => dal.searchAssetPickerOptions(input)),
   identitiesByIds: (ids) => wrap(() => dal.listAssetIdentitiesByIds(ids)),
@@ -21,7 +22,7 @@ export const equipmentRepository: EquipmentRepository = {
   approveWeek: (assetId, weekStart) => wrap(() => dal.approveWeek(assetId, weekStart)),
   archiveUsage: (id) => wrap(() => dal.archiveUsage(id)),
   listUsageTotals: (q) => wrap(() => dal.listUsageTotals(q)),
-  listCosting: (includeHistory) => wrap(() => dal.listCosting(includeHistory)),
+  listCosting: (includeHistory, assetId) => wrap(() => dal.listCosting(includeHistory, assetId)),
   saveCosting: (draft) => wrap(() => dal.saveCosting(draft)),
   endCosting: (settingKey, effectiveTo, expectedVersion) => wrap(() => dal.endCosting(settingKey, effectiveTo, expectedVersion)),
   previewCosting: (draft) => wrap(() => dal.previewCosting(draft)),

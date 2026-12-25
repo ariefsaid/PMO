@@ -245,6 +245,15 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, fromWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, { fromWeek })) });
   }
   else if (path === '/work-orders' && url.searchParams.get('view') !== 'materials') prefetch(client, identity, { ...allWorkOrdersQuery(identity.orgId, identity.userId, identity.profileRole), queryFn: () => import('./repositories/workOrders').then(({ sessionWorkOrderReads }) => sessionWorkOrderReads.listAll(sessionClient())) });
+  else if (/^\/sales\/[^/]+$/.test(path)) {
+    // The old sales address opens the project page, so its project read starts now, behind the same feature switch (#3757).
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    if (!features || !(features.display.sales_pipeline ?? FEATURE_ENV_DEFAULT.sales_pipeline)) return;
+    try {
+      const id = decodeURIComponent(path.slice('/sales/'.length));
+      prefetch(client, identity, { ...projectQuery(identity.orgId, id), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.getWithRefs(sessionClient(), id, identity.orgId)) });
+    } catch { /* An invalid encoded route is handled by the router. */ }
+  }
   else {
     const project = /^\/projects\/([^/]+)(?:\/([^/]+))?$/.exec(path);
     const order = /^\/work-orders\/([^/]+)(?:\/([^/]+))?$/.exec(path);

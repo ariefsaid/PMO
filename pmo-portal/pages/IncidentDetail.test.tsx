@@ -9,7 +9,7 @@ import { AppError } from '@/src/lib/appError';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 
 // ── The single-incident hook + mutations are mocked; the page is the unit. ──
-const { woState, assigneeState, detailState, mutations, uploadEvidence, evidenceState, linkedTaskState, addTask } = vi.hoisted(() => ({
+const { assigneeState, directoryReads, detailState, mutations, uploadEvidence, evidenceState, linkedTaskState, addTask } = vi.hoisted(() => ({
   detailState: {
     data: undefined as Record<string, unknown> | null | undefined,
     isPending: false,
@@ -17,7 +17,7 @@ const { woState, assigneeState, detailState, mutations, uploadEvidence, evidence
     error: null as (Error & { code?: string }) | null,
     refetch: vi.fn(),
   },
-  woState: { data: [] as unknown, isPending: false, isError: false, isFetching: false, refetch: vi.fn() },
+  directoryReads: [] as Array<boolean | undefined>,
   assigneeState: { data: [] as { value: string; label: string }[] },
   uploadEvidence: vi.fn().mockResolvedValue({}),
   addTask: vi.fn().mockResolvedValue(undefined),
@@ -34,7 +34,7 @@ const { woState, assigneeState, detailState, mutations, uploadEvidence, evidence
 vi.mock('@/src/hooks/useIncidents', () => ({
   useIncident: () => detailState,
   useIncidentMutations: () => mutations,
-  useAssigneeOptions: () => ({ data: assigneeState.data }),
+  useAssigneeOptions: (opts?: { enabled?: boolean }) => { directoryReads.push(opts?.enabled); return { data: assigneeState.data }; },
   useSupervisorMayTask: () => false,
   useIncidentEvidenceMutations: () => ({ upload: { mutateAsync: uploadEvidence, isPending: false }, makeTask: { mutateAsync: vi.fn(), isPending: false }, addTask: { mutateAsync: addTask, isPending: false } }),
   useIncidentFiles: () => evidenceState,
@@ -43,18 +43,13 @@ vi.mock('@/src/hooks/useIncidentLinkedTask', () => ({ useIncidentLinkedTask: () 
 vi.mock('@/src/hooks/useIncidentTypes', () => ({
   useIncidentTypes: () => ({ data: [{ id: 't1', label: 'Near Miss', archived_at: null }, { id: 't2', label: 'Spill', archived_at: null }] }),
 }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrderNames: () => woState, useProjectWorkOrders: () => woState }));
+// The edit form lists the project's work orders.
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [], isPending: false, isError: false, isFetching: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 
 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-self', org_id: 'org-1' } }) }));
 
-// One project read by id backs the project-link display name on the detail page.
-const { linkedProject, useProject } = vi.hoisted(() => {
-  const linkedProject = { data: undefined as { id: string; name: string } | undefined };
-  return { linkedProject, useProject: vi.fn((_id: string | undefined) => linkedProject) };
-});
-vi.mock('@/src/hooks/useProjects', () => ({ useProject }));
 // Only the edit form lists projects.
 vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [] }) }));
 
@@ -94,14 +89,11 @@ const renderPage = (role: Role = 'Admin') => {
 };
 
 beforeEach(() => {
-  Object.assign(woState, { isFetched: false, data: [], isPending: false, isError: false, isFetching: false });
-  woState.refetch.mockClear();
+  directoryReads.length = 0;
   detailState.data = incident;
   detailState.isPending = false;
   detailState.isError = false;
   detailState.error = null;
-  linkedProject.data = undefined;
-  useProject.mockClear();
   evidenceState.data = [];
   linkedTaskState.data = { project_id: 'p1' };
   mutations.update.mutateAsync.mockClear().mockResolvedValue(undefined);
@@ -111,8 +103,7 @@ beforeEach(() => {
 
 describe('IncidentDetail — the reporter is told what happens next (walk fix JOB-ISSUE-REPORTER)', () => {
   it('names the person in charge, the next step, who can close it, and offers a photo', () => {
-    assigneeState.data = [{ value: 'u-boss', label: 'Pak Budi' }];
-    detailState.data = { ...incident, reported_by: 'u-self', assignee_id: 'u-boss', action: 'Barricade the area' };
+    detailState.data = { ...incident, reported_by: 'u-self', assignee_id: 'u-boss', assignee: { full_name: 'Pak Budi', email: null }, action: 'Barricade the area' };
     renderPage('Engineer');
     const panel = screen.getByTestId('incident-next-steps');
     expect(within(panel).getByText(/Person in charge: Pak Budi/)).toBeInTheDocument();
@@ -122,7 +113,6 @@ describe('IncidentDetail — the reporter is told what happens next (walk fix JO
   });
 
   it('with nobody in charge yet it says who assigns one', () => {
-    assigneeState.data = [];
     detailState.data = { ...incident, reported_by: 'u-self' };
     renderPage('Engineer');
     expect(within(screen.getByTestId('incident-next-steps')).getByText(/Nobody is in charge yet\. The project manager picks the person in charge\./)).toBeInTheDocument();
@@ -362,12 +352,10 @@ describe('IncidentDetail', () => {
   });
 
   it('AC-IN-PROJ-010: a linked incident renders a click-to-open Project link to /projects/:id', () => {
-    detailState.data = { ...incident, project_id: 'p1' };
-    linkedProject.data = { id: 'p1', name: 'Eastfield Phase 2' };
+    detailState.data = { ...incident, project_id: 'p1', project: { name: 'Eastfield Phase 2', short_name: null } };
     renderPage('Admin');
     const link = screen.getByRole('link', { name: /open eastfield phase 2/i });
     expect(link).toHaveAttribute('href', '/projects/p1');
-    expect(useProject).toHaveBeenCalledWith('p1');
   });
 
   it('AC-IN-PROJ-010: an unlinked incident shows the Project field em-dash, no link', () => {
@@ -412,70 +400,42 @@ describe('JOB-INCIDENT-RECORD a Project Manager works an issue’s tasks', () =>
   });
 });
 
-describe('#3546 IncidentDetail work order lookup states', () => {
+describe('#3757 IncidentDetail names the work order with the issue', () => {
   const linked = { ...incident, project_id: 'p1', work_order_id: 'w1' };
-  it('shows the work order number once resolved', () => {
-    detailState.data = linked;
-    woState.data = [{ id: 'w1', title: 'Pump install', wo_number: 'WO-0007' }];
+  it('shows the work order number read with the issue', () => {
+    detailState.data = { ...linked, work_order: { wo_number: 'WO-0007', title: 'Pump install' } };
     renderPage('Admin');
     expect(screen.getByText('WO-0007')).toBeInTheDocument();
   });
-  it('shows a loading label, not an ellipsis, while pending', () => {
-    detailState.data = linked;
-    woState.data = undefined;
-    woState.isPending = true;
-    renderPage('Admin');
-    expect(screen.getByText('Loading work order…')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Retry work order' })).not.toBeInTheDocument();
-  });
-  it('a failed read says unavailable and one Retry repeats the read', async () => {
-    detailState.data = linked;
-    woState.data = undefined;
-    woState.isError = true;
-    renderPage('Admin');
-    expect(screen.getByText('Work order unavailable')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry work order' }));
-    expect(woState.refetch).toHaveBeenCalledTimes(1);
-  });
-  it('leaves keyboard retry reachable while the failed lookup is pending again', async () => {
-    Object.assign(woState, { data: undefined, isPending: true, isFetched: true, isFetching: true });
-    detailState.data = linked;
-    renderPage('Admin');
-    const button = screen.getByRole('button', { name: 'Retry work order' });
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    button.focus();
-    await userEvent.keyboard('{Enter}');
-    expect(button).toHaveFocus();
-    expect(woState.refetch).not.toHaveBeenCalled();
-  });
-
-  it('a loaded list without it says not found; no project says unavailable with no Retry; no link shows a dash', () => {
-    detailState.data = linked;
+  it('a work order the viewer may not read says not found', () => {
+    detailState.data = { ...linked, work_order: null };
     renderPage('Admin');
     expect(screen.getByText('Work order not found')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Retry work order' })).not.toBeInTheDocument();
   });
-  it('a work order without a project is unavailable, not loading', () => {
-    detailState.data = { ...incident, project_id: null, work_order_id: 'w1' };
-    woState.data = undefined;
-    woState.isPending = true;
+  it('a work order without a project is unavailable', () => {
+    detailState.data = { ...incident, project_id: null, work_order_id: 'w1', work_order: null };
     renderPage('Admin');
     expect(screen.getByText('Work order unavailable')).toBeInTheDocument();
-    expect(screen.queryByText('Loading work order…')).not.toBeInTheDocument();
+  });
+  it('reads the directory of people only on the Tasks tab', async () => {
+    detailState.data = { ...incident, project_id: 'p1' };
+    renderPage('Admin');
+    expect(directoryReads.every((enabled) => enabled === false)).toBe(true);
+    directoryReads.length = 0;
+    await userEvent.click(screen.getByRole('tab', { name: /Tasks/ }));
+    expect(directoryReads.at(-1)).toBe(true);
   });
 });
 
 describe('IncidentDetail record header', () => {
   it('holds an open issue with its person in charge and says the next step', () => {
-    assigneeState.data = [{ value: 'u-boss', label: 'Pak Budi' }];
-    detailState.data = { ...incident, assignee_id: 'u-boss' };
+    detailState.data = { ...incident, assignee_id: 'u-boss', assignee: { full_name: 'Pak Budi', email: null } };
     renderPage('Admin');
     expect(within(screen.getByTestId('record-header')).getByTestId('record-holder-line')).toHaveTextContent('Held by Pak Budi. Next: the person in charge starts looking into it.');
   });
 
   it('uses the recorded action as the next step', () => {
-    assigneeState.data = [{ value: 'u-boss', label: 'Pak Budi' }];
-    detailState.data = { ...incident, assignee_id: 'u-boss', status: 'Investigating', action: 'fence the area' };
+    detailState.data = { ...incident, assignee_id: 'u-boss', assignee: { full_name: 'Pak Budi', email: null }, status: 'Investigating', action: 'fence the area' };
     renderPage('Admin');
     expect(within(screen.getByTestId('record-header')).getByTestId('record-holder-line')).toHaveTextContent('Held by Pak Budi. Next: fence the area.');
   });
@@ -493,9 +453,7 @@ describe('IncidentDetail record header', () => {
   });
 
   it('shows project, location, person in charge and fix-by date as key facts', () => {
-    assigneeState.data = [{ value: 'u-boss', label: 'Pak Budi' }];
-    linkedProject.data = { id: 'p1', name: 'Tower A' };
-    detailState.data = { ...incident, assignee_id: 'u-boss', project_id: 'p1', due_at: '2026-03-30T00:00:00Z' };
+    detailState.data = { ...incident, project: { name: 'Tower A', short_name: null }, assignee_id: 'u-boss', assignee: { full_name: 'Pak Budi', email: null }, project_id: 'p1', due_at: '2026-03-30T00:00:00Z' };
     renderPage('Admin');
     const header = screen.getByTestId('record-header');
     expect(within(header).getByText('Regional Site B')).toBeVisible();

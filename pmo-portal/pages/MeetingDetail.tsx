@@ -57,7 +57,8 @@ const MeetingDetail: React.FC = () => {
   const secondaryReady = afterFirstData && !query.isPending && Boolean(query.data);
   const attendeesQuery = useMeetingAttendees(meetingId, secondaryReady);
   const grantsQuery = useMeetingGrants(meetingId, secondaryReady);
-  const actionItemsQuery = useMeetingActionItems(meetingId, secondaryReady);
+  // The action items are the open tab when the address names it: they need only the address id, so they start at once (#3757).
+  const actionItemsQuery = useMeetingActionItems(meetingId, secondaryReady || tabParam === 'actionitems');
   const { archive, restore, remove, createActionItem } = useMeetingMutations();
   const meeting = query.data ?? null;
   const minutesRef = useRef<MeetingMinutesHandle>(null);

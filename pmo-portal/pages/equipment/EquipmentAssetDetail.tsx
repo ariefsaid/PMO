@@ -18,7 +18,7 @@ import { BackBar } from '@/src/components/shell';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import {
-  useEndCosting, useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals,
+  useEndCosting, useEquipmentAllocations, useEquipmentAsset, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals,
 } from '@/src/hooks/useEquipment';
 import { Bar, BarChart, LabelList, ResponsiveContainer, XAxis } from 'recharts';
 import { chartTheme } from '@/src/components/blocks/figures';
@@ -131,7 +131,7 @@ const CostingCard: React.FC<{ asset: { id: string; name: string; default_unit: s
   const [ending, setEnding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const orgToday = useOrgToday();
-  const q = useEquipmentCosting(history);
+  const q = useEquipmentCosting(history, asset.id);
   const end = useEndCosting();
   const mine = useMemo(() => (q.data ?? []).filter((s) => s.asset_id === asset.id), [q.data, asset.id]);
   const current = mine.find((s) => s.is_current && !s.voided);
@@ -268,12 +268,11 @@ const EquipmentAssetDetail: React.FC = () => {
   const { assetId } = useParams<{ assetId: string }>();
   const navigate = useNavigate();
   const may = usePermission();
-  const assets = useEquipmentAssetPages();
+  const assetQuery = useEquipmentAsset(assetId);
   // Only names are shown: the picker's active-project rows (the same rows, fewer columns), not the full project list.
   const projects = useProjectPickerOptions();
   const today = useOrgToday();
-  const assetRows = useMemo(() => assets.data?.pages.flatMap((page) => page.rows) ?? [], [assets.data]);
-  const asset = assetRows.find((a) => a.id === assetId);
+  const asset = assetQuery.data ?? undefined;
   const byId = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p])), [projects.data]);
   const projectName = (id: string) => { const p = byId.get(id); return p ? projectDisplayName(p) : '—'; };
   // A project row carries its own currency; an unallocated pool has none, so it reads in the organisation's currency —
@@ -288,21 +287,9 @@ const EquipmentAssetDetail: React.FC = () => {
 
   // The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (map #3277 rule 9).
   const back = <BackBar phoneOnly label={t('equipment:assets.backToList', 'Back to assets')} onBack={() => navigate('/equipment/assets')} />;
-  if (assets.isPending) return <>{back}<ListState variant="loading" rows={4} /></>;
-  if (assets.isError || !assets.data) return <>{back}<ListState variant="error" title={t('equipment:assets.error', 'Equipment assets could not be loaded.')}
-    sub={t('equipment:assets.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void assets.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} /></>;
-  // The register is paged: an asset past the loaded pages is NOT missing — say how many are loaded
-  // and let the record be found with one more page.
-  if (!asset && assets.hasNextPage) return (
-    <div>
-      {back}
-      <ListState variant="partial" className="mb-3"
-        title={t('projects:listPage.loadedMoreAvailable', { defaultValue: '{{count}} loaded, more available', count: assetRows.length })}
-        sub={t('equipment:assets.onLaterPage', 'This machine may be on a later page.')}
-        action={{ label: t('equipment:assets.loadMore', 'Load more'), onClick: () => void assets.fetchNextPage(), loading: assets.isFetchingNextPage }} />
-      <Button variant="outline" onClick={() => navigate('/equipment/assets')}>{t('equipment:assets.backToList', 'Back to assets')}</Button>
-    </div>
-  );
+  if (assetQuery.isPending) return <>{back}<ListState variant="loading" rows={4} /></>;
+  if (assetQuery.isError) return <>{back}<ListState variant="error" title={t('equipment:assets.error', 'Equipment assets could not be loaded.')}
+    sub={t('equipment:assets.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void assetQuery.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} /></>;
   if (!asset) return <>{back}<ListState variant="empty" title={t('equipment:assets.notFound', 'This asset was not found')}
     sub={t('equipment:assets.notFoundSub', 'It may have been archived.')} action={{ label: t('equipment:assets.backToList', 'Back to assets'), onClick: () => navigate('/equipment/assets') }} /></>;
   const rented = asset.ownership === 'rented';

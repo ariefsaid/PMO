@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const r = vi.hoisted(() => ({
   users: vi.fn(), admins: vi.fn(), profiles: vi.fn(), switchRead: vi.fn(), waiting: vi.fn(), page: vi.fn(), count: vi.fn(), headers: vi.fn(), picker: vi.fn(),
-  crews: vi.fn(), target: vi.fn(), requests: vi.fn(), items: vi.fn(), tags: vi.fn(), warehouses: vi.fn(), ledger: vi.fn(), documents: vi.fn(), assets: vi.fn(),
+  crews: vi.fn(), target: vi.fn(), requests: vi.fn(), items: vi.fn(), tags: vi.fn(), warehouses: vi.fn(), ledger: vi.fn(), documents: vi.fn(), assets: vi.fn(), asset: vi.fn(),
   projects: vi.fn(), health: vi.fn(), delivery: vi.fn(), money: vi.fn(), wip: vi.fn(),
   totals: vi.fn(), usage: vi.fn(), costing: vi.fn(), allocations: vi.fn(), papers: vi.fn(), company: vi.fn(), companyNames: vi.fn(), contact: vi.fn(), companyContacts: vi.fn(), contactMeetings: vi.fn(),
   calendar: vi.fn(), phases: vi.fn(), expense: vi.fn(), expenseLines: vi.fn(), float: vi.fn(), floatPart: vi.fn(), pack: vi.fn(), terms: vi.fn(), view: vi.fn(), closingSettings: vi.fn(), closing: vi.fn(), register: vi.fn(),
@@ -17,7 +17,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: {
   project: { listPickerOptions: r.picker, list: r.projects, getWithRefs: vi.fn().mockResolvedValue(null) },
   stock: { master: { listItems: r.items, listItemTagNames: r.tags, listWarehouses: r.warehouses }, reports: { ledgerPage: r.ledger }, documents: { list: r.documents, count: vi.fn() }, consumption: { report: r.consumption } },
   procurement: { list: r.purchases }, erpPurchases: { list: r.erpPurchases }, revenue: { listInvoices: r.invoices, listPayments: r.payments }, dashboard: { salesPipeline: r.pipeline }, integrations: { listBindings: r.bindings, getIntegrationHealth: r.connectionHealth, getErpSetup: r.accountingSetup },
-  equipment: { listAssets: r.assets, countAssets: vi.fn(), listUsageTotals: r.totals, listUsage: r.usage, listCosting: r.costing, listAllocations: r.allocations },
+  equipment: { listAssets: r.assets, getAsset: r.asset, countAssets: vi.fn(), listUsageTotals: r.totals, listUsage: r.usage, listCosting: r.costing, listAllocations: r.allocations },
   equipmentAvailability: { listRentalTerms: r.terms }, userView: { get: r.view }, issueClosingReport: { getSettings: r.closingSettings, getReport: r.closing }, document: { listRegisterPage: r.register },
   documentExpiry: { listForSubject: r.papers, listExpiring: r.expiring }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts }, meeting: { listForContact: r.contactMeetings },
   expenseClaim: { get: r.expense, lines: r.expenseLines }, reports: { managementPack: r.pack },
@@ -54,13 +54,13 @@ import { useAttendanceTarget } from '@/src/hooks/useAttendanceRate';
 import { useCheckInRequests } from '@/src/hooks/usePhoneCheckIn';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useProjectConsumption, useStockDocuments, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
-import { useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
+import { useEquipmentAllocations, useEquipmentAsset, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
 import { useRentalTermHistory } from '@/src/hooks/useEquipmentAvailability';
 import { useUserView } from '@/src/hooks/useUserViews';
 import { useIssueClosingReport, useIssueClosingReportSettings } from '@/src/hooks/useIssueClosingReport';
 import { addDays } from '@/src/lib/reports/months';
 import { useExpiringDocuments, useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';
-import { useCompany, useCompanyOptions } from '@/src/hooks/useCompanies';
+import { useCompany } from '@/src/hooks/useCompanies';
 import { useContact, useContactMeetings, useContactsByCompany } from '@/src/hooks/useContacts';
 import { useExpenseClaim, useExpenseClaimLines } from '@/src/hooks/useExpenseClaims';
 import { useImprestCounts, useImprestFloat, useImprestFloatChanges, useImprestFloatClaims, useImprestPlans, useImprestPosition, useImprestPostingStates, useImprestReplenishments } from '@/src/hooks/useImprest';
@@ -102,7 +102,7 @@ beforeEach(() => {
   r.waiting.mockResolvedValue([]); r.page.mockResolvedValue([]); r.count.mockResolvedValue(0); r.headers.mockResolvedValue([]); r.picker.mockResolvedValue([]);
   r.crews.mockResolvedValue([]); r.target.mockResolvedValue(null); r.requests.mockResolvedValue([]); r.profiles.mockResolvedValue([]);
   r.items.mockResolvedValue([]); r.warehouses.mockResolvedValue([]); r.ledger.mockResolvedValue({ rows: [], nextBeforeSeq: null }); r.documents.mockResolvedValue([]);
-  r.assets.mockResolvedValue({ rows: [], truncated: false }); r.health.mockResolvedValue({}); r.delivery.mockResolvedValue({}); r.money.mockResolvedValue({}); r.wip.mockResolvedValue({ rows: [], asOf: '2026-12-24' });
+  r.assets.mockResolvedValue({ rows: [], truncated: false }); r.asset.mockResolvedValue({ id: 'm1' }); r.health.mockResolvedValue({}); r.delivery.mockResolvedValue({}); r.money.mockResolvedValue({}); r.wip.mockResolvedValue({ rows: [], asOf: '2026-12-24' });
   for (const list of [r.totals, r.usage, r.allocations, r.contactMeetings]) list.mockResolvedValue({ rows: [], truncated: false, hasMore: false });
   for (const list of [r.calendar, r.phases, r.costing, r.papers, r.companyNames, r.companyContacts, r.expenseLines, r.floatPart]) list.mockResolvedValue([]);
   for (const one of [r.company, r.contact, r.expense, r.float]) one.mockResolvedValue({ id: 'x' });
@@ -195,9 +195,16 @@ it('projects: an Engineer opens on their own projects, so no row figures start',
 it('a machine: the page finds the machine, its usage, costs and documents already read', async () => {
   const range = { from: monthStart(orgDayNow(), -11), to: orgDayNow() };
   expect(await lateKeys('/equipment/assets/m1', 8, () => {
-    useEquipmentAssetPages(); useProjectPickerOptions(); useEquipmentUsageTotals({ assetId: 'm1', ...range }); useEquipmentUsage({ assetId: 'm1', ...range });
-    useEquipmentCosting(false); useEquipmentAllocations({ assetId: 'm1', ...range }); useSubjectDocuments('equipment', 'm1'); useRentalTermHistory('m1', true);
+    useEquipmentAsset('m1'); useProjectPickerOptions(); useEquipmentUsageTotals({ assetId: 'm1', ...range }); useEquipmentUsage({ assetId: 'm1', ...range });
+    useEquipmentCosting(false, 'm1'); useEquipmentAllocations({ assetId: 'm1', ...range }); useSubjectDocuments('equipment', 'm1'); useRentalTermHistory('m1', true);
   })).toEqual([]);
+});
+
+it('a machine: the page starts the one machine and its costing by id, not the register or the whole costing', async () => {
+  prefetchPrimaryRoute(fresh(), '/equipment/assets/m1', identity);
+  await waitFor(() => expect(r.asset).toHaveBeenCalledWith('m1'));
+  await waitFor(() => expect(r.costing).toHaveBeenCalledWith(false, 'm1'));
+  expect(r.assets).not.toHaveBeenCalled();
 });
 
 it('a machine: a role that may not see costs starts no cost read', async () => {
@@ -248,8 +255,8 @@ it('a company: the page finds the company and its contacts already read, on ever
   expect(await lateKeys('/companies/c2/contacts', 2, () => { useCompany('c2'); useContactsByCompany('c2'); })).toEqual([]);
 });
 
-it('a contact: the page finds the contact, its meetings and the company names already read', async () => {
-  expect(await lateKeys('/contacts/k1', 3, () => { useContact('k1'); useContactMeetings('k1'); useCompanyOptions(); })).toEqual([]);
+it('a contact: the page finds the contact and its meetings already read', async () => {
+  expect(await lateKeys('/contacts/k1', 2, () => { useContact('k1'); useContactMeetings('k1'); })).toEqual([]);
 });
 
 it('an expense: the page finds the record and its lines already read', async () => {

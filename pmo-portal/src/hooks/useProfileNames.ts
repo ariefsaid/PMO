@@ -12,3 +12,15 @@ export function useProfileNames(enabled = true) {
     staleTime: 5 * 60_000,
   });
 }
+
+/** The names for the listed ids only, for a screen that names the few people on its page (#3757). */
+export function useProfileNamesByIds(ids: readonly string[]) {
+  const orgId = useAuth().currentUser?.org_id;
+  const sorted = [...new Set(ids)].sort();
+  return useQuery({
+    queryKey: ['org-profiles', orgId, 'names', 'by-ids', sorted.join(',')],
+    queryFn: () => profileNamesRepository.byIds(sorted),
+    enabled: sorted.length > 0 && Boolean(orgId),
+    staleTime: 5 * 60_000,
+  });
+}

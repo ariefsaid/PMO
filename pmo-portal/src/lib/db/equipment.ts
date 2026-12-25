@@ -86,6 +86,12 @@ export async function listAssets(offset = 0): Promise<Bounded<EquipmentAssetRow>
   fail(error);
   return bounded(data);
 }
+/** One live machine by id, or null when it is missing, archived or not readable (#3757). The register is not paged for it. */
+export async function getAsset(id: string): Promise<EquipmentAssetRow | null> {
+  const { data, error } = await supabase.from('equipment_assets').select('*').eq('id', id).is('archived_at', null).maybeSingle();
+  fail(error);
+  return data ?? null;
+}
 /** Exact count for the same active-asset filter as the paged register; no asset rows are fetched. */
 export async function countAssets(): Promise<number | undefined> {
   const { count, error } = await supabase.from('equipment_assets')
@@ -239,8 +245,9 @@ export async function listUsageTotals(
 }
 
 // ── costing settings (0460/0471): Admin/Finance write; amounts are the server's to withhold ───────
-export async function listCosting(includeHistory = false): Promise<EquipmentCostingRow[]> {
-  const { data, error } = await supabase.rpc('list_equipment_costing', { p_include_history: includeHistory });
+export async function listCosting(includeHistory = false, assetId?: string): Promise<EquipmentCostingRow[]> {
+  const call = supabase.rpc('list_equipment_costing', { p_include_history: includeHistory });
+  const { data, error } = await (assetId ? call.eq('asset_id', assetId) : call);
   fail(error);
   return data ?? [];
 }
