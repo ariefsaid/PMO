@@ -18,7 +18,7 @@ import { projectMilestoneDatesQuery, projectPickerQuery, projectsQuery } from '.
 import { salesPipelineQuery } from './useDashboard';
 import { timesheetReviewQuery } from './useTimesheets';
 import { companyQuery, contactMeetingsQuery, contactQuery, contactsByCompanyQuery, expenseClaimLinesQuery, expenseClaimQuery, expiringDocumentsQuery, userViewQuery } from './recordDetails';
-import { STOCK_DOCUMENTS_PAGE_SIZE, STOCK_LEDGER_PAGE_SIZE, readStockItemTags, stockAtRiskQuery, stockBelowReorderQuery, stockDocumentQuery, stockDocumentsQuery, stockItemQuantitiesQuery, stockItemsPageQuery, stockLedgerQuery, stockMaterialCategoriesQuery, stockUnitsQuery, stockWarehousesQuery } from './stockReads';
+import { STOCK_DOCUMENTS_PAGE_SIZE, STOCK_LEDGER_PAGE_SIZE, readStockItemTags, stockAtRiskQuery, stockBelowReorderQuery, stockDocumentQuery, stockDocumentsQuery, stockItemQuantitiesQuery, stockItemsAllQuery, stockItemsPageQuery, stockLedgerQuery, stockMaterialCategoriesQuery, stockUnitsQuery, stockWarehousesQuery } from './stockReads';
 import { billingBoardQuery, billingPlanCandidatesQuery, billingPlanSettingsQuery, journalLedgerSetupQuery, journalsQuery, managementPackQuery, vendorInvoicedProcurementsQuery, workInHandQuery } from './financeReads';
 import { equipmentAllocationsQuery, equipmentAssetPagesQuery, equipmentAssetQuery, equipmentCostingQuery, equipmentUsageTotalsQuery, rentalTermHistoryQuery } from './equipmentReads';
 import { activeAdminCountsQuery, erpSetupQuery, integrationBindingsQuery, integrationHealthQuery, issueClosingReportQuery, issueClosingSettingsQuery, peopleListQuery, userViewsQuery, usersPageQuery } from './adminReads';
@@ -146,6 +146,20 @@ const PAGES: Record<string, Page> = {
       const today = orgDayNow();
       const filter = { dateFrom: addDays(today, -30), dateTo: today, groupingMode: 'type' as const };
       void start(issueClosingReportQuery(filter));
+    },
+  },
+  '/administration/stock-transfers': {
+    reads: async ({ client, identity, start, may }) => {
+      if (!may('manage', 'warehouse')) return;
+      const { orgId } = identity;
+      const settings = transferSettingsQuery(orgId);
+      const settingsKey = settings.queryKey;
+      void start(stockWarehousesQuery(orgId));
+      await start(settings);
+      // Only two-step transfers show the quality list and the transfers on their way.
+      if (client.getQueryData<{ mode?: string }>(settingsKey)?.mode !== 'two_step' || !identity.isCurrent()) return;
+      void start(stockItemsAllQuery(orgId));
+      void start(stockTransfersQuery(orgId, 'Sent'));
     },
   },
   '/administration/users': {
