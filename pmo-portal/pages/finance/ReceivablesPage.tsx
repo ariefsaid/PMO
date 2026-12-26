@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useDeferredValue, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { SectionNavigation } from '@/src/components/blocks/Tabs';
@@ -24,7 +24,6 @@ import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { isOpenClientInvoiceStatus } from '@/src/lib/revenue/clientInvoiceStatus';
 import SalesInvoices from '@/pages/SalesInvoices';
 import IncomingPayments from '@/pages/IncomingPayments';
-import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 type ReceivablesView = 'invoices' | 'payments';
 
@@ -91,12 +90,13 @@ export default function ReceivablesPage() {
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const afterFirstData = useAfterFirstData();
   const pagePosition = useReceivablesPagePosition();
   const { position, today, invoices, payments } = pagePosition;
   const { receivablesPending, receivablesError, cashPending, cashError } = pagePosition;
   const isDesktop = useIsDesktop();
   const view: ReceivablesView = pathname.endsWith('/payments') || (pathname === '/finance/receivables' && searchParams.get('view') === 'payments') ? 'payments' : 'invoices';
+  // The list draws from the reads above it: the figures are drawn first, then the list, with no wait for the page to settle (#3757).
+  const listReady = useDeferredValue(view === 'invoices' ? !receivablesPending : !cashPending);
   const canCreateInvoice = may('create', 'salesInvoice');
   const canCreatePayment = may('create', 'incomingPayment');
   const owed = useMemo(() => owedTotals(position), [position]);
@@ -250,7 +250,7 @@ export default function ReceivablesPage() {
       <section aria-label={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} className="order-5 min-w-0 [&>div>div>[data-slot=card]]:rounded-none [&>div>div>[data-slot=card]]:border-0 [&>div>div>[data-slot=card]]:ring-0">
         {/* The list uses the same frame as the figure band above it. */}
         <div>
-          {(afterFirstData || searchParams.has('open') || searchParams.has('create')) && (view === 'invoices'
+          {(listReady || searchParams.has('open') || searchParams.has('create')) && (view === 'invoices'
             ? <SalesInvoices embedded onRecordPayment={recordPayment} secondaryAction={canCreatePayment ? { label: t('financeCopy.receivePayment', 'Receive payment'), onSelect: openNewPayment } : undefined} />
             : <IncomingPayments embedded onPaidFromInvoice={() => changeView('invoices')} secondaryAction={canCreateInvoice ? { label: t('finance:area.newInvoice', 'New invoice'), onSelect: openNewInvoice } : undefined} />)}
         </div>

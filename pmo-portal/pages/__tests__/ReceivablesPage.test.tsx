@@ -127,12 +127,14 @@ beforeEach(async () => {
   await financeTestI18n.changeLanguage('en');
 });
 
-it('defers the receivables invoice list section until first content', () => {
+it('mounts the invoice list as soon as the invoices arrive, without waiting for the page to settle (#3757)', () => {
   const client = new QueryClient();
-  const wrap = (ready: boolean) => <QueryClientProvider client={client}><FinanceI18nTestProvider><MemoryRouter initialEntries={['/finance/receivables']}><AfterFirstDataContext.Provider value={ready}><ReceivablesPage /></AfterFirstDataContext.Provider></MemoryRouter></FinanceI18nTestProvider></QueryClientProvider>;
-  const view = render(wrap(false));
+  const wrap = () => <QueryClientProvider client={client}><FinanceI18nTestProvider><MemoryRouter initialEntries={['/finance/receivables']}><AfterFirstDataContext.Provider value={false}><ReceivablesPage /></AfterFirstDataContext.Provider></MemoryRouter></FinanceI18nTestProvider></QueryClientProvider>;
+  h.receivablesPending = true;
+  const view = render(wrap());
   expect(listMounts).not.toHaveBeenCalled();
-  view.rerender(wrap(true));
+  h.receivablesPending = false;
+  view.rerender(wrap());
   expect(listMounts).toHaveBeenCalled();
 });
 

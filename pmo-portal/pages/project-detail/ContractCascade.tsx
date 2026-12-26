@@ -62,7 +62,6 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const [searchParams, setSearchParams] = useSearchParams();
   const openRecordId = searchParams.get('open');
   const openRecordType = searchParams.get('openType');
-  const afterFirstData = useAfterFirstData();
   // Work-order links may request an action as soon as the tab opens.
   const openWorkOrder = searchParams.has('wo') || searchParams.has('action') || searchParams.has('invoice') || Boolean(openRecordId && openRecordType?.startsWith('workOrder'));
   const openBillingRecord = Boolean(openRecordId && openRecordType?.startsWith('billing'));
@@ -88,6 +87,9 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const cascadeHold = useHeldFailure(!cascadeLoading && (boq.isError || billing.isError || orders.isError || !billing.data), cascadeLoading, { identity: project.id });
   const isCascadePending = cascadeHold.pending;
   const isCascadeError = cascadeHold.failed;
+  // The parts below the figures draw right after them, with no wait for the page to settle (#3757).
+  const afterFirstData = useAfterFirstData();
+  const lowerReady = React.useDeferredValue(!isCascadePending) || afterFirstData;
 
   const items = boq.data ?? [];
   const facts = new Map((billing.data?.contractLines ?? []).map((line) => [line.boqItemId, line]));
@@ -377,9 +379,9 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
         </section>
       )}
 
-      {afterFirstData && canViewMoney && !isCascadeError && <ProjectDrawdown key={project.id} projectId={project.id} />}
+      {lowerReady && canViewMoney && !isCascadeError && <ProjectDrawdown key={project.id} projectId={project.id} />}
 
-      {(afterFirstData || openWorkOrder || workOrderStarted) && !isCascadeError && children && (
+      {(lowerReady || openWorkOrder || workOrderStarted) && !isCascadeError && children && (
         <WhenNearViewport force={openWorkOrder || workOrderStarted}>{children}</WhenNearViewport>
       )}
 
@@ -427,7 +429,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
         );
       })()}
 
-      {(afterFirstData || openBillingRecord || billingStarted) && !isCascadeError && timeAndMaterials && (
+      {(lowerReady || openBillingRecord || billingStarted) && !isCascadeError && timeAndMaterials && (
         <WhenNearViewport force={openBillingRecord || billingStarted}>{timeAndMaterials}</WhenNearViewport>
       )}
 

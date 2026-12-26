@@ -202,12 +202,15 @@ const ProjectDetailBody: React.FC = () => {
   // drawer reuse the navigation prefetch instead of reading the first history page again.
   const history = useRecordHistory({ entityType: 'project', entityId: projectId, includeChildren: true, enabled: activityEntry });
   const secondaryReady = !activityEntry || !activityOpen || afterFirstData;
+  // The page behind the drawer is read once the history has answered, and drawn once the drawer has arrived (#3757).
+  const readsReady = secondaryReady || !history.isPending;
   const {
     data: project,
     isPending,
     isError: projectError,
     refetch: refetchProject,
-  } = useProject(projectId, secondaryReady);
+  } = useProject(projectId, readsReady);
+  const [drawnBefore] = useState(Boolean(project));
   // F4: the work-order form's tax setup link asks for the contract-value editor, the one place
   // the project's tax fields live. Consume the request once, so closing the editor does not reopen it.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -229,7 +232,7 @@ const ProjectDetailBody: React.FC = () => {
   // AC-PERF-007/008: the Overview's summaries arrive in one request, in parallel with the project; leaf hooks mount
   // only after it settles (success or error), so they find seeded data or fall back to their own reads.
   const showsOverview = area === 'overview' || area === 'activity';
-  const overview = useProjectOverviewRead(projectId, showsOverview && secondaryReady);
+  const overview = useProjectOverviewRead(projectId, showsOverview && readsReady);
   const moneyInScope = useProjectMoneyInScope(project ?? { id: projectId });
   // #3708: while the contract value waits, the header carries the contract, who confirms it and the confirm action.
   const awaiting = useAwaitingViewer(project);
@@ -319,8 +322,8 @@ const ProjectDetailBody: React.FC = () => {
   // The shell (header, tabs) renders with the project alone; only the Overview content waits for its read, so a
   // tab change never swaps the page for a skeleton (it would unmount the tablist and drop focus).
 
-  if (!project) {
-    if (isPending) return <>{loadingView}{activityDrawer}</>;
+  if (!project || (!secondaryReady && !drawnBefore)) {
+    if (isPending || project) return <>{loadingView}{activityDrawer}</>;
     // #695: absence cannot be claimed from a FAILED read. A by-id fetch that errored says nothing
     // about whether the record exists, so it is a load error with Retry - never "not found".
     if (projectError) {

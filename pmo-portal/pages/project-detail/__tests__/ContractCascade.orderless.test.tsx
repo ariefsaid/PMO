@@ -108,21 +108,24 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(expected);
   });
 
-  it('loads the contract summary before the lower sections on a cold opening', () => {
-    const page = (ready: boolean) => <MemoryRouter><FinanceI18nTestProvider>
-      <AfterFirstDataContext.Provider value={ready}>
+  it('mounts the lower sections with the contract summary, not after the page settles (#3757)', () => {
+    const page = () => <MemoryRouter><FinanceI18nTestProvider>
+      <AfterFirstDataContext.Provider value={false}>
         <ContractCascade project={project} contractTools={<span>Contract tools</span>} timeAndMaterials={<span>Time and materials</span>}>
           <span>Work order details</span>
         </ContractCascade>
       </AfterFirstDataContext.Provider>
     </FinanceI18nTestProvider></MemoryRouter>;
-    const { rerender } = render(page(false));
+    const loaded = h.billing;
+    h.billing = { ...loaded, data: undefined, isPending: true };
+    const { rerender } = render(page());
     expect(screen.getByText('Contract tools')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Contract' })).toBeInTheDocument();
     expect(screen.queryByTestId('project-drawdown')).not.toBeInTheDocument();
     expect(screen.queryByText('Work order details')).not.toBeInTheDocument();
     expect(screen.queryByText('Time and materials')).not.toBeInTheDocument();
-    rerender(page(true));
+    h.billing = loaded;
+    rerender(page());
+    expect(screen.getByRole('list', { name: 'Contract' })).toBeInTheDocument();
     expect(screen.getByTestId('project-drawdown')).toBeInTheDocument();
     expect(screen.getByText('Work order details')).toBeInTheDocument();
     expect(screen.getByText('Time and materials')).toBeInTheDocument();
