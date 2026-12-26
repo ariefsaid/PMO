@@ -1,7 +1,9 @@
-import { useMutation, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import type { EquipmentStatus } from '@/src/lib/equipmentMetrics';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
+import { useOrgId } from '@/src/hooks/useOrgId';
+import { rentalTermHistoryQuery } from '@/src/lib/routeQueries/equipmentReads';
 
 /** Equipment availability (#2526) over the repository seam (ADR-0017). Keys carry org_id (tenant scope). */
 const KEY = 'equipment-availability';
@@ -62,7 +64,8 @@ export function useAttachProof() {
   });
 }
 export function useRentalTermHistory(assetId: string, enabled: boolean) {
-  return useOrgQuery([KEY, 'terms', assetId], () => repositories.equipmentAvailability.listRentalTerms(assetId), { enabled: Boolean(assetId) && enabled });
+  const orgId = useOrgId();
+  return useQuery({ ...rentalTermHistoryQuery(orgId, assetId), enabled: Boolean(orgId) && Boolean(assetId) && enabled });
 }
 export function useRentalTerms() {
   const qc = useQueryClient();

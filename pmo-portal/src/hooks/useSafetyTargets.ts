@@ -1,11 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOrgId } from '@/src/hooks/useOrgId';
-import { useOrgQuery } from '@/src/hooks/useOrgQuery';
+import { safetyTargetsQuery } from '@/src/lib/routeQueries/siteReads';
 import { repositories } from '@/src/lib/repositories';
 import type { SafetyTargets } from '@/src/lib/safetyDay';
 
 export function useSafetyTargets() {
-  return useOrgQuery(['safety-targets'], () => repositories.safetyDay.getTargets(), { staleness: 'session' });
+  const orgId = useOrgId();
+  return useQuery({ ...safetyTargetsQuery(orgId), enabled: Boolean(orgId) });
 }
 
 export function useSetSafetyTargets() {

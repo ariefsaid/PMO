@@ -1,4 +1,4 @@
-import { projectQuery, projectsQuery } from '@/src/lib/routeQueries/useProjects';
+import { projectMilestoneDatesQuery, projectPickerQuery, projectQuery, projectsQuery } from '@/src/lib/routeQueries/useProjects';
 export { projectQuery } from '@/src/lib/routeQueries/useProjects';
 import { useAssignableProfiles } from './useTasks';
 import { useCompanyOptions } from './useCompanies';
@@ -37,8 +37,7 @@ export function useProjectPickerOptions(enabled = true) {
   const orgId = currentUser?.org_id;
   const qc = useQueryClient();
   return useQuery({
-    queryKey: [...projectKeys.all(orgId), 'picker'],
-    queryFn: () => repositories.project.listPickerOptions(),
+    ...projectPickerQuery(orgId),
     enabled: Boolean(orgId) && enabled,
     // #3057: the picker rows are the full list's rows with fewer columns. When the full list is already in the cache the
     // options are taken from it (as fresh as it is), so a session that holds both makes one network read, not two.
@@ -85,8 +84,7 @@ export function useProjectsMilestoneDates(ids: string[], active = true, range?: 
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
-    queryKey: projectKeys.milestoneDates(orgId, ids, range),
-    queryFn: () => (range ? repositories.milestone.milestoneDatesForProjects(ids, range) : repositories.milestone.milestoneDatesForProjects(ids)),
+    ...projectMilestoneDatesQuery(orgId, ids, range),
     placeholderData: range ? (previous) => previous : undefined, // keep the grid painted while the next window loads
     enabled: active && Boolean(orgId) && ids.length > 0,
   });

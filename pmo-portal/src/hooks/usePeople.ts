@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { peopleListQuery } from '@/src/lib/routeQueries/adminReads';
 import type { PersonInput } from '@/src/lib/db/people';
 
 import type { PeopleListStatus, PeoplePage } from '@/src/lib/db/people';
@@ -13,8 +14,7 @@ import type { PeopleListStatus, PeoplePage } from '@/src/lib/db/people';
 export function usePeople(status: PeopleListStatus = 'active', enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['people', orgId, 'list', status],
-    queryFn: () => repositories.people.list(status),
+    ...peopleListQuery(orgId, status),
     enabled: enabled && Boolean(orgId),
   });
 }

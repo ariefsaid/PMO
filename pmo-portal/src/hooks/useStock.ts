@@ -1,5 +1,6 @@
-import { readStockItemTags, STOCK_DOCUMENTS_PAGE_SIZE, STOCK_LEDGER_PAGE_SIZE } from '@/src/lib/routeQueries/pageFirstReads';
+import { readStockItemTags, stockAtRiskQuery, stockBelowReorderQuery, stockDocumentQuery, stockDocumentsQuery, stockItemQuantitiesQuery, stockItemsAllQuery, stockItemsPageQuery, stockLedgerQuery, stockMaterialCategoriesQuery, stockUnitsQuery, stockWarehousesQuery, STOCK_DOCUMENTS_PAGE_SIZE } from '@/src/lib/routeQueries/stockReads';
 import { projectConsumptionQuery } from '@/src/lib/routeQueries/projectArea';
+import { orgProfilesQuery } from '@/src/lib/routeQueries/useTasks';
 import { stockOnHandPageQuery } from '@/src/lib/routeQueries/useStockOnHand';
 import { useMemo } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,7 +19,7 @@ const activeOnly = <T extends { archived_at: string | null }>(rows: T[]) => rows
 export function useStockUnits(includeArchived = false, options?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['stock-units', orgId, 'all'], queryFn: () => repositories.stock.master.listUnits(true),
+    ...stockUnitsQuery(orgId),
     select: includeArchived ? undefined : activeOnly, enabled: Boolean(orgId) && (options?.enabled ?? true),
   });
 }
@@ -27,8 +28,7 @@ export function useStockItems(filters: boolean | StockItemFilters = false, optio
   const plain = typeof filters === 'boolean' || (!filters.tagId && !filters.tagIds && filters.limit === undefined);
   const f: StockItemFilters = typeof filters === 'boolean' ? { includeArchived: filters } : filters;
   return useQuery({
-    queryKey: plain ? ['stock-items', orgId, 'all'] : ['stock-items', orgId, f],
-    queryFn: () => repositories.stock.master.listItems(plain ? true : f),
+    ...(plain ? stockItemsAllQuery(orgId) : { queryKey: ['stock-items', orgId, f] as readonly unknown[], queryFn: () => repositories.stock.master.listItems(f) }),
     select: plain && !f.includeArchived ? activeOnly : undefined,
     enabled: Boolean(orgId) && (options?.enabled ?? true),
   });
@@ -37,12 +37,8 @@ export function useStockItems(filters: boolean | StockItemFilters = false, optio
  *  filters applied server-side, plus the exact matching total. */
 export function useStockItemsPage(filters: StockItemPageFilter, options?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
-  const page = Math.max(1, Math.trunc(filters.page ?? 1));
-  const pageSize = Math.min(200, Math.max(1, Math.trunc(filters.pageSize ?? 50)));
-  const search = (filters.search ?? '').trim();
   return useQuery({
-    queryKey: ['stock-items', orgId, 'page', filters.includeArchived === true, search, filters.categoryId ?? '', filters.needsQualityCheck === true, filters.needsHeatNumber === true, filters.tagIds ?? null, filters.ids ?? null, filters.excludeIds ?? null, filters.sortKey ?? 'code', filters.sortDir ?? 'asc', page, pageSize],
-    queryFn: () => repositories.stock.master.listItemsPage({ ...filters, search, page, pageSize }),
+    ...stockItemsPageQuery(orgId, filters),
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId) && (options?.enabled ?? true),
   });
@@ -86,22 +82,21 @@ export function useStockItemsByIds(ids: string[]) {
 export function useStockMaterialCategories(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['stock-material-categories', orgId],
-    queryFn: () => repositories.stock.master.listMaterialCategories(),
+    ...stockMaterialCategoriesQuery(orgId),
     enabled: Boolean(orgId) && enabled,
   });
 }
 
 export function useStockWarehouses(includeArchived = false, options?: { enabled?: boolean }) {  const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['stock-warehouses', orgId, 'all'], queryFn: () => repositories.stock.master.listWarehouses(true),
+    ...stockWarehousesQuery(orgId),
     select: includeArchived ? undefined : activeOnly, enabled: Boolean(orgId) && (options?.enabled ?? true),
   });
 }
 /** #2694: stock value held per location against its recorded cover; money keys absent below rank 20. */
 export function useStockAtRisk() {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-at-risk', orgId], queryFn: () => repositories.stock.reports.atRisk(), enabled: Boolean(orgId) });
+  return useQuery({ ...stockAtRiskQuery(orgId), enabled: Boolean(orgId) });
 }
 export function useStockKeepers(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
@@ -190,10 +185,8 @@ export function useStockMasterMutations() {
 export function useStockKeeperCandidates(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['org-profiles', orgId],
-    queryFn: () => repositories.profile.listOrgProfiles(),
+    ...orgProfilesQuery(orgId),
     select: (rows) => rows.filter((p) => p.status === 'active'),
-    staleTime: 5 * 60_000,
     enabled: Boolean(orgId) && enabled,
   });
 }
@@ -220,7 +213,7 @@ export function useStockOnHand(f: { warehouseId?: string; itemId?: string; inclu
 /** One quantity per material over all locations (3099): the materials list shows only that, so it reads no balances. */
 export function useStockItemQuantities() {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-on-hand', orgId, 'per-item'], queryFn: () => repositories.stock.reports.itemQuantities(), enabled: Boolean(orgId) });
+  return useQuery({ ...stockItemQuantitiesQuery(orgId), enabled: Boolean(orgId) });
 }
 /** One server page of the on-hand list (2879). The previous page stays on screen while the next one loads, so paging and typing never blank the table. */
 export function useStockOnHandPage(f: StockOnHandPageFilter, enabled = true) {
@@ -231,9 +224,7 @@ export function useStockLedger(f: StockLedgerFilters) {
   const readTags = useReadStockItemTags();
   const orgId = useAuth().currentUser?.org_id;
   return useInfiniteQuery({
-    queryKey: ['stock-ledger', orgId, f],
-    queryFn: ({ pageParam }) => repositories.stock.reports.ledgerPage({ ...f, beforeSeq: pageParam, limit: STOCK_LEDGER_PAGE_SIZE }, readTags),
-    initialPageParam: undefined as number | undefined,
+    ...stockLedgerQuery(orgId, f, readTags),
     getNextPageParam: (last) => last.nextBeforeSeq ?? undefined,
     enabled: Boolean(orgId),
   });
@@ -241,9 +232,7 @@ export function useStockLedger(f: StockLedgerFilters) {
 export function useStockDocuments(f: Omit<StockDocumentFilters, 'before' | 'limit'>) {
   const orgId = useAuth().currentUser?.org_id;
   const pages = useInfiniteQuery({
-    queryKey: ['stock-documents', orgId, f],
-    queryFn: ({ pageParam }) => repositories.stock.documents.list({ ...f, limit: DOC_PAGE, before: pageParam }),
-    initialPageParam: undefined as { createdAt: string; id: string } | undefined,
+    ...stockDocumentsQuery(orgId, f),
     getNextPageParam: (last) => (last.length < DOC_PAGE ? undefined : { createdAt: last[last.length - 1].created_at, id: last[last.length - 1].id }),
     enabled: Boolean(orgId),
   });
@@ -263,7 +252,7 @@ export function useStockDocumentEntries(documentId: string | undefined, enabled 
 }
 export function useStockDocument(id: string | undefined) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-document', orgId, id], queryFn: () => repositories.stock.documents.get(id as string), enabled: Boolean(orgId && id) });
+  return useQuery({ ...stockDocumentQuery(orgId, id), enabled: Boolean(orgId && id) });
 }
 /** The states of a connected stock command that are still settling in Odoo. */
 export const STOCK_COMMAND_IN_FLIGHT: readonly string[] = ['pending', 'committing', 'quarantined', 'committed'];
@@ -370,7 +359,7 @@ export function useReorderSuggestion(warehouseId: string | undefined, itemId: st
 export function useBelowReorder(enabled = true) {
   const readTags = useReadStockItemTags();
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-below-reorder', orgId], queryFn: () => repositories.stock.reorder.worklist(readTags), enabled: enabled && Boolean(orgId) });
+  return useQuery({ ...stockBelowReorderQuery(orgId, readTags), enabled: enabled && Boolean(orgId) });
 }
 export function useSetReorderLevel() {
   const qc = useQueryClient();

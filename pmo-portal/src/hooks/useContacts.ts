@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { contactsPageQuery } from '@/src/lib/routeQueries/useDirectories';
+import { contactMeetingsQuery, contactQuery, contactsByCompanyQuery } from '@/src/lib/routeQueries/recordDetails';
 import type { ContactDirectoryPage, ContactRow, ContactInput } from '@/src/lib/db/contacts';
 import type {
   CrmActivityRow,
@@ -106,8 +107,7 @@ export function useContact(id: string | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<ContactRow | null>({
-    queryKey: ['contact', orgId, id],
-    queryFn: () => repositories.contact.get(id!),
+    ...contactQuery(orgId, id),
     enabled: Boolean(orgId && id),
   });
 }
@@ -117,8 +117,7 @@ export function useContactsByCompany(companyId: string | null | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<ContactRow[]>({
-    queryKey: ['contacts', 'by-company', orgId, companyId],
-    queryFn: () => repositories.contact.listByCompany(companyId as string),
+    ...contactsByCompanyQuery(orgId, companyId),
     enabled: Boolean(orgId && companyId),
   });
 }
@@ -166,9 +165,7 @@ export function useContactMeetings(contactId: string | null | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useInfiniteQuery({
-    queryKey: ['contact-meetings', orgId, contactId],
-    queryFn: ({ pageParam }) => repositories.meeting.listForContact(contactId as string, pageParam),
-    initialPageParam: 0,
+    ...contactMeetingsQuery(orgId, contactId),
     getNextPageParam: (lastPage, pages) => lastPage.hasMore
       ? pages.reduce((loaded, page) => loaded + page.rows.length, 0)
       : undefined,

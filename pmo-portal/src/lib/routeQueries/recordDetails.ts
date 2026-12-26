@@ -60,3 +60,44 @@ export const materialCompletionQuery = (orgId: string | undefined, id: string | 
   queryKey: ['wo-material-completion', orgId, id ?? null] as const,
   queryFn: () => import('@/src/lib/repositories/stockSiteWork').then(({ stockSiteWorkRepository }) => stockSiteWorkRepository.completion(id!)),
 });
+
+export const expenseClaimQuery = (orgId: string | undefined, id: string | undefined) => ({
+  queryKey: ['expense-claim', orgId, id] as const,
+  queryFn: () => repositories.expenseClaim.get(id as string),
+});
+
+export const expenseClaimLinesQuery = (orgId: string | undefined, id: string | undefined) => ({
+  queryKey: ['expense-claim-lines', orgId, id] as const,
+  queryFn: () => repositories.expenseClaim.lines(id as string),
+});
+
+export const companyQuery = (orgId: string | undefined, id: string | undefined) => ({
+  queryKey: ['company', orgId, id] as const,
+  queryFn: () => repositories.company.get(id!),
+});
+
+export const contactQuery = (orgId: string | undefined, id: string | undefined) => ({
+  queryKey: ['contact', orgId, id] as const,
+  queryFn: () => repositories.contact.get(id!),
+});
+
+export const contactsByCompanyQuery = (orgId: string | undefined, companyId: string | null | undefined) => ({
+  queryKey: ['contacts', 'by-company', orgId, companyId] as const,
+  queryFn: () => repositories.contact.listByCompany(companyId as string),
+});
+
+export const contactMeetingsQuery = (orgId: string | undefined, contactId: string | null | undefined) => ({
+  queryKey: ['contact-meetings', orgId, contactId] as const,
+  queryFn: ({ pageParam }: { pageParam: number }) => repositories.meeting.listForContact(contactId as string, pageParam),
+  initialPageParam: 0,
+});
+
+export const userViewQuery = (orgId: string | undefined, id: string | undefined) => ({
+  queryKey: ['user_view', orgId, id] as const,
+  queryFn: () => repositories.userView.get(id!),
+});
+
+export const expiringDocumentsQuery = (orgId: string | undefined, days: number) => ({
+  queryKey: ['document-expiry', orgId, days] as const,
+  queryFn: () => repositories.documentExpiry.listExpiring(days),
+});

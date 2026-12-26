@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { phoneCheckInRepository, type CheckInArgs, type WorkOrderArea } from '@/src/lib/repositories/phoneCheckIn';
 import { useAuth } from '@/src/auth/useAuth';
+import { CHECK_IN_REQUESTS_KEY, checkInRequestsQuery } from '@/src/lib/routeQueries/siteReads';
 
-export const CHECK_IN_REQUESTS_KEY = 'phone-check-in-requests';
+export { CHECK_IN_REQUESTS_KEY };
 
 /** The tap: one RPC call; the database decides. Refreshes attendance and the decision list. */
 export function usePhoneCheckIn() {
@@ -37,7 +38,7 @@ export function useCheckInPhotoUrls(paths: string[]) {
 export function useCheckInRequests() {
   const { currentUser } = useAuth();
   return useQuery({
-    queryKey: [CHECK_IN_REQUESTS_KEY, currentUser?.id], queryFn: () => phoneCheckInRepository.requests(),
+    ...checkInRequestsQuery(currentUser?.id),
     enabled: Boolean(currentUser?.id), retry: false,
   });
 }
