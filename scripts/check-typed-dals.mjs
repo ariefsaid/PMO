@@ -82,7 +82,7 @@ const PRE_GATE_DEBT = [
   'src/lib/db/revenue.ts', 'src/lib/db/stockAllowances.ts',
   'src/lib/db/stockDocuments.ts', 'src/lib/db/stockMaster.ts', 'src/lib/db/stockReorder.ts',
   
-  'src/lib/db/tasks.ts', 'src/lib/db/timeAndMaterials.ts',
+  'src/lib/db/tasks.ts', 'src/lib/db/threeWayMatch.ts', 'src/lib/db/timeAndMaterials.ts',
   'src/lib/db/timesheetTransition.ts', 'src/lib/db/timesheets.ts',
   'src/lib/db/vendorWithholdingSlips.ts', 'src/lib/db/workOrderCosts.ts',
   'src/lib/db/workOrderFinance.ts', 
