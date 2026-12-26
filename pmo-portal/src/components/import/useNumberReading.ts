@@ -63,7 +63,7 @@ export function useNumberReading(sheet: ParsedSheet | null, columns: readonly nu
     }
     return marks;
   }, [extra, second]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- key stands for the contents of columns
   const rows = useMemo(() => (sheet ? applyNumberReading(sheet.rows, sheet.textCells, columns, reading) : []), [sheet, key, reading]);
   const extraRows = useMemo(() => (extra ? applyNumberReading(extra.rows, extra.textCells, extra.columns, reading) : []), [extra, reading]);
   const setReading = useCallback((next: NumberReading | null) => setChoice({ sheet, reading: next }), [sheet]);

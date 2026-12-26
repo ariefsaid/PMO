@@ -45,7 +45,7 @@ export const PaymentCaptureFields: React.FC<PaymentCaptureFieldsProps> = ({
   const optionsRef = useRef(invoiceOptions);
   optionsRef.current = invoiceOptions;
   const optionsKey = invoiceOptions.map((o) => `${o.value}\u0000${o.label}\u0000${o.disabled ? 1 : 0}`).join('|');
-  const loadInvoiceOptions = useCallback(async () => optionsRef.current, [optionsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadInvoiceOptions = useCallback(async () => optionsRef.current, [optionsKey]); // eslint-disable-line react-hooks/exhaustive-deps -- optionsRef always holds the latest options, and optionsKey changes only when they do
   return (
       <div className="flex flex-col gap-1">
         <Combobox

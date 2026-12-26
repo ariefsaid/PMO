@@ -174,8 +174,8 @@ const StockSetup: React.FC = () => {
       },
       status,
     ];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, tab, projectName, personName, people.data, keepers.data, canKeepers, keeperUnavailable, keeperFailure]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the cells also read keepersOf, archivedPill, dim and identity, which are rebuilt each render from keepers.data, tab and t, all listed
+  }, [t, tab, projectName, vendorName, personName, people.data, keepers.data, canKeepers, keeperUnavailable, keeperFailure]);
 
   const rowMenu = (r: StockUnitRow | StockWarehouseRow): RowMenuItem[] => {
     const out: RowMenuItem[] = [];

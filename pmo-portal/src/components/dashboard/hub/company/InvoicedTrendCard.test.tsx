@@ -42,8 +42,14 @@ describe('AC-DTR-001 InvoicedTrendCard states', () => {
     expect(screen.queryByTestId('invoiced-trend')).toBeNull();
   });
 
-  it('holds the loaded tile height while loading so the page does not jump', () => {
+  it('while loading it draws the tile\'s own loading state, with no typed height', () => {
     const { container } = render(<InvoicedTrendCard trend={null} pending onRetry={() => {}} />);
-    expect((container.firstElementChild as HTMLElement).className).toMatch(/min-h-\[/);
+    expect(screen.getByTestId('invoiced-trend-loading')).toBeInTheDocument();
+    expect(container.innerHTML).not.toMatch(/min-h-\[/);
+  });
+
+  it('the compact loading state is the compact tile\'s own frame', () => {
+    render(<InvoicedTrendCard trend={null} pending compact onRetry={() => {}} />);
+    expect(screen.getByTestId('invoiced-trend-loading')).toHaveAttribute('data-compact', 'true');
   });
 });

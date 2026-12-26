@@ -149,7 +149,7 @@ const MaterialRequestNewPage: React.FC = () => {
       projectId, project: pickedProject ? { id: pickedProject.id, name: pickedProject.name, short_name: pickedProject.short_name ?? null, code: pickedProject.code ?? null } : null,
       workOrderId, sectionId, neededBy: pickedNeededBy ?? '', toWarehouseId, note, lines: lines.map(({ itemId, quantity, reason }) => ({ itemId, quantity, reason })),
     });
-  }, [scopeKey, restoreChecked, projectId, pickedProject, workOrderId, sectionId, pickedNeededBy, toWarehouseId, note, lines]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scopeKey, restoreChecked, projectId, pickedProject, workOrderId, sectionId, pickedNeededBy, toWarehouseId, note, lines]); // eslint-disable-line react-hooks/exhaustive-deps -- draftScope is rebuilt each render, so scopeKey stands for it
   const startOver = () => {
     if (draftScope) clearMaterialRequestDraft(draftScope);
     setProjectId(''); setPickedProject(null); setWorkOrderId(''); setSectionId(''); setNeededBy(null); setToWarehouseId(''); setNote('');

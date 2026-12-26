@@ -67,8 +67,7 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
       id: !administrationSave || !isDirty(draft.id, before.id) ? next.id : draft.id,
     }));
     previous.current = next;
-    // Only saved wording changes should update the baseline.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the saved wording and the save flag reset the baseline, so a new object with the same words does not
   }, [current?.en?.singular, current?.en?.plural, current?.id?.singular, current?.id?.plural, administrationSave]);
   const started = useRef(false);
   const [attempt] = useState(() => createJobAttempt('CF-HR-5'));

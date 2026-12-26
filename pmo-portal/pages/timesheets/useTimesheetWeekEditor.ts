@@ -330,8 +330,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
       prefillDefault.current = { rowId: prefillProjectId, projectId: prefillProjectId, week: weekStartString };
       addProject(prefillProjectId);
     }
-  // addProject is stable (no deps that change); allProjects loading is the trigger.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- addProject and editRows are read in the render where the param or project list changes, and prefillApplied stops a second run
   }, [prefillProjectId, allProjects]);
 
   // Delete-row confirm (mandatory destructive ConfirmDialog — FR-TSE-008/009).

@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { preloadNamespaces } from '@/src/lib/i18n';
 import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload';
 import type { AdministrationSection } from '../sectionLabels';
 import type { PanelProps } from './types';
@@ -40,6 +41,23 @@ export const SECTION_PANELS: Record<AdministrationSection, PreloadableLazy<Compo
   features: lazyWithPreload(() => import('./Features')),
 };
 
+/** The text files of a section, beside those that every section shares (the `/administration/:section` row in routePreload.ts). */
+export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly string[]>> = {
+  people: ['myHome'],
+  'setup-workflows': ['financeHub'],
+  'purchase-types': ['purchaseTypes'],
+  'material-requests': ['materialRequests'],
+  'stock-transfers': ['stock'],
+  'stock-receiving': ['stock'],
+  'leave-phone': ['crewTools', 'crews'],
+  'quantity-limit': ['quantityChanges'],
+  'equipment-plan': ['equipmentPlans'],
+  'equipment-targets': ['equipment'],
+  modules: ['finance', 'materialRequests'],
+  accounting: ['billingSteps'],
+  projects: ['closeout', 'crews', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
+};
+
 /** A path segment from `/administration/:section`, or nothing when it is not a section this build has. */
 export function administratorSectionFor(section: string | undefined): AdministrationSection | undefined {
   return section !== undefined && section in SECTION_PANELS ? (section as AdministrationSection) : undefined;
@@ -51,5 +69,7 @@ export function administratorSectionFor(section: string | undefined): Administra
  */
 export function preloadAdministrationSection(section: string | undefined): void {
   const found = administratorSectionFor(section);
-  if (found) void SECTION_PANELS[found].preload();
+  if (!found) return;
+  void SECTION_PANELS[found].preload();
+  void preloadNamespaces(SECTION_NAMESPACES[found] ?? []);
 }

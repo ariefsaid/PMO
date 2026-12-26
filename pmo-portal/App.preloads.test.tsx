@@ -1,7 +1,7 @@
 import { setHidePricesActive, setPricesHidden } from '@/src/lib/priceReadPath';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
-import { createMemoryRouter } from 'react-router';
+import { createMemoryRouter, matchRoutes } from 'react-router';
 
 const permissionState = vi.hoisted(() => ({ role: 'Finance' }));
 vi.mock('@/src/auth/usePermission', () => ({
@@ -18,7 +18,7 @@ vi.mock('@/src/lib/lazyWithPreload', () => {
 
 import { subscribeToRoutePreloads } from './App';
 import { preloadForPath } from './appRoutes';
-import { ProjectDetail, preloadsForPath, namespacesForPath, preloadRuleForPath, FIRST_READ_CODE } from './routePreload';
+import { ProjectDetail, preloadsForPath, namespacesForPath, preloadRuleForPath, PRELOAD_PATHS } from './routePreload';
 import { BillingTab, BudgetTab, ContractCascade, OverviewContent, ProjectSCurve, TasksTab, WorkOrdersTab } from './pages/project-detail/lazyProjectChunks';
 import { QueryClient } from '@tanstack/react-query';
 
@@ -178,12 +178,19 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     expect(namespacesForPath('/login')).toEqual([]);
   });
 
-  it('every route the app serves has a preload rule (a raw route without one shows English chrome)', () => {
-    for (const route of appRouteConfig) {
-      const pathname = route.path?.startsWith('/') ? route.path.replace(/\/$/, '') || '/' : null;
-      if (pathname === null) continue;
-      expect(preloadsForPath(pathname).length, pathname).toBeGreaterThan(0);
-    }
+  it('every page has its own row: without one it starts nothing early and shows English for a moment', () => {
+    const notFound = preloadRuleForPath('/definitely/not/a/route');
+    const paths = appRouteConfig.map((route) => route.path ?? '').filter((path) => path.startsWith('/'));
+    expect(paths.length).toBeGreaterThan(100);
+    // /home only forwards to /.
+    expect(paths.filter((path) => preloadRuleForPath(path) === notFound)).toEqual(['/home']);
+  });
+
+  it('every row names an address the app serves', () => {
+    const orphans = PRELOAD_PATHS.filter((path) => !matchRoutes(appRouteConfig, path)?.some(({ route }) => route.path !== '*'));
+    expect(orphans).toEqual(['/login']);
+    // A row behind a wider one would never run.
+    expect(PRELOAD_PATHS.filter((path) => preloadRuleForPath(path)?.path !== path)).toEqual([]);
   });
 });
 
@@ -278,9 +285,7 @@ it("#3745 a page starts the file that reads its data together with its own code"
   // Without this the page draws first, asks for that file, and only then sends its first read.
   const addresses = ['/stock/reorder', '/stock/new/receive', '/stock/documents/d1/edit', '/material-requests/m1/edit', '/procurement/p1', '/procurement/p1/items', '/sales-invoices/i1', '/views', '/my-tasks', '/finance/billing-board', '/site-reports/r1',
     '/people', '/equipment', '/equipment/assets/a1', '/finance/reports', '/finance/work-in-hand', '/projects/work-in-hand', '/incidents/closing-time', '/expenses/e1', '/imprest/f1'];
-  expect(addresses.filter((address) => !(preloadRuleForPath(address)!.path in FIRST_READ_CODE))).toEqual([]);
-  // A row for an address that is not a page would never run.
-  expect(Object.keys(FIRST_READ_CODE).filter((path) => preloadRuleForPath(path)?.path !== path)).toEqual([]);
+  expect(addresses.filter((address) => !preloadRuleForPath(address)!.dataCode)).toEqual([]);
 });
 
 it('preserves a legacy Checks hash for the navigation preloader', async () => {

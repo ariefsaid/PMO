@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 export const SIZES = {
   //         API connections   database buffer   keep query plans in each connection
-  free:    { connections: 3,    buffer: '48MB',   keepPlans: false },
+  free:    { connections: 3,    buffer: '50MB',   keepPlans: false },
   pro:     { connections: 4,    buffer: '64MB',   keepPlans: false },
   default: { connections: 10,   buffer: null,     keepPlans: null },
 };

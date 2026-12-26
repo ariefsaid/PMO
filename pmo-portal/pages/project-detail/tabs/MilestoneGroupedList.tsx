@@ -609,9 +609,8 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       header: () => <span className="sr-only">{t('table.rowActions', 'Row actions')}</span>,
       cell: ActionsCell,
     },
-  // Keyed on the shape so a data change never rebuilds (and remounts) the cells.
     ];
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- cells read live state from GridLiveContext, and columnShape stands for the column list, so a data change does not rebuild the cells
   }, [columnShape, onSort, phone, showGrip, t]);
 
   const sorting = useMemo<SortingState>(() => (sort ? [{ id: sort.key, desc: sort.dir === 'desc' }] : []), [sort]);

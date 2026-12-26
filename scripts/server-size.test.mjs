@@ -30,7 +30,7 @@ test('lists only what differs, with the restart last', () => {
 });
 
 test('the way back removes the buffer and keeps the other database settings', async () => {
-  const { api, calls } = pretend({ 'GET /config/database/postgres': { shared_buffers: '48MB', work_mem: '4MB' } });
+  const { api, calls } = pretend({ 'GET /config/database/postgres': { shared_buffers: '50MB', work_mem: '4MB' } });
   await api.write('buffer', null);
   assert.deepEqual(calls.at(-1), ['PUT', '/config/database/postgres', { work_mem: '4MB', restart_database: true }]);
 });

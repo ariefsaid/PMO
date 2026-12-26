@@ -175,7 +175,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the listeners exist only while open, and setOpen is read from the render that opened it
   }, [isOpen]);
 
   return (

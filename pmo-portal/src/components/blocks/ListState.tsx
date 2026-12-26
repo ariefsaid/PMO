@@ -397,7 +397,7 @@ export const ListState: React.FC<ListStateProps> = ({
         trackEmptyStateSeen(stateId, role, module);
       }).catch(() => undefined);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the empty_state_seen event fires once on mount by design
   }, []);
 
   // Bars start on the text edge of the card around them, not on its border.
