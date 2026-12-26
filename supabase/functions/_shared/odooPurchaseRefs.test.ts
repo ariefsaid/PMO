@@ -368,3 +368,52 @@ describe('AC-OPP-040 / 042 / 046 the bill inputs', () => {
     assertEquals(await withFetchMock(billRoutes({}), () => billCompositeFacts(sc(), ORG, { procurementId: CASE })), { partnerId: 9, amount: '50.00', lineCount: 2 });
   });
 });
+
+describe('#3793 an order longer than one API page keeps every line', () => {
+  const N = 1500;
+  const ids = Array.from({ length: N }, (_, i) => `b0000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+  const lines = ids.map((id) => ({ boq_item_id: id, quantity: '1.000', rate: '2.00', unit: 'm' }));
+  /** Like the API: a page holds at most 1,000 rows, and a longer list is cut without an error. */
+  const page = <T>(rows: T[], c: FetchCall) => {
+    const from = Number(c.url.searchParams.get('offset') ?? 0);
+    return jsonResponse(rows.slice(from, from + Math.min(1000, Number(c.url.searchParams.get('limit') ?? 1000))));
+  };
+  const long = (own: boolean, failSecondPage = false): MockRoute[] => {
+    const cut = <T>(rows: T[], c: FetchCall) => failSecondPage && Number(c.url.searchParams.get('offset') ?? 0) > 0 ? jsonResponse({ message: 'boom' }, { status: 500 }) : page(rows, c);
+    return [
+      supabaseSelect('purchase_order_lines', (c) => cut(own ? lines : [], c)),
+      supabaseSelect('procurement_items', (c) => {
+        const after = c.url.searchParams.get('id')?.replace(/^gt\./, '') ?? '';
+        if (failSecondPage && after) return jsonResponse({ message: 'boom' }, { status: 500 });
+        return page(ids.filter((id) => id > after).map((id) => ({ id, name: id, quantity: 1, rate: 2, description: null })), c);
+      }),
+      supabaseSelect('boq_items', (c) => {
+        assert(c.url.href.length < 8000, 'the request address stays short enough for the gateway');
+        const asked = new Set(c.url.searchParams.get('id')!.replace(/^in\.\(|\)$/g, '').split(','));
+        return page(ids.filter((id) => asked.has(id)).map((id) => ({ id, item_code: id, description: null })), c);
+      }),
+      ...routes({ link: '101', vendorRef: 'Vendor:9', poRef: 'purchase.order:312' }),
+    ];
+  };
+  const revise = { domain: 'procurement', operation: 'revise', record: { id: 'r-1', poId: PO, revision: 2 } } as unknown as AdapterCommand;
+
+  it('a create sends every line, from the order or from the case', async () => {
+    for (const own of [true, false]) {
+      const r = await withFetchMock(long(own), () => resolveOdooOrderInputs(sc(), ORG, cmd({ procurementId: CASE }), RESOLVED, CURRENCY_ID));
+      assertEquals(new Set(r.input.lines.map((l) => l.name)).size, N);
+    }
+  });
+  it('the facts that find an order again count every line', async () => {
+    assertEquals(await withFetchMock(long(true), () => orderCompositeFacts(sc(), ORG, { id: PO, procurementId: CASE })), { partnerId: 9, amount: '3000.00', lineCount: N });
+  });
+  it('a revision names every line, so none is set to quantity 0 in Odoo', async () => {
+    const r = await withFetchMock(long(true), () => resolveOdooReviseInputs(sc(), ORG, revise, RESOLVED, CURRENCY_ID));
+    assertEquals(new Set(r.lines.map((l) => l.itemRef)).size, N);
+  });
+  it('a page that fails refuses the command, never a part of the order', async () => {
+    const e1 = await assertRejects(() => withFetchMock(long(true, true), () => resolveOdooReviseInputs(sc(), ORG, revise, RESOLVED, CURRENCY_ID)), Error);
+    assert(e1.message.includes('revision-lines-missing'));
+    const e2 = await assertRejects(() => withFetchMock(long(false, true), () => resolveOdooOrderInputs(sc(), ORG, cmd({ procurementId: CASE }), RESOLVED, CURRENCY_ID)), Error);
+    assert(e2.message.includes('lines-unreadable'));
+  });
+});

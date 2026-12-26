@@ -92,6 +92,7 @@ function scopedServiceClient(connection: Connection, scenario?: ProcurementPushS
         in(column: string, values: unknown[]) { inFilters[column] = values; return builder; },
         order: () => builder,
         limit: () => builder,
+        range: () => builder,
         async maybeSingle() { return { data: queryRows(table, filters, inFilters)[0] ?? null, error: null }; },
         then(resolve: (value: { data: Row[]; error: null }) => unknown, reject?: (reason: unknown) => unknown) {
           return Promise.resolve({ data: queryRows(table, filters, inFilters), error: null }).then(resolve, reject);

@@ -1,6 +1,7 @@
 import { getPlanPurchaseSubmitContext, type PlanPurchaseSubmitContext } from './equipmentPlans';
 import { supabase } from '@/src/lib/supabase/client';
 import { arePricesHidden, maskSelection, priceSource, waitForPriceVisibility } from '@/src/lib/priceReadPath';
+import { completeNestedLists } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import type { ProcurementRow, ProcurementWithRefs } from './procurements';
 import { attachApprovalRoutes } from './approvalRoutes';
@@ -210,7 +211,9 @@ export async function getProcurementDetail(id: string, opts?: { lean?: boolean }
     .eq('id', id)
     .single();
   if (error) throwRpc(error);
-  const row = data as unknown as ProcurementDetail;
+  const [row] = await completeNestedLists([data as unknown as ProcurementDetail], 'items', (purchase, from, to) =>
+    supabase.from(priceSource('procurement_items') as 'procurement_items').select('*').eq('procurement_id', purchase.id)
+      .order('created_at').order('id').range(from, to));
   const base = { ...row, quotations: pricesHidden ? [] : row.quotations ?? [] };
   // lean: the approvals preview shows the record's lines and budget impact only, so the route, payment-ceiling and
   // plan-purchase reads (which only the record page uses) are not issued.
