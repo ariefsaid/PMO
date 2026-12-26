@@ -102,7 +102,7 @@ export async function listAttendanceDay(workOrderId: string, workDate: string): 
       .eq('work_date', workDate)
       .order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as PromiseLike<{ data: AttendanceDayRow[] | null; error: { message: string; code?: string } | null }>;
+    return q.limit(limit) as PromiseLike<{ data: AttendanceDayRow[] | null; error: { message: string; code?: string } | null }>;
   });
 }
 

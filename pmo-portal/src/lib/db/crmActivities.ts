@@ -45,7 +45,7 @@ export async function listActivities(contactId: string): Promise<CrmActivityRow[
       .order('id', { ascending: true })
       .limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<CrmActivityRow>>;
+    return query;
   });
   return rows.sort(
     (a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.id.localeCompare(a.id),
@@ -73,7 +73,7 @@ export async function listActivitiesForContacts(
       .order('id', { ascending: true })
       .limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<CrmActivityRow>>;
+    return query;
   });
   return rows.sort(
     (a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.id.localeCompare(a.id),

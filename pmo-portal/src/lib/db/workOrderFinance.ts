@@ -73,7 +73,7 @@ export function costAmountRowFromWire(row: Record<string, unknown>): CostAmountR
 export async function listProjectCostAmountRows(projectId: string): Promise<CostAmountRow[]> {
   return fetchAllPages<CostAmountRow>((from, to) =>
     supabase.rpc('work_order_cost_amounts', { p_project_id: projectId })
-      .order('record_id', { ascending: true }).order('source', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: CostAmountRow[] | null; error: { message: string; code?: string } | null }>);
+      .order('record_id', { ascending: true }).order('source', { ascending: true }).range(from, to));
 }
 
 export async function listProjectCostAmounts(projectId: string): Promise<CostAmountLine[]> {
@@ -139,7 +139,7 @@ export function planRowFromWire(row: Record<string, unknown>): PlanRow {
 export async function listProjectPlanLines(projectId: string): Promise<PlanLine[]> {
   const rows = await fetchAllPages<PlanRow>((from, to) =>
     supabase.from('work_order_plan_lines').select('id, work_order_id, section_id, discipline_id, category_id, kind, value::text, note')
-      .eq('project_id', projectId).order('id', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: PlanRow[] | null; error: { message: string; code?: string } | null }>);
+      .eq('project_id', projectId).order('id', { ascending: true }).range(from, to));
   return parsePlanRows(rows);
 }
 
