@@ -46,6 +46,7 @@ import { monthsBetween } from '@/src/lib/reports/months';
 import type { Role } from '@/src/auth/AuthContext';
 import { loadingCopy } from '@/src/lib/i18n/loading';
 import { InvoicedTrendCard } from './InvoicedTrendCard';
+import { ProjectHealthFrame } from './ProjectHealthFrame';
 import { SalesFunnel } from './SalesFunnel';
 import { PHONE_TABLE_HOLD } from './phoneTableHold';
 import { useSupplierUnpaid } from './financeData';
@@ -526,13 +527,15 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     );
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
     const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }), true);
-    const healthState = !afterFirstData || projectsPending ? <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />
+    const healthLoading = <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />;
+    // The failed state keeps a typed 480px floor: it has no loading state to copy (AC-NBR-030 holds the loading height).
+    const healthState = !afterFirstData || projectsPending ? healthLoading
       : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
     const healthClass = 'min-w-0 max-sm:order-[-1]';
     const healthCard = wide
-      // The hold is as tall as the card's own loading state: a shorter one makes the billing section below count as near and start its reads (#3757).
-      ? <React.Suspense fallback={<div data-testid="project-health-hold" className={cn(healthClass, 'min-h-[700px]')}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
+      // The hold is the card's own frame and loading state, so it is as tall as them: a shorter one makes the billing section below count as near and start its reads (#3757).
+      ? <React.Suspense fallback={<ProjectHealthFrame testId="project-health-hold" className={healthClass} headerFigure={marginFigure} padded>{healthLoading}</ProjectHealthFrame>}><ProjectHealthTable className={healthClass} showContract={contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
       : (
         <ProjectHealthCard className="min-w-0 max-sm:order-[-1]" total={activeProjectCount} rows={healthRows} delivery={healthDelivery.data}
           pending={projectsPending} error={projectsError} retry={figures.dashboardRetry}

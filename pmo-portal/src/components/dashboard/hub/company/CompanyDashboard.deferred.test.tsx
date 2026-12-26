@@ -151,7 +151,11 @@ describe('company home reads start when a section comes near (#3180)', () => {
   // First in the file: React shows this hold only until the table's code has been used once.
   it('Project health holds its full height while its code loads, so billing below the screen is not taken as near (#3757)', async () => {
     renderHome();
-    expect(screen.getByTestId('project-health-hold')).toHaveClass('min-h-[700px]');
+    // No typed height: the hold is the card's own frame with the same five-row loading state the page passes it.
+    const hold = screen.getByTestId('project-health-hold');
+    expect(hold.className).not.toMatch(/min-h-\[/);
+    expect(hold).toHaveTextContent('Project health');
+    expect(hold.querySelectorAll('[data-skeleton-shape="rows"] > div')).toHaveLength(5);
     await settle();
   });
 
