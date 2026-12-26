@@ -340,6 +340,12 @@ export function namespacesForPath(pathname: string): readonly string[] {
   return [...new Set([...(rule.namespaces ?? []), ...SHARED_NAMESPACES])];
 }
 
+/** Several data files at once. */
+const together = (...codes: (() => Promise<unknown>)[]) => () => Promise.all(codes.map((code) => code()));
+const projectCode = () => import('@/src/lib/repositories/projects');
+const projectOverviewCode = () => import('@/src/lib/repositories/projectOverview');
+const taskCode = () => import('@/src/lib/repositories/tasks');
+const workOrderCode = () => import('@/src/lib/repositories/workOrders');
 const stockCode = () => import('@/src/lib/repositories/stock');
 const purchaseCode = () => import('@/src/lib/repositories/procurement');
 const incidentCode = () => import('@/src/lib/repositories/incidents');
@@ -350,8 +356,22 @@ const equipmentCode = () => import('@/src/lib/repositories/equipment');
 const workInHandCode = () => import('@/src/lib/repositories/workInHand');
 /** Saved views and their pickers live in the administration repository. */
 const viewCode = () => import('@/src/lib/repositories/admin');
-/** Pages whose first read goes through one or two data files, by route pattern. */
+const overviewCode = together(projectCode, projectOverviewCode, taskCode, revenueCode, purchaseCode);
+const contractCode = together(projectCode, projectOverviewCode, revenueCode, workOrderCode);
+/**
+ * The data files of each page's first read, by route pattern (#3392). A data file otherwise starts to download at the
+ * first call, which put 300-670 ms between the start of the query and its request.
+ */
 export const FIRST_READ_CODE: Record<string, () => Promise<unknown>> = {
+  '/projects/:projectId': overviewCode, '/projects/:projectId/overview': overviewCode, '/projects/:projectId/:tab': overviewCode,
+  '/projects/:projectId/contract': contractCode, '/projects/:projectId/billing': contractCode, '/projects/:projectId/work-orders': contractCode,
+  '/projects/:projectId/tasks': together(projectCode, taskCode),
+  '/projects/:projectId/issues': together(projectCode, incidentCode),
+  '/projects/:projectId/procurement': together(projectCode, purchaseCode, () => import('@/src/lib/repositories/erpPurchases')),
+  '/projects/:projectId/orders': together(projectCode, () => import('@/src/lib/repositories/workOrderDashboard')),
+  '/work-orders/:id': workOrderCode, '/work-orders/:id/:area': workOrderCode, '/work-orders/:id/material-completion': workOrderCode,
+  // The figures read starts as soon as its own file is loaded, so that file starts here too.
+  '/finance': together(revenueCode, () => import('@/src/lib/db/financeHub')),
   '/stock/setup': stockCode, '/stock/reorder': stockCode, '/stock/at-risk': stockCode, '/stock/new/:kind': stockCode,
   '/stock/documents/:documentId': stockCode, '/stock/documents/:documentId/edit': stockCode,
   '/stock/documents': () => import('@/src/lib/repositories/stockWorkOrderTransfer'),
@@ -368,7 +388,7 @@ export const FIRST_READ_CODE: Record<string, () => Promise<unknown>> = {
   '/journals': () => import('@/src/lib/repositories/journals'),
   '/master-data/:kind': () => Promise.all([import('@/src/lib/repositories/odoo'), import('@/src/lib/repositories/integrations')]),
   '/views': viewCode, '/views/new': viewCode, '/views/:viewId/edit': viewCode,
-  '/my-tasks': () => import('@/src/lib/repositories/tasks'),
+  '/my-tasks': taskCode,
   '/timesheets/review': () => import('@/src/lib/repositories/timesheets'),
   '/safety': () => Promise.all([import('@/src/lib/repositories/safetyDays'), incidentCode()]),
   '/imprest': () => Promise.all([import('@/src/lib/repositories/imprest'), import('@/src/lib/repositories/projects')]),
@@ -385,26 +405,11 @@ export const FIRST_READ_CODE: Record<string, () => Promise<unknown>> = {
   '/quantity-changes': () => import('@/src/lib/repositories/quantityChanges'),
   '/subcontract-certificates': () => import('@/src/lib/repositories/subcontractCertificates'),
   '/site-reports/:reportId': () => import('@/src/lib/repositories/dailySiteReports'),
-  '/work-orders/:id/material-completion': () => import('@/src/lib/repositories/workOrders'),
 };
 
-/**
- * The repository module each opening route's first read goes through (#3392). A lazy repository
- * downloads and evaluates its module on the first call, which put 300-670 ms between the query
- * starting and its HTTP read. Starting the import with the route chunk takes that wait off the path.
- */
-function firstReadRepository(rulePath: string): Promise<unknown> | undefined {
-  // The figures read starts as soon as its own module is loaded, so that module joins the route chunk's start rather than queueing behind the rail's chunks.
-  if (rulePath === '/finance') return Promise.all([import('@/src/lib/repositories/revenue'), import('@/src/lib/db/financeHub')]);
-  if (rulePath === '/projects/:projectId/tasks') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/tasks')]);
-  if (rulePath === '/projects/:projectId/procurement') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/procurement'), import('@/src/lib/repositories/erpPurchases')]);
-  if (rulePath === '/projects/:projectId/issues') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/incidents')]);
-  if (['/projects/:projectId', '/projects/:projectId/overview', '/projects/:projectId/:tab'].includes(rulePath)) return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/projectOverview'), import('@/src/lib/repositories/tasks'), import('@/src/lib/repositories/revenue'), import('@/src/lib/repositories/procurement')]);
-  if (['contract', 'billing', 'work-orders'].some((tab) => rulePath === `/projects/:projectId/${tab}`)) return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/projectOverview'), import('@/src/lib/repositories/revenue'), import('@/src/lib/repositories/workOrders')]);
-  if (rulePath === '/projects/:projectId/orders') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/workOrderDashboard')]);
-  if (rulePath.startsWith('/projects/:projectId')) return import('@/src/lib/repositories/projects');
-  if (rulePath.startsWith('/work-orders/:id') && !rulePath.endsWith('/material-completion')) return import('@/src/lib/repositories/workOrders');
-  return FIRST_READ_CODE[rulePath]?.();
+/** Every other project address reads the project itself first. */
+function firstReadCode(rulePath: string): Promise<unknown> | undefined {
+  return (FIRST_READ_CODE[rulePath] ?? (rulePath.startsWith('/projects/:projectId') ? projectCode : undefined))?.();
 }
 
 /** Start the destination's code, translation namespaces and available data together. */
@@ -412,7 +417,7 @@ export function preloadForPath(pathname: string): void {
   const rule = preloadRuleForPath(pathname);
   if (!rule) return;
   // A failed preload is retried by the first real call, which imports the same module.
-  firstReadRepository(rule.path)?.catch(() => undefined);
+  firstReadCode(rule.path)?.catch(() => undefined);
   void preloadNamespaces(namespacesForPath(pathname));
   for (const chunk of preloadsForPath(pathname)) void chunk.preload();
   if (rule.path === '/administration/scheduled-reports') preloadAdministrationSection('scheduled-reports');
