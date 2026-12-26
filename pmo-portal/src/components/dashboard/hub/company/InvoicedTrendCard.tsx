@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { InvoicedTrend } from '@/src/lib/dashboardTrend';
-import { InvoicedTrendTile } from './InvoicedTrendTile';
+import { InvoicedTrendTile, InvoicedTrendTileLoading } from './InvoicedTrendTile';
 
 export interface InvoicedTrendCardProps {
   trend: InvoicedTrend | null | undefined;
@@ -19,6 +19,6 @@ export interface InvoicedTrendCardProps {
 export const InvoicedTrendCard: React.FC<InvoicedTrendCardProps> = ({ trend, pending, error, onRetry, bare, compact }) => {
   const { t } = useTranslation('dashboard');
   if (error) return <ListState variant="error" title={t('trend.error', 'The invoiced trend could not be loaded.')} onRetry={onRetry} />;
-  if (pending) return <ListState variant="loading" rows={1} className={compact ? 'min-h-[88px]' : 'min-h-[168px]'} />;
+  if (pending) return <InvoicedTrendTileLoading bare={bare} compact={compact} />;
   return trend?.hasLine ? <InvoicedTrendTile trend={trend} bare={bare} compact={compact} /> : null;
 };
