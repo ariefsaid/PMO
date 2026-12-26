@@ -231,7 +231,7 @@ describe('Sales-history disclosure defers its read to opening (AC-PERF-002, plan
 });
 
 describe('ProjectDetail Activity drawer (AC-CHG-018)', () => {
-  it('starts Activity history before the project and overview reads, then releases them after first data', async () => {
+  it('starts Activity history first, reads the project and overview once it has answered, and draws them after first data', async () => {
     activityReads.history.mockReturnValue({ isPending: true });
     const page = (ready: boolean) => (
       <AfterFirstDataContext.Provider value={ready}>
@@ -249,6 +249,10 @@ describe('ProjectDetail Activity drawer (AC-CHG-018)', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Activity' })).getByTestId('record-history')).toBeInTheDocument();
     activityReads.history.mockReturnValue({ isPending: false });
     view.rerender(page(false));
+    // The page behind is read while the drawer draws and slides in (#3757), and is drawn after it.
+    expect(activityReads.project).toHaveBeenLastCalledWith('p1', true);
+    expect(activityReads.overview).toHaveBeenLastCalledWith('p1', true);
+    expect(document.querySelector('[role="tablist"][aria-label]')).toBeNull();
     // This test stubs the drawer body. Its request alone cannot mark the covered page ready.
     expect(document.querySelector('[data-first-content="ready"]')).toBeNull();
     expect(document.querySelector('[data-first-content="pending"]')).not.toBeNull();

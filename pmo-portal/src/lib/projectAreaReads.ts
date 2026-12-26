@@ -100,7 +100,8 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     if (ISSUE_PARAMS.some((key) => params.get(key))) return [];
     return [incidentsPageQuery(orgId, { page: 1, pageSize: INCIDENTS_PAGE_SIZE, projectId }), incidentsCountQuery(orgId, { projectId })];
   }
-  if (area === 'overview') {
+  // Activity is a drawer over the Overview; its own history read has already started.
+  if (area === 'overview' || area === 'activity') {
     const flags = projectOverviewFlags({ may, realRole: profileRole });
     return [
       projectTasksQuery(orgId, projectId),

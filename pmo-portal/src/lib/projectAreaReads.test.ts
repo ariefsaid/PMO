@@ -36,6 +36,11 @@ describe('the reads a project section needs start with the navigation', () => {
     expect(heads).toEqual(['tasks', 'project-overview-read', 'salesInvoices', 'procurements']);
     expect(keys('Admin', 'overview')).toEqual(keys('Admin'));
   });
+  it('(P) Activity starts the reads of the Overview it draws behind its drawer (#3757)', () => {
+    pricesKnown();
+    expect(keys('Admin', 'activity')).toEqual(keys('Admin', 'overview'));
+    expect(keys('Engineer', 'history')).toEqual(keys('Engineer', 'overview'));
+  });
   it('(P) an old address starts the reads of the section it opens', () => {
     pricesKnown();
     for (const old of ['billing', 'work-orders']) expect(keys('Admin', old)).toEqual(keys('Admin', 'contract'));

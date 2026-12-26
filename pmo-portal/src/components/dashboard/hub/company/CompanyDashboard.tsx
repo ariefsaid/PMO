@@ -66,10 +66,14 @@ const ProjectPortfolioTable = React.lazy(() => import('./ProjectPortfolioTable')
 const ReadyToPayCard = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.ReadyToPayCard })));
 const BudgetReviewCard = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.BudgetReviewCard })));
 const FinanceAnalysis = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.FinanceAnalysis })));
-// The chart cards (and the chart library behind them) are one chunk, requested as the dashboard renders, not with its code.
+// The chart cards (and the chart library behind them) are one chunk, requested once the first figures show.
 const lazyOf = <M, P extends object>(load: () => Promise<M>, pick: (module: M) => React.ComponentType<P>) => {
   const Card = React.lazy(() => load().then((module) => ({ default: pick(module) })));
-  return (props: P) => <React.Suspense fallback={<ListState variant="loading" shape="chart" rows={2} />}><Card {...(props as React.ComponentProps<typeof Card>)} /></React.Suspense>;
+  const hold = <ListState variant="loading" shape="chart" rows={2} />;
+  // The chart library is 360 KB: it loads after the first figures are drawn, not while they draw (#3757).
+  return function LazyCard(props: P) {
+    return useAfterFirstData() ? <React.Suspense fallback={hold}><Card {...(props as React.ComponentProps<typeof Card>)} /></React.Suspense> : hold;
+  };
 };
 const lazyCard = <P extends object>(pick: (module: typeof import('./OverviewCards')) => React.ComponentType<P>) => lazyOf(() => import('./OverviewCards'), pick);
 const FinancesCard = lazyOf(() => import('./FinancesCard'), (m) => m.FinancesCard);
@@ -527,7 +531,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
     const healthClass = 'min-w-0 max-sm:order-[-1]';
     const healthCard = wide
-      ? <React.Suspense fallback={<div className={healthClass}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
+      // The hold is as tall as the card's own loading state: a shorter one makes the billing section below count as near and start its reads (#3757).
+      ? <React.Suspense fallback={<div data-testid="project-health-hold" className={cn(healthClass, 'min-h-[700px]')}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
       : (
         <ProjectHealthCard className="min-w-0 max-sm:order-[-1]" total={activeProjectCount} rows={healthRows} delivery={healthDelivery.data}
           pending={projectsPending} error={projectsError} retry={figures.dashboardRetry}

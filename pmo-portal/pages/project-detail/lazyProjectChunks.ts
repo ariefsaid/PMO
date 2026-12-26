@@ -36,7 +36,7 @@ export const ContractCascade = lazyWithPreload(() =>
 export const OrdersTab = lazyWithPreload(() =>
   import('../work-orders/WorkOrdersBoard').then((module) => ({ default: module.WorkOrdersBoard })),
 );
-/** Activity opens as a drawer over the Overview; its own address downloads it with the page. */
+/** Activity opens as a drawer over the Overview; its own address downloads both with the page. */
 export const ProjectActivityDrawer = lazyWithPreload(() => import('./ProjectActivity').then((module) => ({ default: module.ProjectActivityDrawer })));
 export const ProjectSCurve = lazyWithPreload(() => import('./ProjectSCurve'));
 
@@ -62,7 +62,7 @@ export const PROJECT_TAB_CHUNKS: Partial<Record<Area, Preloadable[]>> = {
   issues: [IssuesTab],
   documents: [DocumentsTab],
   contract: [ContractCascade, BillingTab, WorkOrdersTab],
-  activity: [ProjectActivityDrawer],
+  activity: [ProjectActivityDrawer, OverviewContent],
 };
 
 /** Preload every chunk the given project-detail area needs (idempotent). */
