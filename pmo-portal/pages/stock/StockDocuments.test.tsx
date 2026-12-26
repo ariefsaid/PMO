@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { configure, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -31,8 +31,10 @@ const renderPage = () => {
   return render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter><StockDocuments /></MemoryRouter></ToastProvider></QueryClientProvider>);
 };
 
+// Fifty rows arrive in two drawing steps, which a slow machine does not finish within the default second.
+configure({ asyncUtilTimeout: 5000 });
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => { vi.clearAllMocks(); documents.list.mockResolvedValue([doc(1)]); documents.count.mockResolvedValue(1); });
+beforeEach(() => { vi.resetAllMocks(); documents.list.mockResolvedValue([doc(1)]); documents.count.mockResolvedValue(1); });
 
 describe('StockDocuments (AC-STK-032)', () => {
   it('AC-STK-032 loading, then a populated document with number, status, warehouse, project and author', async () => {
@@ -70,7 +72,7 @@ describe('StockDocuments (AC-STK-032)', () => {
     documents.list.mockResolvedValueOnce(page);
     documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51', occurred_on: '2026-09-30' })]);
     renderPage();
-    await screen.findByText('ISS-1', {}, { timeout: 5000 });
+    await screen.findByText('ISS-1');
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('ISS-51')).toBeInTheDocument();
     expect(documents.list.mock.calls[1][0].before).toEqual({ createdAt: page[49].created_at, id: 'd50' });
@@ -82,7 +84,7 @@ describe('StockDocuments (AC-STK-032)', () => {
     documents.list.mockResolvedValueOnce(page);
     documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51', occurred_on: '2026-09-30' })]);
     renderPage();
-    await screen.findByText('ISS-1', {}, { timeout: 5000 });
+    await screen.findByText('ISS-1');
 
     // The count is asked once the first page is known to be full, so the total arrives a beat after the list.
     expect((await screen.findAllByText('Showing 1 to 50 of 51')).length).toBeGreaterThan(0);

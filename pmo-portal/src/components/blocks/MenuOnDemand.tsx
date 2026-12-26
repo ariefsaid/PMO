@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 type TriggerRef = React.RefObject<HTMLButtonElement | null>;
 
 /**
- * A menu that exists once per row costs more to build than the row itself (#3757). Until somebody uses it, only its
+ * A menu or an explanation that exists once per row or figure costs more to build than the row itself (#3757). Until somebody uses it, only its
  * button is drawn. A press, a tap or a key then builds the real menu in its place and passes that press on to it, so
  * opening, focus and motion stay the library's own.
  */
@@ -28,6 +28,7 @@ export function MenuOnDemand({ children, menu, ...button }: Omit<React.Component
       {...button}
       onClick={(event) => passOn(event, new MouseEvent('click', { bubbles: true, cancelable: true, detail: event.detail, clientX: event.clientX, clientY: event.clientY }))}
       onKeyDown={(event) => {
+        if (button['aria-haspopup'] === 'dialog') return;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') passOn(event, new KeyboardEvent('keydown', { key: event.key, bubbles: true, cancelable: true }));
       }}
     >

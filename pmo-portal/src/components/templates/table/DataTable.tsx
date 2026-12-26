@@ -174,6 +174,8 @@ interface DataTablePropsBase<Row> {
   cardValuesEnd?: boolean;
   /** Optional DOM target id for a row that a route will scroll to and focus programmatically. */
   rowTarget?: (row: Row) => string | undefined;
+  /** Draw every row at once instead of the first screenful first. Default: on when rows are scroll targets (`rowTarget`). */
+  wholeRows?: boolean;
   /** Optional `data-testid` for each row's own element: the `<tr>` at desktop width, the card `<li>` on a phone.
    *  A cell keeps its own test id; this names the row, so a selector scoped to a record reaches every cell of it. */
   rowTestId?: (row: Row) => string | undefined;
@@ -322,6 +324,7 @@ export function DataTable<Row>({
   rowHref,
   rowLabel,
   rowTarget,
+  wholeRows = Boolean(rowTarget),
   rowTestId,
   selectedKey,
   sort,
@@ -522,7 +525,7 @@ export function DataTable<Row>({
       .flatMap((group) => [{ type: 'heading' as const, label: group.label, count: group.rows.length, rows: group.rows }, ...group.rows.map((modelRow) => ({ type: 'data' as const, modelRow, group: group.label }))]);
   }, [groupBy, groupOrder, modelRows]);
   // The first screenful is drawn at once and the rest right after it. The grid does the same for its own rows.
-  const firstRows = useFirstRows(groupedRows.length, isDesktop ? FIRST_TABLE_ROWS : 8, Boolean(rowTarget));
+  const firstRows = useFirstRows(groupedRows.length, isDesktop ? FIRST_TABLE_ROWS : 8, wholeRows);
   const drawnRows = useMemo(() => (firstRows < groupedRows.length ? groupedRows.slice(0, firstRows) : groupedRows), [groupedRows, firstRows]);
   const groupToggle = (key: string, count: number) => (
     <button type="button" aria-expanded={!collapsedGroups.has(key)} onClick={() => toggleGroup(key)}>
@@ -665,6 +668,7 @@ export function DataTable<Row>({
           accessibleRowLabel={accessibleRowLabel}
           rowHref={rowHref}
           rowTarget={rowTarget}
+          wholeRows={wholeRows}
           rowMenu={rowMenu}
           rowExpander={rowExpander}
           rowDetail={rowDetail}

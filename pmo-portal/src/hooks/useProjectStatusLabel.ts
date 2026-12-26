@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { stageLabelForStatus } from '@/components/procurement';
 import { OPEN_FUNNEL_STAGES } from '@/components/salesPipeline';
@@ -12,7 +12,7 @@ import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
  */
 export function useProjectStatusLabel(): (status: string) => string {
   const { t } = useTranslation();
-  const labels: Record<string, string> = {
+  const labels: Record<string, string> = useMemo(() => ({
     'Leads': t('projects.status.leads', 'Leads'),
     'PQ Submitted': t('projects.status.pqSubmitted', 'PQ Submitted'),
     'Quotation Submitted': t('projects.status.quotationSubmitted', 'Quotation Submitted'),
@@ -25,8 +25,8 @@ export function useProjectStatusLabel(): (status: string) => string {
     'Loss Tender': t('projects.status.lossTender', 'Lost'),
     Declined: t('projects.status.declined', 'Declined'),
     'Internal Project': t('projects.status.internalProject', 'Internal Project'),
-  };
-  return (status) => orgStageName(status) ?? labels[status] ?? status;
+  }), [t]);
+  return useCallback((status) => orgStageName(status) ?? labels[status] ?? status, [labels]);
 }
 
 /**

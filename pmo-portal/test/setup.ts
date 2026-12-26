@@ -391,3 +391,7 @@ vi.mock('@/src/hooks/useWorkInHand', () => ({
   useWorkInHandCapacity: () => ({ data: undefined, isLoading: false, isError: false, isSuccess: false, refetch: () => Promise.resolve() }),
   useSetWorkInHandCapacity: () => ({ mutateAsync: async () => undefined, isPending: false }),
 }));
+
+// A long list draws its first rows, then the rest when the browser has time. In a unit test that second step depends on how
+// busy the machine is, so lists draw whole here. The step has its own test (useFirstRows.test.tsx), which undoes this.
+vi.mock('@/src/hooks/useFirstRows', () => ({ FIRST_TABLE_ROWS: 16, useFirstRows: (total: number) => total }));

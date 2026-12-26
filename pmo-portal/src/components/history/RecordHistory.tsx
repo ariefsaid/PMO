@@ -133,9 +133,14 @@ const RecordName: React.FC<{ ev: HistoryEvent; refs: RefMaps; kinds: Record<stri
   );
 };
 
-const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, string>; showRecord: boolean; enumLabel: EnumLabel; activity?: boolean }> = ({
-  ev, refs, roles, showRecord, enumLabel, activity = false,
-}) => {
+/** The words every row shares, worked out once per list. */
+interface RowWords { enumLabel: EnumLabel; labels: Record<string, string>; kinds: Record<string, string> }
+
+/** Drawn again only when its own facts change: a late name elsewhere on the page leaves the list alone (#3757). */
+const EventRow = React.memo(function EventRow({
+  ev, refs, roles, showRecord, words, activity = false,
+}: { ev: HistoryEvent; refs: RefMaps; roles: Map<string, string>; showRecord: boolean; words: RowWords; activity?: boolean }) {
+  const { enumLabel, labels, kinds } = words;
   const { t } = useTranslation();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsId = useId();
@@ -152,8 +157,6 @@ const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, s
     : [];
   const entries = Object.entries(ev.changes);
   const hasDetails = ev.op === 'insert' || entries.length > 0;
-  const labels = useMemo(() => fieldLabels(t), [t]);
-  const kinds = useMemo(() => kindLabels(t), [t]);
   const absolute = formatInstant(ev.createdAt);
   const summary = historyEventSummary(t, ev);
   const toggle = () => setDetailsOpen((open) => !open);
@@ -225,17 +228,17 @@ const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, s
       )}
     </li>
   );
-};
+});
 
 const HistoryEventGroup: React.FC<{
   events: HistoryEvent[];
   refs: RefMaps;
   roles: Map<string, string>;
-  enumLabel: EnumLabel;
+  words: RowWords;
   entityType: string;
   includeChildren: boolean;
   activity?: boolean;
-}> = ({ events, refs, roles, enumLabel, entityType, includeChildren, activity = false }) => {
+}> = ({ events, refs, roles, words, entityType, includeChildren, activity = false }) => {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const eventsId = useId();
@@ -259,7 +262,7 @@ const HistoryEventGroup: React.FC<{
             ev={ev}
             refs={refs}
             roles={roles}
-            enumLabel={enumLabel}
+            words={words}
             showRecord={includeChildren && ev.entityType !== entityType}
           />
         ))}
@@ -400,6 +403,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
   const showLoading = q.isPending || (!deferReferences && firstPageNamesLoading);
   useEffect(() => { onLoadingChange?.(showLoading); }, [onLoadingChange, showLoading]);
   const enumLabel = useHistoryEnumLabel();
+  const words = useMemo(() => ({ enumLabel, labels: fieldLabels(t), kinds: kindLabels(t) }), [enumLabel, t]);
   const loadingOlder = q.isFetchingNextPage;
   const historyState = q.isPending ? 'pending' : q.isError ? 'error' : 'ready';
 
@@ -466,7 +470,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
                 events={group.events}
                 refs={refs}
                 roles={roles}
-                enumLabel={enumLabel}
+                words={words}
                 entityType={entityType}
                 includeChildren={includeChildren}
                 activity={activity}
@@ -477,7 +481,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
                 ev={group.events[0]}
                 refs={refs}
                 roles={roles}
-                enumLabel={enumLabel}
+                words={words}
                 showRecord={includeChildren && group.events[0].entityType !== entityType}
                 activity={activity}
               />
