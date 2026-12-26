@@ -100,3 +100,12 @@ export const projectAcceptancesQuery = (orgId: string | undefined, projectId: st
   queryKey: ['work-order-acceptances', orgId, projectId] as const,
   queryFn: () => repositories.workOrderAcceptance.listByProject(projectId),
 });
+
+/** Incoming payments, all or narrowed to one customer or invoice. */
+export const incomingPaymentsQuery = (orgId: string | undefined, customerId?: string, salesInvoiceId?: string) => ({
+  queryKey: ['incomingPayments', orgId, customerId ?? 'all', salesInvoiceId ?? 'all-invoices'],
+  queryFn: () => repositories.revenue.listPayments({
+    ...(customerId ? { customerId } : {}),
+    ...(salesInvoiceId ? { salesInvoiceId } : {}),
+  }),
+});

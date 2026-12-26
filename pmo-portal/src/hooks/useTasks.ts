@@ -1,4 +1,4 @@
-import { taskQuery } from '@/src/lib/routeQueries/useTasks';
+import { orgProfilesQuery, taskQuery } from '@/src/lib/routeQueries/useTasks';
 import { useBatchedRefresh } from '@/src/hooks/useBatchedRefresh';
 import { invalidateTaskProjections } from './taskQueryKeys';
 import { useEffect, useRef, useState } from 'react';
@@ -61,11 +61,9 @@ export function useAssignableProfiles(opts?: { enabled?: boolean; role?: Profile
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<ProfileRow[]>({
-    queryKey: ['org-profiles', orgId],
-    queryFn: () => repositories.profile.listOrgProfiles(),
+    ...orgProfilesQuery(orgId),
     select: opts?.role ? (rows) => rows.filter((row) => row.role === opts.role) : undefined,
     enabled: Boolean(orgId) && opts?.enabled !== false,
-    staleTime: 5 * 60_000,
   });
 }
 

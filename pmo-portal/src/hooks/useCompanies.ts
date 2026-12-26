@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { companiesPageQuery } from '@/src/lib/routeQueries/useDirectories';
+import { companyQuery } from '@/src/lib/routeQueries/recordDetails';
 import type { CompanyDirectoryPage, CompanyOptionRow, CompanyRow, CompanyType, CompanyInput } from '@/src/lib/db/companies';
 import type { CompanyTypeFilter } from '@/src/lib/listWorkingSet';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -123,8 +124,7 @@ export function useCompany(id: string | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<CompanyRow | null>({
-    queryKey: ['company', orgId, id],
-    queryFn: () => repositories.company.get(id!),
+    ...companyQuery(orgId, id),
     enabled: Boolean(orgId && id),
   });
 }

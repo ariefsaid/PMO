@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { managementPackQuery } from '@/src/lib/routeQueries/financeReads';
 import { buildManagementPack, type ManagementPack } from '@/src/lib/reports/managementPack';
 import type { ManagementPackFacts, ManagementPackRange, ProjectProgressInput } from '@/src/lib/db/managementPack';
 
@@ -9,8 +10,7 @@ export function useManagementPack(range: ManagementPackRange, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<ManagementPackFacts, Error, ManagementPack>({
-    queryKey: ['managementPack', orgId, range.from ?? 'default', range.to ?? 'default'],
-    queryFn: () => repositories.reports.managementPack(range),
+    ...managementPackQuery(orgId, range),
     select: buildManagementPack,
     enabled: Boolean(orgId) && enabled,
     placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === orgId ? previous : undefined,

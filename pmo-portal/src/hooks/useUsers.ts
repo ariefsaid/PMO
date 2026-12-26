@@ -4,6 +4,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { UserRole, InviteUserInput, SetUserStatusInput, UserManagerChoice } from '@/src/lib/db/adminUsers';
 import type { UserDirectoryPage } from '@/src/lib/db/adminUsers';
 import { useAuth } from '@/src/auth/useAuth';
+import { activeAdminCountsQuery, usersPageQuery } from '@/src/lib/routeQueries/adminReads';
 
 /** Whole-organisation picker compatibility hook over the shared narrow profile cache. */
 export function useUsers(opts?: { enabled?: boolean }) {
@@ -21,8 +22,7 @@ export function useUsersPage(input: { page: number; pageSize: number; search?: s
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<UserDirectoryPage>({
-    queryKey: ['users', orgId, 'page', input.page, input.pageSize, input.search ?? '', ...(input.roles?.length || input.status ? [(input.roles ?? []).join(','), input.status ?? ''] : [])],
-    queryFn: () => repositories.profile.listUsersPage(input),
+    ...usersPageQuery(orgId, input),
     enabled: Boolean(orgId),
     placeholderData: keepPreviousData,
   });
@@ -52,11 +52,10 @@ export function useManagerChoices(opts?: { enabled?: boolean }) {
 export function useActiveAdminCounts(orgIds: readonly string[]) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
-  const key = [...new Set(orgIds.filter(Boolean))].sort();
+  const query = activeAdminCountsQuery(orgId, orgIds);
   return useQuery<Record<string, number | null>>({
-    queryKey: ['users', orgId, 'active-admin-counts', key],
-    queryFn: () => repositories.profile.countActiveAdminsByOrg(key),
-    enabled: Boolean(orgId) && key.length > 0,
+    ...query,
+    enabled: Boolean(orgId) && query.queryKey[3].length > 0,
   });
 }
 

@@ -8,7 +8,7 @@ import {
 import { useAuth } from '@/src/auth/useAuth';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
 import { MONEY_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
-import { dashboardQuery } from '@/src/lib/routeQueries/useDashboard';
+import { dashboardQuery, salesPipelineQuery } from '@/src/lib/routeQueries/useDashboard';
 
 /** Org-scoped executive dashboard aggregates. queryKey includes org_id so cache is tenant-scoped
  * (FR-QRY-DASH-001). Aggregates are computed in SQL (RPC) and RLS-scoped to the caller's org. */
@@ -80,8 +80,7 @@ export function useSalesPipeline(opts?: { enabled?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<SalesPipeline>({
-    queryKey: ['sales-pipeline', orgId],
-    queryFn: () => repositories.dashboard.salesPipeline(),
+    ...salesPipelineQuery(orgId),
     enabled: Boolean(orgId) && opts?.enabled !== false,
     ...MONEY_QUERY_OPTIONS,
   });

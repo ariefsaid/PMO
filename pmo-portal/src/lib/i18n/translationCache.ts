@@ -25,21 +25,17 @@ function keyOf(key: unknown, options: unknown): string | undefined {
  * language, the English fallback, the organisation's terms or a catalogue changes.
  */
 export function cacheTranslations(instance: I18nInstance): void {
-  const { translator, store } = instance as unknown as {
-    translator: { translate: (...args: unknown[]) => unknown };
-    store: { on: (event: string, run: () => void) => void };
-  };
-  const original = translator.translate;
+  const original = instance.t as unknown as (...args: unknown[]) => unknown;
   const answers = new Map<string, string>();
   const clear = () => answers.clear();
-  store.on('added', clear);
-  store.on('removed', clear);
+  instance.store.on('added', clear);
+  instance.store.on('removed', clear);
   let language: unknown;
   let fallback: unknown;
   let terms: unknown;
-  translator.translate = function (...args) {
+  const cached = (...args: unknown[]): unknown => {
     const cacheKey = instance.isInitialized && args.length === 2 ? keyOf(args[0], args[1]) : undefined;
-    if (cacheKey === undefined) return original.apply(this, args);
+    if (cacheKey === undefined) return original(...args);
     if (language !== instance.language || fallback !== instance.options.fallbackLng || terms !== getOrgTerms()) {
       language = instance.language;
       fallback = instance.options.fallbackLng;
@@ -48,11 +44,13 @@ export function cacheTranslations(instance: I18nInstance): void {
     }
     const known = answers.get(cacheKey);
     if (known !== undefined) return known;
-    const answer = original.apply(this, args);
+    const answer = original(...args);
     if (typeof answer === 'string') {
       if (answers.size >= LIMIT) clear();
       answers.set(cacheKey, answer);
     }
     return answer;
   };
+  // `getFixedT`, and with it every `useTranslation`, asks through this public method.
+  instance.t = cached as unknown as I18nInstance['t'];
 }

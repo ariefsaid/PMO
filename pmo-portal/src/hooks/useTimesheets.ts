@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { TimesheetReviewPage, TimesheetReviewPageInput, TimesheetWithEntries } from '@/src/lib/db/timesheets';
-import { repositories } from '@/src/lib/repositories';
-import { TIMESHEET_WINDOW_WEEKS, timesheetVisibleRange, timesheetWindowFloor, timesheetsQuery } from '@/src/lib/routeQueries/useTimesheets';
+import { TIMESHEET_WINDOW_WEEKS, timesheetReviewQuery, timesheetVisibleRange, timesheetWindowFloor, timesheetsQuery } from '@/src/lib/routeQueries/useTimesheets';
 import { useAuth } from '@/src/auth/useAuth';
 
 /** Default history window for callers that choose an explicit window size. */
@@ -27,8 +26,7 @@ export function useTimesheetReviewPage(input: TimesheetReviewPageInput, enabled 
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
   return useQuery<TimesheetReviewPage>({
-    queryKey: ['timesheets', 'review', orgId, userId, input],
-    queryFn: () => repositories.timesheet.listReviewPage(input),
+    ...timesheetReviewQuery(orgId, userId, input),
     enabled: enabled && Boolean(orgId && userId),
     // The last page stays on screen while the next one loads. One linked sheet never stands in for another.
     placeholderData: input.sheetId ? undefined : keepPreviousData,

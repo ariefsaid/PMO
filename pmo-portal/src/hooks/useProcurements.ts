@@ -7,6 +7,7 @@ import { useOrgReadsErpLedger } from './useOrgReadsErpLedger';
 import { useInboxQueryFn } from './inboxQueryFn';
 import { requestedProcurementsOf } from '@/src/lib/approvals/inboxMappers';
 import { projectProcurementsQuery } from '@/src/lib/routeQueries/projectArea';
+import { vendorInvoicedProcurementsQuery } from '@/src/lib/routeQueries/financeReads';
 
 export { procurementsKey } from './approvalsQueryKeys';
 
@@ -26,15 +27,15 @@ export function useProcurements(opts?: { narrow?: 'search' | 'link'; withRefs?: 
   const lean = opts?.lean === true;
   const requested = opts?.status === 'Requested';
   // Payables: the lean rows of vendor-invoiced purchases only, the one status a payable can have.
-  const leanInvoiced = lean && opts?.status === 'Vendor Invoiced';
-  const ownRead = (context?: { signal?: AbortSignal }) => repositories.procurement.list({ signal: context?.signal, ...(opts?.narrow ? { narrow: opts.narrow } : opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : leanInvoiced ? { lean: true, status: 'Vendor Invoiced' } : lean ? { lean: true } : withSharedDetails
+  const invoiced = lean && opts?.status === 'Vendor Invoiced' && !opts?.narrow && !opts?.homeReadyToPay ? vendorInvoicedProcurementsQuery(orgId) : undefined;
+  const ownRead = (context?: { signal?: AbortSignal }) => repositories.procurement.list({ signal: context?.signal, ...(opts?.narrow ? { narrow: opts.narrow } : opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : lean ? { lean: true } : withSharedDetails
     ? { withRefs: true, withSharedDetails: true, ...(opts?.scopeUserId ? { scope: { userId: opts.scopeUserId } } : {}) }
     : withRefs ? { withRefs: true } : {}) });
   // N7: on the Approvals page the Requested queue comes from the one shared inbox read.
   const inboxRead = useInboxQueryFn(ownRead, requestedProcurementsOf);
   return useQuery<ProcurementWithRefs[]>({
-    queryKey: opts?.narrow ? ['procurements', orgId, 'narrow', opts.narrow] : opts?.homeReadyToPay ? ['procurements', orgId, 'home-ready-to-pay'] : requested ? requestedProcurementsKey(orgId) : leanInvoiced ? [...procurementsKey(orgId, false, false, true), 'Vendor Invoiced'] : procurementsKey(orgId, withRefs, withSharedDetails, lean, opts?.scopeUserId),
-    queryFn: requested ? inboxRead : ownRead,
+    queryKey: invoiced?.queryKey ?? (opts?.narrow ? ['procurements', orgId, 'narrow', opts.narrow] : opts?.homeReadyToPay ? ['procurements', orgId, 'home-ready-to-pay'] : requested ? requestedProcurementsKey(orgId) : procurementsKey(orgId, withRefs, withSharedDetails, lean, opts?.scopeUserId)),
+    queryFn: invoiced?.queryFn ?? (requested ? inboxRead : ownRead),
     enabled: Boolean(orgId) && opts?.enabled !== false,
   });
 }

@@ -1,7 +1,7 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
+import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { BY_IDS_CHUNK } from './limits';
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from './projectTransitions';
@@ -186,7 +186,7 @@ export async function listCompanyOptions(signal?: AbortSignal): Promise<CompanyO
       .order('id', { ascending: true })
       .limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<CompanyOptionRow>>;
+    return query;
   }, undefined, signal);
   return rows.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -212,7 +212,7 @@ export async function listClientCompanies(): Promise<CompanyRow[]> {
       .order('id', { ascending: true })
       .limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<CompanyRow>>;
+    return query;
   });
   return rows.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -241,7 +241,7 @@ export async function listCompanies(
       query = query.or(`name.ilike.${pattern},short_name.ilike.${pattern}`);
     }
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<CompanyRow>>;
+    return query;
   }, undefined, signal);
   return rows.sort((a, b) => a.name.localeCompare(b.name));
 }

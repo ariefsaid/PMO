@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useOrgId } from '@/src/hooks/useOrgId';
+import { journalLedgerSetupQuery, journalsQuery } from '@/src/lib/routeQueries/financeReads';
 import type { JournalDraftInput } from '@/src/lib/db/journals';
 import { ApprovedSendFailure } from '@/src/lib/journals/approvedSendFailure';
 
@@ -11,8 +12,7 @@ export const JOURNAL_QUERY_ROOTS = ['journals', 'journal', 'journal-ledger-setup
 export function useJournals(from: string, to: string) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['journals', orgId, from, to],
-    queryFn: () => repositories.journal.list(from, to),
+    ...journalsQuery(orgId, from, to),
     enabled: Boolean(orgId) && Boolean(from) && Boolean(to),
   });
 }
@@ -35,7 +35,7 @@ export function useMayApproveJournal(id: string | null | undefined, approverId: 
 }
 export function useJournalLedgerSetup() {
   const orgId = useOrgId();
-  return useQuery({ queryKey: ['journal-ledger-setup', orgId], queryFn: () => repositories.journal.ledgerSetup(), enabled: Boolean(orgId) });
+  return useQuery({ ...journalLedgerSetupQuery(orgId), enabled: Boolean(orgId) });
 }
 
 /** Every journal write refreshes every journal read: the list and the open record show one set of facts. */

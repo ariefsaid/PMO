@@ -1,4 +1,4 @@
-import { personQuery, subjectDocumentsQuery } from '@/src/lib/routeQueries/recordDetails';
+import { expiringDocumentsQuery, personQuery, subjectDocumentsQuery } from '@/src/lib/routeQueries/recordDetails';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
@@ -8,8 +8,7 @@ import { EXPIRY_WINDOW_DAYS } from '@/src/lib/db/documentExpiry';
 export function useExpiringDocuments(days: number = EXPIRY_WINDOW_DAYS, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['document-expiry', orgId, days],
-    queryFn: () => repositories.documentExpiry.listExpiring(days),
+    ...expiringDocumentsQuery(orgId, days),
     enabled: Boolean(orgId) && enabled,
   });
 }

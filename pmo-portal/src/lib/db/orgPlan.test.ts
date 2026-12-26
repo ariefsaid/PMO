@@ -31,6 +31,12 @@ describe('getOwnOrgPlan', () => {
     expect(rpc).toHaveBeenCalledWith(RESOLVED_ORG_PLAN_RPC);
   });
 
+  it('calls the function on the client, which the real client needs', async () => {
+    rpc.mockImplementation(function (this: unknown) { return Promise.resolve({ data: this ? [PLAN] : [], error: null }); });
+    const { getOwnOrgPlan } = await freshOrgPlan();
+    expect(await getOwnOrgPlan()).toEqual(PLAN);
+  });
+
   it('probes an absent function ONCE, then skips quietly', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.resolved_org_plan in the schema cache' } });
     const { getOwnOrgPlan } = await freshOrgPlan();

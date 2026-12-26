@@ -1,6 +1,7 @@
 // @e2e-isolation: serial — temporarily changes an organisation purchase type and material request cut-off, then restores both.
 import { test, expect } from '@playwright/test';
 import { pinEnglishLocale, signIn } from '../helpers';
+import { userClient } from '../support/stockFixture';
 
 test('an administrator updates purchasing settings and reads them back', async ({ page }) => {
   await pinEnglishLocale(page);
@@ -28,15 +29,19 @@ test('an administrator updates purchasing settings and reads them back', async (
     await page.reload();
     await expect(page.getByLabel('Time', { exact: true })).toHaveValue(changedCutoff);
   } finally {
+    // Through the database: a closing time left behind makes every later request for tomorrow fail.
     if (originalCutoff !== undefined) {
-      await page.goto('/administration/material-requests');
-      await page.getByLabel('Time', { exact: true }).fill(originalCutoff);
-      const cutoffSave = page.getByRole('button', { name: 'Save changes' });
-      if (await cutoffSave.isVisible()) { await cutoffSave.click(); await expect(cutoffSave).toBeHidden(); }
+      const { error } = await (await userClient('admin@acme.test')).rpc('mrq_set_cutoff', { p_cutoff: originalCutoff || null });
+      expect(error).toBeNull();
     }
     await page.goto('/administration/purchase-types');
-    await page.getByTestId('purchase-type-row').first().getByLabel('Name (English)').fill(originalName);
-    const typeSave = page.getByRole('button', { name: 'Save changes' });
-    if (await typeSave.isVisible()) { await typeSave.click(); await expect(typeSave).toBeHidden(); }
+    const nameNow = page.getByTestId('purchase-type-row').first().getByLabel('Name (English)');
+    await expect(nameNow).toHaveValue(/./);
+    if (await nameNow.inputValue() !== originalName) {
+      await nameNow.fill(originalName);
+      const typeSave = page.getByRole('button', { name: 'Save changes' });
+      await typeSave.click();
+      await expect(typeSave).toBeHidden();
+    }
   }
 });

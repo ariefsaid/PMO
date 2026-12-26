@@ -38,4 +38,9 @@ describe('one text is worked out once', () => {
     await instance.changeLanguage('id');
     expect(t('open', 'Open')).toBe('Buka perintah kerja');
   });
+  it('(P) the direct call with a default and values keeps the values', async () => {
+    const { instance } = await start();
+    expect(instance.t('missing', 'By {{name}}', { name: 'Ani' })).toBe('By Ani');
+    expect(i18next.t('missing', 'By {{name}}', { name: 'Ani' })).toBe('By Ani');
+  });
 });

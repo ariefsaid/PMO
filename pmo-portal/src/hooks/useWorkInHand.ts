@@ -1,17 +1,19 @@
 import { useMemo } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { deriveWorkInHand, type WipRow } from '@/src/lib/workInHand';
 import type { WorkInHand } from '@/src/lib/db/workInHand';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
+import { WORK_IN_HAND_KEY, workInHandQuery } from '@/src/lib/routeQueries/financeReads';
 
-export const WORK_IN_HAND_KEY = 'work-in-hand';
+export { WORK_IN_HAND_KEY };
 export const WORK_IN_HAND_CAPACITY_KEY = 'work-in-hand-capacity';
 
 /** Work in hand (#2575): the database inputs, with the one derivation applied. Keys carry org_id (ADR-0017). */
 export function useWorkInHand(enabled = true) {
-  const query = useOrgQuery([WORK_IN_HAND_KEY], ({ signal }) => repositories.workInHand.get(undefined, signal), { enabled, staleness: 'live' });
+  const orgId = useOrgId();
+  const query = useQuery({ ...workInHandQuery(orgId), enabled: enabled && Boolean(orgId) });
   const rows: WipRow[] = useMemo(
     () => (query.data ? deriveWorkInHand(query.data.rows, query.data.asOf) : []),
     [query.data],

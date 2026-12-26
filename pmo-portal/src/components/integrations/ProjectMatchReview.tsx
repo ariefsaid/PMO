@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { INTERNAL_STATUSES, ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
 import { repositories } from '@/src/lib/repositories';
+import { erpSetupQuery } from '@/src/lib/routeQueries/adminReads';
 import type {
   ErpProjectOption,
   IntegrationBinding,
@@ -98,8 +99,7 @@ export function ProjectMatchReview({
     ...(knownBinding !== undefined && { initialData: knownBinding, staleTime: Infinity }),
   });
   const setup = useQuery({
-    queryKey: ['integrations', 'setup', orgId],
-    queryFn: () => repositories.integrations.getErpSetup(),
+    ...erpSetupQuery(orgId),
     enabled: Boolean(orgId && !projectId && queueProjects === undefined),
     retry: false,
   });
