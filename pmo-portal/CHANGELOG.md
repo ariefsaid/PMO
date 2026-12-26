@@ -10,6 +10,19 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.55.2](https://github.com/ariefsaid/PMO/compare/v0.55.1...v0.55.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* every page read asks the database for less ([#3766](https://github.com/ariefsaid/PMO/issues/3766)) ([cb8fea8](https://github.com/ariefsaid/PMO/commit/cb8fea8bb145e7476cebf916531521bf81a94d1b))
+
+
+### Performance
+
+* pages open with fewer files and ask for their data sooner ([0ddfc7d](https://github.com/ariefsaid/PMO/commit/0ddfc7dea1487327e76b280a53ec59353eb6a667))
+* **web:** share page script files, keep menu words in common and read stock totals once ([#3757](https://github.com/ariefsaid/PMO/issues/3757)) ([1ccb433](https://github.com/ariefsaid/PMO/commit/1ccb4337fc3aa38b60b8f6a24840e076fdb6e075))
+
 ## [0.55.1](https://github.com/ariefsaid/PMO/compare/v0.55.0...v0.55.1) (2026-12-25)
 
 
