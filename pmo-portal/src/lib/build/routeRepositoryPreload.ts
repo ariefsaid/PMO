@@ -210,3 +210,12 @@ export function routeRepositoryPreload(root: string): Plugin {
     },
   };
 }
+
+/** #3757: the data files that at least this share of the pages can read through. One chunk replaces about 40 small files on every page. */
+export function sharedRepositories(root: string, share: number): string[] {
+  const graph = new RouteRepositoryGraph(root);
+  const pages = new Set([...fs.readFileSync(path.join(root, 'routePreload.ts'), 'utf8').matchAll(/import\('(\.\/pages\/[^']+)'\)/g)].map((match) => graph.resolve(match[1], path.join(root, 'routePreload.ts'))!));
+  const uses = new Map<string, number>();
+  for (const page of pages) for (const module of graph.modulesFor(page)) uses.set(module, (uses.get(module) ?? 0) + 1);
+  return [...uses].filter(([, count]) => count >= pages.size * share).map(([module]) => module);
+}

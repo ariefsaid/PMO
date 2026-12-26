@@ -8,13 +8,13 @@ import { resolve } from 'node:path';
  * the build from 758 files to MEASURED_JS_CHUNKS and a cold /login from 142 files to 13. This ratchet
  * keeps the count from creeping back: the cap is the measured build plus room for a few new lazy screens.
  * Lower it when the build gets smaller; raising it needs a reason in the PR.
- * 26 Dec (#3757): no CI step ran this file on a build, so the count grew to 937 unseen. The three shared chunks took it to 806.
+ * 26 Dec (#3757): no CI step ran this file on a build, so the count grew to 937 unseen. The page groups took it to 822.
  * What a page loads matters more than this total (pageFiles.test.ts). CI now runs both files after its build.
  * Needs a build (dist/); CI's verify job builds first. Skipped only when dist/ is absent.
  */
 const assets = resolve(__dirname, '../../../dist/assets');
-const MEASURED_JS_CHUNKS = 806;
-const MAX_JS_CHUNKS = 830;
+const MEASURED_JS_CHUNKS = 822;
+const MAX_JS_CHUNKS = 840;
 
 describe.skipIf(!existsSync(assets))('build chunk count', () => {
   const js = () => readdirSync(assets).filter((file) => file.endsWith('.js'));

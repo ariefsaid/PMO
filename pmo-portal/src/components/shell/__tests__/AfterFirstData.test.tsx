@@ -343,27 +343,42 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(2);
   });
 
-  it('opens at the 10 s ceiling when a waiting section keeps its own loading status forever', async () => {
+  it('opens after one quiet second when a waiting section keeps its own loading status forever', async () => {
     mount(new QueryClient(), <><h1>Work order</h1><p role="status">Loading…</p></>);
-    await advance(9900);
+    await advance(900);
     expect(reads.started).toBe(0);
     await advance(200);
     expect(reads.started).toBe(2);
   });
 
-  it('opens at the 10 s ceiling on a settled error state with no visible heading', async () => {
+  it('opens after one quiet second on a settled error state with no visible heading', async () => {
     // StockTransferDetail and StockDocumentDetail render ListState's error without a page heading.
     mount(new QueryClient(), <div role="alert">The transfer could not be read. <button type="button">Retry</button></div>);
-    await advance(9900);
+    await advance(900);
     expect(reads.started).toBe(0);
     await advance(200);
     expect(reads.started).toBe(2);
   });
 
-  it('opens at the 10 s ceiling on a settled empty state with no visible heading', async () => {
+  it('opens after one quiet second on a settled empty state with no visible heading', async () => {
     // StockTransferDetail's not-found state is an empty ListState with no page heading and no marker.
     mount(new QueryClient(), <section data-testid="empty">No transfer found.</section>);
-    await advance(9900);
+    await advance(900);
+    expect(reads.started).toBe(0);
+    await advance(200);
+    expect(reads.started).toBe(2);
+  });
+
+  it('starts the quiet second again when a read runs in between', async () => {
+    const client = new QueryClient();
+    mount(client, <><h1>Work order</h1><p role="status">Loading…</p></>);
+    await advance(700);
+    let finish = (_: number) => {};
+    act(() => { void client.fetchQuery({ queryKey: ['chained'], queryFn: () => new Promise<number>((resolve) => { finish = resolve; }) }); });
+    await advance(2000);
+    expect(reads.started).toBe(0);
+    await act(async () => { finish(1); });
+    await advance(900);
     expect(reads.started).toBe(0);
     await advance(200);
     expect(reads.started).toBe(2);

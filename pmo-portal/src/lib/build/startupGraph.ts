@@ -1,5 +1,4 @@
 import type { Plugin } from 'vite';
-import { sharedChunkFor, vendorChunkFor } from './vendorChunk';
 
 /**
  * #3428: every module the routed app (startupApp.tsx) imports STATICALLY. Every route downloads that set
@@ -15,38 +14,24 @@ export const startupModules = new Set<string>();
 export const routeTableModules = new Set<string>();
 
 /**
- * #3617 (F1): small modules that many pages reach statically. Left to the default split, each lands in its own tiny
- * chunk per set of pages, so a first open fetched about 30 files per page. One chunk of them costs a page that does
- * not use one only a few kilobytes.
+ * #3757: which shared chunk a page module belongs to, worked out from the import graph on every build. Each redesigned screen part
+ * used to add tiny files to every page: a median of 46 per first open, 185 on a project's contract tab. The kinds, lightest first:
+ * `app-read` data access most pages can read through, `app-lib` helpers, `app-ui-home` screen parts Home needs, `app-ui` other screen
+ * parts, `app-table` whatever needs the table library. A chunk needs only lighter ones. Charts stay with the pages that draw them.
  */
-export const pageCommonModules = new Set<string>();
-/** The share of lazy pages that must reach a module. Fewer files beat fewer bytes on a slow phone: 0.25 gave a median of 20.5 files per page for 46 KB more script; 0.08 gave 17.5 for 220 KB more (20 Dec). 0.5 (22 Dec) added files and showed no gain, so it went back. */
-export const PAGE_COMMON_SHARE = 0.25;
-/**
- * #3757: the share of lazy pages that reaches each module. The common chunk above leaves out every module that imports a large part,
- * so each redesigned screen part put more tiny files on every page: a median of 46 per first open, 185 on a project's contract tab.
- * Three more shared chunks take what it leaves (codeSplittingGroups). On a phone at 4x CPU and Fast 4G (26 Dec, four rounds) Home
- * showed its content 0.4 s sooner and a contract tab 0.2 s sooner. Sharing still more (from 2 pages in 100) loaded 46 kB more and gained nothing.
- */
-export const pageReach = new Map<string, number>();
-export const PAGE_UI_SHARE = 0.25;
+export const PAGE_GROUPS = ['app-read', 'app-lib', 'app-ui-home', 'app-ui', 'app-table'] as const;
+export const pageGroup = new Map<string, (typeof PAGE_GROUPS)[number]>();
+export const PAGE_READ_SHARE = 0.45;
 export const PAGE_LIB_SHARE = 0.1;
-export const PAGE_MORE_SHARE = 0.05;
-const reaches = (id: string, share: number): boolean => (pageReach.get(id) ?? 0) >= share;
+export const PAGE_UI_SHARE = 0.12;
+const TABLE_MODULE = /\/node_modules\/@tanstack\/(react-)?table/;
 const UI_MODULE = /\/node_modules\/(@base-ui|@floating-ui)\/|\/src\/components\//;
-export const isPageUiModule = (id: string): boolean => UI_MODULE.test(id) && reaches(id, PAGE_UI_SHARE);
-export const isPageLibModule = (id: string): boolean => !UI_MODULE.test(id) && !id.includes('/node_modules/') && reaches(id, PAGE_LIB_SHARE);
-export const isPageMoreModule = (id: string): boolean => !id.includes('/node_modules/') && reaches(id, PAGE_MORE_SHARE);
-/** Largest module source, in bytes, that may join the common chunk. */
-export const PAGE_COMMON_MAX_MODULE_BYTES = 8000;
-
 /** #3617: what the first-paint hint modules import, less those modules. One chunk keeps the hint light and saves pages several tiny files. */
 export const firstPaintDataModules = new Set<string>();
 
 export const isStartupModule = (id: string): boolean => startupModules.has(id);
 export const isFirstPaintDataModule = (id: string): boolean => firstPaintDataModules.has(id);
 export const isRouteTableModule = (id: string): boolean => routeTableModules.has(id);
-export const isPageCommonModule = (id: string): boolean => pageCommonModules.has(id);
 
 const staticClosure = (root: string | undefined, info: (id: string) => { importedIds: readonly string[] } | null, skip: (id: string) => boolean) => {
   const seen = new Set<string>();
@@ -60,8 +45,8 @@ const staticClosure = (root: string | undefined, info: (id: string) => { importe
   return seen;
 };
 
-/** `keepLight`: source files whose static graph must stay out of the common chunk, such as the first-paint hint modules. */
-export function startupGraph({ keepLight = [] }: { keepLight?: readonly string[] } = {}): Plugin {
+/** `keepLight`: first-paint hint modules; they and their imports stay out of the page groups. `sharedReads`: data files that a share of the pages can read through. */
+export function startupGraph({ keepLight = [], sharedReads = () => [] }: { keepLight?: readonly string[]; sharedReads?: (share: number) => readonly string[] } = {}): Plugin {
   return {
     name: 'startup-graph',
     apply: 'build',
@@ -74,42 +59,44 @@ export function startupGraph({ keepLight = [] }: { keepLight?: readonly string[]
       for (const id of staticClosure(find('/startupApp.tsx'), info, () => false)) startupModules.add(id);
       const outside = (id: string) => startupModules.has(id) || id.includes('/node_modules/');
       for (const id of staticClosure(find('/appRoutes.tsx'), info, outside)) routeTableModules.add(id);
-      pageCommonModules.clear();
       const preload = find('/routePreload.ts');
       const pages = preload ? [...(info(preload)?.dynamicallyImportedIds ?? [])] : [];
       const reach = new Map<string, number>();
       const loaded = (id: string) => startupModules.has(id) || routeTableModules.has(id);
-      // The always-loaded vendor chunks; the chart package loads only with chart pages.
-      const vendorLike = (id: string) => { const chunk = vendorChunkFor(id); return !!chunk && chunk !== 'vendor-recharts'; };
       for (const page of pages) for (const id of staticClosure(page, info, loaded)) if (id !== page) reach.set(id, (reach.get(id) ?? 0) + 1);
-      pageReach.clear();
-      for (const [id, count] of reach) pageReach.set(id, count / pages.length);
-      // The table and form chunks bring their own imports along; a common module must not need one of those.
-      const tableOrForm = new Set(ids.filter((id) => { const chunk = sharedChunkFor(id); return chunk && chunk !== 'app-shared-core'; })
-        .flatMap((id) => [...staticClosure(id, info, loaded)]));
-      // A first-paint hint downloads these modules' files in index.html; joining the common chunk would make it fetch that too.
+      // A first-paint hint downloads these modules' files in index.html; joining a shared chunk would make it fetch that too.
       firstPaintDataModules.clear();
-      for (const file of keepLight) {
-        const root = find('/' + file);
-        for (const id of staticClosure(root, info, loaded)) {
-          tableOrForm.add(id);
-          if (id !== root && !id.includes('/node_modules/')) firstPaintDataModules.add(id);
+      const hinted = new Set(keepLight.map((file) => find('/' + file)));
+      for (const root of hinted) for (const id of staticClosure(root, info, loaded)) if (!hinted.has(id) && !id.includes('/node_modules/')) firstPaintDataModules.add(id);
+      // One module brings its imports along, so each chunk takes only modules that need nothing of the heavier kinds: data needs
+      // no screen part, a screen part needs no table or form. Otherwise a small data file loads the whole table chunk.
+      pageGroup.clear();
+      const taken = (id: string) => pageGroup.has(id) || firstPaintDataModules.has(id) || hinted.has(id);
+      const needs = new Map<string, { ui: boolean; table: boolean; charts: boolean }>();
+      const needsOf = (id: string) => {
+        let found = needs.get(id);
+        if (!found) {
+          const all = [...staticClosure(id, info, loaded)];
+          found = { ui: all.some((dep) => UI_MODULE.test(dep)), table: all.some((dep) => TABLE_MODULE.test(dep)), charts: all.some((dep) => dep.includes('/node_modules/recharts/')) };
+          needs.set(id, found);
         }
+        return found;
+      };
+      for (const file of sharedReads(PAGE_READ_SHARE)) {
+        const root = find(file);
+        for (const id of staticClosure(root, info, loaded)) if (!id.includes('/node_modules/') && !needsOf(id).ui && !taken(id)) pageGroup.set(id, 'app-read');
       }
-      for (const file of keepLight) { const root = find('/' + file); if (root) firstPaintDataModules.delete(root); }
+      // Home opens most often, so the screen parts it needs are a chunk of their own.
+      const roleHomes = find('/dashboard/roleHomes.ts');
+      const homes = [find('/pages/ExecutiveDashboard.tsx'), ...(roleHomes ? info(roleHomes)?.dynamicallyImportedIds ?? [] : [])];
+      const home = new Set(homes.flatMap((id) => [...staticClosure(id, info, loaded)]));
       for (const [id, count] of reach) {
-        if (tableOrForm.has(id)) continue;
-        const bytes = info(id)?.code?.length ?? Infinity;
-        if (count >= pages.length * PAGE_COMMON_SHARE && bytes <= PAGE_COMMON_MAX_MODULE_BYTES && !sharedChunkFor(id)) pageCommonModules.add(id);
-      }
-      // Rolldown brings a captured module's imports along, so keep only modules whose imports are loaded or captured too.
-      for (let changed = true; changed;) {
-        changed = false;
-        for (const id of pageCommonModules) {
-          if ((info(id)?.importedIds ?? []).every((dep) => loaded(dep) || pageCommonModules.has(dep) || vendorLike(dep) || sharedChunkFor(dep) === 'app-shared-core')) continue;
-          pageCommonModules.delete(id);
-          changed = true;
-        }
+        if (taken(id)) continue;
+        const share = count / pages.length;
+        const { ui, table, charts } = needsOf(id);
+        if (charts) continue;
+        if (ui || table) { if (share >= PAGE_UI_SHARE) pageGroup.set(id, table ? 'app-table' : home.has(id) ? 'app-ui-home' : 'app-ui'); }
+        else if (share >= PAGE_LIB_SHARE && !id.includes('/node_modules/')) pageGroup.set(id, 'app-lib');
       }
     },
   };
