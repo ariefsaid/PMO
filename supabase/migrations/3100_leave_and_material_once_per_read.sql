@@ -18,6 +18,7 @@ declare v_org uuid; v_uid uuid := auth.uid();
 begin
   if coalesce(cardinality(p_ids), 0) = 0 then return; end if;
   if public.actor_is_light() then return; end if;
+  perform public.assert_not_light();
   perform public.assert_is_active_member();
   v_org := public.auth_org_id();
   return query

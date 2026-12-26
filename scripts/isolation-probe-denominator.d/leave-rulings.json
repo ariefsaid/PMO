@@ -1,0 +1,6 @@
+{
+  "definer_functions": [
+    "leave_request_rulings(uuid[])",
+    "rule_decides_leave_requests()"
+  ]
+}

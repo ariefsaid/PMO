@@ -7,6 +7,7 @@
 create function public.rule_decides_leave_requests() returns setof uuid language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin
   if public.actor_is_light() or not public.is_active_member() then return; end if;
+  perform public.assert_not_light();
   return query select g.request_id from public.leave_request_rulings(array(select r.id from public.leave_requests r where r.org_id = (select public.auth_org_id()))) g where g.can_decide;
 end $$;
 revoke all on function public.rule_decides_leave_requests() from public, anon;
