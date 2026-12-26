@@ -348,6 +348,7 @@ it('receivables: the payments view finds the invoices and payments already read'
 });
 
 it.each(['/finance/receivables', '/finance/receivables/invoices'])('receivables: %s also finds the names its invoice rows show', async (path) => {
+  r.projects.mockResolvedValue([]);
   expect(await lateKeys(path, 4, () => { useSalesInvoices(); useIncomingPayments(); useProjects(); useAssignableProfiles(); })).toEqual([]);
 });
 

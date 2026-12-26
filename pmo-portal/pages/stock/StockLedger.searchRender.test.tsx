@@ -8,7 +8,7 @@
  * page hands the shared table and counts the rows it paints.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18next from 'i18next';
@@ -67,7 +67,7 @@ describe('StockLedger — typing in the search (#2478)', () => {
     );
     const input = screen.getByRole('searchbox');
     expect(await screen.findByText('ISS-1')).toBeInTheDocument();
-    expect(screen.getAllByText('Cement 50kg')).toHaveLength(25);
+    await waitFor(() => expect(screen.getAllByText('Cement 50kg')).toHaveLength(25)); // The first rows show first, the rest right after.
 
     const typed = await typeKeystrokes(input, 'Sand');
 
