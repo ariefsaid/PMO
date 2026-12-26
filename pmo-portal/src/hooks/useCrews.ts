@@ -1,9 +1,11 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   attendanceRepository, crewRepository,
   type AttendanceRowInput, type CrewInput, type CrewWorkerInput, type PlacementInput, type RosterInput, type StandardRoleInput,
 } from '@/src/lib/repositories/crews';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
+import { useOrgId } from '@/src/hooks/useOrgId';
+import { crewsQuery } from '@/src/lib/routeQueries/siteReads';
 import { useBatchedRefresh } from '@/src/hooks/useBatchedRefresh';
 
 /**
@@ -21,7 +23,8 @@ function useInvalidate(roots: readonly string[]) {
 }
 
 export function useCrews(enabled = true) {
-  return useOrgQuery(['crews'], () => crewRepository.list(), { enabled }); // key: crewsKey(orgId)
+  const orgId = useOrgId();
+  return useQuery({ ...crewsQuery(orgId), enabled: enabled && Boolean(orgId) });
 }
 
 /** Every placement with its dates, for "who is in a crew now". Read only when asked for (`enabled`). */

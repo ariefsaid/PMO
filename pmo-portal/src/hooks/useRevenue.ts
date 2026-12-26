@@ -12,7 +12,7 @@ import {
   pendingPushAfterWrite,
   type PendingPushState,
 } from '@/src/lib/adapterSeam/pendingPush';
-import { salesInvoicesQuery } from '@/src/lib/routeQueries/projectArea';
+import { incomingPaymentsQuery, salesInvoicesQuery } from '@/src/lib/routeQueries/projectArea';
 import { incomingPaymentQuery, salesInvoiceQuery } from '@/src/lib/routeQueries/recordDetails';
 import type { SalesInvoiceRow, IncomingPaymentRow, RevenueByProjectRow, PaidPaymentFact } from '@/src/lib/db/revenue';
 import type { SalesInvoiceEvidence } from '@/src/lib/adapterSeam/erpnext/invoiceEvidence';
@@ -172,11 +172,7 @@ export function useIncomingPayments(customerId?: string, enabled = true, salesIn
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<IncomingPaymentRow[]>({
-    queryKey: ['incomingPayments', orgId, customerId ?? 'all', salesInvoiceId ?? 'all-invoices'],
-    queryFn: () => repositories.revenue.listPayments({
-      ...(customerId ? { customerId } : {}),
-      ...(salesInvoiceId ? { salesInvoiceId } : {}),
-    }),
+    ...incomingPaymentsQuery(orgId, customerId, salesInvoiceId),
     enabled: Boolean(orgId && enabled),
     ...MONEY_QUERY_OPTIONS,
   });

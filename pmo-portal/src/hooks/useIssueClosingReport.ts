@@ -7,14 +7,14 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
+import { ISSUE_CLOSING_REPORT_KEY, ISSUE_CLOSING_SETTINGS_KEY, issueClosingReportQuery, issueClosingSettingsQuery } from '@/src/lib/routeQueries/adminReads';
 import type {
   IssueClosingTimeReportFilter,
   IssueDepartmentGroupInput,
 } from '@/src/lib/db/issueClosingReport';
 
-export const ISSUE_CLOSING_SETTINGS_KEY = ['issue-closing-report-settings'] as const;
+export { ISSUE_CLOSING_REPORT_KEY, ISSUE_CLOSING_SETTINGS_KEY };
 export const ISSUE_DEPARTMENT_GROUPS_KEY = ['issue-department-groups'] as const;
-export const ISSUE_CLOSING_REPORT_KEY = ['issue-closing-time-report'] as const;
 
 const fallbackClient = new QueryClient({
   defaultOptions: { queries: { enabled: false, retry: false } },
@@ -24,8 +24,7 @@ export function useIssueClosingReportSettings() {
   const client = React.useContext(QueryClientContext);
   return useQuery(
     {
-      queryKey: ISSUE_CLOSING_SETTINGS_KEY,
-      queryFn: () => repositories.issueClosingReport.getSettings(),
+      ...issueClosingSettingsQuery(),
       enabled: Boolean(client),
     },
     client ?? fallbackClient,
@@ -82,8 +81,7 @@ export function useIssueClosingReport(filter?: IssueClosingTimeReportFilter, opt
   const client = React.useContext(QueryClientContext);
   return useQuery(
     {
-      queryKey: [...ISSUE_CLOSING_REPORT_KEY, filter?.dateFrom, filter?.dateTo, filter?.groupingMode],
-      queryFn: () => repositories.issueClosingReport.getReport(filter),
+      ...issueClosingReportQuery(filter),
       enabled: Boolean(client) && (options?.enabled ?? true),
     },
     client ?? fallbackClient,

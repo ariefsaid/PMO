@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
+import { imprestCountsQuery, imprestFloatChangesQuery, imprestFloatClaimsQuery, imprestFloatQuery, imprestFloatsPageQuery, imprestPlansQuery, imprestPositionQuery, imprestPostingStatesQuery, imprestReplenishmentsQuery } from '@/src/lib/routeQueries/siteReads';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import type { BudgetCategory, ImprestFloatFilters, ImprestRequesterAction, ImprestRequesterRoute, ImprestRequesterRouteKind, ImprestRouteAsk } from '@/src/lib/db/imprest';
 import { EXPENSE_QUERY_ROOTS } from './useExpenseClaims';
@@ -22,8 +23,7 @@ export function useImprestFloatPages(page = 1, filters: ImprestFloatFilters = {}
   const orgId = useOrgId();
   const hasFilters = Object.keys(filters).length > 0;
   const pages = useQuery({
-    queryKey: pageSize ? ['imprest-floats', orgId, 'pages', filters, page, pageSize] : ['imprest-floats', orgId, 'pages', filters, page],
-    queryFn: () => pageSize ? repositories.imprest.listFloats(page, filters, pageSize) : hasFilters ? repositories.imprest.listFloats(page, filters) : repositories.imprest.listFloats(page),
+    ...imprestFloatsPageQuery(orgId, page, filters, pageSize),
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId),
   });
@@ -44,16 +44,14 @@ export function useImprestFloatPages(page = 1, filters: ImprestFloatFilters = {}
 export function useImprestFloat(floatId: string | null | undefined) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['imprest-float', orgId, floatId],
-    queryFn: () => repositories.imprest.getFloat(floatId as string),
+    ...imprestFloatQuery(orgId, floatId),
     enabled: Boolean(orgId) && Boolean(floatId),
   });
 }
 export function useImprestPosition(floatId: string | undefined) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['imprest-position', orgId, floatId],
-    queryFn: () => repositories.imprest.getPosition(floatId as string),
+    ...imprestPositionQuery(orgId, floatId),
     enabled: Boolean(orgId) && Boolean(floatId),
   });
 }
@@ -80,16 +78,14 @@ export function useImprestPositions(floatIds: readonly string[]) {
 export function useImprestPostingStates(floatId: string | undefined) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['imprest-posting-states', orgId, floatId],
-    queryFn: () => repositories.imprest.listPostingStates(floatId as string),
+    ...imprestPostingStatesQuery(orgId, floatId),
     enabled: Boolean(orgId) && Boolean(floatId),
   });
 }
 export function useImprestPlans(floatId: string | undefined) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['imprest-plans', orgId, floatId],
-    queryFn: () => repositories.imprest.listPlans(floatId as string),
+    ...imprestPlansQuery(orgId, floatId),
     enabled: Boolean(orgId) && Boolean(floatId),
   });
 }
@@ -113,16 +109,14 @@ export function useImprestOpenRequests(floatId: string | undefined) {
 export function useImprestReplenishments(floatId: string | undefined) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['imprest-replenishments', orgId, floatId],
-    queryFn: () => repositories.imprest.listReplenishments(floatId as string),
+    ...imprestReplenishmentsQuery(orgId, floatId),
     enabled: Boolean(orgId) && Boolean(floatId),
   });
 }
 export function useImprestFloatChanges(floatId: string | undefined) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['imprest-float-changes', orgId, floatId],
-    queryFn: () => repositories.imprest.listFloatChanges(floatId as string),
+    ...imprestFloatChangesQuery(orgId, floatId),
     enabled: Boolean(orgId) && Boolean(floatId),
   });
 }
@@ -171,16 +165,14 @@ export function useImprestRequesterRoute(kind: ImprestRequesterRouteKind | null 
 export function useImprestCounts(floatId: string | undefined) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['imprest-counts', orgId, floatId],
-    queryFn: () => repositories.imprest.listCounts(floatId as string),
+    ...imprestCountsQuery(orgId, floatId),
     enabled: Boolean(orgId) && Boolean(floatId),
   });
 }
 export function useImprestFloatClaims(floatId: string | undefined) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['imprest-float-claims', orgId, floatId],
-    queryFn: () => repositories.imprest.listFloatClaims(floatId as string),
+    ...imprestFloatClaimsQuery(orgId, floatId),
     enabled: Boolean(orgId) && Boolean(floatId),
   });
 }
