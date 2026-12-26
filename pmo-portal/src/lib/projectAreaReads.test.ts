@@ -72,7 +72,7 @@ describe('the reads a project section needs start with the navigation', () => {
   });
   it('(P) Contract starts the money scope and then the contract summary for a Project Manager, after the price answer', () => {
     pricesKnown();
-    expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects', 'project-overview-read', 'salesInvoices', 'work-order-billing']);
+    expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects', 'project-overview-read', 'salesInvoices', 'work-order-billing', 'project-drawdown', 'work-order-lines', 'work-order-acceptances', 'progress-claims', 'billing-reconciliation']);
     setHidePricesActive(null);
     expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects']);
   });
@@ -80,7 +80,9 @@ describe('the reads a project section needs start with the navigation', () => {
     pricesKnown();
     for (const role of ['Admin', 'Executive', 'Finance'] as const) {
       const reads = projectAreaReads(new QueryClient(), identity(role), 'p1', 'contract', new URLSearchParams());
-      expect(reads.map((read) => [read.queryKey, Boolean(read.afterMoneyScope)])).toEqual([[['project-overview-read', 'o1', 'p1', { money: true, commitments: false, budget: false }], false], [['salesInvoices', 'o1', 'p1'], false], [['work-order-billing', 'o1', 'p1'], false]]);
+      expect(reads.map((read) => [read.queryKey, Boolean(read.afterMoneyScope)])).toEqual([[['project-overview-read', 'o1', 'p1', { money: true, commitments: false, budget: false }], false], [['salesInvoices', 'o1', 'p1'], false], [['work-order-billing', 'o1', 'p1'], false],
+        // The parts lower on the section ask for these keys; they used to start only after the top was drawn (#3757).
+        [['project-drawdown', 'o1', 'p1'], false], [['work-order-lines', 'o1', 'project', 'p1'], false], [['work-order-acceptances', 'o1', 'p1'], false], [['progress-claims', 'o1', 'p1'], false], [['billing-reconciliation', 'o1', 'p1', null, 'page', 0], false]]);
     }
   });
   it('(N) Contract starts nothing before the price answer', () => {

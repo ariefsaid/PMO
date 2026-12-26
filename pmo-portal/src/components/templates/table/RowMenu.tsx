@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/blocks/Icon';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { menuPopupOrigin } from '@/src/lib/ui/menuStyles';
+import { MenuOnDemand } from '@/src/components/blocks/MenuOnDemand';
 import { useOverlayPortalContainer } from '@/src/hooks/useOverlayPortalContainer';
 
 export interface RowMenuItem {
@@ -30,29 +31,30 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel
   const { t } = useTranslation('projects');
   const rootRef = React.useRef<HTMLDivElement>(null);
   const portalContainer = useOverlayPortalContainer(rootRef);
+  const trigger = {
+    'aria-label': ariaLabel ?? (label ? undefined : t('table.rowActions', 'Row actions')),
+    // Always visible (AC-W2-IXD-006): reachable on touch + keyboard without a hover. Touch targets ≥44px
+    // come from the `.touch-target` utility (coarse-pointer min hit area).
+    className: label
+      ? buttonClasses('outline', 'sm', 'touch-target gap-1')
+      : 'touch-target grid size-7 place-items-center rounded-md text-muted-foreground transition-[opacity,background-color] hover:bg-accent hover:text-foreground',
+    children: label ? (
+      <>
+        {label}
+        <Icon name="chev" aria-hidden className="size-3.5 rotate-90 text-muted-foreground" />
+      </>
+    ) : (
+      <span aria-hidden className="text-base leading-none">
+        ⋯
+      </span>
+    ),
+  };
   return (
     // Keeps row-level click handlers (DataTable onActivate) from seeing trigger or item clicks.
     <div ref={rootRef} className="contents" onClick={(e) => e.stopPropagation()}>
+      <MenuOnDemand {...trigger} menu={(ref) => (
       <DropdownMenu onOpenChange={onOpenChange}>
-        <DropdownMenuTrigger
-          aria-label={ariaLabel ?? (label ? undefined : t('table.rowActions', 'Row actions'))}
-          // Always visible (AC-W2-IXD-006): reachable on touch + keyboard without a hover. Touch targets ≥44px
-          // come from the `.touch-target` utility (coarse-pointer min hit area).
-          className={label
-            ? buttonClasses('outline', 'sm', 'touch-target gap-1')
-            : 'touch-target grid size-7 place-items-center rounded-md text-muted-foreground transition-[opacity,background-color] hover:bg-accent hover:text-foreground'}
-        >
-          {label ? (
-            <>
-              {label}
-              <Icon name="chev" aria-hidden className="size-3.5 rotate-90 text-muted-foreground" />
-            </>
-          ) : (
-            <span aria-hidden className="text-base leading-none">
-              ⋯
-            </span>
-          )}
-        </DropdownMenuTrigger>
+        <DropdownMenuTrigger ref={ref} {...trigger} />
         <DropdownMenuPortal container={portalContainer}>
           {/* The toast stack is pinned to z-index 1000 (Toaster style) and may overlap the bottom row; keep row actions above it. */}
           <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={16} style={{ zIndex: 1010 }}>
@@ -79,6 +81,7 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel
           </Menu.Positioner>
         </DropdownMenuPortal>
       </DropdownMenu>
+      )} />
     </div>
   );
 };

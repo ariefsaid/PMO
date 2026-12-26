@@ -86,3 +86,17 @@ export const projectOrdersTableQuery = (user: { orgId: string | undefined; id: s
   queryKey: ['work-order-plan-vs-actual', user.orgId, 'project-table', projectId, user.id, user.role, billing, cost] as const,
   queryFn: () => import('@/src/lib/repositories/workOrderDashboard').then(({ workOrderDashboardRepository }) => workOrderDashboardRepository.project(projectId, billing, cost)),
 });
+
+/** The lower parts of the Contract section: the drawdown card and the customer orders' lines and acceptances. */
+export const projectDrawdownQuery = (orgId: string | undefined, projectId: string) => ({
+  queryKey: ['project-drawdown', orgId, projectId] as const,
+  queryFn: () => repositories.workOrder.drawdown(projectId),
+});
+export const projectWorkOrderLinesQuery = (orgId: string | undefined, projectId: string) => ({
+  queryKey: ['work-order-lines', orgId, 'project', projectId] as const,
+  queryFn: () => repositories.workOrderAcceptance.listProjectLines(projectId),
+});
+export const projectAcceptancesQuery = (orgId: string | undefined, projectId: string) => ({
+  queryKey: ['work-order-acceptances', orgId, projectId] as const,
+  queryFn: () => repositories.workOrderAcceptance.listByProject(projectId),
+});

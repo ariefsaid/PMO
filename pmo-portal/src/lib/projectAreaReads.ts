@@ -7,7 +7,9 @@ import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
 import { areaFromParam, type Area } from '../../pages/project-detail/projectDetailAreas';
 import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
-import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectOrdersTableQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
+import { billingReconciliationPageQuery } from './routeQueries/useBillingStages';
+import { projectClaimsQuery } from './routeQueries/useProgressBilling';
+import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectAcceptancesQuery, projectDrawdownQuery, projectOrdersTableQuery, projectWorkOrderLinesQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
 interface AreaRead {
   queryKey: readonly unknown[];
@@ -64,10 +66,17 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     if (!isPriceVisibilityResolved() || !may('view', 'salesInvoice')) return [];
     // The section draws its figures only after the invoices and the billing per order, so they start with the summary.
     const billing = workOrderBillingQuery(orgId, projectId);
+    const startOnly = ({ queryKey, queryFn }: { queryKey: readonly unknown[]; queryFn: () => Promise<unknown> }) => ({ queryKey, queryFn });
     return [
       projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }),
       salesInvoicesQuery(orgId, projectId),
-      { queryKey: billing.queryKey, queryFn: billing.queryFn },
+      startOnly(billing),
+      // The parts below the figures. They are drawn after the top, but waiting to ask made each part arrive on its own (#3757).
+      projectDrawdownQuery(orgId, projectId),
+      projectWorkOrderLinesQuery(orgId, projectId),
+      projectAcceptancesQuery(orgId, projectId),
+      ...(may('view', 'progressClaim') ? [startOnly(projectClaimsQuery(orgId, projectId))] : []),
+      startOnly(billingReconciliationPageQuery(orgId, projectId, 0)),
     ].map((read) => ({ ...read, afterMoneyScope: moneyScoped(profileRole, builtInRoleKey) }));
   }
   if (area === 'orders') {
