@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
 import { Icon } from '@/src/components/blocks/Icon';
+import { MenuOnDemand } from '@/src/components/blocks/MenuOnDemand';
 import { cn } from '@/src/components/shadcn/cn';
 
 export interface HelpPopoverProps {
@@ -30,10 +31,16 @@ export const HelpPopover: React.FC<HelpPopoverProps> = ({ subject, ariaLabel, ch
   );
 };
 
+const textHelpClass = 'touch-target inline-flex min-w-0 cursor-help text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
+
 /** An existing value or label that reveals its explanation when pressed. */
 export const TextHelp: React.FC<{ content: React.ReactNode; children: React.ReactNode }> = ({ content, children }) => (
-  <Popover>
-    <PopoverTrigger onClick={(event) => event.stopPropagation()} className="touch-target inline-flex min-w-0 cursor-help text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{children}</PopoverTrigger>
-    <PopoverContent align="start" className="max-w-[min(20rem,calc(100vw-2rem))] text-control leading-snug">{content}</PopoverContent>
-  </Popover>
+  <MenuOnDemand aria-haspopup="dialog" data-slot="popover-trigger" className={textHelpClass} menu={(ref) => (
+    <Popover>
+      <PopoverTrigger ref={ref} onClick={(event) => event.stopPropagation()} className={textHelpClass}>{children}</PopoverTrigger>
+      <PopoverContent align="start" className="max-w-[min(20rem,calc(100vw-2rem))] text-control leading-snug">{content}</PopoverContent>
+    </Popover>
+  )}>
+    {children}
+  </MenuOnDemand>
 );
