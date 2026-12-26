@@ -345,6 +345,10 @@ function ensurePreInitSafeOptions(instance: I18nInstance): void {
     bindI18n: `languageChanged ${CATALOGUES_LOADED_EVENT}`,
   };
   instance.options = opts as I18nInstance['options'];
+  // Before `init()` creates the translator, `t()` returns undefined. A page whose code is already loaded can draw that
+  // early (#3757), so give it the English default until then; `init()` replaces this object.
+  const early = instance as unknown as { translator?: { translate: (key: unknown, options?: Record<string, unknown>) => unknown } };
+  early.translator ??= { translate: (key, options) => options?.defaultValue ?? options?.defaultValue_other ?? (Array.isArray(key) ? key[key.length - 1] : key) };
 }
 ensurePreInitSafeOptions(i18next);
 
