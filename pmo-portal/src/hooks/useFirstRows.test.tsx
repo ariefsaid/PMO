@@ -1,9 +1,11 @@
 import React from 'react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { useFirstRows } from './useFirstRows';
 import { LIST_ENTRY_SCROLL_STATE_KEY, LIST_SCROLL_RESTORE_STATE_KEY } from '@/src/lib/listReturnContext';
 import { rowReturn } from '@/src/lib/rowReturnPlace';
+
+vi.unmock('@/src/hooks/useFirstRows');
 
 function setup(first: number, whole?: boolean) {
   const drawn: number[] = [];
