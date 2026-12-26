@@ -44,7 +44,7 @@ The shared parts do this work. A new screen uses them and adds no speed code of 
 | Reads that start with the address | `src/lib/routeQueries/pageFirstReads.ts` and `src/lib/projectAreaReads.ts` | Start the same query builder that the page uses, so the key and the function stay in one place. |
 | A placeholder above other sections | The height of the finished card | A shorter placeholder moves the page and starts the reads of lower sections too early. |
 
-Two parts use i18next internals, because the library has no public way to do this: `translationCache.ts` and the early English words in `src/lib/i18n/index.ts`. Their tests run the real library, so an i18next upgrade that breaks them fails in CI.
+The organisation's own terms use a private part of i18next, because the library has no public step before it fills in the values. The code is in `src/lib/i18n/index.ts`. Its tests run the real library, so an i18next upgrade that breaks it fails in CI.
 
 ## Checks
 
