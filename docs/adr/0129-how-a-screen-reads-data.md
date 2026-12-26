@@ -32,6 +32,20 @@ Pages were slow because each one did too much work, not because the tables are l
 4. Time the function with production-size rows, at least six calls on one connection. PostgreSQL can change to a kept plan at the sixth call.
 5. A faster version returns the same rows for every role. Compare the old and new answers before the change ships.
 
+### Drawing
+
+The shared parts do this work. A new screen uses them and adds no speed code of its own.
+
+| Need | Shared part | What it does |
+|---|---|---|
+| A long list | `DataTable`, or `useFirstRows` for a board | Draws the first screenful, then the rest. A return to the list draws it whole, so the place is kept. |
+| A menu or explanation in each row | `RowMenu`, `HelpPopover`, or `MenuOnDemand` | Draws a plain button. The first press builds the real menu and passes the press on. |
+| A page or tab in its own file | `lazyWithPreload` | Starts the download early. A part that is already loaded draws without a placeholder. |
+| Reads that start with the address | `src/lib/routeQueries/pageFirstReads.ts` and `src/lib/projectAreaReads.ts` | Start the same query builder that the page uses, so the key and the function stay in one place. |
+| A placeholder above other sections | The height of the finished card | A shorter placeholder moves the page and starts the reads of lower sections too early. |
+
+Two parts use i18next internals, because the library has no public way to do this: `translationCache.ts` and the early English words in `src/lib/i18n/index.ts`. Their tests run the real library, so an i18next upgrade that breaks them fails in CI.
+
 ## Checks
 
 | Check | What it does | Stops a change |
