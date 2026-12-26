@@ -26510,6 +26510,13 @@
           "ordinal": 32,
           "description": null,
           "select": true
+        },
+        {
+          "name": "payment_channel_id",
+          "udt_name": "uuid",
+          "ordinal": 33,
+          "description": null,
+          "select": true
         }
       ]
     },
