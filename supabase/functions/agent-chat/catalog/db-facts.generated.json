@@ -26510,6 +26510,13 @@
           "ordinal": 32,
           "description": null,
           "select": true
+        },
+        {
+          "name": "payment_channel_id",
+          "udt_name": "uuid",
+          "ordinal": 33,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -50898,6 +50905,18 @@
     },
     {
       "schema": "public",
+      "name": "leave_request_rulings",
+      "arguments": "p_ids uuid[]",
+      "argumentNames": [
+        "p_ids",
+        "request_id",
+        "can_decide",
+        "waiting_names"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "leave_request_submit",
       "arguments": "p_person_id uuid, p_type_id uuid, p_start date, p_end date, p_reason text",
       "argumentNames": [
@@ -58315,6 +58334,13 @@
         "p_org"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "rule_decides_leave_requests",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
     },
     {
       "schema": "public",

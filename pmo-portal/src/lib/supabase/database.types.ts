@@ -30098,6 +30098,7 @@ export type Database = {
           needed_by: string | null
           org_id: string | null
           origin: string | null
+          payment_channel_id: string | null
           po_number: string | null
           pr_number: string | null
           project_id: string | null
@@ -30248,6 +30249,13 @@ export type Database = {
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "procurements_payment_channel_id_fkey"
+            columns: ["payment_channel_id"]
+            isOneToOne: false
+            referencedRelation: "org_payment_channels"
             referencedColumns: ["id"]
           },
           {
