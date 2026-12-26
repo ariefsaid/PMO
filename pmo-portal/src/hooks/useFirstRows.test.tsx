@@ -2,6 +2,8 @@ import React from 'react';
 import { expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { useFirstRows } from './useFirstRows';
+import { LIST_ENTRY_SCROLL_STATE_KEY, LIST_SCROLL_RESTORE_STATE_KEY } from '@/src/lib/listReturnContext';
+import { rowReturn } from '@/src/lib/rowReturnPlace';
 
 function setup(first: number, whole?: boolean) {
   const drawn: number[] = [];
@@ -30,4 +32,24 @@ it('a short list draws once when it opens, not twice', () => {
   const List = () => { drawn.push(useFirstRows(3, 16)); return null; };
   render(<List />);
   expect(drawn).toEqual([3]);
+});
+it('a list that a person goes back to is drawn whole at once, so its remembered place exists', () => {
+  const drawn: number[] = [];
+  const List = () => { drawn.push(useFirstRows(50, 16)); return null; };
+  window.history.replaceState({ usr: null, key: 'k1', [LIST_ENTRY_SCROLL_STATE_KEY]: { scrollTop: 1934 } }, '');
+  render(<List />);
+  expect(drawn[0]).toBe(50);
+  drawn.length = 0;
+  window.history.replaceState({ usr: { [LIST_SCROLL_RESTORE_STATE_KEY]: { scrollTop: 1934 } }, key: 'k2' }, '');
+  render(<List />);
+  expect(drawn[0]).toBe(50);
+  drawn.length = 0;
+  window.history.replaceState({ usr: null, key: 'k3' }, '');
+  rowReturn.place = { scope: 's', key: 'k3', organisation: 'o', userId: 'u', realRole: null, effectiveRole: null, rowId: 'r', opener: 'x', at: 0 };
+  render(<List />);
+  expect(drawn[0]).toBe(50);
+  rowReturn.place = undefined;
+  drawn.length = 0;
+  render(<List />);
+  expect(drawn).toEqual([16, 50]);
 });

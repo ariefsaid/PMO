@@ -8,13 +8,14 @@ import {
   listReturnNavigation,
   safeLocalPath,
   withListReturnContext,
+  LIST_ENTRY_SCROLL_STATE_KEY,
   LIST_SCROLL_RESTORE_STATE_KEY,
   type ListReturnNavigation,
 } from '@/src/lib/listReturnContext';
 import type { ListName } from '@/src/lib/listWorkingSet';
 import { MAIN_SCROLL_CLASS } from '@/src/components/shell/AppShell';
 
-export const LIST_ENTRY_SCROLL_STATE_KEY = 'pmoListEntryScroll';
+export { LIST_ENTRY_SCROLL_STATE_KEY };
 const LIST_SCROLL_CONSUMED_STATE_KEY = 'pmoListScrollConsumedFor';
 
 export interface UseListReturnOptions {

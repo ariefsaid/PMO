@@ -80,6 +80,7 @@ export interface DataTableGridProps<Row> {
   accessibleRowLabel: (row: Row) => string | undefined;
   rowHref?: (row: Row) => string | undefined;
   rowTarget?: (row: Row) => string | undefined;
+  wholeRows: boolean;
   rowTestId?: (row: Row) => string | undefined;
   accessibleName?: string;
   /** The row that is open beside the list. */
@@ -178,6 +179,7 @@ export function DataTableGrid<Row>({
   accessibleRowLabel: rowLabelOf,
   rowHref,
   rowTarget,
+  wholeRows,
   rowTestId,
   accessibleName,
   selectedKey,
@@ -217,7 +219,7 @@ export function DataTableGrid<Row>({
     [primaryKey, hasRowMenu, hasSelection],
   );
 
-  const firstRows = useFirstRows(rows.length, FIRST_TABLE_ROWS, Boolean(rowTarget));
+  const firstRows = useFirstRows(rows.length, FIRST_TABLE_ROWS, wholeRows);
   const data = useMemo<GridDatum<Row>[]>(() => {
     const leaves = rows.map((row, index) => ({ kind: 'row' as const, id: rowIds[index] ?? String(index), row }));
     if (!groupBy) return firstRows < leaves.length ? leaves.slice(0, firstRows) : leaves;
