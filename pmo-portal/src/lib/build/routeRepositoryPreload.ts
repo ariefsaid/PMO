@@ -171,6 +171,8 @@ export function transformRouteImports(code: string, file: string, graph: RouteRe
     // The overview's first query already starts at navigation. Its optional panels must not
     // make the overview module wait for every repository they may need later.
     if (target === path.join(graph.root, 'pages/project-detail/OverviewContent.tsx')) return;
+    // These two files hold the first reads of about 60 pages. Only the open page's own repository is needed, and calling it loads it.
+    if (/\/src\/lib\/routeQueries\/(page|list)FirstReads\.ts$/.test(target.replaceAll('\\', '/'))) return;
     let modules = graph.modulesFor(target, file === path.join(graph.root, 'App.tsx'));
     // Budget renders its version lines first. Its other repository consumers belong to the
     // deferred actuals, drawers and editing flows; warming them here crowds the catalogue

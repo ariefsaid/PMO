@@ -77,6 +77,13 @@ describe('route-owned repository loading', () => {
     expect(transformRouteImports(source, path.join(root, 'pages/project-detail/lazyProjectChunks.ts'), graph)).toBeNull();
   });
 
+  it.each(['pageFirstReads', 'listFirstReads'])('does not make one page wait for the repositories that %s holds for every other page (#3757)', (file) => {
+    const { root, put, graph } = fixture();
+    put(`src/lib/routeQueries/${file}.ts`, "import { repositories } from '../repositories'; export const start = () => [repositories.alpha.read, repositories.beta.read];");
+    const source = `export const open = () => import('./routeQueries/${file}');`;
+    expect(transformRouteImports(source, path.join(root, 'src/lib/earlyPrimaryRead.ts'), graph)).toBeNull();
+  });
+
   it('includes runtime static descendants and the shell, excluding type-only and other-route lazy imports', () => {
     const { root, graph } = fixture();
     expect(graph.modulesFor(path.join(root, 'pages/Own.tsx'), true)).toEqual(['/src/lib/repositories/alpha.ts']);

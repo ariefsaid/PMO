@@ -276,7 +276,8 @@ it.each(['checks', 'inspections', 'closeout'])('starts only the work order for a
 
 it("#3745 a page starts the file that reads its data together with its own code", () => {
   // Without this the page draws first, asks for that file, and only then sends its first read.
-  const addresses = ['/stock/reorder', '/stock/new/receive', '/stock/documents/d1/edit', '/material-requests/m1/edit', '/procurement/p1', '/procurement/p1/items', '/sales-invoices/i1', '/views', '/my-tasks', '/finance/billing-board', '/site-reports/r1'];
+  const addresses = ['/stock/reorder', '/stock/new/receive', '/stock/documents/d1/edit', '/material-requests/m1/edit', '/procurement/p1', '/procurement/p1/items', '/sales-invoices/i1', '/views', '/my-tasks', '/finance/billing-board', '/site-reports/r1',
+    '/people', '/equipment', '/equipment/assets/a1', '/finance/reports', '/finance/work-in-hand', '/projects/work-in-hand', '/incidents/closing-time', '/expenses/e1', '/imprest/f1'];
   expect(addresses.filter((address) => !(preloadRuleForPath(address)!.path in FIRST_READ_CODE))).toEqual([]);
   // A row for an address that is not a page would never run.
   expect(Object.keys(FIRST_READ_CODE).filter((path) => preloadRuleForPath(path)?.path !== path)).toEqual([]);
