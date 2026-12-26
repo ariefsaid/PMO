@@ -48,7 +48,7 @@ describe('three-way match DAL — setting and line editors (#2634)', () => {
   it('AC-TWM-022 reads the held count through its definer', async () => {
     h.result.value = { data: 3, error: null };
     await expect(getThreeWayMatchHeldCount()).resolves.toBe(3);
-    expect(h.rpc).toHaveBeenCalledWith('three_way_match_held_count');
+    expect(h.rpc).toHaveBeenCalledWith('three_way_match_held_count', {});
   });
 
   it('AC-TWM-023 sends exactly item, quantity (and rate for a bill) through the two writers', async () => {
