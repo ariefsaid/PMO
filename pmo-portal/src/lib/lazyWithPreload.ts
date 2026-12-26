@@ -38,13 +38,14 @@ export function lazyWithPreload<T extends React.ComponentType<any>>(
   factory: () => Promise<ModuleWithDefault<T>>,
 ): PreloadableLazy<T> {
   let importPromise: Promise<ModuleWithDefault<T>> | null = null;
+  let loaded: ModuleWithDefault<T> | null = null;
   const load = (): Promise<ModuleWithDefault<T>> => {
     if (importPromise === null) {
       // A rejected import must not stay cached: null the memo (and rethrow) so
       // the next preload() or first render retries the import instead of
       // inheriting a flaky-connection failure forever. Nothing else can have
       // replaced the memo in between — it is only ever set here or nulled here.
-      importPromise = factory().catch((error: unknown) => {
+      importPromise = factory().then((module) => (loaded = module)).catch((error: unknown) => {
         importPromise = null;
         throw error;
       });
@@ -53,7 +54,12 @@ export function lazyWithPreload<T extends React.ComponentType<any>>(
   };
   // Hand React.lazy the SAME memoized loader, so the render path and every
   // preload() call share one import promise.
-  const component = React.lazy(load) as PreloadableLazy<T>;
+  // A part that is already loaded answers in the same call. With a real promise React first draws the placeholder and
+  // then holds it for about 0.3 s, for code that is already here (#3757).
+  const component = React.lazy(() => {
+    const module = loaded;
+    return module ? ({ then: (resolve: (value: ModuleWithDefault<T>) => void) => resolve(module) } as Promise<ModuleWithDefault<T>>) : load();
+  }) as PreloadableLazy<T>;
   component.preload = load;
   return component;
 }
