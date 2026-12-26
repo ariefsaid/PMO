@@ -166,6 +166,12 @@ describe('company home reads start when a section comes near (#3180)', () => {
     expect(screen.getByTestId('dashboard-work-in-hand').querySelector('[data-testid="liststate-loading"]')).not.toBeNull();
   });
 
+  it('Project health holds its full height while its code loads, so billing below the screen is not taken as near (#3757)', async () => {
+    renderHome();
+    expect(screen.getByTestId('project-health-hold')).toHaveClass('min-h-[700px]');
+    await settle();
+  });
+
   it('the budget review comes with the home snapshot: the same database function is not asked a second time', async () => {
     renderHome('Finance');
     await settle();

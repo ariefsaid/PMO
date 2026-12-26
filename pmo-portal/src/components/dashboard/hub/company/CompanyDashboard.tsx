@@ -527,7 +527,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
     const healthClass = 'min-w-0 max-sm:order-[-1]';
     const healthCard = wide
-      ? <React.Suspense fallback={<div className={healthClass}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
+      // The hold is as tall as the card's own loading state: a shorter one makes the billing section below count as near and start its reads (#3757).
+      ? <React.Suspense fallback={<div data-testid="project-health-hold" className={cn(healthClass, 'min-h-[700px]')}>{tableHold}</div>}><ProjectHealthTable className={healthClass} showContract={contractFits} rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} headerFigure={marginFigure} /></React.Suspense>
       : (
         <ProjectHealthCard className="min-w-0 max-sm:order-[-1]" total={activeProjectCount} rows={healthRows} delivery={healthDelivery.data}
           pending={projectsPending} error={projectsError} retry={figures.dashboardRetry}
