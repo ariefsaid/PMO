@@ -66,7 +66,7 @@ export const ClockInForm: React.FC<ClockInFormProps> = ({ workOrder: wo, locatio
     safeTrack(() => trackJobStarted('CF-FM-2'));
     void camera.start();
     if (wo.has_area && !posStarted.current) { posStarted.current = true; void readPosition(); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when the form opens, and wo and readPosition are read at that moment
   }, []);
   // The photo lives in memory only; its address is released when it is replaced and when the form closes.
   useEffect(() => () => { if (photoUrl.current) URL.revokeObjectURL(photoUrl.current); }, []);

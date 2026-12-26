@@ -123,7 +123,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
       projectId, project: pickedProject && pickedProject.id === projectId ? { id: pickedProject.id, name: pickedProject.name, short_name: pickedProject.short_name ?? null, code: pickedProject.code ?? null } : null,
       workOrderId: rawWorkOrderId, workDate, crewId: pickedCrew, personId: rawPerson,
     });
-  }, [formScope?.orgId, formScope?.userId, hasChoices, projectId, pickedProject, rawWorkOrderId, workDate, pickedCrew, rawPerson]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [formScope?.orgId, formScope?.userId, hasChoices, projectId, pickedProject, rawWorkOrderId, workDate, pickedCrew, rawPerson]); // eslint-disable-line react-hooks/exhaustive-deps -- formScope is rebuilt each render, so its org and user ids stand for it
   const startOver = () => {
     if (formScope) clearNewReportChoices(formScope);
     setPickedProject(null); setProjectId(''); setWorkOrderId(''); setWorkDate(todayIso()); setPickedCrew(null); setPickedPerson(''); setError(null);

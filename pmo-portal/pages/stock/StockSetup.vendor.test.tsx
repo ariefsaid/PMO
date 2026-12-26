@@ -79,6 +79,17 @@ describe('StockSetup vendor location (AC-SVL-010)', () => {
     await waitFor(() => expect(master.createWarehouse).toHaveBeenCalledWith({ code: 'COAT2', name: 'Second coater', kind: 'vendor', projectId: null, vendorCompanyId: 'c2', coverValue: null }));
   });
 
+  it('names the vendor of a vendor location when the vendor list arrives after the table', async () => {
+    let release: (v: unknown) => void = () => {};
+    company.listOptions.mockReturnValue(new Promise((resolve) => { release = resolve; }));
+    renderPage();
+    await screen.findByText('At the coater');
+    await waitFor(() => expect(company.listOptions).toHaveBeenCalled());
+    expect(screen.queryByText('Coating Co')).not.toBeInTheDocument();
+    release([{ id: 'c1', name: 'Coating Co', type: 'Vendor' }]);
+    expect(await screen.findByText('Coating Co')).toBeInTheDocument();
+  });
+
   it('AC-SVL-010 the Vendor kind reads in Bahasa Indonesia too', async () => {
     const id = await import('@/public/locales/id/stock.json');
     expect(stockEn.setup.kinds.vendor).toBe('Vendor');

@@ -119,7 +119,7 @@ const Materials: React.FC = () => {
     if (!requestedName) return;
     if (canCreate) setForm({ item: null, initialName: requestedName, requestId });
     const next = new URLSearchParams(params); next.delete('newItem'); next.delete('request'); setParams(next, { replace: true });
-  }, [requestedName, canCreate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [requestedName, canCreate]); // eslint-disable-line react-hooks/exhaustive-deps -- runs when the requested name or the create right changes, and params, setParams and requestId are read at that moment
   const canEdit = may('edit', 'stockItem', ctx);
   const canArchive = may('archive', 'stockItem', ctx);
 
@@ -147,7 +147,7 @@ const Materials: React.FC = () => {
   React.useEffect(() => {
     if (!items.data || items.isPlaceholderData || rows.length > 0 || total === 0 || page <= 1) return;
     setFilters({ page: '' }, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setFilters is re-made each render, so only the page state that decides the outcome is listed
   }, [items.data, items.isPlaceholderData, rows.length, total, page]);
 
   const itemImport = useMemo(

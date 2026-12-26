@@ -182,8 +182,7 @@ const People: React.FC = () => {
     if (!q.data || q.isPlaceholderData || page <= 1) return;
     const last = Math.max(1, Math.ceil(q.data.total / pageSize));
     if (page > last) goToPage(last);
-    // goToPage is a URL write; it is re-created each render, so key on what decides the outcome.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- goToPage is re-created each render, so only the page data that decides the outcome is listed
   }, [q.data, q.isPlaceholderData, page]);
 
   /**

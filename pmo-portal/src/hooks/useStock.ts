@@ -63,7 +63,7 @@ export function useStockItemSearch(input: { search: string; tagIds?: string[]; e
 /** #3557: only the named items (what a form already holds), archived ones too, so a saved line keeps its label and unit. */
 export function useStockItemsByIds(ids: string[]) {
   const orgId = useAuth().currentUser?.org_id;
-  const unique = useMemo(() => [...new Set(ids.filter(Boolean))].sort(), [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unique = useMemo(() => [...new Set(ids.filter(Boolean))].sort(), [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps -- ids.join stands for the contents of ids
   return useQuery({
     queryKey: ['stock-items', orgId, 'by-ids', unique],
     // A page holds 200 rows: more ids are read in groups of 200 together, so every name above that is still found.
@@ -292,7 +292,7 @@ export function useProjectIssueLineSearch(input: { projectId: string | undefined
 /** #3558: only the named source lines, still limited to the posted issue lines of the project. A line that stopped being eligible is absent. */
 export function useProjectIssueLinesByIds(projectId: string | undefined, ids: string[]) {
   const orgId = useAuth().currentUser?.org_id;
-  const unique = useMemo(() => [...new Set(ids.filter(Boolean))].sort(), [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unique = useMemo(() => [...new Set(ids.filter(Boolean))].sort(), [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps -- ids.join stands for the contents of ids
   return useQuery({
     queryKey: ['stock-issue-lines', orgId, 'by-ids', projectId, unique],
     queryFn: () => repositories.stock.documents.issueLinesPage({ projectId: projectId as string, ids: unique }),

@@ -80,8 +80,7 @@ const MinutesEditor = forwardRef<MinutesEditorHandle, MinutesEditorProps>(functi
 
   useEffect(() => {
     onReady(editor.document as unknown as NoteBlock[]);
-    // baseline is taken once per editor instance
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the baseline is taken once per editor instance, and onReady is read at that moment
   }, [editor]);
 
   // The block /action was invoked on, remembered across the modal round-trip.
