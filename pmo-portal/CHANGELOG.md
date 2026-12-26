@@ -10,6 +10,13 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.55.3](https://github.com/ariefsaid/PMO/compare/v0.55.2...v0.55.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* the slowest pages show as soon as their data arrives ([#3776](https://github.com/ariefsaid/PMO/issues/3776)) ([c6cf263](https://github.com/ariefsaid/PMO/commit/c6cf263bcdba54f758b2f8fd861b179c4d8e1b2d))
+
 ## [0.55.2](https://github.com/ariefsaid/PMO/compare/v0.55.1...v0.55.2) (2026-12-26)
 
 
