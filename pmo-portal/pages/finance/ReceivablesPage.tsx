@@ -24,6 +24,7 @@ import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { isOpenClientInvoiceStatus } from '@/src/lib/revenue/clientInvoiceStatus';
 import SalesInvoices from '@/pages/SalesInvoices';
 import IncomingPayments from '@/pages/IncomingPayments';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 type ReceivablesView = 'invoices' | 'payments';
 
@@ -95,8 +96,9 @@ export default function ReceivablesPage() {
   const { receivablesPending, receivablesError, cashPending, cashError } = pagePosition;
   const isDesktop = useIsDesktop();
   const view: ReceivablesView = pathname.endsWith('/payments') || (pathname === '/finance/receivables' && searchParams.get('view') === 'payments') ? 'payments' : 'invoices';
+  const afterFirstData = useAfterFirstData();
   // The list draws from the reads above it: the figures are drawn first, then the list, with no wait for the page to settle (#3757).
-  const listReady = useDeferredValue(view === 'invoices' ? !receivablesPending : !cashPending);
+  const listReady = useDeferredValue(view === 'invoices' ? !receivablesPending : !cashPending) || afterFirstData;
   const canCreateInvoice = may('create', 'salesInvoice');
   const canCreatePayment = may('create', 'incomingPayment');
   const owed = useMemo(() => owedTotals(position), [position]);

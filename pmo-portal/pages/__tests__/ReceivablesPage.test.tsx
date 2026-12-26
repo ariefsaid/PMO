@@ -138,6 +138,12 @@ it('mounts the invoice list as soon as the invoices arrive, without waiting for 
   expect(listMounts).toHaveBeenCalled();
 });
 
+it('shows the list with its own loading rows at once on a later opening in the app', () => {
+  h.receivablesPending = true;
+  renderPage();
+  expect(listMounts).toHaveBeenCalled();
+});
+
 // A figure tile: its label sits in the head row, the tile root is the head's parent.
 const tile = (label: string) => screen.getByText(label).closest('[data-kpi-tile]') as HTMLElement;
 
