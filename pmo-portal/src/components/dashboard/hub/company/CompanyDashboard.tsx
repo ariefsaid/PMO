@@ -528,7 +528,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
     const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }), true);
     const healthLoading = <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />;
-    // The failed state keeps a typed 480px floor: it has no loading state to copy (AC-NBR-030 holds the loading height).
+    // The failed state keeps a typed 480px floor: it has no loading state to copy.
     const healthState = !afterFirstData || projectsPending ? healthLoading
       : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
