@@ -242,7 +242,7 @@ export function useEntityForm<T extends object>({
       if (typeof v === 'string') return v.trim().length > 0;
       return v !== null && v !== undefined;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- requiredKey stands for the contents of requiredFields
   }, [values, requiredKey]);
 
   const fieldProps = useCallback(

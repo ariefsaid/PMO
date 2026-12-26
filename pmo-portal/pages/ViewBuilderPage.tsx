@@ -104,7 +104,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
       setPanels(state.composedSpec.panels);
       setAIDraft(true);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seeds from navigation state once on mount
   }, []); // run once on mount only
 
   // ── Save error state ──────────────────────────────────────────────────────

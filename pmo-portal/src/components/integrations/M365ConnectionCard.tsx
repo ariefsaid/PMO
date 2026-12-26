@@ -229,7 +229,7 @@ export const M365ConnectionCard: React.FC<M365ConnectionCardProps> = ({ showUnav
       next.delete('m365_error_code');
       setSearchParams(next, { replace: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the callback parameters once on mount, then removes them from the address
   }, []);
 
   // One-shot status fetch — the source of truth on a fresh page load (AC-M365-022). Skipped when a
@@ -268,7 +268,7 @@ export const M365ConnectionCard: React.FC<M365ConnectionCardProps> = ({ showUnav
       // lets the remounted effect fetch the state it needs.
       statusFetchedRef.current = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- statusFetchedRef allows one fetch per attempt, and applyStatus is read in the render where entitled or the attempt changes
   }, [entitled, statusFetchAttempt]);
 
   const applyStatus = useCallback((status: ConnectionStatus) => {

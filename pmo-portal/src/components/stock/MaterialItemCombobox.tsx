@@ -74,7 +74,7 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
   const toOption = (r: { id: string; code: string; name: string; description: string | null; unit_id: string }) =>
     materialItemOption({ id: r.id, code: r.code, name: r.name, description: r.description, unit: unitOf(r.unit_id) });
   const offered = scopeKnown && !emptyScope; // nothing is offered from an eligibility that is empty or not final
-  const options = useMemo(() => (offered ? found.data?.pages.flatMap((p) => p.rows) ?? [] : []).map(toOption), [found.data, unitCode, units.isError, offered]); // eslint-disable-line react-hooks/exhaustive-deps
+  const options = useMemo(() => (offered ? found.data?.pages.flatMap((p) => p.rows) ?? [] : []).map(toOption), [found.data, unitCode, units.isError, offered]); // eslint-disable-line react-hooks/exhaustive-deps -- toOption reads unitOf, which reads unitCode and units.isError, and both are listed
   // The picked item keeps its label while the list changes under a new search.
   const [picked, setPicked] = useState<ComboboxOption | null>(null);
   const chosen = useStockItemsByIds(value && picked?.value !== value ? [value] : []);

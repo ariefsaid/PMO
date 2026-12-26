@@ -63,7 +63,7 @@ export const WarehouseField: React.FC<WarehouseFieldProps> = ({ label, id, value
     const norm = (x: string) => x.toLowerCase().replace(/_/g, ' ');
     const q = norm(query.trim());
     return offered.map(toOption).filter((o) => !q || norm(`${o.label} ${o.sub ?? ''}`).includes(q));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- toOption reads siteOf, which carries the site names and is listed
   }, [offered, siteOf, query]);
   const closedLabel = picked
     ? { value: picked.id, label: [picked.name, picked.code, (() => { const s = siteOf(picked); return s.kind === 'name' ? s.name : undefined; })()].filter(Boolean).join(' · ') }

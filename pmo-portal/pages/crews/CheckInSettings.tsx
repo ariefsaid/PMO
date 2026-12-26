@@ -61,7 +61,7 @@ export const CheckInSettings: React.FC = () => {
     window.history.replaceState(null, '', `${window.location.pathname}?view=roster`);
     setWorkOrderId(wanted);
     void locate(wanted);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on arrival, guarded by the resumed ref, and locate is read at that moment
   }, []);
   const areaLine = area.data
     ? t('crews:checkIn.areaCurrent', 'Centre {{latitude}}, {{longitude}}, radius {{radius}} m', { latitude: area.data.lat, longitude: area.data.lng, radius: area.data.radius_m })

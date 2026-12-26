@@ -79,7 +79,7 @@ export const LinePlanPanel: React.FC<LinePlanPanelProps> = ({ procurementId, ite
     setCategory(Object.fromEntries(items.map((i) => [i.id, i.category_id ?? ''])));
     setNeededBy(Object.fromEntries(items.map((i) => [i.id, i.needed_by ?? ''])));
     setAttribution(lineValuesOf(items));
-  }, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [signature]); // eslint-disable-line react-hooks/exhaustive-deps -- signature stands for the fields of items that this effect copies
   useEffect(() => { if (header.data !== undefined) setOrderDate(header.data ?? ''); }, [header.data]);
 
   const workOrderOptions: LineWorkOrderOption[] = useMemo(

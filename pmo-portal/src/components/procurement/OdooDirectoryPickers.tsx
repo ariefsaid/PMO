@@ -63,7 +63,7 @@ function useChoiceSearch(kind: MirrorKind, enabled: boolean, filter: Partial<Lis
     return { rows: out.rows.map((r) => ({ id: r.external_id, row: r })), hasMore: offset + out.rows.length < out.total };
   });
   const { rows, ...rest } = search;
-  const options = useMemo(() => (enabled ? rows.flatMap(({ row }) => { const o = toOption(row); return o ? [o] : []; }) : []), [rows, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  const options = useMemo(() => (enabled ? rows.flatMap(({ row }) => { const o = toOption(row); return o ? [o] : []; }) : []), [rows, enabled]); // eslint-disable-line react-hooks/exhaustive-deps -- toOption is an inline pure function at every caller, so only the rows decide the result
   return { ...rest, options };
 }
 
