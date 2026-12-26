@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { unionDenominatorFragments, DENOMINATOR_PATH, compareDenominators, formatEntry, INTEGER_PK_TABLES, preserveTableExpectations, readDenominator, validateDenominator, validateProbeInputs } from './check-isolation-denominator.mjs';
 
 test('site report isolation probe selects only authenticated progress columns', () => {
@@ -271,7 +272,7 @@ test('validateDenominator rejects an unexpected root key (manifest is exactly fo
   assert.throws(() => validateDenominator({ ...fixture(), unexpected: [] }), /unexpected root key/);
 });
 
-// The probe starts one process per request, about a thousand in a full run, so these tests run side by side.
+// The probe starts several small processes per request, about a thousand requests in a full run, so these tests run side by side.
 const PROBES_AT_ONCE = 4;
 const runScript = (script, options) => new Promise((resolve) => {
   const child = spawn('bash', [script], options);
@@ -280,10 +281,57 @@ const runScript = (script, options) => new Promise((resolve) => {
   child.on('close', (status, signal) => resolve({ status, signal, ...out }));
 });
 
-// Exercise the shipped shell entrypoints; only the HTTP transport is substituted.
+// The hosted API's answers for one test. One local server gives them all: a full run sends about a thousand requests,
+// and a new Node process for each one made this file take over six minutes (#3790).
+function probeAnswer(mode, env, denominator, { url, method, headers, payload }) {
+  let code = 200, body = [];
+  const asB = headers.authorization === 'Bearer token';
+  if (url.includes('/rpc/prepare_work_order_acceptance')) {
+    fs.appendFileSync(env.PROBE_CAPTURE, JSON.stringify(JSON.parse(payload)) + '\n');
+    if (mode === 'blind-child-leak') code = 403;
+  }
+  if (url.includes('/auth/v1/user')) { code = mode === 'invalid-token' ? 401 : 200; body = {id: env.PROBE_USER}; }
+  else if (headers.apikey === 'service') {
+    if (url.includes('/profiles?') && url.includes('id=eq.' + env.PROBE_USER)) body = [{org_id: mode === 'wrong-org' ? env.A_ORG : env.B_ORG, status: 'active'}];
+    else if (url.includes('/platform_operators?')) body = mode === 'operator' ? [{user_id:env.PROBE_USER}] : [];
+    else if (url.includes('/organizations?')) body = [{lifecycle_state: mode === 'live-org' ? 'active' : 'test'}];
+    else body = [{org_id: env.A_ORG, email: mode === 'quoted-email' ? '"synthetic"' : 'synthetic'}];
+  } else if (url.includes('/work_order_acceptance_lines?')) {
+    body = mode === 'blind-child-leak' && !url.includes('!inner')
+      ? [{acceptance_id:randomUUID(),boq_item_id:randomUUID(),quantity:1.25,acceptance:null}] : [];
+  } else if (url.includes('/rpc/')) {
+    const fn = url.split('/rpc/')[1];
+    const expected = denominator.rpcs.find(r => r.name === fn)?.expect_denial?.[0];
+    if (expected) { code = expected.http; body = {code: expected.sqlstate}; }
+    else body = ['org_has_member_email', 'org_reads_erp_ledger'].includes(fn) ? false : [];
+    if (fn === 'get_budget_distribution_snapshot') body = mode === 'snapshot-leak' ? {method:'by_days',rows:[]} : null;
+    if ((fn === 'org_credit_balance' && mode === 'unexpected-rpc') || (fn === 'activate_budget_version' && mode === 'unexpected-verified-target')) {code = 500; body = {code:'P0002'};}
+    if (fn === 'org_credit_balance' && mode === 'run-401') {code = 401; body = {code:'42501'};}
+    if (fn === 'org_credit_balance' && mode === 'unexpected-empty') {code = 200; body = null;}
+    if (fn === 'get_finance_hub_figures') body = {contract_rows: 0, pack_unbilled: [], ...(mode === 'finance-hub-leak' ? {leaked: JSON.parse(fs.readFileSync(env.A_ROWS_JSON))[0].id} : {})};
+    if (mode === 'not-found-500' && ['record_native_on_account_receipt', 'apply_native_receipt'].includes(fn)) {code = 500; body = {code:'P0002'};}
+    if (fn === 'operator_list_orgs' && mode === 'unexpected-shape-status') code = 201;
+    if (fn === 'operator_list_orgs' && mode === 'subshell-leak') body = [{name:'synthetic'}];
+    if (fn === 'operator_list_orgs' && mode === 'bad-shape') body = null;
+    try { JSON.parse(payload); } catch { code = 400; body = {code:'22023'}; }
+  } else if (url.includes('/external_command_outbox?') && mode === 'outbox-403' && asB) {code = 403; body = {code:'42501'};}
+  else if (method === 'PATCH' && mode === 'patch-204') {code = 204; body = '';}
+  else if (url.includes('/clickup_webhook_inbox?') && mode === 'no-org-leak' && asB) body = [{synthetic:true}];
+  return { code, body: typeof body === 'string' ? body : JSON.stringify(body) };
+}
+
+// Exercise the shipped shell entrypoints with the real curl; only the hosted API is substituted.
 async function probeFixture(mode, { full = false, override, runner = false, missingAcceptance = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'isolation-behavior-'));
+  let answer;
+  const server = createServer(async (req, res) => {
+    let payload = '';
+    for await (const chunk of req) payload += chunk;
+    const { code, body } = answer({ url: req.url, method: req.method, headers: req.headers, payload });
+    res.writeHead(code).end(body);
+  });
   try {
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const denominator = unionDenominatorFragments();
     const rows = denominator.tables.filter(t => t.has_org && t.by_id === 'applicable' && !(missingAcceptance && t.table === 'work_order_acceptances')).map(t => {
       // An A-row id must match the table's real pk type (#2636): a positive integer where the
@@ -296,56 +344,13 @@ async function probeFixture(mode, { full = false, override, runner = false, miss
       return row;
     });
     fs.writeFileSync(path.join(dir, 'rows.json'), JSON.stringify(rows));
-    const curl = `#!/usr/bin/env node
-const fs = require('node:fs');
-const { randomUUID } = require('node:crypto');
-const args = process.argv.slice(2);
-const url = args.find(a => a.includes('/auth/v1/') || a.includes('/rest/v1/')) || '';
-let code = 200, body = [];
-const mode = process.env.PROBE_TEST_MODE;
-if (url.includes('/rpc/prepare_work_order_acceptance')) {
-  const payload = JSON.parse(args[args.indexOf('-d')+1]);
-  fs.appendFileSync(process.env.PROBE_CAPTURE, JSON.stringify(payload) + '\\n');
-  if (mode === 'blind-child-leak') { code = 403; body = {code:'42501'}; }
-}
-if (url.includes('/auth/v1/user')) { code = mode === 'invalid-token' ? 401 : 200; body = {id: process.env.PROBE_USER}; }
-else if (args.some(a => a === 'apikey: service')) {
-  if (url.includes('/profiles?') && url.includes('id=eq.' + process.env.PROBE_USER)) body = [{org_id: mode === 'wrong-org' ? process.env.A_ORG : process.env.B_ORG, status: 'active'}];
-  else if (url.includes('/platform_operators?')) body = mode === 'operator' ? [{user_id:process.env.PROBE_USER}] : [];
-  else if (url.includes('/organizations?')) body = [{lifecycle_state: mode === 'live-org' ? 'active' : 'test'}];
-  else body = [{org_id: process.env.A_ORG, email: mode === 'quoted-email' ? '"synthetic"' : 'synthetic'}];
-} else if (url.includes('/work_order_acceptance_lines?')) {
-  body = mode === 'blind-child-leak' && !url.includes('!inner')
-    ? [{acceptance_id:randomUUID(),boq_item_id:randomUUID(),quantity:1.25,acceptance:null}] : [];
-} else if (url.includes('/rpc/')) {
-  const fn = url.split('/rpc/')[1];
-  const entry = JSON.parse(fs.readFileSync(process.env.PROBE_DENOM)).rpcs?.find(r => r.name === fn);
-  const expected = entry?.expect_denial?.[0];
-  if (expected) { code = expected.http; body = {code: expected.sqlstate}; }
-  else body = ['org_has_member_email', 'org_reads_erp_ledger'].includes(fn) ? false : [];
-  if (fn === 'get_budget_distribution_snapshot') body = mode === 'snapshot-leak' ? {method:'by_days',rows:[]} : null;
-  if ((fn === 'org_credit_balance' && mode === 'unexpected-rpc') || (fn === 'activate_budget_version' && mode === 'unexpected-verified-target')) {code = 500; body = {code:'P0002'};}
-  if (fn === 'org_credit_balance' && mode === 'run-401') {code = 401; body = {code:'42501'};}
-  if (fn === 'org_credit_balance' && mode === 'unexpected-empty') {code = 200; body = null;}
-  if (fn === 'get_finance_hub_figures') body = {contract_rows: 0, pack_unbilled: [], ...(mode === 'finance-hub-leak' ? {leaked: JSON.parse(fs.readFileSync(process.env.A_ROWS_JSON))[0].id} : {})};
-  if (mode === 'not-found-500' && ['record_native_on_account_receipt', 'apply_native_receipt'].includes(fn)) {code = 500; body = {code:'P0002'};}
-  if (fn === 'operator_list_orgs' && mode === 'unexpected-shape-status') code = 201;
-  if (fn === 'operator_list_orgs' && mode === 'subshell-leak') body = [{name:'synthetic'}];
-  if (fn === 'operator_list_orgs' && mode === 'bad-shape') body = null;
-  try { JSON.parse(args[args.indexOf('-d')+1]); } catch { code=400; body={code:'22023'}; }
-} else if (url.includes('/external_command_outbox?') && mode === 'outbox-403' && args.includes('Authorization: Bearer token')) {code = 403; body = {code:'42501'};}
-else if (args.includes('PATCH') && mode === 'patch-204') {code = 204; body = '';}
-else if (url.includes('/clickup_webhook_inbox?') && mode === 'no-org-leak' && args.includes('Authorization: Bearer token')) body = [{synthetic:true}];
-fs.writeFileSync(args[args.indexOf('-o')+1], typeof body === 'string' ? body : JSON.stringify(body));
-process.stdout.write(String(code));
-`;
-    fs.writeFileSync(path.join(dir, 'curl'), curl, { mode: 0o755 });
     const denomFile = path.join(dir, 'probe-denominator.json');
-    fs.writeFileSync(denomFile, JSON.stringify(unionDenominatorFragments()));
-    const env = { PATH: `${dir}:${process.env.PATH}`, TMPDIR: dir, BASE: 'fixture', ANON: 'anon', SERVICE: 'service', JWT_B: 'token',
+    fs.writeFileSync(denomFile, JSON.stringify(denominator));
+    const env = { PATH: process.env.PATH, TMPDIR: dir, BASE: `http://127.0.0.1:${server.address().port}`, NO_PROXY: '127.0.0.1', ANON: 'anon', SERVICE: 'service', JWT_B: 'token',
       A_ORG: randomUUID(), B_ORG: randomUUID(), PROBE_USER: randomUUID(), A_ROWS_JSON: path.join(dir, 'rows.json'),
-      PROBE_A_DISPOSABLE: '1', STRICT: '1', PROBE_TEST_MODE: mode,
+      PROBE_A_DISPOSABLE: '1', STRICT: '1',
       PROBE_DENOM: denomFile, PROBE_CAPTURE: path.join(dir, 'capture.jsonl') };
+    answer = (request) => probeAnswer(mode, env, denominator, request);
     if (!full && !runner) env.RPC_ONLY = '1';
     if (override !== undefined) {
       env.TABLES_JSON = override === '' ? '' : path.join(dir, 'tables.json');
@@ -356,7 +361,7 @@ process.stdout.write(String(code));
     const result = await runScript(runner ? 'scripts/post-deploy-probes.sh' : 'scripts/isolation-probe.sh', {env, timeout: 900000});
     result.captured = fs.existsSync(env.PROBE_CAPTURE) ? fs.readFileSync(env.PROBE_CAPTURE, 'utf8') : '';
     return result;
-  } finally { fs.rmSync(dir, {recursive:true, force:true}); }
+  } finally { server.close(); fs.rmSync(dir, {recursive:true, force:true}); }
 }
 
 describe('the probe scripts', { concurrency: PROBES_AT_ONCE }, () => {
