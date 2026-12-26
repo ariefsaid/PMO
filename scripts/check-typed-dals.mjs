@@ -68,7 +68,6 @@ export function inScope(rel, src) {
 const PRE_GATE_DEBT = [
   
   'src/lib/db/attendance.ts', 'src/lib/db/budgets.ts', 
-  'src/lib/db/companies.ts', 
   'src/lib/db/crews.ts', 'src/lib/db/crmActivities.ts',
   'src/lib/db/dashboard.ts', 'src/lib/db/documentExpiry.ts', 
   'src/lib/db/equipment.ts', 
@@ -78,7 +77,7 @@ const PRE_GATE_DEBT = [
   'src/lib/db/orgPlan.ts', 'src/lib/db/orgs.ts',
   'src/lib/db/procurementCrud.ts', 'src/lib/db/procurementFiles.ts', 'src/lib/db/procurementImportSkip.ts',
   'src/lib/db/procurementLedger.ts', 'src/lib/db/procurementLifecycle.ts', 'src/lib/db/procurementPaymentCeiling.ts',
-  'src/lib/db/procurementRecords.ts', 'src/lib/db/procurements.ts', 
+  'src/lib/db/procurementRecords.ts', 
   'src/lib/db/projects.ts',
   'src/lib/db/revenue.ts', 'src/lib/db/stockAllowances.ts',
   'src/lib/db/stockDocuments.ts', 'src/lib/db/stockMaster.ts', 'src/lib/db/stockReorder.ts',
@@ -86,9 +85,9 @@ const PRE_GATE_DEBT = [
   'src/lib/db/tasks.ts', 'src/lib/db/threeWayMatch.ts', 'src/lib/db/timeAndMaterials.ts',
   'src/lib/db/timesheetTransition.ts', 'src/lib/db/timesheets.ts',
   'src/lib/db/vendorWithholdingSlips.ts', 'src/lib/db/workOrderCosts.ts',
-  'src/lib/db/workOrderFinance.ts', 'src/lib/db/workOrders.ts',
+  'src/lib/db/workOrderFinance.ts', 
   // The repositories folder joined the gate later. These files cast a result shape or a `Json` argument (never the client).
-  'src/lib/repositories/budgetOccupant.ts', 'src/lib/repositories/budgetProjection.ts', 'src/lib/repositories/costAttribution.ts',
+  'src/lib/repositories/budgetOccupant.ts', 'src/lib/repositories/costAttribution.ts',
   'src/lib/repositories/employeeMatchReview.ts', 'src/lib/repositories/erpJournalLines.ts', 'src/lib/repositories/erpPurchases.ts',
   'src/lib/repositories/integrations.ts', 'src/lib/repositories/recordHistory.ts',
 ];

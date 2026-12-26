@@ -558,7 +558,7 @@ export async function listBudgetCategoryAccountMap(): Promise<CategoryAccountMap
       .from('budget_category_account_map')
       .select(MAP_COLUMNS)
       .order('id', { ascending: true });
-    return (afterId === null ? q : q.gt('id', afterId)).limit(limit) as unknown as PromiseLike<PageResult<MapDbRow>>;
+    return (afterId === null ? q : q.gt('id', afterId)).limit(limit);
   });
   return [...rows].sort(byCategoryThenAccountThenId).map(toMapRow);
 }

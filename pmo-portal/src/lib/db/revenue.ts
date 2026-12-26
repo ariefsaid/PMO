@@ -246,7 +246,7 @@ export async function listSalesInvoices(
   };
 
   const data = await fetchAllPages<Record<string, unknown>>((from, to) =>
-    build(from, to) as unknown as PromiseLike<PageResult<Record<string, unknown>>>,
+    build(from, to) as PromiseLike<PageResult<Record<string, unknown>>>,
   );
   return data.map(toSalesInvoiceRow);
 }
@@ -263,7 +263,7 @@ export async function listOverdueInvoiceFacts(): Promise<OverdueInvoiceFact[]> {
       .in('status', [...OPEN_CLIENT_INVOICE_STATUSES])
       .is('paired_erp_invoice_id', null)
       .order('id', { ascending: true })
-      .range(from, to) as unknown as PromiseLike<PageResult<Record<string, unknown>>>,
+      .range(from, to) as PromiseLike<PageResult<Record<string, unknown>>>,
   );
   return rows.map((row) => ({
     ...row,
@@ -408,7 +408,7 @@ export async function listIncomingPayments(
         .eq('sales_invoice_id', invoiceId)
         .is('reversed_at', null)
         .order('id', { ascending: true })
-        .range(from, to) as unknown as PromiseLike<PageResult<{ incoming_payment_id: string }>>,
+        .range(from, to),
     );
     allocatedReceiptIds = [...new Set(allocations.map((a) => a.incoming_payment_id))];
   }
@@ -435,7 +435,7 @@ export async function listIncomingPayments(
   };
 
   const data = await fetchAllPages<Record<string, unknown>>((from, to) =>
-    build(from, to) as unknown as PromiseLike<PageResult<Record<string, unknown>>>,
+    build(from, to),
   );
   return withReceiptPushCommands(data.map(toIncomingPaymentRow));
 }
@@ -671,7 +671,7 @@ export async function getRevenueByProject(): Promise<RevenueByProjectRow[]> {
       .is('paired_erp_invoice_id', null)   // ECA-5: the paired PMO copy's receivable is its ERP invoice's
       .order('id', { ascending: true });
     if (afterId !== null) query = query.gt('id', afterId);
-    return query.limit(limit) as unknown as PromiseLike<PageResult<ArRow>>;
+    return query.limit(limit);
   });
   const [work, ar] = await Promise.all([workScan, arScan]);
   for (const row of work) {
@@ -770,7 +770,7 @@ export async function proposeInvoicePairs(): Promise<InvoicePairProposal[]> {
   const data = await fetchAllPages<Row>((from, to) =>
     supabase.rpc('propose_invoice_pairs')
       .order('invoice_date').order('pmo_number').order('erp_number').order('pmo_invoice_id').order('erp_invoice_id')
-      .range(from, to) as unknown as PromiseLike<PageResult<Row>>,
+      .range(from, to),
   );
   return data.map((r) => ({
     pmoInvoiceId: r.pmo_invoice_id, erpInvoiceId: r.erp_invoice_id, ambiguous: r.ambiguous,
@@ -836,7 +836,7 @@ export async function listUnpairedNativeInvoices(): Promise<UnpairedNativeInvoic
   const data = await fetchAllPages<Row>((from, to) =>
     supabase.rpc('list_unpaired_native_invoices')
       .order('invoice_date').order('pmo_number').order('invoice_id')
-      .range(from, to) as unknown as PromiseLike<PageResult<Row>>,
+      .range(from, to),
   );
   return data.map((r) => ({
     invoiceId: r.invoice_id, pmoNumber: r.pmo_number, customerName: r.customer_name, invoiceDate: r.invoice_date,

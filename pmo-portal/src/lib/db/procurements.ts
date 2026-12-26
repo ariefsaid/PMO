@@ -314,10 +314,10 @@ export async function listProcurements(
       let query = filtered(client.from(priceSource('procurements') as 'procurements').select(maskSelection(selection), withCount ? { count: opts?.withSharedDetails ? 'exact' : 'planned' } : undefined)).order('id', { ascending: true }).limit(limit);
       if (afterId !== null) query = query.gt('id', afterId);
       if (upToId !== null) query = query.lte('id', upToId);
-      return query as unknown as PromiseLike<Page>;
+      return query as PromiseLike<Page>;
     },
     // The same filters as the pages: RLS and the scope decide which rows exist for the probe, exactly as they do for a page.
-    (offset) => filtered(client.from(priceSource('procurements') as 'procurements').select('id')).order('id', { ascending: true }).range(offset, offset) as unknown as PromiseLike<{ data: { id: string }[] | null; error: { message: string; code?: string } | null }>,
+    (offset) => filtered(client.from(priceSource('procurements') as 'procurements').select('id')).order('id', { ascending: true }).range(offset, offset),
     undefined, opts?.signal,
   );
   // PERF-1130: the company, dashboard and home lists never carried `open_commitment`. #3635: the lists that did keep it,
@@ -343,7 +343,7 @@ export async function listProcurementsByProject(projectId: string, signal?: Abor
     let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(PROJECT_DETAIL_SELECT))
       .eq('project_id', projectId).order('id', { ascending: true }).limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
+    return query as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
   }, undefined, signal);
   return rowsFirst ? attachApprovalRoutes(data, supabase, routes) : attachCommitmentsAndRoutes(data);
 }
@@ -362,7 +362,7 @@ export async function listProcurementsByVendor(vendorId: string, signal?: AbortS
     let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(SELECT))
       .eq('vendor_id', vendorId).order('id', { ascending: true }).limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
+    return query as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
   }, undefined, signal);
   return attachOpenCommitments(data);
 }

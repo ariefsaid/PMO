@@ -77,7 +77,7 @@ export const listStockItems = (filters: boolean | StockItemFilters = false): Pro
     if (!f.includeArchived) q = q.is('archived_at', null);
     if (f.tagId) q = q.eq('tag_id', f.tagId);
     if (f.tagIds && f.tagIds.length > 0) q = q.in('tag_id', f.tagIds);
-    return q as unknown as PromiseLike<{ data: StockItemRow[] | null; error: { message: string; code?: string } | null }>;
+    return q;
   }, f.limit);
 };
 export interface StockItemTagName { itemId: string; tagName: string }
@@ -153,7 +153,7 @@ type TaggedItemRow = { id: string; tag: { name: string } | null };
  */
 export const listItemTagNames = (): Promise<StockItemTagName[]> =>
   readAll<TaggedItemRow>((a, b) => supabase.from('stock_items').select('id, tag:stock_tags(name)')
-    .not('tag_id', 'is', null).order('id').range(a, b) as unknown as PromiseLike<{ data: TaggedItemRow[] | null; error: { message: string; code?: string } | null }>)
+    .not('tag_id', 'is', null).order('id').range(a, b))
     .then((rows) => rows.flatMap((r) => (r.tag?.name ? [{ itemId: r.id, tagName: r.tag.name }] : [])));
 export const listStockWarehouses = (includeArchived = false) =>
   readAll<StockWarehouseRow>((a, b) => {
