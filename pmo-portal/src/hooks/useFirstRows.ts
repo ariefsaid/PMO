@@ -9,6 +9,8 @@ export const FIRST_TABLE_ROWS = 16;
  * rows keeps showing them: later changes are drawn in one go. `whole` turns this off, for a link that points at one row.
  */
 export function useFirstRows(total: number, first: number, whole = false): number {
-  const rest = useDeferredValue(total > first, false);
-  return whole || rest || total <= first ? total : first;
+  const long = total > first;
+  // A starting value makes React draw twice even when nothing changes, so a short list gives none.
+  const rest = useDeferredValue(long, long ? false : undefined);
+  return whole || rest || !long ? total : first;
 }

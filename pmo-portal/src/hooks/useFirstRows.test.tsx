@@ -25,3 +25,9 @@ it('(P) a short list, and a list that a link points into, are drawn whole at onc
   target.show(50);
   expect(target.drawn[0]).toBe(50);
 });
+it('a short list draws once when it opens, not twice', () => {
+  const drawn: number[] = [];
+  const List = () => { drawn.push(useFirstRows(3, 16)); return null; };
+  render(<List />);
+  expect(drawn).toEqual([3]);
+});
