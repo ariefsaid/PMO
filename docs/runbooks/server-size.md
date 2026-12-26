@@ -5,7 +5,7 @@ Three database settings depend on the size of the hosted server. `scripts/server
 | Setting | Free | Pro (Micro, 1 GB) | Supabase default | What it does |
 |---|---|---|---|---|
 | `connections` | 3 | 4 | 10 | The number of database connections that the API keeps open. Each one uses memory. |
-| `buffer` | 48 MB | 64 MB | Not set | The shared memory of the database. A change restarts the database. |
+| `buffer` | 50 MB | 64 MB | Not set | The shared memory of the database. A change restarts the database. Supabase accepts 50 MB or more. |
 | `keepPlans` | false | false | Not set | Whether each connection keeps its query plans. Kept plans use about 40% more memory for each connection. |
 
 ## Commands
