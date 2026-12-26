@@ -290,7 +290,7 @@ export function breadcrumbForPath(
         href: '/finance',
         onClick: () => navigate?.('/finance'),
       },
-      { label: labels[financeArea], i18nKey: `financeHub:hub.${financeArea}` },
+      { label: labels[financeArea], i18nKey: `shell.nav.${financeArea === 'reports' ? 'managementPack' : financeArea}` },
     ];
   }
 
