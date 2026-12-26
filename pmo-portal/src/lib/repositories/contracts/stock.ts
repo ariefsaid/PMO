@@ -67,6 +67,8 @@ export interface StockDocumentsRepository {
 export interface StockReportsRepository {
   onHand(f: { warehouseId?: string; itemId?: string; includeZero?: boolean }, readTags?: ReadStockItemTags): Promise<StockOnHandRow[]>;
   /** One server page of the on-hand list with the whole filtered set's summary (2879). */
+  /** Quantity per material over all locations, by item id. */
+  itemQuantities(): Promise<Record<string, string>>;
   onHandPage(f: StockOnHandPageFilter): Promise<StockOnHandPage>;
   ledgerPage(f: StockLedgerFilters & { beforeSeq?: number; limit?: number }, readTags?: ReadStockItemTags): Promise<StockLedgerPage>;
   ledgerAll(f: StockLedgerFilters): Promise<StockLedgerRow[]>;

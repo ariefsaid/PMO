@@ -35,9 +35,12 @@ const projectManagerRole = 'Project Manager';
 /** Pages whose first reads are in routeQueries/pageFirstReads. That file loads only for them. */
 const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment', '/finance/reports', '/calendar', '/incidents/closing-time',
   '/finance/payables', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/projects/work-in-hand', '/finance/work-in-hand', '/sales',
-  '/expiring-documents', '/equipment/expiring', '/administration/integrations'];
+  '/expiring-documents', '/equipment/expiring', '/administration/integrations', '/equipment/assets', '/quantity-changes', '/people', '/finance/billing-board', '/finance/billing-plan',
+  '/journals', '/safety', '/stock/materials', '/stock/setup', '/stock/reorder', '/stock/at-risk', '/stock/transfers', '/stock/usage-standards', '/timesheets/review', '/views', '/imprest'];
 /** Record pages whose first reads are in that file too. */
-const RECORD_FIRST_READ = /^\/(?:(?:companies|contacts)\/[^/]+(?:\/[^/]+)?|(?:equipment\/assets|expenses|imprest|views)\/(?!new$)[^/]+)$/;
+const RECORD_FIRST_READ = new RegExp('^/(?:(?:companies|contacts|procurement|meetings|incidents)/(?!new$|closing-time$)[^/]+(?:/[^/]+)?'
+  + '|procurement/[^/]+/purchase-orders/[^/]+/print'
+  + '|(?:equipment/assets|expenses|imprest|views|sales-invoices|incoming-payments|quantity-changes|subcontract-certificates|site-reports|tasks|material-requests|stock/documents|stock/transfers)/(?!new$|crews$|settings$)[^/]+)$');
 
 export interface EarlyIdentity {
   userId: string;
@@ -87,6 +90,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     if (url.search && path !== '/calendar') return;
     void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query), url.searchParams)).catch(() => undefined);
   };
+  if (path === '/my-tasks') { startMyTasks(); return; }
   if (path === '/expenses') {
     if (!can('view', 'expenseClaim', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
     void import('./expenses/expensePageFilters').then(({ expenseRouteFilters }) => {

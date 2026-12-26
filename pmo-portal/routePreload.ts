@@ -341,6 +341,8 @@ const incidentCode = () => import('@/src/lib/repositories/incidents');
 const meetingCode = () => import('@/src/lib/repositories/meetings');
 const revenueCode = () => import('@/src/lib/repositories/revenue');
 const billingStagesCode = () => import('@/src/lib/repositories/billingStages');
+const equipmentCode = () => import('@/src/lib/repositories/equipment');
+const workInHandCode = () => import('@/src/lib/repositories/workInHand');
 /** Saved views and their pickers live in the administration repository. */
 const viewCode = () => import('@/src/lib/repositories/admin');
 /** Pages whose first read goes through one or two data files, by route pattern. */
@@ -366,7 +368,13 @@ export const FIRST_READ_CODE: Record<string, () => Promise<unknown>> = {
   '/safety': () => Promise.all([import('@/src/lib/repositories/safetyDays'), incidentCode()]),
   '/imprest': () => Promise.all([import('@/src/lib/repositories/imprest'), import('@/src/lib/repositories/projects')]),
   '/expenses/new': () => Promise.all([import('@/src/lib/repositories/expenseClaims'), import('@/src/lib/repositories/imprest')]),
-  '/equipment/assets': () => import('@/src/lib/repositories/equipment'),
+  '/equipment': equipmentCode, '/equipment/assets': equipmentCode, '/equipment/assets/:assetId': equipmentCode,
+  '/people': () => import('@/src/lib/repositories/people'),
+  '/finance/reports': () => import('@/src/lib/repositories/reporting'),
+  '/projects/work-in-hand': workInHandCode, '/finance/work-in-hand': workInHandCode,
+  '/incidents/closing-time': () => import('@/src/lib/repositories/issueClosingReport'),
+  '/expenses/:claimId': () => import('@/src/lib/repositories/expenseClaims'),
+  '/imprest/:floatId': () => import('@/src/lib/repositories/imprest'),
   '/equipment/availability': () => Promise.all([import('@/src/lib/repositories/equipment'), import('@/src/lib/repositories/equipmentAvailability')]),
   '/equipment/people/:personId': () => import('@/src/lib/repositories/documentExpiry'),
   '/quantity-changes': () => import('@/src/lib/repositories/quantityChanges'),

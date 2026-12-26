@@ -5,9 +5,10 @@ import { AfterFirstDataContext } from './afterFirstDataContext';
 
 /**
  * Holds secondary reads until the opening screen's marked first content is ready, or an unmarked screen settles.
- * Marked routes must paint their ready result. Unmarked routes can settle without a
- * heading after ten seconds, even when a gated section shows its own loading status.
+ * Marked routes must paint their ready result. An unmarked route also counts as settled when nothing was read for one
+ * second: a section that still says it is loading then can only be waiting for this gate (#3541), and a screen may have no heading.
  */
+const QUIET_MS = 1_000;
 const MAX_WAIT_MS = 10_000;
 export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useContext(QueryClientContext);
@@ -38,6 +39,15 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
       return firstVisibleMarker(main);
     };
     let expired = false;
+    let quiet = false;
+    let quietTimer: ReturnType<typeof setTimeout> | undefined;
+    const watchQuiet = () => {
+      if (queryClient.isFetching()) {
+        clearTimeout(quietTimer);
+        quietTimer = undefined;
+        quiet = false;
+      } else quietTimer ??= setTimeout(() => { quiet = true; check(); }, QUIET_MS);
+    };
     const readyContent = (): Element | boolean => {
       const main = document.querySelector('main');
       const firstContent = marker(main);
@@ -64,7 +74,7 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       // A route fallback has no screen to settle yet. A mounted empty or error screen may never have a heading.
       if (!main || main.querySelector('[data-loading-feedback="route"]')) return false;
-      if (expired) return !queryClient.isFetching();
+      if (quiet) return true;
       if (!main.querySelector('h1:not(.sr-only)')) return false;
       const statuses = main?.querySelectorAll('[role="status"]') ?? [];
       return !queryClient.isFetching() && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-slot="skeleton"], [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
@@ -76,6 +86,7 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
     // already wait for the whole screen to settle.
     let candidate: Element | false = false;
     const check = () => {
+      watchQuiet();
       if (frame !== undefined) return;
       frame = requestAnimationFrame(() => {
         frame = undefined;
@@ -111,6 +122,7 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
       document.removeEventListener('transitioncancel', onVisibilityTransition, true);
       if (frame !== undefined) cancelAnimationFrame(frame);
       clearTimeout(ceiling);
+      clearTimeout(quietTimer);
     }
     check();
     return stop;

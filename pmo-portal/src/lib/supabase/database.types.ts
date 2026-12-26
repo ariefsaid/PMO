@@ -35207,6 +35207,7 @@ export type Database = {
           transfer_status: string
         }[]
       }
+      get_stock_item_quantities: { Args: never; Returns: Json }
       get_stock_on_hand: {
         Args: {
           p_include_zero?: boolean

@@ -171,6 +171,8 @@ export function transformRouteImports(code: string, file: string, graph: RouteRe
     // The overview's first query already starts at navigation. Its optional panels must not
     // make the overview module wait for every repository they may need later.
     if (target === path.join(graph.root, 'pages/project-detail/OverviewContent.tsx')) return;
+    // These two files hold the first reads of about 60 pages. Only the open page's own repository is needed, and calling it loads it.
+    if (/\/src\/lib\/routeQueries\/(page|list)FirstReads\.ts$/.test(target.replaceAll('\\', '/'))) return;
     let modules = graph.modulesFor(target, file === path.join(graph.root, 'App.tsx'));
     // Budget renders its version lines first. Its other repository consumers belong to the
     // deferred actuals, drawers and editing flows; warming them here crowds the catalogue
@@ -209,4 +211,13 @@ export function routeRepositoryPreload(root: string): Plugin {
       return result === null ? null : { code: result, map: null };
     },
   };
+}
+
+/** #3757: the data files that at least this share of the pages can read through. One chunk replaces about 40 small files on every page. */
+export function sharedRepositories(root: string, share: number): string[] {
+  const graph = new RouteRepositoryGraph(root);
+  const pages = new Set([...fs.readFileSync(path.join(root, 'routePreload.ts'), 'utf8').matchAll(/import\('(\.\/pages\/[^']+)'\)/g)].map((match) => graph.resolve(match[1], path.join(root, 'routePreload.ts'))!));
+  const uses = new Map<string, number>();
+  for (const page of pages) for (const module of graph.modulesFor(page)) uses.set(module, (uses.get(module) ?? 0) + 1);
+  return [...uses].filter(([, count]) => count >= pages.size * share).map(([module]) => module);
 }

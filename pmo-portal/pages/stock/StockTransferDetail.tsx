@@ -31,7 +31,7 @@ import { useMyStockLocations, useMySupervisedSites, useStockItemsByIds, useStock
 import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
-import { useProofStatus, useStockTransfer, useTransferConfirmations, useTransferRefresh, useTransferSettings } from '@/src/hooks/useStockTransfers';
+import { useStockTransfer, useTransferConfirmations, useTransferProofStatus, useTransferRefresh, useTransferSettings } from '@/src/hooks/useStockTransfers';
 import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { formatDecisionDateTime } from '@/src/lib/format';
@@ -69,7 +69,7 @@ const StockTransferDetail: React.FC = () => {
   const waitingRoute = useOperationalWaitingRoute('transfer_receipt', transferId, q.data?.status === 'Sent');
   const { label: roleLabel } = useRoleOptions();
   const confirmations = useTransferConfirmations(transferId);
-  const proof = useProofStatus();
+  const proof = useTransferProofStatus(transferId);
   const settings = useTransferSettings();
   const deliveryNotes = useDeliveryNoteSettings();
   // Only the items on this transfer's lines are read, not the whole catalogue.
@@ -125,7 +125,7 @@ const StockTransferDetail: React.FC = () => {
   const rules = new Set<ProofRule>(transfer.lines.map((l) => { const tag = tagById.get(itemById.get(l.itemId)?.tag_id ?? ''); return l.proofRule ?? (tag ? ruleOf(tag as never) : 'none'); }).filter((r) => r !== 'none'));
   const needsProof = rules.size > 0;
   const blocking = needsProof && settings.data?.proofTiming !== 'may_follow';
-  const proofRow = (proof.data ?? []).find((p) => p.movementId === transfer.id);
+  const proofRow = proof.data;
   const openShort = openShortfalls(transfer);
   // A shortfall is settled by a party to the transfer (stock_transfer_actor_ok 'any'): a named keeper of the source, a keeper of the
   // destination, the sender or the addressed receiver. A site supervisor who only counted the delivery leaves it to them (2886).

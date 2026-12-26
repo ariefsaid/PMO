@@ -376,8 +376,10 @@ export const DashboardWaitsOnYou: React.FC<{
   const total = count !== undefined
     ? taskRows.reduce((sum, row) => sum + row.count, 0) + count
     : undefined;
-  const waitingTasks = tasksEnabled && tasks.isPending && tasks.fetchStatus === 'fetching' && taskRows.length === 0 && rows.length > 0;
-  const rowsWithTasks = [...(waitingTasks ? [{ id: 'my-tasks-loading', count: '', label: t('needs.myTasksLoading', 'Your tasks'), href: '/my-tasks', tone: 'neutral' as const, loading: true }] : []), ...taskRows, ...rows].map((row) => (overdueOnly && row.tone === 'warn' ? { ...row, tone: 'neutral' as const } : row));
+  // A failed task read keeps its cell in a row that has other groups, so a missing count never reads as none (#3630).
+  const failedTasks = (taskError || taskRetrying) && !error && taskRows.length === 0 && rows.length > 0;
+  const waitingTasks = !failedTasks && tasksEnabled && tasks.isPending && tasks.fetchStatus === 'fetching' && taskRows.length === 0 && rows.length > 0;
+  const rowsWithTasks = [...(failedTasks ? [{ id: 'my-tasks-failed', count: '', label: t('needs.myTasksLoading', 'Your tasks'), href: '/my-tasks', tone: 'neutral' as const, failed: true, retrying: taskRetrying }] : []), ...(waitingTasks ? [{ id: 'my-tasks-loading', count: '', label: t('needs.myTasksLoading', 'Your tasks'), href: '/my-tasks', tone: 'neutral' as const, loading: true }] : []), ...taskRows, ...rows].map((row) => (overdueOnly && row.tone === 'warn' ? { ...row, tone: 'neutral' as const } : row));
   const taskWaiting = tasksEnabled && tasks.isPending && tasks.fetchStatus === 'fetching';
   const readWaiting = waiting ?? pending;
 
@@ -389,7 +391,7 @@ export const DashboardWaitsOnYou: React.FC<{
       waiting={readWaiting || taskWaiting}
       readKey={readKey}
       error={error || taskError || taskRetrying}
-      errorTitle={taskError && !error ? t('hub.engineer.tasksError', 'Your tasks could not be loaded.') : undefined}
+      errorTitle={taskError && !error && !failedTasks ? t('hub.engineer.tasksError', 'Your tasks could not be loaded.') : undefined}
       retrying={taskRetrying}
       onRetry={retry}
       title={title}

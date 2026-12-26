@@ -30,7 +30,7 @@ const { master, profile, project, reports, tags } = vi.hoisted(() => ({
   tags: { list: vi.fn(), create: vi.fn(), update: vi.fn(), archive: vi.fn() },
   profile: { listOrgProfiles: vi.fn() },
   project: { listIdentity: vi.fn() },
-  reports: { onHand: vi.fn() },
+  reports: { itemQuantities: vi.fn() },
 }));
 vi.mock('@/src/lib/repositories/stockSiteWork', () => ({ stockSiteWorkRepository: { tags } }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reports }, profile, project } }));
@@ -86,7 +86,7 @@ beforeEach(() => {
   for (const k of ['createItem', 'updateItem', 'archive'] as const) master[k].mockResolvedValue(undefined);
   profile.listOrgProfiles.mockResolvedValue([]);
   project.listIdentity.mockResolvedValue([]);
-  reports.onHand.mockResolvedValue([]);
+  reports.itemQuantities.mockResolvedValue({});
 });
 
 describe('the material list keeps what the Items tab showed', () => {
@@ -137,44 +137,33 @@ describe('the material list keeps what the Items tab showed', () => {
   });
 
   it('C1: shows on-hand quantity beside an item', async () => {
-    reports.onHand.mockResolvedValue([
-      { itemId: 'i1', itemCode: 'CEM-50', itemName: 'Cement 50kg', unitCode: 'bag', wholeOnly: true, warehouseId: 'w1', warehouseCode: 'CENTRAL', warehouseName: 'Central store', warehouseKind: 'central', qtyOnHand: '7' },
-      { itemId: 'i1', itemCode: 'CEM-50', itemName: 'Cement 50kg', unitCode: 'bag', wholeOnly: true, warehouseId: 'w2', warehouseCode: 'SITE', warehouseName: 'Site store', warehouseKind: 'site', qtyOnHand: '5' },
-    ]);
+    reports.itemQuantities.mockResolvedValue({ i1: '12' });
     renderPage();
     const table = await screen.findByRole('table', { name: 'Materials' });
     expect(within(table).getByRole('columnheader', { name: 'On hand' })).toBeInTheDocument();
     expect(within(table).getByRole('row', { name: /CEM-50/ })).toHaveTextContent('12');
   });
 
-  it('reads the balances without the tag names; the column needs only quantities (#3757)', async () => {
-    renderPage();
-    await screen.findByRole('table', { name: 'Materials' });
-    expect(reports.onHand).toHaveBeenCalled();
-    const readTags = reports.onHand.mock.calls[0][1] as () => Promise<unknown[]>;
-    await expect(readTags()).resolves.toEqual([]);
-  });
-
   it('shows stock as pending until a confirmed empty response establishes zero', async () => {
-    let release!: (v: unknown[]) => void;
-    reports.onHand.mockReturnValue(new Promise((resolve) => { release = resolve; }));
+    let release!: (v: Record<string, string>) => void;
+    reports.itemQuantities.mockReturnValue(new Promise((resolve) => { release = resolve; }));
     renderPage();
     const row = await screen.findByRole('row', { name: /CEM-50/ });
     expect(within(row).getByText('Loading…')).toBeInTheDocument();
     expect(within(row).queryByText('0')).toBeNull();
-    release([]);
+    release({});
     expect(await within(row).findByText('0')).toBeInTheDocument();
   });
 
   it('keeps the list usable and retries balances alone instead of reporting zero on failure', async () => {
-    reports.onHand.mockRejectedValue(new Error('offline'));
+    reports.itemQuantities.mockRejectedValue(new Error('offline'));
     renderPage();
     const row = await screen.findByRole('row', { name: /CEM-50/ });
     expect(await within(row).findByText('Unavailable')).toBeInTheDocument();
     expect(within(row).queryByText('0')).toBeNull();
     const items = master.listItemsPage.mock.calls.length;
     const tagReads = tags.list.mock.calls.length;
-    reports.onHand.mockResolvedValue([]);
+    reports.itemQuantities.mockResolvedValue({});
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await within(row).findByText('0')).toBeInTheDocument();
     expect(master.listItemsPage.mock.calls.length).toBe(items);

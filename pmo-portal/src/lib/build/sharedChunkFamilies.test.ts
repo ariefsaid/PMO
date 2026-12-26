@@ -1,46 +1,28 @@
 /**
- * Shared route chunks by consumer family (#3526). Home must not download the list, form or project-record shared code,
- * so no module Home imports may sit in `app-shared-table` or `app-shared`, and the core chunk may import nothing from them.
+ * What Home and a record page must never import (#3526). The shared chunks are computed from this graph (startupGraph.ts, #3757),
+ * so an import that brings the table library or the charts to Home also brings that whole chunk.
  */
 import { describe, expect, it } from 'vitest';
-import { closure, resolveSpec, staticImports } from './importGraph.testkit';
-import { sharedChunkFor } from './vendorChunk';
+import { closure, staticImports } from './importGraph.testkit';
 
-const chunkOf = (file: string) => sharedChunkFor(file);
+const TABLE = /^@tanstack\/(react-)?table/;
+const startup = closure('startupApp.tsx');
+const own = (page: string) => [...closure(page)].filter((file) => !startup.has(file));
+const importers = (files: string[], pack: RegExp) => files.filter((file) => staticImports(file).some((spec) => pack.test(spec)));
 
 describe('shared chunk families', () => {
-  const home = [...closure('pages/ExecutiveDashboard.tsx')];
-  const startup = closure('startupApp.tsx');
-
-  it('Home loads only the core shared chunk', () => {
-    const used = new Set(home.filter((f) => !startup.has(f)).map(chunkOf).filter(Boolean));
-    expect([...used].every((c) => c === 'app-shared-core')).toBe(true);
+  it.each(['pages/ExecutiveDashboard.tsx', 'src/components/dashboard/hub/company/CompanyDashboard.tsx'])('%s opens without the table library or the charts', (page) => {
+    const files = own(page);
+    expect(files.length).toBeGreaterThan(5);
+    expect(importers(files, TABLE)).toEqual([]);
+    expect(importers(files, /^recharts/)).toEqual([]);
   });
 
-  it('the core chunk imports nothing from another shared chunk, so Home never pulls one in', () => {
-    const coreFiles = home.filter((f) => chunkOf(f) === 'app-shared-core');
-    expect(coreFiles.length).toBeGreaterThan(5);
-    for (const file of coreFiles) {
-      for (const spec of staticImports(file)) {
-        const target = resolveSpec(file, spec);
-        const chunk = target ? chunkOf(target) : undefined;
-        expect(chunk === undefined || chunk === 'app-shared-core', `${file} -> ${spec}`).toBe(true);
-      }
-    }
-  });
-
-  it('the company dashboard opens without the data grid, the fields barrel, the charts or recharts', () => {
-    const files = [...closure('src/components/dashboard/hub/company/CompanyDashboard.tsx')].filter((f) => !startup.has(f));
-    const tails = files.map((f) => f.slice(f.indexOf('/src/') + 1));
-    expect(files.filter((f) => ['app-shared-table', 'app-shared'].includes(chunkOf(f) ?? ''))).toEqual([]);
+  it('the company dashboard opens without the data grid, the fields barrel or its later cards', () => {
+    const files = own('src/components/dashboard/hub/company/CompanyDashboard.tsx');
     for (const part of ['blocks/fields/index.ts', 'components/reui/data-grid', 'blocks/DataTable', 'hub/company/OverviewCards.tsx', 'hub/company/FinanceBlocks.tsx', 'dashboard/charts.tsx']) {
-      expect(tails.some((f) => f.includes(part)), part).toBe(false);
+      expect(files.some((file) => file.includes(part)), part).toBe(false);
     }
-  });
-
-  it('the project record route does not load the list table chunk', () => {
-    const detail = [...closure('pages/project-detail/ProjectDetail.tsx')].filter((f) => !startup.has(f));
-    expect(detail.map(chunkOf)).not.toContain('app-shared-table');
   });
 });
 

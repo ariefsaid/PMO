@@ -2584,7 +2584,27 @@
       "financialStatements": "Laporan keuangan",
       "managementPack": "Laporan",
       "stock": "Stok",
-      "calendar": "Kalender"
+      "calendar": "Kalender",
+      "clearance": "Izin ke lokasi",
+      "people": "Personel",
+      "leave": "Cuti",
+      "crews": "Kru",
+      "equipmentAssets": "Aset",
+      "equipment": "Peralatan",
+      "expiringDocuments": "Dokumen akan kedaluwarsa",
+      "billingBoard": "Papan penagihan",
+      "billingPlan": "Rencana penagihan",
+      "overdueCount": "{{count}} invoice terlambat",
+      "payables": "Utang",
+      "receivables": "Piutang",
+      "financeReports": "Laporan",
+      "statements": "Laporan keuangan",
+      "finance": "Keuangan",
+      "siteCash": "Kas lapangan",
+      "journals": "Jurnal",
+      "materialRequests": "Permintaan material",
+      "safety": "Ringkasan keselamatan",
+      "siteReports": "Laporan lapangan"
     },
     "notifications": {
       "empty": "Belum ada notifikasi.",
@@ -2638,7 +2658,8 @@
         "crm": "Penjualan",
         "delivery": "Pelaksanaan",
         "finance": "Keuangan",
-        "workforce": "Pekerjaan saya"
+        "workforce": "Pekerjaan saya",
+        "hr": "SDM"
       },
       "myViews": "Tampilan Saya",
       "primaryNavigation": "Navigasi utama",

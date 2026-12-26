@@ -427,13 +427,13 @@ describe('breadcrumbForPath: Stock module (#1512 S3)', () => {
 
 describe('#1519 equipment routes', () => {
   it('AC-EQU-017 the asset record returns to the Assets register, which has its own rail item', () => {
-    expect(breadcrumbForPath('/equipment')).toEqual([{ label: 'Equipment', i18nKey: 'equipment:nav.equipment' }]);
+    expect(breadcrumbForPath('/equipment')).toEqual([{ label: 'Equipment', i18nKey: 'shell.nav.equipment' }]);
     expect(breadcrumbForPath('/equipment/assets')).toEqual([
-      { label: 'Equipment', i18nKey: 'equipment:nav.equipment', href: '/equipment', onClick: expect.any(Function) },
-      { label: 'Assets', i18nKey: 'equipment:nav.assets' },
+      { label: 'Equipment', i18nKey: 'shell.nav.equipment', href: '/equipment', onClick: expect.any(Function) },
+      { label: 'Assets', i18nKey: 'shell.nav.equipmentAssets' },
     ]);
     expect(breadcrumbForPath('/equipment/assets/a1', 'Loader 1')).toEqual([
-      { label: 'Assets', i18nKey: 'equipment:nav.assets', href: '/equipment/assets', onClick: expect.any(Function) },
+      { label: 'Assets', i18nKey: 'shell.nav.equipmentAssets', href: '/equipment/assets', onClick: expect.any(Function) },
       { label: 'Loader 1' },
     ]);
     expect(recordLabelForPath('/equipment/assets/a1', { equipmentAssets: [{ id: 'a1', name: 'Loader 1' }] })).toBe('Loader 1');
@@ -444,9 +444,9 @@ describe('#1519 equipment routes', () => {
 
 describe('FR-IMP-074 site cash routes', () => {
   it('FR-IMP-074 /imprest and /imprest/:id map to the Site cash module with the project name as the record crumb', () => {
-    expect(breadcrumbForPath('/imprest')).toEqual([{ label: 'Site cash', i18nKey: 'imprest:nav.siteCash' }]);
+    expect(breadcrumbForPath('/imprest')).toEqual([{ label: 'Site cash', i18nKey: 'shell.nav.siteCash' }]);
     expect(breadcrumbForPath('/imprest/f1', 'Site Alpha')).toEqual([
-      { label: 'Site cash', i18nKey: 'imprest:nav.siteCash', href: '/imprest', onClick: expect.any(Function) },
+      { label: 'Site cash', i18nKey: 'shell.nav.siteCash', href: '/imprest', onClick: expect.any(Function) },
       { label: 'Site Alpha' },
     ]);
     expect(recordLabelForPath('/imprest/f1', { imprestFloats: [{ id: 'f1', name: 'Site Alpha' }] })).toBe('Site Alpha');

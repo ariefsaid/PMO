@@ -48,7 +48,7 @@ vi.mock('@/src/lib/db/stockDocuments', () => ({
   listStockDocuments: vi.fn(), countStockDocuments: vi.fn(), getStockDocument: vi.fn(), createStockDocument: vi.fn(), saveStockDraft: vi.fn(),
   postStockDocument: vi.fn(), cancelStockDocument: vi.fn(), listIssuableWorkItems: vi.fn(), listProjectIssueLines: vi.fn(), listProjectIssueLinesPage: vi.fn(),
 }));
-vi.mock('@/src/lib/db/stockReports', () => ({ getStockOnHand: vi.fn(), getStockOnHandPage: vi.fn(), getStockLedgerPage: vi.fn(), getStockLedgerAll: vi.fn(), getProjectConsumption: vi.fn() }));
+vi.mock('@/src/lib/db/stockReports', () => ({ getStockOnHand: vi.fn(), getStockItemQuantities: vi.fn(), getStockOnHandPage: vi.fn(), getStockLedgerPage: vi.fn(), getStockLedgerAll: vi.fn(), getProjectConsumption: vi.fn() }));
 vi.mock('@/src/lib/db/stockAllowances', () => ({ listAllowances: vi.fn(), setAllowance: vi.fn(), clearAllowance: vi.fn() }));
 import * as docs from '@/src/lib/db/stockDocuments';
 import * as reports from '@/src/lib/db/stockReports';

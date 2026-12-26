@@ -506,6 +506,15 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(headers).toEqual(expect.arrayContaining(['Item', 'Contract', 'Ordered', 'Remaining', 'Value']));
   });
 
+  it('offers Retry where the can-invoice figure could not be read (#3630)', async () => {
+    h.orders = { data: [{ id: 'wo-1', status: 'Issued' }], isPending: false, isError: false, refetch: vi.fn() };
+    h.orderBilling = { data: undefined as unknown as unknown[], isPending: false, isError: true, refetch: vi.fn() };
+    renderCascade();
+    const alert = screen.getByText(/The billable amount could not be loaded\./);
+    await userEvent.setup().click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(h.orderBilling.refetch).toHaveBeenCalledTimes(1);
+  });
+
   it('fix-billing item 4: the billable figure is zero while the only customer order is a draft, whatever value it carries', () => {
     h.orders = { data: [{ id: 'wo-draft', status: 'Draft' }], isPending: false, isError: false, refetch: vi.fn() };
     h.orderBilling = { data: [{ workOrderId: 'wo-draft', status: 'Draft', orderNet: 5_000, lineCount: 0, figuresComplete: true, remaining: 5_000 }], isPending: false, isError: false, refetch: vi.fn() };

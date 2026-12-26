@@ -68,6 +68,12 @@ describe('stockTransfers DAL', () => {
     expect(h.rpc).toHaveBeenCalledWith('get_stock_movement_proof_status', { p_status: 'outstanding', p_from: null, p_to: null });
     expect(r).toMatchObject({ movementId: 'm', number: 'TST-1', proofStatus: 'outstanding', missing: 'paper', fromWarehouseName: 'Central', toWarehouseName: 'Site', tagRules: ['paper'], proofCompletedAt: null });
   });
+  it('asks for the proof status of one transfer only (#3757)', async () => {
+    const eq = vi.fn(() => Promise.resolve({ data: [], error: null }));
+    h.rpc.mockReturnValueOnce({ eq } as never);
+    await getMovementProofStatus({ movementId: 't1' });
+    expect(eq).toHaveBeenCalledWith('movement_id', 't1');
+  });
   it('AC-TST-026 the settings read defaults to one_step and before_posting when nothing is set', async () => {
     h.queue.push({ data: null, error: null });
     expect(await getTransferSettings()).toEqual({ mode: 'one_step', proofTiming: 'before_posting', handoverScope: 'transfers', receiptPhotosRequired: true });

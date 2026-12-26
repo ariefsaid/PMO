@@ -152,7 +152,7 @@ const PeoplePage: React.FC = () => {
 
   return (
     <ListPage
-      title={t('administration:people.navLabel', 'People')}
+      title={t('shell.nav.people', 'People')}
       count={answered ? rows.length : undefined}
       primaryAction={(
         <CanWrite entity="person" action="create" ctx={ctx}>

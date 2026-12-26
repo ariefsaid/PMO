@@ -1,3 +1,4 @@
+import { RetryButton } from './RetryButton';
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React from 'react';
 import { Figure } from '@/src/components/blocks/figures';
@@ -83,6 +84,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const orgDay = useFxOrgDay(canViewMoney, true).day;
   const cascadeLoading = boq.isPending || billing.isPending || orders.isPending;
   // A cascade that failed before it loaded keeps its failure, marked as retrying, while Retry re-reads.
+  const orderBillingHold = useHeldFailure(orderBilling.isError, orderBilling.isPending, { identity: project.id });
   const cascadeHold = useHeldFailure(!cascadeLoading && (boq.isError || billing.isError || orders.isError || !billing.data), cascadeLoading, { identity: project.id });
   const isCascadePending = cascadeHold.pending;
   const isCascadeError = cascadeHold.failed;
@@ -286,9 +288,9 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
           {canViewMoney && !projectFinances.isPending && settlementReading !== null && settlement === null && <p role="status" data-testid="contract-mixed-currency" className="mt-1 text-sm text-muted-foreground">{contractInvoiceFigure.amount === null ? t('projectDetail.cascade.mixedCurrencyNote', 'Invoiced and paid are left out because the invoices are not all in the project currency') : t('projectDetail.cascade.mixedCurrencyNotePaid', 'Paid is left out because the invoices are not all in the project currency')}</p>}
           {(hasCustomerOrders || (overdue ?? 0) > 0 || overdueUnknown) && <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             {hasCustomerOrders && (billableAmountUnavailable ? (
-              <span className="text-sm text-muted-foreground" role={orderBilling.isError ? 'alert' : 'status'}>
-                {orderBilling.isError
-                  ? t('projectDetail.cascade.orderBillingError', 'The billable amount could not be loaded.')
+              <span className="inline-flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role={orderBillingHold.failed && !orderBillingHold.retrying ? 'alert' : 'status'}>
+                {orderBillingHold.failed
+                  ? <>{t('projectDetail.cascade.orderBillingError', 'The billable amount could not be loaded.')} <RetryButton retrying={orderBillingHold.retrying} onRetry={() => void orderBilling.refetch()} /></>
                   : incompleteMoneyOrder
                     ? t('projectDetail.cascade.orderBillingIncomplete', 'Can invoice is unavailable until the order value is complete.')
                     : t('projectDetail.cascade.orderBillingLoading', 'Can invoice is loading.')}
