@@ -25,7 +25,7 @@ import { useOverdueReceivables } from '@/src/hooks/useProjectPosition';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { useBudgetFirstContent } from './BudgetFirstContentContext';
 
-import { AREAS, type Area } from './projectDetailAreas';
+import { AREAS, type Area } from '@/src/lib/projectDetailAreas';
 import type { PhasePlannerRequest } from './ProjectBlocks';
 import { useTerms } from '@/src/lib/i18n/terms';
 

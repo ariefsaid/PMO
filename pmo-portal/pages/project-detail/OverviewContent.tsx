@@ -5,7 +5,7 @@ import { useProjectAttention } from '@/src/hooks/useProjectPosition';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
-import type { Area } from './projectDetailAreas';
+import type { Area } from '@/src/lib/projectDetailAreas';
 import { DocumentsTab, ProjectSCurve } from './lazyProjectChunks';
 import { ProjectAttention } from './ProjectAttention';
 import { CostBlock, DeliveryBlock, MoneyBlock, type PhasePlannerRequest } from './ProjectBlocks';
