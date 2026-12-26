@@ -1,5 +1,5 @@
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
-import type { Area } from './projectDetailAreas';
+import type { Area } from '@/src/lib/projectDetailAreas';
 
 /**
  * The ONE lazy home for project-detail's late chunks (#1834).

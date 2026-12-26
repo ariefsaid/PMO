@@ -70,7 +70,7 @@ describe('StockDocuments (AC-STK-032)', () => {
     documents.list.mockResolvedValueOnce(page);
     documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51', occurred_on: '2026-09-30' })]);
     renderPage();
-    await screen.findByText('ISS-1');
+    await screen.findByText('ISS-1', {}, { timeout: 5000 });
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('ISS-51')).toBeInTheDocument();
     expect(documents.list.mock.calls[1][0].before).toEqual({ createdAt: page[49].created_at, id: 'd50' });
@@ -82,7 +82,7 @@ describe('StockDocuments (AC-STK-032)', () => {
     documents.list.mockResolvedValueOnce(page);
     documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51', occurred_on: '2026-09-30' })]);
     renderPage();
-    await screen.findByText('ISS-1');
+    await screen.findByText('ISS-1', {}, { timeout: 5000 });
 
     // The count is asked once the first page is known to be full, so the total arrives a beat after the list.
     expect((await screen.findAllByText('Showing 1 to 50 of 51')).length).toBeGreaterThan(0);

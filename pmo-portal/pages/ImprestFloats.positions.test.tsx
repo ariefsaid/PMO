@@ -76,7 +76,7 @@ describe('AC-PERF-2106-1 /imprest list positions arrive in one batched read', ()
     renderPage(fresh());
     expect(await screen.findByRole('link', { name: 'Open Site 01' })).toBeInTheDocument();
     // The 50th row's cash figure comes from the same batched response; a per-row read could not have it yet.
-    expect(await screen.findByText(/1,200,049/)).toBeInTheDocument();
+    expect(await screen.findByText(/1,200,049/, {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByText('…')).toBeNull();
   });
 

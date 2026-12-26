@@ -46,7 +46,7 @@ import { useIntegrations } from '@/src/hooks/useIntegrations';
 import { useIntegrationsHealth } from '@/src/components/integrations/useIntegrationsHealth';
 import { useActiveAdminCounts, useUsersPage } from '@/src/hooks/useUsers';
 import { useMaterialRequestHeaders, useMaterialRequestPages, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
-import { useProjectPickerOptions, useProjectsMilestoneDates } from '@/src/hooks/useProjects';
+import { useProjectPickerOptions, useProjects, useProjectsMilestoneDates } from '@/src/hooks/useProjects';
 import { useCalendarTasks } from '@/src/hooks/useWorkCalendar';
 import { loadWindowFor, localeWeekStart } from '@/src/lib/calendar/workCalendar';
 import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
@@ -343,8 +343,13 @@ it('payables: the page finds the invoiced purchases and the accounting purchases
   expect(await lateKeys('/finance/payables', 2, () => { useProcurements({ lean: true, status: 'Vendor Invoiced' }); useErpPurchases(); })).toEqual([]);
 });
 
-it.each(['/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments'])('receivables: %s finds the invoices and payments already read', async (path) => {
-  expect(await lateKeys(path, 2, () => { useSalesInvoices(); useIncomingPayments(); })).toEqual([]);
+it('receivables: the payments view finds the invoices and payments already read', async () => {
+  expect(await lateKeys('/finance/receivables/payments', 2, () => { useSalesInvoices(); useIncomingPayments(); })).toEqual([]);
+});
+
+it.each(['/finance/receivables', '/finance/receivables/invoices'])('receivables: %s also finds the names its invoice rows show', async (path) => {
+  r.projects.mockResolvedValue([]);
+  expect(await lateKeys(path, 4, () => { useSalesInvoices(); useIncomingPayments(); useProjects(); useAssignableProfiles(); })).toEqual([]);
 });
 
 it('sales: the page finds the pipeline already read', async () => {

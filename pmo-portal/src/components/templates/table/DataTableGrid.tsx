@@ -30,6 +30,7 @@ import { columnAlignmentClass, isNumericColumn, numericColumnClass } from './dat
 import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/hooks/useTableColumnSizing';
 import { extractNodeText } from './dataTableSort';
 import { rowContentKey, useLiveRowProps } from '@/src/hooks/useLiveRowProps';
+import { FIRST_TABLE_ROWS, useFirstRows } from '@/src/hooks/useFirstRows';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useResponsiveColumns } from './useResponsiveColumns';
 import { splitColumnWidths } from './splitColumnWidths';
@@ -47,7 +48,7 @@ import type { Column, DataTableProps, SortState } from './DataTable';
  */
 type GridDatum<Row> =
   | { kind: 'row'; id: string; row: Row }
-  | { kind: 'group'; id: string; label: string; count: number; subRows: GridDatum<Row>[] };
+  | { kind: 'group'; id: string; label: string; count: number; members: Row[]; subRows: GridDatum<Row>[] };
 
 /** Ticked rows. `DataTable` owns the set; the grid draws the boxes and reports each change. */
 export interface GridSelection<Row> {
@@ -216,9 +217,10 @@ export function DataTableGrid<Row>({
     [primaryKey, hasRowMenu, hasSelection],
   );
 
+  const firstRows = useFirstRows(rows.length, FIRST_TABLE_ROWS, Boolean(rowTarget));
   const data = useMemo<GridDatum<Row>[]>(() => {
     const leaves = rows.map((row, index) => ({ kind: 'row' as const, id: rowIds[index] ?? String(index), row }));
-    if (!groupBy) return leaves;
+    if (!groupBy) return firstRows < leaves.length ? leaves.slice(0, firstRows) : leaves;
     const groups = new Map<string, GridDatum<Row>[]>((groupOrder ?? []).map((key) => [key, []]));
     leaves.forEach((leaf) => {
       const key = groupBy(leaf.row);
@@ -227,8 +229,14 @@ export function DataTableGrid<Row>({
       else groups.set(key, [leaf]);
     });
     // Every key of a fixed order keeps its heading, even with no rows.
-    return [...groups].map(([label, members]) => ({ kind: 'group' as const, id: `group:${label}`, label, count: members.length, subRows: members }));
-  }, [rows, rowIds, groupBy, groupOrder]);
+    // A heading counts and adds up all its rows, also while only the first ones are drawn.
+    let left = firstRows;
+    return [...groups].map(([label, members]) => {
+      const subRows = left < members.length ? members.slice(0, left) : members;
+      if (!collapsedGroups.has(label)) left -= subRows.length;
+      return { kind: 'group' as const, id: `group:${label}`, label, count: members.length, members: members.flatMap((member) => (member.kind === 'row' ? [member.row] : [])), subRows };
+    });
+  }, [rows, rowIds, groupBy, groupOrder, firstRows, collapsedGroups]);
 
   const expanded = useMemo<ExpandedState>(
     () => Object.fromEntries([...data.filter((datum) => datum.kind === 'group' && !collapsedGroups.has(datum.label)).map((datum) => datum.id), ...(openRowIds ?? [])].map((id) => [id, true])),
@@ -380,8 +388,7 @@ export function DataTableGrid<Row>({
       </button>
     );
     if (!groupHeader) return toggle;
-    const members = datum.subRows.flatMap((member) => (member.kind === 'row' ? [member.row] : []));
-    return <div className="flex flex-wrap items-center justify-between gap-x-4 font-semibold">{toggle}{groupHeader(datum.label, members)}</div>;
+    return <div className="flex flex-wrap items-center justify-between gap-x-4 font-semibold">{toggle}{groupHeader(datum.label, datum.members)}</div>;
   }, [collapsedGroups, gridI18n, onToggleGroup, groupLabel, groupHeader]);
 
   // A screen passes new callbacks on every pass. New column definitions make the grid build its headers and cells again, so

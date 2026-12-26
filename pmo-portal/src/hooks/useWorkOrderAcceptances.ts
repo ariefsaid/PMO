@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { projectAcceptancesQuery, projectWorkOrderLinesQuery } from '@/src/lib/routeQueries/projectArea';
 import { workOrderAcceptancesQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
 import type { PrepareWorkOrderAcceptanceInput, WorkOrderLineInput } from '@/src/lib/db/workOrderAcceptances';
 import { useInboxQueryFn } from './inboxQueryFn';
@@ -35,8 +36,7 @@ export function useAcceptancesAwaitingConfirmation(enabled: boolean) {
 export function useWorkOrderAcceptances(projectId: string, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['work-order-acceptances', orgId, projectId],
-    queryFn: () => repositories.workOrderAcceptance.listByProject(projectId),
+    ...projectAcceptancesQuery(orgId, projectId),
     enabled: Boolean(orgId) && Boolean(projectId) && enabled,
   });
 }
@@ -55,8 +55,7 @@ export function useWorkOrderAcceptancesFor(workOrderId: string | undefined) {
 export function useProjectWorkOrderLines(projectId: string, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['work-order-lines', orgId, 'project', projectId],
-    queryFn: () => repositories.workOrderAcceptance.listProjectLines(projectId),
+    ...projectWorkOrderLinesQuery(orgId, projectId),
     enabled: Boolean(orgId) && Boolean(projectId) && enabled,
   });
 }

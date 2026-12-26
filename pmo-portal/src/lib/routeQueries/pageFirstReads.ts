@@ -67,6 +67,17 @@ const receivables: Page = {
     void start({ queryKey: ['incomingPayments', orgId, 'all', 'all-invoices'], queryFn: () => repositories.revenue.listPayments({}) });
   },
 };
+// The invoice list names each row's project and manager. These two arrived last, and each one drew the whole table again (#3757).
+const receivableInvoices: Page = {
+  ...receivables,
+  reads: (context) => {
+    const { identity: { orgId }, start, may } = context;
+    void receivables.reads(context);
+    if (!may('view', 'finance') || !isPriceVisibilityResolved()) return;
+    void start({ queryKey: projectKeys.all(orgId), queryFn: () => repositories.project.list() });
+    void start({ queryKey: ['org-profiles', orgId], queryFn: () => repositories.profile.listOrgProfiles(), staleTime: 5 * 60_000 });
+  },
+};
 const workInHandReads: PageReads = ({ identity: { orgId }, start, may }) => {
   if (may('view', 'workInHand') && isPriceVisibilityResolved()) void start({ queryKey: ['work-in-hand', orgId], queryFn: ({ signal }) => repositories.workInHand.get(undefined, signal), staleTime: 60_000 });
 };
@@ -108,8 +119,8 @@ const PAGES: Record<string, Page> = {
       void start(erpPurchasesQuery(orgId));
     },
   },
-  '/finance/receivables': receivables,
-  '/finance/receivables/invoices': receivables,
+  '/finance/receivables': receivableInvoices,
+  '/finance/receivables/invoices': receivableInvoices,
   '/finance/receivables/payments': receivables,
   '/projects/work-in-hand': { reads: workInHandReads },
   '/finance/work-in-hand': { feature: 'revenue', reads: workInHandReads },

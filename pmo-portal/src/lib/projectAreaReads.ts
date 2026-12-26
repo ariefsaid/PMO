@@ -5,8 +5,11 @@ import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
+import { areaFromParam, type Area } from './projectDetailAreas';
 import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
-import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectOrdersTableQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
+import { billingReconciliationPageQuery } from './routeQueries/useBillingStages';
+import { projectClaimsQuery } from './routeQueries/useProgressBilling';
+import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectAcceptancesQuery, projectDrawdownQuery, projectOrdersTableQuery, projectWorkOrderLinesQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
 interface AreaRead {
   queryKey: readonly unknown[];
@@ -31,15 +34,17 @@ const ISSUE_PARAMS = ['status', 'q', 'due', 'page', 'pageSize'];
  * What a project section shows first, read with the navigation instead of after its code has loaded. The keys and
  * permission checks are the sections' own, and the database still decides what each person may read.
  * A Project Manager's money scope (the page's own read, same key) starts with the project row on every section.
+ * `tab` is the address part: an old address (billing, work-orders, schedule, team) starts the reads of the section it opens.
  */
-export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
+export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, projectId: string, tab: string | undefined, params: URLSearchParams): AreaRead[] {
+  const area = areaFromParam(tab);
   const scope = moneyScoped(identity.profileRole, identity.builtInRoleKey ?? null) ? [moneyScopeQuery(identity.userId)] : [];
-  const outside = scope.length && MONEY_SECTIONS.includes(area ?? '')
+  const outside = scope.length && MONEY_SECTIONS.includes(area)
     ? deliveryOverviewReads(identity.orgId, projectId).map((read) => ({ ...read, outsideMoneyScope: true })) : [];
   return [...scope, ...sectionReads(client, identity, projectId, area, params), ...outside];
 }
 
-function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
+function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: Area, params: URLSearchParams): AreaRead[] {
   const { orgId, profileRole, builtInRoleKey = null } = identity;
   const may = (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => can(action, entity, { realRole: profileRole, builtInRoleKey });
   // An Engineer has no Budget section, and has the Contract section only with a right to see progress claims.
@@ -61,10 +66,17 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     if (!isPriceVisibilityResolved() || !may('view', 'salesInvoice')) return [];
     // The section draws its figures only after the invoices and the billing per order, so they start with the summary.
     const billing = workOrderBillingQuery(orgId, projectId);
+    const startOnly = ({ queryKey, queryFn }: { queryKey: readonly unknown[]; queryFn: () => Promise<unknown> }) => ({ queryKey, queryFn });
     return [
       projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }),
       salesInvoicesQuery(orgId, projectId),
-      { queryKey: billing.queryKey, queryFn: billing.queryFn },
+      startOnly(billing),
+      // The parts below the figures. They are drawn after the top, but waiting to ask made each part arrive on its own (#3757).
+      projectDrawdownQuery(orgId, projectId),
+      projectWorkOrderLinesQuery(orgId, projectId),
+      projectAcceptancesQuery(orgId, projectId),
+      ...(may('view', 'progressClaim') ? [startOnly(projectClaimsQuery(orgId, projectId))] : []),
+      startOnly(billingReconciliationPageQuery(orgId, projectId, 0)),
     ].map((read) => ({ ...read, afterMoneyScope: moneyScoped(profileRole, builtInRoleKey) }));
   }
   if (area === 'orders') {
@@ -88,7 +100,7 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     if (ISSUE_PARAMS.some((key) => params.get(key))) return [];
     return [incidentsPageQuery(orgId, { page: 1, pageSize: INCIDENTS_PAGE_SIZE, projectId }), incidentsCountQuery(orgId, { projectId })];
   }
-  if (area === undefined || area === 'overview') {
+  if (area === 'overview') {
     const flags = projectOverviewFlags({ may, realRole: profileRole });
     return [
       projectTasksQuery(orgId, projectId),

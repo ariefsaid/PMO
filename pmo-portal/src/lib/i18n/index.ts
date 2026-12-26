@@ -1,6 +1,7 @@
 import i18next, { type BackendModule, type ResourceKey, type ReadCallback, type i18n as I18nInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { applyOrgTerms, getOrgTerms, type TermNumberHints } from './orgTerms';
+import { cacheTranslations } from './translationCache';
 import { FALLBACK_LOCALE, isUsableLocaleTag } from '@/src/lib/locale/resolveLocale';
 
 /**
@@ -120,6 +121,7 @@ export const orgTermsPlugin = {
       for (const [marker, replacement] of replacements) rendered = rendered.replaceAll(marker, replacement);
       return rendered;
     };
+    cacheTranslations(instance);
   },
 };
 

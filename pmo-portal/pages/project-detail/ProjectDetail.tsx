@@ -43,7 +43,7 @@ import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
-import { areaFromParam, type Area } from './projectDetailAreas';
+import { areaFromParam, type Area } from '@/src/lib/projectDetailAreas';
 import { ProjectActivityDrawer } from './lazyProjectChunks';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
