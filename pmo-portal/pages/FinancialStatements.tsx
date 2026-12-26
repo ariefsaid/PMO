@@ -188,7 +188,7 @@ const FinancialStatements: React.FC = () => {
     if (changed) return false;
     return Date.now() < refreshWatch.deadline ? REFRESH_POLL_INTERVAL_MS : false;
   };
-  const readQuery = useFinancialStatement(selection, Boolean(catalogueQuery.eligible && selection), pollStatementRead);
+  const readQuery = useFinancialStatement(selection, Boolean(catalogueQuery.eligible && selection), pollStatementRead, catalogue);
   const detailRead = readQuery.data;
   const isValidRead = selection !== null && completeDetailRead(detailRead);
   if (isValidRead && detailRead !== undefined && detailRead.state === 'complete' && detailRead.generation !== null) {
@@ -290,7 +290,7 @@ const FinancialStatements: React.FC = () => {
 
   if (loading || (session !== null && currentUser === null && profileError === null)) {
     return (
-      <ListPage dashboard title={t('financeHub:hub.statements', 'Statements')}>
+      <ListPage dashboard title={t('shell.nav.statements', 'Statements')}>
         <ListState variant="loading" shape="detail" />
       </ListPage>
     );
@@ -298,7 +298,7 @@ const FinancialStatements: React.FC = () => {
 
   if (!catalogueQuery.eligible) {
     return (
-      <ListPage dashboard title={t('financeHub:hub.statements', 'Statements')}>
+      <ListPage dashboard title={t('shell.nav.statements', 'Statements')}>
         <InsetSection variant="surface" className="min-w-0" aria-labelledby="financial-statements-access-title">
           <h2 id="financial-statements-access-title" className="text-base font-semibold text-foreground">
             {t('financialStatements.accessDenied', "You don't have access to financial statements")}
@@ -316,7 +316,7 @@ const FinancialStatements: React.FC = () => {
 
   if (odooMode.odoo) {
     return (
-      <ListPage dashboard title={t('financeHub:hub.statements', 'Statements')} className="min-w-0">
+      <ListPage dashboard title={t('shell.nav.statements', 'Statements')} className="min-w-0">
         <OdooStatementsSection />
       </ListPage>
     );
@@ -324,7 +324,7 @@ const FinancialStatements: React.FC = () => {
 
   if (noAccounting === true && sectionState.kind === 'unavailable') {
     return (
-      <ListPage dashboard title={t('financeHub:hub.statements', 'Statements')} className="min-w-0" summary={statementFigures}>
+      <ListPage dashboard title={t('shell.nav.statements', 'Statements')} className="min-w-0" summary={statementFigures}>
         <ManagementProfitLossCard
           labels={{
             title: tf('statements.managementTitle', 'Management profit and loss'),
@@ -377,7 +377,7 @@ const FinancialStatements: React.FC = () => {
   return (
     <ListPage
       dashboard
-      title={t('financeHub:hub.statements', 'Statements')}
+      title={t('shell.nav.statements', 'Statements')}
       headerSubtitle={selectedPair ? pairLabel(selectedPair) : undefined}
       count={lineCount}
       total={lineCount}

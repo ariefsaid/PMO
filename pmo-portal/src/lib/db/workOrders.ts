@@ -312,15 +312,15 @@ export interface WorkOrderCounts {
   materialAlerts: number;
 }
 
-export type WorkOrderRecord = WorkOrderRow & { project: WorkOrderProject | null; responsible_person: { full_name: string | null } | null; counts: WorkOrderCounts };
+export type WorkOrderRecord = WorkOrderRow & { project: WorkOrderProject | null; responsible_person: { full_name: string | null; status: string } | null; counts: WorkOrderCounts };
 
 const RECORD_SELECT =
-  '*, responsible_person:profiles!work_orders_responsible_person_id_fkey(full_name), project:projects!work_orders_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name), client:companies!projects_client_id_fkey(id, name)),'
+  '*, responsible_person:profiles!work_orders_responsible_person_id_fkey(full_name, status), project:projects!work_orders_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name), client:companies!projects_client_id_fkey(id, name)),'
   + ' tasks(count), incident_reports(count), material_installed_usage_alerts(count)';
 
 interface RecordCountRow { count: number }
 interface RecordRow extends WorkOrderRow {
-  responsible_person: { full_name: string | null } | null;
+  responsible_person: { full_name: string | null; status: string } | null;
   project: WorkOrderProject | null;
   tasks: RecordCountRow[] | null;
   incident_reports: RecordCountRow[] | null;

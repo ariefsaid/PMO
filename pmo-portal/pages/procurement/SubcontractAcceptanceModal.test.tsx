@@ -63,6 +63,12 @@ describe('SubcontractAcceptanceModal', () => {
     expect(screen.getByText(/another admin or finance user must confirm/i)).toBeInTheDocument();
   });
 
+  it('W10 while the member list is still being read the preparer neither confirms nor is told another user must', () => {
+    renderModal({ draft, preparedByMe: true, canConfirm: true, soleOperator: null, onConfirm: vi.fn(), onWithdraw: vi.fn() });
+    expect(screen.queryByRole('button', { name: /^confirm acceptance$/i })).toBeNull();
+    expect(screen.queryByText(/another admin or finance user must confirm/i)).toBeNull();
+  });
+
   it('FR-SCA-012 the sole active member who prepared it can confirm', () => {
     renderModal({ draft, preparedByMe: true, canConfirm: true, soleOperator: true, onConfirm: vi.fn(), onWithdraw: vi.fn() });
     expect(screen.getByRole('button', { name: /^confirm acceptance$/i })).toBeInTheDocument();

@@ -62,10 +62,9 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
     refetch: refetchContacts,
   } = useContactsByCompany(companyId);
   const contactList = useMemo(() => contacts ?? [], [contacts]);
-  const contactIds = useMemo(() => contactList.map((c) => c.id), [contactList]);
 
   const { data, isPending, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useCompanyActivities(contactIds);
+    useCompanyActivities(companyId);
   const { logActivity, updateActivity, deleteActivity } = useContactMutations();
   const canLog = may('create', 'contactActivity');
   const canEdit = may('edit', 'contactActivity');

@@ -13,6 +13,7 @@ import { ExportButton } from '@/src/components/export';
 import { ListFilterChips, type ListFilterDef, type ListFilterValues } from '@/pages/lists/ListFilterChips';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { usePermission } from '@/src/auth/usePermission';
+import { useWorkOrderAllocations } from '@/src/hooks/useWorkOrderRecord';
 import { useOverContract, useQuantityChangeRequests, useWorkOrderAllocatedLines, useWorkOrderRequestBudget } from '@/src/hooks/useQuantityChanges';
 import type { QcrListRow } from '@/src/lib/db/quantityChanges';
 import { formatDay } from '@/src/lib/format';
@@ -42,7 +43,11 @@ const QuantityChangesBody: React.FC<{ workOrderId: string; projectId: string; st
   const over = useOverContract(projectId, true);
   const mayRaise = may('create', 'quantityChange') && status !== 'Closed' && status !== 'Cancelled';
   const reached = budget.data ? limitReached(budget.data.request_count, budget.data.request_limit) : false;
-  const allocated = useWorkOrderAllocatedLines(workOrderId);
+  // The work order page already reads its allocations (one read per order). That read refuses a list of 1000 lines or
+  // more: only then does this section read its own unlimited copy, as before.
+  const shared = useWorkOrderAllocations(workOrderId);
+  const own = useWorkOrderAllocatedLines(workOrderId, shared.isError);
+  const allocated = shared.isError ? own : shared;
   // #3136: the same lines the request dialog offers, so the section and the dialog never disagree.
   const onOrder = overLinesOnWorkOrder(over.data ?? [], new Set((allocated.data ?? []).map((a) => a.boq_item_id)));
   const overCount = onOrder.over.length;

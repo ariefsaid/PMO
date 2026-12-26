@@ -7,11 +7,11 @@ import { signIn } from './helpers';
  * #3392 — a page waits for ITS catalogues, not for every catalogue in the boot wave.
  *
  * The route catalogue fence used react-i18next's suspense promise, and `loadNamespaces` waits for
- * every namespace in i18next's `options.ns` — including the 15 speculative shell catalogues. So one
- * shell-only catalogue the page never uses (`imprest`) could hold the page's first data read for the
+ * every namespace in i18next's `options.ns` — including the shell's own catalogues. So one
+ * shell-only catalogue the page never uses (`home`) could hold the page's first data read for the
  * catalogue read limit (8 s).
  *
- * The journey: Finance opens a seeded project overview while `/en/imprest.json` is held open. The
+ * The journey: Finance opens a seeded project overview while `/en/home.json` is held open. The
  * page's first `/rest/v1/projects` request must start while that response is still held — the read
  * is the goal, and it is only reachable after the fence lets the page paint. Then the held response
  * is released and the project's name must render.
@@ -30,7 +30,7 @@ test('a project overview reads its project while an unrelated shell catalogue is
   // first project read has arrived, so an 8 s catalogue timeout is the only thing that could release
   // the page instead.
   const held: Route[] = [];
-  await page.route(/\/en\/imprest\.json$/, (route) => { held.push(route); });
+  await page.route(/\/en\/home\.json$/, (route) => { held.push(route); });
 
   const firstProjectRead = page.waitForRequest((request) => /\/rest\/v1\/projects\?/.test(request.url()), { timeout: 7_000 });
   await page.goto(`/projects/${PROJECT_ID}/overview`, { waitUntil: 'commit' });

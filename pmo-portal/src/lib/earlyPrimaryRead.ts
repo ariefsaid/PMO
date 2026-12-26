@@ -35,9 +35,12 @@ const projectManagerRole = 'Project Manager';
 /** Pages whose first reads are in routeQueries/pageFirstReads. That file loads only for them. */
 const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment', '/finance/reports', '/calendar', '/incidents/closing-time',
   '/finance/payables', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/projects/work-in-hand', '/finance/work-in-hand', '/sales',
-  '/expiring-documents', '/equipment/expiring', '/administration/integrations'];
+  '/expiring-documents', '/equipment/expiring', '/administration/integrations', '/equipment/assets', '/quantity-changes', '/people', '/finance/billing-board', '/finance/billing-plan',
+  '/journals', '/safety', '/stock/materials', '/stock/setup', '/stock/reorder', '/stock/at-risk', '/stock/transfers', '/stock/usage-standards', '/timesheets/review', '/views', '/imprest'];
 /** Record pages whose first reads are in that file too. */
-const RECORD_FIRST_READ = /^\/(?:(?:companies|contacts)\/[^/]+(?:\/[^/]+)?|(?:equipment\/assets|expenses|imprest|views)\/(?!new$)[^/]+)$/;
+const RECORD_FIRST_READ = new RegExp('^/(?:(?:companies|contacts|procurement|meetings|incidents)/(?!new$|closing-time$)[^/]+(?:/[^/]+)?'
+  + '|procurement/[^/]+/purchase-orders/[^/]+/print'
+  + '|(?:equipment/assets|expenses|imprest|views|sales-invoices|incoming-payments|quantity-changes|subcontract-certificates|site-reports|tasks|material-requests|stock/documents|stock/transfers)/(?!new$|crews$|settings$)[^/]+)$');
 
 export interface EarlyIdentity {
   userId: string;
@@ -87,6 +90,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     if (url.search && path !== '/calendar') return;
     void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query), url.searchParams)).catch(() => undefined);
   };
+  if (path === '/my-tasks') { startMyTasks(); return; }
   if (path === '/expenses') {
     if (!can('view', 'expenseClaim', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
     void import('./expenses/expensePageFilters').then(({ expenseRouteFilters }) => {
@@ -245,6 +249,15 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, fromWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, { fromWeek })) });
   }
   else if (path === '/work-orders' && url.searchParams.get('view') !== 'materials') prefetch(client, identity, { ...allWorkOrdersQuery(identity.orgId, identity.userId, identity.profileRole), queryFn: () => import('./repositories/workOrders').then(({ sessionWorkOrderReads }) => sessionWorkOrderReads.listAll(sessionClient())) });
+  else if (/^\/sales\/[^/]+$/.test(path)) {
+    // The old sales address opens the project page, so its project read starts now, behind the same feature switch (#3757).
+    const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
+    if (!features || !(features.display.sales_pipeline ?? FEATURE_ENV_DEFAULT.sales_pipeline)) return;
+    try {
+      const id = decodeURIComponent(path.slice('/sales/'.length));
+      prefetch(client, identity, { ...projectQuery(identity.orgId, id), queryFn: () => import('./repositories/projects').then(({ sessionProjectReads }) => sessionProjectReads.getWithRefs(sessionClient(), id, identity.orgId)) });
+    } catch { /* An invalid encoded route is handled by the router. */ }
+  }
   else {
     const project = /^\/projects\/([^/]+)(?:\/([^/]+))?$/.exec(path);
     const order = /^\/work-orders\/([^/]+)(?:\/([^/]+))?$/.exec(path);

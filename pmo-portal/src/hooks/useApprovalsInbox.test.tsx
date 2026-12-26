@@ -181,6 +181,39 @@ describe('approvals inbox: one request for every list on the page', () => {
     expect(h.read).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['the same list', 'procurements'],
+    ['another list', 'expense-claims-awaiting'],
+  ])('a decision on %s while the inbox is being read again asks once more, so the decided record does not stay on screen', async (_, second) => {
+    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
+    await waitFor(() => expect(settled(result.current)).toBe(true));
+    expect(result.current.queries.proc.data).toHaveLength(1);
+    expect(result.current.queries.expenses.data).toHaveLength(1);
+    // Two approvals: the read after the first one started before the second one was saved, and answers last.
+    let answerOld!: (rows: unknown) => void;
+    h.read.mockImplementationOnce(() => new Promise((resolve) => { answerOld = resolve; }));
+    h.read.mockResolvedValueOnce(inbox({ procurements: [], expenses: [] }));
+    await act(async () => { void client.invalidateQueries({ queryKey: ['procurements'] }); await new Promise((r) => setTimeout(r, 5)); });
+    expect(h.read).toHaveBeenCalledTimes(2);
+    await act(async () => { void client.invalidateQueries({ queryKey: [second] }); await new Promise((r) => setTimeout(r, 5)); });
+    await act(async () => { answerOld(inbox()); await new Promise((r) => setTimeout(r, 5)); });
+    expect(h.read).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(result.current.queries.proc.data).toEqual([]));
+    if (second === 'expense-claims-awaiting') await waitFor(() => expect(result.current.queries.expenses.data).toEqual([]));
+    expect(h.own.procurements).not.toHaveBeenCalled();
+  });
+
+  it('one decision that refreshes several lists asks the inbox once', async () => {
+    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
+    await waitFor(() => expect(settled(result.current)).toBe(true));
+    await act(async () => {
+      void client.invalidateQueries({ queryKey: ['procurements'] });
+      void client.invalidateQueries({ queryKey: ['waiting-decisions'] });
+      await new Promise((r) => setTimeout(r, 5));
+    });
+    expect(h.read).toHaveBeenCalledTimes(2);
+  });
+
   it('AC-N7-014 a list that starts a moment after the others reuses the shared result', async () => {
     const first = renderHook(() => useDecisionStanding(), { wrapper: inProvider });
     await waitFor(() => expect(first.result.current.isPending).toBe(false));

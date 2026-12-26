@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { firstPaintDataModules, isPageCommonModule, isRouteTableModule, isStartupModule, PAGE_COMMON_MAX_MODULE_BYTES, PAGE_COMMON_SHARE, pageCommonModules, routeTableModules, startupGraph, startupModules } from './startupGraph';
+import { firstPaintDataModules, isRouteTableModule, isStartupModule, PAGE_GROUPS, pageGroup, routeTableModules, startupGraph, startupModules } from './startupGraph';
 import { codeSplittingGroups } from './vendorChunk';
 
-type Info = { importedIds: string[]; dynamicallyImportedIds?: string[]; code?: string };
-const run = (graph: Record<string, Info>, keepLight: string[] = []) => {
-  const hook = startupGraph({ keepLight }).buildEnd as unknown as (this: unknown) => void;
+type Info = { importedIds: string[]; dynamicallyImportedIds?: string[] };
+const run = (graph: Record<string, Info>, keepLight: string[] = [], sharedReads: string[] = []) => {
+  const hook = startupGraph({ keepLight, sharedReads: () => sharedReads }).buildEnd as unknown as (this: unknown) => void;
   hook.call({ getModuleIds: () => Object.keys(graph), getModuleInfo: (id: string) => graph[id] });
 };
 
@@ -49,47 +49,65 @@ describe('#3428 startup graph', () => {
     expect(routes.test?.('/app/routePreload.ts')).toBe(true);
   });
 
-  it('#3617 groups small modules that half of the pages reach, and only when their imports are already loaded', () => {
-    const small = 'x'.repeat(100);
-    const table = '/app/src/components/templates/table/DataTable.tsx'; // the app-shared-table group
-    run({
+  /** Twenty pages; `uses` says how many of them import each module. */
+  const pages = (uses: Record<string, number>, rest: Record<string, Info>): Record<string, Info> => {
+    const ids = ['/app/pages/ExecutiveDashboard.tsx', ...Array.from({ length: 19 }, (_, n) => `/app/pages/P${n}.tsx`)];
+    return {
       '/app/startupApp.tsx': { importedIds: [] },
       '/app/appRoutes.tsx': { importedIds: ['/app/routePreload.ts'] },
-      '/app/routePreload.ts': { importedIds: [], dynamicallyImportedIds: ['/app/pages/A.tsx', '/app/pages/B.tsx', '/app/pages/C.tsx', '/app/pages/D.tsx', '/app/pages/E.tsx'] },
-      '/app/pages/A.tsx': { importedIds: ['/app/tiny.ts', '/app/big.ts', '/app/needsBig.ts', '/app/nearTable.ts', '/app/rare.ts', '/app/twoOfFive.ts'] },
-      '/app/pages/B.tsx': { importedIds: ['/app/tiny.ts', '/app/big.ts', '/app/needsBig.ts', '/app/nearTable.ts', '/app/twoOfFive.ts'] },
-      '/app/pages/C.tsx': { importedIds: ['/app/tiny.ts'] },
-      '/app/pages/D.tsx': { importedIds: [] },
-      '/app/pages/E.tsx': { importedIds: [] },
-      '/app/tiny.ts': { importedIds: ['/x/node_modules/react/index.js'], code: small }, // 3 of 5 pages, imports a vendor: grouped
-      '/app/big.ts': { importedIds: [], code: 'x'.repeat(PAGE_COMMON_MAX_MODULE_BYTES + 1) }, // too large
-      '/app/needsBig.ts': { importedIds: ['/app/big.ts'], code: small }, // would drag big.ts along
-      '/app/nearTable.ts': { importedIds: [table], code: small }, // would drag the table chunk to every page
-      [table]: { importedIds: [], code: small },
-      '/app/rare.ts': { importedIds: [], code: small }, // 1 of 5 pages
-      '/app/twoOfFive.ts': { importedIds: [], code: small }, // 40%: over the quarter share, grouped (0.5 left it in a file of its own)
-      '/x/node_modules/react/index.js': { importedIds: [] },
+      '/app/routePreload.ts': { importedIds: [], dynamicallyImportedIds: ids },
+      // The last pages import first, so Home imports a module only when all 20 do.
+      ...Object.fromEntries(ids.map((id, n) => [id, { importedIds: Object.keys(uses).filter((module) => n >= 20 - uses[module]) }])),
+      ...rest,
+    };
+  };
+
+  it('#3757 shares what several pages reach, by the heaviest kind it needs, and leaves a page its own parts', () => {
+    const table = '/x/node_modules/@tanstack/react-table/build/lib/index.mjs';
+    const files = {
+      '/app/src/components/Everywhere.tsx': [], '/app/src/components/Part.tsx': ['/app/src/lib/words.ts'], '/app/src/components/Grid.tsx': [table],
+      '/app/src/components/Rare.tsx': [], '/app/src/lib/words.ts': [], '/app/src/lib/rare.ts': [], '/app/src/lib/columns.ts': ['/app/src/components/Part.tsx'],
+      '/app/src/components/Chart.tsx': ['/x/node_modules/recharts/es6/index.js'], '/x/node_modules/@base-ui/react/dialog.mjs': [],
+    };
+    const uses = {
+      '/app/src/components/Everywhere.tsx': 20, '/app/src/components/Part.tsx': 5, '/app/src/components/Grid.tsx': 5, '/app/src/components/Rare.tsx': 1,
+      '/app/src/lib/rare.ts': 1, '/app/src/lib/columns.ts': 5, '/app/src/components/Chart.tsx': 5, '/x/node_modules/@base-ui/react/dialog.mjs': 5,
+    };
+    run(pages(uses, {
+      ...Object.fromEntries(Object.entries(files).map(([id, importedIds]) => [id, { importedIds }])),
+      [table]: { importedIds: [] }, '/x/node_modules/recharts/es6/index.js': { importedIds: [] },
+    }));
+    expect(Object.fromEntries(pageGroup)).toEqual({
+      '/app/src/components/Everywhere.tsx': 'app-ui-home',
+      '/app/src/components/Part.tsx': 'app-ui',
+      '/app/src/lib/words.ts': 'app-lib', // a helper stays loadable without the screen part that uses it
+      '/app/src/lib/columns.ts': 'app-ui', // it needs a screen part, so app-lib would load every part with it
+      '/app/src/components/Grid.tsx': 'app-table',
+      [table]: 'app-table',
+      '/x/node_modules/@base-ui/react/dialog.mjs': 'app-ui',
     });
-    expect([...pageCommonModules].sort()).toEqual(['/app/tiny.ts', '/app/twoOfFive.ts']);
-    expect(isPageCommonModule('/app/rare.ts')).toBe(false);
-    expect(PAGE_COMMON_SHARE).toBe(0.25);
   });
 
-  it('#3617 keeps the first-paint hint modules and their imports out of the common chunk', () => {
-    const small = 'x'.repeat(100);
-    run({
-      '/app/startupApp.tsx': { importedIds: [] },
-      '/app/appRoutes.tsx': { importedIds: ['/app/routePreload.ts'] },
-      '/app/routePreload.ts': { importedIds: [], dynamicallyImportedIds: ['/app/pages/A.tsx', '/app/pages/B.tsx'] },
-      '/app/pages/A.tsx': { importedIds: ['/app/src/lib/repositories/projects.ts', '/app/other.ts'] },
-      '/app/pages/B.tsx': { importedIds: ['/app/src/lib/repositories/projects.ts', '/app/other.ts'] },
-      '/app/src/lib/repositories/projects.ts': { importedIds: ['/app/searchWords.ts'], code: small },
-      '/app/searchWords.ts': { importedIds: [], code: small },
-      '/app/other.ts': { importedIds: [], code: small },
-    }, ['src/lib/repositories/projects.ts']);
-    expect([...pageCommonModules]).toEqual(['/app/other.ts']);
+  it('#3757 puts the data files most pages can read through in one light chunk, and never one that needs a screen part', () => {
+    const orders = '/app/src/lib/repositories/orders.ts', heavy = '/app/src/lib/repositories/heavy.ts', dates = '/app/src/lib/dates.ts';
+    run(pages({}, {
+      [orders]: { importedIds: [dates] }, [dates]: { importedIds: [] },
+      [heavy]: { importedIds: ['/app/src/components/Part.tsx'] }, '/app/src/components/Part.tsx': { importedIds: [] },
+    }), [], ['src/lib/repositories/orders.ts', 'src/lib/repositories/heavy.ts']);
+    expect(Object.fromEntries(pageGroup)).toEqual({ [orders]: 'app-read', [dates]: 'app-read' });
+  });
+
+  it('#3617 keeps the first-paint hint modules and their imports out of the page groups', () => {
+    const projects = '/app/src/lib/repositories/projects.ts';
+    run(pages({ [projects]: 20, '/app/other.ts': 20 }, {
+      [projects]: { importedIds: ['/app/searchWords.ts'] }, '/app/searchWords.ts': { importedIds: [] }, '/app/other.ts': { importedIds: [] },
+    }), ['src/lib/repositories/projects.ts'], ['src/lib/repositories/projects.ts']);
+    expect(Object.fromEntries(pageGroup)).toEqual({ '/app/other.ts': 'app-lib' });
     expect([...firstPaintDataModules]).toEqual(['/app/searchWords.ts']); // its own small chunk; the hint file stays apart
-    expect(codeSplittingGroups().at(-2)).toMatchObject({ name: 'app-data' });
-    expect(codeSplittingGroups().at(-1)).toMatchObject({ name: 'app-common' });
+  });
+
+  it('#3757 lists the lighter groups first, because a group also takes the imports no earlier group claimed', () => {
+    expect(codeSplittingGroups().map((group) => group.name).slice(4)).toEqual([...PAGE_GROUPS, 'app-data']);
+    expect(PAGE_GROUPS).toEqual(['app-read', 'app-lib', 'app-ui-home', 'app-ui', 'app-table']);
   });
 });

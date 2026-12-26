@@ -58,7 +58,7 @@ const SETUP_WORKFLOWS_SECTION_LABEL = 'Work order import and opening balances';
 /** Administration sections keep their mobile order here; group controls the desktop order. */
 const ADMINISTRATION_ENTRIES = [
   { id: 'users', label: 'Users', labelKey: 'admin.nav.users', group: 'access', audience: 'organization' },
-  { id: 'people', label: 'People', labelKey: 'administration:people.navLabel', group: 'access', audience: 'people' },
+  { id: 'people', label: 'People', labelKey: 'shell.nav.people', group: 'access', audience: 'people' },
   { id: 'document-types', label: 'Document types', labelKey: 'administration:documentTypesNav', group: 'access', audience: 'people', financeRequiresPeople: true },
   { id: 'email-notifications', label: 'Email notifications', labelKey: 'emailNotifications:title', group: 'connections', audience: 'organization' },
   { id: 'integrations', label: 'Organization integrations', labelKey: 'admin.nav.integrations', group: 'connections', audience: 'organization' },
@@ -141,7 +141,7 @@ export function canEnterAdministrationSection(section: AdministrationSection, ac
 export const PLACEHOLDER_ROUTES = [
   { path: '/quantity-changes', label: 'Quantity change requests', labelKey: 'quantityChanges:title' },
   { path: '/settings/profile', label: 'Profile & preferences', labelKey: 'shell.nav.profileSettings' },
-  { path: '/reports', label: 'Reports', labelKey: 'financeHub:hub.reports' },
+  { path: '/reports', label: 'Reports', labelKey: 'shell.nav.financeReports' },
   { path: '/integrations', label: 'My integrations', labelKey: 'shell.nav.integrations' },
   { path: '/sales-invoices', label: 'Sales Invoices', labelKey: 'shell.nav.salesInvoices' },
   { path: '/incoming-payments', label: 'Incoming Payments', labelKey: 'shell.nav.incomingPayments' },
@@ -171,22 +171,22 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
   { path: '/stock', module: 'stock', icon: 'inbox', label: 'Stock', labelKey: 'shell.nav.stock', placement: 'Delivery', feature: 'stock', audience: 'everyone',
     detail: { pattern: '/stock/documents/:documentId', param: 'documentId' } },
   // #1519: every member logs equipment usage; the Assets and approvals views gate by role inside the page.
-  { path: '/equipment', module: 'equipment', icon: 'equipment', label: 'Equipment', labelKey: 'equipment:nav.equipment', placement: 'Delivery', audience: 'everyone',
+  { path: '/equipment', module: 'equipment', icon: 'equipment', label: 'Equipment', labelKey: 'shell.nav.equipment', placement: 'Delivery', audience: 'everyone',
     detail: { pattern: '/equipment/assets/:assetId', param: 'assetId' } },
-  { path: '/equipment/assets', module: 'equipment-assets', icon: 'folder', label: 'Equipment assets', labelKey: 'equipment:nav.assets', placement: 'Delivery', audience: 'everyone',
+  { path: '/equipment/assets', module: 'equipment-assets', icon: 'folder', label: 'Equipment assets', labelKey: 'shell.nav.equipmentAssets', placement: 'Delivery', audience: 'everyone',
     detail: { pattern: '/equipment/assets/:assetId', param: 'assetId' } },
   // The rail shows it only where the organisation switched the safety module on (`safetyEnabled`).
-  { path: '/safety', module: 'safety', icon: 'circle-check', label: 'Safety summary', labelKey: 'safety:summary.title', placement: 'Delivery', audience: 'everyone' },
+  { path: '/safety', module: 'safety', icon: 'circle-check', label: 'Safety summary', labelKey: 'shell.nav.safety', placement: 'Delivery', audience: 'everyone' },
   // #1522: every member reads site reports; entry and validation gate inside the pages.
-  { path: '/site-reports', module: 'site-reports', icon: 'reports', label: 'Site reports', labelKey: 'siteReport:nav', placement: 'Delivery', audience: 'everyone',
+  { path: '/site-reports', module: 'site-reports', icon: 'reports', label: 'Site reports', labelKey: 'shell.nav.siteReports', placement: 'Delivery', audience: 'everyone',
     detail: { pattern: '/site-reports/:reportId', param: 'reportId' } },
   // #3275: the HR group. Leave and Clearance show only where the organisation switched them on.
-  { path: '/people', module: 'people', icon: 'user', label: 'People', labelKey: 'administration:people.navLabel', placement: 'HR', audience: 'everyone' },
-  { path: '/crews', module: 'crews', icon: 'grid', label: 'Crews', labelKey: 'crews:nav.crews', placement: 'HR', audience: 'everyone' },
-  { path: '/leave', module: 'leave', icon: 'clock', label: 'Leave', labelKey: 'crews:leave.title', placement: 'HR', audience: 'everyone' },
-  { path: '/clearance', module: 'clearance', icon: 'lock', label: 'Clearance', labelKey: 'administration:clearance.navLabel', placement: 'HR', audience: ALL_ROLES,
+  { path: '/people', module: 'people', icon: 'user', label: 'People', labelKey: 'shell.nav.people', placement: 'HR', audience: 'everyone' },
+  { path: '/crews', module: 'crews', icon: 'grid', label: 'Crews', labelKey: 'shell.nav.crews', placement: 'HR', audience: 'everyone' },
+  { path: '/leave', module: 'leave', icon: 'clock', label: 'Leave', labelKey: 'shell.nav.leave', placement: 'HR', audience: 'everyone' },
+  { path: '/clearance', module: 'clearance', icon: 'lock', label: 'Clearance', labelKey: 'shell.nav.clearance', placement: 'HR', audience: ALL_ROLES,
     permission: ['view', 'personClearance'] },
-  { path: '/expiring-documents', module: 'expiring-documents', icon: 'bell', label: 'Expiring documents', labelKey: 'equipment:nav.expiring', placement: 'HR', audience: 'everyone' },
+  { path: '/expiring-documents', module: 'expiring-documents', icon: 'bell', label: 'Expiring documents', labelKey: 'shell.nav.expiringDocuments', placement: 'HR', audience: 'everyone' },
   // Without CRM, PM and Finance keep their supplier doorway in the Delivery group.
   { path: '/companies?type=Vendor', module: 'vendors', icon: 'companies', label: 'Suppliers', labelKey: 'shell.nav.vendors', placement: 'Delivery', unlessFeature: 'crm',
     audience: [UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
@@ -199,23 +199,23 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
   { path: '/calendar', module: 'calendar', icon: 'cal', label: 'Calendar', labelKey: 'shell.nav.calendar', placement: 'Delivery', audience: 'everyone' },
   // Finance: OD-NAR-2 (#784) — with no explicit org_features row the revenue entitlement follows revenue
   // ownership (resolved in useOrgFeatures).
-  { path: '/finance', module: 'finance', icon: 'dollar', label: 'Finance', labelKey: 'financeHub:hub.title', placement: 'Finance', realRoleOnly: true, audience: MONEY,
+  { path: '/finance', module: 'finance', icon: 'dollar', label: 'Finance', labelKey: 'shell.nav.finance', placement: 'Finance', realRoleOnly: true, audience: MONEY,
     permission: ['view', 'finance'] },
-  { path: '/finance/billing-board', module: 'finance-billing-board', icon: 'cols', label: 'Billing board', labelKey: 'finance:billingBoard.title', placement: 'Finance', feature: 'revenue',
+  { path: '/finance/billing-board', module: 'finance-billing-board', icon: 'cols', label: 'Billing board', labelKey: 'shell.nav.billingBoard', placement: 'Finance', feature: 'revenue',
     realRoleOnly: true, audience: MONEY, permission: ['view', 'billingWork'] },
   // 2875: the Project Control Manager and Lead Engineer open the billing plan; `can()` admits only a holder.
-  { path: '/finance/billing-plan', module: 'finance-billing-plan', icon: 'cols', label: 'Billing plan', labelKey: 'finance:billingPlan.title', placement: 'Finance', feature: 'revenue',
+  { path: '/finance/billing-plan', module: 'finance-billing-plan', icon: 'cols', label: 'Billing plan', labelKey: 'shell.nav.billingPlan', placement: 'Finance', feature: 'revenue',
     audience: [UserRole.ProjectManager, UserRole.Engineer], permission: ['view', 'billingPlan'], paletteChecksPermission: true },
-  { path: '/finance/receivables', module: 'finance-receivables', icon: 'invoices', label: 'Receivables', labelKey: 'financeHub:hub.receivables', placement: 'Finance', feature: 'revenue',
+  { path: '/finance/receivables', module: 'finance-receivables', icon: 'invoices', label: 'Receivables', labelKey: 'shell.nav.receivables', placement: 'Finance', feature: 'revenue',
     realRoleOnly: true, audience: MONEY, permission: ['view', 'finance'] },
-  { path: '/finance/payables', module: 'finance-payables', icon: 'payments', label: 'Payables', labelKey: 'financeHub:hub.payables', placement: 'Finance', feature: 'procurement',
+  { path: '/finance/payables', module: 'finance-payables', icon: 'payments', label: 'Payables', labelKey: 'shell.nav.payables', placement: 'Finance', feature: 'procurement',
     realRoleOnly: true, audience: MONEY, permission: ['view', 'finance'] },
-  { path: '/finance/reports', module: 'finance-reports', icon: 'chart-column', label: 'Reports', labelKey: 'financeHub:hub.reports', placement: 'Finance', feature: 'management_pack',
+  { path: '/finance/reports', module: 'finance-reports', icon: 'chart-column', label: 'Reports', labelKey: 'shell.nav.financeReports', placement: 'Finance', feature: 'management_pack',
     realRoleOnly: true, audience: MONEY, permission: ['view', 'finance'] },
-  { path: '/finance/statements', module: 'finance-statements', icon: 'statements', label: 'Statements', labelKey: 'financeHub:hub.statements', placement: 'Finance', feature: 'financial_statements',
+  { path: '/finance/statements', module: 'finance-statements', icon: 'statements', label: 'Statements', labelKey: 'shell.nav.statements', placement: 'Finance', feature: 'financial_statements',
     realRoleOnly: true, audience: MONEY, permission: ['view', 'financialStatements'] },
   // #895 manual journals: the Finance desk, role-gated, no entitlement.
-  { path: '/journals', module: 'journals', icon: 'table', label: 'Journals', labelKey: 'journals:nav.journals', placement: 'Finance', realRoleOnly: true, audience: MONEY,
+  { path: '/journals', module: 'journals', icon: 'table', label: 'Journals', labelKey: 'shell.nav.journals', placement: 'Finance', realRoleOnly: true, audience: MONEY,
     permission: ['view', 'journal'] },
   // Finance is left out of the timesheet desk.
   { path: '/timesheets', module: 'timesheets', icon: 'clock', label: 'Timesheets', labelKey: 'shell.nav.timesheets', placement: 'My work', feature: 'timesheets',
@@ -224,10 +224,10 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
   { path: '/expenses', module: 'expenses', icon: 'expenses', label: 'Expenses', labelKey: 'shell.nav.expenses', placement: 'My work', audience: 'everyone',
     detail: { pattern: '/expenses/:claimId', param: 'claimId' } },
   // #1515: floats are visible to approval rank; Engineers see none.
-  { path: '/imprest', module: 'imprest', icon: 'site-cash', label: 'Site cash', labelKey: 'imprest:nav.siteCash', placement: 'My work', feature: 'imprest', audience: MASTER_DATA,
+  { path: '/imprest', module: 'imprest', icon: 'site-cash', label: 'Site cash', labelKey: 'shell.nav.siteCash', placement: 'My work', feature: 'imprest', audience: MASTER_DATA,
     detail: { pattern: '/imprest/:floatId', param: 'floatId' }, permission: ['view', 'imprestFloat'] },
   // #2524: every member raises a request; RLS scopes reads.
-  { path: '/material-requests', module: 'materialRequests', icon: 'file', label: 'Material requests', labelKey: 'materialRequests:nav.materialRequests', placement: 'My work', audience: 'everyone',
+  { path: '/material-requests', module: 'materialRequests', icon: 'file', label: 'Material requests', labelKey: 'shell.nav.materialRequests', placement: 'My work', audience: 'everyone',
     detail: { pattern: '/material-requests/:requestId', param: 'requestId' } },
   // UXS-007: the assignee-scoped personal doorway; Executive navigation is unchanged.
   { path: '/my-tasks', module: 'my-tasks', icon: 'clipboard-check', label: 'My Tasks', labelKey: 'shell.nav.myTasks', placement: 'My work',
@@ -244,6 +244,6 @@ export const ADMINISTRATION_SECTIONS = NAV_REGISTRY.find((entry) => entry.module
 /** Breadcrumb-only Administration destinations, including a compatibility route. */
 export const ADMINISTRATION_BREADCRUMB_ROUTES = [
   ...ADMINISTRATION_SECTIONS,
-  { id: 'clearance', label: 'Clearance', labelKey: 'administration:clearance.navLabel' },
+  { id: 'clearance', label: 'Clearance', labelKey: 'shell.nav.clearance' },
   { id: 'all-settings', label: 'All settings', labelKey: 'allSettings.title' },
 ] as const;

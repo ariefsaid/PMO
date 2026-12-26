@@ -13,6 +13,7 @@ import {
   type PendingPushState,
 } from '@/src/lib/adapterSeam/pendingPush';
 import { salesInvoicesQuery } from '@/src/lib/routeQueries/projectArea';
+import { incomingPaymentQuery, salesInvoiceQuery } from '@/src/lib/routeQueries/recordDetails';
 import type { SalesInvoiceRow, IncomingPaymentRow, RevenueByProjectRow, PaidPaymentFact } from '@/src/lib/db/revenue';
 import type { SalesInvoiceEvidence } from '@/src/lib/adapterSeam/erpnext/invoiceEvidence';
 import { getSalesInvoiceEvidence } from '@/src/lib/repositories/invoiceEvidence';
@@ -116,8 +117,7 @@ export function useIncomingPayment(id: string | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<IncomingPaymentRow | null>({
-    queryKey: ['incomingPayment', orgId, id],
-    queryFn: () => repositories.revenue.getPayment(id!),
+    ...incomingPaymentQuery(orgId, id),
     enabled: Boolean(orgId && id),
     ...MONEY_QUERY_OPTIONS,
   });
@@ -129,8 +129,7 @@ export function useSalesInvoiceNumbers(ids: string[]): Map<string, string | null
   const orgId = currentUser?.org_id;
   return useQueries({
     queries: ids.map((id) => ({
-      queryKey: ['salesInvoice', orgId, id],
-      queryFn: () => repositories.revenue.getInvoice(id),
+      ...salesInvoiceQuery(orgId, id),
       enabled: Boolean(orgId),
     })),
     combine: (results) => new Map(results.flatMap((r, i) => (r.data ? [[ids[i], invoiceNumber(r.data)] as const] : []))),

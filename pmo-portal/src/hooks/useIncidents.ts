@@ -203,7 +203,7 @@ export function useIncidentEvidenceMutations() {
 }
 
 /** Active members of the org as assignee options (RLS scopes the list; org_id only keys the cache). */
-export function useAssigneeOptions() {
+export function useAssigneeOptions(opts?: { enabled?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const roleLabel = usePersonRoleLabel();
@@ -212,7 +212,7 @@ export function useAssigneeOptions() {
     queryFn: () => repositories.profile.listOrgProfiles(),
     select: (rows) => rows.filter((p) => p.status === 'active')
       .map((p) => ({ value: p.id, label: personLabel(p) || p.id, searchTerms: personSearchTerms(p), sub: roleLabel(p) })),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && opts?.enabled !== false,
     staleTime: 5 * 60_000,
   });
 }

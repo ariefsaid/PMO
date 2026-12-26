@@ -12,6 +12,7 @@ import type { WorkOrderBillingRow } from '@/src/lib/db/workOrderBilling';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
 
 const h = vi.hoisted(() => ({
+  docEnabled: [] as boolean[],
   reconciliation: vi.fn(() => ({ data: [], isPending: false, isError: false, refetch: vi.fn() })),
   list: { data: [] as unknown[] | undefined, isPending: false, isError: false, refetch: vi.fn() },
   billing: { data: [] as unknown[] | undefined, isPending: false, isError: false, refetch: vi.fn() },
@@ -66,7 +67,7 @@ vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
   useWorkOrderAcceptances: () => ({ data: h.acceptances, isPending: false, isError: false, refetch: vi.fn() }),
   useWorkOrderAcceptanceMutations: () => ({}),
 }));
-vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: () => h.documents }));
+vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: (_p: string, enabled = true) => { h.docEnabled.push(enabled); return h.documents; } }));
 // #2522: the claim drawer's billing stages; a claim with no stage plan renders nothing.
 vi.mock('@/src/hooks/useBillingStages', () => ({
   useBillingReconciliation: h.reconciliation,
@@ -137,6 +138,7 @@ const RouteSearch = () => {
 };
 
 beforeEach(() => {
+  h.docEnabled.length = 0;
   h.contractTasks.mockReset().mockResolvedValue([]);
   h.contractAlerts.mockReset().mockResolvedValue({ warnings: {}, counts: {} });
   h.contractVariations.mockReset().mockResolvedValue([]);
@@ -169,6 +171,24 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     expect(h.contractVariations).not.toHaveBeenCalled();
     expect(h.listOptions).not.toHaveBeenCalled();
     expect(h.ageRequests).toHaveBeenLastCalledWith('p1', false);
+  });
+  it('W6 the Contract tab reads the document register only once a claim drawer, BAST form or evidence dialog opens', async () => {
+    const view = render(<MemoryRouter><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" showOrderList={false} /></ToastProvider></MemoryRouter>);
+    await waitFor(() => expect(h.reconciliation).toHaveBeenCalled());
+    expect(h.docEnabled.length).toBeGreaterThan(0);
+    expect(h.docEnabled.every((enabled) => enabled === false)).toBe(true);
+    view.unmount();
+    h.docEnabled.length = 0;
+    h.acceptances = [{ id: 'bast-1', org_id: 'org-1', project_id: 'p1', work_order_id: 'wo-1', status: 'Draft',
+      prepared_by: 'u-1', prepared_at: '2026-11-02T00:00:00Z', acceptance_date: '2026-11-01', is_final: false,
+      document_id: null, confirmed_by: null, confirmed_at: null, confirm_basis: null, withdrawn_at: null, note: null, lines: [] }];
+    render(<MemoryRouter initialEntries={['/?wo=wo-1&action=editAcceptance&acceptance=bast-1']}><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" showOrderList={false} /></ToastProvider></MemoryRouter>);
+    expect(await screen.findByRole('dialog', { name: /^Edit BAST: WO-1/ })).toBeInTheDocument();
+    expect(h.docEnabled.at(-1)).toBe(true);
+  });
+  it('W6 the orders list keeps reading the register for its order cards', async () => {
+    render(<MemoryRouter><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" /></ToastProvider></MemoryRouter>);
+    await waitFor(() => expect(h.docEnabled.at(-1)).toBe(true));
   });
   it('still reads order-card alerts and variations on the orders list', async () => {
     render(<MemoryRouter><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" /></ToastProvider></MemoryRouter>);

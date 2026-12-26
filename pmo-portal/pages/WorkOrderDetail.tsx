@@ -43,7 +43,7 @@ import { workOrderStepsQuery } from '@/src/lib/routeQueries/useBillingSteps';
 import { costDisciplinesQuery, workOrderCostLinesQuery } from '@/src/lib/routeQueries/useWorkOrderCosts';
 import { projectCostRead } from '@/src/lib/routeQueries/projectCostRead';
 import { projectPlanVsActualQuery } from '@/src/lib/routeQueries/useWorkOrderPlanVsActual';
-import { workOrderBilledMonthsQuery, workOrderBillingQuery } from '@/src/lib/routeQueries/useWorkOrderBilling';
+import { workOrderBilledMonthsQuery, workOrderBillingRowQuery } from '@/src/lib/routeQueries/useWorkOrderBilling';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { WorkOrderAheadBadge } from './project-detail/tabs/WorkOrderAheadBadge';
 import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
@@ -208,7 +208,7 @@ const WorkOrderDetail: React.FC = () => {
   const { toast } = useToast();
   const [confirmFor, setConfirmFor] = useState<{ acceptance: WorkOrderAcceptanceWithLines; error: string | null } | null>(null);
   const canBilling = may('view', 'salesInvoice');
-  const billing = useWorkOrderBilling(projectId, canBilling && Boolean(wo.data) && area === 'billing');
+  const billing = useWorkOrderBilling(projectId, canBilling && Boolean(wo.data) && area === 'billing', id);
   const billedMonths = useWorkOrderBilledMonths(id, canBilling && area === 'billing');
   const maySeePrices = useMaySeePrices();
   const canPlanView = may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
@@ -387,7 +387,7 @@ const WorkOrderDetail: React.FC = () => {
         else void qc.prefetchQuery(projectPlanVsActualQuery(orgId, projectId, true, planScope));
       }
     } else if (next === 'billing' && canBilling) {
-      void qc.prefetchQuery(workOrderBillingQuery(orgId, projectId));
+      void qc.prefetchQuery(workOrderBillingRowQuery(orgId, projectId, row.id));
       void qc.prefetchQuery(workOrderBilledMonthsQuery(orgId, row.id));
     } else if (next === 'checks') void qc.prefetchQuery(workOrderStepsQuery(orgId, row.id));
     // #3249: the Issues tab's count rides the record read; hovering the tab starts its two lists so opening it is instant.
@@ -497,7 +497,7 @@ const WorkOrderDetail: React.FC = () => {
             <WhenNearViewport rootMargin="0px" minHeight={0} force={location.hash === '#site-location'}>
               <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
             </WhenNearViewport>
-            <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} />
+            <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} responsiblePerson={row.responsible_person} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
             {/* The scope section above reads the same data and owns its error and Retry; the curve waits for it. */}
@@ -587,7 +587,7 @@ const WorkOrderDetail: React.FC = () => {
             )}
             {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project} />}
             <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
-            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} />}
+            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} siteWarehouseId={row.site_warehouse_id ?? null} />}
           </>}
           {area === 'checks' && checksReady && <>
             <InspectionsSection workOrderId={row.id} currency={row.currency} />

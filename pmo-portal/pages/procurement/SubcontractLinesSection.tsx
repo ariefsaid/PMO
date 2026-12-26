@@ -58,13 +58,16 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
   const draft = usePoDraftLines(poId, !position.isPending && !position.isError && !issued);
   const acceptances = useSubcontractAcceptances(poId);
   const exceptions = useSubcontractCapExceptions(procurementId);
-  const documents = useDocuments(projectId);
-  const users = useUsers();
   const mutations = useSubcontractMutations(poId, procurementId);
 
   const [confirmIssue, setConfirmIssue] = useState(false);
   const [editing, setEditing] = useState(false);
   const [acceptance, setAcceptance] = useState<{ draft: SubcontractAcceptanceWithLines | null } | null>(null);
+  // The register names a signed document: read it when an acceptance names one or the dialog opens.
+  const documents = useDocuments(projectId, acceptance !== null || (acceptances.data ?? []).some((a) => a.document_id));
+  // The member list decides only whether a person who prepared a draft may confirm it themselves: read it for that dialog.
+  const needsMembers = acceptance !== null && Boolean(currentUserId) && acceptance.draft?.prepared_by === currentUserId;
+  const users = useUsers({ enabled: needsMembers });
   const [attribute, setAttribute] = useState<SubcontractCapExceptionRow | null>(null);
   const [variation, setVariation] = useState<{ row: SubcontractPoPositionRow; origin: 'pre_work' | 'post_work' } | null>(null);
   // #2088: the acceptance's default date is the organization's business day, never the UTC day.
@@ -310,7 +313,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
           onClose={() => setAcceptance(null)}
           preparedByMe={Boolean(currentUserId) && acceptance.draft?.prepared_by === currentUserId}
           canConfirm={may('confirm', 'subcontractAcceptance')}
-          soleOperator={soleOperator}
+          soleOperator={needsMembers && users.isPending ? null : soleOperator}
           onSave={async (input) => { await mutations.prepareAcceptance.mutateAsync(input); toast(t('subcontract.acceptance.prepared', 'Acceptance saved as a draft'), undefined, 'success'); }}
           onConfirm={async (id) => { await mutations.confirmAcceptance.mutateAsync(id); toast(t('subcontract.acceptance.confirmed', 'Acceptance confirmed'), undefined, 'success'); }}
           onWithdraw={async (id) => { await mutations.withdrawAcceptance.mutateAsync(id); toast(t('subcontract.acceptance.withdrawn', 'Acceptance withdrawn'), undefined, 'success'); }}

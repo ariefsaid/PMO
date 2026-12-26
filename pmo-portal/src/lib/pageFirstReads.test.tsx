@@ -4,8 +4,9 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const r = vi.hoisted(() => ({
+  purchase: vi.fn(), invoice: vi.fn(), payment: vi.fn(), quantityChange: vi.fn(), certificate: vi.fn(), meeting: vi.fn(), incident: vi.fn(), siteReport: vi.fn(), oneTask: vi.fn(), request: vi.fn(), stockDocument: vi.fn(), transfer: vi.fn(),
   users: vi.fn(), admins: vi.fn(), profiles: vi.fn(), switchRead: vi.fn(), waiting: vi.fn(), page: vi.fn(), count: vi.fn(), headers: vi.fn(), picker: vi.fn(),
-  crews: vi.fn(), target: vi.fn(), requests: vi.fn(), items: vi.fn(), tags: vi.fn(), warehouses: vi.fn(), ledger: vi.fn(), documents: vi.fn(), assets: vi.fn(),
+  crews: vi.fn(), target: vi.fn(), requests: vi.fn(), items: vi.fn(), tags: vi.fn(), warehouses: vi.fn(), ledger: vi.fn(), documents: vi.fn(), assets: vi.fn(), asset: vi.fn(),
   projects: vi.fn(), health: vi.fn(), delivery: vi.fn(), money: vi.fn(), wip: vi.fn(),
   totals: vi.fn(), usage: vi.fn(), costing: vi.fn(), allocations: vi.fn(), papers: vi.fn(), company: vi.fn(), companyNames: vi.fn(), contact: vi.fn(), companyContacts: vi.fn(), contactMeetings: vi.fn(),
   calendar: vi.fn(), phases: vi.fn(), expense: vi.fn(), expenseLines: vi.fn(), float: vi.fn(), floatPart: vi.fn(), pack: vi.fn(), terms: vi.fn(), view: vi.fn(), closingSettings: vi.fn(), closing: vi.fn(), register: vi.fn(),
@@ -15,19 +16,20 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'use
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   profile: { listUsersPage: r.users, countActiveAdminsByOrg: r.admins, listOrgProfiles: r.profiles },
   project: { listPickerOptions: r.picker, list: r.projects, getWithRefs: vi.fn().mockResolvedValue(null) },
-  stock: { master: { listItems: r.items, listItemTagNames: r.tags, listWarehouses: r.warehouses }, reports: { ledgerPage: r.ledger }, documents: { list: r.documents, count: vi.fn() }, consumption: { report: r.consumption } },
-  procurement: { list: r.purchases }, erpPurchases: { list: r.erpPurchases }, revenue: { listInvoices: r.invoices, listPayments: r.payments }, dashboard: { salesPipeline: r.pipeline }, integrations: { listBindings: r.bindings, getIntegrationHealth: r.connectionHealth, getErpSetup: r.accountingSetup },
-  equipment: { listAssets: r.assets, countAssets: vi.fn(), listUsageTotals: r.totals, listUsage: r.usage, listCosting: r.costing, listAllocations: r.allocations },
+  stock: { master: { listItems: r.items, listItemTagNames: r.tags, listWarehouses: r.warehouses }, reports: { ledgerPage: r.ledger }, documents: { list: r.documents, get: r.stockDocument, count: vi.fn() }, consumption: { report: r.consumption } },
+  procurement: { list: r.purchases, get: r.purchase }, quantityChange: { get: r.quantityChange }, subcontractCertificates: { view: r.certificate }, incident: { get: r.incident }, dailySiteReport: { get: r.siteReport }, erpPurchases: { list: r.erpPurchases }, revenue: { getInvoice: r.invoice, getPayment: r.payment, listInvoices: r.invoices, listPayments: r.payments }, dashboard: { salesPipeline: r.pipeline }, integrations: { listBindings: r.bindings, getIntegrationHealth: r.connectionHealth, getErpSetup: r.accountingSetup },
+  equipment: { listAssets: r.assets, getAsset: r.asset, countAssets: vi.fn(), listUsageTotals: r.totals, listUsage: r.usage, listCosting: r.costing, listAllocations: r.allocations },
   equipmentAvailability: { listRentalTerms: r.terms }, userView: { get: r.view }, issueClosingReport: { getSettings: r.closingSettings, getReport: r.closing }, document: { listRegisterPage: r.register },
-  documentExpiry: { listForSubject: r.papers, listExpiring: r.expiring }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts }, meeting: { listForContact: r.contactMeetings },
+  documentExpiry: { listForSubject: r.papers, listExpiring: r.expiring }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts }, meeting: { get: r.meeting, listForContact: r.contactMeetings },
   expenseClaim: { get: r.expense, lines: r.expenseLines }, reports: { managementPack: r.pack },
   imprest: { getFloat: r.float, listFloatChanges: r.floatPart, listPlans: r.floatPart, getPosition: r.floatPart, listReplenishments: r.floatPart, listCounts: r.floatPart, listFloatClaims: r.floatPart, listPostingStates: r.floatPart },
-  milestone: { deliverySummaryForProjects: r.delivery, milestoneDatesForProjects: r.phases }, task: { listCalendar: r.calendar },
+  milestone: { deliverySummaryForProjects: r.delivery, milestoneDatesForProjects: r.phases }, task: { get: r.oneTask, listCalendar: r.calendar },
   projectMoney: { collection: r.money }, workInHand: { get: r.wip },
 } }));
-vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepository: { waitingForMe: r.waiting, page: r.page, count: r.count, headers: r.headers } }));
+vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepository: { get: r.request, waitingForMe: r.waiting, page: r.page, count: r.count, headers: r.headers } }));
 vi.mock('@/src/lib/repositories/crews', () => ({ crewRepository: { list: r.crews }, attendanceRateRepository: { target: r.target }, attendanceRepository: {} }));
 vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({ phoneCheckInRepository: { requests: r.requests } }));
+vi.mock('@/src/lib/repositories/stockTransfers', () => ({ stockTransfersRepository: { get: r.transfer } }));
 vi.mock('@/src/lib/repositories/orgSwitches', () => ({ orgSwitchRepository: { read: r.switchRead } }));
 vi.mock('@/src/lib/repositories/projectMoney', () => ({ listProjectHealth: r.health }));
 vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list: () => r.projects() } }));
@@ -53,14 +55,14 @@ import { useCrews } from '@/src/hooks/useCrews';
 import { useAttendanceTarget } from '@/src/hooks/useAttendanceRate';
 import { useCheckInRequests } from '@/src/hooks/usePhoneCheckIn';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
-import { useProjectConsumption, useStockDocuments, useStockItems, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
-import { useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
+import { useProjectConsumption, useStockDocuments, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
+import { useEquipmentAllocations, useEquipmentAsset, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsageTotals } from '@/src/hooks/useEquipment';
 import { useRentalTermHistory } from '@/src/hooks/useEquipmentAvailability';
 import { useUserView } from '@/src/hooks/useUserViews';
 import { useIssueClosingReport, useIssueClosingReportSettings } from '@/src/hooks/useIssueClosingReport';
 import { addDays } from '@/src/lib/reports/months';
 import { useExpiringDocuments, useSubjectDocuments } from '@/src/hooks/useDocumentExpiry';
-import { useCompany, useCompanyOptions } from '@/src/hooks/useCompanies';
+import { useCompany } from '@/src/hooks/useCompanies';
 import { useContact, useContactMeetings, useContactsByCompany } from '@/src/hooks/useContacts';
 import { useExpenseClaim, useExpenseClaimLines } from '@/src/hooks/useExpenseClaims';
 import { useImprestCounts, useImprestFloat, useImprestFloatChanges, useImprestFloatClaims, useImprestPlans, useImprestPosition, useImprestPostingStates, useImprestReplenishments } from '@/src/hooks/useImprest';
@@ -77,7 +79,7 @@ const token = `${btoa('{}')}.${btoa(JSON.stringify({ sub: 'user-1' }))}.x`;
 const identity = { userId: 'user-1', orgId: 'org-1', role: 'Admin' as const, profileRole: 'Admin' as const, builtInRoleKey: null, token, invitePending: false, isCurrent: () => true };
 const fresh = (stock = true) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45_000 } } });
-  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { stock, crm: true, procurement: true, revenue: true, sales_pipeline: true }, states: {} });
+  client.setQueryData(['orgFeatures', 'own', 'org-1'], { display: { stock, crm: true, procurement: true, revenue: true, sales_pipeline: true, incidents: true }, states: {} });
   return client;
 };
 /** Opens the address, waits for the early reads, then mounts the page's own hooks. Returns the keys only the hooks asked for. */
@@ -98,11 +100,12 @@ async function lateKeys(path: string, count: number, hooks: () => void, client =
 beforeEach(() => {
   setHidePricesActive(false); setPricesHidden(false);
   for (const fn of Object.values(r)) fn.mockReset();
+  for (const one of [r.purchase, r.invoice, r.payment, r.quantityChange, r.certificate, r.meeting, r.incident, r.siteReport, r.oneTask, r.request, r.stockDocument, r.transfer]) one.mockResolvedValue({ id: 'x' });
   r.users.mockResolvedValue({ rows: [], total: 0 }); r.admins.mockResolvedValue({ 'org-1': 1 }); r.switchRead.mockResolvedValue(false);
   r.waiting.mockResolvedValue([]); r.page.mockResolvedValue([]); r.count.mockResolvedValue(0); r.headers.mockResolvedValue([]); r.picker.mockResolvedValue([]);
   r.crews.mockResolvedValue([]); r.target.mockResolvedValue(null); r.requests.mockResolvedValue([]); r.profiles.mockResolvedValue([]);
   r.items.mockResolvedValue([]); r.warehouses.mockResolvedValue([]); r.ledger.mockResolvedValue({ rows: [], nextBeforeSeq: null }); r.documents.mockResolvedValue([]);
-  r.assets.mockResolvedValue({ rows: [], truncated: false }); r.health.mockResolvedValue({}); r.delivery.mockResolvedValue({}); r.money.mockResolvedValue({}); r.wip.mockResolvedValue({ rows: [], asOf: '2026-12-24' });
+  r.assets.mockResolvedValue({ rows: [], truncated: false }); r.asset.mockResolvedValue({ id: 'm1' }); r.health.mockResolvedValue({}); r.delivery.mockResolvedValue({}); r.money.mockResolvedValue({}); r.wip.mockResolvedValue({ rows: [], asOf: '2026-12-24' });
   for (const list of [r.totals, r.usage, r.allocations, r.contactMeetings]) list.mockResolvedValue({ rows: [], truncated: false, hasMore: false });
   for (const list of [r.calendar, r.phases, r.costing, r.papers, r.companyNames, r.companyContacts, r.expenseLines, r.floatPart]) list.mockResolvedValue([]);
   for (const one of [r.company, r.contact, r.expense, r.float]) one.mockResolvedValue({ id: 'x' });
@@ -138,9 +141,10 @@ it('crews: the page finds the crews, requests, people and target already read', 
   expect(await lateKeys('/crews', 5, () => { useCrews(); useCheckInRequests(); useAssignableProfiles(); useAttendanceTarget(); useStoredOrgSwitch('crewLoans'); })).toEqual([]);
 });
 
-it('stock ledger: the page finds its movements, items and locations already read', async () => {
-  expect(await lateKeys('/stock/ledger', 3, () => { useStockItems(true); useStockWarehouses(true); useStockLedger({}); })).toEqual([]);
+it('stock ledger: the page finds its movements and locations already read, and the catalogue is not read for a closed filter (#3757)', async () => {
+  expect(await lateKeys('/stock/ledger', 2, () => { useStockWarehouses(true); useStockLedger({}); })).toEqual([]);
   expect(r.ledger).toHaveBeenCalledTimes(1);
+  expect(r.items).not.toHaveBeenCalled();
 });
 
 it('stock documents: the page finds its first page and locations already read', async () => {
@@ -193,10 +197,19 @@ it('projects: an Engineer opens on their own projects, so no row figures start',
 
 it('a machine: the page finds the machine, its usage, costs and documents already read', async () => {
   const range = { from: monthStart(orgDayNow(), -11), to: orgDayNow() };
-  expect(await lateKeys('/equipment/assets/m1', 8, () => {
-    useEquipmentAssetPages(); useProjectPickerOptions(); useEquipmentUsageTotals({ assetId: 'm1', ...range }); useEquipmentUsage({ assetId: 'm1', ...range });
-    useEquipmentCosting(false); useEquipmentAllocations({ assetId: 'm1', ...range }); useSubjectDocuments('equipment', 'm1'); useRentalTermHistory('m1', true);
+  expect(await lateKeys('/equipment/assets/m1', 7, () => {
+    useEquipmentAsset('m1'); useProjectPickerOptions(); useEquipmentUsageTotals({ assetId: 'm1', ...range });
+    useEquipmentCosting(false, 'm1'); useEquipmentAllocations({ assetId: 'm1', ...range }); useSubjectDocuments('equipment', 'm1'); useRentalTermHistory('m1', true);
   })).toEqual([]);
+});
+
+it('a machine: the page starts the one machine and its costing by id, not the register or the whole costing', async () => {
+  prefetchPrimaryRoute(fresh(), '/equipment/assets/m1', identity);
+  await waitFor(() => expect(r.asset).toHaveBeenCalledWith('m1'));
+  await waitFor(() => expect(r.costing).toHaveBeenCalledWith(false, 'm1'));
+  // The usage records fill a closed breakdown: the page reads them when it opens.
+  expect(r.usage).not.toHaveBeenCalled();
+  expect(r.assets).not.toHaveBeenCalled();
 });
 
 it('a machine: a role that may not see costs starts no cost read', async () => {
@@ -247,8 +260,8 @@ it('a company: the page finds the company and its contacts already read, on ever
   expect(await lateKeys('/companies/c2/contacts', 2, () => { useCompany('c2'); useContactsByCompany('c2'); })).toEqual([]);
 });
 
-it('a contact: the page finds the contact, its meetings and the company names already read', async () => {
-  expect(await lateKeys('/contacts/k1', 3, () => { useContact('k1'); useContactMeetings('k1'); useCompanyOptions(); })).toEqual([]);
+it('a contact: the page finds the contact and its meetings already read', async () => {
+  expect(await lateKeys('/contacts/k1', 2, () => { useContact('k1'); useContactMeetings('k1'); })).toEqual([]);
 });
 
 it('an expense: the page finds the record and its lines already read', async () => {
@@ -264,6 +277,40 @@ it('a site cash float: the page finds the float and its sections already read', 
 
 it('the finance reports: the page finds its default window already read', async () => {
   expect(await lateKeys('/finance/reports', 1, () => { useManagementPack({ from: undefined, to: undefined }); })).toEqual([]);
+});
+
+it.each([
+  ['/procurement/p1', 'purchase', ['procurement', 'org-1', 'p1', 'user-1', 'Admin']],
+  ['/procurement/p1/documents', 'purchase', ['procurement', 'org-1', 'p1', 'user-1', 'Admin']],
+  ['/sales-invoices/i1', 'invoice', ['salesInvoice', 'org-1', 'i1']],
+  ['/incoming-payments/r1', 'payment', ['incomingPayment', 'org-1', 'r1']],
+  ['/quantity-changes/q1', 'quantityChange', ['quantity-changes', 'org-1', 'detail', 'q1']],
+  ['/subcontract-certificates/s1', 'certificate', ['subcontract-certificates', 'org-1', 'view', 's1']],
+  ['/meetings/m1/tasks', 'meeting', ['meeting', 'org-1', 'm1']],
+  ['/incidents/n1', 'incident', ['incident', 'org-1', 'n1']],
+  ['/site-reports/d1', 'siteReport', ['daily-site-reports', 'org-1', 'detail', 'd1']],
+  ['/tasks/t1', 'oneTask', ['tasks', 'org-1', 'one', 't1']],
+  ['/material-requests/a1', 'request', ['material-requests', 'org-1', 'one', 'a1']],
+  ['/stock/documents/g1', 'stockDocument', ['stock-document', 'org-1', 'g1']],
+  ['/stock/transfers/f1', 'transfer', ['stock-transfer', 'org-1', 'f1']],
+] as const)('%s: the record starts to load before the page does (#3757)', async (path, read, key) => {
+  const client = fresh();
+  prefetchPrimaryRoute(client, path, identity);
+  await waitFor(() => expect(client.getQueryState(key)?.status).toBe('success'));
+  expect(r[read]).toHaveBeenCalledTimes(1);
+});
+
+it('a form or report beside the records starts no record read', async () => {
+  for (const path of ['/procurement/new', '/meetings/new', '/incidents/closing-time', '/site-reports/crews', '/material-requests/new', '/material-requests/settings', '/stock/transfers/new']) prefetchPrimaryRoute(fresh(), path, identity);
+  await new Promise((done) => setTimeout(done, 50));
+  for (const read of [r.purchase, r.meeting, r.incident, r.siteReport, r.request, r.transfer]) expect(read).not.toHaveBeenCalled();
+});
+
+it('a money record waits for the price answer', async () => {
+  setHidePricesActive(null);
+  for (const path of ['/procurement/p1', '/sales-invoices/i1', '/incoming-payments/r1', '/quantity-changes/q1', '/subcontract-certificates/s1']) prefetchPrimaryRoute(fresh(), path, identity);
+  await new Promise((done) => setTimeout(done, 50));
+  for (const read of [r.purchase, r.invoice, r.payment, r.quantityChange, r.certificate]) expect(read).not.toHaveBeenCalled();
 });
 
 it('a record page starts nothing for a role without it, for a feature that is off, or for a create form', async () => {

@@ -1,5 +1,5 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { lookupRecovery } from '@/src/lib/lookupRecovery';
+import { personLabel } from '@/src/lib/personLabel';
 import { IncidentTaskLink } from '@/components/IncidentTaskLink';
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
@@ -24,8 +24,6 @@ import { isLightAccount } from '@/src/auth/lightAccount';
 import { useIncident, useIncidentMutations, useIncidentFiles, useIncidentEvidenceMutations, useAssigneeOptions, useSupervisorMayTask } from '@/src/hooks/useIncidents';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
-import { useProjectWorkOrderNames } from '@/src/hooks/useWorkOrders';
-import { useProject } from '@/src/hooks/useProjects';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { severityVariant } from '@/src/lib/status/statusVariants';
@@ -64,11 +62,9 @@ const IncidentDetail: React.FC = () => {
   const { currentUser } = useAuth();
   const { realRole, effectiveRole } = useEffectiveRole();
   const files = useIncidentFiles(incidentId);
-  const { data: assigneeOptions } = useAssigneeOptions();
-  // The project's work orders name the issue's own work order; an issue with none reads no list.
-  const workOrders = useProjectWorkOrderNames(query.data?.work_order_id ? query.data.project_id ?? '' : '');
-  // One read by id names the linked project for its click-to-open link (ADR-0028); the whole project list is not read.
-  const { data: linkedProject } = useProject(query.data?.project_id ?? undefined);
+  // The directory of people backs the Tasks tab only: the person in charge, the work order and the project
+  // come named with the issue (one read, #3757). The edit form reads its own options.
+  const { data: assigneeOptions } = useAssigneeOptions({ enabled: tabParam === 'tasks' });
 
   const [editOpen, setEditOpen] = useState(false);
   const [rootCauseOpen, setRootCauseOpen] = useState(false);
@@ -139,22 +135,12 @@ const IncidentDetail: React.FC = () => {
 
   const next = NEXT_STATUS[incident.status];
   const overdue = isIncidentOverdue(incident);
-  const assigneeName = incident.assignee_id ? assigneeOptions?.find((o) => o.value === incident.assignee_id)?.label ?? '…' : null;
-  const workOrder = incident.work_order_id ? workOrders.data?.find((w) => w.id === incident.work_order_id) : null;
-  // No link, no project to read from, pending, failed and answered-without-it are different words.
-  const recovery = lookupRecovery(workOrders);
+  const assigneeName = incident.assignee_id ? (incident.assignee ? personLabel(incident.assignee) || '…' : '…') : null;
+  const workOrder = incident.work_order;
+  // No link, no project to read from, and a link the viewer may not read are different words.
   const workOrderValue = !incident.work_order_id ? '—'
     : workOrder ? (workOrder.wo_number ?? workOrder.title)
     : !incident.project_id ? t('detail.workOrderUnavailable', 'Work order unavailable')
-    : recovery.visible ? (
-      <span className="inline-flex flex-wrap items-center gap-2">
-        <span role="status">{recovery.retrying ? t('detail.workOrderLoading', 'Loading work order…') : t('detail.workOrderUnavailable', 'Work order unavailable')}</span>
-        <Button variant="outline" size="sm" {...recovery.button}>
-          {t('detail.workOrderRetry', 'Retry work order')}
-        </Button>
-      </span>
-    )
-    : workOrders.isPending ? t('detail.workOrderLoading', 'Loading work order…')
     : t('detail.workOrderNotFound', 'Work order not found');
   const canAddEvidence = canEdit || isAssignee || Boolean(currentUser?.id && incident.reported_by === currentUser.id);
   // The roles the closing rule allows (policy `incidentClose.transition`), named for the reader.
@@ -165,9 +151,9 @@ const IncidentDetail: React.FC = () => {
   const closerRoles = closerNames.length > 1 ? `${closerNames.slice(0, -1).join(', ')} ${t('nextSteps.and', 'and')} ${closerNames[closerNames.length - 1]}` : (closerNames[0] ?? '');
   const transitionCopy = transitionTo ? getTransitionCopy(t, transitionTo) : null;
 
-  // A generic label shows until the project's name loads; the link already targets the correct /projects/:id.
+  // A generic label shows when the viewer may not read the project's name; the link already targets the correct /projects/:id.
   const linkedProjectName = incident.project_id
-    ? (linkedProject ? projectDisplayName(linkedProject) : null) ?? t('detail.viewProject', 'View project')
+    ? (incident.project ? projectDisplayName(incident.project) : null) ?? t('detail.viewProject', 'View project')
     : null;
 
   const onMutationError = (err: unknown) => {
@@ -222,20 +208,18 @@ const IncidentDetail: React.FC = () => {
   const goTab = (next: string) => navigate(`/incidents/${incident.id}${next === 'overview' ? '' : `/${next}`}`);
   const showNextAction = Boolean((canTransition || isAssignee) && next);
   // Held line: the person in charge holds an open issue. A closed issue is held by no one.
-  const assigneeLoading = Boolean(incident.assignee_id) && assigneeOptions === undefined;
   let holderProps: RecordHolderLineProps = {};
   if (incident.status !== 'Closed') {
     const nextStep = incident.action
       ? `${incident.action}.`
       : incident.status === 'Open' ? t('holder.nextOpen', 'the person in charge starts looking into it.') : t('holder.nextInvestigating', 'the person in charge fixes it and closes it.');
-    holderProps = assigneeLoading ? { state: 'loading' }
-      : {
-        holder: assigneeName ?? undefined,
-        unavailable: assigneeName ? undefined : t('holder.nobody', 'Nobody is in charge yet.'),
-        next: nextStep,
-        // Who can close comes from the policy, never from a fixed list.
-        whoCanAct: showNextAction ? undefined : closerRoles,
-      };
+    holderProps = {
+      holder: assigneeName ?? undefined,
+      unavailable: assigneeName ? undefined : t('holder.nobody', 'Nobody is in charge yet.'),
+      next: nextStep,
+      // Who can close comes from the policy, never from a fixed list.
+      whoCanAct: showNextAction ? undefined : closerRoles,
+    };
   }
   const showRootAction = canEditRootCause && !incident.root_cause && !rootCauseOpen;
 

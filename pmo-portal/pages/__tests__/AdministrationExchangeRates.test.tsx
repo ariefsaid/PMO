@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   list: vi.fn<(before?: string) => Promise<FxRatePage>>(),
   orgDay: vi.fn(),
   users: vi.fn(),
+  nameReads: vi.fn(),
   role: 'Admin',
   effectiveRole: 'Admin',
   context: vi.fn(),
@@ -35,7 +36,7 @@ vi.mock('@/src/lib/repositories', () => ({
 }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => h.orgDay() }));
 // C13: the audit columns resolve a profile id to a name through the users directory.
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users() }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNamesByIds: (ids: string[]) => { h.nameReads(ids); return h.users(); } }));
 
 import AdministrationExchangeRates from '../AdministrationExchangeRates';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -79,6 +80,7 @@ beforeEach(() => {
   );
   h.context.mockResolvedValue({ currency: 'IDR', timezone: 'Asia/Jakarta' });
   h.users.mockReset();
+  h.nameReads.mockReset();
   h.users.mockReturnValue({
     data: [
       { id: 'user-1', full_name: 'Ana Admin', role: 'Admin' },
@@ -451,6 +453,17 @@ describe('C13 — who set each rate, and when', () => {
     expect(within(table).queryByText('user-past')).toBeNull();
     // A seeded row carries no actor at all: that is "not recorded", not "nobody".
     expect(within(table).getByText('Not recorded')).toBeInTheDocument();
+  });
+
+  it('#3757: asks for the names of the people on the page only', async () => {
+    h.list.mockResolvedValueOnce({
+      rows: [{ ...fxRow(0), updated_by: 'user-2', updated_at: '2026-10-20T08:00:00Z' }, { ...fxRow(1), created_by: 'user-1' }, fxRow(2)],
+      nextCursor: null,
+      total: 3,
+    });
+    renderPage();
+    await screen.findByRole('table');
+    expect(h.nameReads).toHaveBeenLastCalledWith(['user-2', 'user-1']);
   });
 
   it('a failed people read names no one, says why, and its Retry refetches THAT read', async () => {

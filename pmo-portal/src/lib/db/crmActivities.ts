@@ -95,7 +95,7 @@ export interface ActivityPage {
   nextCursor: ActivityCursor | null;
 }
 
-const selectActivities = () => supabase.from('crm_activities').select('*');
+const selectActivities = (columns = '*') => supabase.from('crm_activities').select(columns);
 type ActivityQuery = ReturnType<typeof selectActivities>;
 
 /**
@@ -107,8 +107,9 @@ type ActivityQuery = ReturnType<typeof selectActivities>;
 async function readActivityPage(
   scope: (q: ActivityQuery) => ActivityQuery,
   cursor: ActivityCursor | null,
+  columns?: string,
 ): Promise<ActivityPage> {
-  let query = scope(selectActivities())
+  let query = scope(selectActivities(columns))
     .order('occurred_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(ACTIVITY_PAGE_SIZE + 1);
@@ -140,6 +141,19 @@ export async function listActivitiesForContactsPage(
 ): Promise<ActivityPage> {
   if (contactIds.length === 0) return { rows: [], nextCursor: null };
   return readActivityPage((q) => q.in('contact_id', contactIds), cursor);
+}
+
+/**
+ * One page of a company's merged timeline in ONE query (#3757): the activities of the company's live
+ * contacts (archived contacts left out, as in the contact list), newest-first. The inner join on
+ * contacts lets the page start without waiting for the contact list.
+ */
+export function listActivitiesForCompanyPage(companyId: string, cursor: ActivityCursor | null): Promise<ActivityPage> {
+  return readActivityPage(
+    (q) => q.eq('person.company_id', companyId).is('person.archived_at', null),
+    cursor,
+    '*, person:contacts!inner(company_id, archived_at)',
+  );
 }
 
 /**

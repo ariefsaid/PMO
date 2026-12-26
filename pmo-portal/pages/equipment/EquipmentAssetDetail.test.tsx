@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({
   role: 'Finance' as string, viewAs: null as string | null,
   assets: null as unknown, costing: null as unknown, allocations: null as unknown, totals: null as unknown, usage: null as unknown,
   preview: vi.fn(), save: vi.fn(), end: vi.fn(), fetchAssetPage: vi.fn(),
-  costingArgs: [] as unknown[], totalsArgs: [] as unknown[],
+  costingArgs: [] as unknown[], totalsArgs: [] as unknown[], usageEnabled: [] as Array<boolean | undefined>,
 }));
 /** The asset register is paged: a record resolves inside the pages loaded so far. */
 const assetPages = (rows: unknown[], over: Record<string, unknown> = {}) => ({
@@ -20,10 +20,13 @@ const assetPages = (rows: unknown[], over: Record<string, unknown> = {}) => ({
   fetchNextPage: h.fetchAssetPage, refetch: vi.fn(), ...over,
 });
 vi.mock('@/src/hooks/useEquipment', () => ({
-  useEquipmentAssetPages: () => h.assets,
+  useEquipmentAsset: (id: string) => {
+    const a = h.assets as { data?: { pages: Array<{ rows: Array<{ id: string }> }> }; isPending: boolean; isError: boolean; refetch: () => void };
+    return { data: a.data ? a.data.pages.flatMap((page) => page.rows).find((row) => row.id === id) ?? null : undefined, isPending: a.isPending, isError: a.isError, refetch: a.refetch };
+  },
   useEquipmentCosting: (history?: boolean) => { h.costingArgs.push(history); return h.costing; },
   useEquipmentAllocations: () => h.allocations,
-  useEquipmentUsage: () => h.usage,
+  useEquipmentUsage: (_range: unknown, options?: { enabled?: boolean }) => { h.usageEnabled.push(options?.enabled); return h.usage; },
   useEquipmentUsageTotals: (a: unknown) => { h.totalsArgs.push(a); return h.totals; },
   usePreviewCosting: () => ({ mutateAsync: h.preview, isPending: false }),
   useSaveCosting: () => ({ mutateAsync: h.save, isPending: false }),
@@ -109,6 +112,15 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     const category = within(usage).getByRole('row', { name: /Usage by month/ });
     expect(category).toHaveTextContent('—');
     expect(category).not.toHaveTextContent('6 hours');
+  });
+
+  it('reads the usage records only once the monthly breakdown opens (#3757)', async () => {
+    h.usageEnabled = [];
+    renderPage();
+    expect(h.usageEnabled.length).toBeGreaterThan(0);
+    expect(h.usageEnabled.every((enabled) => enabled === false)).toBe(true);
+    await userEvent.setup().click(within(screen.getByRole('region', { name: 'Usage' })).getByRole('button', { name: 'Usage by month' }));
+    expect(h.usageEnabled.at(-1)).toBe(true);
   });
 
   it('expands authoritative monthly usage and labels partial source records', async () => {
@@ -199,17 +211,7 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     expect(screen.getByRole('group', { name: /calculation/i })).toHaveTextContent('—');
   });
 
-  it('C8b F2 an asset past the first page is reachable instead of being reported as not found', async () => {
-    h.assets = assetPages([{ id: 'a-other', code: 'EQU-9', name: 'Grader 9', default_unit: 'hours', external_ref: null, external_tier: null, archived_at: null }], { hasNextPage: true });
-    renderPage();
-    expect(screen.queryByText('This asset was not found')).toBeNull();
-    expect(screen.getByText('1 loaded, more available')).toBeInTheDocument();
-    expect(screen.getByText('This machine may be on a later page.')).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Load more' }));
-    expect(h.fetchAssetPage).toHaveBeenCalledOnce();
-  });
-
-  it('C8b F2 with every page loaded, an absent asset is still reported as not found', () => {
+  it('#3757 an absent or archived asset is reported as not found', () => {
     h.assets = assetPages([{ id: 'a-other', code: 'EQU-9', name: 'Grader 9', default_unit: 'hours', external_ref: null, external_tier: null, archived_at: null }]);
     renderPage();
     expect(screen.getByText('This asset was not found')).toBeInTheDocument();

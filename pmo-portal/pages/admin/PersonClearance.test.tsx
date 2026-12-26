@@ -15,7 +15,14 @@ vi.mock('@/src/lib/repositories/orgSwitches', async (orig) => ({ ...(await orig<
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     documentExpiry: { getPerson: vi.fn().mockResolvedValue({ id: 'p1', name: 'Test Person', code: 'P-0001' }) },
-    people: { list: h.people },
+    people: {
+      list: h.people,
+      // The register asks the server for one page (#3757).
+      listPage: async ({ page, pageSize }: { page: number; pageSize: number }) => {
+        const all = await h.people();
+        return { rows: all.slice((page - 1) * pageSize, page * pageSize), total: all.length };
+      },
+    },
   },
 }));
 vi.mock('@/src/auth/usePermission', () => ({
@@ -57,7 +64,7 @@ describe('AC-CLR-009 the person checklist', () => {
     expect(await screen.findByText('Person 1')).toBeInTheDocument();
     expect(screen.queryByText('Person 51')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByText('Person 51')).toBeInTheDocument();
+    expect(await screen.findByText('Person 51')).toBeInTheDocument();
     expect(screen.queryByText('Person 1')).not.toBeInTheDocument();
     expect(screen.getByText(/Showing 51 to 55 of 55/)).toBeInTheDocument();
   });

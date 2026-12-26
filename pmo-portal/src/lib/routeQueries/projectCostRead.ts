@@ -13,9 +13,19 @@ export function projectCostRead(client: QueryClient, orgId: string | undefined, 
     const refresh = client.getQueryState(key(projectId))?.fetchStatus === 'fetching' || (panel && previous && seen[panel].has(previous));
     const result = await client.fetchQuery({
       queryKey: key(projectId),
-      queryFn: () => readWorkOrderCostBundle(projectId, flags).then(
-        (data) => ({ ok: true as const, data }), (error: unknown) => ({ ok: false as const, error }),
-      ),
+      queryFn: async () => {
+        // A figure saved while the read is on its way makes the answer old before it arrives: ask again.
+        // The microtask lets the panels that one save refreshes share this read.
+        await Promise.resolve();
+        const shared = client.getQueryCache().find({ queryKey: key(projectId), exact: true });
+        for (;;) {
+          shared?.setState({ isInvalidated: false });
+          const answer = await readWorkOrderCostBundle(projectId, flags).then(
+            (data) => ({ ok: true as const, data }), (error: unknown) => ({ ok: false as const, error }),
+          );
+          if (!shared?.state.isInvalidated) return answer;
+        }
+      },
       // Equal payloads still represent a new authorization check.
       structuralSharing: false, staleTime: refresh ? 0 : MONEY_STALE_TIME, gcTime: 5 * 60 * 1000, retry: false,
     });

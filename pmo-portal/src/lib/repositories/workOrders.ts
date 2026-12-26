@@ -83,7 +83,7 @@ export const workOrderRepository: WorkOrderRepository = {
   reopen: (id, reason) => wrap(() => reopenWorkOrder(id, reason)),
   listCandidateRecords: (projectId) => wrap(() => listCandidateRecords(projectId)),
   drawdown: (projectId) => wrap(() => getProjectDrawdown(projectId)),
-  billing: (projectId) => wrap(() => listWorkOrderBilling(projectId)),
+  billing: (projectId, workOrderId) => wrap(() => listWorkOrderBilling(projectId, workOrderId)),
   billedMonths: (workOrderId) => wrap(() => getWorkOrderBilledMonths(workOrderId)),
   unbilled: (limit) => wrap(() => getUnbilledWorkOrders(limit)),
   acceptanceAge: (projectId) => wrap(() => listWorkOrderAcceptanceAge(projectId)),

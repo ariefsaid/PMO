@@ -51,8 +51,10 @@ const { detailState, meetingsState, activitiesState, mutations, companiesState, 
     data: undefined as Record<string, unknown> | null | undefined,
     isPending: false,
     isError: false,
+    refetch: vi.fn(),
   },
 }));
+const companyReads = vi.hoisted(() => ({ options: [] as Array<boolean | undefined>, byId: [] as Array<string | undefined> }));
 const permissionOverrides = vi.hoisted(() => ({
   contactView: null as boolean | null,
   contactActivityCreate: null as boolean | null,
@@ -86,8 +88,8 @@ vi.mock('@/src/hooks/useContacts', () => ({
   useContactMutations: () => mutations,
 }));
 vi.mock('@/src/hooks/useCompanies', () => ({
-  useCompanyOptions: () => companiesState,
-  useCompany: () => companyRefState,
+  useCompanyOptions: (opts?: { enabled?: boolean }) => { companyReads.options.push(opts?.enabled); return companiesState; },
+  useCompany: (id?: string) => { companyReads.byId.push(id); return companyRefState; },
 }));
 
 let realRole: Role = 'Admin';
@@ -186,7 +188,9 @@ beforeEach(() => {
   companiesState.isPending = false;
   companiesState.isError = false;
   companiesState.refetch.mockClear();
-  companyRefState.data = undefined;
+  companyRefState.data = { id: 'co1', name: 'Cascade Port Authority', type: 'Client', archived_at: null };
+  companyReads.options.length = 0;
+  companyReads.byId.length = 0;
   companyRefState.isPending = false;
   companyRefState.isError = false;
   activitiesState.data = [];
@@ -371,10 +375,39 @@ describe('ContactDetail', () => {
 
   it('explains an unavailable company in visible text', () => {
     detailState.data = { ...contact, company_id: 'co-missing' };
-    companiesState.data = [];
-    companyRefState.isError = true;
+    companyRefState.data = null;
     renderPage();
     expect(screen.getByText('This company is not in your company directory.')).toBeVisible();
+  });
+
+  it('#3757: names the company by id and reads the directory only once the edit form opens', async () => {
+    companyRefState.data = { id: 'co1', name: 'Cascade Port Authority', type: 'Client', archived_at: null };
+    renderPage('Admin');
+    expect(screen.getByRole('link', { name: 'Cascade Port Authority' })).toBeVisible();
+    expect(companyReads.byId).toContain('co1');
+    expect(companyReads.options.every((enabled) => enabled === false)).toBe(true);
+    await openRecordActions();
+    await userEvent.click(screen.getByRole('menuitem', { name: /^edit$/i }));
+    await screen.findByRole('dialog', { name: /edit contact/i });
+    expect(companyReads.options.at(-1)).toBe(true);
+  });
+
+  it('#3757: shows a loading hint and a retry while the company name read is pending or failed', async () => {
+    companyRefState.isPending = true;
+    const { unmount } = renderPage();
+    expect(screen.getByText('Loading companies…')).toBeVisible();
+    unmount();
+    companyRefState.isPending = false;
+    companyRefState.isError = true;
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /^retry$/i }));
+    expect(companyRefState.refetch).toHaveBeenCalled();
+  });
+
+  it('#3757: labels an archived company as archived', () => {
+    companyRefState.data = { id: 'co1', name: 'Old Co', type: 'Client', archived_at: '2026-01-01T00:00:00Z' };
+    renderPage();
+    expect(screen.getByText('Archived', { selector: 'span.text-control' })).toBeVisible();
   });
 
   it('CW-4b: shows the loading skeleton while the record is pending', () => {

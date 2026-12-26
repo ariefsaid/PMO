@@ -44,6 +44,15 @@ describe('dashboard personal task recovery (#3546)', () => {
     expect(retryQueue).not.toHaveBeenCalled();
   });
 
+  it('keeps the place of the tasks figure and shows the failure there, never as a missing figure (#3630)', () => {
+    tasks.isError = true;
+    render(queue());
+    const cell = screen.getByRole('link', { name: 'Your tasks' }).closest('li') as HTMLElement;
+    expect(cell).toHaveTextContent('Could not be loaded');
+    expect(cell.textContent).not.toMatch(/\d/);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
   it('does not repeat an independent successful task read on queue retry', () => {
     render(queue({ error: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

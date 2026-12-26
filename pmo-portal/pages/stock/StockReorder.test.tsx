@@ -15,7 +15,7 @@ import { pickOption } from '@/src/test/pickCombobox';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 const { master, reorder } = vi.hoisted(() => ({
-  master: { listWarehouses: vi.fn(), listItems: vi.fn(), listUnits: vi.fn() },
+  master: { listWarehouses: vi.fn(), listItems: vi.fn(), listItemsPage: vi.fn(), listUnits: vi.fn() },
   reorder: { suggestion: vi.fn(), worklist: vi.fn(), setLevel: vi.fn() },
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reorder } } }));
@@ -69,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   master.listWarehouses.mockResolvedValue([wh]);
   master.listItems.mockResolvedValue([item]);
+  master.listItemsPage.mockImplementation(async (f: { ids?: string[] }) => ({ rows: [item].filter((i) => !f.ids || f.ids.includes(i.id)), total: 1 }));
   master.listUnits.mockResolvedValue([unit]);
   reorder.worklist.mockResolvedValue([rowBelow]);
   reorder.suggestion.mockResolvedValue(okSuggestion);
@@ -483,6 +484,19 @@ describe('StockReorder', () => {
       expect(await screen.findByRole('table', { name: 'Below reorder level' })).toBeInTheDocument();
     });
   });
+});
+
+it('reads only the picked item for its name, never the whole catalogue for it (#3757)', async () => {
+  renderPage('Project Manager', null, '/reorder?item=i1&warehouse=w1');
+  await screen.findByText(/Cable 4mm/);
+  expect(master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ ids: ['i1'] }));
+  expect(reorder.worklist).toHaveBeenCalled();
+});
+
+it('reads no item by id when no item is picked (#3757)', async () => {
+  renderPage();
+  await screen.findByRole('table', { name: 'Below reorder level' });
+  expect(master.listItemsPage).not.toHaveBeenCalled();
 });
 
 it('does not explain that bulk requests are unavailable', () => {

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { from } = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from } }));
-import { listBudgetArchiveLiveTargets, listBudgetDocumentLinks } from './budgets';
+import { listBudgetArchiveLiveTargets, listBudgetDocumentLinks, listLegacyBudgetArchiveLiveTargets } from './budgets';
 
 const target = (i: number) => ({
   id: String(i).padStart(4, '0'), budget_version_id: 'v1', fiscal_year: '2026', to_fiscal_year: null,
@@ -78,6 +78,15 @@ describe('complete budget reads', () => {
     const result = await pending;
     expect(result).toHaveLength(1);
     expect(result[0].archive_cancellation_available).toBe(true);
+  });
+
+  it('#3757 the two archive readers share one read of the binding, and a later call reads it again', async () => {
+    setup([]);
+    const bindingReads = () => from.mock.calls.filter(([table]) => table === 'external_org_bindings').length;
+    await Promise.all([listBudgetArchiveLiveTargets(['v1']), listLegacyBudgetArchiveLiveTargets(['v1'])]);
+    expect(bindingReads()).toBe(1);
+    await listLegacyBudgetArchiveLiveTargets(['v1']);
+    expect(bindingReads()).toBe(2);
   });
 
   it('returns every document link in link-time and id order across pages', async () => {

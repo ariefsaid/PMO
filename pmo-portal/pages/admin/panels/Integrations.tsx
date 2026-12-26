@@ -17,6 +17,9 @@ export default function IntegrationsPanel(_props: PanelProps) {
   const { t } = useTranslation('administration');
   const { hash } = useLocation();
   const [view, setView] = useState(hash === '#scheduled-reports-title' ? 'settings' : 'integrations');
+  // The settings view reads its own data, so it starts when it is first shown and then stays (#3757).
+  const [settingsShown, setSettingsShown] = useState(view === 'settings');
+  if (view === 'settings' && !settingsShown) setSettingsShown(true);
   const saveContext = useContext(SettingsSaveContext);
   const may = usePermission();
   const readOnlySettings = !may('manage', 'orgFeedback') && !may('manage', 'orgEmailNotifications');
@@ -28,7 +31,7 @@ export default function IntegrationsPanel(_props: PanelProps) {
           { value: 'settings', label: t('administration:connections.settings', 'Organization settings') },
         ]} />
         <div hidden={view !== 'integrations'}><IntegrationsView /></div>
-        <div hidden={view !== 'settings'}><AdminReadOnlyScope readOnly={readOnlySettings}><SettingsSection title={t('administration:connections.settings', 'Organization settings')} hideTitle><SettingsSaveContext.Provider value={view === 'settings' ? saveContext : null}><SettingSlot><FeedbackSurveysSetting /></SettingSlot><SettingSlot><ScheduledReportsSetting /></SettingSlot></SettingsSaveContext.Provider></SettingsSection></AdminReadOnlyScope></div>
+        {settingsShown && <div hidden={view !== 'settings'}><AdminReadOnlyScope readOnly={readOnlySettings}><SettingsSection title={t('administration:connections.settings', 'Organization settings')} hideTitle><SettingsSaveContext.Provider value={view === 'settings' ? saveContext : null}><SettingSlot><FeedbackSurveysSetting /></SettingSlot><SettingSlot><ScheduledReportsSetting /></SettingSlot></SettingsSaveContext.Provider></SettingsSection></AdminReadOnlyScope></div>}
       </div>
     </div>
   );

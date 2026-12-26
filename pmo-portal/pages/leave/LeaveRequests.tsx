@@ -34,7 +34,7 @@ const LeaveRequestsPage: React.FC = () => {
   const settingsLink = isAdmin
     ? <Link className={buttonClasses('outline')} to="/leave?view=settings"><Icon name="admin" />{t('crews:leave.settings', 'Set up in Administration')}</Link> : null;
   return (
-    <ListPage forceFrame bodyInset={false} title={t('crews:leave.title', 'Leave')}
+    <ListPage forceFrame bodyInset={false} title={t('shell.nav.leave', 'Leave')}
       countLine={enabled && !requests.isPending && !requests.isError ? t('crews:leave.countLine', { count: rows.length, defaultValue: '{{count}} leave requests' }) : undefined}
       primaryAction={(settingsLink || (enabled && canRequest)) ? (
         <span className="flex flex-wrap gap-2">

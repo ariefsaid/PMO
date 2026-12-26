@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
     { id: 'p-alpha', name: 'Alpha Jetty', short_name: null, code: 'P-01' },
     { id: 'p-beta', name: 'Beta Tank', short_name: null, code: 'P-02' },
   ],
-  listForReview: vi.fn(), listReviewPage: vi.fn(), projectsError: false, retryProjects: vi.fn(),
+  listForReview: vi.fn(), listReviewPage: vi.fn(), projectsError: false, retryProjects: vi.fn(), projectsAsked: undefined as boolean | undefined,
 }));
 
 vi.mock('@/src/auth/useAuth', () => ({
@@ -29,7 +29,7 @@ vi.mock('@/src/auth/useAuth', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useProjects', () => ({
-  useProjectPickerOptions: () => ({ data: h.projects, isPending: false, isError: h.projectsError, refetch: h.retryProjects }),
+  useProjectPickerOptions: (enabled?: boolean) => (h.projectsAsked = enabled, { data: h.projects, isPending: false, isError: h.projectsError, refetch: h.retryProjects }),
 }));
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
@@ -193,6 +193,7 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     h.builtInRole = 'storekeeper';
     mountReview();
     expect(screen.getByText(/don't have access/i)).toBeInTheDocument();
+    expect(h.projectsAsked).toBe(false); // a role the page refuses reads no project list (#3757)
   });
 
   it('AC-HTR-003, AC-HTR-005 lists timesheets, expands read-only entries, and renders NO approve, return, reject or reopen action', async () => {

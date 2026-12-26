@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   list: vi.fn<(before?: string) => Promise<FxRatePage>>(),
   orgDay: vi.fn(),
   users: vi.fn(),
+  nameReads: vi.fn(),
   role: 'Admin',
   effectiveRole: 'Admin',
   context: vi.fn(),
@@ -37,7 +38,7 @@ vi.mock('@/src/lib/repositories', () => ({
   },
 }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => h.orgDay() }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users() }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNamesByIds: (ids: string[]) => { h.nameReads(ids); return h.users(); } }));
 
 import AdministrationExchangeRates from '../AdministrationExchangeRates';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -77,6 +78,7 @@ beforeEach(() => {
   h.list.mockResolvedValue({ rows, nextCursor: null, total: rows.length });
   h.context.mockResolvedValue({ currency: 'IDR', timezone: 'Asia/Jakarta' });
   h.users.mockReset();
+  h.nameReads.mockReset();
   h.users.mockReturnValue({
     data: [
       { id: 'user-1', full_name: 'Ana Admin', role: 'Admin' },

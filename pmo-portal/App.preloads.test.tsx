@@ -276,7 +276,8 @@ it.each(['checks', 'inspections', 'closeout'])('starts only the work order for a
 
 it("#3745 a page starts the file that reads its data together with its own code", () => {
   // Without this the page draws first, asks for that file, and only then sends its first read.
-  const addresses = ['/stock/reorder', '/stock/new/receive', '/stock/documents/d1/edit', '/material-requests/m1/edit', '/procurement/p1', '/procurement/p1/items', '/sales-invoices/i1', '/views', '/my-tasks', '/finance/billing-board', '/site-reports/r1'];
+  const addresses = ['/stock/reorder', '/stock/new/receive', '/stock/documents/d1/edit', '/material-requests/m1/edit', '/procurement/p1', '/procurement/p1/items', '/sales-invoices/i1', '/views', '/my-tasks', '/finance/billing-board', '/site-reports/r1',
+    '/people', '/equipment', '/equipment/assets/a1', '/finance/reports', '/finance/work-in-hand', '/projects/work-in-hand', '/incidents/closing-time', '/expenses/e1', '/imprest/f1'];
   expect(addresses.filter((address) => !(preloadRuleForPath(address)!.path in FIRST_READ_CODE))).toEqual([]);
   // A row for an address that is not a page would never run.
   expect(Object.keys(FIRST_READ_CODE).filter((path) => preloadRuleForPath(path)?.path !== path)).toEqual([]);
@@ -440,6 +441,51 @@ it.each([
   const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
   preloadForPath(path, { orgId: 'org', client, viewer: { id: 'u1', role: 'Finance' } as never });
   expect(prefetch.mock.calls.map(([query]) => query.queryKey)).toContainEqual(key);
+  client.clear();
+});
+
+it.each([
+  ['/procurement/r1/purchase-orders/o1/print', ['procurement', 'org', 'r1', 'u1', 'Finance']],
+  ['/sales-invoices/r1', ['salesInvoice', 'org', 'r1']],
+  ['/incoming-payments/r1', ['incomingPayment', 'org', 'r1']],
+  ['/quantity-changes/r1', ['quantity-changes', 'org', 'detail', 'r1']],
+  ['/subcontract-certificates/r1', ['subcontract-certificates', 'org', 'view', 'r1']],
+  ['/work-orders/0e1d4c1e-4f5a-4c2b-9a7e-1b2c3d4e5f60/material-completion', ['wo-material-completion', 'org', '0e1d4c1e-4f5a-4c2b-9a7e-1b2c3d4e5f60']],
+])('W12 the record page %s starts its first read under the page key', (path, key) => {
+  const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+  preloadForPath(path, { orgId: 'org', client, canViewBilling: true, viewer: { id: 'u1', role: 'Finance' } as never });
+  expect(prefetch.mock.calls.map(([query]) => query.queryKey)).toContainEqual(key);
+  client.clear();
+});
+
+it.each(['/sales-invoices/r1', '/incoming-payments/r1'])('W12 %s starts nothing for a person who may not view billing', (path) => {
+  const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+  preloadForPath(path, { orgId: 'org', client, canViewBilling: false, viewer: { id: 'u1', role: 'Engineer' } as never });
+  expect(prefetch).not.toHaveBeenCalled();
+  client.clear();
+});
+
+it.each([
+  ['/sales-invoices/r1', 'sales_invoices'],
+  ['/subcontract-certificates/r1', 'procurement'],
+  ['/procurement/r1/purchase-orders/o1/print', 'procurement'],
+  ['/work-orders/0e1d4c1e-4f5a-4c2b-9a7e-1b2c3d4e5f60/material-completion', 'stock'],
+])('W12 %s starts nothing once the organisation has switched %s off', (path, feature) => {
+  const client = new QueryClient();
+  client.setQueryData(['orgFeatures', 'own', 'org'], { display: { [feature]: false }, states: {} });
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+  preloadForPath(path, { orgId: 'org', client, canViewBilling: true, viewer: { id: 'u1', role: 'Finance' } as never });
+  expect(prefetch).not.toHaveBeenCalled();
+  client.clear();
+});
+
+it('W12 the material completion preload needs a valid work order id', () => {
+  const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+  preloadForPath('/work-orders/not-an-id/material-completion', { orgId: 'org', client });
+  expect(prefetch).not.toHaveBeenCalled();
   client.clear();
 });
 

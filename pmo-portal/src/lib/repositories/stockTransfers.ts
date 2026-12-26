@@ -26,7 +26,7 @@ export const stockTransfersRepository = {
   recall: (id: string, reason: string) => wrap(() => db.recallStockTransfer(id, reason)),
   resolveShortfall: (lineId: string, resolution: db.ShortResolution, reason: string, reasonCode?: db.ShortReasonCode) => wrap(() => db.resolveStockShortfall(lineId, resolution, reason, reasonCode)),
   recordHandover: (id: string, c: db.ConfirmationPayload & { stage: db.HandoverStage }) => wrap(() => db.recordStockHandover(id, c)),
-  proofStatus: (f?: { status?: 'outstanding' | 'complete'; from?: string; to?: string }) => wrap(() => db.getMovementProofStatus(f)),
+  proofStatus: (f?: { status?: 'outstanding' | 'complete'; from?: string; to?: string; movementId?: string }) => wrap(() => db.getMovementProofStatus(f)),
   siteSupervisorOf: (warehouseId: string) => wrap(() => db.getSiteSupervisorOf(warehouseId)),
   photos: {
     upload: (orgId: string, transferId: string, confirmationId: string, kind: 'goods' | 'person' | 'paper', file: File) =>

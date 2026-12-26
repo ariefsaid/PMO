@@ -20,7 +20,7 @@ export const SECTION_LABEL_DEFAULTS = Object.fromEntries(
  */
 export const buildSectionLabels = (t: TFunction): Record<AdministrationSection, string> => ({
   users: t('admin.nav.users', SECTION_LABEL_DEFAULTS.users),
-  people: t('administration:people.navLabel', SECTION_LABEL_DEFAULTS.people),
+  people: t('shell.nav.people', SECTION_LABEL_DEFAULTS.people),
   'document-types': t('administration:documentTypesNav', SECTION_LABEL_DEFAULTS['document-types']),
   'email-notifications': t('emailNotifications:title', SECTION_LABEL_DEFAULTS['email-notifications']),
   integrations: t('admin.nav.integrations', SECTION_LABEL_DEFAULTS.integrations),

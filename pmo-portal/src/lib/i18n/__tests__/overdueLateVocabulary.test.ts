@@ -128,7 +128,7 @@ const INVOICE_KEYS = [
   'dashboard:hub.company.attentionOverdue_one',
   'dashboard:hub.company.oldestOverdue',
   'dashboard:hub.company.help.clientOverdue',
-  'financeHub:hub.overdueCount',
+  'common:shell.nav.overdueCount',
   'financeHub:hub.oldest',
   'procurementRecord:money.overdue',
   'procurementRecord:timeline.overdue',

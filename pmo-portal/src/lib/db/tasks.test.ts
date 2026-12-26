@@ -10,6 +10,7 @@ const h = vi.hoisted(() => {
     eq: [] as unknown[],
     in: [] as unknown[],
     is: [] as unknown[],
+    or: [] as unknown[],
     order: [] as unknown[],
     insert: [] as unknown[],
     update: [] as unknown[],
@@ -31,6 +32,7 @@ const h = vi.hoisted(() => {
   builder.eq = chain('eq');
   builder.in = chain('in');
   builder.is = chain('is');
+  builder.or = chain('or');
   builder.order = chain('order');
   builder.range = () => builder;
   builder.insert = chain('insert');
@@ -213,6 +215,16 @@ describe('AC-TASK-001 listTasks (per-project, with assignee + deps)', () => {
     h.result.value = { data: null, error: { message: 'denied', code: '42501' } };
     await expect(listTasks('p1')).rejects.toMatchObject({ message: 'denied', code: '42501' });
     await expect(listTasks('p1')).rejects.toBeInstanceOf(AppError);
+  });
+});
+
+describe('listTasks for one task page (#3757)', () => {
+  it('asks for the subtasks and the named tasks only', async () => {
+    h.result.value = { data: [], error: null };
+    h.calls.or.length = 0;
+    await listTasks('p1', { relatedTo: { taskId: 't1', ids: ['d1', 'd2'] } });
+    await listTasks('p1', { relatedTo: { taskId: 't1', ids: [] } });
+    expect(h.calls.or).toEqual(['parent_task_id.eq.t1,id.in.(d1,d2)', 'parent_task_id.eq.t1']);
   });
 });
 

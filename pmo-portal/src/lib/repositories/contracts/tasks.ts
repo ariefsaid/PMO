@@ -2,13 +2,14 @@
 import type {
   SubtaskDraft,
   TaskRow, TaskDueRow, CalendarTask, TaskWithRefs, TaskInput, TaskPatch, TaskStatus, MyTask, TaskLinkedRecord, RecordLinkType,
+  TaskRelation,
 } from '@/src/lib/db/tasks';
 import type { ProjectTaskTabRead } from '@/src/lib/db/projectTaskTab';
 
 export interface TaskRepository {
   listTab(projectId: string): Promise<ProjectTaskTabRead>;
   /** Per-project tasks with assignee + dependency edges. */
-  list(projectId: string, opts?: { workOrderId?: string | 'none'; signal?: AbortSignal }): Promise<TaskWithRefs[]>;
+  list(projectId: string, opts?: { workOrderId?: string | 'none'; relatedTo?: TaskRelation; signal?: AbortSignal }): Promise<TaskWithRefs[]>;
   /** #2531: the open (not Done, not archived) tasks of one work order, with assignee and due date. */
   listOpenByWorkOrder(workOrderId: string, signal?: AbortSignal): Promise<TaskWithRefs[]>;
   /** #3282: how many live (not archived) tasks name one work order — the SPK Tasks tab's count. */

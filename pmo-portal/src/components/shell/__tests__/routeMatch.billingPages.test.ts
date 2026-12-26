@@ -3,8 +3,8 @@ import { breadcrumbForPath, railParentForPath } from '../routeMatch';
 
 describe('billing pages read Finance > page and have their own rail entries', () => {
   it.each([
-    ['/finance/billing-board', 'Billing board', 'finance:billingBoard.title'],
-    ['/finance/billing-plan', 'Billing plan', 'finance:billingPlan.title'],
+    ['/finance/billing-board', 'Billing board', 'shell.nav.billingBoard'],
+    ['/finance/billing-plan', 'Billing plan', 'shell.nav.billingPlan'],
   ])('%s resolves its title with Finance as the parent', (path, label, i18nKey) => {
     const crumbs = breadcrumbForPath(path);
     expect(crumbs.map((c) => c.label)).toEqual(['Finance', label]);

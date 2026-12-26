@@ -14,13 +14,15 @@ import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
 import { crewsKey } from './listFirstReads';
 import { orgSwitchQuery } from './useOrgSwitch';
-import { subjectDocumentsQuery } from './recordDetails';
+import { certificateViewQuery, incidentQuery, incomingPaymentQuery, meetingQuery, procurementDetailQuery, quantityChangeQuery, salesInvoiceQuery, siteReportQuery, subjectDocumentsQuery } from './recordDetails';
+import { taskQuery } from './useTasks';
 import { erpPurchasesQuery, projectConsumptionQuery, salesInvoicesQuery } from './projectArea';
 import { defaultMonthRange, monthRangeDates } from '@/src/lib/stockFormat';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { EXPIRY_WINDOW_DAYS } from '@/src/lib/db/documentExpiry';
 import { isPriceVisibilityResolved } from '@/src/lib/priceReadPath';
 import { addDays, addMonths } from '@/src/lib/reports/months';
+import { monthOf } from '@/src/lib/journals/journalRange';
 
 /**
  * What a page reads first, started while the page's code still downloads. Every key is the page hook's own, so the page
@@ -71,6 +73,9 @@ const workInHandReads: PageReads = ({ identity: { orgId }, start, may }) => {
 const expiringDocuments: Page = {
   reads: ({ identity: { orgId }, start }) => void start({ queryKey: ['document-expiry', orgId, EXPIRY_WINDOW_DAYS], queryFn: () => repositories.documentExpiry.listExpiring(EXPIRY_WINDOW_DAYS) }),
 };
+
+const stockUnits = (orgId: string): FirstRead => ({ queryKey: ['stock-units', orgId, 'all'], queryFn: () => repositories.stock.master.listUnits(true) });
+const equipmentAssets: PageReads = ({ identity: { orgId }, start }) => void start(firstPage(['equipment-assets', orgId, 'pages'], () => repositories.equipment.listAssets(0), 0));
 
 interface Page { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: PageReads }
 const PAGES: Record<string, Page> = {
@@ -186,7 +191,6 @@ const PAGES: Record<string, Page> = {
   '/stock/ledger': {
     feature: 'stock',
     reads: ({ client, identity: { orgId, userId }, start }) => {
-      void start({ queryKey: ['stock-items', orgId, 'all'], queryFn: () => repositories.stock.master.listItems(true) });
       void start(stockWarehouses(orgId));
       void start(firstPage(['stock-ledger', orgId, {}], () => repositories.stock.reports.ledgerPage({ limit: STOCK_LEDGER_PAGE_SIZE }, readStockItemTags(client, orgId, userId))));
     },
@@ -199,9 +203,94 @@ const PAGES: Record<string, Page> = {
       void start(orgSwitchQuery(orgId, 'stockWoTransfers'));
     },
   },
-  '/equipment': {
+  '/equipment': { reads: equipmentAssets },
+  '/equipment/assets': { reads: equipmentAssets },
+  '/quantity-changes': { reads: ({ identity: { orgId }, start }) => void start({ queryKey: ['quantity-changes', orgId, 'list', {}, 0], queryFn: () => repositories.quantityChange.list({}, 0) }) },
+  '/people': { reads: ({ identity: { orgId }, start }) => void start({ queryKey: ['people', orgId, 'list', 'active'], queryFn: () => repositories.people.list('active') }) },
+  '/finance/billing-board': {
+    feature: 'revenue',
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (may('view', 'billingWork') && isPriceVisibilityResolved()) void start({ queryKey: ['billing-board', orgId, null], queryFn: () => repositories.billingStages.readBoard(null) });
+    },
+  },
+  '/finance/billing-plan': {
+    feature: 'revenue',
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (!may('view', 'billingPlan') || !isPriceVisibilityResolved()) return;
+      void start({ queryKey: ['billing-plan-candidates', orgId, null, null], queryFn: () => repositories.billingStages.readPlanCandidates(null) });
+      void start({ queryKey: ['billing-plan-settings', orgId], queryFn: () => repositories.billingStages.getPlanSettings() });
+    },
+  },
+  '/journals': {
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (!may('view', 'finance')) return;
+      const { from, to } = monthOf(orgDayNow());
+      void start({ queryKey: ['journals', orgId, from, to], queryFn: () => repositories.journal.list(from, to) });
+      void start({ queryKey: ['journal-ledger-setup', orgId], queryFn: () => repositories.journal.ledgerSetup() });
+    },
+  },
+  '/safety': {
     reads: ({ identity: { orgId }, start }) => {
-      void start(firstPage(['equipment-assets', orgId, 'pages'], () => repositories.equipment.listAssets(0), 0));
+      void start({ queryKey: ['safety-days', orgId, 'summary', null, null], queryFn: () => repositories.safetyDay.getSummary(null, null) });
+      void start({ queryKey: ['safety-targets', orgId], queryFn: () => repositories.safetyDay.getTargets(), ...SESSION_QUERY_OPTIONS });
+    },
+  },
+  '/stock/materials': {
+    feature: 'stock',
+    reads: ({ identity: { orgId }, start }) => {
+      void start({ queryKey: ['stock-items', orgId, 'page', false, '', '', false, false, null, null, null, 'code', 'asc', 1, 50], queryFn: () => repositories.stock.master.listItemsPage({ search: '', needsQualityCheck: false, needsHeatNumber: false, includeArchived: false, page: 1, pageSize: 50 }) });
+      void start(stockUnits(orgId));
+      void start({ queryKey: ['stock-material-categories', orgId], queryFn: () => repositories.stock.master.listMaterialCategories() });
+      void start({ queryKey: ['stock-on-hand', orgId, 'per-item'], queryFn: () => repositories.stock.reports.itemQuantities() });
+    },
+  },
+  '/stock/setup': { feature: 'stock', reads: ({ identity: { orgId }, start }) => void start(stockUnits(orgId)) },
+  '/stock/reorder': {
+    feature: 'stock',
+    reads: ({ client, identity: { orgId, userId }, start }) => {
+      void start({ queryKey: ['stock-below-reorder', orgId], queryFn: () => repositories.stock.reorder.worklist(readStockItemTags(client, orgId, userId)) });
+      void start(stockUnits(orgId));
+    },
+  },
+  '/stock/at-risk': {
+    feature: 'stock',
+    reads: ({ identity: { orgId }, start }) => { if (isPriceVisibilityResolved()) void start({ queryKey: ['stock-at-risk', orgId], queryFn: () => repositories.stock.reports.atRisk() }); },
+  },
+  '/stock/transfers': {
+    feature: 'stock',
+    reads: async ({ client, identity, start }) => {
+      const { orgId } = identity;
+      const { stockTransfersRepository: transfers } = await import('@/src/lib/repositories/stockTransfers');
+      const settingsKey = ['stock-transfer-settings', orgId];
+      await start({ queryKey: settingsKey, queryFn: () => transfers.settings.get(), staleTime: 60_000 });
+      // The page lists transfers only where the organisation sends and receives in two steps.
+      if (client.getQueryData<{ mode?: string }>(settingsKey)?.mode !== 'two_step' || !identity.isCurrent()) return;
+      void start({ queryKey: ['stock-transfers', orgId, 'all'], queryFn: () => transfers.list(undefined) });
+      void start({ queryKey: ['stock-proof-status', orgId, 'outstanding'], queryFn: () => transfers.proofStatus({ status: 'outstanding' }) });
+    },
+  },
+  '/stock/usage-standards': {
+    feature: 'stock',
+    reads: ({ identity: { orgId }, start }) => {
+      const standards = import('@/src/lib/repositories/usageStandards');
+      const filter = { includeArchived: false, page: 0 };
+      void start({ queryKey: ['usage-standards', orgId, 'list', filter], queryFn: () => standards.then(({ usageStandardRepository }) => usageStandardRepository.list(filter)) });
+      void start({ queryKey: ['usage-standards', orgId, 'match-counts'], queryFn: () => standards.then(({ usageStandardRepository }) => usageStandardRepository.matchCounts()) });
+    },
+  },
+  '/timesheets/review': {
+    feature: 'timesheets',
+    reads: ({ identity: { orgId, userId }, start, may }) => {
+      if (!may('review', 'timesheet')) return;
+      const input = { from: '', to: '', projectId: '', personId: '', search: '', page: 1, pageSize: 25 };
+      void start({ queryKey: ['timesheets', 'review', orgId, userId, input], queryFn: () => repositories.timesheet.listReviewPage(input) });
+    },
+  },
+  '/views': { feature: 'user_views', reads: ({ identity: { orgId }, start }) => void start({ queryKey: ['user_views', orgId], queryFn: () => repositories.userView.list(), ...SESSION_QUERY_OPTIONS }) },
+  '/imprest': {
+    feature: 'imprest',
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (may('view', 'imprestFloat')) void start({ queryKey: ['imprest-floats', orgId, 'pages', {}, 1], queryFn: () => repositories.imprest.listFloats(1) });
     },
   },
   '/projects': {
@@ -229,15 +318,14 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       const { orgId } = identity;
       const today = orgDayNow();
       const usage = { assetId, from: addMonths(today, -11), to: today };
-      void start(firstPage(['equipment-assets', orgId, 'pages'], () => repositories.equipment.listAssets(0), 0));
+      void start({ queryKey: ['equipment-assets', orgId, 'one', assetId], queryFn: () => repositories.equipment.getAsset(assetId) });
       if (!client.getQueryData(projectKeys.all(orgId))) void start({ queryKey: [...projectKeys.all(orgId), 'picker'], queryFn: () => repositories.project.listPickerOptions() });
       void start({ queryKey: ['equipment-usage-totals', orgId, usage], queryFn: () => repositories.equipment.listUsageTotals(usage) });
-      void start({ queryKey: ['equipment-usage', orgId, usage], queryFn: () => repositories.equipment.listUsage(usage) });
       void start(subjectDocumentsQuery(orgId, 'equipment', assetId));
       // The page hides the rental terms while someone views as another role. An equipment officer's right depends on who owns the machine.
       if (identity.role === identity.profileRole && can('manage', 'equipmentAvailability', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null, record: { ownership: 'owned' } })) void start({ queryKey: ['equipment-availability', orgId, 'terms', assetId], queryFn: () => repositories.equipmentAvailability.listRentalTerms(assetId) });
       if (!may('view', 'equipmentCosting')) return;
-      void start({ queryKey: ['equipment-costing', orgId, false], queryFn: () => repositories.equipment.listCosting(false) });
+      void start({ queryKey: ['equipment-costing', orgId, false, assetId], queryFn: () => repositories.equipment.listCosting(false, assetId) });
       void start({ queryKey: ['equipment-allocations', orgId, usage], queryFn: () => repositories.equipment.listAllocations(usage) });
     },
   },
@@ -250,6 +338,19 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       void start(projectConsumptionQuery(orgId, id, from, to));
     },
   },
+  // The record itself, under the page's own key, so it loads beside the page's code (#3757). Records with amounts wait for the price answer.
+  '/procurement/': { feature: 'procurement', reads: (id, { identity: { orgId, userId, profileRole }, start }) => { if (isPriceVisibilityResolved()) void start(procurementDetailQuery(orgId, id, userId, profileRole)); } },
+  '/sales-invoices/': { feature: 'sales_invoices', reads: (id, { identity: { orgId }, start, may }) => { if (may('view', 'salesInvoice') && isPriceVisibilityResolved()) void start(salesInvoiceQuery(orgId, id)); } },
+  '/incoming-payments/': { reads: (id, { identity: { orgId }, start, may }) => { if (may('view', 'salesInvoice') && isPriceVisibilityResolved()) void start(incomingPaymentQuery(orgId, id)); } },
+  '/quantity-changes/': { reads: (id, { identity: { orgId }, start }) => { if (isPriceVisibilityResolved()) void start(quantityChangeQuery(orgId, id)); } },
+  '/subcontract-certificates/': { feature: 'procurement', reads: (id, { identity: { orgId }, start }) => { if (isPriceVisibilityResolved()) void start(certificateViewQuery(orgId, id)); } },
+  '/meetings/': { reads: (id, { identity: { orgId }, start }) => void start(meetingQuery(orgId, id)) },
+  '/incidents/': { feature: 'incidents', reads: (id, { identity: { orgId }, start }) => void start(incidentQuery(orgId, id)) },
+  '/site-reports/': { reads: (id, { identity: { orgId }, start }) => void start(siteReportQuery(orgId, id)) },
+  '/tasks/': { reads: (id, { identity: { orgId }, start }) => { const { queryKey, queryFn } = taskQuery(orgId, id); void start({ queryKey, queryFn }); } },
+  '/material-requests/': { reads: (id, { identity: { orgId }, start }) => void start({ queryKey: ['material-requests', orgId, 'one', id], queryFn: () => import('@/src/lib/repositories/materialRequests').then(({ materialRequestRepository }) => materialRequestRepository.get(id)) }) },
+  '/stock/documents/': { feature: 'stock', reads: (id, { identity: { orgId }, start }) => void start({ queryKey: ['stock-document', orgId, id], queryFn: () => repositories.stock.documents.get(id) }) },
+  '/stock/transfers/': { feature: 'stock', reads: (id, { identity: { orgId }, start }) => void start({ queryKey: ['stock-transfer', orgId, id], queryFn: () => import('@/src/lib/repositories/stockTransfers').then(({ stockTransfersRepository }) => stockTransfersRepository.get(id)) }) },
   '/companies/': {
     feature: 'crm',
     // The company's projects and purchases carry prices, so the page starts those itself.
@@ -265,7 +366,6 @@ const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; read
       if (!may('view', 'contact')) return;
       void start({ queryKey: ['contact', orgId, id], queryFn: () => repositories.contact.get(id) });
       void start(firstPage(['contact-meetings', orgId, id], () => repositories.meeting.listForContact(id, 0), 0));
-      void start({ queryKey: ['companies', orgId, 'options'], queryFn: ({ signal }) => repositories.company.listOptions(signal), staleTime: 5 * 60_000 });
     },
   },
   '/views/': {

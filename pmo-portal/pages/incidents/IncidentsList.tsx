@@ -101,7 +101,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
     workOrderId,
   });
   const { data, isPending, isError, isPlaceholderData, refetch } = list;
-  const workOrders = useProjectWorkOrders(scope?.projectId ?? '', Boolean(scope?.projectId));
+  const workOrders = useProjectWorkOrders(scope?.projectId ?? '', Boolean(scope?.projectId) && values.groupBy === 'workOrder');
   const workOrderLabels = useMemo(() => new Map((workOrders.data ?? []).map((workOrder) => [
     workOrder.id,
     workOrder.wo_number ? `${workOrder.wo_number} · ${workOrder.title}` : workOrder.title,
@@ -151,7 +151,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   const columns = useMemo(() => incidentColumns({ t, tStatus, assigneeName }), [t, tStatus, assigneeName]);
   const columnVisibility = useColumnVisibility('incidents', columns, currentUser?.id);
 
-  const projectOptions = useProjectOptions();
+  const projectOptions = useProjectOptions({ enabled: !isScoped });
   const filterDefs = useMemo(() => (isScoped ? [] : incidentFilterDefs(t, projectOptions.data ?? [])), [isScoped, t, projectOptions.data]);
   const groupOptions = useMemo(() => [
     ...incidentGroupOptions(t),

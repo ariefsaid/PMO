@@ -6,6 +6,7 @@ import React from 'react';
 
 /** #2578 the work order's quantity change section: the count beside the limit, the doorway, and who sees a Raise button (AC-QCR-006). */
 const h = vi.hoisted(() => ({
+  sharedError: false, fallback: [] as unknown[], fallbackEnabled: [] as boolean[],
   may: true, budget: { request_count: 2, request_limit: 2 as number | null },
   list: [{ id: 'q1', created_at: '2026-03-10T08:00:00Z', author_name: 'Pat PM', status: 'draft' }] as unknown[], over: [{ boq_item_id: 'b1', open_request_id: null, earning_basis: 'unit_rate' }] as unknown[], allocated: [{ boq_item_id: 'b1' }] as unknown[],
 }));
@@ -14,8 +15,9 @@ vi.mock('@/src/hooks/useQuantityChanges', () => ({
   useQuantityChangeRequests: () => ({ data: { rows: h.list, hasMore: false }, isPending: false, isError: false, refetch: vi.fn() }),
   useWorkOrderRequestBudget: () => ({ data: h.budget }),
   useOverContract: () => ({ data: h.over }),
-  useWorkOrderAllocatedLines: () => ({ data: h.allocated }),
+  useWorkOrderAllocatedLines: (_id: string, enabled = true) => { h.fallbackEnabled.push(enabled); return { data: enabled ? h.fallback : undefined }; },
 }));
+vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrderAllocations: () => (h.sharedError ? { data: undefined, isError: true } : { data: h.allocated, isError: false }) }));
 vi.mock('../quantityChanges/RaiseQuantityChangeDialog', () => ({ RaiseQuantityChangeDialog: () => null }));
 
 import { QuantityChangesSection } from './QuantityChangesSection';
@@ -23,11 +25,21 @@ import { QuantityChangesSection } from './QuantityChangesSection';
 const renderIt = (status = 'Issued') => render(<MemoryRouter><QuantityChangesSection workOrderId="w1" projectId="p1" status={status} /></MemoryRouter>);
 
 beforeEach(() => {
+  h.sharedError = false; h.fallback = []; h.fallbackEnabled = [];
   h.may = true; h.budget = { request_count: 2, request_limit: 2 };
   h.over = [{ boq_item_id: 'b1', open_request_id: null, earning_basis: 'unit_rate' }]; h.allocated = [{ boq_item_id: 'b1' }];
 });
 
 describe('QuantityChangesSection', () => {
+  it('W4 shares the page allocation read and reads its own copy only when that read failed', () => {
+    const view = renderIt();
+    expect(h.fallbackEnabled.every((e) => e === false)).toBe(true);
+    view.unmount();
+    h.sharedError = true; h.fallback = [{ boq_item_id: 'b1' }]; h.fallbackEnabled = [];
+    renderIt();
+    expect(h.fallbackEnabled.at(-1)).toBe(true);
+  });
+
   it('shows the request count beside the limit and says when it is reached; the raise action is disabled', () => {
     renderIt();
     expect(screen.getByTestId('wo-qcr-count').textContent).toMatch(/2 \/ 2/);

@@ -477,7 +477,7 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         env:
           REQUIRE_BUILD: '1'
-        run: npx vitest run src/lib/build/pageFiles.test.ts
+        run: npx vitest run src/lib/build/pageFiles.test.ts src/lib/build/chunkCount.test.ts
       - name: Lock wrapper process tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         working-directory: .

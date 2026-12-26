@@ -36,6 +36,10 @@ export function useProofStatus(status?: 'outstanding' | 'complete', enabled = tr
   // react-query refetches on window focus by default; the explicit true below was that default restated.
   return useOrgQuery(['stock-proof-status', status ?? 'all'], () => repo.proofStatus({ status }), { enabled });
 }
+/** The proof status of one transfer: its own page needs no other row (#3757). */
+export function useTransferProofStatus(transferId: string | undefined) {
+  return useOrgQuery(['stock-proof-status', 'one', transferId], async () => (await repo.proofStatus({ movementId: transferId }))[0] ?? null, { enabled: Boolean(transferId) });
+}
 /** After any transfer write the transfers, on-hand and proof reads are stale. */
 export function useTransferRefresh() {
   const qc = useQueryClient();

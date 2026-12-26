@@ -73,7 +73,7 @@ const CompanyDetail: React.FC = () => {
   const contactsInCompany = useContactsByCompany(companyId);
   const projectsOfCompany = useProjectsByClient(companyId);
   const procurementOfCompany = useProcurementsByVendor(companyId);
-  const ownership = useDomainOwnershipMode('companies');
+  const ownership = useDomainOwnershipMode('companies', { orgBinding: false });
   const ownershipReady = ownership.mode === 'pmo' || ownership.mode === 'external';
   const externalCompanies = ownership.mode === 'external';
   const mappings = useCompanyPartyMappings(companyId ? [companyId] : [], externalCompanies);

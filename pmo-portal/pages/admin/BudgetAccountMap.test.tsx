@@ -120,7 +120,7 @@ interface PageSeeds {
 
 const ORG_ID = 'org1';
 const MAP_KEY = ['budget-category-account-map'];
-const BINDINGS_KEY = ['account-map-accounting-bindings', ORG_ID];
+const BINDINGS_KEY = ['integrations', 'bindings', ORG_ID];
 const CHART_KEY = ['uxs11', 'account-catalogue', ORG_ID];
 
 const ACTIVE_BINDING = [{ external_tier: 'erpnext', status: 'active' }];

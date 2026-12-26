@@ -1,7 +1,8 @@
 import { useContext, useEffect, useMemo } from 'react';
-import { QueryClientContext, useQuery } from '@tanstack/react-query';
+import { QueryClientContext, useQuery, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOrgId } from '@/src/hooks/useOrgId';
+import type { HomeNeedsSnapshot } from '@/src/lib/db/homeNeeds';
 import { readWaitingForYouCount } from '@/src/lib/db/waitingDecisions';
 import { BADGE_COUNT_STALE_TIME } from '@/src/lib/queryPolicies';
 
@@ -51,6 +52,33 @@ function forget(): void {
   try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable: nothing was kept */ }
 }
 
+/** How long the count waits for a Home read in flight, and how old a finished one may be. */
+const HOME_WAIT_MS = 5_000;
+const HOME_FRESH_MS = 30_000;
+/** The Finance page starts that read in the same moment as the count, so the count looks for it a moment later. */
+const SAME_MOMENT_MS = 50;
+
+/**
+ * Home's own read (`my_home_needs`, also on the Finance page) already lists every waiting item, so counting again beside it does the same work twice in the
+ * database (#3757). Undefined = count in the database: Home is not read, is late, failed, has a failed part, or a decision came after it.
+ */
+async function countFromHome(client: QueryClient, key: readonly unknown[], orgId: string, userId: string): Promise<number | undefined> {
+  await new Promise((resolve) => { setTimeout(resolve, SAME_MOMENT_MS); });
+  const home = client.getQueryCache().findAll({ queryKey: ['home-needs', orgId, userId] })
+    .find((q) => q.state.fetchStatus === 'fetching' || Date.now() - q.state.dataUpdatedAt < HOME_FRESH_MS);
+  if (!home) return undefined;
+  if (home.state.fetchStatus === 'fetching') {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>((resolve) => { timer = setTimeout(resolve, HOME_WAIT_MS); });
+    await Promise.race([home.promise?.catch(() => undefined), late]);
+    clearTimeout(timer);
+  }
+  const { data, status, fetchStatus, isInvalidated } = home.state;
+  if (status !== 'success' || fetchStatus === 'fetching' || isInvalidated || client.getQueryState(key)?.isInvalidated) return undefined;
+  const { counts, failed } = data as HomeNeedsSnapshot;
+  return failed.length ? undefined : Object.values(counts).reduce((sum, n) => sum + n, 0);
+}
+
 /** React to the waiting facts' own invalidations (the cache's `invalidate` action); the count key itself is not in the set, so this never loops. */
 function useRefreshCountOnWaitingFacts(key: readonly unknown[]): void {
   const client = useContext(QueryClientContext);
@@ -79,7 +107,7 @@ export function useLiveWaitingForYouCount(enabled: boolean) {
   return useQuery({
     queryKey: key,
     queryFn: async ({ signal }) => {
-      const count = await readWaitingForYouCount({ signal });
+      const count = (await countFromHome(client!, key, orgId!, userId!)) ?? await readWaitingForYouCount({ signal });
       if (!signal.aborted) remember(key, count); // a count that a decision overtook is not kept
       return count;
     },

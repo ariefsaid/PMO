@@ -211,7 +211,16 @@ const DOC_PAGE = STOCK_DOCUMENTS_PAGE_SIZE;
 export function useStockOnHand(f: { warehouseId?: string; itemId?: string; includeZero?: boolean }, enabled = true) {
   const readTags = useReadStockItemTags();
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-on-hand', orgId, f], queryFn: () => repositories.stock.reports.onHand(f, readTags), enabled: Boolean(orgId) && enabled });
+  return useQuery({
+    queryKey: ['stock-on-hand', orgId, f],
+    queryFn: () => repositories.stock.reports.onHand(f, readTags),
+    enabled: Boolean(orgId) && enabled,
+  });
+}
+/** One quantity per material over all locations (3099): the materials list shows only that, so it reads no balances. */
+export function useStockItemQuantities() {
+  const orgId = useAuth().currentUser?.org_id;
+  return useQuery({ queryKey: ['stock-on-hand', orgId, 'per-item'], queryFn: () => repositories.stock.reports.itemQuantities(), enabled: Boolean(orgId) });
 }
 /** One server page of the on-hand list (2879). The previous page stays on screen while the next one loads, so paging and typing never blank the table. */
 export function useStockOnHandPage(f: StockOnHandPageFilter, enabled = true) {

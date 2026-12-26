@@ -114,7 +114,7 @@ const BudgetAccountMap: React.FC = () => {
   // anyone who is shown the suggestions block (categories still unmapped); nobody else sees any of it.
   const orgId = useAuth().currentUser?.org_id;
   const basisQuery = useQuery({
-    queryKey: ['account-map-accounting-bindings', orgId],
+    queryKey: ['integrations', 'bindings', orgId],
     queryFn: () => repositories.integrations.listBindings(orgId!),
     enabled: Boolean(orgId),
   });

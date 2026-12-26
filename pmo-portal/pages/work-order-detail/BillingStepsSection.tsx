@@ -23,7 +23,7 @@ import { Drawer } from '@/src/components/templates/Drawer';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { useDocuments } from '@/src/hooks/useDocuments';
+import { useDocuments, useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useStepTemplateMutations, useWorkOrderStepMutations, useWorkOrderSteps } from '@/src/hooks/useBillingSteps';
@@ -55,8 +55,8 @@ const LIGHT_KEYS = new Set(BUILT_IN_ROLES.filter((r) => r.tier === 'field').map(
 /** An added step's owner is a job role; a field account owns no step (the database refuses it), so it is not offered. */
 const FULL_ROLE_KEYS = BUILT_IN_ROLES.filter((r) => r.tier !== 'field').map((r) => r.key);
 
-const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId: string; today: string; issued: boolean; onError: (m: string | null) => void }> = ({
-  step, steps, projectId, today, issued, onError,
+const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId: string; today: string; issued: boolean; titleOfNamed: (id: string) => string | undefined; onError: (m: string | null) => void }> = ({
+  step, steps, projectId, today, issued, titleOfNamed, onError,
 }) => {
   const { t } = useTranslation('billingSteps');
   const auth = useContext(AuthContext);
@@ -75,9 +75,11 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
   const canAct = !viewOnly && issued && status === 'current' && mayActOnStep(actor, step);
   const canAttach = !viewOnly && issued && status !== 'done' && status !== 'skipped' && mayActOnStep(actor, step);
   const users = useUsers({ enabled: canAct });
-  const documents = useDocuments(projectId);
+  // The row names the attached documents from the parent's read by id; the whole register is read when the drawer opens.
+  const [open, setOpen] = useState(false);
+  const documents = useDocuments(projectId, open);
   const eligible = (documents.data ?? []).filter((d) => (d.status === 'Issued' || d.status === 'Approved') && Boolean(d.file_path));
-  const titleOf = (id: string) => (documents.data ?? []).find((d) => d.id === id)?.title ?? t('document', 'Document');
+  const titleOf = (id: string) => (documents.data ?? []).find((d) => d.id === id)?.title ?? titleOfNamed(id) ?? t('document', 'Document');
   // #3404: a person who has left is not offered for a step, but a step already named to one keeps that person, marked inactive.
   const people = offerablePeople(users.data ?? [], step.assigneeId)
     .filter((u) => u.status === 'disabled' || !(u.built_in_role && LIGHT_KEYS.has(u.built_in_role)));
@@ -93,7 +95,6 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
 
   const canEvidence = !viewOnly && may('manage', 'orgAccounting');
   const hasControls = canAct || canAttach || canEvidence;
-  const [open, setOpen] = useState(false);
   const docLink = (documentId: string) => <Link to={`/projects/${encodeURIComponent(projectId)}/documents?open=${encodeURIComponent(documentId)}`} className="font-medium text-primary-text hover:underline">{titleOf(documentId)}</Link>;
 
   // The row is for scanning: which step, whose, how late, which documents. Everything that changes it opens on the right.
@@ -268,6 +269,8 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
   const checklistEdit = useOrgSwitch('workOrderChecklist');
   const formId = useId();
   const query = useWorkOrderSteps(workOrderId);
+  const attachedIds = (query.data ?? []).flatMap((s) => s.documents.flatMap((d) => (d.documentId ? [d.documentId] : [])));
+  const named = useWorkOrderDocuments(projectId, workOrderId, attachedIds, attachedIds.length > 0 && status !== 'Draft');
   const stepsHold = useHeldFailure(query.isError, query.isPending, { identity: workOrderId, fetching: query.isFetching });
   const [refusal, setRefusal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -305,7 +308,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
             : t('allDone', 'Every billing step is finished.')}
         </p>
         <ol aria-label={title} className="mt-3 divide-y divide-border" data-testid="wo-billing-steps">
-          {steps.map((s) => <StepRow key={s.id} step={s} steps={steps} projectId={projectId} today={today} issued={issued} onError={setRefusal} />)}
+          {steps.map((s) => <StepRow key={s.id} step={s} steps={steps} projectId={projectId} today={today} issued={issued} titleOfNamed={(id) => (named.data ?? []).find((d) => d.id === id)?.title} onError={setRefusal} />)}
         </ol>
       </>}
     {adding && canAdd && <AddStepForm id={formId} workOrderId={workOrderId} steps={steps} onClose={() => setAdding(false)} onError={setRefusal} />}

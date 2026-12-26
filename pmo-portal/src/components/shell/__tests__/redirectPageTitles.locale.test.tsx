@@ -24,6 +24,6 @@ describe('redirected page titles', () => {
       expect(view.container.querySelector('[aria-current="page"]')).toHaveTextContent(expected);
       view.unmount();
     }
-    expect(breadcrumbForPath(path)[0].i18nKey).toMatch(/^(dashboard|financeHub):/);
+    expect(breadcrumbForPath(path)[0].i18nKey).toMatch(/^(dashboard:|shell\.nav\.)/);
   });
 });

@@ -104,10 +104,9 @@ export async function createDay(workOrderId: string, workDate: string): Promise<
 }
 
 export async function getDay(id: string): Promise<SafetyDayDetail | null> {
-  const { data, error } = await supabase.from('safety_days').select(DAY_COLS).eq('id', id).maybeSingle();
-  if (error) fail(error);
-  if (!data) return null;
-  const [fitness, talks, attendees, photos, checklist, permits, officer] = await Promise.all([
+  // The child reads need only the id, so they start with the day row (#3757).
+  const [{ data, error }, fitness, talks, attendees, photos, checklist, permits, officer] = await Promise.all([
+    supabase.from('safety_days').select(DAY_COLS).eq('id', id).maybeSingle(),
     fetchAllPages((f, t) => supabase.from('safety_fitness_checks').select('id, worker_id, visitor_name, check_type_id, result, note').eq('day_id', id).order('id').range(f, t)),
     fetchAllPages((f, t) => supabase.from('safety_toolbox_talks').select('id, topic, presenter, held_at').eq('day_id', id).order('held_at').order('id').range(f, t)),
     fetchAllPages((f, t) => supabase.from('safety_toolbox_attendees').select('id, talk_id, worker_id, visitor_name').eq('day_id', id).order('id').range(f, t)),
@@ -116,6 +115,8 @@ export async function getDay(id: string): Promise<SafetyDayDetail | null> {
     fetchAllPages((f, t) => supabase.from('safety_permits').select('id, permit_number, type_id, valid_from, valid_to, issued_by, state').eq('day_id', id).order('valid_from').order('id').range(f, t)),
     fetchAllPages((f, t) => supabase.from('safety_officer_entries').select('id, body, near_misses, observations, incident_id, author_id, created_at').eq('day_id', id).order('created_at').order('id').range(f, t)),
   ]);
+  if (error) fail(error);
+  if (!data) return null;
   return {
     day: data as SafetyDay,
     fitness: fitness.map((r) => ({ ...r, result: r.result as SafetyFitnessCheck['result'] })),

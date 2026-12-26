@@ -5,7 +5,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import Clearance from './Clearance';
 
 const h = vi.hoisted(() => ({ people: [] as Array<{ id: string; name: string; code: string }>, items: [] as Array<{ id: string; name: string; is_required: boolean; target_days: number | null }> }));
-vi.mock('@/src/hooks/usePeople', () => ({ usePeople: () => ({ data: h.people, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/usePeople', () => ({ usePeoplePage: ({ page, pageSize }: { page: number; pageSize: number }) => ({ data: { rows: h.people.slice((page - 1) * pageSize, page * pageSize), total: h.people.length }, isPending: false, isError: false, isPlaceholderData: false }) }));
 vi.mock('@/src/hooks/useClearance', () => ({
   useClearanceItems: () => ({ data: h.items, isPending: false, isError: false }),
   useClearanceSummary: () => ({ data: [], isPending: false, isError: false }),

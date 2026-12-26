@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
@@ -90,6 +90,6 @@ describe('administration sections render inside the settings template', () => {
   it('People', () => { const { container } = render(<MemoryRouter><PeoplePanel {...props} /></MemoryRouter>); inTemplate(container); expect(screen.getByTestId('administration-panel-people')).toBeInTheDocument(); });
   it('Accounting', () => { const { container } = render(<MemoryRouter><AccountingPanel {...props} /></MemoryRouter>); inTemplate(container); expect(container.querySelector('#accounting-tax')).not.toBeNull(); });
   it('Projects', () => { const { container } = render(<MemoryRouter><ProjectsPanel {...props} /></MemoryRouter>); inTemplate(container); expect(container.querySelector('#projects-site')).not.toBeNull(); });
-  it('Integrations', () => { const { container } = render(<MemoryRouter><IntegrationsPanel {...props} /></MemoryRouter>); inTemplate(container); expect(screen.getByText('integrations view')).toBeInTheDocument(); expect(screen.getByText('scheduled reports').closest('[data-settings-section]')).not.toBeNull(); });
+  it('Integrations', () => { const { container } = render(<MemoryRouter><IntegrationsPanel {...props} /></MemoryRouter>); expect(screen.getByText('integrations view')).toBeInTheDocument(); fireEvent.click(screen.getByRole('button', { name: 'Organization settings' })); inTemplate(container); expect(screen.getByText('scheduled reports').closest('[data-settings-section]')).not.toBeNull(); });
   it('Modules', () => { const { container } = render(<OrgModules />); inTemplate(container); expect(screen.getByRole('region', { name: 'Stock' })).toBeInTheDocument(); });
 });

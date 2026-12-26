@@ -76,7 +76,7 @@ vi.mock('@/src/hooks/useContacts', () => ({
 
 vi.mock('@/src/hooks/useCompanies', () => ({
   useCompanyOptions: () => h.companies,
-  useCompany: () => ({ data: undefined, isPending: false, isError: true }),
+  useCompany: (id: string) => ({ data: h.companies.data.find((c) => c.id === id) ?? null, isPending: false, isError: h.companies.isError, refetch: h.companies.refetch }),
 }));
 
 import ContactDetail from '../ContactDetail';
@@ -177,7 +177,7 @@ describe('ContactDetail floor — cross-links open the related record', () => {
 });
 
 describe('ContactDetail floor — recoveries', () => {
-  it('floor: company directory Retry re-reads the directory', async () => {
+  it('floor: company name Retry re-reads the company', async () => {
     h.companies.isError = true;
     h.companies.data = [];
     renderPage();

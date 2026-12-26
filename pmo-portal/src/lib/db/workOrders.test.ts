@@ -113,13 +113,13 @@ describe('reads', () => {
   it('#3249 the record read carries its project and the three counts, in ONE request', async () => {
     h.result.value = {
       data: {
-        id: 'wo-1', status: 'Issued', responsible_person: { full_name: 'Field Engineer' },
+        id: 'wo-1', status: 'Issued', responsible_person: { full_name: 'Field Engineer', status: 'active' },
         project: { id: 'p1', name: 'Refinery', project_manager_id: 'pm1', pm: { full_name: 'Project Manager' }, client: { id: 'c1', name: 'Acme' } },
         tasks: [{ count: 3 }], incident_reports: [{ count: 2 }], material_installed_usage_alerts: [{ count: 1 }],
       }, error: null,
     };
     await expect(getWorkOrder('wo-1')).resolves.toMatchObject({
-      id: 'wo-1', responsible_person: { full_name: 'Field Engineer' },
+      id: 'wo-1', responsible_person: { full_name: 'Field Engineer', status: 'active' },
       project: { id: 'p1', name: 'Refinery', project_manager_id: 'pm1', pm: { full_name: 'Project Manager' }, client: { id: 'c1', name: 'Acme' } },
       counts: { openTasks: 3, openIssues: 2, materialAlerts: 1 },
     });
@@ -127,7 +127,7 @@ describe('reads', () => {
     const select = h.calls.selectArgs.at(-1) as string;
     expect(select).toContain('project:projects!work_orders_project_id_fkey');
     expect(select).toContain('client:companies!projects_client_id_fkey');
-    expect(select).toContain('responsible_person:profiles!work_orders_responsible_person_id_fkey(full_name)');
+    expect(select).toContain('responsible_person:profiles!work_orders_responsible_person_id_fkey(full_name, status)');
     expect(select).toContain('pm:profiles!projects_project_manager_id_fkey(full_name)');
     expect(select).toContain('tasks(count)');
     expect(select).toContain('incident_reports(count)');

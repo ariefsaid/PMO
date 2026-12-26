@@ -89,6 +89,13 @@ export async function getStockOnHand(f: { warehouseId?: string; itemId?: string;
   return withStockItemTags(rows, () => tags);
 }
 
+/** Quantity per material over all locations, by item id. A material without stock has no key. */
+export async function getStockItemQuantities(): Promise<Record<string, string>> {
+  const { data, error } = await supabase.rpc('get_stock_item_quantities');
+  if (error) throw toAppError(error);
+  return (data ?? {}) as Record<string, string>;
+}
+
 export interface StockOnHandPageFilter { warehouseId?: string; includeZero?: boolean; search?: string; tag?: string; page: number; pageSize: number }
 
 export async function getStockOnHandPage(f: StockOnHandPageFilter, client: typeof supabase = supabase): Promise<StockOnHandPage> {

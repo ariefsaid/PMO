@@ -7,8 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { FigureHiddenLine, ProgressBar, TaxBasisLabel, useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
-import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
+import { RetryButton } from './RetryButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/lib/ui/cn';
 import { Figure, StatTiles } from '@/src/components/blocks/figures';
@@ -217,7 +217,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean }> 
       {itemsTotal !== null && Math.abs(itemsTotal - approvedNet) >= HALF_CENT && <Note>{contract.itemsAreContract
         ? t('projectDetail.money.itemsExceed', 'Contract items add up to {{amount}}. The shares above use that total.', { amount: whole(itemsTotal) })
         : t('projectDetail.money.itemsBelow', 'Contract items add up to {{amount}} so far. The shares above use the approved contract value.', { amount: whole(itemsTotal) })}</Note>}
-      {invoices.isError && <Note>{t('projectDetail.money.invoiceError', 'Invoice settlement could not be loaded.')} <Button variant="ghost" size="sm" onClick={() => void invoices.refetch()}>{t('common.retry', 'Retry')}</Button></Note>}
+      {invoices.isError && <Note>{t('projectDetail.money.invoiceError', 'Invoice settlement could not be loaded.')} <RetryButton onRetry={() => void invoices.refetch()} /></Note>}
       {cashReceived !== null && paid !== null && paid > cashReceived && (
         <Note>
           {t('projectDetail.money.paidNotReceived', '{{amount}} is settled in accounting but no receipt is matched to it yet.', { amount: whole(paid - cashReceived) })}{' '}
@@ -391,8 +391,8 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
             : t('projectDetail.cost.leftAfterOrders', 'Left after open orders {{amount}}', { amount: whole(remaining) })}</>}
       </p>
       {pos.actualsPending && <Note>{t('projectDetail.cost.spendingChecking', 'Checking spending…')}</Note>}
-      {pos.actualsError && <Note>{t('projectDetail.cost.spendingError', "Couldn't check spending")} <Button variant="ghost" size="sm" onClick={() => void pos.refetchActuals()}>{t('common.retry', 'Retry')}</Button></Note>}
-      {pos.budgetPositionError && <Note>{t('projectDetail.cost.spendingError', "Couldn't check spending")} <Button variant="ghost" size="sm" onClick={() => void pos.refetchActuals()}>{t('common.retry', 'Retry')}</Button></Note>}
+      {pos.actualsError && <Note>{t('projectDetail.cost.spendingError', "Couldn't check spending")} <RetryButton onRetry={() => void pos.refetchActuals()} /></Note>}
+      {pos.budgetPositionError && <Note>{t('projectDetail.cost.spendingError', "Couldn't check spending")} <RetryButton onRetry={() => void pos.refetchActuals()} /></Note>}
       {pos.uncategorized && pos.spent !== null
         ? <Note>{uncategorizedSpendNote(pos.uncategorized.amount, pos.spendCurrency ?? project.currency, t)}</Note>
         : pos.unknown > 0 && pos.spent !== null && <Note>{t('projectDetail.budget.uncategorizedTotalKnown', 'Not split by category')}</Note>}

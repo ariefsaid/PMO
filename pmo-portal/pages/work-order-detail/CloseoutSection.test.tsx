@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   items: undefined as unknown,
   state: { isError: false, refetch: vi.fn() },
   docs: [] as unknown[],
+  registerReads: [] as boolean[], namedReads: [] as Array<{ ids: string[]; enabled: boolean }>,
   closer: null as { closedAt: string | null; closedByName: string | null } | null,
   attach: vi.fn(),
   complete: vi.fn(),
@@ -34,7 +35,10 @@ vi.mock('@/src/hooks/useCloseoutChecklist', () => ({
     completeItem: { mutateAsync: h.complete, isPending: false },
   }),
 }));
-vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: () => ({ data: h.docs, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useDocuments', () => ({
+  useDocuments: (_p: string, enabled = true) => { h.registerReads.push(enabled); return { data: enabled ? h.docs : undefined, isPending: false, isError: false }; },
+  useWorkOrderDocuments: (_p: string, _wo: string, ids: string[], enabled = true) => { h.namedReads.push({ ids, enabled }); return { data: enabled ? (h.docs as Array<{ id: string }>).filter((d) => ids.includes(d.id)) : undefined }; },
+}));
 import { CloseoutSection } from './CloseoutSection';
 
 const doc = (id: string, title: string, status = 'Approved', file: string | null = `o/p/${id}/f.pdf`) => ({ id, title, status, file_path: file });
@@ -57,6 +61,7 @@ function renderIt(props: Partial<React.ComponentProps<typeof CloseoutSection>> =
 }
 
 beforeEach(() => {
+  h.registerReads.length = 0; h.namedReads.length = 0;
   h.role = 'Finance'; h.effectiveRole = null; h.assignOwner.mockClear();
   h.items = items();
   h.state = { isError: false, refetch: vi.fn() };
@@ -80,6 +85,15 @@ describe('CloseoutSection', () => {
     expect(within(rows[2]).getByText('optional')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Current')).toBeInTheDocument(); // an optional item never waits
     expect(screen.getByTestId('closeout-summary')).toHaveTextContent('Required items not done: 1');
+  });
+
+  it('W7 names the attached documents by id and reads the whole register only when an item opens', async () => {
+    const user = renderIt();
+    expect(h.registerReads.every((enabled) => enabled === false)).toBe(true);
+    expect(h.namedReads.at(-1)).toEqual({ ids: ['d1', 'd2'], enabled: true });
+    expect(screen.getByRole('link', { name: 'Certificate A' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Update Item two' }));
+    expect(h.registerReads.at(-1)).toBe(true);
   });
 
   it('AC-WCO-011 Finance marks the current item done with its document and the chosen date', async () => {
