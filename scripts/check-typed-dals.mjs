@@ -74,7 +74,7 @@ const PRE_GATE_DEBT = [
   'src/lib/db/expenseClaims.ts', 'src/lib/db/imprest.ts',
   'src/lib/db/journals.ts', 'src/lib/db/managementPack.ts', 'src/lib/db/materialRequests.ts',
   'src/lib/db/meetings.ts', 'src/lib/db/opportunity.ts',
-  'src/lib/db/orgPlan.ts', 'src/lib/db/orgs.ts',
+  'src/lib/db/orgs.ts',
   'src/lib/db/procurementCrud.ts', 'src/lib/db/procurementFiles.ts', 'src/lib/db/procurementImportSkip.ts',
   'src/lib/db/procurementLedger.ts', 'src/lib/db/procurementLifecycle.ts', 'src/lib/db/procurementPaymentCeiling.ts',
   'src/lib/db/procurementRecords.ts', 
