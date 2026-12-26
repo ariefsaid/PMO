@@ -36,6 +36,12 @@ describe('the reads a project section needs start with the navigation', () => {
     expect(heads).toEqual(['tasks', 'project-overview-read', 'salesInvoices', 'procurements']);
     expect(keys('Admin', 'overview')).toEqual(keys('Admin'));
   });
+  it('(P) an old address starts the reads of the section it opens', () => {
+    pricesKnown();
+    for (const old of ['billing', 'work-orders']) expect(keys('Admin', old)).toEqual(keys('Admin', 'contract'));
+    for (const old of ['schedule', 'team', 'stock', 'margin', 'boq']) expect(keys('Admin', old)).toEqual(keys('Admin', 'overview'));
+    expect(keys('Admin', 'billing').length).toBeGreaterThan(0);
+  });
   it('(N) the summary carries prices, so it does not start before the price answer', () => {
     setHidePricesActive(null);
     expect(keys('Admin').map((key) => key[0])).not.toContain('project-overview-read');

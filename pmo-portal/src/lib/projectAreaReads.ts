@@ -5,6 +5,7 @@ import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
+import { areaFromParam, type Area } from '../../pages/project-detail/projectDetailAreas';
 import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
 import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectOrdersTableQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
@@ -31,15 +32,17 @@ const ISSUE_PARAMS = ['status', 'q', 'due', 'page', 'pageSize'];
  * What a project section shows first, read with the navigation instead of after its code has loaded. The keys and
  * permission checks are the sections' own, and the database still decides what each person may read.
  * A Project Manager's money scope (the page's own read, same key) starts with the project row on every section.
+ * `tab` is the address part: an old address (billing, work-orders, schedule, team) starts the reads of the section it opens.
  */
-export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
+export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, projectId: string, tab: string | undefined, params: URLSearchParams): AreaRead[] {
+  const area = areaFromParam(tab);
   const scope = moneyScoped(identity.profileRole, identity.builtInRoleKey ?? null) ? [moneyScopeQuery(identity.userId)] : [];
-  const outside = scope.length && MONEY_SECTIONS.includes(area ?? '')
+  const outside = scope.length && MONEY_SECTIONS.includes(area)
     ? deliveryOverviewReads(identity.orgId, projectId).map((read) => ({ ...read, outsideMoneyScope: true })) : [];
   return [...scope, ...sectionReads(client, identity, projectId, area, params), ...outside];
 }
 
-function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: string | undefined, params: URLSearchParams): AreaRead[] {
+function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: Area, params: URLSearchParams): AreaRead[] {
   const { orgId, profileRole, builtInRoleKey = null } = identity;
   const may = (action: Parameters<typeof can>[0], entity: Parameters<typeof can>[1]) => can(action, entity, { realRole: profileRole, builtInRoleKey });
   // An Engineer has no Budget section, and has the Contract section only with a right to see progress claims.
@@ -88,7 +91,7 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     if (ISSUE_PARAMS.some((key) => params.get(key))) return [];
     return [incidentsPageQuery(orgId, { page: 1, pageSize: INCIDENTS_PAGE_SIZE, projectId }), incidentsCountQuery(orgId, { projectId })];
   }
-  if (area === undefined || area === 'overview') {
+  if (area === 'overview') {
     const flags = projectOverviewFlags({ may, realRole: profileRole });
     return [
       projectTasksQuery(orgId, projectId),
