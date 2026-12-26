@@ -57,6 +57,10 @@
       "reason": "settings"
     },
     {
+      "table": "org_three_way_match_settings",
+      "reason": "internal"
+    },
+    {
       "table": "org_tool_kit_items",
       "reason": "settings"
     },
@@ -77,6 +81,10 @@
       "reason": "config"
     },
     {
+      "table": "procurement_bill_match_lines",
+      "reason": "internal"
+    },
+    {
       "table": "procurement_invoice_files",
       "reason": "files"
     },
@@ -91,6 +99,10 @@
     {
       "table": "procurement_receipt_files",
       "reason": "files"
+    },
+    {
+      "table": "procurement_receipt_lines",
+      "reason": "internal"
     },
     {
       "table": "procurements",

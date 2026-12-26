@@ -5,7 +5,11 @@ const h = vi.hoisted(() => {
   const result = { value: { data: null as unknown, error: null as unknown } };
   const chain: Record<string, unknown> = {};
   chain.select = vi.fn(() => chain);
-  chain.eq = vi.fn(() => Object.assign(Promise.resolve(result.value), { order: () => Promise.resolve(result.value) }));
+  chain.eq = vi.fn(() => chain);
+  chain.order = vi.fn(() => chain);
+  // Like the API: a page holds at most 1,000 rows, and a longer list is cut without an error.
+  chain.range = vi.fn((from: number, to: number) => Promise.resolve(Array.isArray(result.value.data)
+    ? { ...result.value, data: result.value.data.slice(from, Math.min(to + 1, from + 1000)) } : result.value));
   return { rpc: vi.fn(() => Promise.resolve(result.value)), from: vi.fn(() => chain), result, chain };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
@@ -74,5 +78,13 @@ describe('three-way match DAL — setting and line editors (#2634)', () => {
     h.result.value = { data: [{ item_id: 'i1', quantity: 60 }], error: null };
     await expect(getRecordedMatchLines('receipt', 'r1')).resolves.toEqual([{ itemId: 'i1', quantity: '60' }]);
     expect(h.from).toHaveBeenLastCalledWith('procurement_receipt_lines');
+  });
+
+  it('(#3783) reads every line of a long bill: the editor replaces all lines, so a cut list would lose the rest', async () => {
+    const lines = Array.from({ length: 1001 }, (_, i) => ({ id: `i${i}`, name: 'Bolt', item_id: `i${i}`, quantity: 1, rate: 1 }));
+    h.result.value = { data: lines, error: null };
+    await expect(getRecordedMatchLines('bill', 'b1')).resolves.toHaveLength(1001);
+    await expect(getRecordedMatchLines('receipt', 'r1')).resolves.toHaveLength(1001);
+    await expect(listOrderedItems('p1')).resolves.toHaveLength(1001);
   });
 });

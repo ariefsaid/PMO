@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
  * Three-way match DAL (#2622, migration 1018, docs/specs/three-way-match.spec.md). The rule, the payment gate and the
@@ -158,22 +159,25 @@ export async function getPayablesBillHold(procurementIds: readonly string[]): Pr
 /** A purchase's ordered items: the order lines the receipt and bill lines are keyed on (D-TWM-1). */
 export interface OrderedItem { id: string; name: string; quantity: string; rate: string }
 export async function listOrderedItems(procurementId: string): Promise<OrderedItem[]> {
-  const { data, error } = await supabase.from('procurement_items').select('id,name,quantity,rate').eq('procurement_id', procurementId).order('name');
-  if (error) fail(error);
-  return data.map((r) => ({ id: r.id, name: r.name ?? '', quantity: String(r.quantity), rate: String(r.rate) }));
+  const rows = await fetchAllPages((from, to) => supabase.from('procurement_items').select('id,name,quantity,rate')
+    .eq('procurement_id', procurementId).order('name').order('id').range(from, to));
+  return rows.map((r) => ({ id: r.id, name: r.name ?? '', quantity: String(r.quantity), rate: String(r.rate) }));
 }
 
-/** The lines already recorded for a receipt (kind `receipt`) or a bill (kind `bill`), for the editor to start from. */
+/**
+ * The lines already recorded for a receipt (kind `receipt`) or a bill (kind `bill`), for the editor to start from. The
+ * editor replaces every line on save, so a list cut at one page would lose the rest.
+ */
 export interface MatchLineInput { itemId: string; quantity: string; rate?: string }
 export async function getRecordedMatchLines(kind: 'receipt' | 'bill', id: string): Promise<MatchLineInput[]> {
   if (kind === 'receipt') {
-    const { data, error } = await supabase.from('procurement_receipt_lines').select('item_id,quantity').eq('receipt_id', id);
-    if (error) fail(error);
-    return data.map((r) => ({ itemId: r.item_id, quantity: String(r.quantity) }));
+    const rows = await fetchAllPages((from, to) => supabase.from('procurement_receipt_lines').select('item_id,quantity')
+      .eq('receipt_id', id).order('item_id').range(from, to));
+    return rows.map((r) => ({ itemId: r.item_id, quantity: String(r.quantity) }));
   }
-  const { data, error } = await supabase.from('procurement_bill_match_lines').select('item_id,quantity,rate').eq('invoice_id', id);
-  if (error) fail(error);
-  return data.map((r) => ({ itemId: r.item_id, quantity: String(r.quantity), rate: String(r.rate) }));
+  const rows = await fetchAllPages((from, to) => supabase.from('procurement_bill_match_lines').select('item_id,quantity,rate')
+    .eq('invoice_id', id).order('item_id').range(from, to));
+  return rows.map((r) => ({ itemId: r.item_id, quantity: String(r.quantity), rate: String(r.rate) }));
 }
 
 /** Replace a receipt's lines (receipt roles). Returns nothing the screen needs; it refreshes the bills' matches. */
