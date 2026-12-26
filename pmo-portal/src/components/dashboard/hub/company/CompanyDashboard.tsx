@@ -66,14 +66,10 @@ const ProjectPortfolioTable = React.lazy(() => import('./ProjectPortfolioTable')
 const ReadyToPayCard = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.ReadyToPayCard })));
 const BudgetReviewCard = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.BudgetReviewCard })));
 const FinanceAnalysis = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.FinanceAnalysis })));
-// The chart cards (and the chart library behind them) are one chunk, requested once the first figures show.
+// The chart cards (and the chart library behind them) are one chunk, requested as the dashboard renders, not with its code.
 const lazyOf = <M, P extends object>(load: () => Promise<M>, pick: (module: M) => React.ComponentType<P>) => {
   const Card = React.lazy(() => load().then((module) => ({ default: pick(module) })));
-  const hold = <ListState variant="loading" shape="chart" rows={2} />;
-  // The chart library is 360 KB: it loads after the first figures are drawn, not while they draw (#3757).
-  return function LazyCard(props: P) {
-    return useAfterFirstData() ? <React.Suspense fallback={hold}><Card {...(props as React.ComponentProps<typeof Card>)} /></React.Suspense> : hold;
-  };
+  return (props: P) => <React.Suspense fallback={<ListState variant="loading" shape="chart" rows={2} />}><Card {...(props as React.ComponentProps<typeof Card>)} /></React.Suspense>;
 };
 const lazyCard = <P extends object>(pick: (module: typeof import('./OverviewCards')) => React.ComponentType<P>) => lazyOf(() => import('./OverviewCards'), pick);
 const FinancesCard = lazyOf(() => import('./FinancesCard'), (m) => m.FinancesCard);
