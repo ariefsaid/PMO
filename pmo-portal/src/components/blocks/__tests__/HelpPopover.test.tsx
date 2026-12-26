@@ -17,7 +17,6 @@ describe('HelpPopover', () => {
   it('builds no popover for a value nobody has asked about, and keeps the press from the row behind it', async () => {
     const user = userEvent.setup();
     let rowPresses = 0;
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- stands in for a clickable table row
     render(<div onClick={() => { rowPresses += 1; }}><TextHelp content="Source explanation"><span>Value 42</span></TextHelp></div>);
     const before = screen.getByRole('button', { name: 'Value 42' });
     expect(before).toHaveAttribute('aria-haspopup', 'dialog');
