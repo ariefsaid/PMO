@@ -9,14 +9,16 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { SelectField } from '@/src/components/blocks/fields';
 import { useSettingsSaveEntry, useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { useConsumableFlags, useDsrStockMutations, useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
+import { FIRST_TABLE_ROWS, useFirstRows } from '@/src/hooks/useFirstRows';
 import { useStockErrorText } from './useStockErrorText';
 import { useStockSettingDraft } from './useStockSettingDraft';
 
-function ConsumableRow({ id, name, checked, deferred, readOnly }: { id: string; name: string; checked: boolean; deferred: boolean; readOnly: boolean }) {
-  const { setConsumable } = useDsrStockMutations();
+type SetConsumable = ReturnType<typeof useDsrStockMutations>['setConsumable'];
+
+function ConsumableRow({ id, name, checked, deferred, readOnly, setConsumable, errorText }: { id: string; name: string; checked: boolean; deferred: boolean; readOnly: boolean; setConsumable: SetConsumable; errorText: (err: unknown) => string }) {
   const pageSaving = useSettingsSaveBusy();
   const locked = readOnly || (deferred && pageSaving);
-  const row = useStockSettingDraft(checked, deferred && !readOnly, (value) => setConsumable.mutateAsync({ itemId: id, consumable: value }), async () => {});
+  const row = useStockSettingDraft(checked, deferred && !readOnly, (value) => setConsumable.mutateAsync({ itemId: id, consumable: value }), async () => {}, errorText);
   return <li><Checkbox label={name} disabled={locked} checked={row.value ?? checked} onChange={(c) => deferred ? row.set(c === true) : setConsumable.mutate({ itemId: id, consumable: c === true })}>{name}</Checkbox><SettingsChangedMark changed={row.dirty} />{row.error && <p role="alert">{row.error}</p>}</li>;
 }
 
@@ -31,7 +33,8 @@ export const DsrStockIssueSetting: React.FC<{ deferred?: boolean; readOnly?: boo
   const q = useDsrStockSettings(true, deferred);
   const shown = draft ?? q.data;
   const flags = useConsumableFlags(shown?.enabled === true && shown.items === 'consumables');
-  const { setSettings } = useDsrStockMutations();
+  const { setSettings, setConsumable } = useDsrStockMutations();
+  const shownItems = useFirstRows((flags.data ?? []).length, FIRST_TABLE_ROWS);
   useSettingsSaveEntry(deferred ? { dirty: !readOnly && draft !== null && JSON.stringify(draft) !== JSON.stringify(q.data), reset: () => { setDraft(null); setError(''); }, save: async () => {
     if (!draft || readOnly) return;
     try { await setSettings.mutateAsync(draft); setDraft(null); setError(''); } catch (e) { setError(errorText(e)); throw e; }
@@ -46,7 +49,7 @@ export const DsrStockIssueSetting: React.FC<{ deferred?: boolean; readOnly?: boo
     {shown.enabled && <SettingFieldRow label={t('dsrIssue.items')} mark={<SettingsChangedMark changed={deferred && draft !== null && draft.items !== q.data?.items} />}>
       <SelectField label={t('dsrIssue.items')} hideLabel fullWidth disabled={locked} value={shown.items} onChange={(v) => apply(true, v as 'all' | 'consumables')} options={[{ value: 'all', label: t('dsrIssue.itemsAll') }, { value: 'consumables', label: t('dsrIssue.itemsConsumables') }]} />
     </SettingFieldRow>}
-    <div hidden={!shown.enabled || shown.items !== 'consumables'} className="px-4 py-4">{flags.isError ? <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void flags.refetch()} /> : <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label={t('dsrIssue.flagList')}>{(flags.data ?? []).map((item) => <ConsumableRow key={item.id} id={item.id} name={`${item.name} · ${item.code}`} checked={item.consumable} deferred={deferred} readOnly={readOnly} />)}</ul>}</div>
+    <div hidden={!shown.enabled || shown.items !== 'consumables'} className="px-4 py-4">{flags.isError ? <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void flags.refetch()} /> : <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label={t('dsrIssue.flagList')}>{(flags.data ?? []).slice(0, shownItems).map((item) => <ConsumableRow setConsumable={setConsumable} errorText={errorText} key={item.id} id={item.id} name={`${item.name} · ${item.code}`} checked={item.consumable} deferred={deferred} readOnly={readOnly} />)}</ul>}</div>
     {error && <p role="alert" className="px-4 py-3 text-control text-destructive-text">{error}</p>}
   </>;
 };

@@ -9,7 +9,7 @@
  * the shared table and counts the rows it paints.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18next from 'i18next';
@@ -55,7 +55,7 @@ describe('StockAtRisk — typing in the search (#2478)', () => {
     render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter><StockAtRisk /></MemoryRouter></ToastProvider></QueryClientProvider>);
     const input = screen.getByRole('searchbox');
     expect(await screen.findByText('SITE-1')).toBeInTheDocument();
-    expect(screen.getAllByText('North yard')).toHaveLength(25);
+    await waitFor(() => expect(screen.getAllByText('North yard')).toHaveLength(25)); // The first rows show first, the rest right after.
 
     const typed = await typeKeystrokes(input, 'South');
 

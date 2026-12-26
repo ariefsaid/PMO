@@ -14,6 +14,18 @@ describe('HelpPopover', () => {
     await user.keyboard('{Enter}');
     expect(await screen.findByText('Source explanation')).toBeVisible();
   });
+  it('builds no popover for a value nobody has asked about, and keeps the press from the row behind it', async () => {
+    const user = userEvent.setup();
+    let rowPresses = 0;
+    render(<div onClick={() => { rowPresses += 1; }}><TextHelp content="Source explanation"><span>Value 42</span></TextHelp></div>);
+    const before = screen.getByRole('button', { name: 'Value 42' });
+    expect(before).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(before).toHaveAttribute('aria-expanded', 'false');
+    await user.click(before);
+    expect(await screen.findByText('Source explanation')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Value 42' })).toHaveAttribute('aria-expanded', 'true');
+    expect(rowPresses).toBe(0);
+  });
   it('forwards an optional side while keeping the existing bottom default', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<HelpPopover subject="Budget category">Approval rule.</HelpPopover>);

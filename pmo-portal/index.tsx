@@ -13,6 +13,10 @@ import { startEarlyShellBootstrap } from '@/src/lib/db/shellBootstrap';
 // "Failed to fetch dynamically imported module" with no recovery).
 installChunkReloadGuard();
 
+// The old Home address becomes the Home address before anything starts: as a route it started every first read and
+// download, then navigated and started them again (#3757). `LegacyHomeRedirect` still serves links inside the app.
+if (window.location.pathname === '/home') window.history.replaceState(window.history.state, '', `/${window.location.search}${window.location.hash}`);
+
 // #2713: Minimal service worker for PWA home-screen icon installability (NO offline caching).
 registerServiceWorker();
 

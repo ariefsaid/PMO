@@ -30,10 +30,10 @@ export const TransferModeSettings: React.FC<{ deferred?: boolean; readOnly?: boo
     onSuccess: async () => { setError(''); await refresh(); },
     onError: (err) => setError(errorText(err)),
   });
-  const mode = useStockSettingDraft(settings.data?.mode, deferred && !readOnly, repo.settings.setMode, refresh);
-  const timing = useStockSettingDraft(settings.data?.proofTiming, deferred && !readOnly, repo.settings.setTiming, refresh);
-  const scope = useStockSettingDraft(settings.data?.handoverScope, deferred && !readOnly, repo.settings.setScope, refresh);
-  const photos = useStockSettingDraft(settings.data?.receiptPhotosRequired, deferred && !readOnly, repo.settings.setReceiptPhotos, refresh);
+  const mode = useStockSettingDraft(settings.data?.mode, deferred && !readOnly, repo.settings.setMode, refresh, errorText);
+  const timing = useStockSettingDraft(settings.data?.proofTiming, deferred && !readOnly, repo.settings.setTiming, refresh, errorText);
+  const scope = useStockSettingDraft(settings.data?.handoverScope, deferred && !readOnly, repo.settings.setScope, refresh, errorText);
+  const photos = useStockSettingDraft(settings.data?.receiptPhotosRequired, deferred && !readOnly, repo.settings.setReceiptPhotos, refresh, errorText);
   if (settings.isError) {
     return <ListState variant="error" title={t('transferSettings.loadError', 'Stock transfer settings could not be loaded.')} onRetry={() => void settings.refetch()} />;
   }

@@ -528,7 +528,7 @@ describe('DataTable', () => {
     await userEvent.click(disabled);
     expect(busyClick).not.toHaveBeenCalled();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /row actions/i })[0]).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     menu = await screen.findByRole('menu');
     await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'Download PDF' })).toHaveFocus());
@@ -547,7 +547,7 @@ describe('DataTable', () => {
     expect(downloadClick).not.toHaveBeenCalled();
     expect(screen.getByRole('menu')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /row actions/i })[0]).toHaveFocus());
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 

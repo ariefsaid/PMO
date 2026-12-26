@@ -148,6 +148,13 @@ beforeEach(() => {
 afterEach(async () => { cleanup(); vi.unstubAllGlobals(); await act(async () => { await i18next.changeLanguage('en'); }); });
 
 describe('company home reads start when a section comes near (#3180)', () => {
+  // First in the file: React shows this hold only until the table's code has been used once.
+  it('Project health holds its full height while its code loads, so billing below the screen is not taken as near (#3757)', async () => {
+    renderHome();
+    expect(screen.getByTestId('project-health-hold')).toHaveClass('min-h-[700px]');
+    await settle();
+  });
+
   it('on open, the sections below the first screen read nothing: no pipeline, win rate, loss reasons, billing trend, work orders, work in hand or portfolio rows', async () => {
     renderHome();
     await settle();

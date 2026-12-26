@@ -424,6 +424,7 @@ const Projects: React.FC = () => {
             cardBelow={900}
             rowKey={(p) => p.id}
             rowTarget={(p) => p.id}
+            wholeRows={false}
             tableId="projects-list"
             onActivate={onOpen}
             rowMenu={canRowWrite ? rowMenu : undefined}

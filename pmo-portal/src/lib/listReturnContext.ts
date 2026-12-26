@@ -3,6 +3,14 @@ import { TAB_SWITCH_NAV_STATE_KEY } from './tabSwitchNav';
 
 export const LIST_RETURN_CONTEXT_KEY = 'pmoListReturn';
 export const LIST_SCROLL_RESTORE_STATE_KEY = 'pmoListScrollRestore';
+export const LIST_ENTRY_SCROLL_STATE_KEY = 'pmoListEntryScroll';
+
+/** This page was opened by going back to a list at a remembered place, and the place is not restored yet. */
+export function listScrollRestorePending(): boolean {
+  const state = typeof window === 'undefined' ? null : (window.history.state as Record<string, unknown> | null);
+  const pushed = state?.usr as Record<string, unknown> | null | undefined;
+  return Boolean(state?.[LIST_ENTRY_SCROLL_STATE_KEY] ?? pushed?.[LIST_SCROLL_RESTORE_STATE_KEY]);
+}
 
 export interface ListReturnContext {
   /** List that was open when the canonical record route was entered. */

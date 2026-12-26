@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type MouseEvent, type RefObject } from 
 import { useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { rowReturn } from '@/src/lib/rowReturnPlace';
 
 /** A reviewer who has not come back within this time starts at the top again. */
 export const ROW_RETURN_MAX_AGE_MS = 10 * 60 * 1000;
@@ -39,25 +40,9 @@ export function useQueueBack(fallback: () => void): () => void {
   };
 }
 
-interface Place {
-  scope: string;
-  key: string;
-  organisation: string;
-  userId: string;
-  realRole: string | null | undefined;
-  effectiveRole: string | null | undefined;
-  rowId: string;
-  opener: string;
-  detail?: string;
-  at: number;
-}
-
-// One place at a time, in memory only: it names no data and dies with the tab.
-let place: Place | undefined;
-
 /** Test hook: forget the remembered place. */
 export function clearRowReturn(): void {
-  place = undefined;
+  rowReturn.place = undefined;
 }
 
 interface Options {
@@ -94,26 +79,26 @@ export function useRowReturn({ scope, rowIds, ready, onRestore }: Options): {
     (event: MouseEvent, rowId: string, opener: string, detail?: string) => {
       if (!organisation || !userId) return;
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      place = { scope, key: entry.key, organisation, userId, realRole, effectiveRole, rowId, opener, detail, at: Date.now() };
+      rowReturn.place = { scope, key: entry.key, organisation, userId, realRole, effectiveRole, rowId, opener, detail, at: Date.now() };
     },
     [scope, entry.key, organisation, userId, realRole, effectiveRole],
   );
 
   const idsKey = rowIds.join('\u0000');
   useEffect(() => {
-    const target = place;
+    const target = rowReturn.place;
     if (!target || target.scope !== scope || !ready) return;
     if (
       entry.key !== target.key || organisation !== target.organisation || userId !== target.userId ||
       effectiveRole !== target.effectiveRole || realRole !== target.realRole ||
       Date.now() - target.at > ROW_RETURN_MAX_AGE_MS
     ) {
-      place = undefined;
+      rowReturn.place = undefined;
       return;
     }
     // The queue changed while the reviewer was away: never point at a row they can no longer see.
     if (!rowIds.includes(target.rowId)) {
-      place = undefined;
+      rowReturn.place = undefined;
       return;
     }
     if (target.detail !== undefined && restore.current) {
@@ -122,12 +107,12 @@ export function useRowReturn({ scope, rowIds, ready, onRestore }: Options): {
       done(target.detail);
     }
     const frame = requestAnimationFrame(() => {
-      if (place !== target) return;
+      if (rowReturn.place !== target) return;
       const opener = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('[data-return-open]') ?? []).find(
         (el) => el.dataset.returnOpen === target.opener && el.closest<HTMLElement>('[data-return-row]')?.dataset.returnRow === target.rowId,
       );
       if (!opener) return;
-      place = undefined;
+      rowReturn.place = undefined;
       opener.focus({ preventScroll: true });
       opener.closest('[data-return-row]')?.scrollIntoView?.({ block: 'center', behavior: 'instant' as ScrollBehavior });
     });

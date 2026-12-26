@@ -11,6 +11,7 @@ import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
+import { FIRST_TABLE_ROWS, useFirstRows } from '@/src/hooks/useFirstRows';
 import { useStockItems } from '@/src/hooks/useStock';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { useTransferRefresh, useTransferSettings } from '@/src/hooks/useStockTransfers';
@@ -25,19 +26,19 @@ const Frame: React.FC<{ deferred: boolean; label: string; children: React.ReactN
 
 const ruleOf = (tag: { proof_required?: string; paper_required: boolean }): ProofRule => (tag.proof_required as ProofRule | undefined) ?? (tag.paper_required ? 'paper' : 'none');
 
-function ProofRow({ id, name, value, rules, deferred, readOnly, change }: { id: string; name: string; value: ProofRule; rules: { value: ProofRule; label: string }[]; deferred: boolean; readOnly: boolean; change: (fn: () => Promise<void>) => void }) {
+function ProofRow({ id, name, value, rules, deferred, readOnly, change, errorText }: { errorText: (err: unknown) => string; id: string; name: string; value: ProofRule; rules: { value: ProofRule; label: string }[]; deferred: boolean; readOnly: boolean; change: (fn: () => Promise<void>) => void }) {
   const qc = useQueryClient();
   const pageSaving = useSettingsSaveBusy();
   const locked = readOnly || (deferred && pageSaving);
-  const row = useStockSettingDraft(value, deferred && !readOnly, (v) => repo.settings.setTagProof(id, v), async () => { await qc.invalidateQueries({ queryKey: ['stock-tags'] }); });
+  const row = useStockSettingDraft(value, deferred && !readOnly, (v) => repo.settings.setTagProof(id, v), async () => { await qc.invalidateQueries({ queryKey: ['stock-tags'] }); }, errorText);
   const field = <SelectField label={name} hideLabel={deferred} fullWidth={deferred} disabled={locked} value={row.value ?? value} error={deferred ? undefined : row.error} onChange={(v) => deferred ? row.set(v as ProofRule) : change(() => repo.settings.setTagProof(id, v as ProofRule))} options={rules} />;
   return deferred ? <SettingFieldRow label={name} mark={<SettingsChangedMark changed={row.dirty} />} error={row.error}>{field}</SettingFieldRow> : <li>{field}<SettingsChangedMark changed={row.dirty} /></li>;
 }
-function QualityRow({ id, name, checked, deferred, readOnly, change, trackDraft }: { trackDraft: (id: string, dirty: boolean) => void; id: string; name: string; checked: boolean; deferred: boolean; readOnly: boolean; change: (fn: () => Promise<void>) => void }) {
+function QualityRow({ id, name, checked, deferred, readOnly, change, trackDraft, errorText }: { errorText: (err: unknown) => string; trackDraft: (id: string, dirty: boolean) => void; id: string; name: string; checked: boolean; deferred: boolean; readOnly: boolean; change: (fn: () => Promise<void>) => void }) {
   const qc = useQueryClient();
   const pageSaving = useSettingsSaveBusy();
   const locked = readOnly || (deferred && pageSaving);
-  const row = useStockSettingDraft(checked, deferred && !readOnly, (v) => repo.settings.setItemQuality(id, v), async () => { await qc.invalidateQueries({ queryKey: ['stock-items'] }); });
+  const row = useStockSettingDraft(checked, deferred && !readOnly, (v) => repo.settings.setItemQuality(id, v), async () => { await qc.invalidateQueries({ queryKey: ['stock-items'] }); }, errorText);
   React.useEffect(() => {
     if (!row.dirty) return;
     trackDraft(id, true);
@@ -67,6 +68,8 @@ export const StockTransferSettings: React.FC<{ deferred?: boolean; readOnly?: bo
   const tags = useStockTags(false, open || deferred);
   const items = useStockItems(false, { enabled: (open || deferred) && showQuality });
   const errorText = useStockErrorText();
+  const qualityItems = (items.data ?? []).filter((item) => twoStep || qualityDrafts.has(item.id));
+  const shownItems = useFirstRows(qualityItems.length, FIRST_TABLE_ROWS);
   const refresh = useTransferRefresh();
   const qc = useQueryClient();
   const [error, setError] = useState('');
@@ -88,13 +91,13 @@ export const StockTransferSettings: React.FC<{ deferred?: boolean; readOnly?: bo
             <div className={deferred ? 'contents' : 'space-y-2'}>
               <h3 className={deferred ? 'px-4 pt-4 text-control font-semibold text-foreground' : 'text-sm font-semibold'}>{t('transferSettings.proofPerTag')}</h3>
               <ul className={deferred ? 'contents' : 'space-y-2'}>{(tags.data ?? []).map((tag) => (
-                <ProofRow key={tag.id} id={tag.id} name={tag.name} value={ruleOf(tag as never)} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} rules={rules.filter((r) => r !== 'paper' || tag.zero_cost).map((r) => ({ value: r, label: t(`proof.rule.${r}`) }))} />))}</ul>
+                <ProofRow errorText={errorText} key={tag.id} id={tag.id} name={tag.name} value={ruleOf(tag as never)} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} rules={rules.filter((r) => r !== 'paper' || tag.zero_cost).map((r) => ({ value: r, label: t(`proof.rule.${r}`) }))} />))}</ul>
             </div>)}
           {showQuality && (
             <div className={deferred ? 'px-4 py-4' : 'space-y-2'}>
               <h3 className={deferred ? 'text-control font-semibold text-foreground' : 'text-sm font-semibold'}>{t('transferSettings.qualityItems')}</h3>
-              <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">{(items.data ?? []).filter((item) => twoStep || qualityDrafts.has(item.id)).map((i) => (
-                <QualityRow trackDraft={trackDraft} key={i.id} id={i.id} name={`${i.name} · ${i.code}`} checked={(i as { needs_quality_check?: boolean }).needs_quality_check === true} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} />))}</ul>
+              <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">{qualityItems.slice(0, shownItems).map((i) => (
+                <QualityRow errorText={errorText} trackDraft={trackDraft} key={i.id} id={i.id} name={`${i.name} · ${i.code}`} checked={(i as { needs_quality_check?: boolean }).needs_quality_check === true} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} />))}</ul>
             </div>)}
           {error && <p role="alert" className={deferred ? 'px-4 py-3 text-control text-destructive-text' : undefined}>{error}</p>}
         </Frame>)}

@@ -11,6 +11,7 @@ import { ListPhoneSortContext } from './ListPhoneSortContext';
 import { cn } from '@/src/lib/ui/cn';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { FIRST_TABLE_ROWS, useFirstRows } from '@/src/hooks/useFirstRows';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { RowMenu, MenuButton, type RowMenuItem } from './RowMenu';
 import { Toolbar, SearchMini, type FilteredEmptyOptions, type SearchMiniProps } from './TableControls';
@@ -173,6 +174,8 @@ interface DataTablePropsBase<Row> {
   cardValuesEnd?: boolean;
   /** Optional DOM target id for a row that a route will scroll to and focus programmatically. */
   rowTarget?: (row: Row) => string | undefined;
+  /** Draw every row at once instead of the first screenful first. Default: on when rows are scroll targets (`rowTarget`). */
+  wholeRows?: boolean;
   /** Optional `data-testid` for each row's own element: the `<tr>` at desktop width, the card `<li>` on a phone.
    *  A cell keeps its own test id; this names the row, so a selector scoped to a record reaches every cell of it. */
   rowTestId?: (row: Row) => string | undefined;
@@ -321,6 +324,7 @@ export function DataTable<Row>({
   rowHref,
   rowLabel,
   rowTarget,
+  wholeRows = Boolean(rowTarget),
   rowTestId,
   selectedKey,
   sort,
@@ -520,6 +524,9 @@ export function DataTable<Row>({
     return Array.from(groups, ([label, groupRows]) => ({ type: 'group' as const, label, rows: groupRows }))
       .flatMap((group) => [{ type: 'heading' as const, label: group.label, count: group.rows.length, rows: group.rows }, ...group.rows.map((modelRow) => ({ type: 'data' as const, modelRow, group: group.label }))]);
   }, [groupBy, groupOrder, modelRows]);
+  // The first screenful is drawn at once and the rest right after it. The grid does the same for its own rows.
+  const firstRows = useFirstRows(groupedRows.length, isDesktop ? FIRST_TABLE_ROWS : 8, wholeRows);
+  const drawnRows = useMemo(() => (firstRows < groupedRows.length ? groupedRows.slice(0, firstRows) : groupedRows), [groupedRows, firstRows]);
   const groupToggle = (key: string, count: number) => (
     <button type="button" aria-expanded={!collapsedGroups.has(key)} onClick={() => toggleGroup(key)}>
       {groupLabel ? groupLabel(key) : <>{key}<span className="ml-2 font-normal text-muted-foreground">{count}</span></>}
@@ -661,6 +668,7 @@ export function DataTable<Row>({
           accessibleRowLabel={accessibleRowLabel}
           rowHref={rowHref}
           rowTarget={rowTarget}
+          wholeRows={wholeRows}
           rowMenu={rowMenu}
           rowExpander={rowExpander}
           rowDetail={rowDetail}
@@ -680,7 +688,7 @@ export function DataTable<Row>({
         <DataTableDesktop
           columns={columns}
           table={table}
-          groupedRows={groupedRows}
+          groupedRows={drawnRows}
           collapsedGroups={collapsedGroups}
           groupToggle={groupToggle}
           groupHeader={groupHeader}
@@ -716,7 +724,7 @@ export function DataTable<Row>({
       ) : (
         <DataTableMobile
           columns={columns}
-          groupedRows={groupedRows}
+          groupedRows={drawnRows}
           collapsedGroups={collapsedGroups}
           groupToggle={groupToggle}
           groupHeader={groupHeader}

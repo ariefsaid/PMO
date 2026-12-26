@@ -136,7 +136,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
   it('shows 50 newest rows, keys the next page by the last shown date, and returns via Previous', async () => {
     renderPage();
     const table = await screen.findByRole('table');
-    expect(within(table).getAllByRole('row')).toHaveLength(51);
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(51));
     expect(h.list).toHaveBeenCalledWith(undefined);
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await waitFor(() => expect(h.list).toHaveBeenCalledWith(rows[49].rate_date));

@@ -123,6 +123,8 @@ const PROJECT_TAB_CHUNKS_BY_PATH: Record<string, PreloadableRouteChunk[]> = Obje
 );
 
 
+const OVERVIEW_NAMESPACES = ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages', 'finance'] as const;
+
 const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
   orders: ['project', 'workOrderPva', 'workOrders', 'status', 'commonPages'],
   budget: ['project', 'commonPages', 'finance', 'ui', 'status', 'dashboard', 'projects', 'home', 'recordFolders'],
@@ -132,6 +134,8 @@ const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
   issues: ['project', 'incidents', 'projects', 'status', 'finance', 'recordFolders', 'ui', 'commonPages'],
   documents: ['project', 'documentViewer', 'commonPages'],
   contract: ['project', 'projectTabs', 'stock', 'timeAndMaterials', 'commonPages'],
+  // The Overview is drawn behind the Activity drawer.
+  activity: OVERVIEW_NAMESPACES,
 };
 
 
@@ -162,13 +166,14 @@ const PRELOAD_RULES: PreloadRule[] = [
         namespaces: PROJECT_TAB_NAMESPACES[path.split('/').pop() ?? ''] ?? ['project', 'commonPages']
     })),
     // The old address of Activity.
-    { path: '/projects/:projectId/history', chunks: PROJECT_TAB_CHUNKS_BY_PATH['/projects/:projectId/activity'], namespaces: ['project', 'commonPages'] },
-    { path: '/projects/:projectId/overview', chunks: [ProjectDetail, OverviewContent], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages', 'finance'] },
-    { path: '/projects/:projectId/:tab', chunks: [ProjectDetail], namespaces: ['project', 'supplyRisk', 'workOrders', 'status', 'commonPages'] },
-    { path: '/projects/:projectId', chunks: [ProjectDetail, OverviewContent], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages', 'finance'] },
+    { path: '/projects/:projectId/history', chunks: PROJECT_TAB_CHUNKS_BY_PATH['/projects/:projectId/activity'], namespaces: PROJECT_TAB_NAMESPACES.activity },
+    { path: '/projects/:projectId/overview', chunks: [ProjectDetail, OverviewContent], namespaces: OVERVIEW_NAMESPACES },
+    // Any other address part opens the Overview (areaFromParam), such as the old schedule, team and stock addresses.
+    { path: '/projects/:projectId/:tab', chunks: [ProjectDetail, OverviewContent], namespaces: OVERVIEW_NAMESPACES },
+    { path: '/projects/:projectId', chunks: [ProjectDetail, OverviewContent], namespaces: OVERVIEW_NAMESPACES },
     { path: '/sales', chunks: [SalesPipeline], namespaces: ['sales', 'dashboard', 'project'] },
     // /sales/:id redirects to /projects/:projectId — start that download now.
-    { path: '/sales/:opportunityId', chunks: [ProjectDetail, OverviewContent], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages', 'finance'] },
+    { path: '/sales/:opportunityId', chunks: [ProjectDetail, OverviewContent], namespaces: OVERVIEW_NAMESPACES },
     { path: '/procurement', chunks: [ProcurementPage], namespaces: ['procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status'] },
     { path: '/procurement/new', chunks: [ProcurementCreate], namespaces: ['procurementCreate', 'purchaseTypes'] },
     { path: '/procurement/:procurementId/purchase-orders/:orderId/print', chunks: [PurchaseOrderPrintPage], namespaces: ['procurement'] },
@@ -394,7 +399,9 @@ function firstReadRepository(rulePath: string): Promise<unknown> | undefined {
   if (rulePath === '/projects/:projectId/tasks') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/tasks')]);
   if (rulePath === '/projects/:projectId/procurement') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/procurement'), import('@/src/lib/repositories/erpPurchases')]);
   if (rulePath === '/projects/:projectId/issues') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/incidents')]);
-  if (rulePath === '/projects/:projectId' || rulePath === '/projects/:projectId/overview') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/projectOverview'), import('@/src/lib/repositories/tasks'), import('@/src/lib/repositories/revenue'), import('@/src/lib/repositories/procurement')]);
+  if (['/projects/:projectId', '/projects/:projectId/overview', '/projects/:projectId/:tab'].includes(rulePath)) return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/projectOverview'), import('@/src/lib/repositories/tasks'), import('@/src/lib/repositories/revenue'), import('@/src/lib/repositories/procurement')]);
+  if (['contract', 'billing', 'work-orders'].some((tab) => rulePath === `/projects/:projectId/${tab}`)) return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/projectOverview'), import('@/src/lib/repositories/revenue'), import('@/src/lib/repositories/workOrders')]);
+  if (rulePath === '/projects/:projectId/orders') return Promise.all([import('@/src/lib/repositories/projects'), import('@/src/lib/repositories/workOrderDashboard')]);
   if (rulePath.startsWith('/projects/:projectId')) return import('@/src/lib/repositories/projects');
   if (rulePath.startsWith('/work-orders/:id') && !rulePath.endsWith('/material-completion')) return import('@/src/lib/repositories/workOrders');
   return FIRST_READ_CODE[rulePath]?.();

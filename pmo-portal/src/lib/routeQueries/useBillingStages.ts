@@ -13,7 +13,7 @@ export const billingReconciliationPageQuery = (orgId: string | undefined, projec
   queryFn: () => includeSharedProgress
     ? repositories.billingStages.reconciliationPage(projectId, page, workOrderId)
     : repositories.billingStages.reconciliationPage(projectId, page, workOrderId, false),
-  staleTime: workOrderId ? MONEY_STALE_TIME : 0,
+  staleTime: MONEY_STALE_TIME,
   enabled: Boolean(orgId) && Boolean(projectId),
 });
 

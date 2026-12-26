@@ -40,6 +40,7 @@ vi.mock('@/src/hooks/useOrgTerminology', () => ({ useApplyOrgTerminology: () => 
 vi.mock('@/src/hooks/useOrgRoleNames', () => ({ useApplyOrgRoleNames: () => {} }));
 vi.mock('@/src/hooks/useOrgStageNames', () => ({ useApplyOrgStageNames: () => {} }));
 
+import { getOrgLocaleDefaults } from '@/src/lib/db/orgs';
 import { I18nProvider } from './I18nProvider';
 import { i18next, resetI18nForTests } from './index';
 import { AppRoutes, preloadForPath } from '@/appRoutes';
@@ -96,4 +97,18 @@ it('the shipped AppRoutes shows downloaded Approvals in the fallback language wh
     await act(async () => { release({ ok: true, status: 200, json: async () => ({ title: 'Approvals from the catalogue' }) }); });
   }
   expect(await screen.findByRole('heading', { name: 'approvals from the catalogue' })).toBeVisible();
+});
+
+it('shows the English words, not nothing, while a person without a saved language waits for the organisation language', async () => {
+  authState.loading = false;
+  authState.session = { user: { id: 'u1' } };
+  authState.currentUser = { id: 'u1', org_id: 'org-1', role: 'Project Manager', locale: null, timezone: null };
+  vi.mocked(getOrgLocaleDefaults).mockReturnValue(new Promise(() => {}));
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) })));
+  await ApprovalsPage.preload();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <I18nProvider><MemoryRouter initialEntries={['/approvals']}><AppRoutes /></MemoryRouter></I18nProvider>
+  </QueryClientProvider>);
+  expect(await screen.findByRole('heading', { name: 'approvals ready' })).toBeVisible();
+  expect(i18next.isInitialized).toBeFalsy();
 });

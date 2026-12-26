@@ -72,3 +72,13 @@ describe('lazyWithPreload', () => {
     expect(flaky).toHaveBeenCalledTimes(2);
   });
 });
+
+it('draws a part whose code is already loaded at once, with no placeholder pass (#3757)', async () => {
+  const fallback = vi.fn();
+  const Fallback = () => { fallback(); return <p>waiting</p>; };
+  const Part = lazyWithPreload(async () => ({ default: () => <p>the part</p> }));
+  await Part.preload();
+  render(<React.Suspense fallback={<Fallback />}><Part /></React.Suspense>);
+  expect(screen.getByText('the part')).toBeInTheDocument();
+  expect(fallback).not.toHaveBeenCalled();
+});

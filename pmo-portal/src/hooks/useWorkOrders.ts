@@ -1,3 +1,4 @@
+import { projectDrawdownQuery } from '@/src/lib/routeQueries/projectArea';
 import { projectWorkOrdersQuery, projectWorkOrderNamesQuery } from '@/src/lib/routeQueries/useWorkOrders';
 import { allWorkOrdersQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
 export { projectWorkOrdersQuery, type ProjectOrdersViewer } from '@/src/lib/routeQueries/useWorkOrders';
@@ -37,8 +38,7 @@ export function useProjectDrawdown(projectId: string) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
-    queryKey: ['project-drawdown', orgId, projectId],
-    queryFn: () => repositories.workOrder.drawdown(projectId),
+    ...projectDrawdownQuery(orgId, projectId),
     enabled: Boolean(orgId) && Boolean(projectId),
   });
 }

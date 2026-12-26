@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { useProcurementStageLabel } from '@/src/hooks/useProcurementStageLabel';
@@ -27,7 +28,7 @@ export function useHistoryEnumLabel(): (entityType: string, column: string, valu
   const procurementStage = useProcurementStageLabel();
   const { options: taxOptions } = useTaxTreatmentOptions();
 
-  return (entityType, column, value) => {
+  return useCallback((entityType, column, value) => {
     if (column === 'tax_treatment') return taxOptions.find((o) => o.value === value)?.label ?? value;
     if (column === 'withheld_pph_type' || column === 'pph_type' || column === 'pph_type_at_record') {
       if (value === 'pph23') return t('history.withholdingType.pph23', 'PPh 23');
@@ -103,5 +104,5 @@ export function useHistoryEnumLabel(): (entityType: string, column: string, valu
       default:
         return value;
     }
-  };
+  }, [t, projectStatus, procurementStage, taxOptions]);
 }

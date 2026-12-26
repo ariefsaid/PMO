@@ -1,3 +1,5 @@
+import { useFirstRows } from '@/src/hooks/useFirstRows';
+import { MenuOnDemand } from '@/src/components/blocks/MenuOnDemand';
 import React, { useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/src/components/blocks/Avatar';
@@ -268,15 +270,16 @@ const DealMoveMenu: React.FC<{
   const { t } = useTranslation();
   const targets = SALES_COLUMNS.filter((c) => drag.canDrop(project.id, c.testId));
   if (targets.length === 0) return null;
+  const trigger = {
+    'aria-label': t('boardDrag:cardActions', 'Actions for {{name}}', { name: projectDisplayName(project) }),
+    className: 'touch-target grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring',
+    children: <span aria-hidden="true" className="text-base leading-none">⋯</span>,
+  };
   return (
     <div className="absolute right-1.5 top-1.5">
+      <MenuOnDemand {...trigger} menu={(ref) => (
       <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={t('boardDrag:cardActions', 'Actions for {{name}}', { name: projectDisplayName(project) })}
-          className="touch-target grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <span aria-hidden="true" className="text-base leading-none">⋯</span>
-        </DropdownMenuTrigger>
+        <DropdownMenuTrigger ref={ref} {...trigger} />
         <DropdownMenuContent align="end" className="w-auto min-w-[160px]">
           {targets.map((c) => (
             <DropdownMenuItem key={c.testId} onClick={() => drag.onMove(project.id, c.testId)}>
@@ -285,6 +288,7 @@ const DealMoveMenu: React.FC<{
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+      )} />
     </div>
   );
 };
@@ -297,6 +301,7 @@ const SalesPipelineCompactList: React.FC<Pick<SalesKanbanBoardProps, 'projects' 
 }) => {
   const { t } = useTranslation();
   const sharedExclusiveTaxBasis = canSummarizeExclusiveTaxBasis(projects);
+  const cards = useFirstRows(projects.length, 8);
   return (
     <>
       <ul
@@ -304,7 +309,7 @@ const SalesPipelineCompactList: React.FC<Pick<SalesKanbanBoardProps, 'projects' 
         aria-label={t('uxs24.phoneList', 'Projects in selected pipeline stage')}
         className="grid min-w-0 list-none gap-3 p-0 sm:grid-cols-2"
       >
-        {projects.map((project) => (
+        {projects.slice(0, cards).map((project) => (
           <li key={project.id} className="min-w-0">
             <CompactDealCard
               project={project}
@@ -378,6 +383,8 @@ const SalesKanbanBoardView: React.FC<SalesKanbanBoardProps> = ({
   }, [selectedStageIndex, handleStageClick]);
 
   const byId = new Map(projects.map((p) => [p.id, p]));
+  // Each stage shows its first cards at once; the rest follow right after. The counts always cover every card.
+  const cardsPerColumn = useFirstRows(projects.length, 6);
   const withDnd = (board: React.ReactElement) =>
     drag ? (
       <BoardDnd
@@ -448,7 +455,7 @@ const SalesKanbanBoardView: React.FC<SalesKanbanBoardProps> = ({
               presentation="flat"
               dropState={dropState}
             >
-              {colProjects.map((p) => {
+              {colProjects.slice(0, cardsPerColumn).map((p) => {
                 const card = (
                   <DealCard
                     key={p.id}

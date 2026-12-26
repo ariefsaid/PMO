@@ -72,10 +72,10 @@ describe('DataTable RowMenu — clip escape + a11y (AC-W6-IXD-MENU)', () => {
         rowMenu={() => [{ label: 'Edit', onClick: vi.fn() }]}
       />,
     );
-    const { trigger } = await openFirstMenu();
+    await openFirstMenu();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+    expect(screen.getAllByRole('button', { name: /row actions/i })[0]).toHaveFocus();
   });
 
   it('AC-W6-IXD-MENU: focus returns to the trigger after activating an item', async () => {
@@ -88,11 +88,11 @@ describe('DataTable RowMenu — clip escape + a11y (AC-W6-IXD-MENU)', () => {
         rowMenu={() => [{ label: 'Edit', onClick }]}
       />,
     );
-    const { trigger, menu } = await openFirstMenu();
+    const { menu } = await openFirstMenu();
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Edit' }));
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+    expect(screen.getAllByRole('button', { name: /row actions/i })[0]).toHaveFocus();
   });
 
   it('AC-W6-IXD-MENU: ArrowDown/ArrowUp rove focus and wrap at the ends', async () => {
