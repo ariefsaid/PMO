@@ -6,7 +6,7 @@ import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { invokeWithTimeout } from '@/src/lib/supabase/invokeWithTimeout';
 import { throwInvokeError } from '@/src/lib/repositories/repositoryErrors';
-import type { Database, Tables } from '@/src/lib/supabase/database.types';
+import type { Database, Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 
 /**
  * Site imprest DAL (#1515, migrations 0422-0424). Floats, changes, replenishments and counts move only through RPCs;
@@ -265,7 +265,7 @@ export async function getProcurementLimit(): Promise<number | null> {
 }
 /** Charge a just-saved Draft claim to a float. The capture RPC does not carry the float; `imprest_float_id` is a granted column and the trigger re-checks project, category and advance. */
 export async function setClaimFloat(claimId: string, floatId: string | null): Promise<void> {
-  const { data, error } = await supabase.from('expense_claims').update({ imprest_float_id: floatId } as never).eq('id', claimId).select('id');
+  const { data, error } = await supabase.from('expense_claims').update({ imprest_float_id: floatId }).eq('id', claimId).select('id');
   fail(error);
   assertWriteLanded(data, 'the claim was not charged to the float: it can no longer be edited');
 }
@@ -280,16 +280,16 @@ export async function listAwaitingImprest(): Promise<{ plans: AwaitingPlan[]; re
   ]);
   fail(plans.error);
   fail(reps.error);
-  return { plans: (plans.data ?? []) as unknown as AwaitingPlan[], replenishments: (reps.data ?? []) as unknown as AwaitingReplenishment[] };
+  return { plans: (plans.data ?? []) as AwaitingPlan[], replenishments: (reps.data ?? []) as AwaitingReplenishment[] };
 }
 export async function createPlan(floatId: string, month: string): Promise<string> {
-  const { data, error } = await supabase.from('imprest_plans').insert({ float_id: floatId, month } as never).select('id').single();
+  const { data, error } = await supabase.from('imprest_plans').insert({ float_id: floatId, month } as TablesInsert<'imprest_plans'>).select('id').single();
   fail(error);
   return data!.id;
 }
 export async function savePlanLine(planId: string, budgetCategory: BudgetCategory, plannedAmount: number): Promise<void> {
   const { data, error } = await supabase.from('imprest_plan_lines')
-    .upsert({ plan_id: planId, budget_category: budgetCategory, planned_amount: plannedAmount } as never, { onConflict: 'plan_id,budget_category' })
+    .upsert({ plan_id: planId, budget_category: budgetCategory, planned_amount: plannedAmount } as TablesInsert<'imprest_plan_lines'>, { onConflict: 'plan_id,budget_category' })
     .select('id');
   fail(error);
   assertWriteLanded(data, 'the plan line was not saved: the plan is no longer a Draft you authored');

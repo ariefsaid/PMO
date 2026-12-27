@@ -213,7 +213,7 @@ async function readMeetingPrefix(
     const to = Math.min(from + MEETING_PAGE_SIZE - 1, target - 1);
     const { data, error } = await buildMeetingListQuery(params, leg, from, to);
     if (error) return { rows, error };
-    const page = (data ?? []) as unknown as MeetingListItem[];
+    const page = (data ?? []) as MeetingListItem[];
     rows.push(...page);
     if (page.length < to - from + 1) break;
   }
@@ -228,7 +228,7 @@ export async function listMeetingsPage(params: MeetingListParams | undefined, of
   if (!q || !substringText(q)) {
     const { data, error } = await buildMeetingListQuery(params, q ? 'fts' : undefined, offset, end);
     if (error) throwWrite(error);
-    const rows = (data ?? []) as unknown as MeetingListItem[];
+    const rows = (data ?? []) as MeetingListItem[];
     return { rows: rows.slice(0, MEETING_PAGE_SIZE), hasMore: rows.length > MEETING_PAGE_SIZE, partial: false };
   }
 
@@ -269,7 +269,7 @@ export async function getMeeting(id: string): Promise<MeetingWithRefs | null> {
     .eq('id', id)
     .maybeSingle();
   if (error) throwWrite(error);
-  return (data as unknown as MeetingWithRefs) ?? null;
+  return (data as MeetingWithRefs) ?? null;
 }
 
 /**
@@ -304,7 +304,7 @@ export async function updateMeeting(id: string, patch: MeetingPatch): Promise<vo
   if (patch.project_id !== undefined) next.project_id = patch.project_id;
   if (patch.notes !== undefined) {
     assertNoBinary(patch.notes); // FR-MTG-022: no embedded binary in the persisted document
-    next.notes = patch.notes as unknown as Json;
+    next.notes = patch.notes as Json;
   }
   const { data, error } = await supabase.from('meetings').update(next).eq('id', id).select('id');
   if (error) throwWrite(error);
@@ -403,7 +403,7 @@ export async function listMeetingAttendees(meetingId: string): Promise<MeetingAt
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
     .range(from, to));
-  return (data ?? []) as unknown as MeetingAttendeeWithRefs[];
+  return (data ?? []) as MeetingAttendeeWithRefs[];
 }
 
 /**
@@ -452,7 +452,7 @@ export async function listMeetingGrants(meetingId: string): Promise<MeetingGrant
     .order('granted_at', { ascending: true })
     .order('id', { ascending: true })
     .range(from, to));
-  return (data ?? []) as unknown as MeetingGrantWithRefs[];
+  return (data ?? []) as MeetingGrantWithRefs[];
 }
 
 /**

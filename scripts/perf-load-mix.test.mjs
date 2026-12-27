@@ -68,3 +68,10 @@ test('pool merges samples and failures of every entry', () => {
   const p = pool([{ ms: [1, 2], n: 3, err: 1 }, { ms: [10], n: 1, err: 0 }]);
   assert.deepEqual([p.ms.length, p.n, p.err, p.rate], [3, 4, 1, 0.25]);
 });
+
+test('the verdict counts a failed screen as late, never as fast', async () => {
+  const { verdict } = await import('./perf/load-mix.mjs');
+  assert.deepEqual(verdict({ n: 200, err: 1, ms: [...Array(198).fill(100), 3501] }, 1), { late: 1, pct: 1, ok: true });
+  assert.equal(verdict({ n: 200, err: 2, ms: [...Array(197).fill(100), 3501] }, 1).ok, false);
+  assert.equal(verdict({ n: 0, err: 0, ms: [] }, 1).ok, false);
+});

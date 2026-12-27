@@ -114,7 +114,7 @@ export async function readBillContexts(input: ReadBillContextsInput): Promise<Bi
 export async function getSlip(slipId: string): Promise<SlipDetail> {
   const { data, error } = await supabase.rpc('get_vendor_withholding_slip', { p_slip_id: slipId });
   if (error) throw error;
-  return data as unknown as SlipDetail;
+  return data as SlipDetail;
 }
 
 export type { SlipRow, BillRow, SlipArgs, BillArgs };

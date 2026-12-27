@@ -151,7 +151,7 @@ export async function listAssetIdentitiesByIds(ids: readonly string[], client: t
 }
 export async function createAsset(input: { code: string; name: string; default_unit: 'hours' | 'days' }): Promise<EquipmentAssetRow> {
   const { data, error } = await supabase.from('equipment_assets')
-    .insert({ code: input.code, name: input.name, default_unit: input.default_unit } as never)
+    .insert({ code: input.code, name: input.name, default_unit: input.default_unit })
     .select('*').single();
   fail(error);
   return data as EquipmentAssetRow;
@@ -160,7 +160,7 @@ export async function updateAsset(
   id: string,
   patch: Partial<Pick<EquipmentAssetRow, 'code' | 'name' | 'default_unit' | 'archived_at' | 'client_ref' | 'client_pass_status'>>,
 ): Promise<void> {
-  const { data, error } = await supabase.from('equipment_assets').update(patch as never).eq('id', id).select('id');
+  const { data, error } = await supabase.from('equipment_assets').update(patch).eq('id', id).select('id');
   fail(error);
   assertWriteLanded(data, 'the asset was not saved: you cannot edit the equipment reference');
 }
@@ -182,14 +182,14 @@ export async function listWorkOrderEquipment(workOrderId: string): Promise<Bound
 }
 /** Only the two parents: org, assigner and time are the database's (RLS decides who may write). */
 export async function assignEquipmentToWorkOrder(input: { work_order_id: string; asset_id: string }): Promise<void> {
-  const { data, error } = await supabase.from('work_order_equipment').insert(input as never).select('id');
+  const { data, error } = await supabase.from('work_order_equipment').insert(input).select('id');
   fail(error);
   assertWriteLanded(data, 'the machine was not put on this work order: only an Admin or a Project Manager may assign it');
 }
 /** Taking a machine off archives the record; the row and its history stay. */
 export async function unassignEquipmentFromWorkOrder(id: string): Promise<void> {
   const { data, error } = await supabase.from('work_order_equipment')
-    .update({ archived_at: new Date().toISOString() } as never).eq('id', id).is('archived_at', null).select('id');
+    .update({ archived_at: new Date().toISOString() }).eq('id', id).is('archived_at', null).select('id');
   fail(error);
   assertWriteLanded(data, 'the machine was not taken off this work order: only an Admin or a Project Manager may change it');
 }
@@ -227,7 +227,7 @@ export async function approveWeek(
 ): Promise<{ approved: number; skipped_own: number; skipped_not_permitted: number }> {
   const { data, error } = await supabase.rpc('approve_equipment_usage_week', { p_asset_id: assetId, p_week_start: weekStart });
   fail(error);
-  return data as unknown as { approved: number; skipped_own: number; skipped_not_permitted: number };
+  return data as { approved: number; skipped_own: number; skipped_not_permitted: number };
 }
 export async function archiveUsage(id: string): Promise<void> {
   const { error } = await supabase.rpc('archive_equipment_usage', { p_id: id });
@@ -282,7 +282,7 @@ export async function listAllocations(
   q: { assetId?: string; projectId?: string; from: string; to: string },
 ): Promise<Bounded<EquipmentAllocationRow>> {
   const { data, error } = await supabase.rpc('list_equipment_allocations', {
-    p_asset_id: (q.assetId ?? null) as unknown as string,
+    p_asset_id: (q.assetId ?? null) as string,
     p_from: q.from,
     p_to: q.to,
     ...(q.projectId ? { p_project_id: q.projectId } : {}),

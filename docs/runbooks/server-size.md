@@ -29,7 +29,7 @@ Apply a change outside working hours. The `buffer` change restarts the database,
 
 After a change, open the app, and run the command without a size to read the values back.
 
-To support another server size, measure it first. Then add one line to `SIZES` in the script.
+To support another server size, measure it first with `scripts/perf/limited-server.sh` (see "Limited server" in `scripts/perf/README.md`). Then add one line to `SIZES` in the script.
 
 ## How many people each size carries
 

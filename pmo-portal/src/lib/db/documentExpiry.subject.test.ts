@@ -5,7 +5,7 @@ const h = vi.hoisted(() => {
   const q: Record<string, unknown> = {};
   Object.assign(q, {
     select: (cols: string) => { state.select = cols; return q; },
-    eq: () => q, is: () => q, order: () => q,
+    eq: () => q, is: () => q, order: () => q, range: () => q,
     then: (resolve: (v: unknown) => void) => resolve({ data: state.rows, error: null }),
   });
   return { state, from: vi.fn(() => q) };

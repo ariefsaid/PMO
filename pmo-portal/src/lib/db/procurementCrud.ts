@@ -258,7 +258,7 @@ export async function createProcurementItem(
     rate: input.rate ?? 0,
     ...(input.description !== undefined ? { description: input.description } : {}),
     ...(input.stockItemId !== undefined ? { stock_item_id: input.stockItemId } : {}),
-  } as unknown as TablesInsert<'procurement_items'>;
+  } as TablesInsert<'procurement_items'>;
   const { data, error } = await supabase
     .from('procurement_items')
     .insert(itemInsert)
@@ -305,7 +305,7 @@ async function createItemPriceHidden(procurementId: string, input: ProcurementIt
   const { data, error } = await supabase.rpc('procurement_item_add', { p_procurement_id: procurementId, p_line: line });
   if (error?.code === '23505') throw new ProcurementError(RECONCILE_LINE_MESSAGE, '23505');
   if (error) throwWrite(error);
-  return data as unknown as ProcurementItemRow;
+  return data as ProcurementItemRow;
 }
 
 /** #2699: while the organisation hides prices, the write response carries no price: the row is read back through the masked view. */
@@ -390,7 +390,7 @@ export async function deleteProcurementItem(id: string): Promise<void> {
 export async function selectProcurementQuote(quotationId: string): Promise<void> {
   const { error } = (await supabase.rpc('select_procurement_quote', {
     p_quotation_id: quotationId,
-  })) as unknown as { data: null; error: RpcErrorLike | null };
+  })) as { data: null; error: RpcErrorLike | null };
   if (error) throwWrite(error);
 }
 
