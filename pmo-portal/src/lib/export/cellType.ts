@@ -21,10 +21,13 @@ export function isValidCalendarDate(iso: string): boolean {
   return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
 }
 
+/** A quantity or an amount the database sends as text ("12.500", "-5.25"): digits, one optional dot, an optional minus. */
+export const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/;
+
 export function cellType(v: string | number | boolean, declaredType?: CellType): CellType {
   if (typeof v === 'number' && Number.isFinite(v)) return 'number';
   if (declaredType === 'text') return 'text';
-  if (declaredType === 'number') return typeof v === 'number' && Number.isFinite(v) ? 'number' : 'text';
+  if (declaredType === 'number') return typeof v === 'string' && PLAIN_DECIMAL.test(v) ? 'number' : 'text';
   if (typeof v === 'string' && (declaredType === 'date' || declaredType === undefined) && isValidCalendarDate(v)) {
     return 'date';
   }

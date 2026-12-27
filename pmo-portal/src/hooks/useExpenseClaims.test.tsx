@@ -8,7 +8,7 @@ const { expenseClaim } = vi.hoisted(() => ({
   expenseClaim: {
     list: vi.fn(), get: vi.fn(), lines: vi.fn(), create: vi.fn(), update: vi.fn(), addLine: vi.fn(),
     updateLine: vi.fn(), removeLine: vi.fn(), transition: vi.fn(), recordReturn: vi.fn(), outstanding: vi.fn(),
-    routes: vi.fn(), aging: vi.fn(), agingTotals: vi.fn(), count: vi.fn(), page: vi.fn(),
+    routes: vi.fn(), aging: vi.fn(), agingTotals: vi.fn(), count: vi.fn(), page: vi.fn(), listEvery: vi.fn(),
   },
 }));
 const ownReads = vi.hoisted(() => ({ floats: vi.fn() }));
@@ -80,6 +80,24 @@ describe('AC-EXP-053 useExpenseClaims', () => {
     expect(expenseClaim.routes).toHaveBeenCalledWith(['c1']);
     expect(result.current.data?.[0].route?.route).toBe('flat');
     expect(client.getQueryData(expenseClaimsAwaitingKey('org-1'))).toBe(result.current.data);
+  });
+
+  it('REQ-21 with 201 submitted claims the oldest one is reached: a cut list is read again in full', async () => {
+    expenseClaim.list.mockResolvedValue({ rows: Array.from({ length: 200 }, (_, k) => ({ id: `n${k}`, status: 'Submitted' })), truncated: true });
+    expenseClaim.listEvery.mockResolvedValue([...Array.from({ length: 200 }, (_, k) => ({ id: `n${k}`, status: 'Submitted' })), { id: 'oldest', status: 'Submitted' }]);
+    const { result } = renderHook(() => useExpenseClaimsAwaitingDecision(), { wrapper: wrap(fresh()) });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(expenseClaim.listEvery).toHaveBeenCalledWith({ status: 'Submitted' });
+    expect(result.current.data).toHaveLength(201);
+    expect(result.current.data?.some((a) => a.claim.id === 'oldest')).toBe(true);
+    // still ONE routes call for the whole list, never one per row
+    expect(expenseClaim.routes).toHaveBeenCalledTimes(1);
+  });
+
+  it('a list that is not cut is not read twice', async () => {
+    const { result } = renderHook(() => useExpenseClaimsAwaitingDecision(), { wrapper: wrap(fresh()) });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(expenseClaim.listEvery).not.toHaveBeenCalled();
   });
 
   it('AC-EXP-053 a failed routes read leaves rows unrouted (the server still enforces)', async () => {

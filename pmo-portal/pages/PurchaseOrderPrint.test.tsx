@@ -193,6 +193,27 @@ describe('PurchaseOrderPrintPage (#2688)', () => {
     expect(screen.getByText('Total unavailable: some line amounts are missing')).toBeInTheDocument();
   });
 
+  it('REQ-22 a purchase with two orders prints no lines under one order, and says why; the total is this order\'s own amount', () => {
+    h.procurement.data = { ...mockProcurementWithPo,
+      purchase_orders: [
+        { ...mockProcurementWithPo.purchase_orders[0], amount: 15000000 },
+        { ...mockProcurementWithPo.purchase_orders[0], id: 'po-2', po_number: 'PO-2026-0043', amount: 10000000 },
+      ],
+    };
+    renderPage('proc-100', 'po-1');
+    // The lines of the purchase belong to no one order, so none is printed with this order's total.
+    expect(screen.queryByText('Wide Flange Beam 200x100')).not.toBeInTheDocument();
+    expect(screen.queryByText('High Strength Bolts M20')).not.toBeInTheDocument();
+    expect(screen.getByTestId('po-lines-not-split')).toHaveTextContent(/2 orders/);
+    expect(screen.getByText(/Rp\s?15\.000\.000|IDR\s?15,000,000|15,000,000|15\.000\.000/)).toBeInTheDocument();
+  });
+
+  it('a purchase with one order still prints every line', () => {
+    renderPage();
+    expect(screen.getByText('Wide Flange Beam 200x100')).toBeInTheDocument();
+    expect(screen.queryByTestId('po-lines-not-split')).not.toBeInTheDocument();
+  });
+
   it('AC-TR-010 shows a renamed term in a label and a renamed role on the signature line', () => {
     setOrgTerms({ en: { workOrder: { singular: 'job card', plural: 'job cards' } } });
     setOrgRoleNames({ en: { buyer: 'Purchasing lead' } });

@@ -118,7 +118,9 @@ export function useOwnExpenseAdvances(opts: { withFloat?: boolean } = {}) {
 export function useExpenseClaimsAwaitingDecision(enabled = true) {
   const orgId = useOrgId();
   const queryFn = useInboxQueryFn(async (): Promise<ExpenseClaimAwaiting[]> => {
-    const { rows } = await repositories.expenseClaim.list({ status: 'Submitted' });
+    const first = await repositories.expenseClaim.list({ status: 'Submitted' });
+    // The list stops at the newest 200. A cut list is read again in full, so the oldest waiting claim can be reached (REQ-21).
+    const rows = first.truncated ? await repositories.expenseClaim.listEvery({ status: 'Submitted' }) : first.rows;
     const routes = await repositories.expenseClaim.routes(rows.map((r) => r.id)).catch(() => [] as ExpenseClaimRoute[]);
     const byId = new Map(routes.map((r) => [r.claimId, r]));
     return rows.map((claim) => ({ claim, route: byId.get(claim.id) ?? null }));

@@ -78,6 +78,21 @@ describe('useWaitingForYouCount', () => {
     await waitFor(() => expect(h.calls).toBe(3));
   });
 
+  // REQ-25: a decision on any of these kinds moves the number now, not after the three minutes it stays fresh. Each root is the
+  // first segment of the queries the kind's own screen and decision hooks refresh.
+  it.each([
+    'daily-site-reports', 'quantity-changes', 'subcontract-certificates', 'stock-transfers', 'stock-transfer', 'stock-documents',
+    'order-receiving', 'orders-to-receive', 'equipment-plans',
+  ])('a decision that refreshes %s refreshes the count', async (root) => {
+    const client = new QueryClient();
+    const { result } = renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(client) });
+    await waitFor(() => expect(result.current.data).toBe(7));
+    expect(h.calls).toBe(1);
+    client.setQueryData([root, 'org-1', 'list'], []);
+    await act(async () => { await client.invalidateQueries({ queryKey: [root, 'org-1'] }); });
+    await waitFor(() => expect(h.calls).toBe(2));
+  });
+
   it('two page changes within 3 minutes read the count once; after 3 minutes it reads again (#3617)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
@@ -192,6 +207,14 @@ describe('useWaitingForYouCount', () => {
       other.setQueryData(homeKey, needs(['expense']));
       const second = mount(other);
       await waitFor(() => expect(second.result.current.data).toBe(7));
+      expect(h.calls).toBe(1);
+    });
+
+    it('REQ-21 does not take the number of a Home read whose expense list stopped at 200: the database counts them all', async () => {
+      const client = newClient();
+      client.setQueryData(homeKey, { sources: { approvals: [] }, failed: [], counts: { expense: 200, leave: 1 } });
+      const { result } = mount(client);
+      await waitFor(() => expect(result.current.data).toBe(7));
       expect(h.calls).toBe(1);
     });
 

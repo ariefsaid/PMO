@@ -1,3 +1,5 @@
+import { AppError } from '@/src/lib/appError';
+import { INBOX_EXPENSE_CAP } from './inboxKey';
 import { inboxFlag, inboxRows, type ApprovalsInboxRaw } from '@/src/lib/db/approvalsInbox';
 import { toWaitingSteps } from '@/src/lib/db/materialRequests';
 import { sortAcceptancesAwaiting } from '@/src/lib/db/workOrderAcceptances';
@@ -30,8 +32,12 @@ export const pushesNeedingAttentionOf = (i: ApprovalsInboxRaw) => inboxRows(i, '
 
 export const requestedProcurementsOf = (i: ApprovalsInboxRaw): ProcurementWithRefs[] =>
   attachRawApprovalRoutes(inboxRows(i, 'procurements') as { id: string }[], inboxRows(i, 'procurementRoutes', 'procurements')) as unknown as ProcurementWithRefs[];
-export const expenseClaimsAwaitingOf = (i: ApprovalsInboxRaw) =>
-  expenseClaimsAwaitingFromRaw(inboxRows(i, 'expenses'), inboxRows(i, 'expenseRoutes', 'expenses'));
+export const expenseClaimsAwaitingOf = (i: ApprovalsInboxRaw) => {
+  const rows = inboxRows(i, 'expenses');
+  // A cut list is refused here, and the list reads for itself in full (`useInboxQueryFn`): the oldest claim must be reachable.
+  if (rows.length >= INBOX_EXPENSE_CAP) throw new AppError(`Approvals inbox: expenses cut at ${INBOX_EXPENSE_CAP}`, 'PGRST103');
+  return expenseClaimsAwaitingFromRaw(rows, inboxRows(i, 'expenseRoutes', 'expenses'));
+};
 export const imprestAwaitingOf = (i: ApprovalsInboxRaw) => ({
   plans: inboxRows(i, 'imprestPlans', 'imprest'),
   replenishments: inboxRows(i, 'imprestReplenishments', 'imprest'),

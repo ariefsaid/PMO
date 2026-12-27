@@ -2,7 +2,7 @@ import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,9 @@ import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasse
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
-import { ExportButton } from '@/src/components/export';
+import { ExportAllButton } from '@/src/components/export';
+import { readEveryWindow } from '@/src/lib/export';
+import { repositories } from '@/src/lib/repositories';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { ProofChaseCard } from '@/src/components/stock/ProofChaseCard';
@@ -134,6 +136,8 @@ const StockOnHand: React.FC = () => {
   const allTotal = pagedData ? pagedData.allTotal : allRows.length;
   const page = pagedData ? pagedData.page : Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / pageSize)));
   const pageRows = useMemo(() => (pagedData ? pagedData.rows : rows.slice((page - 1) * pageSize, page * pageSize)), [pagedData, rows, page, pageSize]);
+  // Free and reserved figures of the rows an export reads beyond the page on screen.
+  const exportFigures = useRef<Map<string, FreeReservedRow> | null>(null);
   const figureOf = useMemo(() => (figures.data ? withUnreservedFigures(figures.data, pageRows) : new Map<string, FreeReservedRow>()), [figures.data, pageRows]);
   const tagNames = useMemo(() => [...(pagedData ? pagedData.tags : new Set(allRows.flatMap((r) => (r.tagName ? [r.tagName] : []))))].sort((a, b) => a.localeCompare(b)), [pagedData, allRows]);
   // Cost columns follow the DATA, not the role: if the server omitted them they are absent, never a fabricated 0.
@@ -181,12 +185,12 @@ const StockOnHand: React.FC = () => {
         {
           key: 'free', header: t('reservations.free'), align: 'num',
           cell: (r) => <FreeFigure figures={figureOf.get(`${r.itemId}:${r.warehouseId}`)} unitCode={r.unitCode} />,
-          exportValue: (r) => figureOf.get(`${r.itemId}:${r.warehouseId}`)?.freeQty ?? '',
+          exportValue: (r) => (figureOf.get(`${r.itemId}:${r.warehouseId}`) ?? exportFigures.current?.get(`${r.itemId}:${r.warehouseId}`))?.freeQty ?? '',
         },
         {
           key: 'reserved', header: t('reservations.reserved'), align: 'num',
           cell: (r) => <ReservedFigure figures={figureOf.get(`${r.itemId}:${r.warehouseId}`)} unitCode={r.unitCode} />,
-          exportValue: (r) => figureOf.get(`${r.itemId}:${r.warehouseId}`)?.reservedQty ?? '',
+          exportValue: (r) => (figureOf.get(`${r.itemId}:${r.warehouseId}`) ?? exportFigures.current?.get(`${r.itemId}:${r.warehouseId}`))?.reservedQty ?? '',
         },
       );
     }
@@ -284,7 +288,22 @@ const StockOnHand: React.FC = () => {
         onChange: (next) => setGroup(next as typeof group),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      exportImport={{ content: <ExportButton rows={pageRows} columns={columns} entity={t('onHand.title')} /> }}
+      // The file holds every balance of the current filter, not the page on screen: the other pages are read when Export is chosen, and a page that fails fails the export.
+      exportImport={{ content: <ExportAllButton
+        fetchRows={async () => {
+          const every = pagedData
+            ? await readEveryWindow(async (i) => {
+              const window = await repositories.stock.reports.onHandPage({
+                ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}),
+                ...(tag ? { tag } : {}), page: i + 1, pageSize: 200,
+              });
+              return { rows: window.rows, hasMore: (i + 1) * 200 < window.total };
+            })
+            : rows;
+          exportFigures.current = figures.data ? withUnreservedFigures(figures.data, every) : null;
+          return every;
+        }}
+        hasRows={total > 0 || pageRows.length > 0} columns={columns} entity={t('onHand.title')} /> }}
       showing={resultsKnown ? { shown: total, total: allTotal } : undefined}
       pagination={state === 'empty' ? { page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)), onPageSizeChange: setPageSize } : undefined}
       paginationTotal={state === 'empty' ? total : undefined}

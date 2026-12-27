@@ -25,6 +25,10 @@ const h = vi.hoisted(() => {
     m: { raise: mutation(), setLimit: mutation(), setApproverRoles: mutation(), recordForecast: mutation(), updateDraft: mutation(), submit: mutation(), approve: mutation(), returnRequest: mutation(), withdraw: mutation(), recordSent: mutation(), recordDecision: mutation(), uploadFile: mutation(), archiveFile: mutation() },
   };
 });
+// The export reads every page of the filter itself: two windows here, of which the screen holds the first.
+vi.mock('@/src/lib/repositories', () => ({
+  repositories: { quantityChange: { list: async (_filter: unknown, page: number) => (page === 0 ? { rows: h.rows, hasMore: true } : { rows: [h.rows[0]], hasMore: false }) } },
+}));
 vi.mock('@/src/hooks/useQuantityChanges', () => ({
   useQuantityChangeRequests: (filter: Record<string, string>, page: number) => {
     h.listArgs = { filter, page };
@@ -89,9 +93,9 @@ describe('#3284 the Project Manager finds, filters and exports on /quantity-chan
     // One Export & import menu in the header; the loaded-rows Export lives inside it.
     await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
     await userEvent.click(await screen.findByRole('button', { name: /^Export$/ }));
-    expect(h.exportXlsx).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
     const [rows, columns, entity] = h.exportXlsx.mock.calls[0] as [unknown[], Array<{ key: string; exportValue?: (r: unknown) => unknown }>, string];
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2); // the one on screen and the one on the next page
     expect(entity).toBe('Quantity change requests');
     expect(columns.map((c) => c.key)).toEqual(['workOrder', 'date', 'lines', 'author', 'status']);
     expect(columns[0].exportValue?.(row('q1', 'draft'))).toBe('WO q1');

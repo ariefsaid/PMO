@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import type { Tables } from '@/src/lib/supabase/database.types';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
@@ -56,13 +57,7 @@ export async function findImportedLine(
 }
 
 /** One imported line of a Draft budget, as much of it as the import needs to tell that a file row is already there. */
-export interface ImportedDraftLine {
-  project_id: string;
-  category: string;
-  description: string | null;
-  fiscal_year: string | null;
-  import_key: string;
-}
+export type ImportedDraftLine = Pick<Tables<'budget_line_items'>, 'category' | 'description' | 'fiscal_year' | 'import_key'> & { project_id: string };
 
 /**
  * Every line that an import wrote into a Draft budget version (RLS scopes the rows), read once when the budget import's
