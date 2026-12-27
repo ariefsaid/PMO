@@ -28,7 +28,7 @@ import type { PaidPaymentFact } from '@/src/lib/db/revenue';
 import { selectOverdueInvoices, supplierInvoicesFromTotals, type HomeInvoiceSummary } from './useNeedsYou';
 import type { SupplierPayablesTotal } from '@/src/lib/db/procurements';
 import { orderByCurrency, tileMoneyLines } from './currencyOrder';
-import { clientInvoiceDueNowCents, clientInvoiceOverdueDays, retentionHeldCents } from '@/src/lib/repositories/revenueDisplay';
+import { clientInvoiceDueNowCents, clientInvoiceOverdueDays, nothingToCollect, retentionHeldCents } from '@/src/lib/repositories/revenueDisplay';
 import type { OverdueInvoiceFact } from '@/src/lib/db/revenue';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import { supplierUnpaid } from '@/src/lib/procurement/procurementMoney';
@@ -122,7 +122,7 @@ export function splitReceivables(rows: OverdueInvoiceFact[] | undefined, organiz
     const held = retentionHeldCents(invoice) ?? 0;
     if (held > 0) addTo(notDue, invoice.currency, held / 100);
   }
-  return { count: rows.length, notDue: listOf(notDue), overdue: listOf(overdue), overdueCount, unknownBalances, oldestDays };
+  return { count: rows.filter((invoice) => !nothingToCollect(invoice)).length, notDue: listOf(notDue), overdue: listOf(overdue), overdueCount, unknownBalances, oldestDays };
 }
 
 /** Supplier side: a supplier invoice is overdue past 90 days since it was recorded (the Payables page's rule). */

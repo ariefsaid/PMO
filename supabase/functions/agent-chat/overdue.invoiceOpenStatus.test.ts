@@ -54,6 +54,12 @@ const INVOICE_ROWS = [
     currency: 'USD', tax_treatment: 'exclusive', project_id: null, paired_erp_invoice_id: null,
     companies: { name: 'Future Terms Bv', erp_payment_terms_days: null },
   },
+  ...[-500, 0].map((erp_outstanding_amount, i) => ({
+    id: uuid(`10000000001${i}`), si_number: `SI-NOTHING-TO-COLLECT-${i}`, status: 'Unpaid',
+    invoice_date: day(-45), received_date: null, erp_due_date: day(-15), erp_outstanding_amount,
+    currency: 'USD', tax_treatment: 'exclusive', project_id: null, paired_erp_invoice_id: null,
+    companies: { name: 'Credit Note Co', erp_payment_terms_days: null },
+  })),
 ];
 
 /** PostgREST-faithful `status` filter: `eq.V` keeps V; `in.(A,B)` keeps {A,B}; absent keeps all. */

@@ -209,6 +209,14 @@ describe('clientInvoiceOverdueDays — #1457 the one overdue rule', () => {
     expect(clientInvoiceOverdueDays(invoice({}), '2026-08-03')).toBe(3);
   });
 
+  it('never calls a credit note or a settled balance overdue, and still counts an unknown balance', () => {
+    const balance = (erp_outstanding_amount: number | null) => clientInvoiceOverdueDays({ ...base, erp_outstanding_amount }, '2026-08-03');
+    expect(balance(-500)).toBeNull();
+    expect(balance(0)).toBeNull();
+    expect(balance(null)).toBe(3);
+    expect(balance(0.01)).toBe(3);
+  });
+
   it('counts a Submitted invoice too — the same set the finance hub, dashboard and receivables use', () => {
     expect(clientInvoiceOverdueDays(invoice({ status: 'Submitted' }), '2026-08-03')).toBe(3);
   });

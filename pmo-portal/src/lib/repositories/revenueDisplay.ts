@@ -60,6 +60,15 @@ export function clientInvoiceDueNowCents(invoice: ClientInvoiceBalanceInput): nu
 }
 
 /**
+ * A known balance of zero or below: a credit note from the accounting system, or a settled invoice whose status is late.
+ * It lowers what is owed, but it is no open invoice and is never overdue. An unknown balance is not in this group.
+ */
+export function nothingToCollect(invoice: ClientInvoiceBalanceInput): boolean {
+  const outstanding = balanceCents(invoice.erp_outstanding_amount);
+  return outstanding !== null && outstanding <= 0;
+}
+
+/**
  * #1457 — THE one rule for "overdue client invoice" (#1457, extracted from seven
  * inline copies). An open client invoice is overdue when it is Submitted or Unpaid
  * and its derived due date (#767/FR-SAR-141, see deriveArDueDate) is strictly
@@ -75,6 +84,8 @@ export function clientInvoiceOverdueDays(
   organizationToday: string | null | undefined,
 ): number | null {
   if (!isOpenClientInvoiceStatus(invoice.status)) return null;
+  // A credit note or a settled invoice (known balance of zero or below) has nothing to collect.
+  if (nothingToCollect(invoice)) return null;
   // #2625: a known balance that is only retention still held is not due, so it is never overdue.
   if ((balanceCents(invoice.retention_held) ?? 0) > 0 && clientInvoiceDueNowCents(invoice) === 0) return null;
   const dueDate = deriveArDueDate(invoice.invoice_date, invoice.erp_payment_terms_days, invoice.erp_due_date, invoice.received_date);
