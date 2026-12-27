@@ -70,10 +70,6 @@ export function compare(offenders, allowKeys) {
 
 /** Reason -> the functions it covers (`name(argument types)`). */
 const GROUPS = {
-  'pending #3798: a money list that needs the same check (another worker owns it); remove each entry when its function refuses an older copy': [
-    'set_subcontract_po_lines(uuid,jsonb)', 'prepare_work_order_acceptance(uuid,date,boolean,jsonb,uuid,text,uuid)', 'record_bill_match_lines(uuid,jsonb)',
-    'record_receipt_match_lines(uuid,jsonb)', 'save_journal_draft(uuid,public.journal_kind,date,text,jsonb)', 'set_shared_cost_split(uuid,jsonb)',
-  ],
   'the other system owns the rows (ERP, Odoo): the function mirrors a feed, a snapshot or a link, and no person edits the list': [
     'admin_change_domain_ownership(uuid,text,text,text,uuid)', 'apply_odoo_ledger_page(uuid,jsonb,text)', 'mark_erp_purchase_documents(jsonb,text,boolean)',
     'mark_odoo_ledger_census_seen(uuid,timestamptz,text[])', 'mark_odoo_revenue_census_seen(uuid,text,timestamptz,text[])',
@@ -104,7 +100,7 @@ const GROUPS = {
   ],
   'OPEN, not money: a list that one person maintains and saves whole, so the later save wins today; each needs its own opened copy, listed in the #3797 report': [
     'load_billing_step_template_onto_claim(uuid,uuid)', 'load_billing_step_template_onto_project(uuid,uuid)', 'mrq_save_draft(uuid,jsonb,jsonb,uuid)', 'mrq_set_chain(jsonb)',
-    'prepare_subcontract_acceptance(uuid,date,jsonb,uuid,text,uuid)', 'qcr_update_draft(uuid,jsonb,text)', 'save_billing_step_template(uuid,text,jsonb)',
+    'qcr_update_draft(uuid,jsonb,text)', 'save_billing_step_template(uuid,text,jsonb)',
     'save_budget_distribution(uuid,text,jsonb,jsonb,jsonb,jsonb)', 'save_equipment_plan(uuid,uuid,date,jsonb)', 
     'set_billing_stage_template(uuid,jsonb)', 'set_closeout_checklist(jsonb)', 'set_document_category_roles(uuid,public.user_role[])',
     'set_site_checkpoint_list(jsonb)',  'set_work_order_plan(uuid,uuid,jsonb)',
