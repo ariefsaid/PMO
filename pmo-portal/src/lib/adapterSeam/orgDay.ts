@@ -3,8 +3,10 @@
  * Why: a purchase made at 06:00 in Jakarta is still the day before in UTC, so a UTC fallback put the wrong
  * date on an accounting document. Pure, with the instant and the zone passed in; `readOrgDay` reads the zone.
  */
+import { dateFormatterFor } from '../formatterCache.ts';
+
 export function orgDayIso(timezone: string | null | undefined, now: Date = new Date(), plusDays = 0): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const parts = dateFormatterFor('orgDayIso', 'en-CA', { timeZone: timezone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
   if (plusDays === 0) return parts;
   const d = new Date(`${parts}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + plusDays);

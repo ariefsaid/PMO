@@ -24,7 +24,6 @@
   "pmo-portal/src/lib/db/progressBilling.ts": 1,
   "pmo-portal/src/lib/db/projectTaskTab.ts": 1,
   "pmo-portal/src/lib/db/purchaseTypes.ts": 2,
-  "pmo-portal/src/lib/db/savedListViews.ts": 1,
   "pmo-portal/src/lib/db/siteCheckpoints.ts": 1,
   "pmo-portal/src/lib/db/stageNames.ts": 1,
   "pmo-portal/src/lib/db/stockDocuments.ts": 1,

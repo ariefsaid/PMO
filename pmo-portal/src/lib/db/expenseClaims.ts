@@ -174,11 +174,11 @@ export async function countExpenseClaims(filters: ExpenseClaimFilters = {}): Pro
  * there and the approver could not reach the oldest waiting claim (REQ-21, #3803); this one reads every page, then newest first.
  */
 export async function listEveryExpenseClaim(filters: ExpenseClaimFilters = {}): Promise<ExpenseClaimWithRefs[]> {
-  const rows = (await fetchAllRowsByKeyset(async (afterId, limit) => {
+  const rows = await fetchAllRowsByKeyset<ExpenseClaimWithRefs>(async (afterId, limit) => {
     let q = applyFilters(supabase.from('expense_claims').select(SELECT), filters).order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
     return q.limit(limit);
-  })) as unknown as ExpenseClaimWithRefs[];
+  });
   return rows.map(normalizeDecision).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 }
 
