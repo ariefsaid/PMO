@@ -38200,6 +38200,7 @@ export type Database = {
           p_acceptance_date: string
           p_acceptance_id?: string
           p_document_id?: string
+          p_expected_prepared_at?: string
           p_lines: Json
           p_note?: string
           p_po_id: string
@@ -38219,6 +38220,7 @@ export type Database = {
           p_acceptance_date: string
           p_acceptance_id?: string
           p_document_id?: string
+          p_expected_prepared_at?: string
           p_is_final: boolean
           p_lines: Json
           p_note?: string
@@ -39112,7 +39114,7 @@ export type Database = {
       reconcile_odoo_links: { Args: { p_org_id: string }; Returns: number }
       reconcile_procurement_line_totals: { Args: never; Returns: undefined }
       record_bill_match_lines: {
-        Args: { p_invoice_id: string; p_lines: Json }
+        Args: { p_expected_lines?: Json; p_invoice_id: string; p_lines: Json }
         Returns: Json
       }
       record_capture_feed_completion:
@@ -39398,7 +39400,7 @@ export type Database = {
         Returns: string
       }
       record_receipt_match_lines: {
-        Args: { p_lines: Json; p_receipt_id: string }
+        Args: { p_expected_lines?: Json; p_lines: Json; p_receipt_id: string }
         Returns: {
           created_at: string
           item_id: string
@@ -40040,6 +40042,7 @@ export type Database = {
       save_journal_draft: {
         Args: {
           p_date: string
+          p_expected_updated_at?: string
           p_id: string
           p_kind: Database["public"]["Enums"]["journal_kind"]
           p_lines: Json
@@ -40817,7 +40820,7 @@ export type Database = {
         Returns: undefined
       }
       set_shared_cost_split: {
-        Args: { p_project_id: string; p_split: Json }
+        Args: { p_expected_split?: Json; p_project_id: string; p_split: Json }
         Returns: number
       }
       set_site_checkpoint_list: { Args: { p_items: Json }; Returns: number }
@@ -40860,7 +40863,7 @@ export type Database = {
       }
       set_stock_wo_transfers: { Args: { p_on: boolean }; Returns: boolean }
       set_subcontract_po_lines: {
-        Args: { p_lines: Json; p_po_id: string }
+        Args: { p_expected_line_ids?: string[]; p_lines: Json; p_po_id: string }
         Returns: number
       }
       set_subcontractor_rate: {

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { threeWayMatchRepository, type BillMatch, type GuardedThreeWayMatchSettingsWrite } from '@/src/lib/repositories/threeWayMatch';
+import { threeWayMatchRepository, type BillMatch, type GuardedThreeWayMatchSettingsWrite, type MatchLineInput } from '@/src/lib/repositories/threeWayMatch';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
@@ -57,7 +57,8 @@ export function useMatchLinesEditorData(kind: 'receipt' | 'bill', targetId: stri
   return { items, lines };
 }
 
-type SaveInput = { kind: 'receipt'; id: string; lines: Array<{ itemId: string; quantity: number }> } | { kind: 'bill'; id: string; lines: Array<{ itemId: string; quantity: number; rate: number }> };
+type SaveInput = { id: string; /** The lines the form started from. */ opened: readonly MatchLineInput[] } & (
+  { kind: 'receipt'; lines: Array<{ itemId: string; quantity: number }> } | { kind: 'bill'; lines: Array<{ itemId: string; quantity: number; rate: number }> });
 /** Record receipt or bill lines; every bill's match (and so the purchase's payment gate) is read again. */
 export function useSaveMatchLines() {
   const qc = useQueryClient();
@@ -65,8 +66,8 @@ export function useSaveMatchLines() {
   return useMutation({
     // A bill's save returns the match as it now stands (so a cleared hold shows at once); a receipt's returns null.
     mutationFn: async (input: SaveInput): Promise<BillMatch | null> => {
-      if (input.kind === 'bill') return threeWayMatchRepository.recordBillLines(input.id, input.lines);
-      await threeWayMatchRepository.recordReceiptLines(input.id, input.lines);
+      if (input.kind === 'bill') return threeWayMatchRepository.recordBillLines(input.id, input.lines, input.opened);
+      await threeWayMatchRepository.recordReceiptLines(input.id, input.lines, input.opened);
       return null;
     },
     onSuccess: (_r, input) => {

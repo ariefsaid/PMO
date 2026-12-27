@@ -21,7 +21,7 @@ export interface SubcontractRepository {
   getPoPosition(poId: string): Promise<SubcontractPoPositionRow[]>;
   listPoRevisions(poId: string): Promise<PurchaseOrderRevisionRow[]>;
   listPoLines(poId: string, revision?: number): Promise<PurchaseOrderLineRow[]>;
-  setPoLines(poId: string, lines: SetPoLinesInput[]): Promise<number>;
+  setPoLines(poId: string, lines: SetPoLinesInput[], openedLineIds?: readonly string[]): Promise<number>;
   issuePoLines(poId: string): Promise<number>;
   listSubcontractAcceptances(poId: string): Promise<SubcontractAcceptanceWithLines[]>;
   prepareSubcontractAcceptance(input: PrepareSubcontractAcceptanceInput): Promise<string>;

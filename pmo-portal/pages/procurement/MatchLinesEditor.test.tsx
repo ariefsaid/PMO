@@ -12,6 +12,7 @@ vi.mock('@/src/lib/repositories/threeWayMatch', () => ({
   threeWayMatchRepository: { orderedItems: h.items, recordedLines: h.lines, recordReceiptLines: h.recordReceipt, recordBillLines: h.recordBill },
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'o' } }) }));
+import { AppError } from '@/src/lib/appError';
 import { MatchLinesEditor } from './MatchLinesEditor';
 
 const ITEMS = [{ id: 'i1', name: 'Cement', quantity: '100', rate: '1000' }, { id: 'i2', name: 'Steel', quantity: '10', rate: '50000' }];
@@ -32,7 +33,7 @@ describe('MatchLinesEditor (AC-TWM-023)', () => {
     expect(screen.getByText('Steel')).toBeInTheDocument();
     expect(screen.queryByLabelText('Rate')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save lines' }));
-    await waitFor(() => expect(h.recordReceipt).toHaveBeenCalledWith('t1', [{ itemId: 'i1', quantity: 60 }]));
+    await waitFor(() => expect(h.recordReceipt).toHaveBeenCalledWith('t1', [{ itemId: 'i1', quantity: 60 }], []));
     expect(await screen.findByTestId('match-lines-result')).toHaveTextContent('Receipt lines saved');
   });
 
@@ -45,9 +46,21 @@ describe('MatchLinesEditor (AC-TWM-023)', () => {
     expect(screen.getByLabelText('Rate', { selector: '#match-rate-i2' })).toHaveValue('50,000');
     await userEvent.clear(qty); await userEvent.type(qty, '60');
     await userEvent.click(screen.getByRole('button', { name: 'Save lines' }));
-    await waitFor(() => expect(h.recordBill).toHaveBeenCalledWith('t1', [{ itemId: 'i1', quantity: 60, rate: 1000 }]));
+    await waitFor(() => expect(h.recordBill).toHaveBeenCalledWith('t1', [{ itemId: 'i1', quantity: 60, rate: 1000 }], [{ itemId: 'i1', quantity: '80', rate: '1000' }]));
     expect(await screen.findByTestId('match-lines-result')).toHaveTextContent('This bill now matches, so its hold is released.');
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+  });
+
+  it('#3798: a save from an older copy keeps the typed quantity and offers a reload', async () => {
+    h.recordReceipt.mockRejectedValue(new AppError('SAV_CHANGED: this list changed since it was opened', 'SAV02'));
+    const onClose = renderIt('receipt');
+    const qty = await screen.findByLabelText('Quantity', { selector: '#match-qty-i1' });
+    await userEvent.type(qty, '60');
+    await userEvent.click(screen.getByRole('button', { name: 'Save lines' }));
+    expect(await screen.findByText(/This record changed since you opened it\. Nothing was saved\./)).toBeInTheDocument();
+    expect(qty).toHaveValue('60');
+    await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('a bill that still does not match says it is still held', async () => {

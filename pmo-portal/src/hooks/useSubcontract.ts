@@ -117,7 +117,7 @@ export function useSubcontractMutations(poId: string, procurementId?: string) {
   };
 
   const setPoLines = useMutation({
-    mutationFn: (lines: SetPoLinesInput[]) => repositories.subcontracts.setPoLines(poId, lines),
+    mutationFn: ({ lines, openedLineIds }: { lines: SetPoLinesInput[]; openedLineIds: readonly string[] }) => repositories.subcontracts.setPoLines(poId, lines, openedLineIds),
     onSuccess: invalidate,
   });
 

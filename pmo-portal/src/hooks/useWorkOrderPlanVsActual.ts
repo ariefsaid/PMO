@@ -42,7 +42,7 @@ export function useSaveWorkOrderPlan(projectId: string) {
 
 export function useSetSharedSplit(projectId: string) {
   const invalidate = useInvalidate();
-  return useMutation({ mutationFn: (split: SplitPercent[]) => workOrderFinanceRepository.setSplit(projectId, split), onSuccess: invalidate });
+  return useMutation({ mutationFn: ({ split, opened }: { split: SplitPercent[]; opened: readonly SplitPercent[] }) => workOrderFinanceRepository.setSplit(projectId, split, opened), onSuccess: invalidate });
 }
 
 export function useClearSharedSplit(projectId: string) {

@@ -213,10 +213,12 @@ export function parseSplitRows(rows: SplitRow[]): SplitPercent[] | null {
   });
 }
 
-export async function setSharedSplit(projectId: string, split: readonly SplitPercent[]): Promise<number> {
+/** `opened` = the saved split the form started from (none = []): the database refuses an older copy (SAV_CHANGED, #3798). */
+export async function setSharedSplit(projectId: string, split: readonly SplitPercent[], opened?: readonly SplitPercent[]): Promise<number> {
   const { data, error } = await supabase.rpc('set_shared_cost_split', {
     p_project_id: projectId,
     p_split: split.map((s) => ({ work_order_id: s.workOrderId, percent: s.percent })),
+    ...(opened ? { p_expected_split: opened.map((s) => ({ work_order_id: s.workOrderId, percent: s.percent })) } : {}),
   });
   if (error) throw toAppError(error);
   return Number(data ?? 0);

@@ -5,6 +5,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
 import { NumberField, TextArea } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMoneyInputValue, formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
@@ -68,13 +69,16 @@ const SubcontractAcceptanceModal: React.FC<SubcontractAcceptanceModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
+  const staleSaveError = useStaleSaveError(onClose);
+  // The version of the draft this form started from: a colleague's later save is refused as an older copy (#3798).
+  const [openedPreparedAt] = useState(draft?.prepared_at);
 
   const run = (work: () => Promise<void>) => {
     setBusy(true);
     setSaveError(null);
     void work().then(onClose).catch((err: unknown) => {
       const { headline, detail } = classifyMutationError(err, undefined, { suppressCapture: true });
-      setSaveError({ headline, detail });
+      setSaveError(staleSaveError(err, { headline, detail }));
       onError(err);
     }).finally(() => setBusy(false));
   };
@@ -106,7 +110,7 @@ const SubcontractAcceptanceModal: React.FC<SubcontractAcceptanceModalProps> = ({
     if (Object.keys(errs).length > 0) return;
     run(() => onSave({
       acceptanceDate: date, lines, documentId: documentId || null, note: note.trim() || null,
-      ...(draft ? { acceptanceId: draft.id } : {}),
+      ...(draft ? { acceptanceId: draft.id, openedPreparedAt } : {}),
     }));
   };
 

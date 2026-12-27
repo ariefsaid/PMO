@@ -51,6 +51,8 @@ export interface PrepareWorkOrderAcceptanceInput {
   note: string | null;
   /** Present to replace an existing Draft. */
   acceptanceId?: string;
+  /** The draft's `prepared_at` as the person opened it: the database refuses an older copy (SAV_CHANGED, #3798). */
+  openedPreparedAt?: string;
 }
 
 export interface ConfirmWorkOrderAcceptanceResult {
@@ -210,6 +212,7 @@ export async function prepareWorkOrderAcceptance(input: PrepareWorkOrderAcceptan
     ...(input.documentId ? { p_document_id: input.documentId } : {}),
     ...(input.note ? { p_note: input.note } : {}),
     ...(input.acceptanceId ? { p_acceptance_id: input.acceptanceId } : {}),
+    ...(input.openedPreparedAt ? { p_expected_prepared_at: input.openedPreparedAt } : {}),
   });
   if (error) fail(error);
   return acceptanceValidator.str(data, 'acceptance_id');

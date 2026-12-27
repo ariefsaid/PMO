@@ -51,6 +51,8 @@ export interface PrepareSubcontractAcceptanceInput {
   documentId?: string | null;
   note?: string | null;
   acceptanceId?: string | null;
+  /** The draft's `prepared_at` as the person opened it: the database refuses an older copy (SAV_CHANGED, #3798). */
+  openedPreparedAt?: string;
 }
 
 export interface SubcontractBillLineInput {
@@ -151,7 +153,8 @@ export async function listPoLines(poId: string, revision?: number): Promise<Purc
   });
 }
 
-export async function setPoLines(poId: string, lines: SetPoLinesInput[]): Promise<number> {
+/** `openedLineIds` = the draft lines the editor started from: the database refuses an older copy (SAV_CHANGED, #3798). */
+export async function setPoLines(poId: string, lines: SetPoLinesInput[], openedLineIds?: readonly string[]): Promise<number> {
   const { data, error } = await supabase.rpc('set_subcontract_po_lines', {
     p_po_id: poId,
     p_lines: lines.map((l) => ({
@@ -160,6 +163,7 @@ export async function setPoLines(poId: string, lines: SetPoLinesInput[]): Promis
       rate: l.rate,
       unit: l.unit,
     })),
+    ...(openedLineIds ? { p_expected_line_ids: [...openedLineIds] } : {}),
   });
   if (error) throwRpc(error);
   return Number(data);
@@ -191,6 +195,7 @@ export async function prepareSubcontractAcceptance(input: PrepareSubcontractAcce
     ...(input.documentId ? { p_document_id: input.documentId } : {}),
     ...(input.note ? { p_note: input.note } : {}),
     ...(input.acceptanceId ? { p_acceptance_id: input.acceptanceId } : {}),
+    ...(input.openedPreparedAt ? { p_expected_prepared_at: input.openedPreparedAt } : {}),
   });
   if (error) throwRpc(error);
   if (typeof data !== 'string' || !data) {

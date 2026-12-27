@@ -11,7 +11,7 @@ export const subcontractRepository: SubcontractRepository = {
   },
   listPoRevisions: (poId: string) => dal.listPoRevisions(poId),
   listPoLines: (poId: string, revision?: number) => dal.listPoLines(poId, revision),
-  setPoLines: (poId: string, lines: dal.SetPoLinesInput[]) => dal.setPoLines(poId, lines),
+  setPoLines: (poId: string, lines: dal.SetPoLinesInput[], openedLineIds?: readonly string[]) => dal.setPoLines(poId, lines, openedLineIds),
   issuePoLines: (poId: string) => dal.issuePoLines(poId),
   listSubcontractAcceptances: (poId: string) => dal.listSubcontractAcceptances(poId),
   prepareSubcontractAcceptance: (input: dal.PrepareSubcontractAcceptanceInput) => dal.prepareSubcontractAcceptance(input),

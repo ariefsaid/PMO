@@ -8,6 +8,8 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useSaveJournalDraft, useSubmitJournal } from '@/src/hooks/useJournals';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
+import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatExactMoney, numberSymbols } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -52,6 +54,9 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({ draft, curre
   const { data: projects, isPending: projectsPending, isError: projectsError } = useProjectPickerOptions();
   const [draftId, setDraftId] = useState<string | null>(draft?.entry.id ?? null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
+  // The version of the draft this form started from: a colleague's later save is refused as an older copy (#3798).
+  const opened = useRef(draft?.entry.updated_at);
+  const staleSaveError = useStaleSaveError(onClose);
   const [busy, setBusy] = useState(false);
   const nextUid = useRef(0);
   const keyed = (l: JournalLineDraft): KeyedLine => ({ ...l, uid: nextUid.current++ });
@@ -82,6 +87,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({ draft, curre
   const persist = async (): Promise<string> => {
     const id = await save.mutateAsync({
       id: draftId, kind: form.values.kind as JournalKind, date: form.values.date, memo: form.values.memo.trim(), lines: toLinePayload(filled),
+      openedUpdatedAt: opened.current,
     });
     setDraftId(id);
     return id;
@@ -91,11 +97,19 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({ draft, curre
     setBusy(true);
     try {
       const id = await persist();
-      if (andSubmit) await submit.mutateAsync(id);
+      if (andSubmit) {
+        try {
+          await submit.mutateAsync(id);
+        } catch (err) {
+          // The draft is saved and the form stays open, so the next save starts from the version this save made.
+          opened.current = (await repositories.journal.get(id).catch(() => null))?.entry.updated_at;
+          throw err;
+        }
+      }
       toast(andSubmit ? t('journals:form.submitted', 'Journal submitted') : t('journals:form.saved', 'Draft saved'), undefined, 'success');
       onDone(id);
     } catch (err) {
-      setSubmitError(classifyMutationError(err, journalErrorOverrides(t)));
+      setSubmitError(staleSaveError(err, classifyMutationError(err, journalErrorOverrides(t))));
     } finally {
       setBusy(false);
     }
