@@ -174,7 +174,7 @@ async function reviseOrder(deps: OdooProcurementDeps, command: AdapterCommand): 
   const current = await call<CurrentLine[]>('purchase.order.line', 'search_read', {
     domain: [['order_id', '=', orderId]], fields: ['product_id', 'product_qty', 'price_unit', 'qty_received', 'qty_invoiced'],
   });
-  const { commands } = planRevise(order, current, lines, ctx, plannedAt(null));   // refuses before any write
+  const { commands } = planRevise(order, current, lines, ctx, plannedAt(null, ctx.today));   // refuses before any write
   if (commands.length) await call('purchase.order', 'write', { ids: [orderId], vals: { order_line: commands } });
   const { module, name } = externalIdentifier(key);
   await call('ir.model.data', 'create', { vals_list: [{ module, name, model: 'purchase.order', res_id: orderId }] });

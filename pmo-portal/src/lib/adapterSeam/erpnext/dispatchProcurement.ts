@@ -1,3 +1,4 @@
+import { readOrgDay } from '../orgDay.ts';
 import { logStructuredError } from '../../../../../supabase/functions/_shared/errorLog.ts';
 /** Procurement-domain dispatch preparation for the ERPNext adapter (T-31 / ADP-021 / XG04-004):
  *  the PO/GR/PI order refs (task 5.3, FR-ENA-103), the purchase project dimension, the #910
@@ -33,8 +34,7 @@ export interface ResolvedLineItem {
   po_item_child_name?: string;
 }
 
-/** `YYYY-MM-DD`, `days` from today (UTC) — the fallback when a PO command carries no `date` (R9 §3:
- *  `schedule_date` is genuinely mandatory on the ERP side; the adapter must never send nothing). */
+/** `YYYY-MM-DD`, `days` from today (UTC). Only the bill-before-order check below uses it: a buffer, not a document date. */
 function todayPlusDaysIso(days: number): string {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + days);
@@ -259,8 +259,10 @@ export async function resolveProcurementOrderRefs(
   const hasOwnItems = Array.isArray(record.items) && record.items.length > 0;
   if (!hasOwnItems) {
     const caseItems = await resolveCaseItems(deps.serviceClient, procurementId, itemMapOf(binding.config), deps.captureProcurementSourceLines);
+    // `schedule_date` is mandatory on the ERP side (R9 §3), so a PO with no date gets a week from the organisation's day (#3804).
+    const fallbackDate = kind === 'purchase-order' && !record.date ? await readOrgDay(deps.serviceClient, deps.orgId, 7) : undefined;
     resolvedItems = kind === 'purchase-order'
-      ? caseItems.map((item) => ({ ...item, schedule_date: record.date ?? todayPlusDaysIso(7) }))
+      ? caseItems.map((item) => ({ ...item, schedule_date: record.date ?? fallbackDate }))
       : caseItems;
   }
 

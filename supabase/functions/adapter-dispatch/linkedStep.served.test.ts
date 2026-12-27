@@ -38,6 +38,7 @@ async function dispatch(kind: keyof typeof RECORDS | 'purchase-order', answer: (
   const checks: unknown[] = [];
   const routes = [
     supabaseSelect('profiles', () => jsonResponse({ org_id: ORG_ID })),
+    supabaseSelect('organizations', () => jsonResponse({ default_timezone: 'Asia/Jakarta' })),   // the organisation day (#3804)
     supabaseSelect('procurements', () => jsonResponse({ org_id: ORG_ID })),
     supabaseRpc('record_only_step_refusal', () => jsonResponse(null)),
     supabaseRpc('procurement_gate_violation', () => jsonResponse(null)),

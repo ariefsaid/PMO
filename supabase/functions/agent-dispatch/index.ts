@@ -47,9 +47,19 @@ import { agentCan } from '../agent-chat/agentCan.ts';
 
 export const testSupabaseOptions = { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } };
 
-/** job_run summary (#1532 S3). The flag-off no-op tick is `skipped`, not `ok`; the tick returns no count, so items stay 0. */
+/**
+ * job_run summary (#1532 S3). The flag-off no-op tick is `skipped`, not `ok`. The tick reports its tally (#3805): `items` is the units
+ * fired, a failed unit fails the run, and the units left for the next tick (the start deadline) ride as a count.
+ */
 export function summarizeAgentDispatch(body: unknown): JobSummary {
-  return (body as { skipped?: unknown } | null)?.skipped ? { items: 0, skipped: true } : { items: 0 };
+  const b = body as { skipped?: unknown; fired?: unknown; failed?: unknown; deferred?: unknown } | null;
+  if (b?.skipped) return { items: 0, skipped: true };
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  return {
+    items: n(b?.fired),
+    ...(n(b?.failed) > 0 ? { failedCode: 'UNITS_FAILED' } : {}),
+    extra: { units_failed: n(b?.failed), units_deferred: n(b?.deferred) },
+  };
 }
 
 /**
@@ -207,7 +217,7 @@ serveWithErrorReporting('agent-dispatch', withJobRun('agent-dispatch', async (re
   const rateGuard = createDispatchRateGuard(creditsEnforced);
 
   try {
-    await runDispatchTick({
+    const tally = await runDispatchTick({
       // Casts: the real supabase-js client/auth-admin objects satisfy ServiceClientLike/
       // AuthAdminLike at runtime (both are minimal Supabase-like interfaces the real client is
       // a structural superset of) but their exact TS shapes (PostgrestFilterBuilder thenables,
@@ -240,7 +250,7 @@ serveWithErrorReporting('agent-dispatch', withJobRun('agent-dispatch', async (re
         journaledWrites: [],
       }),
     });
-    return new Response(JSON.stringify({ ok: true }), {
+    return new Response(JSON.stringify({ ok: true, ...tally }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });

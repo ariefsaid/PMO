@@ -49,7 +49,7 @@ Deno.test('AC-PHO-020 real handler: the flag-off no-op tick is a run reported as
 });
 
 Deno.test('summarizeAgentDispatch: a normal tick is ok with no count (the tick returns none); flag-off is skipped', () => {
-  assertEquals(summarizeAgentDispatch({ ok: true }), { items: 0 });
+  assertEquals(summarizeAgentDispatch({ ok: true }), { items: 0, extra: { units_failed: 0, units_deferred: 0 } });
   assertEquals(summarizeAgentDispatch({ ok: true, skipped: 'flag off' }), { items: 0, skipped: true });
 });
 
@@ -68,4 +68,10 @@ Deno.test('AC-PHO-020 real handler: a wrong secret is not a run', async () => {
     globalThis.fetch = origFetch;
     for (const k of ['AGENT_DISPATCH_SECRET', 'SUPABASE_SERVICE_ROLE_KEY', 'POSTHOG_PROJECT_KEY']) Deno.env.delete(k);
   }
+});
+
+Deno.test('#3805 the tally reaches the job record: a failed unit fails the run, deferred units are counted', () => {
+  assertEquals(summarizeAgentDispatch({ ok: true, fired: 3, failed: 0, deferred: 2 }), { items: 3, extra: { units_failed: 0, units_deferred: 2 } });
+  assertEquals(summarizeAgentDispatch({ ok: true, fired: 1, failed: 2, deferred: 0 }), { items: 1, failedCode: 'UNITS_FAILED', extra: { units_failed: 2, units_deferred: 0 } });
+  assertEquals(summarizeAgentDispatch({ ok: true, skipped: 'flag off' }), { items: 0, skipped: true });
 });

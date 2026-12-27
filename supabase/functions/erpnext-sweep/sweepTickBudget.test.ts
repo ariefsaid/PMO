@@ -365,10 +365,11 @@ Deno.test('#916: tick 1 stops at the doc budget and persists a cursor; tick 2 re
     const tick2 = await sweepOrgDoctypesLive(db.client, orgBinding(['timesheets']));
     assert(tick2.error === undefined, `tick 2 must be clean: ${tick2.error}`);
     assert(tick2.complete === true, 'the drained walk reports complete');
-    assert(tick2.applied === 100, `tick 2 applied ${tick2.applied}, expected the 100 remaining`);
+    // The 10-minute overlap (#3805) reads ONE page (500 documents) back and applies it again: 500 replayed + the 100 remaining.
+    assert(tick2.applied === 600, `tick 2 applied ${tick2.applied}, expected 500 replayed + the 100 remaining`);
     assert(
-      erp.of('Employee').length - employeePagesBefore === 1,
-      'tick 2 drains the remainder on ONE short page (the cursor really was persisted — a lost cursor would re-list from doc #1)',
+      erp.of('Employee').length - employeePagesBefore === 2,
+      'tick 2 reads the overlap page and drains the remainder on ONE short page (the cursor really was persisted — a lost cursor would re-list from doc #1)',
     );
     assert(
       db.watermarks.get('timesheets::Employee') === frappeCursor(docs[TOTAL - 1].modified, docs[TOTAL - 1].name),
@@ -377,7 +378,8 @@ Deno.test('#916: tick 1 stops at the doc budget and persists a cursor; tick 2 re
 
     // Tick 3 — steady state: nothing after the cursor, so nothing re-lists and nothing duplicates.
     const tick3 = await sweepOrgDoctypesLive(db.client, orgBinding(['timesheets']));
-    assert(tick3.applied === 0, `tick 3 must apply nothing, applied ${tick3.applied}`);
+    // Steady state: only the overlap page (#3805) is read and applied again, as the same state. No new document, no new claim.
+    assert(tick3.applied === 500, `tick 3 must only replay the overlap page, applied ${tick3.applied}`);
 
     // THE INVARIANT: every document adopted exactly once — the union is the full set, no duplicates.
     assert(db.refUpserts.length === TOTAL, `expected exactly ${TOTAL} external_refs claims, got ${db.refUpserts.length}`);

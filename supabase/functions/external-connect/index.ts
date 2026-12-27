@@ -147,7 +147,12 @@ async function validateClickUpToken(
   }
 }
 
-async function validateClickUpTeam(token: string, deps: ValidatorDeps): Promise<string> {
+/**
+ * The workspace this connection is bound to. A token that covers one workspace gives that one. A token that covers several keeps the
+ * workspace already bound (`boundTeamId`) while the token still has it; with none bound, or the bound one gone, it is refused with a
+ * sentence that asks for a token of one workspace: taking the first of several would bind the wrong organisation's workspace, silently (#3805).
+ */
+async function validateClickUpTeam(token: string, deps: ValidatorDeps, boundTeamId: string | null = null): Promise<string> {
   let res: Response;
   try {
     res = await fetchBounded(deps.fetchImpl, 'https://api.clickup.com/api/v2/team', {
@@ -160,13 +165,29 @@ async function validateClickUpTeam(token: string, deps: ValidatorDeps): Promise<
   if (!res.ok) throw upstreamRefusal(res.status, 'Unable to resolve ClickUp workspace', 'ClickUp');
   try {
     const body = await readJsonBounded<{ teams?: Array<{ id?: number | string }> }>(res, 'ClickUp did not respond in time');
-    const id = body.teams?.[0]?.id;
-    if (id === undefined || id === null || String(id) === '') throw new Error('missing team id');
-    return String(id);
+    const ids = (body.teams ?? []).map((t) => (t.id === undefined || t.id === null ? '' : String(t.id))).filter((id) => id !== '');
+    if (ids.length === 0) throw new Error('missing team id');
+    if (ids.length === 1) return ids[0]!;
+    if (boundTeamId !== null && ids.includes(boundTeamId)) return boundTeamId;
+    throw new AppError(
+      `This ClickUp token covers ${ids.length} workspaces, so PMO cannot tell which one to use. Connect with a token that covers only the workspace PMO should follow.`,
+      'config-rejected',
+    );
   } catch (err) {
     if (err instanceof AppError) throw err;
     throw new AppError('Unable to resolve ClickUp workspace', 'config-rejected');
   }
+}
+
+/**
+ * What a connect writes into the binding config. With no ClickUp user id the previous token's actor id is CLEARED and the identity stays
+ * incomplete: keeping the old id would name the wrong person as the actor, and "complete" would hide that (#3805).
+ */
+function clickUpIdentityPatch(userId: string | null, teamId: string | null): Record<string, unknown> {
+  const patch: Record<string, unknown> = { identity_incomplete: userId === null };
+  patch.clickup_actor_id = userId;
+  if (teamId !== null) patch.clickup_team_id = teamId;
+  return patch;
 }
 
 async function validateErpNextCredentials(
@@ -351,7 +372,10 @@ export async function handleConnectRequest(req: Request): Promise<Response> {
         return errorResponse('ClickUp token is required', 'BAD_REQUEST', 400);
       }
       clickUpUserId = await validateClickUpToken(token, validatorDeps);
-      clickUpTeamId = await validateClickUpTeam(token, validatorDeps);
+      const { data: bound } = await serviceClient.from('external_org_bindings').select('config')
+        .eq('org_id', profile.org_id).eq('external_tier', 'clickup').maybeSingle();
+      const boundTeam = (bound as { config?: { clickup_team_id?: unknown } } | null)?.config?.clickup_team_id;
+      clickUpTeamId = await validateClickUpTeam(token, validatorDeps, typeof boundTeam === 'string' && boundTeam !== '' ? boundTeam : null);
     } else {
       const { siteUrl, apiKey, apiSecret } = credential;
       if (!siteUrl || !apiKey || !apiSecret) {
@@ -483,9 +507,7 @@ export async function handleConnectRequest(req: Request): Promise<Response> {
     }
 
     // Persist both identities atomically after the ownership/binding commit. They contain no secret.
-    const configPatch: Record<string, unknown> = { identity_incomplete: false };
-    if (clickUpUserId !== null) configPatch.clickup_actor_id = clickUpUserId;
-    if (clickUpTeamId !== null) configPatch.clickup_team_id = clickUpTeamId;
+    const configPatch = clickUpIdentityPatch(clickUpUserId, clickUpTeamId);
     const { error: configError } = await serviceClient.rpc('merge_external_org_binding_config', {
       p_org_id: profile.org_id, p_external_tier: 'clickup', p_patch: configPatch,
     });
@@ -518,5 +540,5 @@ if (import.meta.main) {
 }
 
 // Export validators and SSRF helper for testability
-export { validateClickUpToken, validateClickUpTeam, validateErpNextCredentials };
+export { validateClickUpToken, validateClickUpTeam, validateErpNextCredentials, clickUpIdentityPatch };
 export type { ValidatorDeps };

@@ -22,7 +22,7 @@ export interface SafetyDayRepository {
   updateFitness(id: string, patch: { result: SafetyFitnessCheck['result']; note?: string | null }): Promise<void>;
   deleteFitness(id: string): Promise<void>;
   answerChecklist(id: string, answer: SafetyChecklistAnswer['answer'], note: string | null): Promise<void>;
-  saveTalk(dayId: string, v: { topic: string; presenter: string; heldAt: string; attendees: { workerId?: string; visitorName?: string }[] }): Promise<string>;
+  saveTalk(dayId: string, v: { topic: string; presenter: string; heldAt: string; attendees: { workerId?: string; visitorName?: string }[]; requestId?: string }): Promise<string>;
   deleteTalk(id: string): Promise<void>;
   savePermit(dayId: string, v: { permitNumber: string; typeId?: string | null; validFrom: string; validTo: string; issuedBy?: string | null }): Promise<void>;
   setPermitState(id: string, state: 'open' | 'closed'): Promise<void>;
