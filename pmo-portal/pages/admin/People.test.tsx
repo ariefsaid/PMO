@@ -68,7 +68,7 @@ describe('People register screen', () => {
     const code = within(screen.getByRole('dialog')).getByLabelText(/^Person code/);
     await user.clear(code); await user.type(code, 'EMP-7');
     await user.click(screen.getByRole('button', { name: 'Save person' }));
-    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: { name: 'Budi Santoso', code: 'EMP-7', job_title: 'Welder', profile_id: null, manager_id: null } });
+    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: { name: 'Budi Santoso', code: 'EMP-7', job_title: 'Welder', profile_id: null, manager_id: null }, opened: expect.objectContaining({ id: 'p1' }) });
   });
 
   it.each([['App user', /App user/], ['Direct manager', /Direct manager/]])('#3486 the %s picker shows a nameless account by its email and finds it by email', async (_name, label) => {
@@ -95,7 +95,7 @@ describe('People register screen', () => {
     await user.type(search, 'Sari');
     await user.click(await screen.findByRole('option', { name: /Sari Dewi/ }));
     await user.click(screen.getByRole('button', { name: 'Save person' }));
-    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: { name: 'Budi Santoso', code: 'P-0001', job_title: 'Welder', profile_id: null, manager_id: 'u1' } });
+    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: { name: 'Budi Santoso', code: 'P-0001', job_title: 'Welder', profile_id: null, manager_id: 'u1' }, opened: expect.objectContaining({ id: 'p1' }) });
   });
 
   it('#3486 shows the email of a saved nameless account in the register and edit form', async () => {
@@ -119,6 +119,20 @@ describe('People register screen', () => {
     await user.click(screen.getByRole('button', { name: /Edit Budi Santoso/ }));
     await user.click(screen.getByRole('button', { name: 'Save person' }));
     expect(await screen.findByText('That person code is already in use')).toBeInTheDocument();
+  });
+
+  it('#3797 a refused older copy says the record changed, keeps the typed name and offers Reload', async () => {
+    h.update.mockRejectedValue(Object.assign(new Error('SAV_CHANGED: this record changed since it was opened'), { code: 'SAV02' }));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /Edit Budi Santoso/ }));
+    const name = within(screen.getByRole('dialog')).getByLabelText(/^Name/);
+    await user.clear(name);
+    await user.type(name, 'Budi S. Santoso');
+    await user.click(screen.getByRole('button', { name: 'Save person' }));
+    expect(await screen.findAllByText(/changed since you opened it/i)).not.toHaveLength(0);
+    expect(screen.getByRole('button', { name: /reload/i })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByLabelText(/^Name/)).toHaveValue('Budi S. Santoso');
   });
 
   it('AC-PPL-007 an Admin marks a person as left with a day, after confirming; the day starts as today', async () => {
@@ -192,7 +206,7 @@ describe('People register screen', () => {
     await user.click(dialog.getAllByRole('button', { name: /^Clear/ })[0]);
     expect(dialog.queryByRole('button', { name: /^Clear/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Save person' }));
-    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: { name: 'Budi Santoso', code: 'P-0001', job_title: 'Welder', profile_id: null, manager_id: null } });
+    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: { name: 'Budi Santoso', code: 'P-0001', job_title: 'Welder', profile_id: null, manager_id: null }, opened: expect.objectContaining({ id: 'p1' }) });
   });
 
   it('1930 without the manager right the manager Clear is disabled and the link is kept', async () => {
@@ -225,7 +239,7 @@ describe('People register screen', () => {
     expect(manager).toHaveTextContent('Rina Putri');
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Save person' }));
-    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: expect.objectContaining({ profile_id: 'u1', manager_id: 'u3' }) });
+    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: expect.objectContaining({ profile_id: 'u1', manager_id: 'u3' }) , opened: expect.objectContaining({ id: 'p1' }) });
   });
 
   it('while the names load the saved links say so, then show the names; Clear still unlinks', async () => {
@@ -241,6 +255,6 @@ describe('People register screen', () => {
     h.release();
     await vi.waitFor(() => expect(dialog.getByRole('combobox', { name: /Direct manager/ })).toHaveTextContent('Rina Putri'));
     await user.click(screen.getByRole('button', { name: 'Save person' }));
-    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: expect.objectContaining({ profile_id: null, manager_id: 'u3' }) });
+    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: expect.objectContaining({ profile_id: null, manager_id: 'u3' }) , opened: expect.objectContaining({ id: 'p1' }) });
   });
 });

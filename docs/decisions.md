@@ -4326,3 +4326,12 @@ rate and the sales pipeline.
 
 A contract value that a Project Manager enters waits for confirmation. Invoices and work orders for the project wait too.
 Planning and tasks stay open. Only an Admin, Executive or Finance who did not enter the value confirms it.
+
+## OD-SAV-1 — A save that sends no opened copy is not checked (proposed, #3797)
+
+A save that replaces a whole list or a whole record sends what the person opened. The database refuses it with a `..._STALE` or
+`SAV_CHANGED` refusal when the record changed since. A caller that sends nothing keeps the earlier behaviour: its save replaces
+the list or writes its fields, and nothing is refused. The CLI, the assistant catalog and the imports are such callers today.
+
+The form screens always send what they opened. Only a form may be wrong about what the record looked like. A programme has no
+opened copy, and a refusal would only stop it. This rule needs the owner's confirmation.

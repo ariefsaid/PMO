@@ -33,6 +33,6 @@ describe('ProjectFormModal project name (#1339)', () => {
     fireEvent.change(name, { target: { value: 'Civil works\r\n  Phase 2\nBlock A' } });
     expect(name).toHaveValue('Civil works Phase 2 Block A');
     await userEvent.click(screen.getByRole('button', { name: 'Save project' }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ name: 'Civil works Phase 2 Block A' })));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ name: 'Civil works Phase 2 Block A' }), expect.objectContaining({ id: 'p1' })));
   });
 });

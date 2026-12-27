@@ -135,7 +135,7 @@ describe('#2581 crew tools reads and settings', () => {
   });
 
   it('FR-CTR-003 a line is edited by id (archive included) and a refusal keeps its code', async () => {
-    h.result.queue = [{ data: null, error: null }];
+    h.result.queue = [{ data: [{ id: 'l1' }], error: null }];
     await tools.updateToolLine('l1', { held_qty: 4, archived_at: '2026-03-02T00:00:00Z' });
     expect(h.calls.update).toEqual([{ held_qty: 4, archived_at: '2026-03-02T00:00:00Z' }]);
     expect(h.calls.eq).toContainEqual(['id', 'l1']);

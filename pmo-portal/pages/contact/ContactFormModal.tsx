@@ -8,6 +8,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import type { ContactRow, ContactInput } from '@/src/lib/db/contacts';
 
 /**
@@ -77,7 +78,8 @@ export interface ContactFormModalProps {
   /** The create-mode callback (required when `contact` is null). */
   onCreate?: (input: ContactInput) => Promise<void>;
   /** The edit-mode callback (required when `contact` is set). */
-  onUpdate?: (id: string, input: ContactInput) => Promise<void>;
+  /** `opened` is the contact as the form opened it: only changed fields are written, and an older copy is refused (#3797). */
+  onUpdate?: (id: string, input: ContactInput, opened?: ContactRow) => Promise<void>;
   onError: (err: unknown) => void;
 }
 
@@ -95,6 +97,8 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
   onError,
 }) => {
   const { t } = useTranslation();
+  const [opened] = useState(() => contact);
+  const staleSaveError = useStaleSaveError(onClose);
   const isEdit = !!contact;
   const ready = ownership === 'pmo' || ownership === 'external';
   const mirrorReadOnly = !ready || (isEdit && ownership === 'external');
@@ -156,7 +160,7 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
         notes: values.notes.trim() || null,
       };
       try {
-        if (isEdit && contact) await onUpdate?.(contact.id, input);
+        if (isEdit && contact) await onUpdate?.(contact.id, input, opened ?? undefined);
         else await onCreate?.(input);
       } catch (err) {
         const { headline, detail } = classifyMutationError(err, undefined, {
@@ -164,7 +168,7 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
           operation: isEdit ? 'update' : 'create',
           suppressCapture: true,
         });
-        setSaveError({ headline, detail });
+        setSaveError(staleSaveError(err, { headline, detail }));
         onError(err);
       }
     });

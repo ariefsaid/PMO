@@ -536,7 +536,7 @@ describe('delegation — methods pass args through and return the DAL result', (
     const input = { name: 'Renamed' } as never;
     vi.mocked(projectsDal.updateProjectHeader).mockResolvedValue(undefined);
     await repositories.project.updateHeader('p1', input);
-    expect(projectsDal.updateProjectHeader).toHaveBeenCalledWith('p1', input);
+    expect(projectsDal.updateProjectHeader).toHaveBeenCalledWith('p1', input, undefined);
   });
 
   it('AC-1796: project.updateGetProbability delegates the per-opportunity Get estimate', async () => {
@@ -646,7 +646,7 @@ describe('delegation — methods pass args through and return the DAL result', (
     expect(companiesDal.createCompany).toHaveBeenCalledWith(input);
 
     await repositories.company.update('c1', input);
-    expect(companiesDal.updateCompany).toHaveBeenCalledWith('c1', input);
+    expect(companiesDal.updateCompany).toHaveBeenCalledWith('c1', input, undefined);
 
     await repositories.company.archive('c1');
     expect(companiesDal.archiveCompany).toHaveBeenCalledWith('c1');

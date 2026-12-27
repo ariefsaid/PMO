@@ -2,7 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { Database } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
-import { toAppError } from '@/src/lib/appError';
+import { assertSaved, toAppError } from '@/src/lib/appError';
 import { getLeaveSettings, type LeaveSettings } from './leaveSettings';
 
 export { getLeaveSettings };
@@ -63,8 +63,9 @@ export async function createLeaveType(name: string): Promise<void> {
 }
 
 export async function archiveLeaveType(id: string): Promise<void> {
-  const { error } = await supabase.from('leave_types').update({ archived_at: new Date().toISOString() }).eq('id', id);
+  const { data, error } = await supabase.from('leave_types').update({ archived_at: new Date().toISOString() }).eq('id', id).select('id');
   fail(error);
+  assertSaved(data);
 }
 
 export async function listVisibleLeaveRequests(): Promise<LeaveRequestRow[]> {

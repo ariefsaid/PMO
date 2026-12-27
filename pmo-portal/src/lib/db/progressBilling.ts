@@ -62,6 +62,11 @@ export interface ProgressAssessmentInput {
   /** Every BoQ line, with its quantity done to date (0 for none). */
   quantities: Array<{ boqItemId: string; quantityToDate: number }>;
   note: string | null;
+  /**
+   * The month's lines as the person opened them (`openedAssessmentQuantities`). The database refuses the save (`PRG_STALE`) when
+   * they differ, so a colleague's lines are never erased. Omitted = no check, as for the CLI and the assistant (docs/decisions.md OD-SAV-1).
+   */
+  expected?: Array<{ boqItemId: string; quantityToDate: number }>;
 }
 
 /** Claims shown per project. A project bills monthly; 500 is years of claims and below PostgREST's 1000. */
@@ -190,6 +195,7 @@ export async function recordProgressAssessment(input: ProgressAssessmentInput): 
     p_month: input.month,
     p_quantities: input.quantities.map((line) => ({ boq_item_id: line.boqItemId, quantity_to_date: line.quantityToDate })),
     ...(input.note ? { p_note: input.note } : {}),
+    ...(input.expected ? { p_expected_quantities: input.expected.map((line) => ({ boq_item_id: line.boqItemId, quantity_to_date: line.quantityToDate })) } : {}),
   });
   if (error) fail(error);
   return Number(data);

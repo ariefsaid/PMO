@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { AppError, assertSaved, toAppError } from '@/src/lib/appError';
 import { toStorageAppError } from '@/src/lib/storageError';
 import { ATTACHMENT_URL_SECONDS, signAttachmentUrl } from '@/src/lib/attachments';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
@@ -190,8 +190,9 @@ export async function addKitItem(input: KitItemInput): Promise<void> {
 }
 
 export async function archiveKitItem(id: string): Promise<void> {
-  const { error } = await supabase.from('org_tool_kit_items').update({ archived_at: new Date().toISOString() }).eq('id', id);
+  const { data, error } = await supabase.from('org_tool_kit_items').update({ archived_at: new Date().toISOString() }).eq('id', id).select('id');
   fail(error);
+  assertSaved(data);
 }
 
 /** Add the kit to a crew's register; returns how many lines were added (a tool the crew already holds is skipped). */
@@ -207,8 +208,9 @@ export async function addToolLine(input: ToolLineInput): Promise<void> {
 }
 
 export async function updateToolLine(id: string, patch: Partial<ToolLineInput> & { archived_at?: string | null }): Promise<void> {
-  const { error } = await supabase.from('crew_tool_lines').update(patch).eq('id', id);
+  const { data, error } = await supabase.from('crew_tool_lines').update(patch).eq('id', id).select('id');
   fail(error);
+  assertSaved(data);
 }
 
 function safeName(name: string): string {

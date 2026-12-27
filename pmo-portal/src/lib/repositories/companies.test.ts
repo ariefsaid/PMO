@@ -97,10 +97,10 @@ describe('companyRepository create/update routing', () => {
   it('update writes natively when not externally owned, and for Internal companies', async () => {
     vi.mocked(companies.updateCompany).mockResolvedValue(undefined as never);
     await companyRepository.update('c1', vendor);
-    expect(companies.updateCompany).toHaveBeenCalledWith('c1', vendor);
+    expect(companies.updateCompany).toHaveBeenCalledWith('c1', vendor, undefined);
     vi.mocked(routeDomainWrite).mockReturnValue('external');
     await companyRepository.update('c2', internal);
-    expect(companies.updateCompany).toHaveBeenLastCalledWith('c2', internal);
+    expect(companies.updateCompany).toHaveBeenLastCalledWith('c2', internal, undefined);
     expect(dispatchDomainCommand).not.toHaveBeenCalled();
   });
 
@@ -122,7 +122,7 @@ describe('contactRepository', () => {
     ['listAll', 'listContacts', [{ companyId: 'c1', search: 'ha' }]],
     ['listByCompany', 'listContactsByCompany', ['c1']],
     ['get', 'getContact', ['k1']],
-    ['update', 'updateContact', ['k1', { name: 'N' }]],
+    ['update', 'updateContact', ['k1', { name: 'N' }, { name: 'O' }]],
     ['archive', 'archiveContact', ['k1']],
     ['delete', 'deleteContact', ['k1']],
     ['listActivities', 'listActivities', ['k1']],

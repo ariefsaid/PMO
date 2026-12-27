@@ -289,8 +289,8 @@ const ProjectDetailBody: React.FC = () => {
   const openEditProject = () => setEditOpen(true);
   const closeEditProject = () => setEditOpen(false);
 
-  const saveProjectHeader = async (id: string, input: ProjectHeaderInput) => {
-    await updateHeader.mutateAsync({ id, input });
+  const saveProjectHeader = async (id: string, input: ProjectHeaderInput, opened?: Partial<ProjectHeaderInput>) => {
+    await updateHeader.mutateAsync({ id, input, opened });
     toast(t('projectDetail.toast.projectUpdated', 'Project updated'), input.name, 'success');
     closeEditProject();
   };

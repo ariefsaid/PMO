@@ -47,7 +47,7 @@ export const projectRepository: ProjectRepository = {
   transition: (id, to, opts) => wrap(() => transitionProject(id, to, opts)),
   winEligibility: (id) => wrap(() => getProjectWinEligibility(id)),
   create: (input) => wrap(() => createProject(input)),
-  updateHeader: (id, input) => wrap(() => updateProjectHeader(id, input)),
+  updateHeader: (id, input, opened) => wrap(() => updateProjectHeader(id, input, opened)),
   updateGetProbability: (id, probability) => wrap(() => updateProjectGetProbability(id, probability)),
   updateGoProbability: (id, probability) => wrap(() => updateProjectGoProbability(id, probability)),
   archive: (id) => wrap(() => archiveProject(id)),
