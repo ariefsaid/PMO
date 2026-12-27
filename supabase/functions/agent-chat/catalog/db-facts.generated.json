@@ -55119,14 +55119,15 @@
     {
       "schema": "public",
       "name": "prepare_subcontract_acceptance",
-      "arguments": "p_po_id uuid, p_acceptance_date date, p_lines jsonb, p_document_id uuid DEFAULT NULL::uuid, p_note text DEFAULT NULL::text, p_acceptance_id uuid DEFAULT NULL::uuid",
+      "arguments": "p_po_id uuid, p_acceptance_date date, p_lines jsonb, p_document_id uuid DEFAULT NULL::uuid, p_note text DEFAULT NULL::text, p_acceptance_id uuid DEFAULT NULL::uuid, p_expected_prepared_at timestamp with time zone DEFAULT NULL::timestamp with time zone",
       "argumentNames": [
         "p_po_id",
         "p_acceptance_date",
         "p_lines",
         "p_document_id",
         "p_note",
-        "p_acceptance_id"
+        "p_acceptance_id",
+        "p_expected_prepared_at"
       ],
       "execute": true
     },
@@ -55154,7 +55155,7 @@
     {
       "schema": "public",
       "name": "prepare_work_order_acceptance",
-      "arguments": "p_work_order_id uuid, p_acceptance_date date, p_is_final boolean, p_lines jsonb, p_document_id uuid DEFAULT NULL::uuid, p_note text DEFAULT NULL::text, p_acceptance_id uuid DEFAULT NULL::uuid",
+      "arguments": "p_work_order_id uuid, p_acceptance_date date, p_is_final boolean, p_lines jsonb, p_document_id uuid DEFAULT NULL::uuid, p_note text DEFAULT NULL::text, p_acceptance_id uuid DEFAULT NULL::uuid, p_expected_prepared_at timestamp with time zone DEFAULT NULL::timestamp with time zone",
       "argumentNames": [
         "p_work_order_id",
         "p_acceptance_date",
@@ -55162,7 +55163,8 @@
         "p_lines",
         "p_document_id",
         "p_note",
-        "p_acceptance_id"
+        "p_acceptance_id",
+        "p_expected_prepared_at"
       ],
       "execute": true
     },
@@ -56879,10 +56881,11 @@
     {
       "schema": "public",
       "name": "record_bill_match_lines",
-      "arguments": "p_invoice_id uuid, p_lines jsonb",
+      "arguments": "p_invoice_id uuid, p_lines jsonb, p_expected_lines jsonb DEFAULT NULL::jsonb",
       "argumentNames": [
         "p_invoice_id",
-        "p_lines"
+        "p_lines",
+        "p_expected_lines"
       ],
       "execute": true
     },
@@ -57325,10 +57328,11 @@
     {
       "schema": "public",
       "name": "record_receipt_match_lines",
-      "arguments": "p_receipt_id uuid, p_lines jsonb",
+      "arguments": "p_receipt_id uuid, p_lines jsonb, p_expected_lines jsonb DEFAULT NULL::jsonb",
       "argumentNames": [
         "p_receipt_id",
-        "p_lines"
+        "p_lines",
+        "p_expected_lines"
       ],
       "execute": true
     },
@@ -58998,13 +59002,14 @@
     {
       "schema": "public",
       "name": "save_journal_draft",
-      "arguments": "p_id uuid, p_kind journal_kind, p_date date, p_memo text, p_lines jsonb",
+      "arguments": "p_id uuid, p_kind journal_kind, p_date date, p_memo text, p_lines jsonb, p_expected_updated_at timestamp with time zone DEFAULT NULL::timestamp with time zone",
       "argumentNames": [
         "p_id",
         "p_kind",
         "p_date",
         "p_memo",
-        "p_lines"
+        "p_lines",
+        "p_expected_updated_at"
       ],
       "execute": true
     },
@@ -60199,10 +60204,11 @@
     {
       "schema": "public",
       "name": "set_shared_cost_split",
-      "arguments": "p_project_id uuid, p_split jsonb",
+      "arguments": "p_project_id uuid, p_split jsonb, p_expected_split jsonb DEFAULT NULL::jsonb",
       "argumentNames": [
         "p_project_id",
-        "p_split"
+        "p_split",
+        "p_expected_split"
       ],
       "execute": true
     },
@@ -60317,10 +60323,11 @@
     {
       "schema": "public",
       "name": "set_subcontract_po_lines",
-      "arguments": "p_po_id uuid, p_lines jsonb",
+      "arguments": "p_po_id uuid, p_lines jsonb, p_expected_line_ids uuid[] DEFAULT NULL::uuid[]",
       "argumentNames": [
         "p_po_id",
-        "p_lines"
+        "p_lines",
+        "p_expected_line_ids"
       ],
       "execute": true
     },

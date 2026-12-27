@@ -301,7 +301,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
         <SubcontractLinesEditor projectId={projectId} initial={draftLines} currency={currency}
           draftRead={{ isPending: draft.isPending, isError: draft.isError, onRetry: () => void draft.refetch() }}
           onClose={() => setEditing(false)}
-          onSave={(lines) => mutations.setPoLines.mutateAsync(lines)} />
+          onSave={(lines, openedLineIds) => mutations.setPoLines.mutateAsync({ lines, openedLineIds })} />
       )}
       {acceptance && (
         <SubcontractAcceptanceModal

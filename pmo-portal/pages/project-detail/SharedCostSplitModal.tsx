@@ -4,6 +4,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatExactDecimal } from '@/src/lib/format';
 import { useClearSharedSplit, useSetSharedSplit } from '@/src/hooks/useWorkOrderPlanVsActual';
@@ -31,7 +32,10 @@ const SharedCostSplitModal: React.FC<Props> = ({ projectId, workOrders, split, o
   const { t } = useTranslation('workOrderPva');
   const setSplit = useSetSharedSplit(projectId);
   const clearSplit = useClearSharedSplit(projectId);
-  const saved = new Map((split ?? []).map((s) => [s.workOrderId, s.percent]));
+  // The split this form started from: a colleague's later save is refused as an older copy (#3798).
+  const [opened] = useState<readonly SplitPercent[]>(split ?? []);
+  const staleSaveError = useStaleSaveError(onClose);
+  const saved = new Map(opened.map((s) => [s.workOrderId, s.percent]));
   const [values, setValues] = useState<Record<string, string>>(
     Object.fromEntries(workOrders.map((w) => [w.id, saved.get(w.id) ?? ''])),
   );
@@ -52,7 +56,7 @@ const SharedCostSplitModal: React.FC<Props> = ({ projectId, workOrders, split, o
       onClose();
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
-      setSubmitError({ headline, detail });
+      setSubmitError(staleSaveError(err, { headline, detail }));
     } finally {
       setBusy(false);
     }
@@ -63,7 +67,7 @@ const SharedCostSplitModal: React.FC<Props> = ({ projectId, workOrders, split, o
       open
       title={t('split.title', 'Shared-cost split')}
       submitLabel={t('split.save', 'Save split')}
-      onSubmit={(e) => { e.preventDefault(); if (exact) void run(() => setSplit.mutateAsync(workOrders.map((w) => ({ workOrderId: w.id, percent: values[w.id].trim() })))); }}
+      onSubmit={(e) => { e.preventDefault(); if (exact) void run(() => setSplit.mutateAsync({ opened, split: workOrders.map((w) => ({ workOrderId: w.id, percent: values[w.id].trim() })) })); }}
       onClose={onClose}
       loading={busy}
       dirty={workOrders.some((w) => (values[w.id] ?? '') !== (saved.get(w.id) ?? ''))}

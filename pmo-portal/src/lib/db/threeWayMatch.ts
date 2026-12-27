@@ -178,16 +178,18 @@ export async function getRecordedMatchLines(kind: 'receipt' | 'bill', id: string
   return rows.map((r) => ({ itemId: r.item_id, quantity: String(r.quantity), rate: String(r.rate) }));
 }
 
-/** Replace a receipt's lines (receipt roles). Returns nothing the screen needs; it refreshes the bills' matches. */
-export async function recordReceiptMatchLines(receiptId: string, lines: Array<{ itemId: string; quantity: number }>): Promise<void> {
-  const { error } = await supabase.rpc('record_receipt_match_lines', { p_receipt_id: receiptId, p_lines: lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity })) });
+/** Replace a receipt's lines (receipt roles). `opened` = the lines the form started from: the database refuses an older copy (SAV_CHANGED, #3798). Returns nothing the screen needs; it refreshes the bills' matches. */
+export async function recordReceiptMatchLines(receiptId: string, lines: Array<{ itemId: string; quantity: number }>, opened?: readonly MatchLineInput[]): Promise<void> {
+  const { error } = await supabase.rpc('record_receipt_match_lines', { p_receipt_id: receiptId, p_lines: lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity })),
+    ...(opened ? { p_expected_lines: opened.map((l) => ({ item_id: l.itemId, quantity: l.quantity })) } : {}) });
   if (error) fail(error);
 }
 
 /** Replace a bill's match lines (bill roles); returns the match as it now stands so a cleared hold shows at once. */
-export async function recordBillMatchLines(invoiceId: string, lines: Array<{ itemId: string; quantity: number; rate: number }>): Promise<BillMatch> {
+export async function recordBillMatchLines(invoiceId: string, lines: Array<{ itemId: string; quantity: number; rate: number }>, opened?: readonly MatchLineInput[]): Promise<BillMatch> {
   const { data, error } = await supabase.rpc('record_bill_match_lines', {
     p_invoice_id: invoiceId, p_lines: lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity, rate: l.rate })),
+    ...(opened ? { p_expected_lines: opened.map((l) => ({ item_id: l.itemId, quantity: l.quantity, rate: l.rate })) } : {}),
   });
   if (error) fail(error);
   return parseBillMatch(data);

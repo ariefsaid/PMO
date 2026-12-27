@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
 import { NumberField, TextArea } from '@/src/components/blocks/fields';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMoneyInputValue, formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { BoqItemRow } from '@/src/lib/db/progressBilling';
@@ -73,6 +74,9 @@ const WorkOrderAcceptanceModal: React.FC<WorkOrderAcceptanceModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
+  const staleSaveError = useStaleSaveError(onClose);
+  // The version of the draft this form started from: a colleague's later save is refused as an older copy (#3798).
+  const [openedPreparedAt] = useState(draft?.prepared_at);
 
   const woLabel = workOrder.wo_number ? `${workOrder.wo_number} — ${workOrder.title}` : workOrder.title;
 
@@ -114,11 +118,11 @@ const WorkOrderAcceptanceModal: React.FC<WorkOrderAcceptanceModalProps> = ({
     setSaveError(null);
     void onSave({
       acceptanceDate: date, isFinal, lines, documentId: documentId || null, note: note.trim() || null,
-      ...(draft ? { acceptanceId: draft.id } : {}),
+      ...(draft ? { acceptanceId: draft.id, openedPreparedAt } : {}),
     })
       .catch((err: unknown) => {
         const { headline, detail } = classifyMutationError(err, undefined, { suppressCapture: true });
-        setSaveError({ headline, detail });
+        setSaveError(staleSaveError(err, { headline, detail }));
         onError(err);
       })
       .finally(() => setSaving(false));

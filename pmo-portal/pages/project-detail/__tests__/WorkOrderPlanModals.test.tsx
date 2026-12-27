@@ -14,6 +14,7 @@ vi.mock('@/src/hooks/useWorkOrderPlanVsActual', () => ({
   useSaveWorkOrderPlan: () => ({ mutateAsync: h.saveBatch }),
 }));
 
+import { AppError } from '@/src/lib/appError';
 import SharedCostSplitModal from '../SharedCostSplitModal';
 import WorkOrderPlanModal from '../WorkOrderPlanModal';
 import { planValueProblem, splitSum } from '@/src/lib/workOrderPlanVsActual';
@@ -46,7 +47,21 @@ describe('SharedCostSplitModal', () => {
     fireEvent.change(screen.getByLabelText('WO-2 (%)'), { target: { value: '40' } });
     expect(screen.getByTestId('wo-split-sum').textContent).not.toMatch(/must be/);
     fireEvent.submit(screen.getByLabelText('WO-1 (%)').closest('form') as HTMLFormElement);
-    await waitFor(() => expect(h.setSplit).toHaveBeenCalledWith([{ workOrderId: 'A', percent: '60' }, { workOrderId: 'B', percent: '40' }]));
+    await waitFor(() => expect(h.setSplit).toHaveBeenCalledWith({ opened: [], split: [{ workOrderId: 'A', percent: '60' }, { workOrderId: 'B', percent: '40' }] }));
+  });
+  it('#3798: sends the split it opened, and an older copy keeps the typed values', async () => {
+    h.setSplit.mockRejectedValue(new AppError('SAV_CHANGED: this split changed since it was opened', 'SAV02'));
+    const orders = [wo('A', 'WO-1'), wo('B', 'WO-2')];
+    const opened = [{ workOrderId: 'A', percent: '50' }, { workOrderId: 'B', percent: '50' }];
+    const { rerender } = render(<SharedCostSplitModal projectId="p1" workOrders={orders} split={opened} onClose={() => {}} />);
+    // a background read brings a colleague's split while the form is open: the form still sends what it opened
+    rerender(<SharedCostSplitModal projectId="p1" workOrders={orders} split={[{ workOrderId: 'A', percent: '10' }, { workOrderId: 'B', percent: '90' }]} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('WO-1 (%)'), { target: { value: '60' } });
+    fireEvent.change(screen.getByLabelText('WO-2 (%)'), { target: { value: '40' } });
+    fireEvent.submit(screen.getByLabelText('WO-1 (%)').closest('form') as HTMLFormElement);
+    await waitFor(() => expect(h.setSplit).toHaveBeenCalledWith(expect.objectContaining({ opened })));
+    expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(screen.getByLabelText('WO-1 (%)')).toHaveValue('60');
   });
 });
 

@@ -297,7 +297,7 @@ select is((select count(distinct cmd)::int from pg_policies
             where schemaname = 'public' and tablename = 'work_order_plan_lines'
               and cmd in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')), 4,
   'plan-line RLS has separate policies for all four operations');
-select ok(not has_function_privilege('anon', 'public.set_shared_cost_split(uuid,jsonb)', 'EXECUTE')
+select ok(not has_function_privilege('anon', 'public.set_shared_cost_split(uuid,jsonb,jsonb)', 'EXECUTE')
           and not has_function_privilege('anon', 'public.clear_shared_cost_split(uuid)', 'EXECUTE')
           and not has_function_privilege('anon', 'public.set_work_order_plan(uuid,uuid,jsonb)', 'EXECUTE'),
   'anonymous callers cannot execute either split writer');
@@ -593,7 +593,7 @@ reset role;
 do $$
 declare original text; mutant text;
 begin
-  select pg_get_functiondef('public.set_shared_cost_split(uuid,jsonb)'::regprocedure) into original;
+  select pg_get_functiondef('public.set_shared_cost_split(uuid,jsonb,jsonb)'::regprocedure) into original;
   mutant := replace(original,
     $guard$if public.auth_role() is null or public.auth_role() not in ('Admin', 'Executive', 'Finance') then$guard$,
     'if false then');

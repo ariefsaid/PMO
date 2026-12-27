@@ -159,6 +159,6 @@ export const workOrderFinanceRepository = {
    * writes none of it.
    */
   setPlan: (projectId: string, workOrderId: string, changes: readonly PlanChange[]): Promise<void> => wrap(() => setWorkOrderPlan(projectId, workOrderId, changes)),
-  setSplit: (projectId: string, split: readonly SplitPercent[]): Promise<number> => wrap(() => setSharedSplit(projectId, split)),
+  setSplit: (projectId: string, split: readonly SplitPercent[], opened?: readonly SplitPercent[]): Promise<number> => wrap(() => setSharedSplit(projectId, split, opened)),
   clearSplit: (projectId: string): Promise<number> => wrap(() => clearSharedSplit(projectId)),
 };
