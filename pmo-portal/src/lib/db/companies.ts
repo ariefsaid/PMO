@@ -1,8 +1,9 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertSaved, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { updateFromOpened } from './openedWrite';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
-import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
+import type { Tables, TablesInsert, TablesUpdate } from '@/src/lib/supabase/database.types';
 import { BY_IDS_CHUNK } from './limits';
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from './projectTransitions';
 import type { VendorTaxDefaultsInput } from '@/src/lib/vendorWithholding';
@@ -294,21 +295,21 @@ export async function createCompany(input: CompanyInput): Promise<CompanyRow> {
  * Update a company's legal name, type, and optional PMO short name by id (AC-CO-004). org_id is NEVER sent — RLS (companies_write)
  * scopes the update to the caller's org and gates the role. Throws an `AppError` (code preserved) on failure.
  */
-export async function updateCompany(id: string, input: CompanyInput): Promise<void> {
-  const { data, error } = await supabase
-    .from('companies')
-    .update({
+export async function updateCompany(id: string, input: CompanyInput, opened?: Partial<CompanyInput>): Promise<void> {
+  // `opened` (the form's copy from when it opened) makes the save write only the changed fields, and only while they are unchanged (#3797).
+  await updateFromOpened({
+    id, opened, notFound: 'Company not found or you do not have permission to edit it.',
+    write: (patch) => supabase.from('companies').update(patch as TablesUpdate<'companies'>),
+    read: (columns, rowId) => supabase.from('companies').select(columns).eq('id', rowId).maybeSingle(),
+    next: {
       name: input.name,
       type: input.type,
       ...(input.short_name !== undefined ? { short_name: input.short_name?.trim() || null } : {}),
       ...(input.vendor_code !== undefined ? { vendor_code: input.vendor_code?.trim() || null } : {}),
       ...(input.address !== undefined ? { address: input.address?.trim() || null } : {}),
       ...(input.payment_terms_days !== undefined ? { payment_terms_days: input.payment_terms_days } : {}),
-    })
-    .eq('id', id)
-    .select('id');
-  if (error) throwWrite(error);
-  assertWriteLanded(data, 'Company not found or you do not have permission to edit it.');
+    },
+  });
 }
 
 /**

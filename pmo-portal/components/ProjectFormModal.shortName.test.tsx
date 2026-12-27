@@ -46,7 +46,7 @@ describe('ProjectFormModal short name (AC-001 #1325)', () => {
     expect(alias).toHaveValue('Old label');
     await userEvent.clear(alias);
     await userEvent.click(screen.getByRole('button', { name: 'Save project' }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ name: 'Contractual delivery', short_name: null })));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ name: 'Contractual delivery', short_name: null }), expect.objectContaining({ id: 'p1' })));
   });
 
   it('keeps the contractual name required even when an alias is present', async () => {

@@ -184,7 +184,7 @@ describe('AC-ENA-001 cold ownership map — company writes stay on the direct DA
   it('AC-ENA-001 company.update calls the existing update and never dispatches', async () => {
     vi.mocked(updateCompany).mockResolvedValue(undefined);
     await repositories.company.update('co-1', { name: 'Acme Renamed', type: 'Vendor' });
-    expect(updateCompany).toHaveBeenCalledWith('co-1', { name: 'Acme Renamed', type: 'Vendor' });
+    expect(updateCompany).toHaveBeenCalledWith('co-1', { name: 'Acme Renamed', type: 'Vendor' }, undefined);
     expect(dispatchSpy).not.toHaveBeenCalled();
   });
 

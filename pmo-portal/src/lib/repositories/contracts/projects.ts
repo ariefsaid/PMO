@@ -34,7 +34,8 @@ export interface ProjectRepository {
   /** Create a new opportunity (Leads / Internal Project only; org_id stamped by RLS). */
   create(input: CreateProjectInput): Promise<ProjectRow>;
   /** Update the project's header fields (name/code/client/end customer/PM/dates). */
-  updateHeader(id: string, input: ProjectHeaderInput): Promise<void>;
+  /** `opened`: the values the form opened with (#3797). */
+  updateHeader(id: string, input: ProjectHeaderInput, opened?: Partial<ProjectHeaderInput>): Promise<void>;
   /** Update the per-opportunity % Get estimate (0–1 fraction). */
   updateGetProbability(id: string, probability: number): Promise<void>;
   /** Update the per-opportunity % Go override (0–1 fraction). */

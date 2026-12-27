@@ -148,3 +148,20 @@ export function prefillFromAssessment(
   }
   return fill;
 }
+
+/**
+ * #3797: the lines of the month as the assessment form showed them when it opened, sent with the save so the server can refuse an
+ * older copy (`PRG_STALE`). The form opened on `openedMonth` and the summary named the latest assessment `assessmentMonth`
+ * (`undefined` = the summary was not loaded). All months are `YYYY-MM` or `YYYY-MM-DD`. The answer:
+ *   - the form opened on the latest assessment's month: that assessment's lines;
+ *   - the form opened on a later month: `[]`, nothing was recorded for it yet;
+ *   - the person saves another month than the form opened on, or the summary was unknown: `undefined`, so the server does not check
+ *     (the form showed nothing of that month, so no opened copy exists to compare).
+ */
+export function openedAssessmentQuantities(
+  openedMonth: string, selectedMonth: string, assessmentMonth: string | null | undefined, assessedByBoqItem: Record<string, number>,
+): Array<{ boqItemId: string; quantityToDate: number }> | undefined {
+  if (assessmentMonth === undefined || selectedMonth.slice(0, 7) !== openedMonth.slice(0, 7)) return undefined;
+  if (assessmentMonth === null || assessmentMonth.slice(0, 7) !== openedMonth.slice(0, 7)) return [];
+  return Object.entries(assessedByBoqItem).map(([boqItemId, quantityToDate]) => ({ boqItemId, quantityToDate }));
+}

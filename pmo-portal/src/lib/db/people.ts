@@ -3,6 +3,7 @@ import { fetchAllPagesParallel } from '@/src/lib/pagedRead';
 import { likeAny } from '@/src/lib/postgrestLike';
 import type { TablesInsert, TablesUpdate } from '@/src/lib/supabase/database.types';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { updateFromOpened } from './openedWrite';
 
 /**
  * People register DAL (#2542 follow-up, migration 1008). The workforce register behind expiring documents: anyone who
@@ -137,11 +138,13 @@ export async function createPerson(input: Omit<PersonInput, 'job_title' | 'profi
   return data as PersonListRow;
 }
 
-export async function updatePerson(id: string, input: PersonInput & { code: string }): Promise<void> {
-  const fields = { name: input.name.trim(), code: input.code.trim(), job_title: input.job_title, profile_id: input.profile_id, manager_id: input.manager_id };
-  const { data, error } = await table().update(fields).eq('id', id).select('id');
-  if (error) fail(error);
-  assertWriteLanded(data, 'Person not found, or you may not change them.');
+export async function updatePerson(id: string, input: PersonInput & { code: string }, opened?: Partial<PersonInput>): Promise<void> {
+  const next = { name: input.name.trim(), code: input.code.trim(), job_title: input.job_title, profile_id: input.profile_id, manager_id: input.manager_id };
+  await updateFromOpened({
+    id, next, opened, notFound: 'Person not found, or you may not change them.',
+    write: (patch) => table().update(patch as TablesUpdate<'people'>),
+    read: (columns, rowId) => supabase.from('people').select(columns).eq('id', rowId).maybeSingle(),
+  });
 }
 
 /** The people import's update: sends only the fields given and non-blank, so a blank never clears a stored value.

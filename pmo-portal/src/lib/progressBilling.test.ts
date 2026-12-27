@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromCents, pctOf, toCents } from '@/src/lib/reports/managementPack';
-import { claimNet, claimableHeadroom, prefillFromAssessment, remainingQuantity, suggestedRecoveryPct, summarizeBilling } from './progressBilling';
+import { claimNet, claimableHeadroom, openedAssessmentQuantities, prefillFromAssessment, remainingQuantity, suggestedRecoveryPct, summarizeBilling } from './progressBilling';
 import type { ContractLineFacts } from './progressBilling';
 
 const FACTS = {
@@ -100,5 +100,23 @@ describe('claimableHeadroom (AC-SCW-001..004)', () => {
   it('AC-SCW-004 is exact in milli-units and a surveyed figure takes precedence', () => {
     expect(claimableHeadroom({ ordered: 1, claimed: 0.1, accepted: 0.3 }).headroom).toBe(0.2);
     expect(claimableHeadroom({ ordered: 10, claimed: 1, accepted: 8, surveyed: 4 })).toMatchObject({ basis: 'surveyed', headroom: 3 });
+  });
+});
+
+// #3797 REQ-01: what the assessment form showed for the month it opened on, so the save can refuse an older copy.
+describe('openedAssessmentQuantities', () => {
+  const assessed = { b1: 4, b2: 0.5 };
+  it('is the latest assessment\'s lines when the form opened on that month', () => {
+    expect(openedAssessmentQuantities('2026-09', '2026-09', '2026-09-01', assessed)).toEqual([
+      { boqItemId: 'b1', quantityToDate: 4 }, { boqItemId: 'b2', quantityToDate: 0.5 },
+    ]);
+  });
+  it('is an empty list when the month had no assessment when the form opened', () => {
+    expect(openedAssessmentQuantities('2026-10', '2026-10', '2026-09-01', assessed)).toEqual([]);
+    expect(openedAssessmentQuantities('2026-10', '2026-10', null, {})).toEqual([]);
+  });
+  it('is unknown (no check) for another month than the one the form opened on, or when the summary was not loaded', () => {
+    expect(openedAssessmentQuantities('2026-10', '2026-08', '2026-09-01', assessed)).toBeUndefined();
+    expect(openedAssessmentQuantities('2026-10', '2026-10', undefined, assessed)).toBeUndefined();
   });
 });
