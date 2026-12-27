@@ -7,7 +7,7 @@
  * never service_role) and returns a server-rendered answer the handler shows verbatim (ADR-0079 §3).
  */
 import type { AgentAction, DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
-import { deriveArDueDate } from '../../../pmo-portal/src/lib/repositories/revenueDisplay.ts';
+import { deriveArDueDate, nothingToCollect } from '../../../pmo-portal/src/lib/repositories/revenueDisplay.ts';
 import { OPEN_CLIENT_INVOICE_STATUSES } from '../../../pmo-portal/src/lib/revenue/clientInvoiceStatus.ts';
 import { AGENT_REVENUE_VIEW_ROLES } from '../../../pmo-portal/src/auth/agentRoles.ts';
 import { WHATS_OVERDUE_SCHEMA } from './schema.ts';
@@ -132,7 +132,7 @@ export async function loadOverdueFacts(ctx: DeputyContext, now: Date): Promise<O
       for (const row of scanned.slice(0, OVERDUE_INVOICE_SCAN_CAP)) {
         // DD-AIN-1: the SAME due-date rule the Sales Invoices "Due" column renders (FR-SAR-141, AC-SAR-051).
         const due = deriveArDueDate(row.invoice_date, row.companies?.erp_payment_terms_days ?? null, row.erp_due_date, row.received_date);
-        if (!due || due >= asOf) continue;
+        if (!due || due >= asOf || nothingToCollect(row)) continue; // a credit note or a settled balance is never overdue
         overdue.push({
           id: row.id, siNumber: row.si_number, customerName: row.companies?.name ?? null,
           outstanding: row.erp_outstanding_amount, currency: row.currency, taxTreatment: row.tax_treatment,

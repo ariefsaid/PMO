@@ -3,7 +3,7 @@
 -- The stage now comes from capture_family_stage (0903) after the documents are linked: paid only when every linked invoice is paid.
 -- An order alone has no invoice, so capture_family_stage is null and the stage stays 'ordered'.
 -- This is the live 3113 body with one added line, marked 3114. Signature, security definer, search_path, grants and guards are unchanged.
--- No stored row is repaired: the captured purchases on production agree with their invoices.
+-- No stored row is repaired: a read of production on 27 Dec 2026 found no purchase captured from an invoice.
 -- Rollback: supabase/migrations/rollback/3114_captured_purchase_stage_down.sql
 
 CREATE OR REPLACE FUNCTION public.capture_history_apply_internal(p_actor_id uuid, p_project_id uuid, p_request_id uuid, p_revision text, p_source_ids jsonb, p_precision jsonb, p_dry_run boolean, p_skip_revision boolean)
@@ -169,7 +169,7 @@ begin
       raise exception 'family_refused' using errcode = 'PFE02';
     end if;
     v_purchase := (v_result#>>'{results,0,procurement_id}')::uuid;
-    v_stage := coalesce(public.capture_family_stage(v_org, v_purchase), v_stage);  -- 3114: the last invoice read set v_stage above; the stage is now read from every linked invoice, and an order alone stays 'ordered'
+    v_stage := coalesce(public.capture_family_stage(v_org, v_purchase), case when v_has_invoice then 'invoiced' else 'ordered' end);  -- 3114: read from every linked invoice, never from the last one read above; an order alone stays 'ordered'
     update public.procurements set record_only = true, record_only_stage = v_stage,
       record_only_reference = v_order where id = v_purchase and org_id = v_org;
     perform set_config('request.jwt.claims',v_claims,true);

@@ -1,5 +1,5 @@
 -- A credit note from the accounting system arrives as an invoice with a negative balance. Home and the executive dashboard counted it as an
--- open and an overdue invoice. It now lowers the total owed and leaves the counts. The money owed stays the net sum.
+-- open and an overdue invoice. It now lowers the total owed and leaves the counts. The dashboard also stops counting an invoice whose balance is only held retention, as Home already does. The money owed stays the net sum.
 -- Same rule as nothingToCollect() in pmo-portal/src/lib/repositories/revenueDisplay.ts. Both bodies are the 3113 bodies with only the marked lines changed.
 -- Test: supabase/tests/3115_credit_notes_are_not_open_invoices.test.sql. Rollback: rollback/3115_credit_notes_are_not_open_invoices_down.sql.
 -- drops: my_home_needs(user_role,boolean) | "case when due_date < v_day and not (held_cents > 0 and cents is not null and cents - greatest(0, least(held_cents, cents)) = 0)" | a credit note is not an open invoice, so the same line now also asks for a balance above zero
@@ -694,6 +694,10 @@ begin
     where si.status in ('Submitted','Unpaid') and si.paired_erp_invoice_id is null
       -- 3115: a credit note or a settled balance (zero or below) is never overdue; an unknown balance still counts.
       and (si.erp_outstanding_amount is null or round(si.erp_outstanding_amount, 2) > 0)
+      -- 3115: a balance that is only retention still held is not due (#2625), the same rule as my_home_needs. The ERP invoice reads the retention of its paired PMO claim.
+      and not exists (select 1 from public.claim_retention cr
+        where cr.org_id = si.org_id and cr.held > 0 and round(cr.held, 2) >= round(si.erp_outstanding_amount, 2)
+          and cr.claim_id = coalesce((select pmo.id from public.sales_invoices pmo where pmo.paired_erp_invoice_id = si.id and pmo.org_id = si.org_id limit 1), si.id))
   ),
   overdue_invoice_counts as (
     select i.project_id, count(*)::int as n

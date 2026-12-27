@@ -11,7 +11,7 @@ describe('money clients owe', () => {
       status: 'Unpaid', currency: 'IDR', invoice_date: '2026-07-01', erp_due_date: '2026-07-31', received_date: null,
       erp_payment_terms_days: 30, erp_outstanding_amount, retention_held: 0,
     });
-    const rows = [row(300), row(-100), row(null)] as unknown as Parameters<typeof splitReceivables>[0];
+    const rows = [row(300), row(-100), row(null), row(0)] as unknown as Parameters<typeof splitReceivables>[0];
     expect(splitReceivables(rows, '2026-08-03')).toEqual({
       count: 2, overdueCount: 2, unknownBalances: 1, oldestDays: 3,
       overdue: [{ currency: 'IDR', amount: 300 }], notDue: [{ currency: 'IDR', amount: -100 }],

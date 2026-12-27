@@ -127,6 +127,7 @@ export function ageingBucket(
 /** Pure display calculation shared by the finance area and its attention/ageing blocks. */
 export function buildFinancePosition(input: FinancePositionInput): FinancePosition {
   const { invoices, payments, procurements, today, canApproveDraft } = input;
+  // Every open row, credits too: the pages use it only to tell "nothing owed" (show 0) from a balance to show.
   const receivablesCount = invoices.filter((invoice) => isOpenClientInvoiceStatus(invoice.status)).length;
   const overdue: FinancePosition['overdue'] = [];
   const overdueTotals: CurrencyTotals = {};

@@ -2,7 +2,7 @@
 -- One capture with a paid and an unpaid invoice must not read paid, whichever invoice the capture reads last.
 -- Migration under test: 3114_captured_purchase_stage.sql.
 begin;
-select plan(23);
+select plan(29);
 insert into organizations (id,name,default_currency) values ('31140000-0000-0000-0000-000000000001','Stage test','USD');
 insert into auth.users (id,email) values ('31140000-0000-0000-0000-000000000002','stage-admin@example.test');
 insert into profiles (id,org_id,full_name,email,role,status) values ('31140000-0000-0000-0000-000000000002','31140000-0000-0000-0000-000000000001','Admin','stage-admin@example.test','Admin','active');
@@ -22,10 +22,11 @@ select '31140000-0000-0000-0000-000000000001','Purchase Invoice',v.n,'SUP-1','Su
     ('D-UNPAID','Unpaid',null,'2026-02-01'),
     ('E-PAID','Paid',null,'2026-02-01'),
     ('F-PART','Partly Paid',null,'2026-02-01'),('F-PAID','Paid',null,'2026-02-02'),
+    ('I-UNPAID','Unpaid','I-ORDER','2026-02-01'),
     ('H-PAID','Paid','H-ORDER','2026-02-01'),('H-UNPAID','Unpaid','H-ORDER','2026-02-02')) v(n,s,o,m);
 insert into erp_purchase_documents(org_id,erp_doctype,erp_name,supplier,supplier_name,currency,net_total,grand_total,erp_docstatus,erp_status,erp_project,project_ids,erp_modified)
 select '31140000-0000-0000-0000-000000000001','Purchase Order',v.n,'SUP-1','Supplier','USD',100,100,1,'To Bill','PROJECT',array['31140000-0000-0000-0000-000000000003'::uuid],'2026-01-01'
-  from (values ('G-ORDER'),('H-ORDER')) v(n);
+  from (values ('G-ORDER'),('H-ORDER'),('I-ORDER')) v(n);
 insert into budget_category_account_map (org_id,category,erp_account) values ('31140000-0000-0000-0000-000000000001','Materials','Cost');
 insert into erp_account_mirror(org_id,company,erp_name,account_name,root_type,report_type,is_group,account_currency,lft,rgt,refresh_id)
 values ('31140000-0000-0000-0000-000000000001','Example','Cost','Cost','Expense','Profit and Loss',false,'USD',1,2,'31140000-0000-0000-0000-000000000012');
@@ -92,13 +93,24 @@ select is(pg_temp.stage('31140000-0000-0000-0000-0000000000a7'),'ordered','an or
 -- H: an order with a paid and an unpaid invoice.
 select is(pg_temp.cap('31140000-0000-0000-0000-0000000000b8',array['H-ORDER','H-PAID','H-UNPAID'])->>'outcome','create','an order with a paid and an unpaid invoice captures');
 select is(pg_temp.stage('31140000-0000-0000-0000-0000000000b8'),'part_paid','an order family with one unpaid invoice is part paid');
+-- I: invoices attached later to a captured order count together with the ones already linked.
+select is(pg_temp.cap('31140000-0000-0000-0000-0000000000c9',array['I-ORDER','I-UNPAID'])->>'outcome','create','an order with an unpaid invoice captures');
+select is(pg_temp.stage('31140000-0000-0000-0000-0000000000c9'),'invoiced','the captured order is invoiced');
+insert into erp_purchase_documents(org_id,erp_doctype,erp_name,supplier,supplier_name,currency,net_total,grand_total,erp_docstatus,erp_status,erp_project,project_ids,purchase_orders,erp_modified)
+values ('31140000-0000-0000-0000-000000000001','Purchase Invoice','I-PAID','SUP-1','Supplier','USD',100,100,1,'Paid','PROJECT',array['31140000-0000-0000-0000-000000000003'::uuid],array['I-ORDER'],'2026-02-02');
+insert into erp_gl_entry_mirror (org_id,erp_name,company,account,project,voucher_type,voucher_no,posting_date,debit,credit,is_cancelled,erp_modified)
+values ('31140000-0000-0000-0000-000000000001','GL-I-PAID','Example','Cost','PROJECT','Purchase Invoice','I-PAID','2026-02-01',100,0,false,'2026-02-01');
+select is(pg_temp.cap('31140000-0000-0000-0000-0000000000c8',array['I-ORDER','I-UNPAID','I-PAID'])->>'outcome','create','a paid invoice attaches later');
+select is(pg_temp.stage('31140000-0000-0000-0000-0000000000c8'),'part_paid','a later paid invoice does not make the purchase paid');
+select is(pg_temp.capture_stage('31140000-0000-0000-0000-0000000000c8'),'part_paid','the later capture row says part paid');
+select is((select count(distinct procurement_id)::int from erp_purchase_captures where request_id in ('31140000-0000-0000-0000-0000000000c9','31140000-0000-0000-0000-0000000000c8')),1,'both captures are of one purchase');
 -- A repeat of the same request, and a new request for the same documents, change nothing.
 select is(pg_temp.cap('31140000-0000-0000-0000-0000000000a1',array['A-PAID','A-UNPAID'])->>'outcome','skip','a repeated request is skipped');
 select is(pg_temp.cap('31140000-0000-0000-0000-0000000000a2',array['A-PAID','A-UNPAID'])->>'outcome','matched','a new request for the same documents matches');
 select is(pg_temp.stage('31140000-0000-0000-0000-0000000000a1'),'part_paid','a repeated capture gives the same stage');
 -- The stage is the stage of the family on the stored purchase, for every capture above.
 select is((select count(*)::int from erp_purchase_captures c join procurements p on p.id=c.procurement_id
-            where c.org_id='31140000-0000-0000-0000-000000000001' and c.stage is distinct from p.record_only_stage),0,'every capture row agrees with its purchase');
+            where c.org_id='31140000-0000-0000-0000-000000000001' and c.request_id <> '31140000-0000-0000-0000-0000000000c9' and c.stage is distinct from p.record_only_stage),0,'the newest capture row agrees with its purchase');
 
 select * from finish();
 rollback;
