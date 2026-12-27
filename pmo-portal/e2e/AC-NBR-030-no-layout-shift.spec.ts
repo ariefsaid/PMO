@@ -184,7 +184,9 @@ for (const lang of LANGS) {
         const card = page.locator('[data-testid="project-health"], [data-testid="project-health-hold"]').first();
         await expect(card.locator('[data-skeleton-shape]')).toBeVisible();
         await waitForFonts(page);
-        const before = (await card.boundingBox())?.height ?? 0;
+        // The card can mount again while Home loads its parts, and has no box at that moment.
+        let before = 0;
+        await expect.poll(async () => { before = (await card.boundingBox())?.height ?? 0; return before; }).toBeGreaterThan(0);
         release();
         await expect(card.locator('[data-skeleton-shape]')).toHaveCount(0);
         await expect(card.locator('a[href^="/projects/"]').first()).toBeVisible();
@@ -204,8 +206,7 @@ for (const lang of LANGS) {
         await expect(line).toBeVisible();
         await waitForFonts(page);
         const out = (await line.boundingBox())?.height ?? 0;
-        await line.getByRole('combobox').last().click();
-        await page.getByRole('option').nth(1).click();
+        await line.locator('select').last().selectOption('in'); // a phone shows the native list
         await expect(line.locator('[id$="-cost"]')).toBeVisible();
         const cost = ((await line.boundingBox())?.height ?? 0) - out;
         console.log(`MEASURE item5 adjustment cost field ${lang.code}: ${cost}px`);

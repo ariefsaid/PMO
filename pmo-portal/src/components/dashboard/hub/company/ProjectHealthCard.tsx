@@ -15,7 +15,7 @@ import { HealthBars, HealthFacts, HealthStatus } from './HealthParts';
 
 /** On a phone a loading row holds the text lines of a finished one: name, two lines of facts, two bars, amounts and
  * contract, with the row's own space around them. Counted in lines (`lh`), it follows the language and the text size. */
-const PHONE_ROW = 'max-[899px]:[&_[data-skeleton-shape]]:text-control max-[899px]:[&_[data-skeleton-shape]>div]:min-h-[calc(9lh+2.5rem)]';
+const PHONE_ROW = 'max-[899px]:[&_[data-skeleton-shape]]:text-control max-[899px]:[&_[data-skeleton-shape]>div]:min-h-[calc(9lh+3.25rem)]';
 
 const FILL: Record<BulletTone, string> = { data: 'bg-primary-text', ahead: 'bg-warning', over: 'bg-destructive' };
 

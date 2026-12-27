@@ -145,6 +145,13 @@ The memory is for the database, the API and the sign-in service together. Each s
 
 Read the first line of the report first. It counts the failed screens and the screens later than 3.5 seconds. The command ends with an error when they are more than 1% of all screens.
 
+Known results on 27 December 2026, with a shorter run (60 seconds of warm-up, 40 seconds measured). A very different number means an error in the limits or in the warm-up.
+
+| Size | People | Failed screens | Later than 3.5 s | Screens |
+|---|---|---|---|---|
+| `default` | 100 | 91 | 6 | 105 |
+| `free` | 100 | 0 | 0 | 207 |
+
 Four rules for a new measurement:
 
 - Read the failed screens before the times. A read that fails at once looks like a fast page.
