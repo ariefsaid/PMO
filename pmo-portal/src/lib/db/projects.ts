@@ -37,12 +37,12 @@ export interface ProjectVatEditability {
 export async function getProjectVatEditability(id: string): Promise<ProjectVatEditability> {
   const { data: raw, error } = await supabase.rpc('get_project_vat_editability', { p_id: id });
   if (error) throwWrite(error as PostgrestErrorLike);
-  const data = raw as unknown as Record<string, unknown> | null;
+  const data = raw as Partial<ProjectVatEditability> | null;
   if (!data || typeof data.eligible !== 'boolean' || typeof data.hasInvoices !== 'boolean'
       || ![null, 'vat-live-invoice', 'vat-command-pending'].includes(data.reason as string | null)) {
     throw new Error('Project VAT editability is unavailable');
   }
-  return data as unknown as ProjectVatEditability;
+  return data as ProjectVatEditability;
 }
 export type ProjectStatus = ProjectRow['status'];
 
@@ -331,9 +331,9 @@ export async function listProjectIdentitiesByIds(ids: readonly string[], client:
  * the identity map short and make existing projects look unknown. Ordered by `id` so the
  * scan is total (the previous read had no order at all).
  */
-export async function listProjectIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name'>>> {
-  return fetchAllPages<Pick<ProjectRow, 'id' | 'name'>>((from, to) =>
-    supabase.from('projects').select('id,name').order('id', { ascending: true }).range(from, to),
+export async function listProjectIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name' | 'client_id'>>> {
+  return fetchAllPages<Pick<ProjectRow, 'id' | 'name' | 'client_id'>>((from, to) =>
+    supabase.from('projects').select('id,name,client_id').order('id', { ascending: true }).range(from, to),
   );
 }
 
@@ -354,7 +354,7 @@ export async function getProject(id: string, client: typeof supabase = supabase,
   const query = client.from('projects').select(`${SELECT}, value_author:profiles!projects_contract_value_set_by_fkey(full_name)`).eq('id', id);
   const { data, error } = await (orgId ? query.eq('org_id', orgId) : query).maybeSingle();
   if (error) throw toAppError(error);
-  return (data as unknown as ProjectWithRefs) ?? null;
+  return (data as ProjectWithRefs) ?? null;
 }
 
 /**
@@ -440,7 +440,7 @@ export async function listProjectsByClient(clientId: string): Promise<ProjectWit
     .select(SELECT)
     .eq('client_id', clientId);
   if (error) throw toAppError(error);
-  return (data ?? []) as unknown as ProjectWithRefs[];
+  return (data ?? []) as ProjectWithRefs[];
 }
 
 /**

@@ -38,6 +38,8 @@
   "ATT_UNDECIDED": "The site report and the second record disagree on {{date}}. Decide which hours stand before sending this week on.",
   "ATT_WEEK": "A week starts on a Monday.",
   "ATT_WEEK_EMPTY": "This person has no present days that week.",
+  "CLM_OVER_CONTRACT": "This claim line is over the contract quantity",
+  "CLM_OVER_CONTRACT_detail": "Only {{headroom}} is still claimable on this contract line. Lower the quantity to {{headroom}}, or add the extra quantity to the contract first.",
   "CLM_OVER_CAP": "This claim line is over what can still be claimed",
   "CLM_OVER_CAP_detail": "Only {{headroom}} is still claimable on this work-order line. Lower the quantity to {{headroom}}, or confirm the next acceptance (BAST) first.",
   "COST_ADVANCE": "A cash advance is not a cost. Name the work order on the claim that settles it.",

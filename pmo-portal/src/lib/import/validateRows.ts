@@ -1,4 +1,18 @@
+import { neutralNumberProblem, type NeutralNumberProblem } from '@/src/lib/moneyInput';
 import type { ImportDescriptor, ImportField, MatchExisting, Mapping, RowValidation } from './types';
+
+/** The sentence for a figure that has two readings (or is a code): it names the cell and shows how to write the number. */
+export type NumberProblemWords = (problem: NeutralNumberProblem, raw: string) => string;
+
+/** The cell's own two readings: "2,500" is 2500 with a grouping comma and 2.5 with a decimal comma. */
+export const commaReadings = (raw: string) => ({ value: raw.trim(), whole: raw.trim().replace(/,/g, ''), decimal: raw.trim().replace(',', '.') });
+
+export const numberProblemWords: NumberProblemWords = (problem, raw) => {
+  const { value, whole, decimal } = commaReadings(raw);
+  if (problem === 'machine') return `"${value}" is not an amount. Write the number in digits, like 1250.5.`;
+  if (problem === 'zero') return `"${value}" is written with a decimal comma. Write a decimal point instead: ${decimal}.`;
+  return `"${value}" can be read two ways. Write ${whole} for the whole number or ${decimal} for the decimal, without a comma.`;
+};
 
 /**
  * The dry-run oracle (pure, synchronous, ZERO writes): for each data row, read the mapped
@@ -17,6 +31,7 @@ export function validateRows<Input>(
   mapping: Mapping,
   validateRow?: ImportDescriptor<Input>['validateRow'],
   validateSheet?: ImportDescriptor<Input>['validateSheet'],
+  numberWords: NumberProblemWords = numberProblemWords,
 ): RowValidation[] {
   const sheetErrors = validateSheet ? validateSheet(rows.map((r) => rowToCells(r, fields, mapping))) : [];
   return rows.map((row, index) => {
@@ -24,7 +39,9 @@ export function validateRows<Input>(
     for (const field of fields) {
       const col = mapping[field.key];
       const raw = col == null ? '' : (row[col] ?? '');
-      const error = field.validate(raw);
+      // A figure the neutral reader would have to guess at is refused here, with the way to write it, whatever the field says.
+      const problem = field.numeric ? neutralNumberProblem(raw) : null;
+      const error = problem ? numberWords(problem, raw) : field.validate(raw);
       if (error) errors[field.key] = error;
     }
     if (validateRow) {

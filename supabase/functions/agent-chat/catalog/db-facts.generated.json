@@ -31664,6 +31664,13 @@
           "ordinal": 6,
           "description": null,
           "select": true
+        },
+        {
+          "name": "client_request_id",
+          "udt_name": "uuid",
+          "ordinal": 7,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -31828,6 +31835,13 @@
           "name": "work_order_id",
           "udt_name": "uuid",
           "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "billing_kind",
+          "udt_name": "text",
+          "ordinal": 11,
           "description": null,
           "select": true
         }
@@ -53167,6 +53181,17 @@
     },
     {
       "schema": "public",
+      "name": "next_procurement_doc_number_at",
+      "arguments": "p_org uuid, p_prefix text, p_at timestamp with time zone",
+      "argumentNames": [
+        "p_org",
+        "p_prefix",
+        "p_at"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "next_project_number",
       "arguments": "p_org uuid, p_client_id uuid, p_at timestamp with time zone DEFAULT now()",
       "argumentNames": [
@@ -55787,6 +55812,16 @@
     },
     {
       "schema": "public",
+      "name": "project_line_claimed_quantity",
+      "arguments": "p_boq_item_id uuid, p_except_claim uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_boq_item_id",
+        "p_except_claim"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "project_line_earned",
       "arguments": "p_project_id uuid, p_as_at date DEFAULT NULL::date",
       "argumentNames": [
@@ -57212,12 +57247,13 @@
     {
       "schema": "public",
       "name": "record_progress_assessment",
-      "arguments": "p_project_id uuid, p_month date, p_quantities jsonb, p_note text DEFAULT NULL::text",
+      "arguments": "p_project_id uuid, p_month date, p_quantities jsonb, p_note text DEFAULT NULL::text, p_expected_quantities jsonb DEFAULT NULL::jsonb",
       "argumentNames": [
         "p_project_id",
         "p_month",
         "p_quantities",
-        "p_note"
+        "p_note",
+        "p_expected_quantities"
       ],
       "execute": true
     },
@@ -58754,13 +58790,14 @@
     {
       "schema": "public",
       "name": "safety_save_talk",
-      "arguments": "p_day uuid, p_topic text, p_presenter text, p_held_at timestamp with time zone, p_attendees jsonb",
+      "arguments": "p_day uuid, p_topic text, p_presenter text, p_held_at timestamp with time zone, p_attendees jsonb, p_client_request_id uuid DEFAULT NULL::uuid",
       "argumentNames": [
         "p_day",
         "p_topic",
         "p_presenter",
         "p_held_at",
-        "p_attendees"
+        "p_attendees",
+        "p_client_request_id"
       ],
       "execute": true
     },
@@ -59309,6 +59346,15 @@
       "argumentNames": [
         "p_org_id",
         "p_key"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "service_org_timezone",
+      "arguments": "p_org_id uuid",
+      "argumentNames": [
+        "p_org_id"
       ],
       "execute": false
     },

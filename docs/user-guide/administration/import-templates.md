@@ -72,6 +72,24 @@ Each list carries its own **Import** button:
 - **"Already imported."** — the record exists already; most imports do not overwrite it. Edit the
   existing record instead. The people import is the exception: a row whose employee code is already in
   the register updates that person.
+- **A row is marked "already there" on a second upload** — the import compares each row with the records
+  that exist. Companies match on name and type, contacts on person and company, projects on name and customer,
+  purchases on title, project and supplier, and take-off lines on item. A work order with no client
+  reference matches on title and dates. A budget line with no **Reference** matches on project,
+  category, description and year. To change an amount that already exists, edit the record, or give the
+  budget line a **Reference**.
+- **A date is refused** — write dates year-month-day, for example 2026-12-31. A date such as 03/04/2026
+  can mean 3 April or 4 March, so PMO does not guess.
+- **PMO asks how to read a number such as 2,500 or 1.250** — one comma or dot followed by three digits
+  can mean a group of thousands or a decimal. PMO asks once for the file and waits for your choice. One
+  choice reads every such dot and comma in the file the same way. A number such as 0,25 is refused
+  because it is written with a decimal comma: write 0.25. A number such as 0x10 is refused because it is
+  not an amount.
+- **A budget fiscal year is refused** — write the year as 2027, or as 2026-2027 when the fiscal year
+  starts after January. Years such as FY2026 or 26 do not show on the budget screen.
+- **A work-order area is refused because two areas have that name** — write the area code.
+- **A purchase history file reports that the purchase was imported under another project** — nothing
+  was added. Change the project on the purchase first, or use a new case reference.
 - **A code the file refers to is refused** — a reference such as a unit code, project code or crew
   code must exist already. Add the reference first, then import the rows again.
 - **The file has too many rows** — split it into files within the row count the wizard states.
@@ -157,6 +175,24 @@ Setiap daftar membawa tombol **Impor**-nya sendiri:
 - **"Sudah diimpor."** — catatannya sudah ada; sebagian besar impor tidak menimpanya. Ubah catatan
   yang sudah ada. Impor orang adalah pengecualian: baris dengan kode karyawan yang sudah ada di daftar
   memperbarui orang itu.
+- **Baris ditandai "sudah ada" pada unggahan kedua** — impor membandingkan tiap baris dengan catatan
+  yang ada. Perusahaan dicocokkan dari nama dan jenis, kontak dari orang dan perusahaan, proyek dari
+  nama dan pelanggan, pembelian dari judul, proyek, dan pemasok, serta baris take-off dari item. Perintah kerja tanpa
+  referensi klien dicocokkan dari judul dan tanggal. Baris anggaran tanpa **Referensi** dicocokkan dari
+  proyek, kategori, deskripsi, dan tahun. Untuk mengubah jumlah yang sudah ada, ubah catatannya, atau
+  beri baris anggaran sebuah **Referensi**.
+- **Tanggal ditolak** — tulis tanggal dengan urutan tahun-bulan-hari, misalnya 2026-12-31. Tanggal
+  seperti 03/04/2026 bisa berarti 3 April atau 4 Maret, jadi PMO tidak menebak.
+- **PMO bertanya cara membaca angka seperti 2,500 atau 1.250** — satu koma atau titik diikuti tiga
+  digit bisa berarti ribuan atau desimal. PMO bertanya sekali untuk satu berkas dan menunggu pilihan
+  Anda. Satu pilihan membaca semua titik dan koma seperti itu di berkas dengan cara yang sama. Angka
+  seperti 0,25 ditolak karena memakai koma desimal: tulis 0.25. Angka seperti 0x10 ditolak karena
+  bukan jumlah.
+- **Tahun fiskal anggaran ditolak** — tulis tahunnya sebagai 2027, atau 2026-2027 bila tahun fiskal
+  mulai setelah Januari. Tahun seperti FY2026 atau 26 tidak tampil di layar anggaran.
+- **Area perintah kerja ditolak karena dua area bernama sama** — tulis kode areanya.
+- **Berkas riwayat pembelian melaporkan pembelian sudah diimpor di proyek lain** — tidak ada yang
+  ditambahkan. Ubah dulu proyek pada pembelian, atau pakai referensi kasus baru.
 - **Kode yang dirujuk berkas ditolak** — rujukan seperti kode satuan, kode proyek, atau kode kru harus
   sudah ada. Tambahkan rujukannya dulu, lalu impor barisnya lagi.
 - **Berkas punya terlalu banyak baris** — bagi menjadi beberapa berkas sesuai jumlah baris yang disebut

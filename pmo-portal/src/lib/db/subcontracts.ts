@@ -3,7 +3,7 @@ import { AppError, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import type { CaptureVendorInvoiceInput, ProcurementInvoiceRow } from './procurementLifecycle';
 import { priceSource } from '@/src/lib/priceReadPath';
-import { completeNestedLists, fetchAllPages, PAGE_SCAN_SIZE } from '@/src/lib/pagedRead';
+import { completeNestedLists, fetchAllPages, fetchAllRowsByKeyset, PAGE_SCAN_SIZE } from '@/src/lib/pagedRead';
 
 export type PurchaseOrderRevisionRow = Tables<'purchase_order_revisions'>;
 type PurchaseOrderLineRecord = Tables<'purchase_order_lines'>;
@@ -176,14 +176,13 @@ export async function issuePoLines(poId: string): Promise<number> {
 }
 
 export async function listSubcontractAcceptances(poId: string): Promise<SubcontractAcceptanceWithLines[]> {
-  const { data, error } = await supabase
-    .from('subcontract_acceptances')
-    .select('*, lines:subcontract_acceptance_lines(*)')
-    .eq('po_id', poId)
-    .order('confirmed_at', { ascending: false })
-    .limit(200);
-  if (error) throwRpc(error);
-  return completeNestedLists((data ?? []) as SubcontractAcceptanceWithLines[], 'lines', (acceptance, from, to) =>
+  // Every page (an acceptance list stopped at 200 with no sign), then newest first.
+  const data = ((await fetchAllRowsByKeyset((afterId, limit) => {
+    let query = supabase.from('subcontract_acceptances').select('*, lines:subcontract_acceptance_lines(*)').eq('po_id', poId).order('id', { ascending: true });
+    if (afterId !== null) query = query.gt('id', afterId);
+    return query.limit(limit);
+  })) as SubcontractAcceptanceWithLines[]).sort((a, b) => (b.confirmed_at ?? '\uffff').localeCompare(a.confirmed_at ?? '\uffff') || b.id.localeCompare(a.id)); // newest first, a missing time first as the database orders it
+  return completeNestedLists(data, 'lines', (acceptance, from, to) =>
     supabase.from('subcontract_acceptance_lines').select('*').eq('acceptance_id', acceptance.id).order('boq_item_id').range(from, to));
 }
 

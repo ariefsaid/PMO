@@ -20,9 +20,7 @@
 // (`database.types.ts` excluded), and in any other non-test `.ts`/`.tsx` under `src/lib/repositories/`, `src/lib/viewspec/` or `pages/` that imports
 // the Supabase client. Comments are stripped first, so a note ABOUT a cast is fine.
 //
-// THE EXEMPTIONS, in two kinds, each with its own reason:
-//   • PRE_GATE_DEBT     — files that already carried a cast before this gate landed. Grouped, one
-//                         shared reason. Cleaning them is ordinary work, not this gate's job.
+// THE EXEMPTIONS, each with its own reason:
 //   • SHAPE_NOT_IN_TYPES— a checked object whose generated type cannot carry the real contract: an
 //                         RPC declared `returns jsonb`, or a `numeric` argument that this module
 //                         sends as exact decimal TEXT. `until` is a regex that must STILL match the
@@ -64,72 +62,85 @@ export function inScope(rel, src) {
   return /\.tsx?$/.test(rel) && CLIENT_IMPORT.test(src);
 }
 
-/** Files that carried a cast before this gate landed. Ordinary debt, one shared reason. */
-const PRE_GATE_DEBT = [
-  
-  'src/lib/db/attendance.ts', 'src/lib/db/budgets.ts', 
-  'src/lib/db/crews.ts', 'src/lib/db/crmActivities.ts',
-  'src/lib/db/dashboard.ts', 'src/lib/db/documentExpiry.ts', 
-  'src/lib/db/equipment.ts', 
-  'src/lib/db/expenseClaims.ts', 'src/lib/db/imprest.ts',
-  'src/lib/db/journals.ts', 'src/lib/db/managementPack.ts', 'src/lib/db/materialRequests.ts',
-  'src/lib/db/meetings.ts', 'src/lib/db/opportunity.ts',
-  'src/lib/db/orgs.ts',
-  'src/lib/db/procurementCrud.ts', 'src/lib/db/procurementFiles.ts', 'src/lib/db/procurementImportSkip.ts',
-  'src/lib/db/procurementLedger.ts', 'src/lib/db/procurementLifecycle.ts', 'src/lib/db/procurementPaymentCeiling.ts',
-  'src/lib/db/procurementRecords.ts', 
-  'src/lib/db/projects.ts',
-  'src/lib/db/revenue.ts', 'src/lib/db/stockAllowances.ts',
-  'src/lib/db/stockDocuments.ts', 'src/lib/db/stockMaster.ts', 'src/lib/db/stockReorder.ts',
-  
-  'src/lib/db/tasks.ts', 'src/lib/db/timeAndMaterials.ts',
-  'src/lib/db/timesheetTransition.ts', 'src/lib/db/timesheets.ts',
-  'src/lib/db/vendorWithholdingSlips.ts', 'src/lib/db/workOrderCosts.ts',
-  'src/lib/db/workOrderFinance.ts', 
-  // The repositories folder joined the gate later. These files cast a result shape or a `Json` argument (never the client).
-  'src/lib/repositories/budgetOccupant.ts', 'src/lib/repositories/costAttribution.ts',
-  'src/lib/repositories/employeeMatchReview.ts', 'src/lib/repositories/erpJournalLines.ts', 'src/lib/repositories/erpPurchases.ts',
-  'src/lib/repositories/integrations.ts', 'src/lib/repositories/recordHistory.ts',
-];
-
 /**
  * A checked object whose generated type cannot carry the real contract. `until` must still match the
  * generated file — when it stops matching, the exemption is stale and the cast has to go.
- * @type {Array<{file: string, reason: string, until: string}>}
+ * `casts` is the number of lines with a cast. One more is a new cast, and one fewer lowers the number.
+ * @type {Array<{file: string, casts: number, reason: string, until: string}>}
  */
 const SHAPE_NOT_IN_TYPES = [
-  { file: 'src/lib/db/documents.ts', until: 'project_document_register_page: \\{[\\s\\S]*?Returns: Json',
+  { file: 'src/lib/db/documents.ts', casts: 1, until: 'project_document_register_page: \\{[\\s\\S]*?Returns: Json',
     reason: '`project_document_register_page` is declared `returns jsonb`; the module checks the page shape before using it.' },
-  { file: 'src/lib/db/equipmentAvailability.ts', until: 'change_equipment_rental_rate: \\{[\\s\\S]*?p_new_rate: number',
+  { file: 'src/lib/db/equipmentAvailability.ts', casts: 2, until: 'change_equipment_rental_rate: \\{[\\s\\S]*?p_new_rate: number',
     reason: 'A rental rate goes on the wire as exact decimal TEXT, which the generated argument type (`number`) cannot state.' },
-  { file: 'src/lib/viewspec/executor.ts', until: '\\n      projects: \\{\\n        Row',
+  { file: 'src/lib/viewspec/executor.ts', casts: 1, until: '\\n      projects: \\{\\n        Row',
     reason: 'The table name is chosen at run time from the entity whitelist, so no literal table type can state it.' },
-  { file: 'src/lib/db/supplyRisk.ts', until: 'vendor_supply_risk_suggestion: \\{[\\s\\S]*?Returns: Json',
+  { file: 'src/lib/db/supplyRisk.ts', casts: 2, until: 'vendor_supply_risk_suggestion: \\{[\\s\\S]*?Returns: Json',
     reason: '`vendor_supply_risk_suggestion` is declared `returns jsonb`, so its shape is stated in the module, not by the compiler.' },
-  { file: 'src/lib/db/thirdPartyInspections.ts', until: 'work_order_inspection_prerequisites: \\{[\\s\\S]*?Returns: Json',
+  { file: 'src/lib/db/thirdPartyInspections.ts', casts: 1, until: 'work_order_inspection_prerequisites: \\{[\\s\\S]*?Returns: Json',
     reason: '`work_order_inspection_prerequisites` is declared `returns jsonb`, so its shape is stated in the module, not by the compiler.' },
-  { file: 'src/lib/db/subcontractCertificates.ts', until: 'bill_subcontract_certificate: \\{[\\s\\S]*?Returns: Json',
+  { file: 'src/lib/db/subcontractCertificates.ts', casts: 4, until: 'bill_subcontract_certificate: \\{[\\s\\S]*?Returns: Json',
     reason: '`subcontract_certificate_view`/`bill_subcontract_certificate` are declared `returns jsonb`; their shapes are stated in the module.' },
-  { file: 'src/lib/db/usageStandards.ts', until: 'cus_adjust_plan_line: \\{[\\s\\S]*?p_adjusted_qty: number',
+  { file: 'src/lib/db/usageStandards.ts', casts: 1, until: 'cus_adjust_plan_line: \\{[\\s\\S]*?p_adjusted_qty: number',
     reason: 'A `numeric` argument goes on the wire as exact decimal TEXT (NFR-CUS-002), which the generated argument type (`number`) cannot state.' },
-  { file: 'src/lib/db/dsrStockIssue.ts', until: 'dsr_stock_status: \\{ Args: \\{ p_report: string \\}; Returns: Json',
+  { file: 'src/lib/db/dsrStockIssue.ts', casts: 1, until: 'dsr_stock_status: \\{ Args: \\{ p_report: string \\}; Returns: Json',
     reason: '`dsr_stock_status` is declared `returns jsonb`, so its lines and decimal-string quantities are stated in the module.' },
-  { file: 'src/lib/db/myHome.ts', until: 'my_home: \\{ Args: never; Returns: Json',
+  { file: 'src/lib/db/myHome.ts', casts: 2, until: 'my_home: \\{ Args: never; Returns: Json',
     reason: '`my_home` and `org_seat_report` are declared `returns jsonb`, so their shapes are stated in the module.' },
-  { file: 'src/lib/db/phoneCheckIn.ts', until: 'phone_check_in: \\{[\\s\\S]*?Returns: Json',
+  { file: 'src/lib/db/phoneCheckIn.ts', casts: 1, until: 'phone_check_in: \\{[\\s\\S]*?Returns: Json',
     reason: '`phone_check_in` is declared `returns jsonb`, so its status/outcome shape is stated in the module.' },
-  { file: 'src/lib/db/quantityChanges.ts', until: 'record_quantity_forecast: \\{[\\s\\S]*?p_quantity: number',
+  { file: 'src/lib/db/quantityChanges.ts', casts: 1, until: 'record_quantity_forecast: \\{[\\s\\S]*?p_quantity: number',
     reason: 'A `numeric` quantity goes on the wire as exact decimal TEXT, which the generated argument type (`number`) cannot state.' },
-  { file: 'src/lib/db/safetyDays.ts', until: 'work_order_roster: \\{[\\s\\S]*?members: Json',
+  { file: 'src/lib/db/safetyDays.ts', casts: 2, until: 'work_order_roster: \\{[\\s\\S]*?members: Json',
     reason: '`work_order_roster.members` and `get_safety_summary_detail` are declared `jsonb`, so their shapes are stated in the module.' },
-  { file: 'src/lib/db/stockReservations.ts', until: 'reserve_stock: \\{[\\s\\S]*?p_quantity: number',
+  { file: 'src/lib/db/stockReservations.ts', casts: 2, until: 'reserve_stock: \\{[\\s\\S]*?p_quantity: number',
     reason: 'A `numeric` quantity goes on the wire as exact decimal TEXT (NFR-STK-007), and `get_stock_free_reserved` is `returns jsonb`; the generated types can state neither.' },
-  { file: 'src/lib/db/stockWorkOrderTransfer.ts', until: 'get_work_order_returnable: \\{[\\s\\S]*?Returns: Json',
+  { file: 'src/lib/db/stockWorkOrderTransfer.ts', casts: 2, until: 'get_work_order_returnable: \\{[\\s\\S]*?Returns: Json',
     reason: '`get_work_order_returnable` is declared `returns jsonb`, so its decimal-string lines are stated in the module.' },
-  { file: 'src/lib/db/workOrderRevenuePlan.ts', until: 'wo_revenue_plan_set_day: \\{[\\s\\S]*?p_amount: number',
+  { file: 'src/lib/db/workOrderRevenuePlan.ts', casts: 1, until: 'wo_revenue_plan_set_day: \\{[\\s\\S]*?p_amount: number',
     reason: 'A `numeric` plan amount goes on the wire as exact decimal TEXT, which the generated argument type (`number`) cannot state.' },
-  { file: 'src/lib/db/workOrderLists.ts', until: 'set_boq_item_area_rate: \\{[\\s\\S]*?p_area: string; p_boq_item: string; p_rate\\?: number',
+  { file: 'src/lib/db/workOrderLists.ts', casts: 1, until: 'set_boq_item_area_rate: \\{[\\s\\S]*?p_area: string; p_boq_item: string; p_rate\\?: number',
     reason: 'An area rate numeric argument goes on the wire as exact decimal TEXT to preserve all eight fractional places and large integer values.' },
+  { file: 'src/lib/db/attendance.ts', casts: 2, until: 'attendance_generate_timesheet: \\{[\\s\\S]*?Returns: Json',
+    reason: '`attendance_record` takes its rows as `Json` and `attendance_generate_timesheet` is declared `returns jsonb`.' },
+  { file: 'src/lib/db/crews.ts', casts: 1, until: 'work_order_roster: \\{[\\s\\S]*?members: Json',
+    reason: '`work_order_roster.members` and `.roles` are declared `jsonb`; the module checks that both are lists.' },
+  { file: 'src/lib/db/dashboard.ts', casts: 6, until: 'get_executive_dashboard: \\{[\\s\\S]*?Returns: Json',
+    reason: 'The six dashboard functions are declared `returns jsonb`, so their shapes are stated in the module.' },
+  { file: 'src/lib/db/equipment.ts', casts: 7, until: 'save_equipment_costing: \\{ Args: \\{ p_setting: Json',
+    reason: 'The usage, costing and matching functions take and return `Json`.' },
+  { file: 'src/lib/db/journals.ts', casts: 2, until: 'list_journals: \\{[\\s\\S]*?Returns: Json',
+    reason: '`list_journals` is declared `returns jsonb`, and `save_journal_draft` takes its lines as `Json`.' },
+  { file: 'src/lib/db/orgs.ts', casts: 3, until: 'set_procurement_gates: \\{ Args: \\{ p_gates: Json',
+    reason: 'The procurement gate functions take and return `Json`.' },
+  { file: 'src/lib/db/procurementCrud.ts', casts: 1, until: '\\n      procurement_items: \\{[\\s\\S]*?rate: number\\n',
+    reason: 'While prices are hidden a line carries null for its rate and amount, and the table type states a number.' },
+  { file: 'src/lib/db/procurementFiles.ts', casts: 1, until: '\\n      procurement_invoice_files: \\{',
+    reason: 'The table and its parent column are chosen at run time from the phase, so no single insert type can state the row.' },
+  { file: 'src/lib/db/procurementImportSkip.ts', casts: 2, until: '\\n      purchase_requests: \\{',
+    reason: 'The table is chosen at run time, and an optional filter column exists on some of the tables only.' },
+  { file: 'src/lib/db/procurementLifecycle.ts', casts: 1, until: '\\n      procurements: \\{',
+    reason: 'The column list is built at run time from the price setting, so no literal select type can state it.' },
+  { file: 'src/lib/db/stockAllowances.ts', casts: 1, until: '\\n      boq_material_allowances: \\{[\\s\\S]*?planned_quantity: number',
+    reason: 'A `numeric` quantity goes on the wire as exact decimal TEXT, which the generated column type (`number`) cannot state.' },
+  { file: 'src/lib/db/stockMaster.ts', casts: 2, until: '\\n      stock_warehouses: \\{[\\s\\S]*?cover_value: number',
+    reason: 'A `numeric` cover value goes on the wire as exact decimal TEXT, which the generated column type (`number`) cannot state.' },
+  { file: 'src/lib/db/stockReorder.ts', casts: 1, until: 'set_stock_reorder_level: \\{[\\s\\S]*?p_level: number',
+    reason: 'A `numeric` level goes on the wire as exact decimal TEXT, which the generated argument type (`number`) cannot state.' },
+  { file: 'src/lib/db/timeAndMaterials.ts', casts: 1, until: 'save_contract_rate_line: \\{ Args: \\{ p_line: Json',
+    reason: '`save_contract_rate_line` takes its line as `Json`.' },
+  { file: 'src/lib/db/vendorWithholdingSlips.ts', casts: 1, until: 'record_vendor_withholding_slip: \\{[\\s\\S]*?p_\\w+: number',
+    reason: 'A `numeric` amount goes on the wire as exact decimal TEXT, which the generated argument type (`number`) cannot state.' },
+  { file: 'src/lib/db/workOrderFinance.ts', casts: 1, until: 'work_order_dashboard_costs: \\{[\\s\\S]*?Returns: Json',
+    reason: '`work_order_dashboard_costs` is declared `returns jsonb`, so its shape is stated in the module.' },
+  { file: 'src/lib/repositories/costAttribution.ts', casts: 2, until: 'save_cost_attribution_rule: \\{ Args: \\{ p_rule: Json',
+    reason: 'The preview and the save take the rule as `Json`.' },
+  { file: 'src/lib/repositories/erpJournalLines.ts', casts: 2, until: 'attach_erp_journal_lines: \\{[\\s\\S]*?Returns: Json',
+    reason: '`attach_erp_journal_lines` takes its rows as `Json` and is declared `returns jsonb`.' },
+  { file: 'src/lib/repositories/erpPurchases.ts', casts: 2, until: 'link_erp_purchase_documents: \\{[\\s\\S]*?Returns: Json',
+    reason: '`link_erp_purchase_documents` takes its rows as `Json` and is declared `returns jsonb`.' },
+  { file: 'src/lib/repositories/recordHistory.ts', casts: 1, until: '\\n      purchase_requests: \\{',
+    reason: 'The table and its number column are chosen together at run time, so no literal select type can state them.' },
 ];
 
 /** Strip comments so a note ABOUT a cast does not count as one. Strings are left alone. */
@@ -164,15 +175,16 @@ export function parseTypeNames(src) {
 
 /** Split found casts and exemptions into what is new and what is stale. */
 export function compare(found, exempt = {}) {
-  const preGate = new Set(exempt.preGate ?? []);
   const shapes = new Map((exempt.shapes ?? []).map((s) => [s.file, s]));
-  const fresh = found.filter((f) => !preGate.has(f.file) && !shapes.has(f.file));
-  const hit = new Set(found.map((f) => f.file));
+  const byFile = Map.groupBy(found, (f) => f.file);
 
+  const fresh = [];
+  for (const [file, casts] of byFile) if (casts.length > (shapes.get(file)?.casts ?? 0)) fresh.push(...casts);
   const stale = [];
-  for (const f of preGate) if (!hit.has(f)) stale.push(`${f} (no cast left — delete the exemption)`);
   for (const [file, s] of shapes) {
-    if (!hit.has(file)) stale.push(`${file} (no cast left — delete the exemption)`);
+    const count = byFile.get(file)?.length ?? 0;
+    if (count === 0) stale.push(`${file} (no cast left — delete the exemption)`);
+    else if (count < s.casts) stale.push(`${file} (${count} cast(s) left — lower \`casts\` from ${s.casts})`);
     else if (!new RegExp(s.until).test(exempt.typesText ?? '')) stale.push(`${file} (the generated contract changed; ${s.reason})`);
   }
   return { fresh, stale };
@@ -202,9 +214,7 @@ function main() {
     if (!inScope(file, text)) continue;
     for (const c of findCasts(text)) found.push({ file, ...c });
   }
-  const { fresh, stale } = compare(found, {
-    preGate: PRE_GATE_DEBT, shapes: SHAPE_NOT_IN_TYPES, typesText,
-  });
+  const { fresh, stale } = compare(found, { shapes: SHAPE_NOT_IN_TYPES, typesText });
   for (const f of fresh) {
     console.error(`UNTYPED DB ACCESS: ${f.file}:${f.line}\n  ${f.snippet}\n  call the generated type instead: drop the cast, or regenerate database.types.ts.`);
   }
@@ -213,8 +223,7 @@ function main() {
     console.error(`\ncheck-typed-dals: ${fresh.length} new cast(s), ${stale.length} stale exemption(s).`);
     process.exit(1);
   }
-  const exempted = PRE_GATE_DEBT.length + SHAPE_NOT_IN_TYPES.length;
-  console.log(`✓ the data layer reads and writes through the generated types (${typeNames.size} generated objects, 0 unexcused casts, ${exempted} documented exemption(s))`);
+  console.log(`✓ the data layer reads and writes through the generated types (${typeNames.size} generated objects, 0 unexcused casts, ${SHAPE_NOT_IN_TYPES.length} documented exemption(s))`);
 }
 
 if (isRunAsMain && process.argv.includes('--self-test')) {
@@ -274,13 +283,12 @@ if (isRunAsMain && process.argv.includes('--self-test')) {
   const at = (file) => [{ file, line: 1, snippet: 'supabase as unknown as Loose' }];
   const c1 = compare(at('a.ts'));
   t('a new cast is fresh', c1.fresh.length === 1 && c1.stale.length === 0);
-  const c2 = compare(at('a.ts'), { preGate: ['a.ts'] });
-  t('an exempt pre-gate file is not fresh', c2.fresh.length === 0 && c2.stale.length === 0);
-  const c3 = compare([], { preGate: ['a.ts'] });
-  t('a pre-gate exemption with no cast left is stale', c3.stale.length === 1);
-  const shapes = [{ file: 'c.ts', reason: 'jsonb', until: 'one_liner: \\{[\\s\\S]*?Args' }];
+  const shapes = [{ file: 'c.ts', casts: 1, reason: 'jsonb', until: 'one_liner: \\{[\\s\\S]*?Args' }];
   const c6 = compare(at('c.ts'), { shapes, typesText: 'one_liner: { Args: { p: string }; Returns: undefined }' });
   t('a shape exemption whose regex still matches is not stale', c6.fresh.length === 0 && c6.stale.length === 0);
+  t('one cast more than the exemption names is fresh', compare([...at('c.ts'), ...at('c.ts')], { shapes, typesText: 'one_liner: { Args' }).fresh.length === 2);
+  t('one cast fewer than the exemption names is stale', compare(at('c.ts'), { shapes: [{ ...shapes[0], casts: 2 }], typesText: 'one_liner: { Args' }).stale.length === 1);
+  t('a shape exemption with no cast left is stale', compare([], { shapes, typesText: 'one_liner: { Args' }).stale.length === 1);
   const c7 = compare(at('c.ts'), { shapes, typesText: 'one_liner: { Args: { p: string }; Returns: undefined } }'.replace('Args', 'XX') });
   t('a shape exemption whose regex stopped matching IS stale', c7.stale.length === 1);
 

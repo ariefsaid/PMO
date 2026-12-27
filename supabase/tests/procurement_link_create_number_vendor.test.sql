@@ -56,12 +56,12 @@ create function pg_temp.pur(p_doc text) returns public.procurements language sql
     join erp_purchase_documents d on d.id = l.erp_purchase_document_id where d.erp_name = p_doc $$;
 
 -- Number: the normal minter, per org, in sequence.
-select ok((select bool_and(code ~ '^PROC-[0-9]{6}[0-9]{4}$' and code like 'PROC-' || to_char(current_date, 'YYMMDD') || '%')
+select ok((select bool_and(code ~ '^PROC-[0-9]{6}[0-9]{4}$' and code like 'PROC-' || to_char(org_today('03690000-0000-0000-0000-00000000000a'), 'YYMMDD') || '%')
              from procurements where origin = 'erp_link' and org_id = '03690000-0000-0000-0000-00000000000a'),
   'AC-PFE-024 a created purchase has a number in the normal PROC-YYMMDD#### format');
 select is((select string_agg(right(code, 4), ',' order by code) from procurements where origin = 'erp_link' and org_id = '03690000-0000-0000-0000-00000000000a'),
           '0001,0002,0003,0004,0005,0006,0007,0008,0009', 'AC-PFE-024 numbers follow the minter sequence, one per purchase');
-select is((select last_seq from procurement_doc_counters where org_id = '03690000-0000-0000-0000-00000000000a' and prefix = 'PROC' and doc_date = current_date),
+select is((select last_seq from procurement_doc_counters where org_id = '03690000-0000-0000-0000-00000000000a' and prefix = 'PROC' and doc_date = org_today('03690000-0000-0000-0000-00000000000a')),
           9, 'AC-PFE-024 the numbers come from procurement_doc_counters');
 select ok((select bool_and(pr_number is null and po_number is null) from procurements where origin = 'erp_link'),
   'AC-PFE-024 a created purchase carries no request or order number (it never had a request)');

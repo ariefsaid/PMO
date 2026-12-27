@@ -26,6 +26,7 @@ export function nativeRevenueHeadlines(t: T): Record<NativeRevenueRefusal, strin
     'invoice-total-invalid': t('financeCopy.invoiceTotalInvalid', "The invoice total must be above zero."),
     'invoice-not-receivable': t('financeCopy.invoiceNotReceivable', "This invoice cannot receive a payment"),
     'invoice-has-receipts': t('financeCopy.invoiceHasReceipts', "Cancel this invoice's receipts first"),
+    'down-payment-recovered': t('finance:invoice.downPaymentRecovered', 'Claims already deduct this down payment. Withdraw those claims, or cancel their invoices, first.'),
     'receipt-already-cancelled': t('financeCopy.receiptAlreadyCancelled', "This receipt is already cancelled"),
     'illegal-transition': t('financeCopy.invoiceIllegalTransition', "That change isn't allowed from the invoice's current status."),
     'sod-self-approval': t('financeCopy.sodSelfApproval', "You raised this invoice. A different person must approve it"),

@@ -93,3 +93,15 @@ describe('toWorkbookBuffer (unmocked exceljs serialization)', () => {
     expect(sheet?.getCell('C2').value).toBe('2026-02-30');
   });
 });
+
+describe('toWorkbookBuffer: a number held as text is written as a number (REQ-24)', () => {
+  it('writes the stock quantity of a number column as a numeric cell that Excel adds', async () => {
+    const buf = await toWorkbookBuffer({ sheetName: 'Stock', header: ['Item', 'Qty'], body: [['A', '12.500'], ['B', '-2.5'], ['C', '']], types: ['text', 'number'] });
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(new Uint8Array(buf));
+    const sheet = workbook.worksheets[0];
+    expect(sheet.getCell('B2').value).toBe(12.5);
+    expect(sheet.getCell('B3').value).toBe(-2.5);
+    expect(typeof sheet.getCell('B4').value).not.toBe('number');
+  });
+});

@@ -109,6 +109,24 @@ function parseNeutralMoneyDraft(raw: string): ParsedMoneyDraft | null {
 }
 
 /**
+ * What an import cell holds that the neutral reading would have to guess at, or that a person never means by a number:
+ *   `comma`   "2,500": one comma and three digits. It is 2500 with a grouping comma and 2.5 with a decimal comma.
+ *   `zero`    "0,250": a comma after a leading zero. It cannot be grouping, so the writer meant a decimal comma, and
+ *             grouping would save it as 250.
+ *   `machine` "0x10", "0b11", "0o7": a code, not an amount.
+ * `null` = the cell has one reading. The wizard turns a problem into a sentence on the row.
+ */
+export type NeutralNumberProblem = 'comma' | 'zero' | 'machine';
+
+export function neutralNumberProblem(raw: string): NeutralNumberProblem | null {
+  const text = raw.trim();
+  if (/^0[xXbBoO]/.test(text)) return 'machine';
+  if (/^[-+]?0,\d/.test(text)) return 'zero';
+  if (/^[-+]?[1-9]\d{0,2},\d{3}$/.test(text)) return 'comma';
+  return null;
+}
+
+/**
  * DD-I18N-10 — binary float noise from a spreadsheet formula cell is not user precision.
  * `=1234.5+0.06` reaches the importer as `1234.5600000000002` (the double's shortest round-trip
  * string). A value within max(ABS, REL × |value|) of a value at the target scale snaps to it.
@@ -136,6 +154,7 @@ function snapImportFloatNoise(value: number, scale: number): number | null {
  * normalised to the scale value. On-screen entry never gets this tolerance.
  */
 export function parseNeutralMoneyInputAtScale(raw: string, scale = 2): number | null {
+  if (neutralNumberProblem(raw)) return null;
   const parsed = parseNeutralMoneyDraft(raw);
   if (!parsed) return null;
   if (fitsMoneyScale(parsed.normalized, scale)) return parsed.value;

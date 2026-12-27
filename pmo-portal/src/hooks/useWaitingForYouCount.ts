@@ -4,6 +4,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import type { HomeNeedsSnapshot } from '@/src/lib/db/homeNeeds';
 import { readWaitingForYouCount } from '@/src/lib/db/waitingDecisions';
+import { INBOX_EXPENSE_CAP } from '@/src/lib/approvals/inboxKey';
 import { BADGE_COUNT_STALE_TIME } from '@/src/lib/queryPolicies';
 
 /**
@@ -34,6 +35,16 @@ const WAITING_FACT_ROOTS: ReadonlySet<string> = new Set([
   'work-order-acceptances',    // client acceptance arm
   'medical-releases',          // medical release arm
   'waiting-decisions',         // the eleven database-listed kinds
+  // The kinds below are decided on their own screens. Each decision refreshes its own queries, and the count follows that (REQ-25, #3803).
+  'daily-site-reports',        // site report validation, and the second attendance records a report holds
+  'quantity-changes',          // quantity change approval
+  'subcontract-certificates',  // certificate approval
+  'stock-transfers',           // stock transfer receipt
+  'stock-transfer',
+  'stock-documents',           // stock document approval
+  'order-receiving',           // order receiving
+  'orders-to-receive',
+  'equipment-plans',           // equipment plan approval
 ]);
 
 /** The last count of this tab, so a page reload inside the count's own 3 minutes does not make the database count again (#3757). */
@@ -76,7 +87,9 @@ async function countFromHome(client: QueryClient, key: readonly unknown[], orgId
   const { data, status, fetchStatus, isInvalidated } = home.state;
   if (status !== 'success' || fetchStatus === 'fetching' || isInvalidated || client.getQueryState(key)?.isInvalidated) return undefined;
   const { counts, failed } = data as HomeNeedsSnapshot;
-  return failed.length ? undefined : Object.values(counts).reduce((sum, n) => sum + n, 0);
+  // Home lists the newest 200 waiting expense claims (migration 3018) and does not say it stopped: a count of 200 may be cut.
+  if (failed.length || (counts.expense ?? 0) >= INBOX_EXPENSE_CAP) return undefined;
+  return Object.values(counts).reduce((sum, n) => sum + n, 0);
 }
 
 /** React to the waiting facts' own invalidations (the cache's `invalidate` action); the count key itself is not in the set, so this never loops. */

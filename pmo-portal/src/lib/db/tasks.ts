@@ -140,7 +140,7 @@ export async function listTasks(
   const rows = await fetchAllPagesParallel((from, to, withCount) => {
     let q = supabase
       .from('tasks')
-      .select(SELECT + ', task_group:task_groups!tasks_task_group_id_fkey(milestone_id, archived_at)', withCount ? { count: 'exact' } : undefined)
+      .select(`${SELECT}, task_group:task_groups!tasks_task_group_id_fkey(milestone_id, archived_at)` as const, withCount ? { count: 'exact' } : undefined)
       .eq('project_id', projectId)
       .is('tombstoned_at', null);
     // #2531 FR-TWOP-003: filter by work order; 'none' lists the tasks linked to no work order.
@@ -151,7 +151,7 @@ export async function listTasks(
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
       .range(from, to);
-  }, opts.signal) as unknown as RawTask[];
+  }, opts.signal) as RawTask[];
   return rows.map((t) => ({
     ...t,
     assignee: t.assignee ?? null,
@@ -173,7 +173,7 @@ export async function listOpenTasksByWorkOrder(workOrderId: string, signal?: Abo
     .is('tombstoned_at', null)
     .order('end_date', { ascending: true, nullsFirst: false })
     .order('id', { ascending: true })
-    .range(from, to), signal) as unknown as RawTask[];
+    .range(from, to), signal) as RawTask[];
   return rows.map((t) => ({
     ...t,
     assignee: t.assignee ?? null,
@@ -221,7 +221,7 @@ export async function listTaskDueRows(projectIds: readonly string[], signal?: Ab
     .is('tombstoned_at', null)
     .is('archived_at', null)
     .order('id', { ascending: true })
-    .range(from, to), signal) as unknown as Promise<TaskDueRow[]>);
+    .range(from, to), signal) as Promise<TaskDueRow[]>);
   return pages.flat();
 }
 
@@ -257,7 +257,7 @@ export async function listCalendarTasks(
   // One request for the whole window (migration 2890), not one per 1,000 rows. Same rows, columns and order as the table read.
   const { data, error } = await supabase.rpc('calendar_tasks', { p_from: opts.from, p_to: opts.to, ...(opts.projectId ? { p_project_id: opts.projectId } : {}) });
   if (error) throw toAppError(error);
-  const rows = (data ?? []) as unknown as Array<Omit<CalendarTask, 'project_name' | 'assignee_name'> & {
+  const rows = (data ?? []) as Array<Omit<CalendarTask, 'project_name' | 'assignee_name'> & {
     assignee: { full_name: string } | null;
     project: { name: string; short_name?: string | null } | null;
   }>;
@@ -281,7 +281,7 @@ export async function listTasksByMeeting(meetingId: string, signal?: AbortSignal
     .is('tombstoned_at', null)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
-    .range(from, to), signal) as unknown as RawTask[];
+    .range(from, to), signal) as RawTask[];
   return rows.map((t) => ({
     ...t,
     assignee: t.assignee ?? null,
@@ -304,7 +304,7 @@ export async function getTask(id: string): Promise<TaskWithRefs | null> {
     .maybeSingle();
   if (error) throwWrite(error);
   if (!data) return null;
-  const t = data as unknown as RawTask;
+  const t = data as RawTask;
   return { ...t, assignee: t.assignee ?? null, dependencies: t.dependencies ?? [] };
 }
 
@@ -331,7 +331,7 @@ export async function listTasksByIds(ids: readonly string[], projectId?: string)
     if (projectId) query = query.eq('project_id', projectId);
     const { data, error } = await query.limit(BY_IDS_CHUNK);
     if (error) throwWrite(error);
-    out.push(...(data as unknown as RawTask[]).map((t) => ({
+    out.push(...(data as RawTask[]).map((t) => ({
       ...t,
       assignee: t.assignee ?? null,
       dependencies: t.dependencies ?? [],
@@ -374,7 +374,7 @@ export async function createTask(input: TaskInput): Promise<TaskRow> {
       description: input.description || null,
       priority: input.priority ?? null,
     });
-    return res.canonical as unknown as TaskRow;
+    return res.canonical as TaskRow;
   }
   const { data, error } = await supabase
     .from('tasks')
@@ -690,7 +690,7 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     .order('id', { ascending: true })
     .range(from, to), signal);
   // Map the joined `project` shape onto `project_name`.
-  return ((data ?? []) as unknown as Array<{
+  return ((data ?? []) as Array<{
     id: string;
     name: string;
     status: string;

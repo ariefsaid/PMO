@@ -10,7 +10,8 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { parsePageParam } from '@/src/hooks/usePageParam';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { ExportButton } from '@/src/components/export';
+import { ExportAllButton } from '@/src/components/export';
+import { readEveryCursorPage } from '@/src/lib/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { StockItemTag } from '@/src/components/stock/StockItemTag';
@@ -27,6 +28,10 @@ import { DataTable, useColumnVisibility, type Column } from '@/src/components/te
 const CodeText: React.FC<{ code: string; className: string; testId?: string }> = ({ code, className, testId }) => {
   return <span data-testid={testId} className={className}>{code}</span>;
 };
+
+/** The text a search of the ledger looks in (the screen's filter and the export's filter are this one rule). */
+const matchesSearch = (r: StockLedgerRow, text: string) =>
+  !text || `${r.documentNumber} ${r.itemCode} ${r.itemName} ${r.warehouseCode} ${r.projectName ?? ''} ${r.actorName ?? ''}`.toLowerCase().includes(text);
 
 /** The ledger's columns. A named builder so the export seam (which reads this list, not the screen) is
  *  asserted without the DOM. */
@@ -157,7 +162,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   const [group, setGroup] = useState<'none' | 'kind' | 'warehouse'>('none');
   const rows = useMemo(() => {
     const text = deferredSearch.trim().toLowerCase();
-    return loaded.filter((r) => !text || `${r.documentNumber} ${r.itemCode} ${r.itemName} ${r.warehouseCode} ${r.projectName ?? ''} ${r.actorName ?? ''}`.toLowerCase().includes(text));
+    return loaded.filter((r) => matchesSearch(r, text));
   }, [loaded, deferredSearch]);
   const searchSettled = search === deferredSearch;
   const total = ledger.data && !ledger.isError && !ledger.hasNextPage && searchSettled ? rows.length : undefined;
@@ -302,7 +307,14 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
         onChange: (next) => setGroup(next as typeof group),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('ledger.title')} /> }}
+      // The file holds every entry of the current filters and search, not the pages loaded so far: the pages left are read when Export is chosen, and a page that fails fails the export.
+      exportImport={{ content: <ExportAllButton
+        fetchRows={async () => {
+          const text = deferredSearch.trim().toLowerCase();
+          const every = await readEveryCursorPage({ data: ledger.data, hasNextPage: Boolean(ledger.hasNextPage), fetchNextPage: () => ledger.fetchNextPage({ throwOnError: true }) }, (p) => p.rows);
+          return every.filter((r) => matchesSearch(r, text));
+        }}
+        hasRows={rows.length > 0 || Boolean(ledger.hasNextPage)} columns={columns} entity={t('ledger.title')} /> }}
       showing={state === undefined ? { shown: rows.length, total: total ?? rows.length } : undefined}
     >
       {!maySeePrices && ledger.isSuccess && <WithheldPrice />}

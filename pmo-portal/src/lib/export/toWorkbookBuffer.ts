@@ -48,6 +48,7 @@ export async function toWorkbookBuffer({
       const declaredType = types?.[i];
       const t = cellType(v, declaredType);
       if (t === 'number') {
+        if (typeof v === 'string') cell.value = Number(v);
         cell.numFmt = NUMBER_FMT;
       } else if (t === 'date') {
         // Excel stores a date-only cell as a day serial. Writing a JS Date would encode the

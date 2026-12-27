@@ -123,7 +123,7 @@ export function createFigureAgreementRepositoryModule<T extends { repositories: 
     project: override('project', {
       list: async () => projects,
       getWithRefs: async () => projectRow,
-      listIdentity: async () => projects.map(({ id, name }) => ({ id, name })),
+      listIdentity: async () => projects.map(({ id, name }) => ({ id, name, client_id: null })),
       listPickerOptions: async () => projects.map(({ id, name, code, status, project_manager_id }) => ({ id, name, code, status, project_manager_id })),
       listNumbers: async (ids: string[]) => ids.map((id) => ({ id, pmo_project_number: 'S01-001' })),
     }),

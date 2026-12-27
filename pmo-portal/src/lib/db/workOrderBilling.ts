@@ -195,11 +195,9 @@ export async function getUnbilledWorkOrders(limit: number): Promise<UnbilledWork
  */
 async function listIncompleteWorkOrders(limit: number): Promise<UnbilledIncompleteWorkOrder[]> {
   // Archived-project rows must not use up the cap: read stable-ordered pages and keep the live ones until `limit` are found.
-  // ponytail: page cap bounds the scan; a tenant with more than PAGE * MAX_PAGES incomplete rows ahead of the live ones shows fewer.
   const PAGE = 100;
-  const MAX_PAGES = 20;
   const out: UnbilledIncompleteWorkOrder[] = [];
-  for (let page = 0; page < MAX_PAGES && out.length < limit; page++) {
+  for (let page = 0; out.length < limit; page++) {
     const wos = await supabase
       .from('work_order_billing')
       .select('work_order_id, wo_number, title, project_id')

@@ -6,7 +6,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
-import type { AdapterOperation } from '@/src/lib/adapterSeam/contract';
+import type { AdapterOperation, CommandResult } from '@/src/lib/adapterSeam/contract';
 import type { ActivateVersionResult } from '@/src/lib/db/budgets';
 import { retryActiveBudgetPush } from './budgetProjection';
 
@@ -49,7 +49,7 @@ async function ask(action: 'inspect' | 'use-as-draft', projectId: string, fiscal
   const result = await dispatchDomainCommand('budget', 'read' as AdapterOperation, {
     id: projectId, erp_doc_kind: 'budget-occupant', action, projectId, fiscalYear, erpAccount,
   });
-  return result as unknown as Record<string, unknown>;
+  return result as CommandResult & Record<string, unknown>;
 }
 
 /** Which ERP budget is sitting on this project, account and year — read from the ERP, not from the screen. */

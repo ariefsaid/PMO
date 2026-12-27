@@ -18,6 +18,7 @@ import {
   getExpenseAdvanceAging,
   getExpenseAdvanceAgingTotals,
   getOwnAdvanceFloatIds,
+  listEveryExpenseClaim,
   searchOwnExpenseAdvances,
 } from '@/src/lib/db/expenseClaims';
 import { wrap } from './repositoryErrors';
@@ -36,6 +37,7 @@ export const expenseClaimRepository: ExpenseClaimRepository = {
   list: (filters) => wrap(() => listExpenseClaims(filters)),
   page: (filters, page, pageSize) => wrap(() => pageSize ? listExpenseClaimsPage(filters, page, undefined, pageSize) : listExpenseClaimsPage(filters, page)),
   listAll: (filters) => wrap(() => listAllExpenseClaimRows(filters)),
+  listEvery: (filters) => wrap(() => listEveryExpenseClaim(filters)),
   count: (filters) => wrap(() => countExpenseClaims(filters)),
   get: (id) => wrap(() => getExpenseClaim(id)),
   lines: (claimId) => wrap(() => listExpenseClaimLines(claimId)),

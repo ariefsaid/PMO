@@ -28,6 +28,7 @@ function setup(docKind: string, extra: Record<string, unknown> = {}, over: { bin
     supabaseRpc('read_vault_secret', () => jsonResponse('odoo-test-key')),
     // the vendor's partner, and the bill a payment pays (the bill's own mapping, written when the bill was pushed)
     supabaseSelect('external_refs', (call) => objectResponse({ external_record_id: call.url.searchParams.get('pmo_record_id') === 'eq.inv-1' ? 'account.move:301' : 'Vendor:77' })),
+    supabaseSelect('organizations', () => objectResponse({ default_timezone: 'Asia/Jakarta' })),   // the organisation day (#3804)
     supabaseSelect('procurements', () => objectResponse({ code: 'PRC-1', project_id: null, vendor_id: 'v-1', currency: 'IDR' })),
     supabaseSelect('purchase_orders', () => jsonResponse([])),   // a bill with no order of its own
     supabaseSelect('external_master_records', () => jsonResponse([

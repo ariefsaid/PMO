@@ -46,6 +46,9 @@ export type PackFactsInvoiced = Pick<Tables<'sales_invoice_work_billed'>, 'proje
   month: string;
   net: NonNullable<Tables<'sales_invoice_work_billed'>['net']>;
   invoice_count: number;
+  /** 3111: the Other billing inside `net` and `invoice_count`. It is revenue but does not use up the contract. Absent on an older server. */
+  other_net?: number;
+  other_count?: number;
 };
 
 /** The RPC groups pre-range facts by project and currency, like invoiced but without month. Reusing the derived
@@ -120,7 +123,7 @@ const ARRAY_KEYS = ['projects', 'invoiced', 'invoiced_before', 'progress'] as co
 
 /** Narrow the RPC's jsonb to the facts shape. A malformed body is an error, never an empty pack. */
 export function parseManagementPackFacts(data: unknown): ManagementPackFacts {
-  const d = data as Record<string, unknown> | null;
+  const d = data as Partial<ManagementPackFacts> | null;
   const beforeFacts = d != null && typeof d === 'object' ? d.invoiced_before : undefined;
   const beforeCountsValid = Array.isArray(beforeFacts) && beforeFacts.every((fact: unknown) => {
     if (fact === null || typeof fact !== 'object' || Array.isArray(fact)) return false;
@@ -138,7 +141,7 @@ export function parseManagementPackFacts(data: unknown): ManagementPackFacts {
     ARRAY_KEYS.every((k) => Array.isArray(d[k])) &&
     beforeCountsValid;
   if (!ok) throw new AppError('The management pack response was malformed', 'pack-malformed');
-  return d as unknown as ManagementPackFacts;
+  return d as ManagementPackFacts;
 }
 
 export async function getManagementPackFacts(range: ManagementPackRange = {}): Promise<ManagementPackFacts> {

@@ -6,12 +6,12 @@ import { findAmbiguousNumbers, applyNumberReading, type AmbiguousNumbers, type N
 export function useNumberReadingWords() {
   const { t } = useTranslation('import');
   return {
-    blocked: t('import:numberReading.blocked', 'Choose how to read the numbers with a dot before importing.'),
+    blocked: t('import:numberReading.blocked', 'Choose how to read the numbers with a dot or comma before importing.'),
     rowMarked: (example: string) => t('import:numberReading.rowMarked', '{{example}} can be read two ways. Choose a reading above.', { example }),
   };
 }
 
-const NONE: AmbiguousNumbers = { count: 0, example: null, cells: new Map() };
+const NONE: AmbiguousNumbers = { count: 0, example: null, mixed: false, dots: 0, cells: new Map() };
 const NO_MARKS: ReadonlyMap<number, string> = new Map();
 
 /** A second worksheet (child rows folded onto the first sheet's rows): its number columns join the same one question. */
@@ -51,7 +51,12 @@ export function useNumberReading(sheet: ParsedSheet | null, columns: readonly nu
   const first = useMemo(() => (sheet ? findAmbiguousNumbers(sheet.rows, sheet.textCells, columns) : NONE), [sheet, key]);
   const second = useMemo(() => (extra ? findAmbiguousNumbers(extra.rows, extra.textCells, extra.columns) : NONE), [extra]);
   const ambiguous = useMemo<AmbiguousNumbers>(
-    () => (second.count === 0 ? first : { count: first.count + second.count, example: first.example ?? second.example, cells: first.cells }),
+    () => {
+      if (second.count === 0) return first;
+      const count = first.count + second.count;
+      const dots = first.dots + second.dots;
+      return { count, example: first.example ?? second.example, mixed: dots > 0 && dots < count, dots, cells: first.cells };
+    },
     [first, second],
   );
   const extraMarks = useMemo(() => {

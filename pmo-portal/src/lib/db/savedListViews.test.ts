@@ -9,7 +9,7 @@ const h = vi.hoisted(() => {
     select: [] as unknown[],
     eq: [] as unknown[],
     order: [] as unknown[],
-    limit: [] as unknown[],
+    range: [] as unknown[],
     insert: [] as unknown[],
     update: [] as unknown[],
     delete: 0,
@@ -27,7 +27,7 @@ const h = vi.hoisted(() => {
   builder.select = chain('select');
   builder.eq = chain('eq');
   builder.order = chain('order');
-  builder.limit = chain('limit');
+  builder.range = chain('range');
   builder.insert = chain('insert');
   builder.update = chain('update');
   builder.delete = chain('delete');
@@ -82,10 +82,10 @@ describe('AC-SLV-001 listSavedListViews', () => {
     // scoped to the one list key — RLS (owner + org) supplies the person and tenancy walls
     expect(h.calls.eq).toContainEqual(['list_key', 'projects']);
     expect(JSON.stringify([h.calls.eq, h.calls.order])).not.toMatch(/org_id|user_id/);
-    // save order, stable tiebreak by id, explicitly bounded (FPR-12: PostgREST truncates silently)
+    // save order, stable tiebreak by id, read in pages (PostgREST truncates silently)
     expect(h.calls.order).toContainEqual(['created_at', { ascending: true }]);
     expect(h.calls.order).toContainEqual(['id', { ascending: true }]);
-    expect(h.calls.limit).toEqual([200]);
+    expect(h.calls.range).toEqual([[0, 999]]);
     // the pills apply the config on click: config is selected; org_id/user_id never are
     const cols = String(h.calls.select[0]).split(',');
     expect(cols).toContain('config');

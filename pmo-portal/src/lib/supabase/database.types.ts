@@ -30613,6 +30613,7 @@ export type Database = {
       }
       sales_invoice_work_billed: {
         Row: {
+          billing_kind: string | null
           currency: string | null
           id: string | null
           invoice_date: string | null
@@ -39965,6 +39966,7 @@ export type Database = {
       safety_save_talk: {
         Args: {
           p_attendees: Json
+          p_client_request_id?: string
           p_day: string
           p_held_at: string
           p_presenter: string

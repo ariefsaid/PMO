@@ -113,9 +113,9 @@ select is((select count(*)::int from progress_claims) + (select count(*)::int fr
 select throws_ok($$ delete from boq_items where id = '07660000-0000-0000-0000-0000000000e1' $$,
   '23503', 'update or delete on table "boq_items" violates foreign key constraint "progress_assessment_quantities_boq_item_id_fkey" on table "progress_assessment_quantities"',
   'AC-PB-017 a BoQ line with recorded quantities cannot be deleted');                                       -- 23
-select is(has_function_privilege('anon', 'public.record_progress_assessment(uuid,date,jsonb,text)', 'EXECUTE'), false,
+select is(has_function_privilege('anon', 'public.record_progress_assessment(uuid,date,jsonb,text,jsonb)', 'EXECUTE'), false,
   'AC-PB-017 anon cannot record an assessment');                                                            -- 24
-select is((select prosecdef from pg_proc where oid = 'public.record_progress_assessment(uuid,date,jsonb,text)'::regprocedure), false,
+select is((select prosecdef from pg_proc where oid = 'public.record_progress_assessment(uuid,date,jsonb,text,jsonb)'::regprocedure), false,
   'AC-PB-017 the assessment writer is SECURITY INVOKER — #765''s RLS stays the authority');                   -- 25
 
 select * from finish();

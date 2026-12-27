@@ -4,6 +4,7 @@ import { parseNeutralMoneyInputAtScale } from '@/src/lib/format';
 import type { CatalogueItemInput } from '@/src/lib/db/rateCatalogue';
 import type { ImportDescriptor, ImportField } from './types';
 
+// second-upload: a row with an item code already in the catalogue updates that item and adds a rate only where the figure changed.
 /** A 2,000-item catalogue is the target size (#2520); the generic cap of 500 is for small lists. */
 export const RATE_CATALOGUE_MAX_ROWS = 5000;
 

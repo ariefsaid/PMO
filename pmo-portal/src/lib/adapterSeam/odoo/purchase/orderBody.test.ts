@@ -73,3 +73,10 @@ describe('AC-OPP-014 / FR-OPP-021 one project, one resolved cost account', () =>
     expect(refusal(PO, { ...CTX, costAccountId: null })).toMatchObject({ code: 'commit-rejected', message: 'project-unlinked' });
   });
 });
+
+describe('#3804 an order with no expected date is planned on the organisation day', () => {
+  it('uses the day the resolver read for the organisation', () => {
+    const body = buildOrderBody({ ...PO, expectedDate: null }, { ...CTX, today: '2026-01-01' }) as { order_line: Array<[number, number, { date_planned: string }]> };
+    expect(body.order_line[0][2].date_planned).toBe('2026-01-01 00:00:00');
+  });
+});

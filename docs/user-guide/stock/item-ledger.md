@@ -39,6 +39,9 @@ project's **Materials** tab, limited to that project.
   the quantities and movements only.
 - Opening a document from a row shows the document behind the movement, with its lines, so the
   answer comes with its proof.
+- **Export** writes a file with every entry of the current filters and search, also the entries
+  that you did not scroll to. Quantities and amounts are numbers, so Excel can add them. If a page
+  cannot be read, the export fails and no partial file is made.
 
 ## Common errors and what to do
 
@@ -99,6 +102,9 @@ pemohon, Anda melihat jumlah dan pergerakannya, dengan catatan bahwa harga disem
   hanya melihat jumlah dan pergerakannya.
 - Membuka dokumen dari barisnya menampilkan dokumen di balik pergerakan itu, beserta barisnya,
   sehingga jawabannya datang dengan buktinya.
+- **Ekspor** menulis berkas dengan semua entri dari filter dan pencarian saat ini, juga entri yang
+  belum Anda gulir. Jumlah dan nilai berupa angka, sehingga Excel dapat menjumlahkannya. Bila satu
+  halaman tidak dapat dibaca, ekspor gagal dan tidak ada berkas parsial.
 
 ## Kesalahan umum dan cara mengatasinya
 

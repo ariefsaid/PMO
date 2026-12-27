@@ -16,6 +16,8 @@ update public.sales_invoices set paired_erp_invoice_id = '04840000-0000-0000-000
        paired_by = '04840000-0000-0000-0000-0000000000f9', paired_filled = '{}'::jsonb where id = '04840000-0000-0000-0000-0000000000f5';
 set local session_replication_role = origin;
 
+-- 3111 (#3800) added billing_kind to the billed-work view, so its rollback comes first.
+\ir 3111_billed_view_down.inc
 \set ip_embedded 1
 \ir 0498_invoice_pairs_down_runner.sql
 select throws_ok('select pg_temp.run_ip_down()', 'P0001', null, 'rollback refuses while a pair exists');

@@ -69,7 +69,7 @@ export async function listTimesheetsForReview(
     q = q.order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
     const res = await q.limit(limit);
-    return { data: res.data as unknown as TimesheetForReview[] | null, error: res.error };
+    return { data: res.data as TimesheetForReview[] | null, error: res.error };
   });
 
   const normalised = data
@@ -128,7 +128,7 @@ export async function listTimesheetReviewPage(input: TimesheetReviewPageInput): 
     p_sheet: input.sheetId || undefined,
   });
   if (error) throw toAppError(error);
-  const page = data as unknown as TimesheetReviewPage | null;
+  const page = data as TimesheetReviewPage | null;
   if (!page || !Array.isArray(page.rows)) throw new AppError('The timesheet review list was not readable');
   return page;
 }
@@ -150,7 +150,7 @@ export async function listTimesheets(
     if (opts.toWeek) q = q.lte('week_start_date', opts.toWeek);
     if (afterId !== null) q = q.gt('id', afterId);
     const res = await q.limit(limit);
-    return { data: res.data as unknown as TimesheetWithEntries[] | null, error: res.error };
+    return { data: res.data as TimesheetWithEntries[] | null, error: res.error };
   });
   data.sort((a, b) => b.week_start_date.localeCompare(a.week_start_date) || a.id.localeCompare(b.id));
   // Normalise hours to number at the data boundary so callers never need Number() casts.
@@ -289,7 +289,7 @@ export async function saveTimesheetWeek(
     // Send explicit identity and preimage values so the RPC can reject stale edits and deletes.
     p_upserts: [...upserts.map(weekUpsert), ...deletePreconditions.map((cell) => ({ ...cell, delete: true }))],
     p_delete_ids: deleteIds,
-  })) as unknown as { data: string | null; error: PostgrestErrorLike | null };
+  })) as { data: string | null; error: PostgrestErrorLike | null };
   if (error) throwWrite(error);
   return data as string;
 }

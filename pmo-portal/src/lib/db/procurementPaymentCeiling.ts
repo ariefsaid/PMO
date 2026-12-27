@@ -34,7 +34,7 @@ function throwRpc(error: RpcErrorLike): never {
 export async function getProcurementPaymentCeiling(procurementId: string): Promise<ProcurementPaymentCeiling | null> {
   const { data, error } = (await supabase.rpc('procurement_payment_within_ceiling', {
     p_procurement_id: procurementId,
-  })) as unknown as { data: CeilingRow[] | null; error: RpcErrorLike | null };
+  })) as { data: CeilingRow[] | null; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   const row = data?.[0];
   if (!row) return null;
@@ -61,7 +61,7 @@ export async function approveProcurementAmount(procurementId: string, amount: nu
   const { error } = (await supabase.rpc('approve_procurement_amount', {
     p_procurement_id: procurementId,
     p_amount: amount,
-  })) as unknown as { data: null; error: RpcErrorLike | null };
+  })) as { data: null; error: RpcErrorLike | null };
   if (error) throwRpc(error);
 }
 

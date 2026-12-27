@@ -82,6 +82,8 @@ export interface LedgerFetchOpts {
   /** Maximum pages fetched in one tick. The small bounded default prevents a first backfill from
    * monopolizing a sweep; the composite cursor makes the next tick safe and resumable. */
   maxPages?: number;
+  /** Read again this many seconds before `since` (see `scanByKeyset`). Only the cursor feed sets it; a voucher read has no cursor. */
+  overlapSeconds?: number;
 }
 
 const DEFAULT_PAGE_SIZE = 500;
@@ -96,6 +98,8 @@ export interface LedgerFetchResult<T> {
   /** Composite resume position of the LAST row read, or null when no row was read (keep the old one).
    *  Absent from a caller-built result: the feed then derives the position from the rows' `modified`. */
   cursor?: string | null;
+  /** How many of the first `rows` come only from the overlap read (see `scanByKeyset`). */
+  replayed?: number;
 }
 
 export { formatKeysetCursor as formatLedgerCursor } from './keysetScan.ts';
@@ -199,12 +203,14 @@ function fetchAllPages(
   pageSize: number,
   maxPages: number,
   responseNumbers?: 'ledger_decimal_text',
+  overlapSeconds?: number,
 ): Promise<KeysetScanResult<Record<string, unknown> & KeysetRow>> {
   validatePageOptions(pageSize, maxPages);
   return scanByKeyset<Record<string, unknown> & KeysetRow>({
     since,
     pageSize,
     maxPages,
+    ...(overlapSeconds ? { overlapSeconds } : {}),
     read: async (extra) =>
       decodeLedgerPage(await erpnextRequest(client, { method: 'GET', path: listPath(doctype, [...scope, ...extra], fields, pageSize), responseNumbers }), pageSize) as Array<Record<string, unknown> & KeysetRow>,
   });
@@ -260,7 +266,7 @@ export async function fetchGlEntries(client: ErpClientDeps, opts: LedgerFetchOpt
   }
   const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE;
   const maxPages = opts.maxPages ?? DEFAULT_MAX_PAGES;
-  const result = await fetchAllPages(client, GL_ENTRY_DOCTYPE, scopeFilters(opts), opts.since, GL_FIELDS, pageSize, maxPages, 'ledger_decimal_text');
+  const result = await fetchAllPages(client, GL_ENTRY_DOCTYPE, scopeFilters(opts), opts.since, GL_FIELDS, pageSize, maxPages, 'ledger_decimal_text', opts.overlapSeconds);
   const needJournal = [...new Set(
     result.rows
       .filter((r) => r.voucher_type === JOURNAL_ENTRY_DOCTYPE && remarksOf(r.remarks) === null && str(r.voucher_no) !== null)
@@ -309,7 +315,7 @@ export async function fetchPaymentLedgerEntries(client: ErpClientDeps, opts: Led
   }
   const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE;
   const maxPages = opts.maxPages ?? DEFAULT_MAX_PAGES;
-  const result = await fetchAllPages(client, PAYMENT_LEDGER_ENTRY_DOCTYPE, scopeFilters(opts), opts.since, PLE_FIELDS, pageSize, maxPages);
+  const result = await fetchAllPages(client, PAYMENT_LEDGER_ENTRY_DOCTYPE, scopeFilters(opts), opts.since, PLE_FIELDS, pageSize, maxPages, undefined, opts.overlapSeconds);
   return {
     ...result,
     rows: result.rows.map((r) => {

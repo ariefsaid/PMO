@@ -1,5 +1,5 @@
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
-import React, { useDeferredValue, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
@@ -11,7 +11,8 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Menu } from '@/src/components/shadcn/menu';
 import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/lib/ui/menuStyles';
-import { ExportButton } from '@/src/components/export';
+import { ExportAllButton } from '@/src/components/export';
+import { readEveryCursorPage } from '@/src/lib/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -69,12 +70,14 @@ const StockDocuments: React.FC = () => {
     ...(values.warehouse ? { warehouseId: values.warehouse } : {}),
   });
   const loaded = useMemo(() => [...(q.data?.pages ?? []).flat()].sort(compareDocuments), [q.data]);
-  const rows = useMemo(() => {
+  // The screen's client-side filters, one rule for the list and for the export file.
+  const narrow = useCallback((list: StockDocumentListRow[]) => {
     const text = deferredSearch.trim().toLowerCase();
-    return loaded
+    return list
       .filter((r) => !values.project || (r.project?.name ?? '') === values.project)
       .filter((r) => !text || `${r.number} ${t(`kinds.${r.kind}`)} ${r.warehouse?.name ?? ''} ${r.to_warehouse?.name ?? ''} ${r.project?.name ?? ''}`.toLowerCase().includes(text));
-  }, [loaded, values.project, deferredSearch, t]);
+  }, [values.project, deferredSearch, t]);
+  const rows = useMemo(() => narrow(loaded), [loaded, narrow]);
   const clientFiltered = Boolean(values.project || deferredSearch.trim());
   const ready = !q.isPending && !q.isError && search === deferredSearch;
   const matchingTotal = !ready ? undefined
@@ -196,7 +199,10 @@ const StockDocuments: React.FC = () => {
         onChange: (next) => setGroup(next as typeof group),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('documents.title')} /> }}
+      // The file holds every document of the current filters and search, not the pages loaded so far: the pages left are read when Export is chosen, and a page that fails fails the export.
+      exportImport={{ content: <ExportAllButton
+        fetchRows={async () => narrow([...(await readEveryCursorPage({ data: q.data, hasNextPage: Boolean(q.hasNextPage), fetchNextPage: () => q.fetchNextPage({ throwOnError: true }) }, (p) => p))].sort(compareDocuments))}
+        hasRows={rows.length > 0 || Boolean(q.hasNextPage)} columns={columns} entity={t('documents.title')} /> }}
       showing={matchingTotal === undefined ? undefined : { shown: rows.length, total: matchingTotal }}
     >
       {q.countError && <ListState variant="error" title={t("stock:documents.countUnavailable", "Document count unavailable")} retryLabel={t('actions.retry')} onRetry={() => void q.retryCount()} />}

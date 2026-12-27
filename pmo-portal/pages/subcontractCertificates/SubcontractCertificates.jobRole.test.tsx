@@ -18,6 +18,10 @@ const h = vi.hoisted(() => ({
   exportXlsx: vi.fn(),
   certificateArgs: {} as Record<string, unknown>,
 }));
+// The export reads every page of the filter itself: two windows here, of which the screen holds the first.
+vi.mock('@/src/lib/repositories', () => ({
+  repositories: { subcontractCertificates: { list: async (filters: { offset?: number }) => (!filters.offset ? { rows: h.rows, hasMore: true } : { rows: [h.rows[0]], hasMore: false }) } },
+}));
 vi.mock('@/src/hooks/useSubcontractCertificates', () => ({
   useCertificates: (args: Record<string, unknown>) => {
     h.certificateArgs = args;
@@ -85,9 +89,9 @@ describe('#3284 the Finance Officer finds, filters and exports on /subcontract-c
     // One Export & import menu in the header; the loaded-rows Export lives inside it.
     await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
     await userEvent.click(await screen.findByRole('button', { name: /^Export$/ }));
-    expect(h.exportXlsx).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
     const [rows, columns, entity] = h.exportXlsx.mock.calls[0] as [unknown[], Array<{ key: string; exportValue?: (r: unknown) => unknown }>, string];
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2); // the one on screen and the one on the next page
     expect(entity).toBe('Progress certificates');
     expect(columns.map((c) => c.key)).toEqual(['period', 'vendor', 'status', 'gross', 'backcharge', 'net']);
     expect(columns[1].exportValue?.(row('c1', 'draft'))).toBe('Vendor One');

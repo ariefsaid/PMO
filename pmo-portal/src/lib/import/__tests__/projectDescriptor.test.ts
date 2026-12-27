@@ -4,6 +4,7 @@ const { create, importHistory } = vi.hoisted(() => ({ create: vi.fn().mockResolv
 vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { create }, projectStage: { importHistory } } }));
 
 import { makeProjectImportDescriptor } from '../projectDescriptor';
+import { applyNumberReading } from '../numberReading';
 import { setOrgTerms } from '@/src/lib/i18n/orgTerms';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
@@ -136,7 +137,7 @@ describe('makeProjectImportDescriptor', () => {
 
     it('#513: money cells go through parseMoneyInput — a comma-grouped sheet cell parses', () => {
       expect(field('contract_value').validate('4,820,000')).toBeNull();
-      expect(d.toInput(row({ contract_value: '4,820,000', tax_amount: '530,200' }))).toMatchObject({
+      expect(d.toInput(row({ contract_value: '4,820,000', tax_amount: '530,200.00' }))).toMatchObject({
         contract_value: 4820000,
         tax_amount: 530200,
       });
@@ -153,11 +154,20 @@ describe('makeProjectImportDescriptor', () => {
           contract_value: 1.23,
           tax_amount: 1.23,
         });
-        expect(d.toInput(row({ contract_value: '4,820,000', tax_amount: '530,200' }))).toMatchObject({
+        expect(d.toInput(row({ contract_value: '4,820,000', tax_amount: '530,200.00' }))).toMatchObject({
           contract_value: 4820000,
           tax_amount: 530200,
         });
       }
+    });
+
+    it('a sheet cell "530,200" has two readings: it imports once the file means thousands', () => {
+      const [[settled]] = applyNumberReading([['530,200']], [[true]], [0], 'thousands');
+      expect(settled).toBe('530200');
+      expect(field('tax_amount').validate(settled)).toBeNull();
+      expect(d.toInput(row({ contract_value: '4,820,000', tax_amount: settled }))).toMatchObject({ tax_amount: 530200 });
+      // Before the choice, the descriptor itself refuses the raw two-reading form.
+      expect(field('tax_amount').validate('530,200')).not.toBeNull();
     });
   });
 
@@ -209,5 +219,16 @@ describe('#1638 stage dates', () => {
       { stage: 'Quotation Submitted', entered_on: '2026-06-25' },
       { stage: 'PQ Submitted', entered_on: '2026-07-01' },
     ]);
+  });
+});
+
+describe('project dates are written year-month-day (REQ-16)', () => {
+  const dateField = (k: 'start_date' | 'end_date') => makeProjectImportDescriptor([], []).fields.find((f) => f.key === k)!;
+  it.each(['03/04/2026', '3-4-2026', '2026/04/03', '04-03-2026', '2026-13-01', '2026-02-30', 'April 2026', '2026-4-3'])('refuses "%s"', (raw) => {
+    expect(dateField('start_date').validate(raw)).toMatch(/year-month-day/);
+    expect(dateField('end_date').validate(raw)).toMatch(/year-month-day/);
+  });
+  it.each(['', '  ', '2026-04-03', '2028-02-29'])('accepts "%s"', (raw) => {
+    expect(dateField('start_date').validate(raw)).toBeNull();
   });
 });

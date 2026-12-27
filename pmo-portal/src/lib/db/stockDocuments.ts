@@ -133,7 +133,7 @@ export async function listStockDocuments(f: StockDocumentFilters = {}): Promise<
   if (f.before) q = q.or(`created_at.lt.${f.before.createdAt},and(created_at.eq.${f.before.createdAt},id.lt.${f.before.id})`);
   const { data, error } = await q.limit(Math.min(Math.max(f.limit ?? 50, 1), 100));
   if (error) throw toAppError(error);
-  return (data ?? []) as unknown as StockDocumentListRow[];
+  return (data ?? []) as StockDocumentListRow[];
 }
 
 /** Exact count of the same active filters as the list; pagination cursors do not narrow the result total. */
@@ -170,7 +170,7 @@ export async function getStockDocument(id: string): Promise<StockDocumentDetail 
   const { data, error } = await supabase.from('stock_documents').select(`${DOC_LIST_SELECT}, work_order:work_orders!work_order_id(id,wo_number,title), ${LINE_SELECT}`).eq('id', id).maybeSingle();
   if (error) throw toAppError(error);
   if (!data) return null;
-  const { stock_document_lines: ls, ...doc } = data as unknown as StockDocumentDetail & { stock_document_lines: StockDocumentLine[] };
+  const { stock_document_lines: ls, ...doc } = data as StockDocumentDetail & { stock_document_lines: StockDocumentLine[] };
   const lines = [...(ls ?? [])].sort((a, b) => a.line_no - b.line_no)
     .map((l) => ({ ...l, quantity: dec(l.quantity), counted_quantity: dec(l.counted_quantity), expected_quantity: dec(l.expected_quantity), qty_rejected: dec(l.qty_rejected) }));
   return { ...doc, lines };
@@ -209,6 +209,8 @@ export interface IssueLineRow {
   boq: { item_code: string; description: string } | null;
   document: { id: string; number: string; occurred_on: string; warehouse_id: string; work_order_id: string | null };
 }
+/** A line as the API returns it: the quantity is a number until it is made text. */
+type IssueLineRead = Omit<IssueLineRow, 'quantity'> & { quantity: number | null };
 export interface IssueLinePageFilter {
   projectId: string;
   /** Issue number, material code or material name contains this text (case-insensitive), matched on the server. */
@@ -222,7 +224,7 @@ export interface IssueLinePageFilter {
 export interface IssueLinePage { rows: IssueLineRow[]; hasMore: boolean; nextCursor: string | null }
 
 const ISSUE_LINE_COLUMNS = (inner: 'document' | 'item') =>
-  `id, item_id, quantity, boq_item_id, item:stock_items${inner === 'item' ? '!inner' : ''}(code,name,unit:stock_units(code)), boq:boq_items(item_code,description), document:stock_documents!inner(id,number,occurred_on,warehouse_id,work_order_id,kind,status,project_id)`;
+  `id, item_id, quantity, boq_item_id, item:stock_items${inner === 'item' ? '!inner' : ''}(code,name,unit:stock_units(code)), boq:boq_items(item_code,description), document:stock_documents!inner(id,number,occurred_on,warehouse_id,work_order_id,kind,status,project_id)` as const;
 
 /**
  * One bounded page of the posted issue lines of one project, searched and paged on the server (#3558). Eligibility is fixed
@@ -245,7 +247,7 @@ export async function listProjectIssueLinesPage(f: IssueLinePageFilter): Promise
     if (mode === 'item') q = q.or(`code.ilike.%${term}%,name.ilike.%${term}%`, { referencedTable: 'item' });
     const { data, error } = await q.order('id', { ascending: false }).limit(limit);
     if (error) throw toAppError(error);
-    return ((data ?? []) as unknown as IssueLineRow[]).map((l) => ({ ...l, quantity: String(l.quantity) }));
+    return ((data ?? []) as IssueLineRead[]).map((l) => ({ ...l, quantity: String(l.quantity) }));
   };
   const reads = term && !f.ids ? await Promise.all([read('number'), read('item')]) : [await read('all')];
   const merged = new Map<string, IssueLineRow>();
@@ -264,5 +266,5 @@ export async function listProjectIssueLines(projectId: string): Promise<IssueLin
     .eq('document.kind', 'issue').eq('document.status', 'Posted').eq('document.project_id', projectId)
     .order('id', { ascending: false }).limit(100);
   if (error) throw toAppError(error);
-  return ((data ?? []) as unknown as IssueLineRow[]).map((l) => ({ ...l, quantity: String(l.quantity) }));
+  return ((data ?? []) as IssueLineRead[]).map((l) => ({ ...l, quantity: String(l.quantity) }));
 }

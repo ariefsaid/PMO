@@ -27,6 +27,8 @@ export interface ExpenseClaimRepository {
   page(filters?: ExpenseClaimFilters, page?: number, pageSize?: number): Promise<{ rows: ExpenseClaimListRow[]; truncated: boolean }>;
   /** The complete filtered Expenses set, for the list's export action. */
   listAll(filters?: ExpenseClaimFilters): Promise<ExpenseClaimListRow[]>;
+  /** Every claim of the filter, with the refs the approvals list needs, read page by page (the newest-200 `list` stops there). */
+  listEvery(filters?: ExpenseClaimFilters): Promise<ExpenseClaimWithRefs[]>;
   /** Exact count for the same filters — the "of y" in "Showing x of y" (#843). */
   count(filters?: ExpenseClaimFilters): Promise<number | undefined>;
   get(id: string): Promise<ExpenseClaimWithRefs | null>;

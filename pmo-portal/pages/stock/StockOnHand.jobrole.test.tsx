@@ -98,7 +98,18 @@ describe('AC-3285 Stock on hand — the Storekeeper’s job', () => {
     expect(menu.length).toBeGreaterThan(0);
     await userEvent.click(menu[0]!);
     await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
-    expect(exported.exportXlsx).toHaveBeenCalled();
+    await waitFor(() => expect(exported.exportXlsx).toHaveBeenCalled());
     expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
+  });
+
+  it('REQ-23 the export holds every balance of the filter, not the page on screen (60 balances, 25 on a page)', async () => {
+    h.reports.onHand.mockImplementation(async () => Array.from({ length: 60 }, (_, n) => row({ itemId: `i${n}`, itemCode: `ITM-${String(n).padStart(3, '0')}`, itemName: `Item ${n}` })));
+    renderPageAt('/stock');
+    expect(await screen.findByText('ITM-000')).toBeInTheDocument();
+    const menu = screen.queryAllByRole('button', { name: /export & import/i }).concat(screen.queryAllByRole('button', { name: /^options$/i }));
+    await userEvent.click(menu[0]!);
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    await waitFor(() => expect(exported.exportXlsx).toHaveBeenCalled());
+    expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBe(60);
   });
 });

@@ -54,6 +54,8 @@ If a receipt has been recorded against the invoice, cancel the receipt first: op
 - **Cancel is not offered** — the invoice is already **Cancelled**, it is a **Paid** invoice written
   in PMO, or your role cannot cancel invoices.
 - **"Cancel this invoice's receipts first"** — cancel the payment first, then the invoice.
+- **"Claims already deduct this down payment"** — a progress claim gave part of the down payment back
+  to the customer. Withdraw those claims, or cancel their invoices, then cancel the down payment.
 - **You cancelled the wrong invoice** — a cancelled invoice has no way forward. Create a new invoice
   for the work, so the record shows the cancelled one and its replacement.
 
@@ -121,6 +123,8 @@ invoicenya.
   sudah **Lunas**, atau peran Anda tidak dapat membatalkan invoice.
 - **"Batalkan penerimaan invoice ini terlebih dahulu"** — batalkan pembayarannya lebih dulu, lalu
   invoicenya.
+- **"Ada klaim yang sudah memotong uang muka ini"** — sebuah klaim progres sudah mengembalikan sebagian
+  uang muka kepada pelanggan. Tarik klaim itu, atau batalkan invoice-nya, lalu batalkan uang mukanya.
 - **Anda membatalkan invoice yang salah** — invoice yang dibatalkan tidak punya jalan maju. Buat
   invoice baru untuk pekerjaannya, sehingga catatan menunjukkan invoice yang dibatalkan dan
   penggantinya.

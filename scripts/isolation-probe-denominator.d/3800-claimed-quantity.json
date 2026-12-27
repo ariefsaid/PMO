@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "project_line_claimed_quantity(uuid,uuid)"
+  ]
+}
