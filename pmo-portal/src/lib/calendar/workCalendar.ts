@@ -36,6 +36,8 @@ export interface WorkEventOptions {
   today?: string;
   /** Localised "Late N days" text. Required to say a title is late. */
   late?: (days: number) => string;
+  /** What a screen reader says before the title: "Task" or "Phase". */
+  kindLabels?: { task: string; milestone: string };
   /** The project's name for a phase (a phase row has only the project id). */
   projectName?: (projectId: string) => string | null | undefined;
 }
@@ -76,6 +78,7 @@ export function toWorkEvents(
     ].join(' · ');
     return {
       id: `task:${task.id}`,
+      ariaLabelPrefix: opts.kindLabels?.task,
       title,
       start,
       end,
@@ -93,6 +96,7 @@ export function toWorkEvents(
     const title = [m.name, ...(lateDays !== null && opts.late ? [opts.late(lateDays)] : []), ...(opts.withProject && projectName ? [projectName] : [])].join(' · ');
     return {
       id: `milestone:${m.id}`,
+      ariaLabelPrefix: opts.kindLabels?.milestone,
       title,
       start,
       end,

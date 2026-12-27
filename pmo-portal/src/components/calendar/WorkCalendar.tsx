@@ -17,7 +17,6 @@ import {
 } from '@/src/components/reui/event-calendar/event-calendar';
 import { EventCalendarContent } from '@/src/components/reui/event-calendar/event-calendar-content';
 import type {
-  CalendarEvent,
   EventCalendarOccurrence,
   EventCalendarProposedUpdate,
 } from '@/src/components/reui/event-calendar/event-calendar-types';
@@ -160,8 +159,7 @@ const Content: React.FC<{
   const nav = useEventCalendarNavigation();
   // Only items inside the SHOWN period count: the loaded grid also holds a few days around the month.
   const period = periodRange(view, nav.date, weekStartsOn);
-  const inPeriod = occurrences.filter((occ) => { const iso = toIso(occ.start); return iso >= period.from && iso < period.to; });
-  if (settled && inPeriod.length === 0) {
+  if (settled && !occurrences.some((occ) => { const iso = toIso(occ.start); return iso >= period.from && iso < period.to; })) {
     if (noMatch) return <NoMatchCard {...noMatch} />;
     if (emptyMonth && view === 'month') return <EmptyMonthCard action={emptyMonth.action} nearest={nearest} />;
   }
@@ -214,12 +212,9 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
 
   const shown = useMemo(() => tasks.map((task) => moved[task.id] ?? task), [tasks, moved]);
   const events = useMemo(
-    () => toWorkEvents(shown, milestones, canMoveTask, { withProject, today, late: lateText, projectName }).map((event) => ({
-      ...event,
-      ariaLabelPrefix: event.data?.kind === 'task'
-        ? taskKindLabel
-        : event.data?.kind === 'milestone' ? milestoneKindLabel : undefined,
-    })),
+    () => toWorkEvents(shown, milestones, canMoveTask, {
+      withProject, today, late: lateText, projectName, kindLabels: { task: taskKindLabel, milestone: milestoneKindLabel },
+    }),
     [shown, milestones, canMoveTask, withProject, today, lateText, projectName, taskKindLabel, milestoneKindLabel],
   );
 
@@ -341,7 +336,7 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
     <div ref={rootRef} className="flex min-h-0 flex-col" data-testid="work-calendar">
       <WorkViewProvider value={viewContext}>
         <EventCalendar<WorkItem>
-          events={events as CalendarEvent<WorkItem>[]}
+          events={events}
           view={view}
           date={anchor}
           views={['month', 'week', 'day', 'agenda']}
