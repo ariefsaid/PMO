@@ -30,9 +30,17 @@ type WeekStartsOn = 0 | 1 | 2 | 3 | 4 | 5 | 6
 /** Packing-effective minimum in minutes so tiny events do not stack invisibly. */
 const MIN_PACK_SLOT = 30
 
-/** The instant re-expressed in the display time zone (TZDate extends Date). */
-function toZoned(date: Date, timeZone: string): TZDate {
-  return new TZDate(date.getTime(), timeZone)
+const HOST_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+/**
+ * The instant re-expressed in the display time zone (TZDate extends Date).
+ * pmo: a plain Date already answers in the host's own zone. A TZDate asks Intl for the offset at every step, which was
+ * 11,600 lookups for one month of tasks (#3785).
+ */
+function toZoned(date: Date, timeZone: string): Date {
+  return timeZone === HOST_ZONE
+    ? new Date(date.getTime())
+    : new TZDate(date.getTime(), timeZone)
 }
 
 /**
@@ -43,8 +51,8 @@ function toZoned(date: Date, timeZone: string): TZDate {
  */
 const MEMO_MAX = 5000
 type ZoneMemo<V> = Map<string, Map<number, V>>
-const dayStartMemo: ZoneMemo<TZDate> = new Map()
-const nextDayStartMemo: ZoneMemo<TZDate> = new Map()
+const dayStartMemo: ZoneMemo<Date> = new Map()
+const nextDayStartMemo: ZoneMemo<Date> = new Map()
 const dayKeyMemo: ZoneMemo<string> = new Map()
 
 function memo<V>(cache: ZoneMemo<V>, date: Date, timeZone: string, make: () => V): V {
@@ -61,12 +69,12 @@ function memo<V>(cache: ZoneMemo<V>, date: Date, timeZone: string, make: () => V
 }
 
 /** Zoned midnight of the day containing the instant. */
-function zonedStartOfDay(date: Date, timeZone: string): TZDate {
+function zonedStartOfDay(date: Date, timeZone: string): Date {
   return memo(dayStartMemo, date, timeZone, () => startOfDay(toZoned(date, timeZone)))
 }
 
 /** Zoned midnight of the day after the one containing the instant (DST-safe: calendar day, not +24h). */
-function zonedNextDayStart(date: Date, timeZone: string): TZDate {
+function zonedNextDayStart(date: Date, timeZone: string): Date {
   return memo(nextDayStartMemo, date, timeZone, () =>
     zonedStartOfDay(addDays(toZoned(date, timeZone), 1), timeZone)
   )
