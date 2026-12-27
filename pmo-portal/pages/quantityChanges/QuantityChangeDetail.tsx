@@ -1,4 +1,5 @@
-import { isStaleRefusal, useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
+import { useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
+import { isStaleRefusal } from '@/src/lib/staleRefusal';
 import { DecisionSurface } from '@/src/components/blocks/DecisionNotice';
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';

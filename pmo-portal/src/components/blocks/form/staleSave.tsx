@@ -6,8 +6,6 @@ import { useRefusalLine, useRefusalText } from '@/src/lib/refusals';
 import { isStaleRefusal } from '@/src/lib/staleRefusal';
 import type { SubmitError } from './types';
 
-export { STALE_REFUSAL_CODES, isStaleRefusal } from '@/src/lib/staleRefusal';
-
 /**
  * For a form's save error: `(err, fallback) => SubmitError`. An older-copy refusal reads in the person's language, with a Reload
  * button, and the form stays open with its values. Reload refreshes the cached data (the app's one query client, so a form without a provider still works) and calls `onReload` (usually the form's close),

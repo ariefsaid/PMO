@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, render, renderHook, screen, fireEvent } from '@testing-library/react';
 import { queryClient } from '@/src/lib/queryClient';
 import { AppError } from '@/src/lib/appError';
-import { isStaleRefusal, useOpenedIds, useStaleSaveError, useStaleSaveLine } from '../staleSave';
+import { isStaleRefusal } from '@/src/lib/staleRefusal';
+import { useOpenedIds, useStaleSaveError, useStaleSaveLine } from '../staleSave';
 
 // #3797 REQ-02: a refused older copy says the record changed, keeps the form open (the caller keeps its values), and offers Reload.
 

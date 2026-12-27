@@ -1,4 +1,5 @@
-import { isStaleRefusal, useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
+import { useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
+import { isStaleRefusal } from '@/src/lib/staleRefusal';
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
