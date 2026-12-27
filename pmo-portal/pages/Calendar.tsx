@@ -114,6 +114,22 @@ const CalendarPage: React.FC = () => {
     || (!milestones.isError && projectIds.length > 0 && milestones.data === undefined);
   const emptyMonthPending = tasks.isFetching || !tasks.data || phasesPending;
 
+  // One object until a fact changes: a new one makes the calendar draw every day of the month again (#3785).
+  const emptyMonth = useMemo(() => ({
+    unavailable: phasesUnavailable,
+    pending: emptyMonthPending,
+    action: (
+      <Link
+        to="/my-tasks"
+        // B7 (Director, Part 8): a 44px tap area at 390 through the shared pattern. The
+        // overlay variant keeps the link's own box (and so the line's height) as it is.
+        className="touch-target touch-target-overlay rounded font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t('emptyMonthAction', 'My Tasks')}
+      </Link>
+    ),
+  }), [phasesUnavailable, emptyMonthPending, t]);
+
   // Project names (a phase row holds only its id) and the project filter's choices.
   const projectOptions = useMemo(
     () => (projects.data ?? []).map((p) => ({ value: p.id, label: projectDisplayName(p) })),
@@ -297,20 +313,7 @@ const CalendarPage: React.FC = () => {
           onMoveIntent={() => safeTrack(() => trackJobStarted(DATE_MOVE_JOB))}
           onMoveSettled={(_task, outcome) => safeTrack(() => (outcome === 'saved' ? trackJobDone(DATE_MOVE_JOB) : cancelJobStarted(DATE_MOVE_JOB)))}
           onOpenItem={onOpenItem}
-          emptyMonth={{
-            unavailable: phasesUnavailable,
-            pending: emptyMonthPending,
-            action: (
-              <Link
-                to="/my-tasks"
-                // B7 (Director, Part 8): a 44px tap area at 390 through the shared pattern. The
-                // overlay variant keeps the link's own box (and so the line's height) as it is.
-                className="touch-target touch-target-overlay rounded font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {t('emptyMonthAction', 'My Tasks')}
-              </Link>
-            ),
-          }}
+          emptyMonth={emptyMonth}
         />
       )}
     </div>

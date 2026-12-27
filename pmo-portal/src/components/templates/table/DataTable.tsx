@@ -470,7 +470,11 @@ export function DataTable<Row>({
       ...(columnMaxSize(column) !== undefined ? { maxSize: columnMaxSize(column) } : {}),
     };
   }), [columns, isControlledSort, sortable]);
-  const currentRowIds = useMemo(() => displayRows.map((row, index) => rowKey(row) || String(index)), [rowKey, displayRows]);
+  // A screen passes a new `rowKey` on every pass. The same ids stay the same array, so the grid keeps its rows (#3785).
+  const nextRowIds = useMemo(() => displayRows.map((row, index) => rowKey(row) || String(index)), [rowKey, displayRows]);
+  const stableRowIds = useRef(nextRowIds);
+  if (stableRowIds.current.length !== nextRowIds.length || stableRowIds.current.some((id, index) => id !== nextRowIds[index])) stableRowIds.current = nextRowIds;
+  const currentRowIds = stableRowIds.current;
   const rowSelectionState = useMemo<RowSelectionState>(
     () => Object.fromEntries([...(selection?.selectedIds ?? [])].map((id) => [id, true])),
     [selection?.selectedIds],

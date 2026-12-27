@@ -1,6 +1,6 @@
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
 import { expect, it } from 'vitest';
-import { PAGE_FIRST_READ_PATHS, RECORD_FIRST_READ } from '../earlyPrimaryRead';
+import { PAGE_FIRST_READ_PATHS, RECORD_FIRST_READ } from './pageFirstReadPaths';
 import { PAGES, RECORDS, startPageFirstReads } from './pageFirstReads';
 
 async function reads(path: string, role: 'Admin' | 'Engineer') {

@@ -6,7 +6,7 @@ import { ProjectTreeContext, useProjectTree } from './projects/projectTreeState'
 import { LeadsInPipelineHint } from './projects/LeadsInPipelineHint';
 import { ProjectsFinding } from './projects/ProjectsFinding';
 import { useNavigate } from 'react-router';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FigureScope, FigureHiddenLine, useFigureReport } from '@/src/components/blocks/figures';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListBody, CardGrid } from '@/src/components/templates/ListBody';
@@ -111,13 +111,14 @@ const Projects: React.FC = () => {
   const handleSort = (key: string) => setSort((current) => cycleSort(current, key));
   // Keep the table's controls and headings visible while the risk read decides which rows belong.
   const tableShellLoading = riskScopeRead && moneyPending && cachedFiltered === null && view === 'table';
-  const displayIsAtRiskActual = (project: ProjectWithRefs) => {
+  const viewerId = currentUser?.id;
+  const displayIsAtRiskActual = useCallback((project: ProjectWithRefs) => {
     const cachedRisk = lastAtRiskSnapshot.current;
-    if ((moneyPending || moneyError) && cachedRisk && cachedRisk.viewerId === currentUser?.id && cachedRisk.byProjectId.has(project.id)) {
+    if ((moneyPending || moneyError) && cachedRisk && cachedRisk.viewerId === viewerId && cachedRisk.byProjectId.has(project.id)) {
       return cachedRisk.byProjectId.get(project.id)!;
     }
     return isAtRiskActual(project);
-  };
+  }, [moneyPending, moneyError, viewerId, isAtRiskActual]);
   useEffect(() => {
     if (isPending || isError || !data || secondaryReadUnavailable) return;
     lastFilteredSnapshot.current = { key: filteredSnapshotKey, rows: filtered };
@@ -157,6 +158,9 @@ const Projects: React.FC = () => {
     trackProjectDetailOpened('/projects/:projectId', source);
     openRecord(`/projects/${p.id}`);
   };
+  const latestOpen = useRef(onOpen);
+  latestOpen.current = onOpen;
+  const openFromCell = useCallback((p: ProjectWithRefs) => latestOpen.current(p), []);
 
   // ── rowMenu: Edit (→ editHeader modal) + Archive (→ confirm) ───────────────
   // Mirrors Companies.tsx:141-147 pattern. Gated by the same can() checks the
@@ -187,10 +191,12 @@ const Projects: React.FC = () => {
     }
   };
 
-  const { tableColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
+  // The table keeps its drawn cells only while it gets the same columns and rows, so both stay the same until their data changes (#3785).
+  const { tableColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, mobileCardTitle, mobileCardDetails } = useMemo(() => projectTableColumns({
     filtered: displayFiltered, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
-    moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
-  });
+    moneyError, canViewMoney, viewerId, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen: openFromCell, onPrefetch: prefetchProject, t,
+  }), [displayFiltered, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError,
+    canViewMoney, viewerId, displayIsAtRiskActual, isOverBudget, lateDays, openFromCell, prefetchProject, t]);
   const columnVisibility = useColumnVisibility('projects-list', tableColumns, currentUser?.id);
   const sortedFiltered = useMemo(
     () => (sort ? sortTableRows(displayFiltered, tableColumns, sort) : displayFiltered),
@@ -213,7 +219,7 @@ const Projects: React.FC = () => {
     return undefined;
   }, [groupByMode, statusLabel, t]);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(sortedFiltered.length / pageSize)));
-  const pageRows = sortedFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const pageRows = useMemo(() => sortedFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize), [sortedFiltered, currentPage, pageSize]);
   const prepareExport = async () => {
     exportAbortRef.current?.abort();
     const controller = new AbortController();
