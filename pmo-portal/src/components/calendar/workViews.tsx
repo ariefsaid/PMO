@@ -99,11 +99,12 @@ export const WorkMonthCell: React.FC<{
 /** `renderMoreContent`: the whole day, named, in the library's popover. */
 export const WorkMoreContent: React.FC<{ day: Date; segments: EventCalendarSegment<WorkItem>[] }> = ({ day, segments }) => {
   const { t } = useTranslation('calendar');
+  const { totals } = useWork();
   const mixed = segments.some((segment) => itemOf(segment)?.kind === 'milestone');
   const date = weekdayLongDayMonth(day);
   return (
     <div className="flex flex-col gap-2 p-1">
-      <p className="font-semibold text-foreground">{t(mixed ? 'more.mixed' : 'more.tasks', { count: segments.length, date })}</p>
+      <p className="font-semibold text-foreground">{t(mixed ? 'more.mixed' : 'more.tasks', { count: Math.max(segments.length, totals?.get(toIso(day)) ?? 0), date })}</p>
       <div className="flex flex-col gap-1">
         {segments.map((segment) => <Chip key={segment.occurrence.key} segment={segment} />)}
       </div>

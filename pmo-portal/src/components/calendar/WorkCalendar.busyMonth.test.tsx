@@ -1,7 +1,11 @@
 import React from 'react';
 import { expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import i18next from 'i18next';
+import calendarEn from '@/public/locales/en/calendar.json';
 import { WorkCalendar } from './WorkCalendar';
+import { WorkMoreContent } from './workViews';
+import { WorkViewProvider } from './workViewContext';
 import * as workCalendar from '@/src/lib/calendar/workCalendar';
 import { firstOfEachDay, type WorkTask } from '@/src/lib/calendar/workCalendar';
 
@@ -33,4 +37,11 @@ it('a busy month first draws what its cells show, with the full counts, then hol
   expect(seen[0]).toContain('199');
   expect(seen[0]).toBe(document.body.textContent);
   expect(seen[0]).toContain('Handover');
+});
+
+it('the list behind "+N more" names the full count while the month still draws only its first items', () => {
+  i18next.addResourceBundle('en', 'calendar', calendarEn, true, true);
+  const work = { loading: false, phone: false, open: vi.fn(), totals: new Map([['2026-11-12', 201]]), empty: null };
+  render(<WorkViewProvider value={work}><WorkMoreContent day={new Date(2026, 10, 12)} segments={[]} /></WorkViewProvider>);
+  expect(screen.getByText(/· 201 tasks/)).toBeInTheDocument();
 });

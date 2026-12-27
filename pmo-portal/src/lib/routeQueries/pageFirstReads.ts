@@ -327,7 +327,6 @@ export const PAGES: Record<string, Page> = {
       const viewer = { orgId, userId, role: profileRole, builtInRole: builtInRoleKey };
       void start(projectsDeliverySummaryQuery(viewer, ids));
       if (may('edit', 'budgetLine')) void start(projectsMoneyCollectionQuery(viewer, ids));
-      if (may('view', 'workInHand')) void start(workInHandQuery(orgId));
     },
   },
 };
