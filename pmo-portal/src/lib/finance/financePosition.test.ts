@@ -131,6 +131,20 @@ describe('buildFinancePosition', () => {
     expect(position.overdue.find((row) => row.invoice.id === 'unknown')?.outstanding).toBeNull();
   });
 
+  it('lowers the money owed by a credit note without listing it as overdue or as an invoice with no due date', () => {
+    const position = calculate([
+      invoice('open', '2026-09-19', { erp_outstanding_amount: 300 }),
+      invoice('credit', '2026-09-19', { erp_outstanding_amount: -100 }),
+      invoice('undated-credit', '2026-09-19', { erp_outstanding_amount: -50, erp_due_date: null, invoice_date: null }),
+    ]);
+
+    expect(Object.values(position.receivablesAgeing.IDR ?? {}).reduce((sum, cents) => sum + cents, 0)).toBe(15_000);
+    expect(position.overdue.map((row) => row.invoice.id)).toEqual(['open']);
+    expect(position.overdueTotals).toEqual({ IDR: 30_000 });
+    expect(position.receivablesAgeing.IDR?.notDue).toBe(-15_000);
+    expect(position.receivablesNoDueDateCounts).toEqual({});
+  });
+
   it('counts every open receivable, including invoices with an unknown balance, and excludes closed states', () => {
     const position = calculate([
       invoice('unpaid', '2026-10-01'),

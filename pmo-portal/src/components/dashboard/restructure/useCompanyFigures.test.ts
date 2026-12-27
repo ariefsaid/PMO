@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { amountFromDashboard, currencyFigure, exactFromDashboard, selectCollectedTotals } from './useCompanyFigures';
+import { amountFromDashboard, currencyFigure, exactFromDashboard, selectCollectedTotals, splitReceivables } from './useCompanyFigures';
 import { selectBilledWorkByMonth, selectBilledWorkInPeriod } from '@/src/lib/reports/managementPack';
 import type { ManagementPack } from '@/src/lib/reports/managementPack';
 import { monthsBetween } from '@/src/lib/reports/months';
 import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
+
+describe('money clients owe', () => {
+  it('takes a credit note off the total without counting it as an open or overdue invoice', () => {
+    const row = (erp_outstanding_amount: number | null) => ({
+      status: 'Unpaid', currency: 'IDR', invoice_date: '2026-07-01', erp_due_date: '2026-07-31', received_date: null,
+      erp_payment_terms_days: 30, erp_outstanding_amount, retention_held: 0,
+    });
+    const rows = [row(300), row(-100), row(null)] as unknown as Parameters<typeof splitReceivables>[0];
+    expect(splitReceivables(rows, '2026-08-03')).toEqual({
+      count: 2, overdueCount: 2, unknownBalances: 1, oldestDays: 3,
+      overdue: [{ currency: 'IDR', amount: 300 }], notDue: [{ currency: 'IDR', amount: -100 }],
+    });
+  });
+});
 
 describe('company period totals', () => {
   it('sums selected-period billed work in the selected months by currency', () => {

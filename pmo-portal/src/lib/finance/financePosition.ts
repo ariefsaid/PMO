@@ -1,6 +1,6 @@
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
-import { clientInvoiceDueNowCents, clientInvoiceOverdueDays, deriveArDueDate, overdueAgeDays, retentionHeldCents } from '@/src/lib/repositories/revenueDisplay';
+import { clientInvoiceDueNowCents, clientInvoiceOverdueDays, deriveArDueDate, nothingToCollect, overdueAgeDays, retentionHeldCents } from '@/src/lib/repositories/revenueDisplay';
 import { knownUnappliedCash } from '@/src/lib/revenue/receiptAllocation';
 import { isOpenClientInvoiceStatus } from '@/src/lib/revenue/clientInvoiceStatus';
 import { toCents } from '@/src/lib/moneyCents';
@@ -153,10 +153,12 @@ export function buildFinancePosition(input: FinancePositionInput): FinancePositi
 
     if (dueNow !== null) {
       const buckets = receivablesAgeing[invoice.currency] ??= { notDue: 0, noDueDate: 0, d1_30: 0, d31_60: 0, d61_90: 0, over90: 0 };
-      const bucket = dueDate === null ? ageingBucket(null, 'receivables') : ageingBucket(age ?? 0, 'receivables');
+      // A credit has no age: it lowers the total in the not-yet-due column, as the accounting ageing does with its leftovers.
+      const credit = nothingToCollect(invoice);
+      const bucket = credit ? 'notDue' : dueDate === null ? ageingBucket(null, 'receivables') : ageingBucket(age ?? 0, 'receivables');
       buckets[bucket] += dueNow;
       if (held) add(receivablesRetentionHeld, invoice.currency, held);
-      if (dueDate === null) receivablesNoDueDateCounts[invoice.currency] = (receivablesNoDueDateCounts[invoice.currency] ?? 0) + 1;
+      if (dueDate === null && !credit) receivablesNoDueDateCounts[invoice.currency] = (receivablesNoDueDateCounts[invoice.currency] ?? 0) + 1;
     }
 
     // #1457: the overdue decision is the one shared rule (status + derived due date + org day).
