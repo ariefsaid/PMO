@@ -96,8 +96,8 @@ describe('the reads a project section needs start with the navigation', () => {
   });
   it('(P) Orders starts its table with the key of the page hook, with money only for the roles that may see it', () => {
     pricesKnown();
-    expect(keys('Admin', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Admin', true, true]]);
-    expect(keys('Engineer', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Engineer', false, false]]);
+    expect(keys('Admin', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Admin', true, true], ['milestones', 'o1', 'p1'], ['project-budget-positions', 'o1', 'p1']]);
+    expect(keys('Engineer', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Engineer', false, false], ['milestones', 'o1', 'p1']]);
     const manager = projectAreaReads(new QueryClient(), identity('Project Manager'), 'p1', 'orders', new URLSearchParams());
     // On a project outside their scope the same table starts without the money figures.
     expect(manager.map((read) => [read.queryKey.slice(-2), Boolean(read.afterMoneyScope), Boolean(read.outsideMoneyScope)])).toEqual([

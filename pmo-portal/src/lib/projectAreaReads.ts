@@ -4,7 +4,7 @@ import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
-import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
+import { projectBudgetPositionsQuery, projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
 import { areaFromParam, type Area } from './projectDetailAreas';
 import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
 import { billingReconciliationPageQuery } from './routeQueries/useBillingStages';
@@ -84,7 +84,10 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     if (!isPriceVisibilityResolved() || !may('view', 'workOrder')) return [];
     const viewer = { orgId, id: identity.userId, role: profileRole };
     const withMoney = projectOrdersTableQuery(viewer, projectId, may('view', 'salesInvoice'), may('view', 'workOrderPlan'));
-    if (!moneyScoped(profileRole, builtInRoleKey)) return [withMoney];
+    if (!moneyScoped(profileRole, builtInRoleKey)) {
+      // The phases and the header's budget use: the page showed a loading part until each was read (#3785).
+      return [withMoney, milestonesQuery(orgId, projectId), ...(may('view', 'salesInvoice') ? [projectBudgetPositionsQuery(orgId, [projectId])] : [])];
+    }
     // On a project outside their scope the page asks for the same orders without the money figures.
     return [{ ...withMoney, afterMoneyScope: true }, { ...projectOrdersTableQuery(viewer, projectId, false, false), outsideMoneyScope: true }];
   }
