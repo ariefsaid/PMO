@@ -8,7 +8,7 @@ const gone = () => new ClickUpHttpError(404, 'commit-rejected', 'Task not found'
 describe('#3805 checkMissingTasks', () => {
   const deps = (getTask: (id: string) => Promise<unknown | null>) => {
     const archive = vi.fn(async () => {});
-    return { archive, d: { candidates: async () => mirrors, getTask, archive } };
+    return { archive, d: { candidates: async () => ({ linked: mirrors, lastScanned: null }), getTask, archive } };
   };
   it('archives the mirror of a task ClickUp no longer has (404)', async () => {
     const { d, archive } = deps(async (id) => { if (id === 'cu-b') throw gone(); return {}; });
@@ -28,10 +28,11 @@ describe('#3805 checkMissingTasks', () => {
     expect(archive).not.toHaveBeenCalled();
     expect(r.unreadable).toBe(3);
   });
-  it('is bounded and resumes: a full batch returns the cursor of its last mirror', async () => {
+  it('resumes after the last task it read, also when that task is not linked to ClickUp', async () => {
     const { d } = deps(async () => ({}));
-    const r = await checkMissingTasks({ ...d, candidates: async (_after, limit) => mirrors.slice(0, limit) }, null, 2);
-    expect(r).toMatchObject({ checked: 2, nextCursor: 'p-b' });
+    // Two tasks were read and only the first mirrors a ClickUp task: the round must go on, not start again.
+    const r = await checkMissingTasks({ ...d, candidates: async () => ({ linked: mirrors.slice(0, 1), lastScanned: 'p-native' }) }, null, 2);
+    expect(r).toMatchObject({ checked: 1, nextCursor: 'p-native' });
   });
 });
 

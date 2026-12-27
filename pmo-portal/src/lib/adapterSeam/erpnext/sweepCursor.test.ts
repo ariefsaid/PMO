@@ -159,6 +159,7 @@ describe('erpnext/sweepCursor — listErpChangesSinceWatermark (AC-ENA-071)', ()
   });
 
   it('#3805 a document that commits late (older `modified` than the cursor) is read at the next poll', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-07-12T12:20:00Z'));
     const { client } = erpList([sRow('OLD', '2026-07-12 11:00:00.000000'), sRow('LATE', '2026-07-12 12:08:00.000000'), sRow('B', '2026-07-12 12:10:00.000000')]);
     const deps = { client, doctype: 'Material Request', fields: ['name', 'modified', 'docstatus', 'amended_from'], fromDoc: FROM_DOC };
     const withOverlap = await listErpChangesSinceWatermark(deps, '2026-07-12 12:10:00.000000|B');
@@ -167,6 +168,7 @@ describe('erpnext/sweepCursor — listErpChangesSinceWatermark (AC-ENA-071)', ()
     expect(withOverlap.nextCursor).toBeNull();   // nothing new: the stored cursor is kept, it never moves back
     const without = await listErpChangesSinceWatermark({ ...deps, overlapSeconds: 0 }, '2026-07-12 12:10:00.000000|B');
     expect(without.changes.map((c) => c.record.id)).not.toContain('LATE');
+    vi.restoreAllMocks();
   });
 
   it('Luna BLOCK A1: extraFilters conjoin with the modified >= cursor filter (Payment Entry payment_type discriminator)', async () => {

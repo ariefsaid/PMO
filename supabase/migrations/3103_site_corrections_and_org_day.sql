@@ -184,7 +184,8 @@ begin
   on conflict (org_id, client_request_id) where client_request_id is not null do nothing
   returning id into v_talk;
   if v_talk is null then                                           -- lost a race to a concurrent send of the same request
-    select t.id into v_talk from public.safety_toolbox_talks t where t.org_id = v_org and t.client_request_id = p_client_request_id;
+    select t.id into v_talk from public.safety_toolbox_talks t where t.org_id = v_org and t.client_request_id = p_client_request_id and t.day_id = p_day;
+    if v_talk is null then raise exception 'this request id belongs to another safety day' using errcode = '23505'; end if;
     return v_talk;
   end if;
   for a in select * from jsonb_array_elements(p_attendees) loop

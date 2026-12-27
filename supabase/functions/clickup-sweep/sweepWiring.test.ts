@@ -63,3 +63,11 @@ Deno.test('#3805 a failed member read keeps the saved map, is reported, and does
   assertEquals(body.perOrg[0].memberMapErrors?.length, 1);
   assertEquals(summarizeClickupSweep(body)?.failedCode, undefined);
 });
+
+Deno.test('#3805 a page with tasks that are not linked to ClickUp does not send the missing-task round back to its start', async () => {
+  const { readLinkedMirrors } = await import('./index.ts');
+  const reply = (rows: unknown[]) => { const q: any = { then: (ok: (v: unknown) => unknown) => ok({ data: rows, error: null }) }; for (const m of ['select', 'eq', 'is', 'in', 'order', 'limit', 'gt']) q[m] = () => q; return q; };
+  const client = { from: (t: string) => reply(t === 'tasks' ? [{ id: 't1' }, { id: 't2' }] : [{ pmo_record_id: 't1', external_record_id: 'cu-1' }]) };
+  assertEquals(await readLinkedMirrors(client as never, 'org-1', 'p1', null, 2), { linked: [{ pmoId: 't1', externalId: 'cu-1' }], lastScanned: 't2' });
+  assertEquals((await readLinkedMirrors(client as never, 'org-1', 'p1', null, 3)).lastScanned, null);
+});

@@ -11,8 +11,9 @@ import { ClickUpHttpError } from './client.ts';
 import { buildClickUpMemberMap, type ClickUpMemberForMap, type ClickUpMemberMap, type PmoProfileForMemberMap } from './memberMap.ts';
 
 export interface MissingTaskDeps {
-  /** Linked, live PMO mirrors of one List's project, ordered by PMO id, after `afterPmoId`. */
-  candidates: (afterPmoId: string | null, limit: number) => Promise<Array<{ pmoId: string; externalId: string }>>;
+  /** The next `limit` live PMO tasks of one List's project after `afterPmoId`, by PMO id. `linked` holds the ones that mirror a ClickUp
+   *  task. `lastScanned` is the last id read, linked or not, and null when the page was not full: the round is complete. */
+  candidates: (afterPmoId: string | null, limit: number) => Promise<{ linked: Array<{ pmoId: string; externalId: string }>; lastScanned: string | null }>;
   /** `GET /task/{id}`: the task, or null on a 404. Throws on any other failure. */
   getTask: (externalId: string) => Promise<unknown | null>;
   archive: (pmoId: string) => Promise<void>;
@@ -30,10 +31,10 @@ export interface MissingTaskResult {
 export const MISSING_TASK_BATCH = 10;
 
 export async function checkMissingTasks(deps: MissingTaskDeps, cursor: string | null, limit = MISSING_TASK_BATCH): Promise<MissingTaskResult> {
-  const batch = await deps.candidates(cursor, limit);
+  const { linked, lastScanned } = await deps.candidates(cursor, limit);
   let archived = 0;
   let unreadable = 0;
-  for (const c of batch) {
+  for (const c of linked) {
     let task: unknown | null;
     try {
       task = await deps.getTask(c.externalId);
@@ -43,7 +44,7 @@ export async function checkMissingTasks(deps: MissingTaskDeps, cursor: string | 
     }
     if (task === null) { await deps.archive(c.pmoId); archived += 1; }
   }
-  return { checked: batch.length, archived, unreadable, nextCursor: batch.length === limit ? batch[batch.length - 1]!.pmoId : null };
+  return { checked: linked.length, archived, unreadable, nextCursor: lastScanned };
 }
 
 export interface MemberRefreshDeps {

@@ -185,20 +185,23 @@ function missingWatermarkDomain(listId: string): string {
   return `${CLICKUP_TASKS_DOMAIN}:missing:list:${listId}`;
 }
 
-/** Linked, live PMO mirrors of one project, by PMO id after a cursor, with the ClickUp id each is linked to. */
-async function readLinkedMirrors(serviceClient: SupabaseClient, orgId: string, projectId: string, after: string | null, limit: number): Promise<Array<{ pmoId: string; externalId: string }>> {
+/** The next live PMO tasks of one project after a cursor, by PMO id: the ones linked to ClickUp, and how far the read went. */
+export async function readLinkedMirrors(serviceClient: SupabaseClient, orgId: string, projectId: string, after: string | null, limit: number): Promise<{ linked: Array<{ pmoId: string; externalId: string }>; lastScanned: string | null }> {
   let q = serviceClient.from('tasks').select('id').eq('org_id', orgId).eq('project_id', projectId).is('archived_at', null).order('id').limit(limit);
   if (after) q = q.gt('id', after);
   const { data: tasks, error } = await q;
   if (error) throw new AppError(error.message, error.code);
   const ids = ((tasks as Array<{ id: string }> | null) ?? []).map((t) => t.id);
-  if (ids.length === 0) return [];
+  if (ids.length === 0) return { linked: [], lastScanned: null };
   const { data: refs, error: refError } = await serviceClient.from('external_refs').select('pmo_record_id, external_record_id')
     .eq('org_id', orgId).eq('domain', CLICKUP_TASKS_DOMAIN).in('pmo_record_id', ids).limit(ids.length);
   if (refError) throw new AppError(refError.message, refError.code);
   const byPmo = new Map(((refs as Array<{ pmo_record_id: string; external_record_id: string }> | null) ?? []).map((r) => [r.pmo_record_id, r.external_record_id]));
-  // A task with no link is not a ClickUp mirror: it is skipped, but the cursor still moves past it (the batch is by PMO id).
-  return ids.filter((id) => byPmo.has(id)).map((id) => ({ pmoId: id, externalId: byPmo.get(id)! }));
+  // A task with no link is not a ClickUp mirror: it is skipped, and the cursor still moves past it.
+  return {
+    linked: ids.filter((id) => byPmo.has(id)).map((id) => ({ pmoId: id, externalId: byPmo.get(id)! })),
+    lastScanned: ids.length === limit ? ids[ids.length - 1]! : null,
+  };
 }
 
 /** Rebuild one List's member map when it is old; the old map stays on any failure, which is returned for the job record. */
@@ -266,19 +269,25 @@ async function sweepOrg(
     const result = await runMultiListSweep(buildSweepDepsLive(serviceClient, orgId, token, bindings, readDeadlineAtMs));
     // The missing-task check: a bounded batch per List, only while the read budget lasts. A failure here is reported, never swallowed into a good run.
     let missingChecked = 0, missingArchived = 0, missingUnreadable = 0;
+    const missingErrors: string[] = [];
     const notFound = new Set(result.perList.filter((p) => p.notFound).map((p) => p.listId));
     for (const b of bindings) {
       if (notFound.has(b.listId) || Date.now() >= readDeadlineAtMs) continue;
-      const cursor = await readMissingCursor(serviceClient, orgId, b.listId);
-      const m = await checkMissingTasks({
-        candidates: (after, limit) => readLinkedMirrors(serviceClient, orgId, b.projectId, after, limit),
-        getTask: (id) => clickUpGetTaskRaw(id, { fetchImpl: fetch, token, rateLimiter }),
-        archive: (pmoId) => archiveMirror(serviceClient, orgId, pmoId),
-      }, cursor, MISSING_TASK_BATCH);
-      missingChecked += m.checked; missingArchived += m.archived; missingUnreadable += m.unreadable;
-      await advanceMissingCursor(serviceClient, orgId, b.listId, m.nextCursor);
+      // The changes of this sweep are already applied: a failure here is reported beside them, and the next List still gets its check.
+      try {
+        const cursor = await readMissingCursor(serviceClient, orgId, b.listId);
+        const m = await checkMissingTasks({
+          candidates: (after, limit) => readLinkedMirrors(serviceClient, orgId, b.projectId, after, limit),
+          getTask: (id) => clickUpGetTaskRaw(id, { fetchImpl: fetch, token, rateLimiter }),
+          archive: (pmoId) => archiveMirror(serviceClient, orgId, pmoId),
+        }, cursor, MISSING_TASK_BATCH);
+        missingChecked += m.checked; missingArchived += m.archived; missingUnreadable += m.unreadable;
+        await advanceMissingCursor(serviceClient, orgId, b.listId, m.nextCursor);
+      } catch (err) {
+        missingErrors.push(`${b.listId}: ${err instanceof Error ? err.message : 'missing-task check failed'}`);
+      }
     }
-    return { ...result, ...(memberMapErrors.length ? { memberMapErrors } : {}), missingChecked, missingArchived, missingUnreadable };
+    return { ...result, ...(memberMapErrors.length ? { memberMapErrors } : {}), missingChecked, missingArchived, missingUnreadable, ...(missingErrors.length ? { error: missingErrors.join('; ') } : {}) };
   } catch (err) {
     // AC-CUA-044: an unreachable adapter (or any apply failure) leaves every List's watermark + the
     // read-model untouched (runMultiListSweep throws before advancing). Surface the per-org failure;

@@ -98,6 +98,8 @@ export interface LedgerFetchResult<T> {
   /** Composite resume position of the LAST row read, or null when no row was read (keep the old one).
    *  Absent from a caller-built result: the feed then derives the position from the rows' `modified`. */
   cursor?: string | null;
+  /** How many of the first `rows` come only from the overlap read (see `scanByKeyset`). */
+  replayed?: number;
 }
 
 export { formatKeysetCursor as formatLedgerCursor } from './keysetScan.ts';

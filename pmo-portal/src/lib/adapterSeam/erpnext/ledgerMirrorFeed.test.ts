@@ -451,6 +451,21 @@ describe('erpnext/ledgerMirrorFeed — #901 a cancel reaches the mirror', () => 
     if (glSpy.mock.calls.length) expect(glSpy.mock.calls[0][1]).not.toHaveProperty('overlapSeconds');
   });
 
+  it('#3805 overlap rows the mirror already holds are not written, and a voucher cut by the window edge is not read again', async () => {
+    const held = { org_id: 'org-1', company: 'PMO Smoke Co', voucher_type: 'Sales Invoice', voucher_no: 'SI-1', is_cancelled: false };
+    const sc = fakeServiceClient([
+      { ...held, id: '1', erp_name: 'GLE-CUT', erp_modified: '2026-10-07 09:49:59.999999' },
+      { ...held, id: '2', erp_name: 'GLE-IN', erp_modified: '2026-10-07 09:50:00.000001' },
+    ], []);
+    const glSpy = vi.spyOn(ledgerFetch, 'fetchGlEntries').mockResolvedValue({
+      rows: [glRow('GLE-IN', { modified: '2026-10-07 09:50:00.000001', voucher_type: 'Sales Invoice', voucher_no: 'SI-1' })], caughtUp: true, cursor: null, replayed: 1,
+    });
+    vi.spyOn(ledgerFetch, 'fetchPaymentLedgerEntries').mockResolvedValue({ rows: [], caughtUp: true });
+    const r = await feedLedgerMirrors(sc, { client, orgId: 'org-1', company: 'PMO Smoke Co' });
+    expect(r.glFed).toBe(0);
+    expect(glSpy).toHaveBeenCalledTimes(1);   // no second read for the voucher
+  });
+
   it('the boundary row the >= cursor re-delivers every tick does not fail the feed (idempotent re-apply)', async () => {
     const sc = fakeServiceClient(
       [{ org_id: 'org-1', erp_name: 'GLE-LAST', account: 'Cost of Goods Sold - PSC', is_cancelled: false, erp_modified: '2026-10-07 10:00:00.000000' }],
@@ -522,6 +537,7 @@ describe('erpnext/ledgerMirrorFeed — #901 fix round: bounded + ordered + monot
   });
 
   it('uses production page and tick bounds, then resumes a real tie group without losing rows', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-07T10:20:00Z'));   // the overlap runs only near the cursor's time
     const sc = fakeServiceClient();
     const tiedModified = '2026-10-07 10:00:00.000000';
     const tie = Array.from({ length: 10_001 }, (_, i) => glRow(`GLE-T${String(i).padStart(5, '0')}`, {
@@ -548,8 +564,8 @@ describe('erpnext/ledgerMirrorFeed — #901 fix round: bounded + ordered + monot
     const tick2 = await feedLedgerMirrors(sc, { client: erp.client, orgId: 'org-1', company: 'PMO Smoke Co' });
     const allGlUrls = erp.urls.filter((url) => url.includes('/api/resource/GL%20Entry'));
     const resumedUrls = allGlUrls.slice(firstTickUrls.length);
-    // The overlap re-reads ONE page (500 rows) from 10 minutes before the cursor and applies it again, without changing anything (#3805): 2 new + 500 replayed.
-    expect(tick2.glFed).toBe(502);
+    // The overlap re-reads ONE page (500 rows) from 10 minutes before the cursor (#3805). The mirror holds them unchanged, so only the 2 new rows are written.
+    expect(tick2.glFed).toBe(2);
     expect(tick2.glCaughtUp).toBe(true);
     expect(tick2.glCursor).toBe('2026-10-07 10:05:00.000000|GLE-LATE');
     expect(resumedUrls).toHaveLength(3);
