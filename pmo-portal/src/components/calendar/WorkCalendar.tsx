@@ -76,8 +76,6 @@ export interface WorkCalendarProps {
   canMoveTask: (task: WorkTask) => boolean;
   /** Persist a moved task; reject to revert the drop. */
   onMoveTask: (task: WorkTask, patch: MovePatch) => Promise<unknown>;
-  /** Fires with the visible `[from, to)` window on mount and whenever the user navigates. */
-  onWindowChange?: (window: { from: string; to: string }) => void;
   onOpenItem?: (item: WorkItem) => void;
   /** Surface a failed save (the host classifies the error). */
   onMoveError?: (err: unknown, task: WorkTask) => void;
@@ -170,7 +168,7 @@ const WeekView: React.FC = () => <WorkDaysView view="week" />;
 const DayView: React.FC = () => <WorkDaysView view="day" />;
 
 export const WorkCalendar: React.FC<WorkCalendarProps> = ({
-  tasks, milestones, loading, initialDate, withProject, projectName, today, canMoveTask, onMoveTask, onWindowChange, onOpenItem,
+  tasks, milestones, loading, initialDate, withProject, projectName, today, canMoveTask, onMoveTask, onOpenItem,
   onMoveError, onMoveBlocked, onMoveIntent, onMoveSettled, emptyMonth, noMatch, filters, drawer, view: viewProp, onViewChange, date: dateProp,
   onDateChange, scopeNote, help,
 }) => {
@@ -300,8 +298,7 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
   const loadWindow = useMemo(() => loadWindowFor(anchor, weekStartsOn), [anchor, weekStartsOn]);
   useEffect(() => {
     setLoaded((current) => (current && current.from === loadWindow.from && current.to === loadWindow.to ? current : loadWindow));
-    onWindowChange?.(loadWindow);
-  }, [loadWindow, onWindowChange]);
+  }, [loadWindow]);
   const handleClick = useCallback(
     (occ: EventCalendarOccurrence<WorkItem>, event: React.MouseEvent) => {
       if (occ.event.data) openItem(occ.event.data, event.currentTarget as HTMLElement);

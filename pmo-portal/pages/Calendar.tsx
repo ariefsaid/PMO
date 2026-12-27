@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/src/components/templates/PageHeader';
@@ -26,6 +26,7 @@ import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
 import { cancelJobStarted, safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import {
   countLate,
+  loadWindowFor,
   daysLate,
   parseWorkDate,
   parseWorkView,
@@ -73,12 +74,13 @@ const CalendarPage: React.FC = () => {
       return next;
     });
   }, [setSearchParams]);
-  const [window, setWindow] = useState<{ from: string; to: string } | null>(null);
 
   // C13 (DS calendar #4): the org day, so a chip can say a task is past its due date.
   const today = useOrgToday();
   const view = parseWorkView(searchParams.get('view'), phone ? 'agenda' : 'month');
   const date = useMemo(() => parseWorkDate(searchParams.get('date')) ?? parseLocalDate(today), [searchParams, today]);
+  // The month grid of the shown day, worked out before the first draw: waiting for the grid to report it drew the page twice (#3785).
+  const window = useMemo(() => loadWindowFor(date, localeWeekStart(locale)), [date, locale]);
   const scope: 'all' | 'mine' = searchParams.get('scope') === 'mine' ? 'mine' : 'all';
   const lateOnly = searchParams.get('late') === '1';
   const projectParam = searchParams.get('project');
@@ -86,7 +88,7 @@ const CalendarPage: React.FC = () => {
   const tasks = useCalendarTasks(window);
   const projects = useProjectPickerOptions();
   const projectIds = useMemo(() => (projects.data ?? []).map((p) => p.id), [projects.data]);
-  const milestones = useProjectsMilestoneDates(projectIds, window !== null, window ?? undefined);
+  const milestones = useProjectsMilestoneDates(projectIds, true, window);
   const move = useMoveCalendarTask();
   // C5: the phase reads are a chain (projects → milestone dates); either failure empties the grid's
   // phases without an error of its own.
@@ -294,7 +296,6 @@ const CalendarPage: React.FC = () => {
           onMoveError={onMoveError}
           onMoveIntent={() => safeTrack(() => trackJobStarted(DATE_MOVE_JOB))}
           onMoveSettled={(_task, outcome) => safeTrack(() => (outcome === 'saved' ? trackJobDone(DATE_MOVE_JOB) : cancelJobStarted(DATE_MOVE_JOB)))}
-          onWindowChange={setWindow}
           onOpenItem={onOpenItem}
           emptyMonth={{
             unavailable: phasesUnavailable,

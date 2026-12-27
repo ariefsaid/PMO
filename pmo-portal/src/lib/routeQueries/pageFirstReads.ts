@@ -75,7 +75,7 @@ const expiringDocuments: Page = {
 const equipmentAssets: PageReads = ({ identity: { orgId }, start }) => void start(firstPage(equipmentAssetPagesQuery(orgId)));
 
 interface Page { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: PageReads }
-const PAGES: Record<string, Page> = {
+export const PAGES: Record<string, Page> = {
   '/calendar': {
     reads: async ({ params, client, identity, start }) => {
       const { orgId } = identity;
@@ -111,8 +111,8 @@ const PAGES: Record<string, Page> = {
   // The purchase form shows its project and supplier lists at once. A person who may also record documents first chooses what they have.
   '/procurement/new': {
     feature: 'procurement',
-    reads: ({ identity: { orgId }, start, may, params }) => {
-      if (may('create', 'procDoc') && !params.get('have')) return;
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (may('create', 'procDoc')) return;
       void start(projectsQuery(orgId));
       void start(companyOptionsQuery(orgId));
     },
@@ -329,7 +329,7 @@ const PAGES: Record<string, Page> = {
 };
 
 /** A record page's first reads, by the start of its address. The reads carry the record's id from the address. */
-const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: (id: string, context: Parameters<PageReads>[0]) => void }> = {
+export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: (id: string, context: Parameters<PageReads>[0]) => void }> = {
   '/equipment/assets/': {
     reads: (assetId, { client, identity, start, may }) => {
       const { orgId } = identity;
@@ -418,7 +418,6 @@ function recordPage(path: string): Page | undefined {
   if (!base) return undefined;
   let id: string;
   try { id = decodeURIComponent(path.slice(base.length).split('/')[0]); } catch { return undefined; }
-  if (!/\d/.test(id)) return undefined; // a word such as "new" or "settings" is a page of its own, not a record id
   return { feature: RECORDS[base].feature, reads: (context) => RECORDS[base].reads(id, context) };
 }
 

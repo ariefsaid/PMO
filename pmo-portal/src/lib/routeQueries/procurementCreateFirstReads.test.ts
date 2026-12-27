@@ -1,6 +1,7 @@
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
 import { expect, it } from 'vitest';
-import { startPageFirstReads } from './pageFirstReads';
+import { PAGE_FIRST_READ_PATHS, RECORD_FIRST_READ } from '../earlyPrimaryRead';
+import { PAGES, RECORDS, startPageFirstReads } from './pageFirstReads';
 
 async function reads(path: string, role: 'Admin' | 'Engineer') {
   const client = new QueryClient();
@@ -13,12 +14,11 @@ async function reads(path: string, role: 'Admin' | 'Engineer') {
 
 it('the purchase form starts its project and supplier lists with the page (#3785)', async () => {
   expect(await reads('/procurement/new', 'Engineer')).toEqual(['projects', 'companies']);
-  expect(await reads('/procurement/new?have=need', 'Admin')).toEqual(['projects', 'companies']);
 });
-it('a person who first chooses what they have starts no list, and "new" is never read as a record', async () => {
+it('a person who first chooses what they have starts no list', async () => {
   expect(await reads('/procurement/new', 'Admin')).toEqual([]);
-  expect(await reads('/companies/new', 'Admin')).toEqual([]);
 });
-it('a record address still starts its record', async () => {
-  expect(await reads('/procurement/60000000-0000-0000-0000-000000000005', 'Admin')).toHaveLength(1);
+it('every page with early reads is also in the list that starts them', () => {
+  expect(Object.keys(PAGES).filter((path) => path !== '/projects' && !PAGE_FIRST_READ_PATHS.includes(path))).toEqual([]);
+  expect(Object.keys(RECORDS).filter((base) => !RECORD_FIRST_READ.test(`${base}60000000-0000-0000-0000-000000000005`))).toEqual([]);
 });
