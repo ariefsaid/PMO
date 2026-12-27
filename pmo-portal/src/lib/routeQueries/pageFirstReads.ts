@@ -8,6 +8,8 @@ import { USER_DIRECTORY_PAGE_SIZE } from '@/src/lib/db/adminUsers';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from '@/src/lib/features';
 import { orderProjectList, type ProjectListHealth } from '@/src/lib/projects/projectListOrder';
+import { repositories } from '@/src/lib/repositories';
+import { preloadRepository } from '@/src/lib/repositories/lazyRepository';
 import type { IntegrationBinding } from '@/src/lib/repositories/types';
 import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
@@ -82,7 +84,7 @@ export const PAGES: Record<string, Page> = {
       const { orgId } = identity;
       const pickerKey = projectPickerQuery(orgId).queryKey;
       // The phases follow the project list. Their code loads now, so they start before the page draws (#3785).
-      void import('@/src/lib/repositories/milestones').catch(() => undefined);
+      preloadRepository(repositories.milestone);
       const picker = client.getQueryData(projectKeys.all(orgId)) ? undefined : start(projectPickerQuery(orgId));
       const [{ loadWindowFor, localeWeekStart, parseWorkDate }, { getDateFnsLocale }] = await Promise.all([import('@/src/lib/calendar/workCalendar'), import('@/src/lib/locale/dateFnsLocale')]);
       if (!identity.isCurrent()) return;
