@@ -19,6 +19,7 @@ it('a person who first chooses what they have starts no list', async () => {
   expect(await reads('/procurement/new', 'Admin')).toEqual([]);
 });
 it('every page with early reads is also in the list that starts them', () => {
+  // The project list and the project pages have their own branch in prefetchPrimaryRoute.
   expect(Object.keys(PAGES).filter((path) => path !== '/projects' && !PAGE_FIRST_READ_PATHS.includes(path))).toEqual([]);
-  expect(Object.keys(RECORDS).filter((base) => !RECORD_FIRST_READ.test(`${base}60000000-0000-0000-0000-000000000005`))).toEqual([]);
+  expect(Object.keys(RECORDS).filter((base) => base !== '/projects/' && !RECORD_FIRST_READ.test(`${base}60000000-0000-0000-0000-000000000005`))).toEqual([]);
 });
