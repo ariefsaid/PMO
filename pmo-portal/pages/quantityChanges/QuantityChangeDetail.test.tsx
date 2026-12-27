@@ -19,11 +19,12 @@ function makeI18n(lng: 'en' | 'id') {
     quantityChanges: load(l, 'quantityChanges'),
     status: load(l, 'status'),
     waitingList: load(l, 'waitingList'),
+    refusals: load(l, 'refusals'),
   });
   void i18n.init({
     lng,
     fallbackLng: 'en',
-    ns: ['common', 'quantityChanges', 'status', 'waitingList'],
+    ns: ['common', 'quantityChanges', 'status', 'waitingList', 'refusals'],
     defaultNS: 'quantityChanges',
     resources: { en: bundle('en'), id: bundle('id') },
     initImmediate: false,

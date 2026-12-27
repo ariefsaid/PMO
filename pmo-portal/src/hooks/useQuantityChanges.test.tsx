@@ -73,7 +73,7 @@ it('the state transitions forward their payloads; the limit write leaves organiz
   expect(h.raise).toHaveBeenCalledWith(input);
   h.updateDraft.mockResolvedValue(undefined);
   await act(async () => { await result.current.updateDraft.mutateAsync({ id: 'q1', lines: null, note: 'n' }); });
-  expect(h.updateDraft).toHaveBeenCalledWith('q1', null, 'n');
+  expect(h.updateDraft).toHaveBeenCalledWith('q1', null, 'n', undefined);
   h.submit.mockResolvedValue(undefined);
   h.approve.mockResolvedValue(undefined);
   await act(async () => { await result.current.submit.mutateAsync('q1'); });
