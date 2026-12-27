@@ -103,13 +103,19 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
   // Activity is a drawer over the Overview; its own history read has already started.
   if (area === 'overview' || area === 'activity') {
     const flags = projectOverviewFlags({ may, realRole: profileRole });
-    return [
-      projectTasksQuery(orgId, projectId),
+    const scoped = moneyScoped(profileRole, builtInRoleKey);
+    // Outside the project the server refuses a Project Manager's summary when it asks for money, so these reads wait for the scope answer.
+    const withMoney = [
       // The summary carries prices and does not wait for the price answer by itself, so it starts only once that is known.
       ...(isPriceVisibilityResolved() ? [projectOverviewQuery(client, orgId, projectId, flags)] : []),
       ...(flags.budget && flags.money ? [salesInvoicesQuery(orgId, projectId)] : []),
       ...(flags.budget && flags.commitments ? [projectProcurementsQuery(orgId, projectId)] : []),
-    ];
+    ].map((read) => ({ ...read, afterMoneyScope: scoped }));
+    if (!scoped) return [projectTasksQuery(orgId, projectId), ...withMoney];
+    // Outside it the page's own summary read (same key) brings the phases and the comment count only, instead of failing first (#3785).
+    const { queryFn } = projectOverviewQuery(client, orgId, projectId, { money: false, commitments: false, budget: false });
+    const { queryKey } = projectOverviewQuery(client, orgId, projectId, flags);
+    return [projectTasksQuery(orgId, projectId), ...withMoney, { queryKey, queryFn, outsideMoneyScope: true }];
   }
   return [];
 }
