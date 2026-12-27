@@ -170,10 +170,12 @@ export async function answerChecklist(id: string, answer: SafetyChecklistAnswer[
   const { error } = await supabase.from('safety_checklist_answers').update({ answer, note: note?.trim() || null }).eq('id', id);
   if (error) fail(error);
 }
-export async function saveTalk(dayId: string, v: { topic: string; presenter: string; heldAt: string; attendees: { workerId?: string; visitorName?: string }[] }): Promise<string> {
+export async function saveTalk(dayId: string, v: { topic: string; presenter: string; heldAt: string; attendees: { workerId?: string; visitorName?: string }[]; requestId?: string }): Promise<string> {
   const { data, error } = await supabase.rpc('safety_save_talk', {
     p_day: dayId, p_topic: v.topic.trim(), p_presenter: v.presenter.trim(), p_held_at: v.heldAt,
     p_attendees: v.attendees.map((a) => ({ worker_id: a.workerId ?? null, visitor_name: a.visitorName ?? null })),
+    // one request id per save: a second send after a slow reply returns the first talk (#3804)
+    ...(v.requestId ? { p_client_request_id: v.requestId } : {}),
   });
   if (error) fail(error);
   return String(data);

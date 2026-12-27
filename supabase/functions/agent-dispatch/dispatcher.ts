@@ -4,7 +4,7 @@
  * service_role client, quarantined to metadata enumeration only (FR-AAN-014, NFR-AAN-SEC-002) —
  * never business data. Importable in Vitest (REC-1); no Deno globals here.
  */
-import { cronMatches } from './cron.ts';
+import { latestDueSlot } from './cron.ts';
 import { readWatermarkStatus, advanceWatermark } from './watermark.ts';
 import { isAllowedTriggerSource } from './triggerSources.ts';
 import { mintOwnerJwt, auditMint, type AuthAdminLike, type MintedSession } from './mint.ts';
@@ -39,6 +39,10 @@ export interface AutomationRow {
    * yet starts polling at the earliest created_at among its OWN enabled trigger automations for the
    * source — never from the beginning of history (issue 2255). */
   created_at?: string;
+  /** When the automation last ran (selected for schedules only): a slot later than this and not yet run is due. */
+  last_fired_at?: string | null;
+  /** The slot (ISO instant) a due schedule is run for, set by selectDueSchedules: the claim is made against it, so one slot runs once. */
+  due_slot?: string;
 }
 
 /**
@@ -78,7 +82,7 @@ export async function selectDueSchedules(sb: ServiceClientLike, now: Date): Prom
     // Trimmed from '*' to AutomationRow's 11 fields (drops created_at, updated_at,
     // last_fired_at — verified unread from returned rows; last_fired_at is a WHERE arg
     // only in the claim path, not this read).
-    .select('id,kind,owner_id,org_id,prompt,schedule,trigger_on,condition,enabled,archived_at,timeout_s')
+    .select('id,kind,owner_id,org_id,prompt,schedule,trigger_on,condition,enabled,archived_at,timeout_s,created_at,last_fired_at')
     .eq('kind', 'schedule')
     .eq('enabled', true)
     .is('archived_at', null);
@@ -94,7 +98,32 @@ export async function selectDueSchedules(sb: ServiceClientLike, now: Date): Prom
     return [];
   }
   if (!data) return [];
-  return data.filter((row) => row.schedule && cronMatches(row.schedule, now));
+  // A schedule is written in the time zone of its organisation (#3804). A slot that came and was not run (a tick lost, a tick that
+  // ran out of time) is still due until a day has passed: the latest slot later than the last run (or the creation) is returned once.
+  // The claim against that slot (claimScheduleFire) is what makes it run once.
+  const zones = new Map<string, string | null>();
+  const due: AutomationRow[] = [];
+  for (const row of data) {
+    if (!row.schedule) continue;
+    if (!zones.has(row.org_id)) zones.set(row.org_id, await readOrgTimezone(sb, row.org_id));
+    const zone = zones.get(row.org_id);
+    if (zone === null) continue;                       // the zone could not be read: the schedule waits, it is not run in a guessed zone
+    const after = new Date(row.last_fired_at ?? row.created_at ?? 0);
+    const slot = latestDueSlot(row.schedule, now, Number.isNaN(after.getTime()) ? new Date(0) : after, zone);
+    if (slot) due.push({ ...row, due_slot: slot.toISOString() });
+  }
+  return due;
+}
+
+/** The time zone of an organisation (service_role RPC, the zone only); null when it cannot be read. */
+async function readOrgTimezone(sb: ServiceClientLike, orgId: string): Promise<string | null> {
+  if (typeof sb.rpc !== 'function') return null;
+  const { data, error } = await sb.rpc('service_org_timezone', { p_org_id: orgId });
+  if (error) {
+    logStructuredError({ fn: 'agent-dispatch', errorCode: 'ORG_TIMEZONE_UNREADABLE', contextId: orgId });
+    return null;
+  }
+  return typeof data === 'string' && data ? data : 'UTC';
 }
 
 /**
@@ -160,6 +189,9 @@ export interface TriggerMatch {
  * the next tick: that organization's cursor only advances to its last attempted event.
  */
 export const MAX_TRIGGER_EVENTS_PER_TICK = 20;
+
+/** No unit starts after this much of the tick has passed (#3805): the rest wait for the next tick, which catches them up. */
+export const TICK_START_BUDGET_MS = 120_000;
 
 /**
  * How long a claim may stay unsettled before another tick may take it over. A tick killed between the claim
@@ -408,6 +440,14 @@ export interface RunDispatchTickDeps {
   rateGuard?: DispatchRateGuard;
   /** Injected clock (testable). */
   now: () => Date;
+  /** Wall clock in ms for the tick deadline (injected by tests). Default Date.now. */
+  nowMs?: () => number;
+  /**
+   * No unit is STARTED after this many ms of the tick (default TICK_START_BUDGET_MS). An automation can take up to its own
+   * timeout (900 s at most), so a busy hour could run past the platform limit and lose the units behind it. An unstarted
+   * schedule is unclaimed and still due at the next tick (the catch-up window); an unstarted trigger event keeps its cursor behind it.
+   */
+  tickBudgetMs?: number;
   /** Injected run-id + minted-at generators (testable determinism). */
   newRunId?: () => string;
   newMintedAt?: () => string;
@@ -485,6 +525,9 @@ export async function notifyOwner(
  */
 export async function runDispatchTick(deps: RunDispatchTickDeps): Promise<void> {
   const now = deps.now();
+  const nowMs = deps.nowMs ?? Date.now;
+  const tickStartedMs = nowMs();
+  const tickBudgetMs = deps.tickBudgetMs ?? TICK_START_BUDGET_MS;
   const newRunId = deps.newRunId ?? genId;
   const newMintedAt = deps.newMintedAt ?? (() => new Date().toISOString());
   // item 11: the condition memo MUST stay fresh per tick — a fresh Map() by default (never module-
@@ -594,6 +637,13 @@ export async function runDispatchTick(deps: RunDispatchTickDeps): Promise<void> 
   // for events already attempted (markAttempted runs unconditionally once selection has committed
   // to attempting a trigger unit, BEFORE any step that can throw).
   for (const { automation, event } of [...scheduleUnits, ...triggerUnits]) {
+    // Out of time: start nothing more. Nothing is claimed for this unit, so a schedule is still due at the next tick
+    // and a trigger event stays behind its cursor (#3805).
+    if (nowMs() - tickStartedMs > tickBudgetMs) {
+      if (automation.kind === 'trigger' && event) markUnclaimed(automation.trigger_on!.source, automation.org_id, event);
+      logStructuredError({ fn: 'agent-dispatch', errorCode: 'TICK_DEADLINE_DEFERRED', contextId: automation.id });
+      continue;
+    }
 
     // Tracks which phase of the unit is in flight so the catch below can log a DISTINCT
     // errorCode per failure phase (claim vs mint vs audit vs fire) without changing any
@@ -616,7 +666,7 @@ export async function runDispatchTick(deps: RunDispatchTickDeps): Promise<void> 
       // match rather than double-firing) — deliberately trading FR-AAN-015's
       // "stamp only on actual fire" for double-fire immunity on schedules.
       if (automation.kind === 'schedule') {
-        const claimed = await claimScheduleFire(deps.serviceClient, automation.id, now);
+        const claimed = await claimScheduleFire(deps.serviceClient, automation.id, now, automation.due_slot);
         if (!claimed) continue;
       }
 
@@ -927,8 +977,10 @@ async function stampLastFired(sb: ServiceClientLike, automationId: string, at: s
  * (no fire) — an unreachable metadata table must never produce an unclaimed fire.
  * (service_role, agent_automations metadata — within quarantine.)
  */
-export async function claimScheduleFire(sb: ServiceClientLike, automationId: string, now: Date): Promise<boolean> {
-  const minuteFloor = new Date(Math.floor(now.getTime() / 60_000) * 60_000).toISOString();
+export async function claimScheduleFire(sb: ServiceClientLike, automationId: string, now: Date, dueSlot?: string): Promise<boolean> {
+  // The claim is against the slot being run (or this minute when none is given): a run stamps last_fired_at = now,
+  // which is later than the slot, so the same slot is never claimed twice, and a later slot still can be.
+  const minuteFloor = dueSlot ?? new Date(Math.floor(now.getTime() / 60_000) * 60_000).toISOString();
   const builder = sb.from('agent_automations') as {
     update: (patch: Record<string, unknown>) => {
       eq: (col: string, val: string) => {

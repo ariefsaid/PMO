@@ -248,6 +248,12 @@ describe('parts', () => {
     }]]);
   });
 
+  it('saveTalk sends the request id so a second send stores one talk (#3804)', async () => {
+    h.push({ data: 42, error: null });
+    await saveTalk('d1', { topic: 'T', presenter: 'P', heldAt: '2026-03-02T08:00:00Z', attendees: [{ workerId: 'w1' }], requestId: 'r-1' });
+    expect(h.calls.rpc[0][1]).toMatchObject({ p_client_request_id: 'r-1' });
+  });
+
   it('permits: save trims, set state writes the state, delete deletes; talks delete by id', async () => {
     h.push({ data: null, error: null });
     await savePermit('d1', { permitNumber: ' HW-2 ', validFrom: '2026-03-02', validTo: '2026-03-03', issuedBy: ' w1 ', typeId: 't1' });

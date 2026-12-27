@@ -253,6 +253,29 @@ describe('ToolboxPart', () => {
     })));
   });
 
+  it('#3804 a retry of the same talk sends the same request id; the next talk sends a new one', async () => {
+    const user = userEvent.setup();
+    h.m.saveTalk.mutateAsync.mockClear();
+    h.m.saveTalk.mutateAsync.mockRejectedValueOnce(new Error('slow reply'));
+    view(<ToolboxPart detail={base} roster={h.roster} editable seePeople />);
+    await user.type(screen.getByLabelText(/^Topic/), 'PPE');
+    await user.type(screen.getByLabelText(/^Presenter/), 'Budi');
+    await user.click(screen.getByRole('checkbox', { name: 'Budi' }));
+    await user.click(screen.getByTestId('safety-talk-save'));
+    await waitFor(() => expect(h.m.saveTalk.mutateAsync).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByTestId('safety-talk-save'));
+    await waitFor(() => expect(h.m.saveTalk.mutateAsync).toHaveBeenCalledTimes(2));
+    const [first, second] = h.m.saveTalk.mutateAsync.mock.calls.map((c) => c[0].requestId);
+    expect(first).toBeTruthy();
+    expect(second).toBe(first);
+    await user.type(screen.getByLabelText(/^Topic/), 'Ladders');
+    await user.type(screen.getByLabelText(/^Presenter/), 'Budi');
+    await user.click(screen.getByRole('checkbox', { name: 'Budi' }));
+    await user.click(screen.getByTestId('safety-talk-save'));
+    await waitFor(() => expect(h.m.saveTalk.mutateAsync).toHaveBeenCalledTimes(3));
+    expect(h.m.saveTalk.mutateAsync.mock.calls[2][0].requestId).not.toBe(first);
+  });
+
   it("#2998 taps the visible name to toggle: the name is the checkbox's own hit target", async () => {
     const user = userEvent.setup();
     view(<ToolboxPart detail={base} roster={h.roster} editable seePeople />);

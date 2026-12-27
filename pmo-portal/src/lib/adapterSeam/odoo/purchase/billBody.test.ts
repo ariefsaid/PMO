@@ -101,3 +101,13 @@ describe('the figure PMO sent (FR-OPP-044): what Odoo should total, from the exp
     expect(expectedBillTotal(INPUT, [])).toBe('50.00');
   });
 });
+
+describe('#3804 a bill with no invoice date takes the organisation day, not the UTC day', () => {
+  it('uses the day the resolver read for the organisation', () => {
+    const body = buildBillBody({ ...INPUT, invoiceDate: null }, { ...CTX, today: '2026-01-01' }) as Record<string, unknown>;
+    expect(body.invoice_date).toBe('2026-01-01');
+  });
+  it('a date the user entered still wins', () => {
+    expect((buildBillBody(INPUT, { ...CTX, today: '2026-01-01' }) as Record<string, unknown>).invoice_date).toBe('2026-12-05');
+  });
+});

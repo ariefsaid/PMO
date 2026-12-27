@@ -69,6 +69,7 @@ export const ToolboxPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
   const [time, setTime] = useState('07:00');
   const [picked, setPicked] = useState<string[]>([]);
   const [visitor, setVisitor] = useState('');
+  const requestId = useRef(crypto.randomUUID());   // kept across a retry of the same talk
   const attendees = [...picked.map((workerId) => ({ workerId })), ...(visitor.trim() ? [{ visitorName: visitor.trim() }] : [])];
   // F2: the database refuses a talk with no attendee (safety_save_talk, 1412), so the form says that
   // rule where attendees are picked and again beside the Save it keeps disabled.
@@ -80,7 +81,8 @@ export const ToolboxPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
 
   const save = async () => {
     try {
-      await m.saveTalk.mutateAsync({ dayId: detail.day.id, topic, presenter, heldAt: heldAt!, attendees });
+      await m.saveTalk.mutateAsync({ dayId: detail.day.id, topic, presenter, heldAt: heldAt!, attendees, requestId: requestId.current });
+      requestId.current = crypto.randomUUID();   // the next talk is a new request
       setTopic(''); setPresenter(''); setPicked([]); setVisitor('');
     } catch (err) { const { headline, detail: d } = classifyMutationError(err); toast(headline, d, 'warning'); }
   };

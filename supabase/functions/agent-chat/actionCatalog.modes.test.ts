@@ -60,3 +60,14 @@ Deno.test('FR-ACG-080 both-mode prompt tells the model to prefer the new tools; 
   assertStringIncludes(both, 'Prefer the catalog tools');
   assert(both.startsWith(legacy));
 });
+
+Deno.test('#3804 the assistant is told a schedule is in the organisation\'s time zone, in the tool description', () => {
+  const tool = buildTools(true, null, "legacy").find((t) => t.function.name === 'create_automation');
+  assertStringIncludes(JSON.stringify(tool?.function.parameters), "time zone of the organisation");
+});
+
+Deno.test('#3804 the prompt tells the assistant a schedule hour is on the organisation\'s clock, not UTC', () => {
+  const ctx = { featureSwitches: null, role: 'Finance' } as unknown as DeputyContext;
+  const gates = { composeEnabled: true, automationsEnabled: true, invoiceDraftsEnabled: true, remindersEnabled: true };
+  assertStringIncludes(buildPlanAwarePrompt(50, 'Finance', ctx, gates, true), "on the organisation's clock");
+});

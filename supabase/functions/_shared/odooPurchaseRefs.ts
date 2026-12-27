@@ -4,6 +4,7 @@
  * service client, scoped to the org; nothing here trusts the command's payload for a fact the database owns. A value that
  * cannot be resolved is explicit (`unlinked`, `needs-attention`, a named refusal), never a default or a guess.
  */
+import { readOrgDay } from '../../../pmo-portal/src/lib/adapterSeam/orgDay.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../../pmo-portal/src/lib/appError.ts';
 import { fetchAllPages, fetchAllRowsByKeyset } from '../../../pmo-portal/src/lib/pagedRead.ts';
@@ -67,7 +68,8 @@ async function orderCtx(sc: SupabaseClient, orgId: string, c: CaseRow, resolved:
     if (account.status !== 'resolved') return refuse(account.status === 'unlinked' ? 'project-unlinked' : 'project-needs-attention');
     costAccountId = account.accountId;
   }
-  return { companyId: resolved.companyId, currencyId, itemMap: asMap(resolved.config.item_map), unitMap: asMap(resolved.config.unit_map), costAccountId, taxIds: asIds(resolved.config.purchase_tax_ids) };
+  const today = await readOrgDay(sc, orgId);   // the date of an order or bill that carries none is the organisation's day (#3804)
+  return { today, companyId: resolved.companyId, currencyId, itemMap: asMap(resolved.config.item_map), unitMap: asMap(resolved.config.unit_map), costAccountId, taxIds: asIds(resolved.config.purchase_tax_ids) };
 }
 
 type ItemRow = { name: string; quantity: number; rate: number; description: string | null };

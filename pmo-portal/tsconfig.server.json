@@ -220,6 +220,7 @@
     "src/lib/adapterSeam/odoo/stock/stockAdapter.ts",
     "src/lib/adapterSeam/odoo/stock/verdict.ts",
     "src/lib/adapterSeam/odoo/sweep.ts",
+    "src/lib/adapterSeam/orgDay.ts",
     "src/lib/adapterSeam/purchaseOrderRevise.ts",
     "src/lib/adapterSeam/referenceAdapter.ts",
     "src/lib/adapterSeam/refs.ts",
