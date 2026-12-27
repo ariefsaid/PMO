@@ -21,6 +21,8 @@ function KeeperRow({ warehouseId, personId, name, assigned, readOnly, setKeeper,
 
 /** The height of one person's line, to keep the page still when a warehouse is drawn. */
 const PERSON_LINE = 28;
+/** Up to this many tick boxes are all drawn, so search in the page and a screen reader find each one. More would hold the page for seconds. */
+const DRAW_ALL_BOXES = 1000;
 
 function WarehouseKeepers({ warehouseId, people, keeperIds, ...row }: { warehouseId: string; people: { id: string; full_name: string | null }[]; keeperIds: Set<string>; readOnly: boolean; setKeeper: SetKeeper; errorText: (err: unknown) => string }) {
   const shown = useFirstRows(people.length, FIRST_TABLE_ROWS);
@@ -39,10 +41,11 @@ export default function StockKeepers({ readOnly = false }: { readOnly?: boolean 
   if (reads.some((q) => q.isError)) return <ListState variant="error" title={t('setup.keepersPanel.error')} onRetry={() => reads.forEach((q) => { if (q.isError) void q.refetch(); })} />;
   if (reads.some((q) => q.isPending)) return <ListState variant="loading" rows={2} />;
   const candidates = people.data ?? [];
-  // Every warehouse lists every person. Drawn together they are thousands of tick boxes, so each warehouse waits until it is near the screen (#3785).
+  // Every warehouse lists every person. In a large organisation that is thousands of tick boxes, so there each warehouse waits until it is near the screen (#3785).
+  const drawAll = (warehouses.data ?? []).length * candidates.length <= DRAW_ALL_BOXES;
   return <>{(warehouses.data ?? []).slice(0, shown).map((warehouse) => (
     <SettingFieldRow key={warehouse.id} label={`${t('setup.keepersPanel.title')} · ${warehouse.code}`} help={warehouse.name}>
-      <WhenNearViewport minHeight={candidates.length * PERSON_LINE}>
+      <WhenNearViewport force={drawAll} minHeight={candidates.length * PERSON_LINE}>
         <WarehouseKeepers warehouseId={warehouse.id} people={candidates} keeperIds={new Set((keepers.data ?? []).filter((keeper) => keeper.warehouse_id === warehouse.id).map((keeper) => keeper.user_id))} readOnly={readOnly} setKeeper={setKeeper.mutateAsync} errorText={errorText} />
       </WhenNearViewport>
     </SettingFieldRow>
