@@ -4,6 +4,7 @@
  * `load_stock_opening_history` posts the same file atomically through the ledger's one writer. This file only maps.
  */
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { toAppError } from '@/src/lib/appError';
 import type { Database } from '@/src/lib/supabase/database.types';
 import type { StockMovementRow } from '@/src/lib/import/stockMovementHistoryDescriptor';
@@ -51,9 +52,10 @@ const toRow = (r: PreviewReturn): OpeningPreviewRow => ({
 });
 
 export async function previewOpeningHistory(asOf: string, rows: readonly StockMovementRow[]): Promise<OpeningPreviewRow[]> {
-  const { data, error } = await supabase.rpc('preview_stock_opening_history', { p_as_of: asOf, p_lines: lines(rows) });
-  if (error) throw toAppError(error);
-  return (data ?? []).map(toRow);
+  // One answer row per line of the file, and a file holds up to 5,000 lines.
+  const data = await fetchAllPages((from, to) =>
+    supabase.rpc('preview_stock_opening_history', { p_as_of: asOf, p_lines: lines(rows) }).order('row_no').range(from, to));
+  return data.map(toRow);
 }
 
 /** Confirms the file. `requestId` is one id per file: sending the same file again returns the same openings and posts nothing twice. */

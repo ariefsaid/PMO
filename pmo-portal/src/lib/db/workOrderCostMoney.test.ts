@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 import type { WorkOrderCostLine } from './workOrderCosts';
 const fetchRows = vi.hoisted(() => vi.fn());
 const fetchRpc = vi.hoisted(() => vi.fn());
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: {
   from: (table: string) => ({ select: () => ({ in: (_column: string, ids: string[]) => { const result = fetchRows(table, ids); result.limit = () => result; return result; } }) }),
-  rpc: (name: string, args: unknown) => fetchRpc(name, args),
+  rpc: (name: string, args: unknown) => pageable(fetchRpc(name, args)),
 } }));
 import { listWorkOrderCostMoney, listWorkOrderCostLinks, listWorkOrderTimesheetLabels } from './workOrderCostMoney';
 const line = (source: WorkOrderCostLine['source'], recordId: string): WorkOrderCostLine => ({ source, recordId, projectId: 'p', workOrderId: 'w', disciplineId: null, occurredOn: null, reference: null, quantity: null, quantityUnit: null });

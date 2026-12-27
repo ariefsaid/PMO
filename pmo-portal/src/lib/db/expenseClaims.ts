@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { fetchAllByIds, fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import type { Database, Tables } from '@/src/lib/supabase/database.types';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
@@ -330,10 +330,8 @@ interface RouteRpcRow {
 }
 
 export async function getExpenseClaimRoutes(ids: string[]): Promise<ExpenseClaimRoute[]> {
-  if (ids.length === 0) return [];
-  const { data, error } = await supabase.rpc('get_expense_claim_approval_routes', { p_ids: ids });
-  if (error) throwWrite(error);
-  return ((data ?? []) as unknown as RouteRpcRow[]).map(toExpenseClaimRoute);
+  const data = await fetchAllByIds(ids, (group) => supabase.rpc('get_expense_claim_approval_routes', { p_ids: group }));
+  return (data as unknown as RouteRpcRow[]).map(toExpenseClaimRoute);
 }
 
 function toExpenseClaimRoute(r: RouteRpcRow): ExpenseClaimRoute {

@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => {
   const CAP = 1000;
   const tables: Record<string, Array<Record<string, unknown>>> = {};
-  const state = { failFrom: null as number | null };
+  const state = { failFrom: null as number | null, failCode: '57014' };
   const query = (source: Array<Record<string, unknown>>, single = false) => {
     const filters: Array<[string, unknown]> = [];
     const orders: string[] = [];
     let range: [number, number] = [0, CAP - 1];
     const answer = () => {
-      if (state.failFrom !== null && range[0] >= state.failFrom) return { data: null, error: { message: 'page failed', code: '57014' } };
+      if (state.failFrom !== null && range[0] >= state.failFrom) return { data: null, error: { message: 'page failed', code: state.failCode } };
       const rows = source.filter((row) => filters.every(([k, v]) => !(k in row) || row[k] === v));
       rows.sort((a, b) => orders.map((k) => String(a[k]).localeCompare(String(b[k]))).find((n) => n !== 0) ?? 0);
       const page = rows.slice(range[0], Math.min(range[1] + 1, range[0] + CAP));
@@ -26,12 +26,25 @@ const h = vi.hoisted(() => {
     };
     return q;
   };
-  return { CAP, tables, state, from: vi.fn((t: string) => query(tables[t] ?? [])), rpc: vi.fn((f: string) => query(tables[f] ?? [])) };
+  return { CAP, tables, state, from: vi.fn((t: string) => query(tables[t] ?? [])), rpc: vi.fn((f: string, args: Record<string, unknown> = {}) => {
+    // A function that takes ids answers for those ids only.
+    const ids = Object.entries(args).find(([k]) => /_ids$/.test(k))?.[1] as string[] | undefined;
+    return query((tables[f] ?? []).filter((row) => !ids || ids.includes(String(row.procurement_id ?? row.claim_id))));
+  }) };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import { getPoPosition, listPoLines, listPoVariations, listSubcontractAcceptances } from './subcontracts';
 import { getProcurementDetail } from './procurementLifecycle';
+import { attachApprovalRoutes } from './approvalRoutes';
+import { listPackEarned, listWorkOrderEarnedBilled } from './earnedBilled';
+import { getExpenseClaimRoutes } from './expenseClaims';
+import { listProjectIdleCost } from './idleCost';
+import { listOpeningBalances } from './openingBalances';
+import { overContract } from './quantityChanges';
+import { previewOpeningHistory } from './stockOpening';
+import { getPayablesBillHold } from './threeWayMatch';
+import { listWorkOrderCostMoney } from './workOrderCostMoney';
 
 const pad = (n: number) => String(n).padStart(5, '0');
 const many = (row: (id: string) => Record<string, unknown>) => Array.from({ length: 1500 }, (_, i) => row(pad(i)));
@@ -39,7 +52,7 @@ const distinct = (rows: ReadonlyArray<object>, key: string) => new Set(rows.map(
 
 beforeEach(() => {
   for (const t of Object.keys(h.tables)) delete h.tables[t];
-  h.state.failFrom = null;
+  Object.assign(h.state, { failFrom: null, failCode: '57014' });
   h.from.mockClear();
   h.rpc.mockClear();
 });
@@ -89,5 +102,50 @@ describe('#3793 purchase line reads return every line past the 1,000-row cap', (
     h.tables.purchase_order_lines = many((id) => ({ id, po_id: 'po', revision: 1, created_at: 'same' }));
     h.state.failFrom = 1000;
     await expect(listPoLines('po', 1)).rejects.toMatchObject({ code: '57014' });
+  });
+});
+
+describe('#3793 functions that return money rows are read past the 1,000-row cap', () => {
+  it('the cost amounts of one project, which price each cost line', async () => {
+    h.tables.work_order_cost_amounts = many((id) => ({ source: 'timesheet_entry', record_id: id, amount: '1.00', currency: 'IDR' }));
+    const lines = many((id) => ({ source: 'timesheet_entry', recordId: id, projectId: 'p' })) as unknown as Parameters<typeof listWorkOrderCostMoney>[0];
+    expect(Object.keys((await listWorkOrderCostMoney(lines)).timesheet_entry ?? {})).toHaveLength(1500);
+  });
+
+  it('the contract lines, the earned and billed figures and the idle cost', async () => {
+    h.tables.qcr_over_contract = many((id) => ({ boq_item_id: id, rate: 1, contract_quantity: 1, progress_quantity: 1, forecast_quantity: null }));
+    h.tables.project_work_order_earned_billed = many((id) => ({ work_order_id: id, currency: 'IDR', earned: '1.00', earned_lines: 1, unrated_lines: 0, billed: null, billed_complete: true }));
+    h.tables.management_pack_earned = many((id) => ({ project_id: id, currency: 'IDR', earned: '1.00', earned_lines: 1, unrated_lines: 0, work_orders: 1, work_orders_without_progress: 0 }));
+    h.tables.work_order_idle_cost = many((id) => ({ work_order_id: 'w', reason_id: id, reason_label: 'same', minutes: 60, hours: '1.00', headcount_hours: '1.00', hourly_cost: null, people_amount: null, equipment_amount: null, amount: null, currency: 'IDR', reason: 'no-rate' }));
+    expect(distinct(await overContract('p'), 'boq_item_id')).toBe(1500);
+    expect(distinct(await listWorkOrderEarnedBilled('p') as object[], 'workOrderId')).toBe(1500);
+    expect(distinct(await listPackEarned(), 'projectId')).toBe(1500);
+    expect(distinct(await listProjectIdleCost('p'), 'reasonId')).toBe(1500);
+  });
+
+  it('the opening balances, the past work orders and the check of an opening stock file', async () => {
+    h.tables.opening_balances_overview = many((id) => ({ id, kind: 'stock', as_of: '2026-01-01', label: 'same', currency: 'IDR', line_count: 1, lines: [], stock_quantity: 1, stock_value: 1 }));
+    h.tables.work_order_history_report = many((id) => ({ id: `h${id}`, work_order_id: id, label: 'same', closed_on: '2026-01-01', currency: 'IDR', sales_amount: 1, cost_amount: 1, margin: 0 }));
+    h.tables.preview_stock_opening_history = many((id) => ({ row_no: id, verdict: 'ok' }));
+    expect(distinct(await listOpeningBalances(), 'id')).toBe(3000);
+    expect(distinct(await previewOpeningHistory('2026-01-01', []), 'rowNo')).toBe(1500);
+  });
+
+  it('the answer for each id, when a list asks about more ids than one page', async () => {
+    const ids = many((id) => ({ id })).map((r) => String(r.id));
+    h.tables.get_procurement_approval_routes = ids.map((id) => ({ procurement_id: id, route: 'x', reason: 'x', approvers: [], request_amount: 1 }));
+    h.tables.get_expense_claim_approval_routes = ids.map((id) => ({ claim_id: id, route: 'x', reason: 'x', approvers: [], request_amount: 1 }));
+    h.tables.payables_bill_hold = ids.map((id) => ({ procurement_id: id, has_held_bill: true }));
+    expect((await attachApprovalRoutes(ids.map((id) => ({ id, status: 'Requested' })))).filter((r) => r.approvalRoute)).toHaveLength(1500);
+    expect(await getExpenseClaimRoutes(ids)).toHaveLength(1500);
+    expect((await getPayablesBillHold(ids)).size).toBe(1500);
+  });
+
+  it('a refusal still reads as restricted, and a page that fails rejects the read', async () => {
+    h.tables.project_work_order_earned_billed = [];
+    h.state.failFrom = 0;
+    await expect(listWorkOrderEarnedBilled('p')).rejects.toMatchObject({ code: '57014' });
+    h.state.failCode = '42501';
+    expect(await listWorkOrderEarnedBilled('p')).toBe('restricted');
   });
 });

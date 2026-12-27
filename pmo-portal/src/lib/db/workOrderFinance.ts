@@ -73,7 +73,9 @@ export function costAmountRowFromWire(row: Record<string, unknown>): CostAmountR
 export async function listProjectCostAmountRows(projectId: string): Promise<CostAmountRow[]> {
   return fetchAllPages<CostAmountRow>((from, to) =>
     supabase.rpc('work_order_cost_amounts', { p_project_id: projectId })
-      .order('record_id', { ascending: true }).order('source', { ascending: true }).range(from, to));
+      .order('record_id', { ascending: true }).order('source', { ascending: true })
+      // A grouped labour row has no record id: these columns name one group, so two pages never repeat or skip it.
+      .order('work_order_id').order('discipline_id').order('labour_class_id').order('reason').order('quantity_unit').range(from, to));
 }
 
 export async function listProjectCostAmounts(projectId: string): Promise<CostAmountLine[]> {

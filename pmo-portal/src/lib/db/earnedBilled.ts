@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { toAppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { wireValidator, type WireRecord } from '@/src/lib/wireDoc';
 import type { ExactMoney } from '@/src/lib/projectFinances';
 import type { WorkOrderEarnedBilledRow } from '@/src/lib/earnedBilledProfit';
@@ -21,12 +21,13 @@ const count = (raw: unknown, field: string): number => v.int(raw, field, { min: 
 
 /** A caller who may not see revenue is refused by the server (42501): returned as `'restricted'`, never as an empty list. */
 export async function listWorkOrderEarnedBilled(projectId: string): Promise<WorkOrderEarnedBilledRow[] | 'restricted'> {
-  const { data, error } = await supabase.rpc('project_work_order_earned_billed', { p_project: projectId });
-  if (error) {
-    if (error.code === '42501') return 'restricted';
-    throw toAppError(error);
+  try {
+    return parseEarnedBilledRows(await fetchAllPages((from, to) =>
+      supabase.rpc('project_work_order_earned_billed', { p_project: projectId }).order('work_order_id').range(from, to)));
+  } catch (error) {
+    if ((error as { code?: string }).code === '42501') return 'restricted';
+    throw error;
   }
-  return parseEarnedBilledRows(data ?? []);
 }
 
 /** The one parser for the read's rows (the bundle read hands it the same shape, #3249). */
@@ -54,9 +55,8 @@ export interface PackEarnedRow {
 
 /** Earned revenue per project for the management pack; only projects whose revenue the caller may see. */
 export async function listPackEarned(): Promise<PackEarnedRow[]> {
-  const { data, error } = await supabase.rpc('management_pack_earned');
-  if (error) throw toAppError(error);
-  return ((data ?? []) as WireRecord[]).map((r, i) => {
+  const data = await fetchAllPages((from, to) => supabase.rpc('management_pack_earned').order('project_id').order('currency').range(from, to));
+  return (data as WireRecord[]).map((r, i) => {
     const p = `rows[${i}]`;
     return {
       projectId: v.str(r.project_id, `${p}.project_id`), currency: v.str(r.currency, `${p}.currency`),

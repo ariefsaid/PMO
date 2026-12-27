@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 
 /** #2673: the idle cost read maps rows, rejects an unreadable one, and sums exactly. */
 const h = vi.hoisted(() => ({ rpc: vi.fn(), single: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => ({
-  supabase: { rpc: h.rpc, from: () => ({ select: () => ({ maybeSingle: h.single }) }) },
+  supabase: { rpc: (...args: unknown[]) => pageable(h.rpc(...args)), from: () => ({ select: () => ({ maybeSingle: h.single }) }) },
 }));
 import { getIdleCostEnabled, getIdleCostScope, listProjectIdleCost, setIdleCostEnabled, setIdleCostScope, totalIdleAmount, type IdleCostRow } from './idleCost';
 
