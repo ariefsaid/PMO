@@ -30,7 +30,7 @@ import { columnAlignmentClass, isNumericColumn, numericColumnClass } from './dat
 import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/hooks/useTableColumnSizing';
 import { extractNodeText } from './dataTableSort';
 import { rowContentKey, useLiveRowProps } from '@/src/hooks/useLiveRowProps';
-import { FIRST_TABLE_ROWS, useFirstRows } from '@/src/hooks/useFirstRows';
+import { firstTableRows, useFirstRows } from '@/src/hooks/useFirstRows';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useResponsiveColumns } from './useResponsiveColumns';
 import { splitColumnWidths } from './splitColumnWidths';
@@ -219,7 +219,7 @@ export function DataTableGrid<Row>({
     [primaryKey, hasRowMenu, hasSelection],
   );
 
-  const firstRows = useFirstRows(rows.length, FIRST_TABLE_ROWS, wholeRows);
+  const firstRows = useFirstRows(rows.length, firstTableRows(columns), wholeRows);
   const data = useMemo<GridDatum<Row>[]>(() => {
     const leaves = rows.map((row, index) => ({ kind: 'row' as const, id: rowIds[index] ?? String(index), row }));
     if (!groupBy) return firstRows < leaves.length ? leaves.slice(0, firstRows) : leaves;

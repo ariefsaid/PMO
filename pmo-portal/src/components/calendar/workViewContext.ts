@@ -8,6 +8,8 @@ export interface WorkViewContextValue {
   phone: boolean;
   /** Open one item (the host decides: the detail drawer, or the record). `opener` takes focus back on close. */
   open: (item: WorkItem, opener: HTMLElement | null) => void;
+  /** How many items each day holds, while the month still draws only the first of them. Null once it holds them all. */
+  totals: Map<string, number> | null;
   /** What an agenda says when its period holds nothing. */
   empty: React.ReactNode;
 }

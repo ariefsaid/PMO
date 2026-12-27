@@ -2,16 +2,20 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { Role } from '@/src/auth/AuthContext';
 import { can } from '@/src/auth/policy';
 import { orgDayDate, orgDayNow } from '@/src/hooks/useOrgToday';
+import { readProjectView } from '@/src/hooks/useProjectView';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { USER_DIRECTORY_PAGE_SIZE } from '@/src/lib/db/adminUsers';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from '@/src/lib/features';
 import { orderProjectList, type ProjectListHealth } from '@/src/lib/projects/projectListOrder';
+import { repositories } from '@/src/lib/repositories';
+import { preloadRepository } from '@/src/lib/repositories/lazyRepository';
 import type { IntegrationBinding } from '@/src/lib/repositories/types';
 import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
 import { orgSwitchQuery } from './useOrgSwitch';
 import { certificateViewQuery, incidentQuery, incomingPaymentQuery, meetingQuery, procurementDetailQuery, quantityChangeQuery, salesInvoiceQuery, siteReportQuery, subjectDocumentsQuery } from './recordDetails';
+import { companyOptionsQuery } from './useDirectories';
 import { calendarTasksQuery, orgProfilesQuery, taskQuery } from './useTasks';
 import { erpPurchasesQuery, incomingPaymentsQuery, projectConsumptionQuery, salesInvoicesQuery } from './projectArea';
 import { projectMilestoneDatesQuery, projectPickerQuery, projectsQuery } from './useProjects';
@@ -74,11 +78,13 @@ const expiringDocuments: Page = {
 const equipmentAssets: PageReads = ({ identity: { orgId }, start }) => void start(firstPage(equipmentAssetPagesQuery(orgId)));
 
 interface Page { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: PageReads }
-const PAGES: Record<string, Page> = {
+export const PAGES: Record<string, Page> = {
   '/calendar': {
     reads: async ({ params, client, identity, start }) => {
       const { orgId } = identity;
       const pickerKey = projectPickerQuery(orgId).queryKey;
+      // The phases follow the project list. Their code loads now, so they start before the page draws (#3785).
+      preloadRepository(repositories.milestone);
       const picker = client.getQueryData(projectKeys.all(orgId)) ? undefined : start(projectPickerQuery(orgId));
       const [{ loadWindowFor, localeWeekStart, parseWorkDate }, { getDateFnsLocale }] = await Promise.all([import('@/src/lib/calendar/workCalendar'), import('@/src/lib/locale/dateFnsLocale')]);
       if (!identity.isCurrent()) return;
@@ -107,6 +113,15 @@ const PAGES: Record<string, Page> = {
   '/finance/receivables': receivableInvoices,
   '/finance/receivables/invoices': receivableInvoices,
   '/finance/receivables/payments': receivables,
+  // The purchase form shows its project and supplier lists at once. A person who may also record documents first chooses what they have.
+  '/procurement/new': {
+    feature: 'procurement',
+    reads: ({ identity: { orgId }, start, may }) => {
+      if (may('create', 'procDoc')) return;
+      void start(projectsQuery(orgId));
+      void start(companyOptionsQuery(orgId));
+    },
+  },
   '/projects/work-in-hand': { reads: workInHandReads },
   '/finance/work-in-hand': { feature: 'revenue', reads: workInHandReads },
   '/sales': {
@@ -301,8 +316,7 @@ const PAGES: Record<string, Page> = {
     },
   },
   '/projects': {
-    reads: async ({ client, identity, start, may }) => {
-      const { readProjectView } = await import('@/src/hooks/useProjectView');
+    reads: ({ client, identity, start, may }) => {
       if (!['table', 'cards'].includes(readProjectView())) return;
       const { orgId, userId, profileRole, builtInRoleKey } = identity;
       // The caller waits for the list and the flags first: both set the order, so both set which rows are on the first page.
@@ -313,13 +327,12 @@ const PAGES: Record<string, Page> = {
       const viewer = { orgId, userId, role: profileRole, builtInRole: builtInRoleKey };
       void start(projectsDeliverySummaryQuery(viewer, ids));
       if (may('edit', 'budgetLine')) void start(projectsMoneyCollectionQuery(viewer, ids));
-      if (may('view', 'workInHand')) void start(workInHandQuery(orgId));
     },
   },
 };
 
 /** A record page's first reads, by the start of its address. The reads carry the record's id from the address. */
-const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: (id: string, context: Parameters<PageReads>[0]) => void }> = {
+export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: (id: string, context: Parameters<PageReads>[0]) => void }> = {
   '/equipment/assets/': {
     reads: (assetId, { client, identity, start, may }) => {
       const { orgId } = identity;

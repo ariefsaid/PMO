@@ -394,6 +394,12 @@ describe('Calendar — move 1: an empty month says so, a failed read retries', (
     expect(calendarState.refetch).not.toHaveBeenCalled();
   });
 
+  it('knows its month at the first draw, so the grid is never drawn empty first (#3785)', () => {
+    renderPage();
+    expect(calendarState.taskWindows[0]).not.toBeNull();
+    expect(new Set(calendarState.taskWindows.map((w) => JSON.stringify(w))).size).toBe(1);
+  });
+
   it('asks for milestones only inside the visible window, and only once the window is known', () => {
     renderPage();
     const reads = calendarState.milestoneReads;

@@ -119,6 +119,7 @@ test('JOB-M8 Admin sets monthly capacity and Executive checks work in hand on da
 
     await page.goto('/projects');
     const unsetProjectsCard = page.getByTestId('projects-work-in-hand');
+    await unsetProjectsCard.scrollIntoViewIfNeeded();
     await expect(unsetProjectsCard).toBeVisible();
     await expect(unsetProjectsCard.getByTestId('projects-work-in-hand-months')).toContainText('No monthly capacity set');
 
@@ -148,6 +149,7 @@ test('JOB-M8 Admin sets monthly capacity and Executive checks work in hand on da
 
     await page.goto('/projects');
     const projectsCard = page.getByTestId('projects-work-in-hand');
+    await projectsCard.scrollIntoViewIfNeeded();
     await expect(projectsCard).toBeVisible();
     await expect(projectsCard.getByTestId('projects-work-in-hand-months')).toContainText(expectedMonths);
     await expect(projectsCard.getByTestId('projects-work-in-hand-months')).toContainText(`${otherCurrency} not included in months (no conversion)`);

@@ -1252,7 +1252,9 @@ const EMPTY_BARS: EventCalendarSegment[] = []
  * `rowStart` returns the row's TRUE start for colStart/colSpan day math.
  */
 function useEventCalendarWeek<TData = unknown>(
-  day: Date
+  day: Date,
+  /** pmo: false = the caller draws no bars, so they are not placed (#3785). */
+  enabled = true
 ): {
   bars: EventCalendarSegment<TData>[]
   laneCount: number
@@ -1267,6 +1269,11 @@ function useEventCalendarWeek<TData = unknown>(
     { bars: EventCalendarSegment<TData>[]; rowStart: Date | null }
   >(
     () => {
+      if (!enabled)
+        return {
+          bars: EMPTY_BARS as EventCalendarSegment<TData>[],
+          rowStart: null,
+        }
       const index = instance.internals.getIndex()
       const match = index.weekRows.find((r) => {
         const startMs = zonedStartOfDay(r.rowStart, timeZone).getTime()
