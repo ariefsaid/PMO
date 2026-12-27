@@ -29,12 +29,12 @@
  * A second class (#3803): a fixed `.limit(n)` that nobody reports. A read that stops at 500 or 200 rows hides the rest with no sign, as
  * the cap of 1,000 did. In `pmo-portal/src/lib/{db,repositories,routeQueries}` a `.limit(n)` with a number or a constant of the same
  * file (2 to 1,000) is an unreported limit unless the call reads one row more (`limit + 1`) or its function names `truncated` or
- * `hasMore`. Existing ones are counted per file in `scripts/unreported-limits-baseline.json`: a count above it fails, a count
- * below it fails as stale (`--update-limits` lowers it), and a file that is not in it must be at zero.
+ * `hasMore`. The last way out is `// bounded: <reason>` on the line of the `.limit(` or the line above it: a chunk of ids as long
+ * as the limit, a cap the database enforces, a deliberate "at most 2". An empty reason does not count. There is no baseline.
  *
- * Run: node scripts/check-unpaged-reads.mjs [--self-test] [--update-limits]
+ * Run: node scripts/check-unpaged-reads.mjs [--self-test]
  */
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, relative } from 'node:path';
 
@@ -116,16 +116,23 @@ export function findOffenders(file, src, { lists, keys } = { lists: new Set(), k
 }
 
 const LIMIT_DIRS = ['pmo-portal/src/lib/db', 'pmo-portal/src/lib/repositories', 'pmo-portal/src/lib/routeQueries'];
-const LIMIT_BASELINE = 'scripts/unreported-limits-baseline.json';
 const REPORTS_CUT = /truncated|hasMore|has_more/;
 
-/** `.limit(n)` calls whose cut nobody reports: the key text of each, `limit n`. */
+const BOUNDED_REASON = /\/\/\s*bounded:\s*\S/;
+
+/**
+ * `.limit(n)` calls whose cut nobody reports: the key text of each, `limit n`. A limit is accepted when the call reads one
+ * row more, its function reports the cut, or `// bounded: <reason>` stands on its line or the line directly above.
+ */
 export function findUnreportedLimits(src) {
-  src = src.replace(/^\s*(\*|\/\*|\/\/).*$/gm, '');
+  const lines = src.split('\n');
+  src = src.replace(/^[ \t]*(\*|\/\*|\/\/).*$/gm, '');
   const constant = (name) => new RegExp(`const ${name}\\s*=\\s*([\\d_]+)`).exec(src)?.[1];
   const out = [];
   for (const m of src.matchAll(/\.limit\(\s*([\w]+)(\s*\+\s*1)?\s*[,)]/g)) {
     if (m[2]) continue; // one row more than it shows: the caller can say that the list is cut
+    const line = src.slice(0, m.index).split('\n').length - 1;
+    if (BOUNDED_REASON.test(lines[line] ?? '') || BOUNDED_REASON.test(lines[line - 1] ?? '')) continue;
     const n = Number((/^\d/.test(m[1]) ? m[1] : constant(m[1]) ?? '0').replace(/_/g, ''));
     if (n < 2 || n > ROW_CAP) continue; // one row is a lookup; above the cap is the first class
     const before = src.slice(0, m.index);
@@ -430,6 +437,11 @@ function selfTest() {
     ['a limit whose function reports the cut', "export async function list() { const r = await supabase.from('t').select('*').limit(50); return { rows: r.data, truncated: r.data.length === 50 }; }", ''],
     ['a one row lookup', "export async function one() { return supabase.from('t').select('*').limit(1); }", ''],
     ['a limit that is a page size', "export async function page(limit) { return supabase.from('t').select('*').limit(limit); }", ''],
+    ['a limit with a reason on its line', "export async function a() { return supabase.from('t').select('*').limit(10); // bounded: one row per stage key\n}", ''],
+    ['a limit with a reason on the line above', "export async function a() {\n  // bounded: the database allows 15 rows\n  return supabase.from('t').select('*').limit(15);\n}", ''],
+    ['a limit with an empty reason', "export async function a() { return supabase.from('t').select('*').limit(10); // bounded:\n}", 'limit 10'],
+    ['a limit with a reason two lines above', "export async function a() {\n  // bounded: the database allows 15 rows\n  const q = supabase.from('t').select('*');\n  return q.limit(15);\n}", 'limit 15'],
+    ['a limit with a different comment', "export async function a() { return supabase.from('t').select('*').limit(10); // it is short\n}", 'limit 10'],
     ['two functions, only the second reports', "export async function a() { return supabase.from('t').select('*').limit(10); }\nexport async function b() { return { hasMore: true, rows: await supabase.from('t').select('*').limit(10) }; }", 'limit 10'],
   ];
   for (const [name, src, want] of limitCases) if (limits(src) !== want) fails.push(`${name}: got "${limits(src)}", want "${want}"`);
@@ -450,29 +462,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const named = compare(byName.map(whatOf), reasoned);
     fresh.push(...byName.filter((k) => named.fresh.includes(whatOf(k))));
     stale.push(...named.stale);
-    // Second class: fixed limits nobody reports, counted per file against the baseline.
-    const counted = {};
+    // Second class: a fixed limit needs a report of the cut or a written `// bounded: reason`.
     for (const dir of LIMIT_DIRS) for (const f of listFiles(resolve(REPO, dir)).sort()) {
       const n = findUnreportedLimits(readFileSync(f, 'utf8')).length;
-      if (n > 0) counted[relative(REPO, f)] = n;
-    }
-    if (process.argv.includes('--update-limits')) {
-      writeFileSync(resolve(REPO, LIMIT_BASELINE), `${JSON.stringify(counted, null, 2)}\n`);
-      console.log(`check-unpaged-reads: baseline of unreported limits written (${Object.keys(counted).length} files)`);
-      process.exit(0);
-    }
-    const baseline = JSON.parse(readFileSync(resolve(REPO, LIMIT_BASELINE), 'utf8'));
-    for (const [file, n] of Object.entries(counted)) {
-      if (n > (baseline[file] ?? 0)) fresh.push(`${file} :: ${n} unreported limit(s), baseline ${baseline[file] ?? 0}`);
-    }
-    for (const [file, n] of Object.entries(baseline)) {
-      if ((counted[file] ?? 0) < n) stale.push(`${file} :: baseline ${n}, now ${counted[file] ?? 0} (run node scripts/check-unpaged-reads.mjs --update-limits)`);
+      if (n > 0) fresh.push(`${relative(REPO, f)} :: ${n} unreported limit(s)`);
     }
     if (fresh.length || stale.length) {
-      for (const k of fresh) console.error(`UNPAGED READ: ${k}\n  add .range()/.limit()/pagedRead (or allowlist with a reason if provably bounded).\n  For a fixed .limit(n): read every page, or read one row more (.limit(n + 1)) and report that the list is cut.`);
+      for (const k of fresh) console.error(`UNPAGED READ: ${k}\n  add .range()/.limit()/pagedRead (or allowlist with a reason if provably bounded).\n  For a fixed .limit(n): read every page, read one row more (.limit(n + 1)) and report that the list is cut, or write "// bounded: <what enforces it>" on the line.`);
       for (const k of stale) console.error(`STALE ALLOWLIST ENTRY: ${k}\n  no longer an offender; remove it`);
       process.exit(1);
     }
-    console.log(`check-unpaged-reads OK (${offenders.length} with a written reason, ${Object.values(counted).reduce((a, b) => a + b, 0)} unreported limits at their baseline, 0 new)`);
+    console.log(`check-unpaged-reads OK (${offenders.length} with a written reason, 0 unreported limits)`);
   }
 }
