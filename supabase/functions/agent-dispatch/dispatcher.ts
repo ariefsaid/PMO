@@ -58,7 +58,7 @@ export interface ServiceClientLike {
 
 /**
  * selectDueSchedules — reads enabled, non-archived kind='schedule' automations under service_role
- * (agent_automations metadata only), then filters in-JS by cronMatches against `now` (FR-AAN-011,
+ * (agent_automations metadata only), then keeps the ones with a due slot at or before `now` (`latestDueSlot`, FR-AAN-011,
  * AC-AAN-021). Cron matching is done in-JS, not SQL, because pg_cron-syntax parsing in a SQL
  * predicate is not portable — the DB predicate narrows to enabled/live/schedule-kind only.
  *
@@ -79,9 +79,7 @@ export async function selectDueSchedules(sb: ServiceClientLike, now: Date): Prom
     };
   };
   const { data, error } = await builder
-    // Trimmed from '*' to AutomationRow's 11 fields (drops created_at, updated_at,
-    // last_fired_at — verified unread from returned rows; last_fired_at is a WHERE arg
-    // only in the claim path, not this read).
+    // Only the fields this path reads. created_at and last_fired_at decide which slot is still due (#3804).
     .select('id,kind,owner_id,org_id,prompt,schedule,trigger_on,condition,enabled,archived_at,timeout_s,created_at,last_fired_at')
     .eq('kind', 'schedule')
     .eq('enabled', true)

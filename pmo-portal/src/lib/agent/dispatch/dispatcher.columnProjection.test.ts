@@ -9,7 +9,7 @@
  * `vi.fn().mockReturnValue(...)` chains). This file is a NEW, purpose-built fake — mirroring the
  * Deno moneyOutboxDeps.test.ts fix for the same PR — that DOES simulate the real projection: it
  * seeds one full raw DB row (every real `agent_automations` column, including the ones the trim
- * DROPS: created_at/updated_at/last_fired_at) and returns only the columns actually named in the
+ * DROPS: updated_at) and returns only the columns actually named in the
  * `.select()` string, throwing (simulating PostgREST's `42703`) if a requested column is absent.
  */
 import { describe, it, expect } from 'vitest';
@@ -20,13 +20,12 @@ import type { ServiceClientLike } from '../../../../../supabase/functions/agent-
 // — it's an internal helper of runDispatchTick. Its `.select(...)` string was byte-for-byte identical
 // to selectDueSchedules's; since issue 2255 it additionally selects `created_at` (an organization with
 // no cursor row yet starts polling at the earliest created_at among its own enabled trigger
-// automations). selectDueSchedules's list is unchanged — this file still proves THAT projection
+// automations). Since #3804 selectDueSchedules also selects `created_at` and `last_fired_at` — this file still proves THAT projection
 // round-trips (every field selectDueSchedules's callers read survives it), without exporting an
 // internal function just to test it.
 
 /** Every column the real `agent_automations` table has — a superset of the fields selectDueSchedules
- *  selects, plus the ones that call site drops (created_at, updated_at, last_fired_at; selectEnabledTriggers
- *  additionally selects created_at since issue 2255). */
+ *  selects, plus the one that call site drops (updated_at). */
 function fullRawRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: 'auto-1',
@@ -78,6 +77,7 @@ function makeProjectingClient(rows: Record<string, unknown>[]): ServiceClientLik
         },
       };
     },
+    rpc: async () => ({ data: 'UTC', error: null }),   // the organisation's time zone (#3804)
   } as unknown as ServiceClientLike;
 }
 
@@ -93,11 +93,11 @@ describe('AC-COLPROJ-AGENT — selectDueSchedules honours its trimmed agent_auto
       prompt: 'summarize my overdue tasks', schedule: '* * * * *', enabled: true,
       archived_at: null, timeout_s: 90,
     });
-    // The trimmed-away columns are genuinely absent from the projected row (not just unread) —
+    // created_at and last_fired_at decide which slot is still due (#3804), so the read asks for them.
+    expect(rows[0]).toMatchObject({ created_at: '2026-01-01T00:00:00Z', last_fired_at: null });
+    // The trimmed-away column is genuinely absent from the projected row (not just unread) —
     // proves the projection, and therefore the over-fetch reduction, is real.
-    expect('created_at' in rows[0]).toBe(false);
     expect('updated_at' in rows[0]).toBe(false);
-    expect('last_fired_at' in rows[0]).toBe(false);
   });
 
   it('filters by cronMatches using the projected `schedule` field (proves `schedule` round-trips through the projection)', async () => {
