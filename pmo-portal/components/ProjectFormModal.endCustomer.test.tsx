@@ -131,6 +131,7 @@ describe('AC-EC-002 — optional End customer combobox', () => {
       expect(onSave).toHaveBeenCalledWith(
         'p1',
         expect.objectContaining({ end_client_id: END_ID }),
+        expect.objectContaining({ id: 'p1' }),
       ),
     );
   });
@@ -160,6 +161,7 @@ describe('AC-EC-002 — optional End customer combobox', () => {
       expect(onSave).toHaveBeenCalledWith(
         'p1',
         expect.objectContaining({ end_client_id: null }),
+        expect.objectContaining({ id: 'p1' }),
       ),
     );
   });

@@ -82,7 +82,7 @@ export const CREATE_AUTOMATION_SCHEMA = {
       description: 'schedule = cron-driven; trigger = event-driven (procurement status events).',
     },
     prompt: { type: 'string' as const, maxLength: 2000, description: 'The goal handed to the agent loop when it fires.' },
-    schedule: { type: 'string' as const, description: "Cron expression; required when kind='schedule'." },
+    schedule: { type: 'string' as const, description: "Cron expression in the time zone of the organisation (08:00 means 08:00 on the organisation's clock, not UTC); required when kind='schedule'." },
     trigger_on: {
       type: 'object' as const,
       required: ['source', 'event'] as string[],

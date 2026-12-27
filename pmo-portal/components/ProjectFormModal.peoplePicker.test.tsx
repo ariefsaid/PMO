@@ -88,7 +88,7 @@ describe('ProjectFormModal manager picker finds a newly invited manager (#3486)'
     expect(picker).toHaveAttribute('aria-expanded', 'false');
     expect(picker).toHaveTextContent(label);
     await userEvent.click(screen.getByRole('button', { name: 'Save project' }));
-    expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ project_manager_id: managerId }));
+    expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ project_manager_id: managerId }), expect.objectContaining({ id: 'p1' }));
   });
 
   it('labels a nameless manager by email and finds them by an email search', async () => {

@@ -33,6 +33,7 @@ function headerLabel<Row>(col: Column<Row>): string {
 function columnCellType<Row>(col: Column<Row>): CellType {
   if (col.exportType) return col.exportType;
   if (col.kind === 'date') return 'date';
+  if (col.align === 'num') return 'number'; // a right-aligned column holds figures; a figure the database sends as text is still a number
   if (col.kind === 'money' || col.kind === 'number' || col.kind === 'percent') return 'number';
   return 'text';
 }

@@ -88,9 +88,9 @@ export const companyRepository: CompanyRepository = {
     }
     return row;
   },
-  update: async (id, input) => {
+  update: async (id, input, opened) => {
     const kind = erpPartyDocKind(input.type);
-    if (routeDomainWrite('companies') !== 'external' || !kind) return wrap(() => updateCompany(id, input));
+    if (routeDomainWrite('companies') !== 'external' || !kind) return wrap(() => updateCompany(id, input, opened));
     const shortName = input.short_name;
     if (shortName !== undefined) {
       const current = await wrap(() => getCompany(id));
@@ -123,7 +123,7 @@ export const contactRepository: ContactRepository = {
     const result = await dispatchCreate('companies', {...input, erp_doc_kind: 'contact'}, undefined);
     return result.canonical as unknown as ContactRow;
   },
-  update: (id, input) => wrap(() => updateContact(id, input)),
+  update: (id, input, opened) => wrap(() => updateContact(id, input, opened)),
   archive: (id) => wrap(() => archiveContact(id)),
   delete: (id) => wrap(() => deleteContact(id)),
   listActivities: (id) => wrap(() => listActivities(id)),

@@ -5,6 +5,7 @@
  * fact the database owns. A value that cannot be resolved is explicit (`unlinked`, a named refusal), never a default or a guess.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readOrgDay } from '../../../pmo-portal/src/lib/adapterSeam/orgDay.ts';
 import { AppError } from '../../../pmo-portal/src/lib/appError.ts';
 import { AdapterError, type AdapterCommand } from '../../../pmo-portal/src/lib/adapterSeam/contract.ts';
 import { resolveExternalRef, type ExternalRefsLookupClient } from '../../../pmo-portal/src/lib/adapterSeam/refs.ts';
@@ -196,7 +197,7 @@ export async function resolveOdooInvoiceCommandMaterial(
   }));
   const reference = resolveClientReference({ invoice: draft.referenceNumber, workOrderPo, projectContractRef: contractRef });
   const input: PmoInvoice = {
-    id: draft.id, customerId: draft.customerId ?? '', invoiceDate: draft.invoiceDate ?? new Date().toISOString().slice(0, 10),
+    id: draft.id, customerId: draft.customerId ?? '', invoiceDate: draft.invoiceDate ?? await readOrgDay(sc, orgId),
     currency: draft.currency ?? '', lines, referenceNumber: draft.referenceNumber, workOrderPoNumber: workOrderPo, projectContractRef: contractRef,
   };
 
@@ -322,7 +323,7 @@ export function resolveOdooInvoiceInputs(sc: SupabaseClient, orgId: string, comm
       return { ...item, description, quantity: 1, unitPrice: l.amount };
     });
     const reference = resolveClientReference({ invoice: draft.referenceNumber, workOrderPo, projectContractRef: contractRef });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = draft.invoiceDate ? '' : await readOrgDay(sc, orgId);   // the organisation's day, read only when the invoice has no date (#3804)
     const input: PmoInvoice = {
       id: draft.id, customerId: draft.customerId ?? '', invoiceDate: draft.invoiceDate ?? today, currency: draft.currency ?? '', lines,
       referenceNumber: draft.referenceNumber, workOrderPoNumber: workOrderPo, projectContractRef: contractRef,

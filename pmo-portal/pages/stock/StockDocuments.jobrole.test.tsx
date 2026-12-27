@@ -7,7 +7,7 @@
  * same journey; the config (`pages/stock/stockLists.ts`) already names them.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -29,6 +29,7 @@ const exported = vi.hoisted(() => ({ exportXlsx: vi.fn() }));
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: exported.exportXlsx, busy: false }) }));
 
 import StockDocuments from './StockDocuments';
+import { STOCK_DOCUMENTS_PAGE_SIZE } from '@/src/lib/routeQueries/stockReads';
 
 const doc = (n: number, over: Record<string, unknown> = {}) => ({
   id: `d${n}`, number: `ISS-${n}`, kind: 'issue', status: 'Posted', warehouse_id: 'w1', to_warehouse_id: null,
@@ -79,5 +80,20 @@ describe('AC-3285 documents register — the Storekeeper’s job', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
     expect(exported.exportXlsx).toHaveBeenCalled();
     expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
+  });
+
+  it('REQ-23 the export holds every document of the filter, not only the pages loaded (a full first page, then five more)', async () => {
+    const size = STOCK_DOCUMENTS_PAGE_SIZE;
+    h.list.mockImplementation(async (f: { before?: unknown } = {}) => (f.before
+      ? Array.from({ length: 5 }, (_, n) => doc(size + n + 1, { created_at: `2026-09-01T00:00:${String(n).padStart(2, '0')}Z` }))
+      : Array.from({ length: size }, (_, n) => doc(n + 1, { created_at: `2026-10-30T00:${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}Z` }))));
+    h.count.mockResolvedValue(size + 5);
+    renderPageAt('/stock/documents');
+    expect(await screen.findByText('ISS-1')).toBeInTheDocument();
+    const menu = screen.queryAllByRole('button', { name: /export & import/i }).concat(screen.queryAllByRole('button', { name: /^options$/i }));
+    await userEvent.click(menu[0]!);
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    await waitFor(() => expect(exported.exportXlsx).toHaveBeenCalled());
+    expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBe(size + 5);
   });
 });

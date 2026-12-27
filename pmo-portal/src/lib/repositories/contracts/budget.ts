@@ -62,6 +62,8 @@ export interface BudgetRepository {
   /** #495 import probes — see `src/lib/db/budgetImportSkip.ts` for why each is scoped as it is. */
   findImportTargetDraft(projectId: string): Promise<{ id: string } | null>;
   findImportedLine(versionId: string, importKey: string): Promise<{ id: string } | null>;
+  /** Every line an import wrote into a Draft budget: the preview marks a file row that is already there. */
+  listImportedDraftLines(): Promise<import('@/src/lib/db/budgetImportSkip').ImportedDraftLine[]>;
   cloneVersion(versionId: string): Promise<string>;
   /** HIGH-C: returns the ERP push CONSEQUENCE (the PMO transition itself either succeeded or threw).
    *  Never `void` — a push that failed (or never reached the edge function) must be surfaced.

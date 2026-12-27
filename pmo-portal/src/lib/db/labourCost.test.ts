@@ -88,17 +88,17 @@ describe('labour cost IO (#2670)', () => {
   it('rename refuses an empty or over-60 name before the database, and sends the trimmed name', async () => {
     await expect(renameLabourClass('c1', '   ')).rejects.toMatchObject({ code: 'validation' });
     await expect(renameLabourClass('c1', 'x'.repeat(61))).rejects.toBeInstanceOf(AppError);
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await renameLabourClass('c1', '  Renamed  ');
     expect(h.calls.update).toEqual([{ name: 'Renamed' }]);
     expect(h.calls.eq).toContainEqual(['id', 'c1']);
   });
 
   it('archive stamps or clears; rates list only live ones, newest effective first, money as text', async () => {
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await setLabourClassArchived('c1', true);
     expect((h.calls.update.at(-1) as Record<string, unknown>).archived_at).toBeTruthy();
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await setLabourClassArchived('c1', false);
     expect((h.calls.update.at(-1) as Record<string, unknown>).archived_at).toBeNull();
 

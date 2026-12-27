@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { assertSaved, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
@@ -120,6 +120,7 @@ export async function recordClearanceStates(personId: string, itemIds: string[],
   if (insertError) fail(insertError);
 }
 export async function clearClearanceState(personId: string, itemId: string): Promise<void> {
-  const { error } = await supabase.from('person_clearances').delete().eq('person_id', personId).eq('item_id', itemId);
+  const { data, error } = await supabase.from('person_clearances').delete().eq('person_id', personId).eq('item_id', itemId).select('item_id');
   if (error) fail(error);
+  assertSaved(data);
 }

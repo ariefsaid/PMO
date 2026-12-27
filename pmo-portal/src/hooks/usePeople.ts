@@ -53,7 +53,7 @@ export function usePeopleMutations() {
     return qc.invalidateQueries({ queryKey: ['people'] });
   };
   const create = useMutation({ mutationFn: (v: PersonInput) => repo.create(v), onSuccess: refresh });
-  const update = useMutation({ mutationFn: (v: { id: string; input: PersonInput & { code: string } }) => repo.update(v.id, v.input), onSuccess: refresh });
+  const update = useMutation({ mutationFn: (v: { id: string; input: PersonInput & { code: string }; opened?: Partial<PersonInput> }) => repo.update(v.id, v.input, v.opened), onSuccess: refresh });
   const markLeft = useMutation({ mutationFn: (v: { id: string; leftOn: string }) => repo.markLeft(v.id, v.leftOn), onSuccess: () => Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['crews'] }), qc.invalidateQueries({ queryKey: ['crew-members'] }), qc.invalidateQueries({ queryKey: ['crew-workers'] })]) });
   return { create, update, markLeft };
 }

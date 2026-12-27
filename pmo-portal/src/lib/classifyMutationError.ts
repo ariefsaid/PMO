@@ -304,6 +304,25 @@ function refusalDetail(err: unknown): string | undefined {
 }
 
 /**
+ * #3799/#3797: the two sentences for a save that changed nothing (`SAV_NOT_SAVED`) or hit a record that changed after it was
+ * opened (`SAV_CHANGED`). The `refusals` entry is the headline and `<CODE>_detail` the second line, in the person's language;
+ * until the catalogue loads, the English fallback shows.
+ */
+function saveRefusalLines(err: unknown): { headline: string; detail: string } | undefined {
+  const r = parseRefusal(err);
+  if (r?.family !== 'SAV') return undefined;
+  const headline = r.code === 'SAV_CHANGED' ? 'This record changed since you opened it. Nothing was saved.' : 'Nothing was saved.';
+  if (!i18next.isInitialized) return { headline, detail: '' };
+  const lng = i18next.language;
+  if (!i18next.hasResourceBundle(lng, 'refusals')) {
+    void i18next.loadNamespaces('refusals');
+    return { headline, detail: '' };
+  }
+  const lookup = (key: string) => catalogueSentence(i18next.t.bind(i18next), key);
+  return { headline: lookup(`refusals:${r.code}`) || headline, detail: lookup(`refusals:${r.code}_detail`) };
+}
+
+/**
  * #2587 (migration 1070): a second open task for the same record. The pre-insert guard raises 23505 with this message
  * (naming the existing task in `details`); the partial unique indexes are the concurrency backstop and raise a bare
  * 23505. Both read the same to the user, who is told to open the task that exists.
@@ -430,6 +449,9 @@ export function classifyMutationError(
       : templateRule[1] === 'RECORD' ? "This template can't be used on that record" : 'The template needs a fix';
     return { headline, detail: templateRule[2], rawDetail, classification };
   }
+
+  const saveRefusal = saveRefusalLines(err);
+  if (saveRefusal) return { ...saveRefusal, rawDetail, classification };
 
   if (openTaskForRecord) return { headline: 'A task is already open', detail, rawDetail, classification };
 

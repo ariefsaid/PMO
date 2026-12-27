@@ -1,5 +1,5 @@
 /**
- * Text cells that hold a number with one dot and three digits ("1.250") have two readings: one thousand two hundred
+ * Text cells that hold a number with one dot or comma and three digits ("1.250", "2,500") have two readings: one thousand two hundred
  * fifty (Indonesian grouping) or one and a quarter (decimal point). Only the file's author knows which, so the import
  * asks once per file. A number cell in an .xlsx is never ambiguous. Pure: no React, no locale.
  */
@@ -9,16 +9,23 @@ export type NumberReading = 'thousands' | 'decimal';
 export type TextCellMask = readonly (readonly boolean[])[] | undefined;
 
 // A leading zero ("0.250") has only the decimal reading, so it is not ambiguous.
-const AMBIGUOUS = /^[-+]?[1-9]\d{0,2}\.\d{3}$/;
+const AMBIGUOUS_DOT = /^[-+]?[1-9]\d{0,2}\.\d{3}$/;
+// The same with a comma ("2,500"). "0,250" and "0x10" are not ambiguous: the parser refuses them with a sentence.
+const AMBIGUOUS_COMMA = /^[-+]?[1-9]\d{0,2},\d{3}$/;
+const ambiguous = (text: string): boolean => AMBIGUOUS_DOT.test(text) || AMBIGUOUS_COMMA.test(text);
 const THOUSANDS_ONLY = /^[-+]?[1-9]\d{0,2}(\.\d{3}){2,}$/;
 
-export const isAmbiguousNumberText = (text: string): boolean => AMBIGUOUS.test(text.trim());
+export const isAmbiguousNumberText = (text: string): boolean => ambiguous(text.trim());
 
 export interface AmbiguousNumbers {
   /** How many cells have two readings. */
   count: number;
   /** The first such cell's text, as the example in the question. */
   example: string | null;
+  /** The file has both dotted and comma cells. The one choice then reads both the same way. */
+  mixed: boolean;
+  /** How many of those cells use a dot. */
+  dots: number;
   /** Row index (into `rows`) → the columns of that row's ambiguous cells. */
   cells: ReadonlyMap<number, readonly number[]>;
 }
@@ -28,17 +35,19 @@ export function findAmbiguousNumbers(rows: readonly (readonly string[])[], textC
   const cells = new Map<number, number[]>();
   let count = 0;
   let example: string | null = null;
+  let dots = 0;
   rows.forEach((row, r) => {
     for (const c of columns) {
       const text = row[c]?.trim() ?? '';
-      if (textCells?.[r]?.[c] && AMBIGUOUS.test(text)) {
+      if (textCells?.[r]?.[c] && ambiguous(text)) {
         count += 1;
+        if (AMBIGUOUS_DOT.test(text)) dots += 1;
         example ??= text;
         cells.set(r, [...(cells.get(r) ?? []), c]);
       }
     }
   });
-  return { count, example, cells };
+  return { count, example, cells, mixed: dots > 0 && dots < count, dots };
 }
 
 /**
@@ -53,9 +62,12 @@ export function applyNumberReading(rows: string[][], textCells: TextCellMask, co
     for (const c of columns) {
       const text = row[c]?.trim() ?? '';
       if (!textCells[r]?.[c]) continue;
-      if (THOUSANDS_ONLY.test(text) || (reading === 'thousands' && AMBIGUOUS.test(text))) {
+      if (THOUSANDS_ONLY.test(text) || (reading === 'thousands' && ambiguous(text))) {
         next ??= [...row];
-        next[c] = text.replace(/\./g, '');
+        next[c] = text.replace(/[.,]/g, '');
+      } else if (reading === 'decimal' && AMBIGUOUS_COMMA.test(text)) {
+        next ??= [...row];
+        next[c] = text.replace(',', '.');
       }
     }
     return next ?? row;
@@ -65,5 +77,5 @@ export function applyNumberReading(rows: string[][], textCells: TextCellMask, co
 /** The example's two readings as plain numbers (1250 and 1.25), for the reader's number format to show. */
 export function readingsOf(example: string): Record<NumberReading, number> {
   const text = example.trim();
-  return { thousands: Number(text.replace(/\./g, '')), decimal: Number(text) };
+  return { thousands: Number(text.replace(/[.,]/g, '')), decimal: Number(text.replace(',', '.')) };
 }

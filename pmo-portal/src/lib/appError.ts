@@ -95,3 +95,17 @@ export function toAppError(err: unknown): AppError {
 export function assertWriteLanded(data: unknown[] | null | undefined, message: string): void {
   if (!data?.length) throw new AppError(message, '42501');
 }
+
+/** The `refusals` sentence (en and id) for a write that touched no row. Its code prefix is read by `parseRefusal`. */
+export const NOT_SAVED_MESSAGE = 'SAV_NOT_SAVED: nothing was saved';
+/** Code of an {@link assertSaved} refusal. It is not 42501: the row may be gone, hidden, or not yours, and the screen cannot tell which. */
+export const NOT_SAVED_CODE = 'SAV01';
+
+/**
+ * `assertWriteLanded` for a write whose only message is "nothing was saved" (#3799). The sentence is the catalogue entry
+ * `refusals:SAV_NOT_SAVED`, so it reads in the person's language. Append `.select('id')` to the update or delete, then pass `data`.
+ * `scripts/check-landed-writes.mjs` fails an update or delete in `src/lib` that does not call this or an equivalent.
+ */
+export function assertSaved(data: unknown[] | null | undefined): void {
+  if (!data?.length) throw new AppError(NOT_SAVED_MESSAGE, NOT_SAVED_CODE);
+}

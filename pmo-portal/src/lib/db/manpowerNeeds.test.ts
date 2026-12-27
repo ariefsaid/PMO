@@ -9,7 +9,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
     from: (table: string) => ({
       insert: (row: unknown) => h.insert(table, row),
       update: (row: unknown) => ({ eq: () => ({ select: () => h.update(table, row) }) }),
-      delete: () => ({ eq: (c: string, id: string) => h.del(table, c, id) }),
+      delete: () => ({ eq: (c: string, id: string) => ({ select: () => h.del(table, c, id) }) }),
     }),
   },
 }));
@@ -43,7 +43,7 @@ describe('manpower needs DAL', () => {
   });
 
   it('unlinks by link id and asks the database who may write', async () => {
-    h.del.mockResolvedValue({ error: null });
+    h.del.mockResolvedValue({ data: [{ id: 'l1' }], error: null });
     await unlinkManpowerPerson('l1');
     expect(h.del).toHaveBeenCalledWith('manpower_need_people', 'id', 'l1');
     h.rpc.mockResolvedValue({ data: true, error: null });

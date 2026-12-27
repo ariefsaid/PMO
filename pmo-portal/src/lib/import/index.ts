@@ -16,7 +16,7 @@ export { parseWorkbook, parseSecondSheet } from './parseWorkbook';
 export { parsePastedRows } from './parsePaste';
 export { findAmbiguousNumbers, applyNumberReading, isAmbiguousNumberText, readingsOf, type NumberReading, type AmbiguousNumbers } from './numberReading';
 export { autoMap } from './autoMap';
-export { validateRows, rowToCells, applyMatches } from './validateRows';
+export { validateRows, rowToCells, applyMatches, numberProblemWords, commaReadings } from './validateRows';
 export { makeRefLookup, refValidate, refId, type RefLookup, type RefResolution } from './refLookup';
 export { companyImportDescriptor } from './companyDescriptor';
 export { makeContactImportDescriptor } from './contactDescriptor';
@@ -39,4 +39,4 @@ export { makePeopleImportDescriptor, type ManagerChoice, type PeopleImportDeps }
 export { makeCrewImportDescriptor, makeCrewMemberImportDescriptor, type CrewImportInput } from './crewDescriptor';
 export { buildTemplateWorkbook } from './templateFile';
 export { buildFailedRowsWorkbook } from './failedRowsFile';
-export { makeWorkOrderImportDescriptor, type WorkOrderImportInput, type WorkOrderImportDeps } from './workOrderDescriptor';
+export { makeWorkOrderImportDescriptor, workOrderUntaggedKey, type WorkOrderImportInput, type WorkOrderImportDeps } from './workOrderDescriptor';

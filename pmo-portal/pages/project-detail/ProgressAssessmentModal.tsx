@@ -6,7 +6,8 @@ import { NumberField, TextArea, TextField } from '@/src/components/blocks/fields
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { BoqItemRow, ProgressAssessmentInput } from '@/src/lib/db/progressBilling';
-import { fractionToPercentInput, percentToFraction } from '@/src/lib/progressBilling';
+import { fractionToPercentInput, openedAssessmentQuantities, percentToFraction } from '@/src/lib/progressBilling';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 
 /**
  * Record a progress ASSESSMENT (#766, DD-PBL-2/3): the quantity done to date on every BoQ line for one month.
@@ -17,6 +18,8 @@ export interface ProgressAssessmentModalProps {
   boqItems: BoqItemRow[];
   /** The latest assessment's quantities, used as the starting values. */
   assessedByBoqItem: Record<string, number>;
+  /** The month of the latest assessment the summary named (`YYYY-MM-DD`), null when none exists, `undefined` when the summary is not loaded. */
+  assessmentMonth?: string | null;
   /** `YYYY-MM`, or a first-of-month date (`YYYY-MM-01`); only the month part is used. */
   defaultMonth: string;
   onClose: () => void;
@@ -28,9 +31,12 @@ export interface ProgressAssessmentModalProps {
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const ProgressAssessmentModal: React.FC<ProgressAssessmentModalProps> = ({
-  boqItems, assessedByBoqItem, defaultMonth, onClose, onSave, onError,
+  boqItems, assessedByBoqItem, assessmentMonth, defaultMonth, onClose, onSave, onError,
 }) => {
   const { t } = useTranslation('project');
+  // What the form showed for its month when it opened. A colleague's later save is refused as an older copy (#3797), never merged away.
+  const [opened] = useState(() => ({ month: defaultMonth.slice(0, 7), assessmentMonth, assessed: assessedByBoqItem }));
+  const staleSaveError = useStaleSaveError(onClose);
   const [month, setMonth] = useState(defaultMonth.slice(0, 7));
   const [quantities, setQuantities] = useState<Record<string, string>>(() => Object.fromEntries(
     boqItems.map((line) => [line.id, assessedByBoqItem[line.id] === undefined ? ''
@@ -69,10 +75,11 @@ const ProgressAssessmentModal: React.FC<ProgressAssessmentModalProps> = ({
     if (Object.keys(errs).length > 0) return;
     setSaving(true);
     setSaveError(null);
-    void onSave({ month: `${month.trim()}-01`, quantities: lines, note: note.trim() || null })
+    const expected = openedAssessmentQuantities(opened.month, month.trim(), opened.assessmentMonth, opened.assessed);
+    void onSave({ month: `${month.trim()}-01`, quantities: lines, note: note.trim() || null, ...(expected ? { expected } : {}) })
       .catch((err: unknown) => {
         const { headline, detail } = classifyMutationError(err, undefined, { suppressCapture: true });
-        setSaveError({ headline, detail });
+        setSaveError(staleSaveError(err, { headline, detail }));
         onError(err);
       })
       .finally(() => setSaving(false));

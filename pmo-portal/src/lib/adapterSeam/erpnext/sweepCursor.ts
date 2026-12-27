@@ -39,6 +39,8 @@ export interface SweepCursorDeps {
   fromDoc: (doc: unknown) => PmoRecord;
   /** Page size for the list endpoint. Default 500 (a safe Frappe page length). */
   pageSize?: number;
+  /** Seconds to read again before the cursor. Default ERP_OVERLAP_SECONDS; 0 turns the overlap off. */
+  overlapSeconds?: number;
   /** Luna BLOCK A1 (cross-domain corruption guard): additional server-side filter conjuncts, conjoined
    *  with the `modified >=` cursor filter — the SAME `ErpFilter` shape `recoveryProbe.ts` uses for its
    *  Payment Entry composite probe (`payment_type`/`party_type`). Two PMO kinds (`payment`,
@@ -72,6 +74,8 @@ export interface SweepCursorDeps {
 }
 
 const DEFAULT_PAGE_SIZE = 500;
+/** Read again this far before the cursor, the same period as the Odoo read (`odoo/sweep.ts`): an ERPNext document that commits late has an older `modified` (#3805). */
+export const ERP_OVERLAP_SECONDS = 600;
 /** #2120: how many changed rows are filtered + hydrated at once (each hydrate is one full ERP GET). */
 export const HYDRATE_CONCURRENCY = 4;
 
@@ -135,6 +139,7 @@ export async function listErpChangesSinceWatermark(
     since: cursor,
     pageSize,
     maxPages: deps.maxPages ?? UNBOUNDED_SAFETY_PAGES,
+    overlapSeconds: deps.overlapSeconds ?? ERP_OVERLAP_SECONDS,   // a document that commits late is read again (#3805)
     read: async (extra) => decodePage(
       await erpnextRequest(deps.client, { method: 'GET', path: listPath(deps.doctype, [...filters, ...extra], fields, pageSize) }),
       pageSize,

@@ -160,6 +160,7 @@ vi.mock('@/src/lib/db/budgets', () => ({
 vi.mock('@/src/lib/db/budgetImportSkip', () => ({
   findImportTargetDraft: vi.fn(),
   findImportedLine: vi.fn(),
+  listImportedDraftLines: vi.fn(),
 }));
 vi.mock('@/src/lib/db/incidents', () => ({
   listIncidents: vi.fn(),
@@ -441,7 +442,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
       ['approve', 'createDraft', 'deleteEntry', 'list', 'listAwaitingApproval', 'listForReview', 'listReviewPage', 'pushApproved', 'reject', 'submit', 'upsertEntries', 'saveWeek', 'reopen', 'attestNoErpDocument', 'listReopenableApproved', 'hasApprovalWork', 'getApprovalRoute', 'listPushesNeedingAttention', 'confirmEmployeeLink', 'getPushState'].sort(),
     );
     expect(Object.keys(repositories.budget).sort()).toEqual(
-      ['activateVersion', 'addDocumentLink', 'archiveVersion', 'cloneVersion', 'createLineItem', 'createVersion', 'deriveProjectBudget', 'deleteDraftVersion', 'deleteLineItem', 'findImportTargetDraft', 'findImportedLine', 'getActivationMode', 'getDistribution', 'importLine', 'listArchiveLiveTargets', 'listArchiveTargets', 'listDocumentLinks', 'listLegacyArchiveLiveTargets', 'listOrgDrafts', 'listVersions', 'precheckActivation', 'removeDocumentLink', 'resubmitVersion', 'returnVersion', 'saveDistribution', 'switchDraftMode', 'updateLineItem'].sort(),
+      ['activateVersion', 'addDocumentLink', 'archiveVersion', 'cloneVersion', 'createLineItem', 'createVersion', 'deriveProjectBudget', 'deleteDraftVersion', 'deleteLineItem', 'findImportTargetDraft', 'findImportedLine', 'getActivationMode', 'getDistribution', 'importLine', 'listArchiveLiveTargets', 'listImportedDraftLines', 'listArchiveTargets', 'listDocumentLinks', 'listLegacyArchiveLiveTargets', 'listOrgDrafts', 'listVersions', 'precheckActivation', 'removeDocumentLink', 'resubmitVersion', 'returnVersion', 'saveDistribution', 'switchDraftMode', 'updateLineItem'].sort(),
     );
     expect(Object.keys(repositories.incident).sort()).toEqual(
       ['addTask', 'count', 'create', 'createTask', 'delete', 'fileUrl', 'get', 'list', 'listFiles', 'listForSearch', 'listPage', 'mayTaskIncident', 'setRootCause', 'transition', 'update', 'uploadFile'].sort(),
@@ -536,7 +537,7 @@ describe('delegation — methods pass args through and return the DAL result', (
     const input = { name: 'Renamed' } as never;
     vi.mocked(projectsDal.updateProjectHeader).mockResolvedValue(undefined);
     await repositories.project.updateHeader('p1', input);
-    expect(projectsDal.updateProjectHeader).toHaveBeenCalledWith('p1', input);
+    expect(projectsDal.updateProjectHeader).toHaveBeenCalledWith('p1', input, undefined);
   });
 
   it('AC-1796: project.updateGetProbability delegates the per-opportunity Get estimate', async () => {
@@ -646,7 +647,7 @@ describe('delegation — methods pass args through and return the DAL result', (
     expect(companiesDal.createCompany).toHaveBeenCalledWith(input);
 
     await repositories.company.update('c1', input);
-    expect(companiesDal.updateCompany).toHaveBeenCalledWith('c1', input);
+    expect(companiesDal.updateCompany).toHaveBeenCalledWith('c1', input, undefined);
 
     await repositories.company.archive('c1');
     expect(companiesDal.archiveCompany).toHaveBeenCalledWith('c1');

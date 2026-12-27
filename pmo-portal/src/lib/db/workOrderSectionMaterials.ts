@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { toAppError } from '@/src/lib/appError';
+import { assertSaved, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
@@ -50,15 +50,20 @@ export async function setAllocation(workOrderId: string, sectionId: string, item
   if (readError) throw toAppError(readError);
   if (quantity === null) {
     if (!existing) return;
-    const { error } = await supabase.from('work_order_section_material_plan').delete().eq('id', existing.id);
+    const { data, error } = await supabase.from('work_order_section_material_plan').delete().eq('id', existing.id).select('id');
     if (error) throw toAppError(error);
+    assertSaved(data);
     return;
   }
   const q = Number(quantity);
-  const result = existing
-    ? await supabase.from('work_order_section_material_plan').update({ quantity: q }).eq('id', existing.id)
-    : await supabase.from('work_order_section_material_plan').insert({ work_order_id: workOrderId, section_id: sectionId, item_id: itemId, quantity: q });
-  if (result.error) throw toAppError(result.error);
+  if (existing) {
+    const { data, error } = await supabase.from('work_order_section_material_plan').update({ quantity: q }).eq('id', existing.id).select('id');
+    if (error) throw toAppError(error);
+    assertSaved(data);
+    return;
+  }
+  const { error } = await supabase.from('work_order_section_material_plan').insert({ work_order_id: workOrderId, section_id: sectionId, item_id: itemId, quantity: q });
+  if (error) throw toAppError(error);
 }
 
 export interface MaterialCheckRow {

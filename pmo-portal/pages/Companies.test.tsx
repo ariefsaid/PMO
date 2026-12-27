@@ -418,10 +418,11 @@ describe('Companies create / edit form (AC-CO-003 / AC-CO-004)', () => {
       expect(mutations.update.mutateAsync).toHaveBeenCalledWith({
         id: 'c1',
         input: { name: 'Cascade Port Co', type: 'Client' },
+        opened: expect.objectContaining({ id: 'c1' }),
       }),
     );
     await waitFor(() => expect(mutations.setProjectNumberSegment.mutateAsync).toHaveBeenCalledWith({ id: 'c1', segment: 'RIS-2' }));
-    expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: 'c1', input: { name: 'Cascade Port Co', type: 'Client' } });
+    expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: 'c1', input: { name: 'Cascade Port Co', type: 'Client' }, opened: expect.objectContaining({ id: 'c1' }) });
   });
 });
 
@@ -628,7 +629,7 @@ describe('company short names', () => {
     expect(screen.getByLabelText(/^Type/i, { selector: 'input, select, textarea' })).toBeDisabled();
     await userEvent.type(screen.getByLabelText(/Short name/i), 'Example');
     await userEvent.click(screen.getByRole('button', { name: /^Save company$/i }));
-    await waitFor(() => expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: seed[0].id, input: { name: seed[0].name, type: 'Client', short_name: 'Example' } }));
+    await waitFor(() => expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: seed[0].id, input: { name: seed[0].name, type: 'Client', short_name: 'Example' }, opened: expect.objectContaining({ id: seed[0].id }) }));
   });
   it('preserves the stored legal name when saving an external company nickname', async () => {
     setTaskOwnership([{ domain: 'companies', externalTier: 'erpnext' }]);
@@ -639,7 +640,7 @@ describe('company short names', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: /Edit/i }));
     await userEvent.type(screen.getByLabelText(/Short name/i), 'Example');
     await userEvent.click(screen.getByRole('button', { name: /^Save company$/i }));
-    await waitFor(() => expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: original.id, input: { name: original.name, type: 'Client', short_name: 'Example' } }));
+    await waitFor(() => expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: original.id, input: { name: original.name, type: 'Client', short_name: 'Example' }, opened: expect.objectContaining({ id: original.id }) }));
   });
 });
 

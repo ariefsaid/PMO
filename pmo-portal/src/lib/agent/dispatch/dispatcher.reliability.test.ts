@@ -164,7 +164,7 @@ describe('runDispatchTick — item 2: per-automation error isolation (fire loop)
         newRunId: () => 'run-1',
         newMintedAt: () => '2026-07-06T08:00:00.000Z',
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ fired: 0, failed: 1, deferred: 0 });
   });
 
   it("a trigger automation's throw still advances the watermark for the event it was attempted against (no double-fire next tick)", async () => {

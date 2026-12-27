@@ -124,7 +124,7 @@ describe('useProjectMutations', () => {
     await act(async () => {
       await result.current.updateHeader.mutateAsync({ id: 'p1', input: header });
     });
-    expect(project.updateHeader).toHaveBeenCalledWith('p1', header);
+    expect(project.updateHeader).toHaveBeenCalledWith('p1', header, undefined);
   });
 
   it('AC-PRJ-005: archive invokes the repository with the id', async () => {

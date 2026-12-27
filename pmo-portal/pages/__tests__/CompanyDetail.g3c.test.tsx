@@ -199,8 +199,8 @@ describe('AC-CODE-001 company client-number segment on CompanyDetail', () => {
     await userEvent.type(segment, '  RIS  ');
     await userEvent.click(screen.getByRole('button', { name: /save company/i }));
     await waitFor(() => expect(mutations.setProjectNumberSegment.mutateAsync).toHaveBeenCalledWith({ id: 'co1', segment: 'RIS' }));
-    expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: 'co1', input: { name: company.name, type: 'Client' } });
-    expect(JSON.stringify(mutations.update.mutateAsync.mock.calls)).not.toContain('client_number_segment');
+    expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: 'co1', input: { name: company.name, type: 'Client' }, opened: expect.objectContaining({ id: 'co1' }) });
+    expect(JSON.stringify(mutations.update.mutateAsync.mock.calls.map(([arg]) => arg.input))).not.toContain('client_number_segment');
   });
 });
 

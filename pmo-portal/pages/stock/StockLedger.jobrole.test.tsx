@@ -83,4 +83,17 @@ describe('AC-3285 Stock ledger — the Storekeeper’s job', () => {
     expect(exported.exportXlsx).toHaveBeenCalled();
     expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
   });
+
+  it('REQ-23 the export holds every entry of the filter, not only the pages loaded (two pages of entries)', async () => {
+    h.reports.ledgerPage.mockImplementation(async (f: { beforeSeq?: number }) => (f.beforeSeq === undefined
+      ? { rows: [entry(5), entry(4)], nextBeforeSeq: 4 }
+      : { rows: [entry(3), entry(2), entry(1)], nextBeforeSeq: null }));
+    renderPageAt('/stock/ledger');
+    expect(await screen.findByText('ISS-5')).toBeInTheDocument();
+    const menu = screen.queryAllByRole('button', { name: /export & import/i }).concat(screen.queryAllByRole('button', { name: /^options$/i }));
+    await userEvent.click(menu[0]!);
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    await waitFor(() => expect(exported.exportXlsx).toHaveBeenCalled());
+    expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBe(5);
+  });
 });

@@ -1,6 +1,6 @@
 import { conditionalListWrite, type ListPreimage, type ListPatch } from './conditionalListWrite';
 import { supabase } from '@/src/lib/supabase/client';
-import { toAppError } from '@/src/lib/appError';
+import { assertSaved, toAppError } from '@/src/lib/appError';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 import { likeAny } from '@/src/lib/postgrestLike';
 import { fetchAllPages } from '@/src/lib/pagedRead';
@@ -186,13 +186,15 @@ export async function addListItem(kind: DsrListKind, label: string): Promise<voi
   if (error) fail(error);
 }
 export async function renameListItem(kind: DsrListKind, id: string, label: string): Promise<void> {
-  const { error } = await supabase.from(listTable(kind)).update({ label: label.trim() }).eq('id', id);
+  const { data, error } = await supabase.from(listTable(kind)).update({ label: label.trim() }).eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 /** Archive hides the item from the report pickers; reports that already used it keep it. */
 export async function setListItemArchived(kind: DsrListKind, id: string, archived: boolean): Promise<void> {
-  const { error } = await supabase.from(listTable(kind)).update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id);
+  const { data, error } = await supabase.from(listTable(kind)).update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 
 /** The people a report may name when no crew applies: the member-readable directory (no pay, no documents). */

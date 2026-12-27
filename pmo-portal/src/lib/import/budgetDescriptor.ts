@@ -7,6 +7,10 @@ import { Constants } from '@/src/lib/supabase/database.types';
 import type { BudgetLineItemRow } from '@/src/lib/db/budgets';
 import { type ImportDescriptor, IMPORT_SKIPPED } from './types';
 import { makeRefLookup, refValidate, refId } from './refLookup';
+import { existingBy, keyText } from './importShared';
+
+const slotKey = (projectId: string, category: string, description: string | null | undefined, year: string | null | undefined) =>
+  `slot:${projectId}|${category}|${keyText(description)}|${keyText(year)}`;
 
 /** The `budget_category` enum, read from the generated DB constants — never re-typed by hand. */
 export const BUDGET_CATEGORIES = Constants.public.Enums.budget_category;
@@ -25,6 +29,19 @@ export interface BudgetImportInput {
   importKey: string;
   v2Key: string;
   hasReference: boolean;
+}
+
+/**
+ * A fiscal year the budget screen can show is named exactly as the organisation's calendar names it: "2027" for a year that
+ * starts in January, "2026-2027" for a year that starts in another month (the second year follows the first). "FY2026" and
+ * "26" are saved but no year shows them, so the preview refuses them. A blank year is a line that is not phased.
+ */
+export function fiscalYearError(raw: string): string | null {
+  const v = raw.trim();
+  if (v === '') return null;
+  const span = /^(\d{4})-(\d{4})$/.exec(v);
+  if (/^\d{4}$/.test(v) || (span && Number(span[2]) === Number(span[1]) + 1)) return null;
+  return `Fiscal year "${v}" is not a year the budget can show. Write it as 2027, or as 2026-2027 when the year starts after January.`;
 }
 
 export { computeBudgetLineImportKey } from '../../../../scripts/lib/budget-import-identity.mjs';
@@ -120,9 +137,16 @@ export function makeBudgetImportDescriptor(
         },
       },
       { key: 'description', label: 'Description', required: false, validate: () => null },
-      { key: 'fiscalYear', label: 'Fiscal year', required: false, validate: () => null },
+      { key: 'fiscalYear', label: 'Fiscal year', required: false, validate: fiscalYearError },
       { key: 'importKey', label: 'Reference', required: false, validate: () => null },
     ],
+    // A row without a Reference has an identity that includes its amount, so a corrected amount would add a second line.
+    // The preview marks it when an imported line of the Draft budget has the same project, category, description and year.
+    existingKeys: existingBy(
+      async () => (await repositories.budget.listImportedDraftLines()).map((l) => slotKey(l.project_id, l.category, l.description, l.fiscal_year)),
+      (cells) => ((cells.importKey ?? '').trim() !== '' ? '' : slotKey(refId(project, cells.projectId ?? '') ?? '', cells.category.trim(), cells.description, cells.fiscalYear)),
+      'A line with this project, category, description and year is already in the Draft budget. To change its amount, edit the line in the budget, or give the row a Reference.',
+    ),
     toInput: (cells) => {
       const projectId = refId(project, cells.projectId ?? '') ?? '';
       const category = cells.category.trim() as BudgetCategory;

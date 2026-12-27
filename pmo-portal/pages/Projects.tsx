@@ -471,8 +471,8 @@ const Projects: React.FC = () => {
         setArchiveTarget={setArchiveTarget}
         archivePending={archive?.isPending ?? false}
         onArchiveConfirm={onArchiveConfirm}
-        onSave={async (id, input) => {
-          await updateHeader.mutateAsync({ id, input });
+        onSave={async (id, input, opened) => {
+          await updateHeader.mutateAsync({ id, input, opened });
           toast(t('projects.toast.updated', 'Project updated'), input.name, 'success');
           setEditTarget(null);
         }}

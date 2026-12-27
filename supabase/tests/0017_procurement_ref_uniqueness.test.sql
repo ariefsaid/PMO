@@ -30,7 +30,7 @@ insert into procurements (id, org_id, title, status, requested_by_id) values
 delete from procurement_doc_counters
   where org_id = '00170000-0000-0000-0000-000000000001'
     and prefix = 'PO'
-    and doc_date = current_date;
+    and doc_date = org_today('00170000-0000-0000-0000-000000000001');
 
 -- ── Drive proc 1: Draft → Requested (mints PR) then → Approved → Ordered (mints PO) ─
 -- 1580: an order needs a supplier, so every fixture purchase that is not yet ordered is given one.

@@ -8,7 +8,9 @@ import { DSR_PAGE_SIZE } from '@/src/lib/db/dailySiteReports';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
-import { ExportButton } from '@/src/components/export';
+import { ExportAllButton } from '@/src/components/export';
+import { readEveryWindow } from '@/src/lib/export';
+import { repositories } from '@/src/lib/repositories';
 import { ScheduleThisReport } from '@/src/components/emailNotifications/ScheduleThisReport';
 import { ListFilterChips } from '../lists/ListFilterChips';
 import { useAuth } from '@/src/auth/useAuth';
@@ -99,11 +101,11 @@ const SiteReports: React.FC = () => {
       countLine={exactTotal === undefined && reports ? t('list.loadedCount', { count: reports.rows.length, defaultValue: '{{count}} reports loaded, more available' }) : undefined}
       primaryAction={mayEnter ? <Button variant="primary" onClick={() => setNewOpen(true)}>{t('newReport', 'New report')}</Button> : null}
       headerSecondaryActions={<CrewsLink />}
-      // The read is one bounded page with `hasMore`: there is no export-everything read yet (exception 2).
+      // The file holds every report of the current filter, read page by page when Export is chosen; a page that fails fails the export.
       exportImport={{
         content: (
           <>
-            <ExportButton rows={list.data?.rows ?? []} columns={exportColumns} entity={t('title', 'Site reports')} />
+            <ExportAllButton fetchRows={() => readEveryWindow((i) => repositories.dailySiteReport.list({ ...filter, pageSize: 200 }, i))} hasRows={(list.data?.rows.length ?? 0) > 0} columns={exportColumns} entity={t('title', 'Site reports')} />
             <ScheduleThisReport kind="daily_progress" />
           </>
         ),

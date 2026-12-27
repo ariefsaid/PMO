@@ -16,7 +16,8 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
-import { ExportButton } from '@/src/components/export';
+import { ExportAllButton } from '@/src/components/export';
+import { readEveryWindow } from '@/src/lib/export';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { can } from '@/src/auth/policy';
@@ -255,11 +256,12 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
       mobileToolbarTestId="spc-certificates-mobile-toolbar"
       desktopToolbarTestId="spc-certificates-toolbar-row"
       mobileCountTestId="spc-certificates-mobile-count"
-      // The read is 50 rows and `hasMore`: Export covers the rows loaded (the read has no export-everything variant).
+      // The file holds every certificate of the current status, read page by page when Export is chosen; a page that fails fails the export.
       exportImport={{
         content: (
-          <ExportButton
-            rows={rows}
+          <ExportAllButton
+            fetchRows={() => readEveryWindow((i) => repositories.subcontractCertificates.list({ status, offset: i * 200, pageSize: 200 }))}
+            hasRows={rows.length > 0}
             columns={columns}
             entity={t('subcontractCertificates:title', 'Progress certificates')}
           />

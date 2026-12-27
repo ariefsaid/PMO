@@ -7,6 +7,7 @@ import { TextField, SelectField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { typeLabels } from './companyTypeLabels';
 import type { CompanyListRow, CompanyType, CompanyInput } from '@/src/lib/db/companies';
 import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
@@ -76,7 +77,8 @@ export interface CompanyFormModalProps {
   pendingPush?: PendingPushState;
   onClose: () => void;
   onCreate?: (input: CompanyInput) => Promise<void>;
-  onUpdate: (id: string, input: CompanyInput, segment: string | null) => Promise<CompanySaveOutcome | void>;
+  /** `opened` is the row as the form opened it: the save writes only what changed since, and refuses an older copy (#3797). */
+  onUpdate: (id: string, input: CompanyInput, segment: string | null, opened?: CompanyListRow) => Promise<CompanySaveOutcome | void>;
   /** #3025 slice 2: present only where the caller can save the vendor's tax number (edit paths
    *  with repository access); the sensitive value rides its own side table, so it is a follow-up
    *  write after the company row, reported as a partial save when it fails.
@@ -141,6 +143,8 @@ export const CompanyFormModal: React.FC<CompanyFormModalProps> = ({
   // What the dialog knew when it opened (a later load does not reach the seeded field), and the
   // value last stored: the tax number is written only when the user changed it from that.
   const [taxNumberAtOpen] = useState(taxNumber);
+  const [opened] = useState(() => company);
+  const staleSaveError = useStaleSaveError(onClose);
   const taxNumberStored = React.useRef(taxNumberAtOpen ?? '');
   const taxNumberEditable = !!onTaxNumberUpdate && taxNumberAtOpen !== undefined;
 
@@ -185,7 +189,7 @@ export const CompanyFormModal: React.FC<CompanyFormModalProps> = ({
       };
       try {
         if (isEdit && company) {
-          const outcome = await onUpdate(company.id, input, values.clientNumberSegment.trim() || null);
+          const outcome = await onUpdate(company.id, input, values.clientNumberSegment.trim() || null, opened ?? undefined);
           // PGA02-001: the company row committed but the follow-up segment write failed. State the
           // partial truth in a persistent in-dialog notice and keep the modal open for a segment
           // retry — the name/type change is NOT rolled back by closing (or by a generic
@@ -241,7 +245,7 @@ export const CompanyFormModal: React.FC<CompanyFormModalProps> = ({
           operation: isEdit ? 'update' : 'create',
           suppressCapture: true,
         });
-        setSaveError({ headline, detail });
+        setSaveError(staleSaveError(err, { headline, detail }));
         onError(err);
       }
     });

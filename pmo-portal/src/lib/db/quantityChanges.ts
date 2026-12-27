@@ -1,7 +1,7 @@
 import { getVisibleOrganizationId } from './organizations';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { AppError, assertSaved, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
@@ -295,8 +295,9 @@ export async function uploadFile(request: Pick<QcrRequest, 'id' | 'org_id'>, kin
 }
 
 export async function archiveFile(fileId: string): Promise<void> {
-  const { error } = await supabase.from('quantity_change_request_files').update({ archived_at: new Date().toISOString() }).eq('id', fileId);
+  const { data, error } = await supabase.from('quantity_change_request_files').update({ archived_at: new Date().toISOString() }).eq('id', fileId).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 
 export async function fileUrl(path: string): Promise<string> {

@@ -184,6 +184,7 @@ async function servedDispatch(opts: DispatchOptions) {
       const table = pathTable(call);
       if (table === 'profiles') return object({ org_id: profileOrgId });
       if (table === 'external_org_bindings') return object(opts.tier === 'odoo' ? ODOO_BINDING : ERP_BINDING);
+      if (table === 'organizations') return object({ default_timezone: 'Asia/Jakarta' });   // the organisation day (#3804)
       if (table === 'procurements') return object({ id: purchase, org_id: org, vendor_id: null, project_id: null });
       if (table === 'external_refs') {
         // resolveExternalRef filters by pmo_record_id (PostgREST `eq.` operator prefix); mirror po_id lookups by external_record_id.

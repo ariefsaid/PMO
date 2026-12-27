@@ -781,7 +781,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
             extra={boqFormFor ? <><BoqDisciplinePicker projectId={projectId} itemId={boqFormFor.id} disciplineId={boqFormFor.discipline_id ?? null} /><BoqAreaRates boqItemId={boqFormFor.id} catalogueItemId={boqFormFor.catalogue_item_id ?? null} currency={currency} /></> : undefined} />
         )}
         {assessOpen && (
-          <ProgressAssessmentModal boqItems={boqRows} assessedByBoqItem={summary?.assessedByBoqItem ?? {}} defaultMonth={orgToday.slice(0, 7)}
+          <ProgressAssessmentModal boqItems={boqRows} assessedByBoqItem={summary?.assessedByBoqItem ?? {}} assessmentMonth={summary ? (summary.assessment?.month ?? null) : undefined} defaultMonth={orgToday.slice(0, 7)}
             onClose={() => setAssessOpen(false)} onSave={saveAssessment} onError={fail} />
         )}
         {deleteFor && (
@@ -897,7 +897,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
       {boqDetailDrawer}
       {claimDetailDrawer}
       {assessOpen && (
-        <ProgressAssessmentModal boqItems={boqRows} assessedByBoqItem={summary?.assessedByBoqItem ?? {}} defaultMonth={orgToday.slice(0, 7)}
+        <ProgressAssessmentModal boqItems={boqRows} assessedByBoqItem={summary?.assessedByBoqItem ?? {}} assessmentMonth={summary ? (summary.assessment?.month ?? null) : undefined} defaultMonth={orgToday.slice(0, 7)}
           onClose={() => setAssessOpen(false)} onSave={saveAssessment} onError={fail} />
       )}
       {termsOpen && <BillingTermsModal projectId={projectId} onClose={() => setTermsOpen(false)} />}

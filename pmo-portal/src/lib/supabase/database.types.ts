@@ -39378,6 +39378,7 @@ export type Database = {
       }
       record_progress_assessment: {
         Args: {
+          p_expected_quantities?: Json
           p_month: string
           p_note?: string
           p_project_id: string
@@ -39954,6 +39955,7 @@ export type Database = {
       safety_save_talk: {
         Args: {
           p_attendees: Json
+          p_client_request_id?: string
           p_day: string
           p_held_at: string
           p_presenter: string

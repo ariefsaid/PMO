@@ -1,8 +1,9 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { updateFromOpened } from './openedWrite';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
-import type { Tables } from '@/src/lib/supabase/database.types';
+import type { Tables, TablesUpdate } from '@/src/lib/supabase/database.types';
 
 export type ContactRow = Tables<'contacts'>;
 
@@ -214,21 +215,20 @@ export async function createContact(input: ContactInput): Promise<ContactRow> {
  * Update a contact's fields by id (AC-CRM-022). org_id is NEVER sent — RLS (contacts_write)
  * scopes the update to the caller's org and gates the role. Throws an `AppError` on failure.
  */
-export async function updateContact(id: string, input: ContactInput): Promise<void> {
-  const { data, error } = await supabase
-    .from('contacts')
-    .update({
+export async function updateContact(id: string, input: ContactInput, opened?: Partial<ContactInput>): Promise<void> {
+  await updateFromOpened({
+    id, opened, notFound: 'Contact not found or you do not have permission to edit it.',
+    write: (patch) => supabase.from('contacts').update(patch as TablesUpdate<'contacts'>),
+    read: (columns, rowId) => supabase.from('contacts').select(columns).eq('id', rowId).maybeSingle(),
+    next: {
       company_id: input.company_id,
       full_name: input.full_name,
       title: input.title,
       email: input.email,
       phone: input.phone,
       notes: input.notes,
-    })
-    .eq('id', id)
-    .select('id');
-  if (error) throwWrite(error);
-  assertWriteLanded(data, 'Contact not found or you do not have permission to edit it.');
+    },
+  });
 }
 
 /**

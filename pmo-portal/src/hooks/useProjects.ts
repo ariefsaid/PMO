@@ -101,6 +101,8 @@ export function useProjectManagers(options?: { enabled?: boolean }) {
 export interface UpdateProjectHeaderArgs {
   id: string;
   input: ProjectHeaderInput;
+  /** The values the form opened with (#3797). */
+  opened?: Partial<ProjectHeaderInput>;
 }
 
 /**
@@ -158,8 +160,8 @@ export function useProjectMutations() {
   });
 
   const updateHeader = useMutation({
-    mutationFn: ({ id, input }: UpdateProjectHeaderArgs) =>
-      repositories.project.updateHeader(id, input),
+    mutationFn: ({ id, input, opened }: UpdateProjectHeaderArgs) =>
+      repositories.project.updateHeader(id, input, opened),
     onSuccess: invalidate,
   });
 

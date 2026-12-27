@@ -192,6 +192,8 @@ export function useCompanyActivities(companyId: string | undefined) {
 export interface UpdateContactArgs {
   id: string;
   input: ContactInput;
+  /** The values the form opened with (#3797). */
+  opened?: Partial<ContactInput>;
 }
 
 /**
@@ -225,7 +227,7 @@ export function useContactMutations() {
   });
 
   const update = useMutation({
-    mutationFn: ({ id, input }: UpdateContactArgs) => repositories.contact.update(id, input),
+    mutationFn: ({ id, input, opened }: UpdateContactArgs) => repositories.contact.update(id, input, opened),
     onSuccess: invalidateContacts,
   });
 

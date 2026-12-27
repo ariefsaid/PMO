@@ -1,6 +1,6 @@
 import { conditionalListWrite, type ListPreimage, type ListPatch } from './conditionalListWrite';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { AppError, assertSaved, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
@@ -73,12 +73,14 @@ export async function addItem(kind: SafetyListKind, label: string): Promise<void
   if (error) fail(error);
 }
 export async function renameItem(id: string, label: string): Promise<void> {
-  const { error } = await supabase.from('safety_list_items').update({ label: label.trim() }).eq('id', id);
+  const { data, error } = await supabase.from('safety_list_items').update({ label: label.trim() }).eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 export async function setItemArchived(id: string, archived: boolean): Promise<void> {
-  const { error } = await supabase.from('safety_list_items').update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id);
+  const { data, error } = await supabase.from('safety_list_items').update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 
 // ── days ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -159,28 +161,34 @@ export async function saveFitness(dayId: string, row: { workerId?: string | null
   if (error) fail(error);
 }
 export async function updateFitness(id: string, patch: { result: SafetyFitnessCheck['result']; note?: string | null }): Promise<void> {
-  const { error } = await supabase.from('safety_fitness_checks').update({ result: patch.result, note: patch.note?.trim() || null }).eq('id', id);
+  const { data, error } = await supabase.from('safety_fitness_checks').update({ result: patch.result, note: patch.note?.trim() || null }).eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 export async function deleteFitness(id: string): Promise<void> {
-  const { error } = await supabase.from('safety_fitness_checks').delete().eq('id', id);
+  const { data, error } = await supabase.from('safety_fitness_checks').delete().eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 export async function answerChecklist(id: string, answer: SafetyChecklistAnswer['answer'], note: string | null): Promise<void> {
-  const { error } = await supabase.from('safety_checklist_answers').update({ answer, note: note?.trim() || null }).eq('id', id);
+  const { data, error } = await supabase.from('safety_checklist_answers').update({ answer, note: note?.trim() || null }).eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
-export async function saveTalk(dayId: string, v: { topic: string; presenter: string; heldAt: string; attendees: { workerId?: string; visitorName?: string }[] }): Promise<string> {
+export async function saveTalk(dayId: string, v: { topic: string; presenter: string; heldAt: string; attendees: { workerId?: string; visitorName?: string }[]; requestId?: string }): Promise<string> {
   const { data, error } = await supabase.rpc('safety_save_talk', {
     p_day: dayId, p_topic: v.topic.trim(), p_presenter: v.presenter.trim(), p_held_at: v.heldAt,
     p_attendees: v.attendees.map((a) => ({ worker_id: a.workerId ?? null, visitor_name: a.visitorName ?? null })),
+    // one request id per save: a second send after a slow reply returns the first talk (#3804)
+    ...(v.requestId ? { p_client_request_id: v.requestId } : {}),
   });
   if (error) fail(error);
   return String(data);
 }
 export async function deleteTalk(id: string): Promise<void> {
-  const { error } = await supabase.from('safety_toolbox_talks').delete().eq('id', id);
+  const { data, error } = await supabase.from('safety_toolbox_talks').delete().eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 export async function savePermit(dayId: string, v: { permitNumber: string; typeId?: string | null; validFrom: string; validTo: string; issuedBy?: string | null }): Promise<void> {
   const { error } = await supabase.from('safety_permits').insert({
@@ -189,12 +197,14 @@ export async function savePermit(dayId: string, v: { permitNumber: string; typeI
   if (error) fail(error);
 }
 export async function setPermitState(id: string, state: 'open' | 'closed'): Promise<void> {
-  const { error } = await supabase.from('safety_permits').update({ state }).eq('id', id);
+  const { data, error } = await supabase.from('safety_permits').update({ state }).eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 export async function deletePermit(id: string): Promise<void> {
-  const { error } = await supabase.from('safety_permits').delete().eq('id', id);
+  const { data, error } = await supabase.from('safety_permits').delete().eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 export async function addOfficerEntry(dayId: string, v: { body: string; nearMisses: number; observations: number; incidentId?: string | null }): Promise<void> {
   const { error } = await supabase.from('safety_officer_entries').insert({
@@ -229,8 +239,9 @@ export async function uploadTalkPhoto(day: Pick<SafetyDay, 'id' | 'org_id'>, tal
   });
 }
 export async function deletePhoto(id: string): Promise<void> {
-  const { error } = await supabase.from('safety_toolbox_photos').delete().eq('id', id);
+  const { data, error } = await supabase.from('safety_toolbox_photos').delete().eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 export async function photoUrl(path: string): Promise<string> {
   return signAttachmentUrl(SAFETY_PHOTOS_BUCKET, path);

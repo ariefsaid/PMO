@@ -2,7 +2,8 @@ import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { rankSearchRows, searchWordFilters } from '@/src/lib/searchWords';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
-import type { Tables } from '@/src/lib/supabase/database.types';
+import { updateFromOpened } from './openedWrite';
+import type { Tables, TablesUpdate } from '@/src/lib/supabase/database.types';
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from './projectTransitions';
 import type { TaxTreatment } from './procurementLifecycle';
 import type { ProjectClassification } from '../projectClassification';
@@ -330,9 +331,9 @@ export async function listProjectIdentitiesByIds(ids: readonly string[], client:
  * the identity map short and make existing projects look unknown. Ordered by `id` so the
  * scan is total (the previous read had no order at all).
  */
-export async function listProjectIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name'>>> {
-  return fetchAllPages<Pick<ProjectRow, 'id' | 'name'>>((from, to) =>
-    supabase.from('projects').select('id,name').order('id', { ascending: true }).range(from, to),
+export async function listProjectIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name' | 'client_id'>>> {
+  return fetchAllPages<Pick<ProjectRow, 'id' | 'name' | 'client_id'>>((from, to) =>
+    supabase.from('projects').select('id,name,client_id').order('id', { ascending: true }).range(from, to),
   );
 }
 
@@ -449,10 +450,12 @@ export async function listProjectsByClient(clientId: string): Promise<ProjectWit
  * RPC-only `status`/`decided_at`/`customer_contract_ref`/`contract_date` columns (0008 grant).
  * Throws an `AppError` (code preserved) on failure.
  */
-export async function updateProjectHeader(id: string, input: ProjectHeaderInput): Promise<void> {
-  const { data, error } = await supabase
-    .from('projects')
-    .update({
+export async function updateProjectHeader(id: string, input: ProjectHeaderInput, opened?: Partial<ProjectHeaderInput>): Promise<void> {
+  await updateFromOpened({
+    id, opened, notFound: 'Project not found or you do not have permission to edit it.',
+    write: (patch) => supabase.from('projects').update(patch as TablesUpdate<'projects'>),
+    read: (columns, rowId) => supabase.from('projects').select(columns).eq('id', rowId).maybeSingle(),
+    next: {
       name: input.name,
       ...(input.short_name !== undefined ? { short_name: input.short_name?.trim() || null } : {}),
       code: input.code,
@@ -468,11 +471,8 @@ export async function updateProjectHeader(id: string, input: ProjectHeaderInput)
       ...(input.award_type !== undefined ? { award_type: input.award_type } : {}),
       ...(input.bidding_entity !== undefined ? { bidding_entity: input.bidding_entity } : {}),
       ...(input.receipt_withholding_article !== undefined ? { receipt_withholding_article: input.receipt_withholding_article } : {}),
-    })
-    .eq('id', id)
-    .select('id');
-  if (error) throwWrite(error);
-  assertWriteLanded(data, 'Project not found or you do not have permission to edit it.');
+    },
+  });
 }
 
 /** Update an open opportunity's independent % Get estimate. */
