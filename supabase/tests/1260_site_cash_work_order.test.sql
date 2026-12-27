@@ -159,9 +159,10 @@ select is((select count(*)::int from scwo_rows where source = 'expense_claim' an
   'AC-SCWO-008 the Submitted and the Draft claim are listed not-posted with no amount');
 select is((select count(*)::int from scwo_rows where source = 'expense_claim' and record_id in ('27320000-0000-0000-0000-000000000704', '27320000-0000-0000-0000-000000000705')), 0,
   'AC-SCWO-008 an unattributed claim and a cash advance add no line');
-select is((select coalesce(sum(amount::numeric), 0) from scwo_rows where reason in ('counted', 'unassigned', 'split-when-custom') and source <> 'expense_claim'),
+select is((select coalesce(sum(amount::numeric), 0) from scwo_rows where reason in ('counted', 'unassigned', 'split-when-custom')
+     and (source <> 'expense_claim' or record_id in (select id from public.expense_claims where status = 'Paid'))),
   (select coalesce((public.get_project_finances('27320000-0000-0000-0000-0000000000d1')->'actuals'->>'total')::numeric, 0)),
-  'AC-SCWO-008 the project actual is unchanged: claims are added on top of it, never inside it');
+  'AC-SCWO-008 the project actual holds the Paid claims once (3112): only the Approved, unpaid ones are added on top of it');
 
 -- AC-SCWO-014 / 012 (after the claims were named).
 select is((select jsonb_agg(to_jsonb(r) - 'record_id' order by r.source, r.reference) from public.work_order_cost_amounts('27320000-0000-0000-0000-0000000000d2') r), null,

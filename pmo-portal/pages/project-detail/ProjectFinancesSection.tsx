@@ -254,7 +254,7 @@ export function ProjectFinancesSection({ project }: { project: ProjectWithRefs }
                 ? t('uxs01.coverageUnavailable', 'Spending coverage unavailable')
                 : pmoActual.complete !== true
                   ? t('projectFinances.pmoPartial', 'Partial position; other currencies or unavailable amounts are excluded.')
-                  : t('project:pmoSpentCoverage', 'Paid PMO purchase payments and internal equipment charges, pre-tax')}
+                  : t('project:pmoSpentCoverage', 'Paid purchases before tax, paid expense claims and internal equipment charges')}
           </p>
           : !completeCoverage && <p className="text-sm text-muted-foreground">
             {hasCoverage
