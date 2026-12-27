@@ -100,6 +100,7 @@ function resolveIds() {
     // the large-org project with the most work orders (30 field projects carry 10 each, 1,000 tasks each)
     project: sql("select p.id from projects p join work_orders w on w.project_id=p.id group by p.id order by count(*) desc, p.id limit 1"),
     seedProject: sql("select id from projects where code not like 'LG-%' and archived_at is null order by created_at limit 1"),
+    opportunity: sql("select id from projects where status='Leads' and archived_at is null order by created_at, id limit 1"),
     procurement: sql('select procurement_id from purchase_orders group by 1 order by count(*) desc, 1 limit 1'),
     po: sql('select id from purchase_orders order by id limit 1'),
     poProcurement: sql('select procurement_id from purchase_orders order by id limit 1'),
@@ -167,6 +168,7 @@ export function buildRoutes(id) {
     add(`/projects/${project || 'NO-SEED-ROW'}/${t}`, `/projects/:projectId/${t}`, Boolean(project));
   }
   add(`/projects/${id.seedProject || 'NO-SEED-ROW'}/overview`, '/projects/:projectId/overview (seed demo project)', Boolean(id.seedProject));
+  add(`/sales/${id.opportunity || 'NO-SEED-ROW'}`, '/sales/:opportunityId', Boolean(id.opportunity));
   const procurement = id.procurement;
   for (const t of ['', '/items', '/quotes', '/files', '/details', '/orders', '/receipts', '/invoices']) {
     add(`/procurement/${procurement || 'NO-SEED-ROW'}${t}`, `/procurement/:procurementId${t}`, Boolean(procurement));
