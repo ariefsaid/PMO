@@ -184,6 +184,8 @@ export function useProcurementsByVendor(companyId: string | undefined) {
 export interface UpdateCompanyArgs {
   id: string;
   input: CompanyInput;
+  /** The values the form opened with: the save writes only what changed since, and refuses an older copy (#3797). */
+  opened?: Partial<CompanyInput>;
 }
 
 /**
@@ -232,7 +234,7 @@ export function useCompanyMutations() {
   });
 
   const update = useMutation({
-    mutationFn: ({ id, input }: UpdateCompanyArgs) => repositories.company.update(id, input),
+    mutationFn: ({ id, input, opened }: UpdateCompanyArgs) => repositories.company.update(id, input, opened),
     onMutate: ({ input }: UpdateCompanyArgs) => {
       if (input.short_name === undefined && isExternal(input.type)) setPendingPush(beginPush(IDLE_PENDING_PUSH));
     },

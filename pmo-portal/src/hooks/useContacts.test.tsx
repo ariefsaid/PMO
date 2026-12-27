@@ -260,7 +260,7 @@ describe('useContactMutations', () => {
     await act(async () => {
       await result.current.update.mutateAsync({ id: 'ct1', input: contactInput });
     });
-    expect(contact.update).toHaveBeenCalledWith('ct1', contactInput);
+    expect(contact.update).toHaveBeenCalledWith('ct1', contactInput, undefined);
   });
 
   it('archive invokes the repository with the id', async () => {

@@ -543,6 +543,7 @@ describe('ContactDetail', () => {
         phone: '+1 555 010 1234',
         notes: 'Updated contact notes',
       },
+      opened: expect.objectContaining({ id: 'ct1' }),
     });
   });
 

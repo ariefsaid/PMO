@@ -370,8 +370,8 @@ const CompanyDetail: React.FC = () => {
           onClose={() => setEditOpen(false)}
           taxNumber={taxNumberKnown}
           onTaxNumberUpdate={saveTaxNumber}
-          onUpdate={async (id, input, segment) => {
-            await update.mutateAsync({ id, input });
+          onUpdate={async (id, input, segment, opened) => {
+            await update.mutateAsync({ id, input, opened });
             try {
               await setProjectNumberSegment.mutateAsync({ id, segment });
             } catch (segmentSaveError) {

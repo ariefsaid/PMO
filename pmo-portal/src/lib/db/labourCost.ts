@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { AppError, assertSaved, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
@@ -88,8 +88,9 @@ export async function listLabourClasses(): Promise<LabourClass[]> {
 export async function renameLabourClass(id: string, name: string): Promise<void> {
   const trimmed = name.trim();
   if (!trimmed || trimmed.length > 60) throw new AppError('validation', 'validation');
-  const { error } = await supabase.from('labour_cost_classes').update({ name: trimmed }).eq('id', id);
+  const { data, error } = await supabase.from('labour_cost_classes').update({ name: trimmed }).eq('id', id).select('id');
   if (error) throw toAppError(error);
+  assertSaved(data);
 }
 
 export async function addLabourClass(code: string, name: string): Promise<void> {
@@ -98,8 +99,9 @@ export async function addLabourClass(code: string, name: string): Promise<void> 
 }
 
 export async function setLabourClassArchived(id: string, archived: boolean): Promise<void> {
-  const { error } = await supabase.from('labour_cost_classes').update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id);
+  const { data, error } = await supabase.from('labour_cost_classes').update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id).select('id');
   if (error) throw toAppError(error);
+  assertSaved(data);
 }
 
 /** Live (not archived) rates; Admin, Finance and Executive read them (RLS), anyone else gets none. */

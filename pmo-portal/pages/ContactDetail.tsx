@@ -311,8 +311,8 @@ const ContactDetail: React.FC = () => {
           companyOptionsState={companyOptionsState}
           onRetryCompanies={companiesError && refetchCompanies ? () => void refetchCompanies() : undefined}
           onClose={() => setEditOpen(false)}
-          onUpdate={async (id, input) => {
-            await update.mutateAsync({ id, input });
+          onUpdate={async (id, input, opened) => {
+            await update.mutateAsync({ id, input, opened });
             toast(t('contactDetail.toast.updated', 'Contact updated'), input.full_name, 'success');
             setEditOpen(false);
           }}

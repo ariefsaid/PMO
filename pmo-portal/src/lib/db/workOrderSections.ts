@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { AppError, assertSaved, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 
@@ -118,11 +118,12 @@ export async function createSection(workOrderId: string, input: SectionInput): P
 }
 
 export async function updateSection(id: string, input: SectionInput): Promise<void> {
-  const { error } = await supabase.from('work_order_sections').update({
+  const { data, error } = await supabase.from('work_order_sections').update({
     code: input.code.trim(), name: input.name.trim(), location_note: input.locationNote?.trim() || null,
     foreman_id: input.foremanId, sort_order: input.sortOrder,
-  }).eq('id', id);
+  }).eq('id', id).select('id');
   if (error) throw toAppError(error);
+  assertSaved(data);
 }
 
 /** Readiness and its note; the author and time are stamped by the database. A foreman may call this on their own section. */

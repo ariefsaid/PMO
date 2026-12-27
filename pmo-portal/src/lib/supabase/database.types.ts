@@ -39377,6 +39377,7 @@ export type Database = {
       }
       record_progress_assessment: {
         Args: {
+          p_expected_quantities?: Json
           p_month: string
           p_note?: string
           p_project_id: string

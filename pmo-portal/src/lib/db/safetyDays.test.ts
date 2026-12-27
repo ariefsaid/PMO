@@ -106,14 +106,14 @@ describe('the enable switch and the admin lists', () => {
     h.push({ data: null, error: null });
     await addItem('checklist_item', '  Harness ok  ');
     expect(h.calls.insert).toEqual([{ kind: 'checklist_item', label: 'Harness ok' }]);
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await renameItem('i1', '  New  ');
     expect(h.calls.update).toEqual([{ label: 'New' }]);
     expect(h.calls.eq).toContainEqual(['id', 'i1']);
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await setItemArchived('i1', true);
     expect((h.calls.update.at(-1) as Record<string, unknown>).archived_at).toBeTruthy();
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await setItemArchived('i1', false);
     expect((h.calls.update.at(-1) as Record<string, unknown>).archived_at).toBeNull();
   });
@@ -222,18 +222,18 @@ describe('parts', () => {
   });
 
   it('updateFitness patches result and note by id; deleteFitness deletes by id', async () => {
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await updateFitness('f1', { result: 'not_fit', note: ' BP ' });
     expect(h.calls.update).toEqual([{ result: 'not_fit', note: 'BP' }]);
     expect(h.calls.eq).toContainEqual(['id', 'f1']);
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await deleteFitness('f1');
     expect(h.calls.delete.length).toBe(1);
     expect(h.calls.eq).toContainEqual(['id', 'f1']);
   });
 
   it('answerChecklist writes the answer and trimmed note', async () => {
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await answerChecklist('q1', 'not_applicable', ' n/a ');
     expect(h.calls.update).toEqual([{ answer: 'not_applicable', note: 'n/a' }]);
   });
@@ -252,13 +252,13 @@ describe('parts', () => {
     h.push({ data: null, error: null });
     await savePermit('d1', { permitNumber: ' HW-2 ', validFrom: '2026-03-02', validTo: '2026-03-03', issuedBy: ' w1 ', typeId: 't1' });
     expect(h.calls.insert).toEqual([{ day_id: 'd1', permit_number: 'HW-2', type_id: 't1', valid_from: '2026-03-02', valid_to: '2026-03-03', issued_by: 'w1' }]);
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await setPermitState('pm1', 'closed');
     expect(h.calls.update).toEqual([{ state: 'closed' }]);
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await deletePermit('pm1');
     expect(h.calls.delete.length).toBe(1);
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await deleteTalk('t1');
     expect(h.calls.from).toContain('safety_toolbox_talks');
     expect(h.calls.eq).toContainEqual(['id', 't1']);
@@ -311,7 +311,7 @@ describe('photos', () => {
   });
 
   it('deletePhoto deletes by id', async () => {
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'x' }], error: null });
     await deletePhoto('p1');
     expect(h.calls.from).toEqual(['safety_toolbox_photos']);
     expect(h.calls.eq).toContainEqual(['id', 'p1']);

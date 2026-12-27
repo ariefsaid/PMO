@@ -85,6 +85,22 @@ describe('progress billing DAL', () => {
     expect(h.rpc).toHaveBeenCalledWith('record_progress_assessment', { p_project_id: 'p1', p_month: '2026-09-01', p_quantities: [{ boq_item_id: 'b1', quantity_to_date: 6 }, { boq_item_id: 'b2', quantity_to_date: 0 }] });
   });
 
+  it('#3797 REQ-01 the lines the person opened are sent as the expected lines; an older caller sends none', async () => {
+    h.rpc.mockResolvedValue({ data: '40.00', error: null });
+    await recordProgressAssessment({ projectId: 'p1', month: '2026-09-01', quantities: [{ boqItemId: 'b1', quantityToDate: 6 }], note: null,
+      expected: [{ boqItemId: 'b1', quantityToDate: 4 }] });
+    expect(h.rpc).toHaveBeenLastCalledWith('record_progress_assessment', { p_project_id: 'p1', p_month: '2026-09-01',
+      p_quantities: [{ boq_item_id: 'b1', quantity_to_date: 6 }], p_expected_quantities: [{ boq_item_id: 'b1', quantity_to_date: 4 }] });
+    await recordProgressAssessment({ projectId: 'p1', month: '2026-09-01', quantities: [], note: null, expected: [] });
+    expect(h.rpc).toHaveBeenLastCalledWith('record_progress_assessment', expect.objectContaining({ p_expected_quantities: [] }));
+  });
+
+  it('#3797 a refused older copy keeps its code and sentence', async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { message: 'PRG_STALE: the quantities of this month changed since they were opened', code: '40001' } });
+    await expect(recordProgressAssessment({ projectId: 'p1', month: '2026-09-01', quantities: [], note: null, expected: [] }))
+      .rejects.toMatchObject({ code: '40001', message: expect.stringContaining('PRG_STALE') });
+  });
+
   it('AC-PB-020 attaching evidence names the claim and the document', async () => {
     h.rpc.mockResolvedValue({ data: null, error: null });
     await attachClaimEvidence('claim-1', 'doc-1');

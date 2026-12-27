@@ -109,7 +109,7 @@ describe('section writes', () => {
   });
 
   it('update keys the row by id with the same trimming', async () => {
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 's1' }], error: null });
     await updateSection('s1', { code: 'A', name: 'Earth', locationNote: 'x', foremanId: null, sortOrder: 3 });
     expect(h.calls.update).toEqual([{ code: 'A', name: 'Earth', location_note: 'x', foreman_id: null, sort_order: 3 }]);
     expect(h.calls.eq).toContainEqual(['id', 's1']);

@@ -41,7 +41,8 @@ export interface CompanyRepository {
   /** Create a company (org_id stamped by RLS, never sent). */
   create(input: CompanyInput): Promise<CompanyRow>;
   /** Update a company's name + type. */
-  update(id: string, input: CompanyInput): Promise<void>;
+  /** `opened`: the values the form opened with; only changed fields are written, and only while unchanged (#3797). */
+  update(id: string, input: CompanyInput, opened?: Partial<CompanyInput>): Promise<void>;
   /** Update only the PMO-local client-number segment; never dispatches to an external native adapter. */
   setProjectNumberSegment(id: string, segment: string | null): Promise<void>;
   /** #876 slice 2: set the vendor's default tax treatment (Admin/Finance; `set_vendor_tax_defaults`). */
@@ -73,7 +74,7 @@ export interface ContactRepository {
   /** Create a contact (org_id stamped by RLS, never sent). */
   create(input: ContactInput): Promise<ContactRow>;
   /** Update a contact's fields. */
-  update(id: string, input: ContactInput): Promise<void>;
+  update(id: string, input: ContactInput, opened?: Partial<ContactInput>): Promise<void>;
   /** Soft-archive a contact (stamps archived_at). */
   archive(id: string): Promise<void>;
   /** Hard-delete a contact (Admin-only at the RLS layer); cascades its activities. */
