@@ -1655,7 +1655,7 @@
     "confirmDescriptionYear": "Ganti anggaran ERP {{name}} untuk {{year}} dengan versi aktif PMO? Salinan di ERP akan diubah.",
     "confirmLabel": "Ganti anggaran ERP"
   },
-  "pmoSpentCoverage": "Pembayaran pembelian PMO dan biaya sewa peralatan internal, sebelum pajak",
+  "pmoSpentCoverage": "Pembelian yang sudah dibayar sebelum pajak, klaim biaya yang sudah dibayar, dan biaya peralatan internal",
   "documentCategory": {
     "drawing": "Gambar",
     "specification": "Spesifikasi",
