@@ -6,6 +6,7 @@ import { logStructuredError } from '../../../../../supabase/functions/_shared/er
  *  its ordered orchestration. */
 import { AdapterError } from '../contract.ts';
 import { AppError } from '../../appError.ts';
+import { fetchAllRowsByKeyset, PAGE_SCAN_SIZE, type PageResult } from '../../pagedRead.ts';
 import { getDoc, type ErpClientDeps } from './client.ts';
 import { resolveExternalRef, type ExternalRefsLookupClient } from '../refs.ts';
 import { itemsNetTotal, lineRate, type ItemsNetLine } from '../../itemsNet.ts';
@@ -62,6 +63,15 @@ function itemMapOf(config: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'string' && v !== '')) as Record<string, string>;
 }
 
+async function readAllCaseItems(serviceClient: DispatchServiceClient, procurementId: string): Promise<ProcurementSourceLine[]> {
+  const rows = await fetchAllRowsByKeyset<ProcurementSourceLine & { id: string }>((afterId, limit) => {
+    const query = serviceClient.from('procurement_items').select('id,name,quantity,rate,description')
+      .eq('procurement_id', procurementId).order('id', { ascending: true });
+    return (afterId === null ? query : query.gt('id', afterId)).limit(limit) as PromiseLike<PageResult<ProcurementSourceLine & { id: string }>>;
+  });
+  return rows.map(({ id: _id, ...line }) => line);
+}
+
 /** The case's line items (`procurement_items`, the shared item list every procurement sub-doctype
  *  draws from) mapped to the PMO-shaped line-item draft `erpnext/bodies/*`'s `toBody`s read. */
 async function resolveCaseItems(serviceClient: DispatchServiceClient, procurementId: string, itemMap: Readonly<Record<string, string>>,
@@ -69,7 +79,8 @@ async function resolveCaseItems(serviceClient: DispatchServiceClient, procuremen
   const { data, error } = await serviceClient.from('procurement_items').select('name,quantity,rate,description').eq('procurement_id', procurementId);
   if (capture && (error || !Array.isArray(data))) throw new AppError(error?.message ?? 'procurement line items are unavailable', error?.code);
   if (error || !Array.isArray(data)) return [];
-  const lines = data as ProcurementSourceLine[];
+  // A full page may be a cut one (#3793): read a long case again to the end, so the ERP document never lacks lines.
+  const lines = data.length < PAGE_SCAN_SIZE ? data as ProcurementSourceLine[] : await readAllCaseItems(serviceClient, procurementId);
   capture?.(lines);
 
   return lines.map((row) => ({

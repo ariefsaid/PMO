@@ -120,6 +120,33 @@ export async function fetchAllPages<T>(
   return out;
 }
 
+/**
+ * The row cap also cuts a NESTED list (`lines:progress_claim_lines(*)`), for each parent, without an error. This reads the
+ * list of a parent again, page by page, only when it fills a page: a parent with a short list costs no extra request.
+ */
+export async function completeNestedLists<K extends string, C, P extends Record<K, C[]>>(
+  parents: P[],
+  key: K,
+  page: (parent: P, from: number, to: number) => PromiseLike<PageResult<C>>,
+): Promise<P[]> {
+  return Promise.all(parents.map(async (parent) => ((parent[key]?.length ?? 0) < PAGE_SCAN_SIZE
+    ? parent
+    : { ...parent, [key]: await fetchAllPages<C>((from, to) => page(parent, from, to)) })));
+}
+
+/**
+ * A function that answers one row for each id is cut at the same cap. The ids go in groups of one page, so every id gets its
+ * answer. Up to one page of ids is one request, as before.
+ */
+export async function fetchAllByIds<R>(ids: readonly string[], read: (group: string[]) => PromiseLike<PageResult<R>>): Promise<R[]> {
+  const groups = Array.from({ length: Math.ceil(ids.length / PAGE_SCAN_SIZE) }, (_, i) => ids.slice(i * PAGE_SCAN_SIZE, (i + 1) * PAGE_SCAN_SIZE));
+  return (await mapBounded(groups, PARALLEL_PAGES, async (group) => {
+    const { data, error } = await read(group);
+    if (error) throw toAppError(error);
+    return data ?? [];
+  })).flat();
+}
+
 /** A page result that may also carry the set's exact total (PostgREST `count: 'exact'`). */
 export interface CountedPageResult<T> extends PageResult<T> {
   count?: number | null;

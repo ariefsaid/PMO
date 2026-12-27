@@ -3,6 +3,7 @@ import { AppError, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import type { CaptureVendorInvoiceInput, ProcurementInvoiceRow } from './procurementLifecycle';
 import { priceSource } from '@/src/lib/priceReadPath';
+import { completeNestedLists, fetchAllPages, PAGE_SCAN_SIZE } from '@/src/lib/pagedRead';
 
 export type PurchaseOrderRevisionRow = Tables<'purchase_order_revisions'>;
 type PurchaseOrderLineRecord = Tables<'purchase_order_lines'>;
@@ -121,9 +122,13 @@ function throwRpc(error: RpcErrorLike): never {
  * D6: billed and payable are null for a caller outside the four invoice-reading roles.
  */
 export async function getPoPosition(poId: string): Promise<SubcontractPoPositionRow[]> {
-  const { data, error } = await supabase.rpc('subcontract_po_position', { p_po_id: poId });
+  const position = () => supabase.rpc('subcontract_po_position', { p_po_id: poId });
+  const { data, error } = await position();
   if (error) throwRpc(error);
-  return (data ?? []) as SubcontractPoPositionRow[];
+  const rows = (data ?? []) as SubcontractPoPositionRow[];
+  if (rows.length < PAGE_SCAN_SIZE) return rows;
+  // The function sorts by BoQ line number, which can tie, so pages need an order of their own.
+  return fetchAllPages((from, to) => position().order('item_code').order('boq_item_id').range(from, to));
 }
 
 export async function listPoRevisions(poId: string): Promise<PurchaseOrderRevisionRow[]> {
@@ -137,14 +142,13 @@ export async function listPoRevisions(poId: string): Promise<PurchaseOrderRevisi
 }
 
 export async function listPoLines(poId: string, revision?: number): Promise<PurchaseOrderLineRow[]> {
-  let query = supabase.from(priceSource('purchase_order_lines') as 'purchase_order_lines')
-    .select('id,org_id,po_id,boq_item_id,quantity,revision,unit,created_at').eq('po_id', poId);
-  if (revision !== undefined) {
-    query = query.eq('revision', revision);
-  }
-  const { data, error } = await query.order('created_at', { ascending: true });
-  if (error) throwRpc(error);
-  return (data ?? []) as PurchaseOrderLineRow[];
+  // Every line: the editor starts from these and its save replaces the whole draft (#3793).
+  return fetchAllPages((from, to) => {
+    const query = supabase.from(priceSource('purchase_order_lines') as 'purchase_order_lines')
+      .select('id,org_id,po_id,boq_item_id,quantity,revision,unit,created_at').eq('po_id', poId);
+    return (revision === undefined ? query : query.eq('revision', revision))
+      .order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to);
+  });
 }
 
 export async function setPoLines(poId: string, lines: SetPoLinesInput[]): Promise<number> {
@@ -175,7 +179,8 @@ export async function listSubcontractAcceptances(poId: string): Promise<Subcontr
     .order('confirmed_at', { ascending: false })
     .limit(200);
   if (error) throwRpc(error);
-  return (data ?? []) as SubcontractAcceptanceWithLines[];
+  return completeNestedLists((data ?? []) as SubcontractAcceptanceWithLines[], 'lines', (acceptance, from, to) =>
+    supabase.from('subcontract_acceptance_lines').select('*').eq('acceptance_id', acceptance.id).order('boq_item_id').range(from, to));
 }
 
 export async function prepareSubcontractAcceptance(input: PrepareSubcontractAcceptanceInput): Promise<string> {
@@ -242,7 +247,8 @@ export async function listPoVariations(poId: string): Promise<PoVariationWithLin
     .eq('po_id', poId)
     .order('requested_at', { ascending: false });
   if (error) throwRpc(error);
-  return (data ?? []) as PoVariationWithLines[];
+  return completeNestedLists((data ?? []) as PoVariationWithLines[], 'lines', (variation, from, to) =>
+    supabase.from('po_variation_lines').select('*').eq('variation_id', variation.id).order('boq_item_id').range(from, to));
 }
 
 export async function requestPoVariation(input: RequestPoVariationInput): Promise<string> {

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 
 const h = vi.hoisted(() => ({ rpc: vi.fn(), queue: [] as Array<{ data: unknown; error: unknown }> }));
 h.rpc.mockImplementation(async () => h.queue.shift() ?? { data: null, error: null });
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: (...args: unknown[]) => pageable(h.rpc(...args)) } }));
 
 import { loadOpeningHistory, previewOpeningHistory } from './stockOpening';
 

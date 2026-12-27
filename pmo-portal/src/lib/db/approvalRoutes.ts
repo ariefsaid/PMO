@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { toAppError } from '@/src/lib/appError';
+import { fetchAllByIds } from '@/src/lib/pagedRead';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
 
 interface RouteRpcRow {
@@ -20,10 +20,8 @@ const num = (v: number | string | null): number | null => (v == null ? null : Nu
  * INVOKER and procurements RLS is the org boundary.
  */
 async function getProcurementApprovalRoutes(ids: string[], client: typeof supabase = supabase): Promise<ApprovalRoute[]> {
-  if (ids.length === 0) return [];
-  const { data, error } = await client.rpc('get_procurement_approval_routes', { p_ids: ids });
-  if (error) throw toAppError(error);
-  return ((data ?? []) as RouteRpcRow[]).map(toApprovalRoute);
+  const data = await fetchAllByIds(ids, (group) => client.rpc('get_procurement_approval_routes', { p_ids: group }));
+  return (data as RouteRpcRow[]).map(toApprovalRoute);
 }
 
 function toApprovalRoute(r: RouteRpcRow): ApprovalRoute {

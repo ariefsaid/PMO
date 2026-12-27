@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError } from '@/src/lib/appError';
-import { fetchAllPages } from '@/src/lib/pagedRead';
+import { fetchAllByIds, fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
  * Three-way match DAL (#2622, migration 1018, docs/specs/three-way-match.spec.md). The rule, the payment gate and the
@@ -146,9 +146,7 @@ export async function getThreeWayMatchHeldCount(): Promise<number> {
 /** #3232: which purchases' bills the match holds — one set-based call answering the gate's own question (2878).
  *  Rows come back only for the caller's own organisation; other organisations' ids are simply absent. */
 export async function getPayablesBillHold(procurementIds: readonly string[]): Promise<Map<string, boolean>> {
-  if (procurementIds.length === 0) return new Map();
-  const { data, error } = await supabase.rpc('payables_bill_hold', { p_procurement_ids: [...procurementIds] });
-  if (error) fail(error);
+  const data = await fetchAllByIds(procurementIds, (group) => supabase.rpc('payables_bill_hold', { p_procurement_ids: group }));
   const holds = new Map<string, boolean>();
   for (const row of data) {
     holds.set(String(row.procurement_id), row.has_held_bill === true);

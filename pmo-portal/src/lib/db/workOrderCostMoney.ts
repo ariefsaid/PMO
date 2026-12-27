@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
 import type { CostSource, WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
-import type { CostAmountRow } from '@/src/lib/db/workOrderFinance';
+import { listProjectCostAmountRows, type CostAmountRow } from '@/src/lib/db/workOrderFinance';
 import type { MoneyBySource } from '@/src/lib/workOrderCostView';
 
 /**
@@ -55,9 +55,8 @@ export async function listWorkOrderCostMoney(lines: readonly WorkOrderCostLine[]
   const found: Partial<Record<CostSource, Record<string, { amount: number; currency: string }>>> = {};
   const foundIds = new Set<string>();
   for (const projectId of projects) {
-    const { data, error } = readProject
-      ? await readProject(projectId).then((data) => ({ data, error: null }), (error: { code?: string }) => ({ data: null, error }))
-      : await supabase.rpc('work_order_cost_amounts', { p_project_id: projectId });
+    const { data, error } = await (readProject ?? listProjectCostAmountRows)(projectId)
+      .then((data) => ({ data, error: null }), (error: { code?: string }) => ({ data: null, error }));
     if (error) {
       if (error.code === '42501') {
         if (wanted.has('equipment_usage')) out.equipment_usage = null;

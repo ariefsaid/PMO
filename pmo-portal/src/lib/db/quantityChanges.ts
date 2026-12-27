@@ -156,10 +156,10 @@ export async function getRequest(id: string): Promise<QcrDetail | null> {
 
 /** FR-QCR-001: every contract line with C, P (and the source that set it), E and the over flags; one set-based read. */
 export async function overContract(projectId: string, onlyOver = false): Promise<OverContractRow[]> {
-  const { data, error } = await supabase.rpc('qcr_over_contract', { p_project_id: projectId, p_only_over: onlyOver });
-  if (error) fail(error);
+  // The function sorts by BOQ line number and then by id, and does not return the line number, so its own order pages the read.
+  const data = await fetchAllPages((from, to) => supabase.rpc('qcr_over_contract', { p_project_id: projectId, p_only_over: onlyOver }).range(from, to));
   // `returns table` states no nullability, and its enum-ish columns are `text` with a CHECK: narrowed here.
-  return (data ?? []).map((r) => ({
+  return data.map((r) => ({
     ...r, rate: Number(r.rate), contract_quantity: Number(r.contract_quantity), progress_quantity: Number(r.progress_quantity),
     forecast_quantity: r.forecast_quantity === null ? null : Number(r.forecast_quantity),
     earning_basis: r.earning_basis as OverContractRow['earning_basis'],

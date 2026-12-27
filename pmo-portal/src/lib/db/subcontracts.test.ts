@@ -5,7 +5,7 @@ const h = vi.hoisted(() => {
   const result = { data: null as unknown, error: null as unknown };
   const chain: Record<string, ReturnType<typeof vi.fn>> = {};
   const thenable: Record<string, unknown> = { then: (resolve: (v: unknown) => unknown) => resolve(result) };
-  for (const name of ['select', 'insert', 'update', 'delete', 'eq', 'order', 'limit', 'single']) {
+  for (const name of ['select', 'insert', 'update', 'delete', 'eq', 'order', 'limit', 'range', 'single']) {
     chain[name] = vi.fn(() => thenable);
     thenable[name] = chain[name];
   }

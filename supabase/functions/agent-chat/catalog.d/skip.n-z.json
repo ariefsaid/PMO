@@ -81,6 +81,10 @@
       "reason": "config"
     },
     {
+      "table": "po_variation_lines",
+      "reason": "internal"
+    },
+    {
       "table": "procurement_bill_match_lines",
       "reason": "internal"
     },
@@ -246,6 +250,10 @@
     },
     {
       "table": "stock_wo_transfers",
+      "reason": "internal"
+    },
+    {
+      "table": "subcontract_acceptance_lines",
       "reason": "internal"
     },
     {

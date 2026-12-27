@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 
 /** #2983: the earned and billed reads keep valid figures and refuse a malformed one, naming the field. */
 const h = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: (...args: unknown[]) => pageable(h.rpc(...args)) } }));
 
 import { listPackEarned, listWorkOrderEarnedBilled, parseEarnedBilledRows } from './earnedBilled';
 
