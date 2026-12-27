@@ -145,17 +145,12 @@ The memory is for the database, the API and the sign-in service together. Each s
 
 Read the first line of the report first. It counts the failed screens and the screens later than 3.5 seconds. The command ends with an error when they are more than 1% of all screens.
 
-Known results on 27 December 2026, with a shorter run (60 seconds of warm-up, 40 seconds measured). A very different number means an error in the limits or in the warm-up.
-
-| Size | People | Failed screens | Later than 3.5 s | Screens |
-|---|---|---|---|---|
-| `default` | 100 | 91 | 6 | 105 |
-| `free` | 100 | 0 | 0 | 207 |
+KNOWN
 
 Four rules for a new measurement:
 
 - Read the failed screens before the times. A read that fails at once looks like a fast page.
-- Keep the two minutes of warm-up. Memory fills slowly, so a short run looks better than real use.
+- Keep the warm-up run. When the memory is full for the first time, the server moves about 140 MB to disk at once and stands still for up to 25 seconds. The line "memory after the warm-up" must show memory on disk for the size `free`. If it shows 0, the pause can fall inside the measurement.
 - Record pages (`load-capture.mjs --mix`) on a server without limits. A recording from a slow server holds the old delays.
 - Hold the whole box (`TEST_BOX_ALONE=1`). Another run on the box changes the times.
 
