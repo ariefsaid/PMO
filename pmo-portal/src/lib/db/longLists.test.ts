@@ -18,7 +18,7 @@ const h = vi.hoisted(() => {
     };
     const q: Record<string, unknown> = {
       select: () => q, limit: () => q,
-      eq: (k: string, v: unknown) => { filters.push([k, v]); return q; },
+      eq: (k: string, v: unknown) => { filters.push([k, v]); return q; }, is: () => q,
       order: (k: string) => { orders.push(k); return q; },
       range: (from: number, to: number) => { range = [from, to]; return q; },
       single: () => { single = true; return q; },
@@ -53,6 +53,8 @@ import { listManpowerProgress } from './manpowerNeeds';
 import { getStandardMatchCounts } from './usageStandards';
 import { getMaterialCheck } from './workOrderSectionMaterials';
 import { listSectionProgress } from './workOrderSections';
+import { listAdminDocumentTypes, listDocumentTypes, listSubjectDocuments } from './documentExpiry';
+import { listSavedListViews } from './savedListViews';
 
 const pad = (n: number) => String(n).padStart(5, '0');
 const many = (row: (id: string) => Record<string, unknown>) => Array.from({ length: 1500 }, (_, i) => row(pad(i)));
@@ -177,4 +179,18 @@ it('#3793 leave, medical release, equipment, stock, manpower, standard and secti
   expect(Object.keys(await getStandardMatchCounts())).toHaveLength(1500);
   expect(distinct(await getMaterialCheck('w'), 'itemId')).toBe(1500);
   expect(distinct(await listSectionProgress('w'), 'workOrderLineId')).toBe(1500);
+});
+
+describe('#3783 #3786 the reads that a cast or a fixed limit hid', () => {
+  it('the documents of one person or machine, and the document types', async () => {
+    h.tables.expiry_documents = many((id) => ({ id, type: null }));
+    h.tables.document_types = many((id) => ({ id, name: 'same' }));
+    expect(distinct(await listSubjectDocuments('equipment', 'a'), 'id')).toBe(1500);
+    expect(distinct(await listDocumentTypes('person'), 'id')).toBe(1500);
+    expect(distinct(await listAdminDocumentTypes(), 'id')).toBe(1500);
+  });
+  it('the saved views of one list', async () => {
+    h.tables.saved_list_views = many((id) => ({ id, name: id, config: {}, created_at: 'same' }));
+    expect(distinct(await listSavedListViews('x'), 'id')).toBe(1500);
+  });
 });

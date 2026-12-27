@@ -20,8 +20,8 @@ import type { Tables } from '@/src/lib/supabase/database.types';
  * lens as `undefined` while the on-hand lens looks perfect. That has now shipped twice on this one
  * path — the unqualified `profiles` embed (see below), and `currency`, whose absence made
  * `formatCurrency(contract, project.currency)` throw inside `ProjectDetailHeader` and took the
- * whole page down behind the error boundary. Neither was visible to the compiler (this function
- * casts) or to a mocked unit test (the mock returns whatever the test hands it).
+ * whole page down behind the error boundary. Neither was visible to a mocked unit test (the mock returns whatever the
+ * test hands it). The compiler now checks every name in the select (see `Joined`).
  *
  * `budget` / `spent` are deliberately absent: a pre-win record has neither, and `ProjectDetail`
  * defaults them to 0.
@@ -64,14 +64,16 @@ export type OpportunityRow = Pick<
   pm: { full_name: string } | null;
 };
 
-const SELECT =
-  OPPORTUNITY_COLUMNS.join(', ') +
-  ', ' +
-  // ⚑ Constraint-qualified: `projects` now has TWO FKs to `companies` (client_id + end_client_id,
-  // migration 0223) and TWO to `profiles` (project_manager_id + contract_value_set_by), and
-  // PostgREST rejects an ambiguous embed. This is the PRE-WIN fallback path, so leaving any of
-  // these unqualified breaks the canonical detail route for every pipeline record.
-  'client:companies!projects_client_id_fkey(name, short_name), end_client:companies!projects_end_client_id_fkey(name, short_name), pm:profiles!projects_project_manager_id_fkey(full_name)';
+/** The column list as one literal text type, so the generated types check every name in it. */
+type Joined<T extends readonly string[]> = T extends readonly [infer A extends string, ...infer Rest extends readonly string[]]
+  ? Rest extends readonly [] ? A : `${A}, ${Joined<Rest>}`
+  : '';
+
+// ⚑ Constraint-qualified: `projects` now has TWO FKs to `companies` (client_id + end_client_id,
+// migration 0223) and TWO to `profiles` (project_manager_id + contract_value_set_by), and
+// PostgREST rejects an ambiguous embed. This is the PRE-WIN fallback path, so leaving any of
+// these unqualified breaks the canonical detail route for every pipeline record.
+const SELECT = `${OPPORTUNITY_COLUMNS.join(', ') as Joined<typeof OPPORTUNITY_COLUMNS>}, client:companies!projects_client_id_fkey(name, short_name), end_client:companies!projects_end_client_id_fkey(name, short_name), pm:profiles!projects_project_manager_id_fkey(full_name)` as const;
 
 /** Fetch one opportunity by id, or null when absent / not visible to the caller. */
 export async function getOpportunity(id: string): Promise<OpportunityRow | null> {
@@ -81,7 +83,7 @@ export async function getOpportunity(id: string): Promise<OpportunityRow | null>
     .eq('id', id)
     .maybeSingle();
   if (error) throw toAppError(error);
-  return (data as unknown as OpportunityRow) ?? null;
+  return (data as OpportunityRow) ?? null;
 }
 
 /** Opportunities readable by the caller among `ids`; inaccessible ids are simply absent. Reads in chunks. */
@@ -91,7 +93,7 @@ export async function getOpportunitiesByIds(ids: readonly string[]): Promise<Opp
   for (let i = 0; i < unique.length; i += BY_IDS_CHUNK) {
     const { data, error } = await supabase.from('projects').select(SELECT).in('id', unique.slice(i, i + BY_IDS_CHUNK));
     if (error) throw toAppError(error);
-    out.push(...((data as unknown as OpportunityRow[]) ?? []));
+    out.push(...((data as OpportunityRow[]) ?? []));
   }
   return out;
 }

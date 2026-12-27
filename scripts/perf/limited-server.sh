@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Give the local Supabase stack the memory and processors of a small hosted server (#3778).
+# Linux only, on the test box. The database, the API and the sign-in service share one limit, as they do on the hosted server.
+#
+#   scripts/perf/limited-server.sh free|pro|default   # limit the running stack ("default": free memory, Supabase's own settings)
+#   scripts/perf/limited-server.sh off                # put the stack back
+#   scripts/perf/limited-server.sh check free [users] # reset, seed, limit, load, report, put back. ERASES the local database.
+#
+# What it does not model, and how to read the report: scripts/perf/README.md, "Limited server".
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+stack="$(sed -n 's/^project_id *= *"\(.*\)"/\1/p' supabase/config.toml)"
+db="supabase_db_$stack" rest="supabase_rest_$stack" auth="supabase_auth_$stack" kong="supabase_kong_$stack" small_rest="limited_rest_$stack"
+group="/sys/fs/cgroup/limited-$stack" swap=/swap.limited
+
+[ "$(uname)" = Linux ] || { echo "limited-server: Linux only. Use the test box." >&2; exit 2; }
+root() { docker run --rm -i --privileged --pid=host --cgroupns=host "$(docker inspect -f '{{.Config.Image}}' "$db")" nsenter -t 1 -m -u -i -n -p -- bash -euc "$1"; }
+sql() { docker exec -i "$db" psql -h localhost -U supabase_admin -d postgres -qAtX -v ON_ERROR_STOP=1 "$@"; }
+ready() { for _ in $(seq 90); do docker exec "$db" pg_isready -h localhost -q && return; sleep 1; done; echo "limited-server: the database did not start" >&2; return 1; }
+size() { node --input-type=module -e "import('$PWD/scripts/server-size.mjs').then(({ SIZES }) => console.log(SIZES['$1'].$2 ?? ''))"; }
+
+SETTINGS=(work_mem=2184kB maintenance_work_mem=32MB effective_cache_size=384MB max_connections=60 jit=off max_parallel_workers_per_gather=1)
+
+off() {
+  docker rm -f "$small_rest" >/dev/null 2>&1 || true
+  root "[ ! -d $group ] || { echo max > $group/memory.max; echo max > $group/cpu.max; }"
+  for s in shared_buffers "${SETTINGS[@]%%=*}"; do sql -c "alter system reset $s"; done
+  sql -c "alter role authenticator reset pgrst.db_prepared_statements"
+  docker restart "$db" >/dev/null; ready; docker restart "$auth" >/dev/null; docker start "$rest" >/dev/null; docker restart "$kong" >/dev/null
+  root "[ ! -d $group ] || rmdir $group; [ ! -f $swap ] || { swapoff $swap; rm $swap; }"
+  echo "limited-server: off"
+}
+
+limit() {
+  local memory; case "$1" in free|default) memory=320M ;; pro) memory=850M ;; *) echo "limited-server: unknown size $1" >&2; exit 2 ;; esac
+  local pool buffer plans; pool="$(size "$1" connections)" buffer="$(size "$1" buffer)" plans="$(size "$1" keepPlans)"
+  # The hosted server swaps, so the copy needs swap too.
+  root "[ -n \"\$(swapon --show)\" ] || { fallocate -l 3G $swap; chmod 600 $swap; mkswap -q $swap; swapon $swap; }
+        mkdir -p $group; echo max > $group/memory.max; echo 2500M > $group/memory.swap.max; echo '200000 100000' > $group/cpu.max
+        disk=\$(lsblk -ndo MAJ:MIN,TYPE | awk '\$2 == \"disk\" { print \$1; exit }'); echo \"\$disk riops=3000 wiops=3000\" > $group/io.max"
+  for s in "shared_buffers=${buffer:-224MB}" "${SETTINGS[@]}"; do sql -c "alter system set ${s%%=*} = '${s#*=}'"; done
+  if [ -n "$plans" ]; then sql -c "alter role authenticator set pgrst.db_prepared_statements = '$plans'"; else sql -c "alter role authenticator reset pgrst.db_prepared_statements"; fi
+  # The number of API connections is a start option of the API, so a second API container takes the place of the first.
+  docker stop "$rest" >/dev/null; docker rm -f "$small_rest" >/dev/null 2>&1 || true
+  docker restart "$db" >/dev/null; ready; docker restart "$auth" >/dev/null
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$rest" | grep '^PGRST_' | grep -v '^PGRST_DB_POOL=' \
+    | docker run -d --name "$small_rest" --network "supabase_network_$stack" --network-alias "$rest" --env-file /dev/stdin -e "PGRST_DB_POOL=$pool" \
+        "$(docker inspect -f '{{.Config.Image}}' "$rest")" >/dev/null
+  docker restart "$kong" >/dev/null   # the gateway remembers the address of the first API container
+  # Move the processes into the shared group. Memory that they take from now on counts against the limit.
+  root "for c in $(docker inspect -f '{{.Id}}' "$db" "$small_rest" "$auth" | tr '\n' ' '); do
+          for p in \$(cat /sys/fs/cgroup/system.slice/docker-\$c.scope/cgroup.procs); do echo \$p > $group/cgroup.procs || true; done; done
+        echo $memory > $group/memory.max; echo \"limited-server: $1, memory \$(cat $group/memory.max), \$(wc -l < $group/cgroup.procs) processes\""
+}
+
+case "${1:-}" in
+  off) off ;;
+  check)
+    size="${2:?free, pro or default}" users="${3:-100}"
+    trap off EXIT
+    scripts/lib/net-lock.sh x supabase db reset 2>&1 | tail -1
+    docker exec -i "$db" psql -U postgres -qX < <(cat scripts/perf/large-org-seed.sql scripts/perf/large-org-field-seed.sql) | tail -2
+    sql -c 'vacuum analyze'
+    limit "$size"
+    SUPABASE_ANON_KEY="$(supabase status -o env 2>/dev/null | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')"; export SUPABASE_ANON_KEY
+    # The ramp fills the memory: a run that starts from an empty server gives a result that is too good.
+    node scripts/perf/load-mix.mjs --users "$users" --ramp 120 --duration 120 --max-late 1 \
+      --url "$(supabase status -o env 2>/dev/null | sed -n 's/^API_URL="\(.*\)"/\1/p')" --db "$stack" --out "${LIMITED_OUT:-/tmp/limited-$size-$users}"
+    root "echo \"memory at the end: \$((\$(cat $group/memory.current) / 1048576)) MB in use, \$((\$(cat $group/memory.swap.current) / 1048576)) MB on swap\""
+    ;;
+  free|pro|default) limit "$1" ;;
+  *) sed -n '2,9p' "$0" >&2; exit 2 ;;
+esac

@@ -154,7 +154,7 @@ export async function listCrews(): Promise<CrewRow[]> {
       .is('archived_at', null)
       .order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as Page<CrewRow>;
+    return q.limit(limit) as Page<CrewRow>;
   });
   return rows.sort((a, b) => a.code.localeCompare(b.code) || a.id.localeCompare(b.id));
 }
@@ -192,7 +192,7 @@ export async function listManagedPeopleIds(managerId: string): Promise<string[]>
   const rows = await fetchAllRowsByKeyset<{ id: string }>(async (afterId, limit) => {
     let q = supabase.from('people').select('id').eq('manager_id', managerId).is('archived_at', null).order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as Page<{ id: string }>;
+    return q.limit(limit) as Page<{ id: string }>;
   });
   return rows.map((r) => r.id);
 }
@@ -206,7 +206,7 @@ export async function listCrewWorkers(): Promise<CrewWorkerRow[]> {
       .is('archived_at', null)
       .order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as Page<CrewWorkerRow>;
+    return q.limit(limit) as Page<CrewWorkerRow>;
   });
   return rows.sort((a, b) => a.display_name.localeCompare(b.display_name) || a.id.localeCompare(b.id));
 }
@@ -218,7 +218,7 @@ export async function listCrewWorkerRefs(): Promise<CrewWorkerRef[]> {
   return fetchAllRowsByKeyset<CrewWorkerRef>(async (afterId, limit) => {
     let q = supabase.from('people_directory').select('id, name, code').is('archived_at', null).order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as Page<CrewWorkerRef>;
+    return q.limit(limit) as Page<CrewWorkerRef>;
   });
 }
 
@@ -263,7 +263,7 @@ export async function listCrewWorkersByIds(ids: readonly string[]): Promise<Crew
     const { data, error } = await supabase.from('people_directory').select('id, display_name:name, archived_at')
       .in('id', chunk).is('archived_at', null).order('id', { ascending: true }).limit(ID_CHUNK);
     fail(error);
-    return (data ?? []) as unknown as CrewWorkerRow[];
+    return (data ?? []) as CrewWorkerRow[];
   }));
   return pages.flat().sort((a, b) => a.display_name.localeCompare(b.display_name) || a.id.localeCompare(b.id));
 }
