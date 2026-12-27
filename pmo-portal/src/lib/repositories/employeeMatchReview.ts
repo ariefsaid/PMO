@@ -58,7 +58,7 @@ export async function listEmployeeMatchReview(options: { skipChoicesWhenEmpty?: 
         .order('id', { ascending: true });
       if (afterId !== null) query = query.gt('id', afterId);
       const { data, error } = await query.limit(limit);
-      return { data: data as unknown as EmployeeMatchReviewRow[] | null, error };
+      return { data: data as EmployeeMatchReviewRow[] | null, error };
   });
   const readChoices = () => Promise.all([
     fetchAllRowsByKeyset<{ id: string; profile_id: string | null }>(async (afterId, limit) => {
@@ -69,7 +69,7 @@ export async function listEmployeeMatchReview(options: { skipChoicesWhenEmpty?: 
         .order('id', { ascending: true });
       if (afterId !== null) query = query.gt('id', afterId);
       const { data, error } = await query.limit(limit);
-      return { data: data as unknown as { id: string; profile_id: string | null }[] | null, error };
+      return { data: data as { id: string; profile_id: string | null }[] | null, error };
     }),
     listOrgProfiles(),
   ]);

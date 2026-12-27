@@ -244,7 +244,7 @@ export async function transitionProcurement(
     p_id: id,
     p_to: to,
     p_notes: notes,
-  })) as unknown as { data: null; error: RpcErrorLike | null };
+  })) as { data: null; error: RpcErrorLike | null };
   if (error) throwRpc(error);
 }
 
@@ -257,7 +257,7 @@ export async function isPreCutoverProcurement(procurementId: string, invoiceId?:
   const { data, error } = (await supabase.rpc('pre_cutover_procurement', {
     p_procurement_id: procurementId,
     ...(invoiceId ? { p_invoice_id: invoiceId } : {}),
-  })) as unknown as { data: boolean | null; error: RpcErrorLike | null };
+  })) as { data: boolean | null; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data === true;
 }
@@ -273,7 +273,7 @@ export async function setProcurementInvoiceEfaktur(
     p_invoice_id: invoiceId,
     p_efaktur_number: efakturNumber as string,
     p_efaktur_date: efakturDate as string,
-  })) as unknown as { data: null; error: RpcErrorLike | null };
+  })) as { data: null; error: RpcErrorLike | null };
   if (error) throwRpc(error);
 }
 
@@ -298,7 +298,7 @@ export async function createQuotation(
     p_import_key: importKey,
     p_import_batch_id: importBatchId,
     p_imported_at: importedAt,
-  })) as unknown as { data: Tables<'procurement_quotations'>; error: RpcErrorLike | null };
+  })) as { data: Tables<'procurement_quotations'>; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }
@@ -325,7 +325,7 @@ export async function createReceipt(
     p_import_key: importKey,
     p_import_batch_id: importBatchId,
     p_imported_at: importedAt,
-  })) as unknown as { data: ProcurementReceiptRow; error: RpcErrorLike | null };
+  })) as { data: ProcurementReceiptRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }
@@ -411,7 +411,7 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<Procurem
     ...(input.withheldAmount
       ? { p_withheld_amount: input.withheldAmount, ...(input.withheldPphType ? { p_withheld_pph_type: input.withheldPphType } : {}) }
       : {}),
-  })) as unknown as { data: ProcurementInvoiceRow; error: RpcErrorLike | null };
+  })) as { data: ProcurementInvoiceRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }
@@ -460,7 +460,7 @@ export async function captureVendorInvoice(
     ...(input.withheldAmount
       ? { p_withheld_amount: input.withheldAmount, ...(input.withheldPphType ? { p_withheld_pph_type: input.withheldPphType } : {}) }
       : {}),
-  })) as unknown as { data: ProcurementInvoiceRow; error: RpcErrorLike | null };
+  })) as { data: ProcurementInvoiceRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }

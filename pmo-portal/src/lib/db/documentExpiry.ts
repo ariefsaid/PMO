@@ -27,14 +27,10 @@ export interface ExpiringDocumentRow {
 export const EXPIRY_WINDOW_DAYS = 30;
 
 export async function listExpiringDocuments(days: number = EXPIRY_WINDOW_DAYS): Promise<ExpiringDocumentRow[]> {
-  const rpc = supabase.rpc as unknown as (
-    fn: string, args: { p_days: number },
-  ) => { range: (from: number, to: number) => PromiseLike<PageResult<ExpiringDocumentRow>> };
-  return fetchAllPages((from, to) => rpc.call(supabase, 'list_expiring_documents', { p_days: days }).range(from, to));
+  return fetchAllPages((from, to) => supabase.rpc('list_expiring_documents', { p_days: days }).range(from, to) as PromiseLike<PageResult<ExpiringDocumentRow>>);
 }
 
 // ── Add / edit / archive (#2542, migration 0994) ────────────────────────────────────────────────────────────────
-// The tables are not in the generated types until the next `supabase gen types`, so the query builder is typed here.
 // org_id and is_medical are never sent: column default + trigger stamp them (ADR-0017); RLS and column grants decide who writes.
 export type SubjectKind = 'person' | 'equipment';
 export interface DocumentTypeRow { id: string; name: string; applies_to: SubjectKind; is_medical: boolean }
@@ -70,8 +66,6 @@ export const EXPIRY_ATTACHMENT_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg', '.
 export const EXPIRY_ATTACHMENT_ACCEPT = EXPIRY_ATTACHMENT_EXTENSIONS.join(',');
 export const EXPIRY_ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const table = (name: string): any => supabase.from(name as never);
 function fail(error: { message: string; code?: string }): never { throw toAppError(error); }
 
 const DOC_COLUMNS = 'id, subject_kind, person_id, asset_id, type_id, number, issued_on, expires_on, location_note, attachment_path, medical_status, is_medical, archived_at';
@@ -79,28 +73,25 @@ const DOC_COLUMNS = 'id, subject_kind, person_id, asset_id, type_id, number, iss
 export async function listSubjectDocuments(kind: SubjectKind, subjectId: string): Promise<ExpiryDocumentRow[]> {
   const col = kind === 'person' ? 'person_id' : 'asset_id';
   // The type's name comes with the document, so a record's card needs no second read of the type list.
-  const { data, error } = await table('expiry_documents').select(`${DOC_COLUMNS}, type:document_types(name, archived_at)`)
-    .eq(col, subjectId).is('archived_at', null).order('expires_on', { ascending: true }).order('id', { ascending: true });
-  if (error) fail(error);
-  return ((data ?? []) as Array<ExpiryDocumentRow & { type: { name: string; archived_at: string | null } | null }>)
+  const rows = await fetchAllPages((from, to) => supabase.from('expiry_documents').select(`${DOC_COLUMNS}, type:document_types(name, archived_at)`)
+    .eq(col, subjectId).is('archived_at', null).order('expires_on', { ascending: true }).order('id', { ascending: true }).range(from, to));
+  return (rows as Array<ExpiryDocumentRow & { type: { name: string; archived_at: string | null } | null }>)
     .map(({ type, ...doc }) => ({ ...doc, type_name: type && !type.archived_at ? type.name : null }));
 }
 
 /** Every live person document the caller may read (RLS decides): the people document import's match source. */
 export async function listPersonDocuments(): Promise<ExpiryDocumentRow[]> {
-  return fetchAllPages<ExpiryDocumentRow>((from, to) => table('expiry_documents').select(DOC_COLUMNS)
-    .eq('subject_kind', 'person').is('archived_at', null).order('expires_on', { ascending: false }).order('id', { ascending: true }).range(from, to));
+  return fetchAllPages<ExpiryDocumentRow>((from, to) => supabase.from('expiry_documents').select(DOC_COLUMNS)
+    .eq('subject_kind', 'person').is('archived_at', null).order('expires_on', { ascending: false }).order('id', { ascending: true }).range(from, to) as PromiseLike<PageResult<ExpiryDocumentRow>>);
 }
 
 export async function listDocumentTypes(kind: SubjectKind): Promise<DocumentTypeRow[]> {
-  const { data, error } = await table('document_types').select('id, name, applies_to, is_medical')
-    .eq('applies_to', kind).is('archived_at', null).order('name', { ascending: true });
-  if (error) fail(error);
-  return (data ?? []) as DocumentTypeRow[];
+  return await fetchAllPages((from, to) => supabase.from('document_types').select('id, name, applies_to, is_medical')
+    .eq('applies_to', kind).is('archived_at', null).order('name', { ascending: true }).order('id', { ascending: true }).range(from, to)) as DocumentTypeRow[];
 }
 
 export async function getPerson(personId: string): Promise<PersonRow | null> {
-  const { data, error } = await table('people').select('id, code, name, org_id').eq('id', personId).is('archived_at', null).maybeSingle();
+  const { data, error } = await supabase.from('people').select('id, code, name, org_id').eq('id', personId).is('archived_at', null).maybeSingle();
   if (error) fail(error);
   return (data ?? null) as PersonRow | null;
 }
@@ -115,7 +106,7 @@ export async function uploadExpiryAttachment(kind: SubjectKind | 'clearance', su
   const ext = attachmentExtension(file.name);
   if (!(EXPIRY_ATTACHMENT_EXTENSIONS as readonly string[]).includes(ext)) throw new AppError(`File type not allowed (${ext || 'none'})`);
   if (file.size > EXPIRY_ATTACHMENT_MAX_BYTES) throw new AppError('File is larger than 5 MB');
-  const { data: subject, error } = await table(kind === 'equipment' ? 'equipment_assets' : 'people').select('org_id').eq('id', subjectId).maybeSingle();
+  const { data: subject, error } = await supabase.from(kind === 'equipment' ? 'equipment_assets' : 'people').select('org_id').eq('id', subjectId).maybeSingle();
   if (error) fail(error);
   if (!subject) throw new AppError('Record not found');
   const path = `${(subject as { org_id: string }).org_id}/${kind}/${subjectId}/${crypto.randomUUID()}/${sanitizeFilename(file.name)}`;
@@ -141,19 +132,19 @@ export interface CreateExpiryDocumentInput extends ExpiryDocumentFields {
 export async function createExpiryDocument(input: CreateExpiryDocumentInput): Promise<ExpiryDocumentRow> {
   const { subject_id, ...rest } = input;
   const row = { ...rest, person_id: input.subject_kind === 'person' ? subject_id : null, asset_id: input.subject_kind === 'equipment' ? subject_id : null };
-  const { data, error } = await table('expiry_documents').insert(row).select(DOC_COLUMNS).single();
+  const { data, error } = await supabase.from('expiry_documents').insert(row).select(DOC_COLUMNS).single();
   if (error) fail(error);
   return data as ExpiryDocumentRow;
 }
 
 export async function updateExpiryDocument(id: string, fields: ExpiryDocumentFields & { attachment_path?: string | null }): Promise<void> {
-  const { data, error } = await table('expiry_documents').update(fields).eq('id', id).select('id');
+  const { data, error } = await supabase.from('expiry_documents').update(fields).eq('id', id).select('id');
   if (error) fail(error);
   assertWriteLanded(data, 'Document not found, or you may not change it.');
 }
 
 export async function archiveExpiryDocument(id: string): Promise<void> {
-  const { data, error } = await table('expiry_documents').update({ archived_at: new Date().toISOString() }).eq('id', id).select('id');
+  const { data, error } = await supabase.from('expiry_documents').update({ archived_at: new Date().toISOString() }).eq('id', id).select('id');
   if (error) fail(error);
   assertWriteLanded(data, 'Document not found, or you may not change it.');
 }
@@ -173,32 +164,30 @@ export const DEFAULT_WARNING_DAYS = [30, 14, 7];
 const TYPE_ADMIN_COLUMNS = 'id, name, applies_to, is_medical, notify_roles, notify_person';
 
 export async function listAdminDocumentTypes(): Promise<AdminDocumentTypeRow[]> {
-  const { data, error } = await table('document_types').select(TYPE_ADMIN_COLUMNS)
-    .is('archived_at', null).order('applies_to', { ascending: true }).order('name', { ascending: true });
-  if (error) fail(error);
-  return (data ?? []) as AdminDocumentTypeRow[];
+  return await fetchAllPages((from, to) => supabase.from('document_types').select(TYPE_ADMIN_COLUMNS)
+    .is('archived_at', null).order('applies_to', { ascending: true }).order('name', { ascending: true }).order('id', { ascending: true }).range(from, to)) as AdminDocumentTypeRow[];
 }
 
 export async function createDocumentType(input: CreateDocumentTypeInput): Promise<AdminDocumentTypeRow> {
-  const { data, error } = await table('document_types').insert({ ...input, name: input.name.trim() }).select(TYPE_ADMIN_COLUMNS).single();
+  const { data, error } = await supabase.from('document_types').insert({ ...input, name: input.name.trim() }).select(TYPE_ADMIN_COLUMNS).single();
   if (error) fail(error);
   return data as AdminDocumentTypeRow;
 }
 
 export async function updateDocumentType(id: string, input: DocumentTypeInput): Promise<void> {
-  const { data, error } = await table('document_types').update({ name: input.name.trim(), notify_roles: input.notify_roles, notify_person: input.notify_person }).eq('id', id).select('id');
+  const { data, error } = await supabase.from('document_types').update({ name: input.name.trim(), notify_roles: input.notify_roles, notify_person: input.notify_person }).eq('id', id).select('id');
   if (error) fail(error);
   assertWriteLanded(data, 'Document type not found, or you may not change it.');
 }
 
 export async function archiveDocumentType(id: string): Promise<void> {
-  const { data, error } = await table('document_types').update({ archived_at: new Date().toISOString() }).eq('id', id).select('id');
+  const { data, error } = await supabase.from('document_types').update({ archived_at: new Date().toISOString() }).eq('id', id).select('id');
   if (error) fail(error);
   assertWriteLanded(data, 'Document type not found, or you may not change it.');
 }
 
 export async function getDocumentWarningDays(): Promise<number[]> {
-  const { data, error } = await table('organizations').select('document_warning_days').limit(1);
+  const { data, error } = await supabase.from('organizations').select('document_warning_days').limit(1);
   if (error) fail(error);
   const days = (data as { document_warning_days: number[] | null }[] | null)?.[0]?.document_warning_days;
   return days && days.length > 0 ? days : DEFAULT_WARNING_DAYS;
@@ -209,8 +198,7 @@ export async function setDocumentWarningDays(days: number[]): Promise<void> {
   if (days.length < 1 || days.length > 5 || days.some((d) => !Number.isInteger(d) || d < 1 || d > 365)) {
     throw new AppError('Warning days: 1 to 5 whole numbers, each 1 to 365.', '22023');
   }
-  const rpc = supabase.rpc as unknown as (fn: string, args: { p_days: number[] }) => PromiseLike<{ error: { message: string; code?: string } | null }>;
-  const { error } = await rpc.call(supabase, 'set_document_warning_days', { p_days: days });
+  const { error } = await supabase.rpc('set_document_warning_days', { p_days: days });
   if (error) fail(error);
 }
 

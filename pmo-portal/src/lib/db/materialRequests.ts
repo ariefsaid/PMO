@@ -330,7 +330,7 @@ export async function listMaterialRequests(f: MaterialRequestFilter): Promise<{ 
   if (f.neededTo) q = q.lte('needed_by', f.neededTo);
   if (f.cursor) q = q.or(`created_at.lt.${f.cursor.createdAt},and(created_at.eq.${f.cursor.createdAt},id.lt.${f.cursor.id})`);
   const { data, error } = await (q.order('created_at', { ascending: false }).order('id', { ascending: false })
-    .limit(MATERIAL_REQUEST_PAGE_SIZE + 1) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>);
+    .limit(MATERIAL_REQUEST_PAGE_SIZE + 1) as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>);
   if (error) fail(error);
   const all = (data ?? []).map((r) => ({ ...toRow(r), workOrder: r.work_order ?? null }));
   const rows = all.slice(0, MATERIAL_REQUEST_PAGE_SIZE);
@@ -349,7 +349,7 @@ export async function listMaterialRequestPage(
   let q = withListFilters(supabase.from('material_requests').select(columns), f);
   q = withSearch(q, f.search);
   const { data, error } = await (q.order('created_at', { ascending: false }).order('id', { ascending: false })
-    .range(offset, offset + pageSize) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>);
+    .range(offset, offset + pageSize) as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>);
   if (error) fail(error);
   const all = (data ?? []).map((r) => ({ ...toRow(r), workOrder: r.work_order ?? null }));
   return { rows: all.slice(0, pageSize), truncated: all.length > pageSize };
@@ -372,7 +372,7 @@ export async function listAllMaterialRequests(f: MaterialRequestPageFilter = {})
     let q = withListFilters(supabase.from('material_requests').select(columns), f);
     q = withSearch(q, f.search).order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>;
+    return q.limit(limit) as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>;
   });
   return rows
     .map((row) => ({ ...toRow(row), workOrder: row.work_order ?? null }))
@@ -389,7 +389,7 @@ export async function listMaterialRequestHeaders(ids: string[]): Promise<Materia
   for (let i = 0; i < ids.length; i += BY_IDS_CHUNK) chunks.push(ids.slice(i, i + BY_IDS_CHUNK));
   const pages = await Promise.all(chunks.map(async (chunk) => {
     const { data, error } = await (supabase.from('material_requests').select(`${REQUEST_COLUMNS}, work_order:work_orders(wo_number, title)`)
-      .in('id', chunk).limit(BY_IDS_CHUNK) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestHeaderRow['workOrder'] }>>);
+      .in('id', chunk).limit(BY_IDS_CHUNK) as DbResult<Array<RequestDbRow & { work_order: MaterialRequestHeaderRow['workOrder'] }>>);
     if (error) fail(error);
     return (data ?? []).map((r) => ({ ...toRow(r), workOrder: r.work_order ?? null }));
   }));
@@ -412,7 +412,7 @@ export async function getMaterialRequest(id: string): Promise<MaterialRequestDet
     .order('line_no', { referencedTable: 'lines', ascending: true }).limit(200, { referencedTable: 'lines' })
     .order('round', { referencedTable: 'steps', ascending: true }).order('position', { referencedTable: 'steps', ascending: true }).limit(500, { referencedTable: 'steps' })
     .order('created_at', { referencedTable: 'events', ascending: true }).order('id', { referencedTable: 'events', ascending: true }).limit(1000, { referencedTable: 'events' })
-    .limit(1) as unknown as DbResult<Array<RequestDbRow & Record<'lines' | 'steps' | 'events', Array<Record<string, unknown>> | null> & {
+    .limit(1) as DbResult<Array<RequestDbRow & Record<'lines' | 'steps' | 'events', Array<Record<string, unknown>> | null> & {
       work_order?: MaterialRequestDetail['workOrder']; project?: MaterialRequestDetail['project']; to_warehouse?: MaterialRequestDetail['toWarehouse'];
       borrowing?: boolean | null; reservation_checked?: boolean | null;
     }>>);
@@ -488,7 +488,7 @@ export async function listPriorRequestLines(workOrderId: string, itemId: string,
     .eq('item_id', itemId)
     .eq('material_requests.work_order_id', workOrderId)
     .in('material_requests.status', ['pending', 'approved'])
-    .order('id').range(from, to) as unknown as DbResult<Array<{
+    .order('id').range(from, to) as DbResult<Array<{
       quantity: number | string;
       material_requests: { id: string; number: string; status: MaterialRequestStatus; needed_by: string; created_at: string };
     }>>);
@@ -513,7 +513,7 @@ export async function listRequestPurchaseLines(projectId: string, workOrderId: s
     .from('procurement_items_masked')
     .select('id, procurement_id, stock_item_id, work_order_id, quantity')
     .in('stock_item_id', itemIds).or(`work_order_id.eq.${workOrderId},work_order_id.is.null`)
-    .order('id').range(from, to) as unknown as DbResult<Array<{ id: string; procurement_id: string; stock_item_id: string; work_order_id: string | null; quantity: number | string }>>);
+    .order('id').range(from, to) as DbResult<Array<{ id: string; procurement_id: string; stock_item_id: string; work_order_id: string | null; quantity: number | string }>>);
   const ids = [...new Set(lines.map((l) => l.procurement_id))];
   if (ids.length === 0) return [];
   const heads = new Map<string, { pr_number: string | null; po_number: string | null; title: string | null; status: string; needed_by: string | null }>();
@@ -549,7 +549,7 @@ export interface MaterialRequestSettings {
 export async function getMaterialRequestSettings(): Promise<MaterialRequestSettings> {
   const { data, error } = await (supabase.from('material_request_settings')
     .select('cutoff_time, min_lead_days, delivery_note_enabled, delivery_note_signature_blocks, usage_warn_pct_1, usage_warn_pct_2, approver_inbox, usage_installed_source')
-    .limit(1) as unknown as DbResult<Array<{
+    .limit(1) as DbResult<Array<{
       cutoff_time: string | null; min_lead_days: number | null; delivery_note_enabled: boolean | null; delivery_note_signature_blocks: string[] | null;
       usage_warn_pct_1: number | string | null; usage_warn_pct_2: number | string | null; approver_inbox: boolean | null; usage_installed_source: string | null;
     }>>);
@@ -581,7 +581,7 @@ export const getUsageThresholds = async (): Promise<UsageThresholds> => (await g
 
 export async function listStandIns(): Promise<StandIn[]> {
   const { data, error } = await (supabase.from('approval_stand_ins').select('id, delegator_id, stand_in_id, starts_on, ends_on, revoked_at')
-    .order('starts_on', { ascending: false }).order('id', { ascending: true }).limit(200) as unknown as DbResult<Array<Record<string, string | null>>>);
+    .order('starts_on', { ascending: false }).order('id', { ascending: true }).limit(200) as DbResult<Array<Record<string, string | null>>>);
   if (error) fail(error);
   return (data ?? []).map((s) => ({
     id: String(s.id), delegatorId: String(s.delegator_id), standInId: String(s.stand_in_id), startsOn: String(s.starts_on),

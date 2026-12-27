@@ -13,10 +13,9 @@ import { CardLink } from './CardLink';
 import { overBudget, type Bullet, type BulletTone } from './homeHealth';
 import { HealthBars, HealthFacts, HealthStatus } from './HealthParts';
 
-/** On a phone a project's row wraps to about 150px in English and 182px in Bahasa (longer fact lines): loading rows
- * hold the measured pitch of the language on screen so the page does not jump when the rows land. */
-const PHONE_ROW = 'max-[899px]:[&_[data-skeleton-shape]>div]:min-h-[160px]';
-const PHONE_ROW_LONG = 'max-[899px]:[&_[data-skeleton-shape]>div]:min-h-[182px]';
+/** On a phone a loading row holds the text lines of a finished one: name, two lines of facts, two bars, amounts and
+ * contract, with the row's own space around them. Counted in lines (`lh`), it follows the language and the text size. */
+const PHONE_ROW = 'max-[899px]:[&_[data-skeleton-shape]]:text-control max-[899px]:[&_[data-skeleton-shape]>div]:min-h-[calc(9lh+3.25rem)]';
 
 const FILL: Record<BulletTone, string> = { data: 'bg-primary-text', ahead: 'bg-warning', over: 'bg-destructive' };
 
@@ -45,9 +44,8 @@ export const ProjectHealthCard: React.FC<{
   headerFigure?: React.ReactNode;
   className?: string;
 }> = ({ rows, delivery, pending, error, retry, budgetLinkOnOverBudget = false, total, headerFigure, className }) => {
-  const { t, i18n } = useTranslation('dashboard');
+  const { t } = useTranslation('dashboard');
   const { t: ts } = useTranslation('status');
-  const phoneRow = i18n.language?.toLowerCase().startsWith('id') ? PHONE_ROW_LONG : PHONE_ROW;
   const money = (amount: number, currency: string) => formatTileMoney(amount, currency) ?? '';
   // The link names no count: the rows are active projects, the list it opens is every project.
   const allLabel = t('home.allProjectsBare', 'All projects');
@@ -55,7 +53,7 @@ export const ProjectHealthCard: React.FC<{
     <Card data-testid="project-health" className={cn('flex flex-col', className)}>
       <CardHead level={2} actions={<CardLink to="/projects">{allLabel}</CardLink>} subline={!pending && !error && (rows.length > 0 || headerFigure) ? <span className="block text-control text-muted-foreground tabular">{rows.length > 0 && (total === undefined ? t('home.healthCountBare', { count: rows.length, defaultValue_one: '{{count}} project, worst first', defaultValue_other: '{{count}} projects, worst first' }) : t('home.healthCount', '{{count}} of {{total}} active projects, worst first', { count: rows.length, total }))}{headerFigure && <span className="block">{headerFigure}</span>}</span> : undefined}>{t('home.projectHealth', 'Project health')}</CardHead>
       <div className="flex-1 px-[var(--panel-inset)] pb-2">
-        {pending ? <ListState variant="loading" shape="rows" rows={5} className={phoneRow} />
+        {pending ? <ListState variant="loading" shape="rows" rows={5} className={PHONE_ROW} />
           : error ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} onRetry={retry} quiet />
             : rows.length === 0 ? <p className="pb-2 text-control text-muted-foreground">{t('home.noActiveProjects', 'No active projects.')}</p>
               : (

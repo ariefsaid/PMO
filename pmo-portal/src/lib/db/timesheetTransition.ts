@@ -163,7 +163,7 @@ export async function listTimesheetsAwaitingApproval(
     if (viewerRole === 'Executive') query = query.or(`manager_id.eq.${selfId},manager_id.is.null`, { referencedTable: 'owner' });
     else if (viewerRole !== 'Admin') query = query.eq('owner.manager_id', selfId);
     const res = await query.limit(limit);
-    return { data: res.data as unknown as TimesheetAwaitingApproval[] | null, error: res.error };
+    return { data: res.data as TimesheetAwaitingApproval[] | null, error: res.error };
   });
   return finishAwaitingApproval(data, selfId, viewerRole);
 }
@@ -304,7 +304,7 @@ export async function listReopenableApprovedTimesheets(
   else if (viewerRole !== 'Admin') query = query.eq('owner.manager_id', selfId);
   const { data, error } = await query;
   if (error) throw toAppError(error);
-  const sheets = ((data ?? []) as unknown as ReopenableApprovedTimesheet[]).filter(sheet => canDecideTimesheet(sheet, selfId, viewerRole));
+  const sheets = ((data ?? []) as ReopenableApprovedTimesheet[]).filter(sheet => canDecideTimesheet(sheet, selfId, viewerRole));
   if (sheets.length === 0) return [];
 
   // The in-flight half. `external_command_outbox_select` (0096) already grants an active org member
