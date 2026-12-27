@@ -57227,12 +57227,13 @@
     {
       "schema": "public",
       "name": "record_progress_assessment",
-      "arguments": "p_project_id uuid, p_month date, p_quantities jsonb, p_note text DEFAULT NULL::text",
+      "arguments": "p_project_id uuid, p_month date, p_quantities jsonb, p_note text DEFAULT NULL::text, p_expected_quantities jsonb DEFAULT NULL::jsonb",
       "argumentNames": [
         "p_project_id",
         "p_month",
         "p_quantities",
-        "p_note"
+        "p_note",
+        "p_expected_quantities"
       ],
       "execute": true
     },
