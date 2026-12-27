@@ -22,10 +22,12 @@ export interface PackMonth {
   invoicedToDate: Cents;
   /** Dated invoice count accumulated through this month. */
   invoiceCountToDate: number;
+  /** Other billing to date, inside both recognisedToDate and invoicedToDate. It does not use up the contract (DD-BKIND-1). */
+  otherToDate: Cents;
   /** recognisedToDate − invoicedToDate; negative = billed ahead (DD-MMP-3). */
   unbilled: Cents;
   /**
-   * Remaining work: contractNet − recognisedToDate (DD-MMP-3), so it follows the recognition basis.
+   * Remaining work: contractNet − recognisedToDate without Other billing (DD-MMP-3), so it follows the recognition basis.
    * null for rows without a contract or awaiting reconciliation. Never clamped. Not Left to bill.
    */
   remainingWork: Cents | null;
@@ -307,6 +309,9 @@ interface RowInput {
   invoiceCountByMonth: Map<string, number>;
   invoicedBefore: Cents;
   invoiceCountBefore: number;
+  /** The Other billing inside the two invoiced figures: revenue, but not a draw on the contract (DD-BKIND-1). */
+  otherByMonth: Map<string, Cents>;
+  otherBefore: Cents;
   progress: PackFactsProgress[];
   /** month -> earned cents; set only for a project with contract lines. */
   earned: Map<string, Cents> | null;
@@ -330,23 +335,26 @@ function buildRow(r: RowInput): PackRow {
   const held = r.kind === 'contract' && r.project !== null && holdsContract(r.project);
   // A value the server did not send reads as 0 through toCents; either way there is nothing to bill against.
   const valueMissing = held && !(r.project?.contract_net != null && r.project.contract_net > 0);
-  const recognisedToDateAt = (month: string, invoicedToDate: Cents): { value: Cents; basis: RecognitionBasis } => {
-    if (contractNet !== null && r.earned) return { value: r.earned.get(month) ?? 0, basis: 'earned' };
+  // Other billing is recognised when it is billed, on every basis, so it never counts as contract work billed ahead.
+  const recognisedToDateAt = (month: string, invoicedToDate: Cents, otherToDate: Cents): { value: Cents; basis: RecognitionBasis } => {
+    if (contractNet !== null && r.earned) return { value: (r.earned.get(month) ?? 0) + otherToDate, basis: 'earned' };
     const entry = contractNet !== null ? latestAtOrBefore(r.progress, month) : null;
     return entry && contractNet !== null
-      ? { value: pctOf(contractNet, entry.pct_complete), basis: 'progress' }
+      ? { value: pctOf(contractNet, entry.pct_complete) + otherToDate, basis: 'progress' }
       : { value: invoicedToDate, basis: 'invoiced' };
   };
 
   let invoicedToDate = r.invoicedBefore;
   let invoiceCountToDate = r.invoiceCountBefore;
-  let previous = recognisedToDateAt(addMonths(r.from, -1), invoicedToDate).value;
+  let otherToDate = r.otherBefore;
+  let previous = recognisedToDateAt(addMonths(r.from, -1), invoicedToDate, otherToDate).value;
   const months = r.months.map((month): PackMonth => {
     const invoiced = r.invoicedByMonth.get(month) ?? 0;
     const invoiceCount = r.invoiceCountByMonth.get(month) ?? 0;
     invoicedToDate += invoiced;
     invoiceCountToDate += invoiceCount;
-    const { value: recognisedToDate, basis } = recognisedToDateAt(month, invoicedToDate);
+    otherToDate += r.otherByMonth.get(month) ?? 0;
+    const { value: recognisedToDate, basis } = recognisedToDateAt(month, invoicedToDate, otherToDate);
     const knownContract = r.reconciled ? contractNet : null;
     const out: PackMonth = {
       month,
@@ -359,9 +367,10 @@ function buildRow(r: RowInput): PackRow {
       recognisedToDate,
       invoicedToDate,
       invoiceCountToDate,
+      otherToDate,
       unbilled: recognisedToDate - invoicedToDate,
-      remainingWork: knownContract === null ? null : knownContract - recognisedToDate,
-      leftToBill: knownContract === null || !held || valueMissing ? null : knownContract - invoicedToDate,
+      remainingWork: knownContract === null ? null : knownContract - (recognisedToDate - otherToDate),
+      leftToBill: knownContract === null || !held || valueMissing ? null : knownContract - (invoicedToDate - otherToDate),
       basis,
     };
     previous = recognisedToDate;
@@ -447,6 +456,19 @@ export function buildManagementPack(facts: ManagementPackFacts): ManagementPack 
     countsByMonth.set(f.month, (countsByMonth.get(f.month) ?? 0) + f.invoice_count);
     invoiceCounts.set(k, countsByMonth);
   }
+  const other = new Map<string, Map<string, Cents>>();
+  for (const f of facts.invoiced) {
+    if (!f.other_net) continue;
+    const k = factKey(f.project_id, f.currency);
+    const byMonth = other.get(k) ?? new Map<string, Cents>();
+    byMonth.set(f.month, (byMonth.get(f.month) ?? 0) + toCents(f.other_net));
+    other.set(k, byMonth);
+  }
+  const otherBefore = new Map<string, Cents>();
+  for (const f of facts.invoiced_before) {
+    const k = factKey(f.project_id, f.currency);
+    otherBefore.set(k, (otherBefore.get(k) ?? 0) + toCents(f.other_net ?? 0));
+  }
   const before = new Map<string, Cents>();
   const invoiceCountBefore = new Map<string, number>();
   for (const f of facts.invoiced_before) {
@@ -460,11 +482,11 @@ export function buildManagementPack(facts: ManagementPackFacts): ManagementPack 
   const foreignInvoiceProjects = new Set<string>();
   for (const f of facts.invoiced) {
     const project = f.project_id ? projectsById.get(f.project_id) : null;
-    if (project && f.currency !== project.currency && f.invoice_count > 0) foreignInvoiceProjects.add(project.id);
+    if (project && f.currency !== project.currency && f.invoice_count > (f.other_count ?? 0)) foreignInvoiceProjects.add(project.id);
   }
   for (const f of facts.invoiced_before) {
     const project = f.project_id ? projectsById.get(f.project_id) : null;
-    if (project && f.currency !== project.currency && f.invoice_count > 0) foreignInvoiceProjects.add(project.id);
+    if (project && f.currency !== project.currency && f.invoice_count > (f.other_count ?? 0)) foreignInvoiceProjects.add(project.id);
     if (f.invoice_count > 0) invoiceCurrencies.add(f.currency);
   }
   for (const p of facts.progress) {
@@ -492,6 +514,7 @@ export function buildManagementPack(facts: ManagementPackFacts): ManagementPack 
       ...common, kind: 'contract', project, currency: project.currency,
       invoicedByMonth: invoiced.get(k) ?? new Map(), invoiceCountByMonth: invoiceCounts.get(k) ?? new Map(),
       invoicedBefore: before.get(k) ?? 0, invoiceCountBefore: invoiceCountBefore.get(k) ?? 0,
+      otherByMonth: other.get(k) ?? new Map(), otherBefore: otherBefore.get(k) ?? 0,
       progress: progressByProject.get(project.id) ?? [], earned: earnedByProject.get(project.id) ?? null, reconciled: !foreignInvoiceProjects.has(project.id),
     }));
   }
@@ -510,6 +533,7 @@ export function buildManagementPack(facts: ManagementPackFacts): ManagementPack 
       currency: k.slice(sep + 1),
       invoicedByMonth: invoiced.get(k) ?? new Map(), invoiceCountByMonth: invoiceCounts.get(k) ?? new Map(),
       invoicedBefore: before.get(k) ?? 0, invoiceCountBefore: invoiceCountBefore.get(k) ?? 0,
+      otherByMonth: other.get(k) ?? new Map(), otherBefore: otherBefore.get(k) ?? 0,
       progress: [], earned: null, reconciled: false,
     }));
   }
