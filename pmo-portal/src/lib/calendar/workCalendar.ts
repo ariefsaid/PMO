@@ -110,6 +110,33 @@ export function toWorkEvents(
   return [...milestoneEvents, ...taskEvents];
 }
 
+/**
+ * The first `perDay` items of each day, in the order the month draws them (phases before tasks, then by id), and how
+ * many items each day holds in all. A busy month shows these at once while the rest is prepared (#3785).
+ */
+export function firstOfEachDay(
+  tasks: readonly WorkTask[],
+  milestones: readonly MilestoneDate[],
+  perDay: number,
+): { tasks: WorkTask[]; milestones: MilestoneDate[]; totals: Map<string, number> } {
+  const totals = new Map<string, number>();
+  const byDay = <T extends { id: string }>(items: readonly T[], dateOf: (item: T) => string) => {
+    const days = new Map<string, T[]>();
+    for (const item of items) {
+      const date = dateOf(item);
+      totals.set(date, (totals.get(date) ?? 0) + 1);
+      let first = days.get(date);
+      if (!first) days.set(date, (first = []));
+      if (first.length === perDay && item.id > first[perDay - 1].id) continue;
+      first.push(item);
+      first.sort((a, b) => (a.id < b.id ? -1 : 1));
+      if (first.length > perDay) first.pop();
+    }
+    return [...days.values()].flat();
+  };
+  return { milestones: byDay(milestones, (m) => m.targetDate), tasks: byDay(tasks, (t) => t.end_date), totals };
+}
+
 /** Late tasks and late phases inside a `[from, to)` window: the finding line's two numbers. */
 export function countLate(
   tasks: readonly WorkTask[],
