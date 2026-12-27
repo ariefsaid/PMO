@@ -37,6 +37,8 @@ function memoryClient(seed: Record<string, Row[]>, rpcResult: { error: unknown }
         filters.push((r) => re.test(String(r[col] ?? ''))); return b;
       },
       limit() { return b; },
+      order() { return b; },
+      range() { return b; },
       maybeSingle() { const out = run(filtered(table, filters)); return Promise.resolve({ ...out, data: Array.isArray(out.data) ? out.data[0] ?? null : out.data }); },
       then(resolve: (v: unknown) => void) { resolve(run(filtered(table, filters))); },
     };

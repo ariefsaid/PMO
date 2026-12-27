@@ -353,3 +353,10 @@ export { matches as routeMatches };
 export function createTestJwksResolver(authority: JwtAuthority): JwksResolver {
   return createLocalJWKSet(authority.jwksBody);
 }
+
+/** Answers a list read as the API does: the asked page, and never more than 1,000 rows, with no error (#3793). */
+export function cappedPage(call: FetchCall, rows: unknown[]): Response {
+  const from = Number(call.url.searchParams.get('offset') ?? 0);
+  const limit = Math.min(Number(call.url.searchParams.get('limit') ?? 1000), 1000);
+  return jsonResponse(rows.slice(from, from + limit));
+}

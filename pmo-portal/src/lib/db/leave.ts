@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { Database } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
@@ -67,9 +68,8 @@ export async function archiveLeaveType(id: string): Promise<void> {
 }
 
 export async function listVisibleLeaveRequests(): Promise<LeaveRequestRow[]> {
-  const { data, error } = await supabase.rpc('leave_requests_visible');
-  fail(error);
-  return toLeaveRequestRows(data ?? []);
+  // The function sorts by state, start date and id, so its own order pages the read.
+  return toLeaveRequestRows(await fetchAllPages((from, to) => supabase.rpc('leave_requests_visible').range(from, to)));
 }
 
 type LeaveVisibleRow = Database['public']['Functions']['leave_requests_visible']['Returns'][number];

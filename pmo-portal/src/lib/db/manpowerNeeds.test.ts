@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 
 /** The DAL sends no org_id, reads progress from the one database function, and keeps the Postgres code of a refusal. */
 const h = vi.hoisted(() => ({ insert: vi.fn(), rpc: vi.fn(), update: vi.fn(), del: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => ({
   supabase: {
-    rpc: h.rpc,
+    rpc: (...args: unknown[]) => pageable((h.rpc as (...a: unknown[]) => unknown)(...args)),
     from: (table: string) => ({
       insert: (row: unknown) => h.insert(table, row),
       update: (row: unknown) => ({ eq: () => ({ select: () => h.update(table, row) }) }),

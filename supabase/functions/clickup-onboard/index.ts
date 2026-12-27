@@ -50,6 +50,7 @@ import {
   type ClickUpListStatus,
 } from '../../../pmo-portal/src/lib/adapterSeam/clickup/statusMapBuilder.ts';
 import { AppError } from '../../../pmo-portal/src/lib/appError.ts';
+import { fetchAllPages } from '../../../pmo-portal/src/lib/pagedRead.ts';
 import {
   CLICKUP_TIER,
   CLICKUP_TASKS_DOMAIN,
@@ -260,14 +261,14 @@ serveWithErrorReporting('clickup-onboard', async (req: Request): Promise<Respons
         statusMap: binding.statusMap,
         memberMap: binding.memberMap,
         listPmoTasks: async (pid: string) => {
-          const { data, error } = await serviceClient
+          return await fetchAllPages((from, to) => serviceClient
             .from('tasks')
             .select('id, name, status, assignee_id, start_date, end_date')
             .eq('org_id', orgId)
             .eq('project_id', pid)
-            .is('tombstoned_at', null);
-          if (error) throw new AppError(error.message, error.code);
-          return (data ?? []) as Array<{ id: string; name: string; status: string; assignee_id: string | null; start_date: string | null; end_date: string | null }>;
+            .is('tombstoned_at', null)
+            .order('id')
+            .range(from, to)) as Array<{ id: string; name: string; status: string; assignee_id: string | null; start_date: string | null; end_date: string | null }>;
         },
         resolveExternalId: async (pmoRecordId: string) => {
           const { data } = await serviceClient

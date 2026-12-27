@@ -3,12 +3,14 @@
  * links to an analytic account of the chosen plan, read from the mirror. Who may link or un-link is decided by the actor-checked
  * RPCs (the caller is the actor), so the router gate only needs an active member. Odoo is not called.
  */
+import { fetchAllPages } from '../../../../pmo-portal/src/lib/pagedRead.ts';
 import { odooError, type OdooCtx } from './router.ts';
+
+interface MirrorRow { external_id: string; code: string | null; name: string }
+interface LinkRow { project_id: string; external_container_id: string; config: Record<string, unknown> | null }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ODOO_ID = /^[0-9]{1,9}$/;
-/** A picker page; searching a bigger plan arrives with the picker (S5). */
-const ACCOUNT_LIMIT = 1000;
 
 const mirror = (c: OdooCtx, kind: string) => c.sc.from('external_master_records').select('external_id, code, name')
   .eq('org_id', c.orgId).eq('external_tier', 'odoo').eq('kind', kind).eq('active', true).is('tombstoned_at', null);
@@ -18,21 +20,23 @@ export async function listProjects(c: OdooCtx): Promise<Response> {
   if (error || !binding) return odooError(c, 'The Odoo connection could not be read', 'STORE_FAILED', 500);
   const plan = (binding.config as Record<string, unknown> | null)?.analytic_plan_id;
   if (!Number.isInteger(plan)) {
-    const { data: plans, error: planError } = await mirror(c, 'analytic_plan').order('external_id');
-    if (planError) return odooError(c, 'The plans could not be read', 'STORE_FAILED', 500);
-    return c.respond({ planId: null, plans: (plans ?? []).map((p) => ({ id: p.external_id, name: p.name })), accounts: [], linked: [] });
+    let plans: MirrorRow[];
+    try { plans = await fetchAllPages<MirrorRow>((from, to) => mirror(c, 'analytic_plan').order('external_id').range(from, to)); } catch { return odooError(c, 'The plans could not be read', 'STORE_FAILED', 500); }
+    return c.respond({ planId: null, plans: plans.map((p) => ({ id: p.external_id, name: p.name })), accounts: [], linked: [] });
   }
-  const [accounts, links] = await Promise.all([
-    mirror(c, 'analytic_account').eq('parent_external_id', String(plan)).order('code').limit(ACCOUNT_LIMIT + 1),   // one more than a page, to know whether there is more
-    c.sc.from('external_project_bindings').select('project_id, external_container_id, config').eq('org_id', c.orgId).eq('external_tier', 'odoo'),
-  ]);
-  if (accounts.error || links.error) return odooError(c, 'The cost accounts could not be read', 'STORE_FAILED', 500);
+  let accounts: MirrorRow[];
+  let links: LinkRow[];
+  try {
+    [accounts, links] = await Promise.all([
+      fetchAllPages<MirrorRow>((from, to) => mirror(c, 'analytic_account').eq('parent_external_id', String(plan)).order('code').order('external_id').range(from, to)),
+      fetchAllPages<LinkRow>((from, to) => c.sc.from('external_project_bindings').select('project_id, external_container_id, config').eq('org_id', c.orgId).eq('external_tier', 'odoo').order('project_id').range(from, to)),
+    ]);
+  } catch { return odooError(c, 'The cost accounts could not be read', 'STORE_FAILED', 500); }
   return c.respond({
     planId: plan,
-    accounts: (accounts.data ?? []).slice(0, ACCOUNT_LIMIT).map((a) => ({ id: a.external_id, code: a.code, name: a.name })),
-    truncated: (accounts.data ?? []).length > ACCOUNT_LIMIT,
+    accounts: accounts.map((a) => ({ id: a.external_id, code: a.code, name: a.name })),
     // `attention` is why a link needs a person's eye (archived, tombstoned, moved-company), set by the sweep's reconciliation (AC-ODC-054)
-    linked: (links.data ?? []).map((l) => ({ projectId: l.project_id, accountId: l.external_container_id, attention: ((l.config as Record<string, unknown> | null)?.attention as string | undefined) ?? null })),
+    linked: links.map((l) => ({ projectId: l.project_id, accountId: l.external_container_id, attention: (l.config?.attention as string | undefined) ?? null })),
   });
 }
 
