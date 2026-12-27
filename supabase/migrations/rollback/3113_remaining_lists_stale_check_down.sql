@@ -242,6 +242,7 @@ create or replace function public.set_project_billing_terms(p_project uuid, p_st
   returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_role user_role := public.auth_role();
 begin
+  perform public.assert_not_light(); -- retained from an earlier apply-time field-account guard
   perform public.assert_is_active_member();
   if v_role is null or v_role not in ('Admin','Finance') then
     raise exception 'only Finance or an Admin can set billing terms' using errcode = '42501';
@@ -323,6 +324,7 @@ declare
   v_time  time;
   v_grace int;
 begin
+  perform public.assert_not_light(); -- retained from an earlier apply-time field-account guard
   -- SECURITY: membership, role and org re-assertions MUST stay: a SECURITY DEFINER body bypasses RLS.
   perform public.assert_is_active_member();
   if v_role is null or v_role <> 'Admin' then
@@ -376,6 +378,7 @@ create function public.qcr_update_draft(p_request_id uuid, p_lines jsonb default
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_uid uuid := auth.uid(); v_org uuid := public.auth_org_id(); v_req record; v_wo_status text;
 begin
+  perform public.assert_not_light(); -- retained from an earlier apply-time field-account guard
   perform public.assert_is_active_member();
   if public.auth_role() not in ('Admin','Executive','Project Manager','Finance') then
     raise exception 'not authorized to edit a quantity change request' using errcode = '42501';
@@ -413,6 +416,7 @@ declare
   v_org uuid; v_uid uuid := auth.uid(); r public.material_requests; v_wo record; v_to uuid; v_needed date; v_id uuid;
   v_section uuid;
 begin
+  perform public.assert_not_light(); -- retained from an earlier apply-time field-account guard
   perform public.assert_is_active_member();
   v_org := public.auth_org_id();
   perform public.assert_feature_on(v_org, 'stock');
@@ -592,6 +596,7 @@ declare
   v_declared_inputs jsonb;
   v_declared_is_override boolean;
 begin
+  perform public.assert_not_light(); -- retained from an earlier apply-time field-account guard
   -- Lock order is project then version. The first read only discovers the project key; after taking
   -- both locks, the version key is rechecked so a concurrent re-parent cannot supply a stale witness.
   select project_id, org_id into v_initial_project, v_initial_org
@@ -1105,6 +1110,7 @@ declare
   v_old public.user_role[];
   v_new public.user_role[];
 begin
+  perform public.assert_not_light(); -- retained from an earlier apply-time field-account guard
   perform public.assert_is_active_member();
   perform 1 from public.document_categories where id = p_id and org_id = v_org for update;
   if not found then raise exception 'category not found' using errcode = 'P0002'; end if;
