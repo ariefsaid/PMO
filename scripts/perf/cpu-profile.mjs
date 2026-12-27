@@ -32,7 +32,8 @@ function label(cf) {
   return `${src || path.basename(cf.url)}:${o.line ?? ""}:${o.name || cf.functionName || "(anon)"}`;
 }
 
-const browser = await puppeteer.launch({ executablePath: chromium.executablePath(), headless: true, protocolTimeout: 600000 });
+const browser = await puppeteer.launch({ executablePath: chromium.executablePath(), headless: true, protocolTimeout: 600000,
+  args: process.platform === 'linux' ? ['--no-sandbox'] : [] }); // the test box does not allow the browser sandbox; Playwright starts it the same way there
 const hook = () => { // counts React commits without touching product code (React calls the DevTools hook if present)
   window.__commits = 0;
   window.__lt = [];
