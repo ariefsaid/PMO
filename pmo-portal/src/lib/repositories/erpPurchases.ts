@@ -110,7 +110,7 @@ export async function listErpPurchases(projectId?: string): Promise<ErpPurchaseR
     if (projectId) q = q.contains('project_ids', [projectId]);
     q = q.order('id', { ascending: true });
     // The view types every column nullable; `id` is the document's primary key, so it is never null here.
-    return (afterId === null ? q : q.gt('id', afterId)).limit(limit) as unknown as PromiseLike<PageResult<Raw>>;
+    return (afterId === null ? q : q.gt('id', afterId)).limit(limit) as PromiseLike<PageResult<Raw>>;
   });
   return rows.map(toRow).sort(byDateDesc);
 }
@@ -127,7 +127,7 @@ export async function listErpOrphans(projectId?: string): Promise<ErpPurchaseRow
     let q = supabase.from('erp_purchase_orphans').select(ORPHAN_COLUMNS);
     if (projectId) q = q.contains('project_ids', [projectId]);
     q = q.order('id', { ascending: true });
-    return (afterId === null ? q : q.gt('id', afterId)).limit(limit) as unknown as PromiseLike<PageResult<Raw>>;
+    return (afterId === null ? q : q.gt('id', afterId)).limit(limit) as PromiseLike<PageResult<Raw>>;
   });
   return rows.map(toRow).sort(byDateDesc);
 }
@@ -153,7 +153,7 @@ export async function listLinkedErpDocuments(procurementId: string): Promise<Erp
       .eq('procurement_id', procurementId)
       // The view types every column nullable; `id` is the document's primary key, so it is never null here.
       .order('id', { ascending: true });
-    return (afterId === null ? q : q.gt('id', afterId)).limit(limit) as unknown as PromiseLike<PageResult<Raw>>;
+    return (afterId === null ? q : q.gt('id', afterId)).limit(limit) as PromiseLike<PageResult<Raw>>;
   });
   return rows.map(toRow).sort(byDateDescThenId);
 }

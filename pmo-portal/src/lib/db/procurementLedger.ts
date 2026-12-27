@@ -329,7 +329,7 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
         pr.amount,
         pr.status,
         pr.currency,
-        (pr as unknown as { files?: EmbeddedFileRow[] }).files,
+        (pr as { files?: EmbeddedFileRow[] }).files,
         { groupRef: pr.external_ref },
       ),
     );
@@ -348,7 +348,7 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
         rfq.amount,
         rfq.status,
         rfq.currency,
-        (rfq as unknown as { files?: EmbeddedFileRow[] }).files,
+        (rfq as { files?: EmbeddedFileRow[] }).files,
       ),
     );
   }
@@ -369,7 +369,7 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
         vq.total_amount,
         vqStatus,
         vq.currency,
-        (vq as unknown as { files?: EmbeddedFileRow[] }).files,
+        (vq as { files?: EmbeddedFileRow[] }).files,
       ),
     );
   }
@@ -387,7 +387,7 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
         po.amount,
         po.status,
         po.currency,
-        (po as unknown as { files?: EmbeddedFileRow[] }).files,
+        (po as { files?: EmbeddedFileRow[] }).files,
         { groupRef: po.external_ref },
       ),
     );
@@ -411,7 +411,7 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
         null,                          // GRs are non-financial — no amount
         gr.status,
         detail.currency,               // procurement_receipts is not a 0187 money table — parent's currency
-        (gr as unknown as { files?: EmbeddedFileRow[] }).files,
+        (gr as { files?: EmbeddedFileRow[] }).files,
         fromLines ? { valueFromLines: linesValue } : { valueUnknown: true },
       ),
     );
@@ -431,7 +431,7 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
         vi.amount ?? null,             // invoice total (migration 0040)
         vi.status,
         vi.currency,
-        (vi as unknown as { files?: EmbeddedFileRow[] }).files,
+        (vi as { files?: EmbeddedFileRow[] }).files,
         {
           groupRef: vi.external_ref,
           // OD-TAX-1 §2 — the invoice's OWN basis, 0196 NOT NULL
@@ -452,7 +452,7 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
             ? {
                 at: vi.voided_at,
                 reason: vi.void_reason ?? '',
-                byName: (vi as unknown as { voider?: { full_name: string | null } | null }).voider?.full_name ?? null,
+                byName: (vi as { voider?: { full_name: string | null } | null }).voider?.full_name ?? null,
               }
             : null,
           poId: vi.po_id ?? null,
@@ -478,7 +478,7 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
         pay.amount,
         pay.status,
         pay.currency,
-        (pay as unknown as { files?: EmbeddedFileRow[] }).files,
+        (pay as { files?: EmbeddedFileRow[] }).files,
       ),
       paidBill: paidBill.kind === 'named' && !paidBill.label ? { kind: 'unavailable' } : paidBill,
     });
@@ -487,7 +487,7 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
   // ── Odoo facts (#1505 P8): attached by record id, only where the mirror holds a fact ──
   const mirrored = new Map<string, OdooRowFacts>();
   for (const rec of [...(detail.purchase_orders ?? []), ...(detail.receipts ?? []), ...(detail.invoices ?? []), ...(detail.payments ?? [])]) {
-    const facts = odooFacts(rec as unknown as OdooMirrorColumns);
+    const facts = odooFacts(rec as OdooMirrorColumns);
     if (facts) mirrored.set((rec as { id: string }).id, facts);
   }
   // A bill is "awaiting Odoo" while PMO has sent more payment than Odoo's own outstanding amount reflects (FR-OPP-054).

@@ -7,6 +7,7 @@
 // a material request, an approval decision.
 // usage (on the stack's host, inside its DB lock):
 //   node scripts/perf/load-mix.mjs --users 100 [--ramp 120] [--duration 600] [--think-scale 1] [--out dir] [--url ...] [--allow-remote]
+//        [--db <stack>] (project_id of the stack, default pmo-portal) [--max-late 1] (exit 1 when more % of screens fail or pass 3.5 s)
 // Output: <out>/summary.md (per screen / write / endpoint p50 p95 p99 and errors; DB connections, lock waits, CPU;
 // top statements) and <out>/raw.json.
 import fs from 'node:fs';
@@ -58,7 +59,7 @@ export function pool(entries) {
 }
 
 export function parseArgs(argv) {
-  const o = { users: 100, ramp: 120, duration: 600, thinkScale: 1, maxInflight: 256, out: null, url: 'http://127.0.0.1:54321', allowRemote: false };
+  const o = { users: 100, ramp: 120, duration: 600, thinkScale: 1, maxInflight: 256, out: null, url: 'http://127.0.0.1:54321', db: 'pmo-portal', maxLate: null, allowRemote: false };
   const num = (k, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) throw new Error(`--${k} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -67,6 +68,8 @@ export function parseArgs(argv) {
     else if (a === '--duration') o.duration = num('duration', argv[++i]);
     else if (a === '--think-scale') o.thinkScale = num('think-scale', argv[++i]);
     else if (a === '--max-inflight') o.maxInflight = num('max-inflight', argv[++i]);
+    else if (a === '--max-late') o.maxLate = num('max-late', argv[++i]);
+    else if (a === '--db') o.db = argv[++i];
     else if (a === '--out') o.out = argv[++i];
     else if (a === '--url') o.url = argv[++i];
     else if (a === '--allow-remote') o.allowRemote = true;
@@ -76,6 +79,14 @@ export function parseArgs(argv) {
     throw new Error(`refusing non-localhost target ${o.url}: this script signs in with the seeded password and writes. Pass --allow-remote to override.`);
   }
   return o;
+}
+
+export const LATE_MS = 3500;
+/** Failed screens and screens later than 3.5 s. A failed screen has no time, so it must never look like a fast one. */
+export function verdict(p, maxLate) {
+  const late = p.ms.filter((ms) => ms > LATE_MS).length;
+  const pct = p.n ? ((p.err + late) / p.n) * 100 : 100;
+  return { late, pct, ok: maxLate === null || pct <= maxLate };
 }
 
 // Accounts per role for N users: largest-remainder split of ROLES shares, account numbers 1..k of each role.
@@ -254,7 +265,7 @@ async function main() {
   };
 
   // ── DB / host sampler (every 5 s during steady state) ──
-  const psql = async (q) => (await sh(`docker exec supabase_db_pmo-portal psql -U postgres -At -F '\t' -c "${q}"`)).stdout.trim();
+  const psql = async (q) => (await sh(`docker exec supabase_db_${o.db} psql -U postgres -At -F '\t' -c "${q}"`)).stdout.trim();
   setTimeout(() => psql('select pg_stat_statements_reset()'), o.ramp * 1000); // statements of the steady state only
   const samples = [];
   let sampling = true;
@@ -265,10 +276,10 @@ async function main() {
       try {
         const [a, d] = await Promise.all([
           psql("select count(*), count(*) filter (where state = 'active'), count(*) filter (where wait_event_type = 'Lock'), count(*) filter (where usename = 'authenticator'), count(*) filter (where usename = 'authenticator' and state = 'active'), (select setting from pg_settings where name = 'max_connections') from pg_stat_activity where backend_type = 'client backend'"),
-          sh("docker stats --no-stream --format '{{.Name}} {{.CPUPerc}}' supabase_db_pmo-portal supabase_rest_pmo-portal supabase_kong_pmo-portal supabase_auth_pmo-portal").then((r) => r.stdout),
+          sh(`docker stats --no-stream --format '{{.Name}} {{.CPUPerc}}' ${['db', 'rest', 'kong', 'auth'].map((k) => `supabase_${k}_${o.db}`).join(' ')}`).then((r) => r.stdout),
         ]);
         const [total, active, lockWait, rest, restActive, maxConn] = a.split('\t').map(Number);
-        const cpu = Object.fromEntries(d.trim().split('\n').map((l) => { const [n, c] = l.split(' '); return [n.replace(/^supabase_|_pmo-portal$/g, ''), parseFloat(c)]; }));
+        const cpu = Object.fromEntries(d.trim().split('\n').map((l) => { const [n, c] = l.split(' '); return [n.replace(/^supabase_/, '').replace(`_${o.db}`, ''), parseFloat(c)]; }));
         samples.push({ t: Math.round((performance.now() - steadyAt) / 1000), total, active, lockWait, rest, restActive, maxConn, cpu, load: os.loadavg()[0].toFixed(1) });
       } catch (e) { samples.push({ error: e.message }); }
     }
@@ -292,8 +303,10 @@ async function main() {
   const max = (k) => Math.max(...samples.filter((s) => s.cpu).map(k));
   const poolCalls = pool(Object.values(calls)), poolPages = pool(Object.values(pages));
   const mix = Object.entries(vus.reduce((m, v) => ({ ...m, [v.role]: (m[v.role] || 0) + 1 }), {})).map(([r, n]) => `${r} ${n}`).join(', ');
+  const v = verdict(poolPages, o.maxLate);
   const md = [
     `# Load mix: ${o.users} users`, '',
+    `**Screens: ${poolPages.err} failed, ${v.late} later than 3.5 s, of ${poolPages.n} (${v.pct.toFixed(1)}%). Middle value ${f(percentile(poolPages.ms, 50))} ms, slowest 10% from ${f(percentile(poolPages.ms, 90))} ms.**${o.maxLate === null ? '' : ` ${v.ok ? 'PASS' : 'FAIL'}: the limit is ${o.maxLate}%.`}`, '',
     `Ramp ${o.ramp} s, steady ${o.duration} s (only steady state is measured), think scale ${o.thinkScale}, at most ${o.maxInflight} requests in flight. Mix: ${mix}.`,
     `Calls failed: ${Object.values(calls).reduce((s, e) => s + e.err, 0)} of ${totalCalls} (${Object.entries(Object.values(calls).reduce((m, e) => { for (const [c, x] of Object.entries(e.codes)) m[c] = (m[c] || 0) + x; return m; }, {})).map(([c, x]) => `${c} x${x}`).join(', ') || 'none'}).`,
     `Steady state: ${totalPages} screens (${(totalPages / o.duration).toFixed(1)}/s), ${totalCalls} API calls (${(totalCalls / o.duration).toFixed(1)}/s).`,
@@ -316,6 +329,7 @@ async function main() {
   fs.writeFileSync(path.join(out, 'summary.md'), md);
   fs.writeFileSync(path.join(out, 'raw.json'), JSON.stringify({ options: o, mix, overall: { calls: { n: poolCalls.n, err: poolCalls.err, p50: percentile(poolCalls.ms, 50), p95: percentile(poolCalls.ms, 95), p99: percentile(poolCalls.ms, 99) }, pages: { n: poolPages.n, err: poolPages.err, p50: percentile(poolPages.ms, 50), p95: percentile(poolPages.ms, 95), p99: percentile(poolPages.ms, 99) } }, busyMs, stmtCalls, samples, pages: strip(pages), writes: strip(writes), calls: strip(calls), top }, null, 1));
   console.log(md);
+  if (!v.ok) process.exitCode = 1;
 }
 const strip = (m) => Object.fromEntries(Object.entries(m).map(([k, e]) => [k, { n: e.n, err: e.err, codes: e.codes, p50: percentile(e.ms, 50), p95: percentile(e.ms, 95), p99: percentile(e.ms, 99), max: Math.max(...e.ms, 0) }]));
 
