@@ -11,3 +11,13 @@ it('loads the filters with the page on a wide screen, where the toolbar shows th
   await import('./WorkOrdersBoard');
   await vi.waitFor(() => expect(loads.filter).toBe(1));
 });
+
+it('opens the page when that early download fails, and leaves the next try to the toolbar', async () => {
+  vi.resetModules();
+  let tries = 0;
+  vi.doMock('../lists/ListFilterChips', () => { tries++; throw new Error('offline'); });
+  // An unhandled rejection would fail this run.
+  expect((await import('./WorkOrdersBoard')).WorkOrdersBoard).toBeTypeOf('function');
+  await vi.waitFor(() => expect(tries).toBe(1));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+});
