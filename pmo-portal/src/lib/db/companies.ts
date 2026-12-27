@@ -1,6 +1,6 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { AppError, assertSaved, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { BY_IDS_CHUNK } from './limits';
@@ -393,8 +393,9 @@ export async function setCompanyTaxNumber(companyId: string, taxNumber: string |
     // read and write carry the SAME policy (the four vendor-edit roles), so a row that is not
     // visible is also not writable, and a visible row deletes cleanly.
     if ((await getCompanyTaxNumber(companyId)) === null) return;
-    const { error } = await supabase.from('company_tax_numbers').delete().eq('company_id', companyId);
+    const { data, error } = await supabase.from('company_tax_numbers').delete().eq('company_id', companyId).select('company_id');
     if (error) throwWrite(error);
+    assertSaved(data);
     return;
   }
   const { error } = await supabase

@@ -349,7 +349,8 @@ describe('AC-3025 slice 2 companyTaxNumber DAL', () => {
   });
 
   it('clearing deletes the row for the company; nothing to clear is a no-op', async () => {
-    h.result.value = { data: { tax_number: 'x' }, error: null };
+    // One shared result: the read-first sees `.tax_number`, the delete sees one returned row.
+    h.result.value = { data: Object.assign([{ company_id: 'v1' }], { tax_number: 'x' }), error: null };
     await setCompanyTaxNumber('v1', null);
     expect(h.calls.delete).toBeGreaterThan(0);
     expect(h.calls.eq).toContainEqual(['company_id', 'v1']);

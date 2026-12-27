@@ -5,7 +5,7 @@
  */
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { toAppError } from '@/src/lib/appError';
+import { assertSaved, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { readOrgColumnsStrict } from './orgSettingsBatch';
 
@@ -167,6 +167,7 @@ export async function listConsumableFlags(): Promise<{ id: string; code: string;
     supabase.from('stock_items').select('id, code, name, consumable').is('archived_at', null).order('code').order('id').range(from, to));
 }
 export async function setItemConsumable(itemId: string, consumable: boolean): Promise<void> {
-  const { error } = await supabase.from('stock_items').update({ consumable }).eq('id', itemId);
+  const { data, error } = await supabase.from('stock_items').update({ consumable }).eq('id', itemId).select('id');
   if (error) throw toAppError(error);
+  assertSaved(data);
 }

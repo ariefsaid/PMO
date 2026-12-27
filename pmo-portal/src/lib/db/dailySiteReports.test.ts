@@ -215,6 +215,7 @@ describe('#2621 site report lists', () => {
     expect(h.calls.some(([k]) => k === 'is')).toBe(false);
   });
   it('add, rename and archive write only the label / archive stamp (org_id is stamped by the database)', async () => {
+    h.result.value = { data: [{ id: 'i1' }], error: null };
     await dal.addListItem('weather', '  Heavy wind ');
     await dal.renameListItem('idle', 'i1', ' Wind ');
     await dal.setListItemArchived('idle', 'i1', true);

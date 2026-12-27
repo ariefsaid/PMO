@@ -211,7 +211,7 @@ describe('AC-QCR detail and derived reads (#2578)', () => {
     await expect(dal.getLimit()).resolves.toBeNull();
     h.result.queue = [{ data: null, error: null }];
     await expect(dal.getLimit()).resolves.toBeNull();
-    h.result.queue = [{ data: null, error: null }];
+    h.result.queue = [{ data: [{ id: 'f1' }], error: null }];
     await dal.archiveFile('f1');
     const upd = h.calls.find(([k]) => k === 'update')?.[1][0] as Record<string, unknown>;
     expect(typeof upd.archived_at).toBe('string');

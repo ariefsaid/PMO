@@ -91,7 +91,7 @@ describe('setAllocation', () => {
 
   it('a quantity on an already allocated pair updates that row', async () => {
     h.push(existingRead('a1'));
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'a1' }], error: null });
     await setAllocation('wo1', 's1', 'i1', '4.5');
     expect(h.calls.update).toEqual([{ quantity: 4.5 }]);
     expect(h.calls.eq).toContainEqual(['id', 'a1']);
@@ -100,7 +100,7 @@ describe('setAllocation', () => {
 
   it('null removes an existing allocation and is a no-op when none exists', async () => {
     h.push(existingRead('a1'));
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'a1' }], error: null });
     await setAllocation('wo1', 's1', 'i1', null);
     expect(h.calls.delete.length).toBe(1);
     expect(h.calls.eq).toContainEqual(['id', 'a1']);

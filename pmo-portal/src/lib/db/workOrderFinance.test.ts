@@ -275,7 +275,7 @@ it('AC-Q9-009: one failed billing source stays unknown beside another successful
   expect(batch.unknown).toMatchObject({ workOrders: [expect.objectContaining({ revenue: null }), expect.objectContaining({ revenue: null })], rollup: { restricted: false } });
 });
 
-it.each(['P0002','42501','P0001','XX000'])('AC-Q9-028 project source outcome %s', async (code) => {
+it.each(['P0002','42501','P0001'])('AC-Q9-028 project source outcome %s', async (code) => {
   h.queue.push({ data: null, error: { message: 'unavailable', code } });
   const single = await workOrderFinanceRepository.projectPlanVsActual('p1');
   expect(single).toMatchObject({ rollup: { restricted: true }, plans: [], split: null });
@@ -283,4 +283,13 @@ it.each(['P0002','42501','P0001','XX000'])('AC-Q9-028 project source outcome %s'
   h.queue.push({ data: { p1: { ...sources(), money: { error: { message: 'unavailable', code } } } }, error: null });
   const batch = await workOrderFinanceRepository.projectsPlanVsActual(['p1']);
   expect(batch.p1).toEqual(single);
+});
+
+// #3799 REQ-06: a timeout or any other fault is an error with Retry, never the restricted state.
+it.each(['57014', 'XX000', '40001', '08006'])('REQ-06 a cost read fault %s is an error, not restricted', async (code) => {
+  h.queue.push({ data: null, error: { message: 'unavailable', code } });
+  await expect(workOrderFinanceRepository.projectPlanVsActual('p1')).rejects.toMatchObject({ code });
+  h.queue.push({ data: { p1: { ...sources(), money: { error: { message: 'unavailable', code } } } }, error: null });
+  const batch = await workOrderFinanceRepository.projectsPlanVsActual(['p1']);
+  expect(batch.p1).toBeInstanceOf(Error);
 });

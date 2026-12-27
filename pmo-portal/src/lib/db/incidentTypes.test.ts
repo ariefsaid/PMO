@@ -27,6 +27,7 @@ describe('incident types DAL (AC-ICM-010)', () => {
     expect(h.calls.insert).toEqual([{ label: 'Civil' }]);
   });
   it('renames and archives by id', async () => {
+    h.set({ data: [{ id: 't1' }], error: null });
     await renameIncidentType('t1', ' Civil works ');
     expect(h.calls.update[0]).toEqual({ label: 'Civil works' });
     await setIncidentTypeArchived('t1', true);
