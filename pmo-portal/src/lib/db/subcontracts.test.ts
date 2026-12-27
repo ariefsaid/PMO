@@ -128,15 +128,15 @@ describe('subcontract DAL (src/lib/db/subcontracts.ts)', () => {
     expect(res).toBe(1);
   });
 
-  it('listSubcontractAcceptances selects header + lines, newest first, limited to 200', async () => {
-    h.result.data = [{ id: 'acc-1', lines: [] }];
+  it('listSubcontractAcceptances selects header + lines and returns every one, newest first', async () => {
+    h.result.data = [{ id: 'acc-1', confirmed_at: '2026-11-01T00:00:00Z', lines: [] }, { id: 'acc-2', confirmed_at: '2026-11-03T00:00:00Z', lines: [] }];
     const res = await listSubcontractAcceptances('po-1');
     expect(h.from).toHaveBeenCalledWith('subcontract_acceptances');
     expect(h.chain.select).toHaveBeenCalledWith('*, lines:subcontract_acceptance_lines(*)');
     expect(h.chain.eq).toHaveBeenCalledWith('po_id', 'po-1');
-    expect(h.chain.order).toHaveBeenCalledWith('confirmed_at', { ascending: false });
-    expect(h.chain.limit).toHaveBeenCalledWith(200);
-    expect(res).toEqual([{ id: 'acc-1', lines: [] }]);
+    expect(h.chain.order).toHaveBeenCalledWith('id', { ascending: true });   // read page by page on the id (#3803)
+    expect(h.chain.limit).not.toHaveBeenCalledWith(200);
+    expect(res.map((a) => a.id)).toEqual(['acc-2', 'acc-1']);
   });
 
   it('FR-SCA-010 prepareSubcontractAcceptance calls prepare_subcontract_acceptance with named parameters', async () => {

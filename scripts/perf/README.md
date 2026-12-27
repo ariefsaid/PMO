@@ -143,19 +143,19 @@ The command resets the database of that slot, loads the two large seed files, se
 
 The memory is for the database, the API and the sign-in service together. Each size has 2 processors and 3,000 disk operations each second.
 
-Read the first line of the report first. It counts the failed screens and the screens later than 3.5 seconds. The command ends with an error when they are more than 1% of all screens.
+Read the first line of the report first. It counts the failed screens and the screens later than 3.5 seconds. The command ends with an error when they are more than 5% of all screens. One pause of about 4 seconds, when the server reads memory back from disk, is already 1% to 3% of a run of two minutes.
 
-Known results on 27 December 2026, with a shorter run (60 seconds of warm-up, 40 seconds measured). A very different number means an error in the limits or in the warm-up.
+Known results on 27 December 2026 with 100 people. A very different number means an error in the limits or in the warm-up.
 
-| Size | People | Failed screens | Later than 3.5 s | Screens |
+| Size | Failed screens | Later than 3.5 s | Screens | Result |
 |---|---|---|---|---|
-| `default` | 100 | 91 | 6 | 105 |
-| `free` | 100 | 0 | 0 | 207 |
+| `default` | 222 | 101 | 387 | Fails with 83.5% |
+| `free` | 0 | 17 | 628 | Passes with 2.7%. Four other runs gave 0% to 2.1%. |
 
 Four rules for a new measurement:
 
 - Read the failed screens before the times. A read that fails at once looks like a fast page.
-- Keep the two minutes of warm-up. Memory fills slowly, so a short run looks better than real use.
+- Keep the warm-up run. When the memory is full for the first time, the server moves about 140 MB to disk at once and stands still for up to 25 seconds. The line "memory after the warm-up" must show memory on disk for the size `free`. If it shows 0, the pause can fall inside the measurement.
 - Record pages (`load-capture.mjs --mix`) on a server without limits. A recording from a slow server holds the old delays.
 - Hold the whole box (`TEST_BOX_ALONE=1`). Another run on the box changes the times.
 

@@ -308,10 +308,11 @@ describe('certificate lifecycle calls (#2584)', () => {
 
 describe('the rate card (#2584 FR-SPC-001/003)', () => {
   it('listRateLines scopes by vendor only when one is asked; ordered vendor, item, newest version', async () => {
-    h.result.queue.push({ data: [{ id: 'r1', rate: 10 }], error: null });
-    await expect(listRateLines('v1')).resolves.toEqual([{ id: 'r1', rate: 10 }]);
+    const line = (id: string, boq_item_id: string, version: number) => ({ id, vendor_company_id: 'v1', boq_item_id, version, rate: 10 });
+    h.result.queue.push({ data: [line('r1', 'b2', 1), line('r2', 'b1', 1), line('r3', 'b1', 2)], error: null });
+    expect((await listRateLines('v1')).map((r) => r.id)).toEqual(['r3', 'r2', 'r1']);
     expect(h.calls.eq).toContainEqual(['vendor_company_id', 'v1']);
-    expect(h.calls.limit).toContainEqual(500);
+    expect(h.calls.limit).not.toContainEqual(500);   // every page is read, so no line is hidden past a fixed limit (#3803)
     const eqCount = h.calls.eq.length;
     h.result.queue.push({ data: [], error: null });
     await listRateLines();

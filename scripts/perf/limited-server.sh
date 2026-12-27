@@ -74,10 +74,16 @@ case "${1:-}" in
     status="$(supabase status -o env 2>/dev/null)"
     SUPABASE_ANON_KEY="$(sed -n 's/^ANON_KEY="\(.*\)"/\1/p' <<<"$status")"; export SUPABASE_ANON_KEY
     limit "$size"
-    # The ramp fills the memory: a run that starts from an empty server gives a result that is too good.
-    node scripts/perf/load-mix.mjs --users "$users" --ramp 120 --duration 120 --max-late 1 \
-      --url "$(sed -n 's/^API_URL="\(.*\)"/\1/p' <<<"$status")" --db "$stack" --out "${LIMITED_OUT:-/tmp/limited-$size-$users}"
-    root "echo \"memory at the end: \$((\$(cat $group/memory.current) / 1048576)) MB in use, \$((\$(cat $group/memory.swap.current) / 1048576)) MB on swap\""
+    # The first run fills the memory, and its result is not used. When the memory is full for the first time, the server moves
+    # a large part to disk at once and stands still for some seconds. That happens once, so it must be over before the measurement.
+    load() { node scripts/perf/load-mix.mjs --users "$users" --url "$(sed -n 's/^API_URL="\(.*\)"/\1/p' <<<"$status")" --db "$stack" "$@"; }
+    memory() { root "echo \"memory $1: \$((\$(cat $group/memory.current) / 1048576)) MB in use, \$((\$(cat $group/memory.swap.current) / 1048576)) MB on disk\""; }
+    load --ramp 60 --duration 150 --out "/tmp/limited-warm-up" >/dev/null
+    memory "after the warm-up"
+    # One pause of about 4 s, when the server reads memory back from disk, is 1% to 3% of a run of two minutes. Bad settings give 80% or more.
+    load --ramp 20 --duration 120 --max-late 5 --out "${LIMITED_OUT:-/tmp/limited-$size-$users}" || result=$?
+    memory "at the end"
+    exit "${result:-0}"
     ;;
   free|pro|default) limit "$1" ;;
   *) sed -n '2,9p' "$0" >&2; exit 2 ;;

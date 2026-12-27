@@ -29,9 +29,9 @@ describe('cronMatches', () => {
 describe('selectDueSchedules', () => {
   it('AC-AAN-021 cron selection fires due schedules only', async () => {
     const rows = [
-      { id: 'a1', kind: 'schedule', schedule: '* * * * *', owner_id: 'u1', prompt: 'p1', enabled: true, archived_at: null },
-      { id: 'a2', kind: 'schedule', schedule: '0 9 * * *', owner_id: 'u1', prompt: 'p2', enabled: true, archived_at: null },
-      { id: 'a3', kind: 'schedule', schedule: '0 10 * * *', owner_id: 'u1', prompt: 'p3', enabled: true, archived_at: null },
+      { id: 'a1', org_id: 'o1', created_at: '2026-07-06T07:30:00Z', kind: 'schedule', schedule: '* * * * *', owner_id: 'u1', prompt: 'p1', enabled: true, archived_at: null },
+      { id: 'a2', org_id: 'o1', created_at: '2026-07-06T07:30:00Z', kind: 'schedule', schedule: '0 9 * * *', owner_id: 'u1', prompt: 'p2', enabled: true, archived_at: null },
+      { id: 'a3', org_id: 'o1', created_at: '2026-07-06T07:30:00Z', kind: 'schedule', schedule: '0 10 * * *', owner_id: 'u1', prompt: 'p3', enabled: true, archived_at: null },
     ];
 
     const isMock = vi.fn().mockResolvedValue({ data: rows, error: null });
@@ -40,10 +40,16 @@ describe('selectDueSchedules', () => {
     // .eq('kind','schedule').eq('enabled',true).is('archived_at',null)
     const selectMock = vi.fn().mockReturnValue({ eq: eqKindMock });
     const fromMock = vi.fn().mockReturnValue({ select: selectMock });
-    const serviceClient = { from: fromMock };
+    const zone = { name: 'UTC' };
+    const serviceClient = { from: fromMock, rpc: vi.fn(async () => ({ data: zone.name, error: null })) };
 
     const now = new Date('2026-07-06T08:00:00Z');
     const due = await selectDueSchedules(serviceClient as never, now);
+    // #3804: a schedule is written in the organisation's time zone. 02:00 UTC is 09:00 in Jakarta, so the 09:00 one is due.
+    zone.name = 'Asia/Jakarta';
+    const inJakarta = await selectDueSchedules({ ...serviceClient, from: vi.fn(() => ({ select: () => ({ eq: () => ({ eq: () => ({
+      is: async () => ({ data: rows.map((r) => ({ ...r, created_at: '2026-07-06T01:30:00Z' })), error: null }) }) }) }) })) } as never, new Date('2026-07-06T02:00:00Z'));
+    expect(inJakarta.map((r) => r.id)).toEqual(['a1', 'a2']);
 
     expect(due).toHaveLength(1);
     expect(due[0].id).toBe('a1');

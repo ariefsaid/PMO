@@ -87,7 +87,7 @@ describe('#3793 purchase line reads return every line past the 1,000-row cap', (
   it('the nested lines of a long acceptance and of a long variation, and only of those', async () => {
     const lines = many((id) => ({ acceptance_id: 'long', variation_id: 'long', boq_item_id: id }));
     const short = [{ acceptance_id: 'short', variation_id: 'short', boq_item_id: 'x' }];
-    const parents = [{ id: 'long', po_id: 'po', lines: lines.slice(0, h.CAP) }, { id: 'short', po_id: 'po', lines: short }];
+    const parents = [{ id: 'long', po_id: 'po', confirmed_at: '2026-11-02T00:00:00Z', lines: lines.slice(0, h.CAP) }, { id: 'short', po_id: 'po', confirmed_at: '2026-11-01T00:00:00Z', lines: short }];
     h.tables.subcontract_acceptances = parents;
     h.tables.subcontract_acceptance_lines = [...lines, ...short];
     h.tables.po_variations = parents;

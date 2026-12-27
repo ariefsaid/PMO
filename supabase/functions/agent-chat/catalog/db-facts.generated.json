@@ -55963,6 +55963,51 @@
     },
     {
       "schema": "public",
+      "name": "project_paid_claims",
+      "arguments": "p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "category",
+        "amount",
+        "as_of"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_paid_claims_core",
+      "arguments": "p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "category",
+        "amount",
+        "as_of"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "project_paid_claims_scoped",
+      "arguments": "p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "category",
+        "amount",
+        "as_of"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "project_plan_actual_sources",
       "arguments": "p_project_ids uuid[]",
       "argumentNames": [
