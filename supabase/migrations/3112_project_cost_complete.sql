@@ -36,9 +36,12 @@ create function public.project_paid_claims_core(p_projects uuid[], p_from date, 
          max(coalesce(c.paid_on::timestamp at time zone 'UTC', c.paid_at))
     from public.expense_claims c
     join public.projects p on p.id = c.project_id and p.org_id = c.org_id
+    join public.organizations o on o.id = c.org_id
+    -- a claim paid before 0423 may hold only the time of payment; with neither, it counts in every window, as a payment does
+    cross join lateral (select coalesce(c.paid_on, (c.paid_at at time zone o.default_timezone)::date) as on_day) d
    where c.org_id = (select public.auth_org_id()) and c.project_id = any (p_projects)
      and c.kind = 'claim' and c.status = 'Paid'
-     and (c.paid_on is null or ((p_from is null or c.paid_on >= p_from) and (p_to is null or c.paid_on <= p_to)))
+     and (d.on_day is null or ((p_from is null or d.on_day >= p_from) and (p_to is null or d.on_day <= p_to)))
    group by c.project_id, c.budget_category
 $$;
 revoke all on function public.project_paid_claims_core(uuid[], date, date) from public, anon, authenticated;

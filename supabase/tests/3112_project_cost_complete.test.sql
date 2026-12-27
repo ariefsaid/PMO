@@ -2,17 +2,18 @@
 -- Paid staff claims are project cost, once, in every reader. A hire charge falls in the real fiscal year. A rental extension keeps its work order and discipline.
 begin;
 create extension if not exists pgtap;
-select plan(31);
+select plan(32);
 create function pg_temp.act_as(p text) returns void language sql as $f$ select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true) $f$;
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('31120000-0000-0000-0000-00000000000a', 'Cost Org', 'IDR', 'UTC'), ('31120000-0000-0000-0000-00000000000b', 'Cost Other', 'IDR', 'UTC');
 insert into auth.users (id, email) values ('31120000-0000-0000-0000-0000000000a1', 'pc-fin@example.invalid'), ('31120000-0000-0000-0000-0000000000a2', 'pc-eng@example.invalid'),
-  ('31120000-0000-0000-0000-0000000000a3', 'pc-pm@example.invalid'), ('31120000-0000-0000-0000-0000000000b1', 'pc-x@example.invalid');
+  ('31120000-0000-0000-0000-0000000000a3', 'pc-pm@example.invalid'), ('31120000-0000-0000-0000-0000000000a4', 'pc-pm2@example.invalid'), ('31120000-0000-0000-0000-0000000000b1', 'pc-x@example.invalid');
 insert into profiles (id, org_id, full_name, email, role, status) values
   ('31120000-0000-0000-0000-0000000000a1', '31120000-0000-0000-0000-00000000000a', 'PC Fin', 'pc-fin@example.invalid', 'Finance', 'active'),
   ('31120000-0000-0000-0000-0000000000a2', '31120000-0000-0000-0000-00000000000a', 'PC Eng', 'pc-eng@example.invalid', 'Engineer', 'active'),
   ('31120000-0000-0000-0000-0000000000a3', '31120000-0000-0000-0000-00000000000a', 'PC PM', 'pc-pm@example.invalid', 'Project Manager', 'active'),
+  ('31120000-0000-0000-0000-0000000000a4', '31120000-0000-0000-0000-00000000000a', 'PC PM2', 'pc-pm2@example.invalid', 'Project Manager', 'active'),
   ('31120000-0000-0000-0000-0000000000b1', '31120000-0000-0000-0000-00000000000b', 'PC X', 'pc-x@example.invalid', 'Admin', 'active');
 insert into projects (id, org_id, name, status, project_manager_id, currency) values
   ('31120000-0000-0000-0000-0000000000c1', '31120000-0000-0000-0000-00000000000a', 'PC P1', 'Ongoing Project', '31120000-0000-0000-0000-0000000000a3', 'IDR'),
@@ -31,7 +32,7 @@ insert into procurements (id, org_id, title, status, total_value, project_id, cu
 insert into payments (org_id, procurement_id, status, date, amount, currency) values ('31120000-0000-0000-0000-00000000000a', '31120000-0000-0000-0000-000000000101', 'Paid', '2026-05-10', 300, 'IDR');
 insert into expense_claims (id, org_id, kind, claimant_id, project_id, budget_category, title, amount, currency, status, submitted_at, approved_at, paid_at, paid_on, work_order_id) values
   ('31120000-0000-0000-0000-000000000201', '31120000-0000-0000-0000-00000000000a', 'claim', '31120000-0000-0000-0000-0000000000a2', '31120000-0000-0000-0000-0000000000c1', 'Vehicle', 'paid with order', 100, 'IDR', 'Paid', now(), now(), now(), '2026-05-12', '31120000-0000-0000-0000-0000000000e1'),
-  ('31120000-0000-0000-0000-000000000202', '31120000-0000-0000-0000-00000000000a', 'claim', '31120000-0000-0000-0000-0000000000a2', '31120000-0000-0000-0000-0000000000c1', 'Vehicle', 'paid without order', 40, 'IDR', 'Paid', now(), now(), now(), '2027-02-12', null),
+  ('31120000-0000-0000-0000-000000000202', '31120000-0000-0000-0000-00000000000a', 'claim', '31120000-0000-0000-0000-0000000000a2', '31120000-0000-0000-0000-0000000000c1', 'Vehicle', 'paid without order', 40, 'IDR', 'Paid', now(), now(), '2027-02-12 10:00+00', null, null),
   ('31120000-0000-0000-0000-000000000203', '31120000-0000-0000-0000-00000000000a', 'claim', '31120000-0000-0000-0000-0000000000a2', '31120000-0000-0000-0000-0000000000c1', 'Vehicle', 'approved only', 7, 'IDR', 'Approved', now(), now(), null, null, '31120000-0000-0000-0000-0000000000e1'),
   ('31120000-0000-0000-0000-000000000204', '31120000-0000-0000-0000-00000000000a', 'advance', '31120000-0000-0000-0000-0000000000a2', '31120000-0000-0000-0000-0000000000c1', 'Vehicle', 'advance', 5000, 'IDR', 'Paid', now(), now(), now(), '2026-05-12', null),
   ('31120000-0000-0000-0000-000000000205', '31120000-0000-0000-0000-00000000000a', 'claim', '31120000-0000-0000-0000-0000000000a2', '31120000-0000-0000-0000-0000000000c2', 'Vehicle', 'other currency', 9, 'USD', 'Paid', now(), now(), now(), '2026-05-12', null);
@@ -57,7 +58,7 @@ select is((select spent from project_pmo_positions(array['31120000-0000-0000-000
 select is((select amount from project_pmo_paid_by_category('31120000-0000-0000-0000-0000000000c1') where category = 'Vehicle'), 440::numeric, 'the budget table agrees');
 select is((select recorded from get_budget_comparison('31120000-0000-0000-0000-0000000000c1') where category = 'Vehicle'), 440::numeric, 'budget against actual shows it');
 select is((select amount from project_pmo_paid_by_category('31120000-0000-0000-0000-0000000000c1', '2026-04-01', '2027-03-31') where category = 'Vehicle'), 440::numeric, 'a year window holds what was paid in it');
-select is((select amount from project_pmo_paid_by_category('31120000-0000-0000-0000-0000000000c1', '2026-01-01', '2026-12-31') where category = 'Vehicle'), 400::numeric, 'and leaves out the claim paid later');
+select is((select amount from project_pmo_paid_by_category('31120000-0000-0000-0000-0000000000c1', '2026-01-01', '2026-12-31') where category = 'Vehicle'), 400::numeric, 'and leaves out the claim paid later, by its payment time when the paid date is empty');
 select is((select spent from project_pmo_positions(array['31120000-0000-0000-0000-0000000000c2']::uuid[])), null::numeric, 'a claim in another currency makes the total unknown, never a wrong number');
 select is((select spent_complete from project_pmo_positions(array['31120000-0000-0000-0000-0000000000c2']::uuid[])), false, 'and says it is incomplete');
 -- work order cost: paid 100 and approved 7 on the order, the paid 40 plus the purchase 300 in the unassigned rest
@@ -70,6 +71,8 @@ select is((select (figures ->> 'other_used')::numeric from spend_approval_line_f
 -- who may read it
 select pg_temp.act_as('31120000-0000-0000-0000-0000000000a3');
 select is((select spent from project_pmo_positions(array['31120000-0000-0000-0000-0000000000c1']::uuid[])), 440::numeric, 'the Project Manager reads the same total, though not every claim');
+select pg_temp.act_as('31120000-0000-0000-0000-0000000000a4');
+select is((select count(*)::int from project_paid_claims_scoped(array['31120000-0000-0000-0000-0000000000c1']::uuid[], null, null)), 0, 'a Project Manager who does not manage the project reads nothing');
 select pg_temp.act_as('31120000-0000-0000-0000-0000000000a2');
 select is((select count(*)::int from project_paid_claims(array['31120000-0000-0000-0000-0000000000c1']::uuid[], null, null)), 0, 'an Engineer reads no claim total');
 select is((select count(*)::int from project_paid_claims_scoped(array['31120000-0000-0000-0000-0000000000c1']::uuid[], null, null)), 0, 'nor through the inner function');
