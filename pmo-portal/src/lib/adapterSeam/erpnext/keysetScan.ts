@@ -53,6 +53,15 @@ export interface KeysetScanOpts<R extends KeysetRow> {
   /** Reads one page: the caller's scope filters plus `extra` (the keyset bounds), ordered
    *  `modified asc, name asc`, at most `pageSize` rows. Must throw on a malformed response. */
   read: (extra: Array<[string, string, string]>) => Promise<R[]>;
+  /**
+   * Read again this many seconds before the cursor (#3805). ERPNext stamps `modified` when a save starts, so a document
+   * that commits late carries a `modified` older than a row the walk already passed, and a walk that resumes strictly
+   * after its cursor never sees it. The rows of the window come back with the new ones, and the caller applies a row
+   * twice without harm (the apply guard re-applies the same state). Default 0: no overlap.
+   */
+  overlapSeconds?: number;
+  /** The most DATA pages the overlap read may take (default 1), so the extra requests per call stay bounded: at most two per page (a page can add a tie-group read). */
+  overlapMaxPages?: number;
 }
 
 export interface KeysetScanResult<R> {
@@ -63,15 +72,39 @@ export interface KeysetScanResult<R> {
   cursor: string | null;
 }
 
+/** A Frappe datetime moved by whole seconds, written back in the same fixed width; null when the text is not a datetime. */
+function shiftSeconds(modified: string, seconds: number): string | null {
+  const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)(?:\.(\d{1,6}))?$/.exec(modified);
+  if (!m) return null;
+  const t = Date.parse(`${m[1]}T${m[2]}Z`);
+  if (Number.isNaN(t)) return null;
+  const shifted = new Date(t + seconds * 1000).toISOString();                       // 2026-03-10T09:50:00.000Z
+  return `${shifted.slice(0, 10)} ${shifted.slice(11, 19)}.${(m[3] ?? '').padEnd(6, '0')}`;
+}
+
 export async function scanByKeyset<R extends KeysetRow>(opts: KeysetScanOpts<R>): Promise<KeysetScanResult<R>> {
   const { pageSize, maxPages, read } = opts;
   const rows: R[] = [];
+  let replayed = 0;                       // rows of the overlap pass: they never set the cursor
   const result = (caughtUp: boolean): KeysetScanResult<R> => {
-    const last = rows[rows.length - 1];
+    const last = rows.length > replayed ? rows[rows.length - 1] : undefined;
     return { rows, caughtUp, cursor: last ? formatKeysetCursor(last.modified, last.name) : null };
   };
 
   const start = opts.since ? parseKeysetCursor(opts.since) : null;
+  // The overlap pass: the rows from `overlapSeconds` before the cursor up to the cursor, at most `overlapMaxPages` pages. The walk below
+  // then continues from the cursor as before, so the returned cursor is still the last row of the walk and never moves back.
+  if (start && (opts.overlapSeconds ?? 0) > 0) {
+    const from = shiftSeconds(start.modified, -(opts.overlapSeconds as number));
+    if (from !== null) {
+      const back = await scanByKeyset<R>({
+        since: from, pageSize, maxPages: Math.max(1, opts.overlapMaxPages ?? 1),
+        read: (extra) => read([...extra, ['modified', '<=', start.modified]]),
+      });
+      rows.push(...back.rows);
+      replayed = rows.length;
+    }
+  }
   // `tail` = the last row read: drain its tie group (same `modified`, greater `name`) before moving on.
   let tail: { modified: string; name: string } | null = start?.name != null ? { modified: start.modified, name: start.name } : null;
   let strictAfter: string | null = tail ? tail.modified : null; // `modified >` bound once the tie group is drained

@@ -95,7 +95,13 @@ export function clickUpTaskToPmoRecord(
     id: raw.id,
     name: raw.name,
     status: fromClickUpStatus(maps.statusMap, raw.status.status, currentPmoStatus),
-    assignee_id: assigneeClickUpId !== undefined ? fromClickUpAssignee(maps.memberMap, assigneeClickUpId) : null,
+    // Null only when ClickUp has no assignee. An id the member map does not know is left out of the record, so the
+    // mirror keeps its PMO assignee: an unknown id is a gap in the map, never "unassigned" (#3805).
+    ...(assigneeClickUpId === undefined
+      ? { assignee_id: null }
+      : fromClickUpAssignee(maps.memberMap, assigneeClickUpId) !== null
+        ? { assignee_id: fromClickUpAssignee(maps.memberMap, assigneeClickUpId) }
+        : {}),
     start_date: raw.start_date ? msToIso(raw.start_date) : null,
     end_date: raw.due_date ? msToIso(raw.due_date) : null,
     completed_at: raw.date_done ? msToIso(raw.date_done) : null,

@@ -597,7 +597,8 @@
       "checkedLabel": "Terakhir diperiksa",
       "checkedNever": "Belum tercatat",
       "checkedToday": "hari ini"
-    }
+    },
+    "stillOwnedAfterDisconnect": "{{service}} sudah diputus. Jenis catatan ini masih dimiliki {{service}}, sehingga PMO hanya menampilkannya: {{list}}. Untuk mengembalikannya ke PMO, minta operator PMO Anda."
   },
   "invoicePairs": {
     "title": "Invoice di kedua sisi",

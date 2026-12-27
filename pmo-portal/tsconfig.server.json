@@ -53,6 +53,7 @@
     "src/lib/adapterSeam/clickup/signature.ts",
     "src/lib/adapterSeam/clickup/statusMap.ts",
     "src/lib/adapterSeam/clickup/statusMapBuilder.ts",
+    "src/lib/adapterSeam/clickup/sweepChecks.ts",
     "src/lib/adapterSeam/clickup/types.ts",
     "src/lib/adapterSeam/clickup/vaultCredentials.ts",
     "src/lib/adapterSeam/clickup/webhookApply.ts",

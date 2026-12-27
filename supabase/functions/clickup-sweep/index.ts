@@ -29,6 +29,10 @@ import {
 } from '../../../pmo-portal/src/lib/adapterSeam/clickup/multiListSweep.ts';
 import { ClickUpRateLimiter } from '../../../pmo-portal/src/lib/adapterSeam/clickup/rateLimit.ts';
 import { AppError } from '../../../pmo-portal/src/lib/appError.ts';
+import { fetchAllPages } from '../../../pmo-portal/src/lib/pagedRead.ts';
+import { clickUpRequest } from '../../../pmo-portal/src/lib/adapterSeam/clickup/client.ts';
+import { clickUpGetTaskRaw } from '../../../pmo-portal/src/lib/adapterSeam/clickup/reads.ts';
+import { checkMissingTasks, refreshMemberMap, MISSING_TASK_BATCH } from '../../../pmo-portal/src/lib/adapterSeam/clickup/sweepChecks.ts';
 import { resolveClickUpOrgToken } from '../_shared/clickupOrgSecret.ts';
 import { externalConnectEnabled } from '../_shared/externalConnectEnabled.ts';
 import {
@@ -174,6 +178,61 @@ export function buildSweepDepsLive(
   };
 }
 
+/** The member map is rebuilt at most this often per List: one List-members call each, never one per task (#3805). */
+export const MEMBER_MAP_REFRESH_MS = 3_600_000;
+
+function missingWatermarkDomain(listId: string): string {
+  return `${CLICKUP_TASKS_DOMAIN}:missing:list:${listId}`;
+}
+
+/** Linked, live PMO mirrors of one project, by PMO id after a cursor, with the ClickUp id each is linked to. */
+async function readLinkedMirrors(serviceClient: SupabaseClient, orgId: string, projectId: string, after: string | null, limit: number): Promise<Array<{ pmoId: string; externalId: string }>> {
+  let q = serviceClient.from('tasks').select('id').eq('org_id', orgId).eq('project_id', projectId).is('archived_at', null).order('id').limit(limit);
+  if (after) q = q.gt('id', after);
+  const { data: tasks, error } = await q;
+  if (error) throw new AppError(error.message, error.code);
+  const ids = ((tasks as Array<{ id: string }> | null) ?? []).map((t) => t.id);
+  if (ids.length === 0) return [];
+  const { data: refs, error: refError } = await serviceClient.from('external_refs').select('pmo_record_id, external_record_id')
+    .eq('org_id', orgId).eq('domain', CLICKUP_TASKS_DOMAIN).in('pmo_record_id', ids).limit(ids.length);
+  if (refError) throw new AppError(refError.message, refError.code);
+  const byPmo = new Map(((refs as Array<{ pmo_record_id: string; external_record_id: string }> | null) ?? []).map((r) => [r.pmo_record_id, r.external_record_id]));
+  // A task with no link is not a ClickUp mirror: it is skipped, but the cursor still moves past it (the batch is by PMO id).
+  return ids.filter((id) => byPmo.has(id)).map((id) => ({ pmoId: id, externalId: byPmo.get(id)! }));
+}
+
+/** Rebuild one List's member map when it is old; the old map stays on any failure, which is returned for the job record. */
+async function refreshBindingMemberMap(
+  serviceClient: SupabaseClient, orgId: string, token: string, row: { external_container_id: string; config: unknown }, memberMap: ReturnType<typeof mapsFromBindingConfig>['memberMap'],
+): Promise<{ memberMap: typeof memberMap; error?: string }> {
+  const cfg = (row.config ?? {}) as { member_map_refreshed_at?: string };
+  const last = cfg.member_map_refreshed_at ? Date.parse(cfg.member_map_refreshed_at) : 0;
+  if (Number.isFinite(last) && Date.now() - last < MEMBER_MAP_REFRESH_MS) return { memberMap };
+  const clientDeps = { fetchImpl: fetch, token, rateLimiter };
+  const r = await refreshMemberMap({
+    getMembers: async () => (((await clickUpRequest(clientDeps, { method: 'GET', path: `/list/${row.external_container_id}/member` })) as { members?: Array<{ id: number; email?: string }> }).members ?? [])
+      .filter((m): m is { id: number; email: string } => typeof m.email === 'string' && m.email.length > 0),
+    getProfiles: async () => {
+      // Every profile of the org, in pages: a list cut at 1,000 rows would leave later people unmapped.
+      return await fetchAllPages<{ id: string; email: string }>((from, to) =>
+        serviceClient.from('profiles').select('id, email').eq('org_id', orgId).order('id').range(from, to));
+    },
+  }, memberMap);
+  if (r.error) {
+    console.error(`[clickup-sweep] member map refresh failed: org=${orgId} list=${row.external_container_id} detail=${r.error}`);
+    return { memberMap, error: r.error };
+  }
+  const { error } = await serviceClient.rpc('merge_external_project_binding_config', {
+    p_org_id: orgId, p_external_tier: CLICKUP_TIER, p_container_id: row.external_container_id,
+    p_patch: { ...(r.changed ? { memberMap: r.map } : {}), member_map_refreshed_at: new Date().toISOString() },
+  });
+  if (error) {
+    console.error(`[clickup-sweep] member map save failed: org=${orgId} list=${row.external_container_id}`, error);
+    return { memberMap: r.map, error: 'member map could not be saved' };
+  }
+  return { memberMap: r.map };
+}
+
 /** Sweep one org: enumerate changes across all its bound Lists (each on its OWN cursor), apply,
  *  archive, advance each List's watermark independently. */
 async function sweepOrg(
@@ -181,7 +240,7 @@ async function sweepOrg(
   orgId: string,
   token: string,
   readDeadlineAtMs: number,
-): Promise<{ applied: number; archived: number; skippedAmbiguous: number; perList: MultiListSweepPerListResult[]; error?: string }> {
+): Promise<{ applied: number; archived: number; skippedAmbiguous: number; perList: MultiListSweepPerListResult[]; error?: string; memberMapErrors?: string[]; missingChecked?: number; missingArchived?: number; missingUnreadable?: number }> {
   // Load the org's ClickUp bindings (one List per bound project).
   const { data: bindingRows, error: bindingError } = await serviceClient
     .from('external_project_bindings')
@@ -193,31 +252,67 @@ async function sweepOrg(
   const rows = (bindingRows as Array<{ project_id: string; external_container_id: string; config: unknown }> | null) ?? [];
   if (rows.length === 0) return { applied: 0, archived: 0, skippedAmbiguous: 0, perList: [] }; // bound to nothing yet
 
-  const bindings: MultiListSweepBinding[] = rows.map((r) => {
+  const memberMapErrors: string[] = [];
+  const bindings: MultiListSweepBinding[] = [];
+  for (const r of rows) {
     const { statusMap, memberMap } = mapsFromBindingConfig(r.config);
-    return { listId: r.external_container_id, projectId: r.project_id, statusMap, memberMap };
-  });
+    // A failed refresh keeps the saved map and is reported; it does not stop the sweep.
+    const refreshed = await refreshBindingMemberMap(serviceClient, orgId, token, r, memberMap).catch((err) => ({ memberMap, error: err instanceof Error ? err.message : 'member map refresh failed' }));
+    if (refreshed.error) memberMapErrors.push(`${r.external_container_id}: ${refreshed.error}`);
+    bindings.push({ listId: r.external_container_id, projectId: r.project_id, statusMap, memberMap: refreshed.memberMap });
+  }
 
   try {
-    return await runMultiListSweep(buildSweepDepsLive(serviceClient, orgId, token, bindings, readDeadlineAtMs));
+    const result = await runMultiListSweep(buildSweepDepsLive(serviceClient, orgId, token, bindings, readDeadlineAtMs));
+    // The missing-task check: a bounded batch per List, only while the read budget lasts. A failure here is reported, never swallowed into a good run.
+    let missingChecked = 0, missingArchived = 0, missingUnreadable = 0;
+    const notFound = new Set(result.perList.filter((p) => p.notFound).map((p) => p.listId));
+    for (const b of bindings) {
+      if (notFound.has(b.listId) || Date.now() >= readDeadlineAtMs) continue;
+      const cursor = await readMissingCursor(serviceClient, orgId, b.listId);
+      const m = await checkMissingTasks({
+        candidates: (after, limit) => readLinkedMirrors(serviceClient, orgId, b.projectId, after, limit),
+        getTask: (id) => clickUpGetTaskRaw(id, { fetchImpl: fetch, token, rateLimiter }),
+        archive: (pmoId) => archiveMirror(serviceClient, orgId, pmoId),
+      }, cursor, MISSING_TASK_BATCH);
+      missingChecked += m.checked; missingArchived += m.archived; missingUnreadable += m.unreadable;
+      await advanceMissingCursor(serviceClient, orgId, b.listId, m.nextCursor);
+    }
+    return { ...result, ...(memberMapErrors.length ? { memberMapErrors } : {}), missingChecked, missingArchived, missingUnreadable };
   } catch (err) {
     // AC-CUA-044: an unreachable adapter (or any apply failure) leaves every List's watermark + the
     // read-model untouched (runMultiListSweep throws before advancing). Surface the per-org failure;
     // the next schedule retries.
     const message = err instanceof Error ? err.message : 'sweep failed';
-    return { applied: 0, archived: 0, skippedAmbiguous: 0, perList: [], error: message };
+    return { applied: 0, archived: 0, skippedAmbiguous: 0, perList: [], error: message, ...(memberMapErrors.length ? { memberMapErrors } : {}) };
   }
+}
+
+async function readMissingCursor(serviceClient: SupabaseClient, orgId: string, listId: string): Promise<string | null> {
+  const { data } = await serviceClient.from('external_sync_watermarks').select('watermark_cursor')
+    .eq('org_id', orgId).eq('external_tier', CLICKUP_TIER).eq('domain', missingWatermarkDomain(listId)).maybeSingle();
+  return (data as { watermark_cursor: string | null } | null)?.watermark_cursor ?? null;
+}
+
+async function advanceMissingCursor(serviceClient: SupabaseClient, orgId: string, listId: string, cursor: string | null): Promise<void> {
+  const { error } = await serviceClient.from('external_sync_watermarks').upsert(
+    { org_id: orgId, external_tier: CLICKUP_TIER, domain: missingWatermarkDomain(listId), watermark_cursor: cursor },
+    { onConflict: 'org_id,external_tier,domain' },
+  );
+  if (error) throw new AppError(error.message, error.code);
 }
 
 /** job_run summary (#1532 S3). No ClickUp-bound org is `skipped` (standalone is legitimate, ADR-0094); an org failure fails the run. */
 export function summarizeClickupSweep(body: unknown): JobSummary | null {
-  const b = body as { orgs?: number; applied?: number; failures?: unknown[] } | null;
+  const b = body as { orgs?: number; applied?: number; failures?: unknown[]; perOrg?: Array<{ error?: unknown }> } | null;
   if (!b || typeof b.applied !== 'number') return null;
   const orgs = b.orgs ?? 0;
+  // An org whose sweep returned `{ error }` is a failure too: sweepOrg reports its error in the result, not by throwing (#3805).
+  const failed = (b.failures?.length ?? 0) > 0 || (b.perOrg ?? []).some((p) => p?.error);
   return {
     items: b.applied,
     orgCount: orgs,
-    ...(b.failures?.length ? { failedCode: 'ORG_SWEEP_FAILED' } : orgs === 0 ? { skipped: true } : {}),
+    ...(failed ? { failedCode: 'ORG_SWEEP_FAILED' } : orgs === 0 ? { skipped: true } : {}),
   };
 }
 
@@ -282,6 +377,7 @@ serveWithErrorReporting('clickup-sweep', withJobRun('clickup-sweep', async (req:
       const result = await sweepOrg(serviceClient, orgId, token, readDeadlineAtMs);
       totalApplied += result.applied;
       perOrg.push({ orgId, ...result });
+      if (result.error) failures.push({ orgId, error: result.error });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error(`[clickup-sweep] org sweep failed: org=${orgId} detail=${message}`);

@@ -101,7 +101,7 @@ describe('erpnext/sweepCursor — listErpChangesSinceWatermark (AC-ENA-071)', ()
 
   it('nextCursor is the composite cursor of the last row read, and a stored composite resumes strictly after it', async () => {
     const { client } = erpList([sRow('A', '2026-07-12 12:00:03.000000'), sRow('B', '2026-07-12 12:00:05.000000'), sRow('C', '2026-07-12 12:00:10.000000')]);
-    const deps = { client, doctype: 'Material Request', fields: ['name', 'modified', 'docstatus', 'amended_from'], fromDoc: FROM_DOC };
+    const deps = { client, doctype: 'Material Request', fields: ['name', 'modified', 'docstatus', 'amended_from'], fromDoc: FROM_DOC, overlapSeconds: 0 };
     const first = await listErpChangesSinceWatermark({ ...deps, maxPages: 1, pageSize: 2 }, '2026-07-12 12:00:00.000000');
     expect(first.nextCursor).toBe('2026-07-12 12:00:05.000000|B');
     const second = await listErpChangesSinceWatermark({ ...deps, pageSize: 2 }, first.nextCursor);
@@ -158,6 +158,17 @@ describe('erpnext/sweepCursor — listErpChangesSinceWatermark (AC-ENA-071)', ()
     expect(changes[0].sourceModMs).toBe(Date.parse('2026-07-12 12:00:00.000000'));
   });
 
+  it('#3805 a document that commits late (older `modified` than the cursor) is read at the next poll', async () => {
+    const { client } = erpList([sRow('OLD', '2026-07-12 11:00:00.000000'), sRow('LATE', '2026-07-12 12:08:00.000000'), sRow('B', '2026-07-12 12:10:00.000000')]);
+    const deps = { client, doctype: 'Material Request', fields: ['name', 'modified', 'docstatus', 'amended_from'], fromDoc: FROM_DOC };
+    const withOverlap = await listErpChangesSinceWatermark(deps, '2026-07-12 12:10:00.000000|B');
+    expect(withOverlap.changes.map((c) => c.record.id)).toContain('LATE');
+    expect(withOverlap.changes.map((c) => c.record.id)).not.toContain('OLD');
+    expect(withOverlap.nextCursor).toBeNull();   // nothing new: the stored cursor is kept, it never moves back
+    const without = await listErpChangesSinceWatermark({ ...deps, overlapSeconds: 0 }, '2026-07-12 12:10:00.000000|B');
+    expect(without.changes.map((c) => c.record.id)).not.toContain('LATE');
+  });
+
   it('Luna BLOCK A1: extraFilters conjoin with the modified >= cursor filter (Payment Entry payment_type discriminator)', async () => {
     const seenUrls: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL | Request) => {
@@ -173,7 +184,7 @@ describe('erpnext/sweepCursor — listErpChangesSinceWatermark (AC-ENA-071)', ()
         client,
         doctype: 'Payment Entry',
         fields: ['name', 'modified', 'docstatus', 'amended_from', 'payment_type'],
-        fromDoc: FROM_DOC,
+        fromDoc: FROM_DOC, overlapSeconds: 0,
         extraFilters: [['payment_type', '=', 'Receive']],
       },
       '2026-07-12 12:00:00.000000',
@@ -512,7 +523,7 @@ describe('erpnext/sweepCursor — the #916 page budget (a bounded tick, resumabl
     let cursor: string | null = null;
     for (let tick = 0; tick < 6; tick += 1) {
       const r = await listErpChangesSinceWatermark(
-        { client, doctype: 'Material Request', fields: DEPS_FIELDS, fromDoc: FROM_DOC, maxPages: 1 }, cursor,
+        { client, doctype: 'Material Request', fields: DEPS_FIELDS, fromDoc: FROM_DOC, overlapSeconds: 0, maxPages: 1 }, cursor,
       );
       seen.push(...r.changes.map((c) => String(c.record.id)));
       cursor = r.nextCursor ?? cursor;
@@ -526,7 +537,7 @@ describe('erpnext/sweepCursor — the #916 page budget (a bounded tick, resumabl
   it('#916 tie wedge: a tie that EXHAUSTS the source drains it and stops with the cursor on the last tied row', async () => {
     const TIE = '2026-08-01 10:00:00.000000';
     const { client } = erpList(manyRows('T', TIE, 700));
-    const deps = { client, doctype: 'Material Request', fields: DEPS_FIELDS, fromDoc: FROM_DOC, maxPages: 1 };
+    const deps = { client, doctype: 'Material Request', fields: DEPS_FIELDS, fromDoc: FROM_DOC, overlapSeconds: 0, maxPages: 1 };
     const t1 = await listErpChangesSinceWatermark(deps, TIE); // a legacy bare cursor sitting ON the tie
     expect(t1.changes).toHaveLength(500);
     const t2 = await listErpChangesSinceWatermark(deps, t1.nextCursor);
