@@ -230,8 +230,8 @@ for (const lang of LANGS) {
         expect(Math.abs(after.tile - before.tile)).toBeLessThanOrEqual(12);
       });
 
-      test(`(5) Adjustment: the reserve of a line that comes in holds its cost field`, async ({ page }) => {
-        test.skip(width !== 390, 'on the grid the cost sits in the row');
+      // Phone only: on the desktop grid the cost sits in the row.
+      if (width === 390) test(`(5) Adjustment: the reserve of a line that comes in holds its cost field`, async ({ page }) => {
         await pinLocale(page, lang.code, lang.numberLocale);
         await signIn(page, 'admin@acme.test');
         await page.goto('/stock/new/adjustment');
