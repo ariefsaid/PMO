@@ -60,6 +60,9 @@ const Chip: React.FC<{ segment: EventCalendarSegment<WorkItem>; className?: stri
   <EventCalendarEvent segment={segment} className={cn(chipClass(itemOf(segment)), className)} />
 );
 
+/** Items a month cell shows before "+N more". */
+export const MONTH_CELL_ITEMS = 2;
+
 /** `renderMonthCell`: the day number, "+N more" beside it, and two items; one lone item may wrap. */
 export const WorkMonthCell: React.FC<{
   day: Date;
@@ -67,11 +70,11 @@ export const WorkMonthCell: React.FC<{
   isToday: boolean;
   isOutside: boolean;
 }> = ({ day, segments, isToday: libToday, isOutside }) => {
-  const { today, loading } = useWork();
+  const { today, loading, totals } = useWork();
   const isToday = today ? toIso(day) === today : libToday;
   const all = [...segments.allDay, ...segments.timed];
-  const shown = all.slice(0, 2);
-  const hidden = all.length - shown.length;
+  const shown = all.slice(0, MONTH_CELL_ITEMS);
+  const hidden = Math.max(all.length, totals?.get(toIso(day)) ?? 0) - shown.length;
   return (
     <div data-multi={all.length > 1} className="group/work-cell flex min-h-0 min-w-0 flex-1 flex-col gap-1 p-1">
       <div className="flex items-center justify-between gap-1">
@@ -96,11 +99,12 @@ export const WorkMonthCell: React.FC<{
 /** `renderMoreContent`: the whole day, named, in the library's popover. */
 export const WorkMoreContent: React.FC<{ day: Date; segments: EventCalendarSegment<WorkItem>[] }> = ({ day, segments }) => {
   const { t } = useTranslation('calendar');
+  const { totals } = useWork();
   const mixed = segments.some((segment) => itemOf(segment)?.kind === 'milestone');
   const date = weekdayLongDayMonth(day);
   return (
     <div className="flex flex-col gap-2 p-1">
-      <p className="font-semibold text-foreground">{t(mixed ? 'more.mixed' : 'more.tasks', { count: segments.length, date })}</p>
+      <p className="font-semibold text-foreground">{t(mixed ? 'more.mixed' : 'more.tasks', { count: Math.max(segments.length, totals?.get(toIso(day)) ?? 0), date })}</p>
       <div className="flex flex-col gap-1">
         {segments.map((segment) => <Chip key={segment.occurrence.key} segment={segment} />)}
       </div>

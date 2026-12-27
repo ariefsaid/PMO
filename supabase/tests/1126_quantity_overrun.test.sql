@@ -2,7 +2,7 @@
 -- Spec docs/specs/quantity-change-requests.spec.md (FR-QCR-001..003). Hand calculation: C 1000, assessed 1040, accepted 980, claimed 900.
 begin;
 create extension if not exists pgtap;
-select plan(30);
+select plan(31);
 
 -- ── fixtures (as the table owner) ───────────────────────────────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone) values
@@ -96,6 +96,8 @@ select lives_ok($$select record_progress_assessment('25780000-0000-0000-0000-000
 reset role;
 select is((select count(*)::int from notifications where owner_id = '25780000-0000-0000-0000-0000000000b1' and title = 'Contract quantity exceeded'), 1,
   'AC-QCR-003 recording again while still over adds no second notification');
+select is((select figure from quantity_overrun_notices where boq_item_id = '25780000-0000-0000-0000-0000000000f1' and kind = 'progress'), 1045::numeric,
+  'AC-QCR-003 the told-once row holds the newest figure (migration 3116)');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"25780000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select lives_ok($$select record_progress_assessment('25780000-0000-0000-0000-0000000000c1', '2026-02-01',

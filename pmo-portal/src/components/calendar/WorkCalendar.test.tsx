@@ -370,7 +370,7 @@ describe('WorkCalendar — approved redraw', () => {
     const other = task({ id: 'o1', name: 'Recount concrete', end_date: '2026-11-19', assignee_id: 'u1', assignee_name: 'Rani P.' });
     const open = async (extra: Partial<React.ComponentProps<typeof WorkCalendar>> = {}) => {
       asked();
-      renderCal({ tasks: [late, other], drawer: true, onWindowChange: undefined, ...extra });
+      renderCal({ tasks: [late, other], drawer: true, ...extra });
       fireEvent.click(chipOf('Check drawing'));
       const dialog = await screen.findByRole('dialog');
       const input = within(dialog).getByLabelText('Move the due date to');
@@ -415,29 +415,17 @@ describe('WorkCalendar — approved redraw', () => {
   });
 
   it('points at the nearest loaded item when the month is empty', () => {
-    const onWindowChange = vi.fn();
-    renderCal({ tasks: [task({ id: 'far', name: 'Far task', end_date: '2026-08-02' })], milestones: [], initialDate: new Date(2026, 10, 10), emptyMonth: {}, onWindowChange });
+    renderCal({ tasks: [task({ id: 'far', name: 'Far task', end_date: '2026-08-02' })], milestones: [], initialDate: new Date(2026, 10, 10), emptyMonth: {} });
     expect(screen.getByText(`Nearest: Far task, ${formatDay('2026-08-02')}.`)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: `Go to ${formatDay('2026-08-02')}` })).toBeInTheDocument();
   });
 
-  it('lets the host keep view and date in its address, and loads the month grid in every view', () => {
-    const onWindowChange = vi.fn();
+  it('lets the host keep view and date in its address', () => {
     const onViewChange = vi.fn();
     const onDateChange = vi.fn();
-    const { rerender, props } = renderCal({ view: 'week', date: new Date(2026, 10, 12), onWindowChange, onViewChange, onDateChange });
-    const grid = { from: '2026-11-01', to: '2026-12-06' };
-    expect(onWindowChange).toHaveBeenLastCalledWith(grid);
+    renderCal({ view: 'week', date: new Date(2026, 10, 12), onViewChange, onDateChange });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(onDateChange).toHaveBeenLastCalledWith(new Date(2026, 10, 19));
-    // another week of the same month: the same window, nothing new to read
-    rerender(<WorkCalendar {...props} view="week" date={new Date(2026, 10, 19)} onWindowChange={onWindowChange} />);
-    rerender(<WorkCalendar {...props} view="day" date={new Date(2026, 10, 20)} onWindowChange={onWindowChange} />);
-    rerender(<WorkCalendar {...props} view="month" date={new Date(2026, 10, 20)} onWindowChange={onWindowChange} />);
-    expect(new Set(onWindowChange.mock.calls.map(([w]) => `${w.from}..${w.to}`))).toEqual(new Set(['2026-11-01..2026-12-06']));
-    // another month: one new window
-    rerender(<WorkCalendar {...props} view="month" date={new Date(2026, 11, 2)} onWindowChange={onWindowChange} />);
-    expect(onWindowChange).toHaveBeenLastCalledWith({ from: '2026-11-29', to: '2027-01-03' });
     fireEvent.click(screen.getByRole('tab', { name: 'Day' }));
     expect(onViewChange).toHaveBeenLastCalledWith('day');
   });

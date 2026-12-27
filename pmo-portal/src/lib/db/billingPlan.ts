@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { assertAmountFitsColumn, assertWritableCurrency } from '@/src/lib/currencyWrite';
 import { candidateKey, type PlanCandidate } from '@/src/lib/billingPlan';
@@ -107,16 +108,16 @@ export async function getUnacceptedProgressCandidates(projectId: string | null):
 export async function getPlanSettings(): Promise<PlanSettings> {
   const [settings, months] = await Promise.all([
     supabase.from('org_billing_plan_settings').select('monthly_target, target_currency, done_not_claimed_reminder_on, done_not_claimed_after_days').maybeSingle(),
-    supabase.from('billing_plan_month_targets').select('month, target').order('month', { ascending: true }).limit(120),
+    // The month is the key of the table (with the organisation), so this order is total.
+    fetchAllPages((from, to) => supabase.from('billing_plan_month_targets').select('month, target').order('month', { ascending: true }).range(from, to)),
   ]);
   if (settings.error) throw toAppError(settings.error);
-  if (months.error) throw toAppError(months.error);
   return {
     monthlyTarget: num(settings.data?.monthly_target ?? null),
     targetCurrency: settings.data?.target_currency ?? null,
     reminderOn: settings.data?.done_not_claimed_reminder_on ?? false,
     doneNotClaimedAfterDays: settings.data?.done_not_claimed_after_days ?? null,
-    monthTargets: (months.data ?? []).map((m) => ({ month: m.month, target: Number(m.target) })),
+    monthTargets: months.map((m) => ({ month: m.month, target: Number(m.target) })),
   };
 }
 

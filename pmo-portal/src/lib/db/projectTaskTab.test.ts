@@ -3,7 +3,7 @@ import { countedTasks } from '@/src/lib/tasks/taskTree';
 import { expect, expectTypeOf, it, vi } from 'vitest';
 const h = vi.hoisted(() => {
   const reads = vi.fn();
-  const fixture: { rows?: Record<string, unknown>[]; from: number; select: string; bytes: number } = { from: 0, select: '', bytes: 0 };
+  const fixture: { rows?: Record<string, unknown>[]; groupRows?: { id: string }[]; from: number; select: string; bytes: number } = { from: 0, select: '', bytes: 0 };
   const builder: Record<string, unknown> = {};
   for (const name of ['select', 'eq', 'is', 'order', 'range', 'limit']) builder[name] = vi.fn(() => builder);
   builder.select = vi.fn((select: string) => { fixture.select = select; return builder; });
@@ -14,7 +14,8 @@ const h = vi.hoisted(() => {
       const fields = fixture.select.split('tasks!tasks_project_id_fkey(')[1].split(',assignee:')[0].split(',');
       const tasks = fixture.rows.slice(fixture.from, fixture.from + 1000).map((row) => ({ ...Object.fromEntries(fields.filter((field) => field in row).map((field) => [field, row[field]])), assignee: null, dependencies: [], source_issue: null }));
       fixture.bytes += JSON.stringify(tasks).length;
-      return Promise.resolve({ data: [{ tasks, groups: [{ id: 'g' }], orders: [] }], error: null }).then(resolve);
+      // The groups are paged with the same range: a later page holds none of this one group.
+      return Promise.resolve({ data: [{ tasks, groups: fixture.groupRows ? fixture.groupRows.slice(fixture.from, fixture.from + 1000) : fixture.from === 0 ? [{ id: 'g' }] : [], orders: [] }], error: null }).then(resolve);
     }
     return Promise.resolve({ data: [{ tasks: [{ id: 't', assignee: null, source_issue: { incident_id: 'i1' } }, { id: 'u', assignee: null, source_issue: null }], groups: [{ id: 'empty-group' }], orders: [] }], error: null }).then(resolve);
   };
@@ -79,4 +80,18 @@ it('exposes only the selected task columns to project tab consumers', () => {
 it('keeps full task reads assignable to database rows and excludes tab results', () => {
   expectTypeOf<TaskWithRefs>().toExtend<TaskRow>();
   expectTypeOf<ProjectTabTask>().not.toExtend<TaskRow>();
+});
+
+it('reads every task group past 1000 (row n+1), not the first 500', async () => {
+  const groupRows = Array.from({ length: 1005 }, (_, i) => ({ id: `g${i}` }));
+  h.fixture.rows = [{ id: 't1', parent_task_id: null, archived_at: null }];
+  h.fixture.groupRows = groupRows;
+  try {
+    const { groups } = await listProjectTaskTab('p');
+    expect(groups).toHaveLength(1005);
+    expect(groups.at(-1)).toEqual({ id: 'g1004' });
+  } finally {
+    h.fixture.rows = undefined;
+    h.fixture.groupRows = undefined;
+  }
 });

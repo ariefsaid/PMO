@@ -4,6 +4,7 @@
  * this file only reads, writes and maps. Quantities stay decimal strings (NFR-STK-007).
  */
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { toAppError } from '@/src/lib/appError';
 import { uploadThenRecord } from '@/src/lib/attachments';
 import { readOrgColumnsStrict } from './orgSettingsBatch';
@@ -100,14 +101,13 @@ export async function getWorkOrderTransfer(id: string): Promise<WoTransfer | nul
   const { data, error } = await supabase.from('stock_wo_transfers').select('*').eq('id', id).maybeSingle();
   if (error) throw toAppError(error);
   if (!data) return null;
-  const docs = await supabase.from('stock_documents').select('id, number, kind, status, work_order_id').eq('wo_transfer_id', id).order('kind', { ascending: true }).limit(2);
-  if (docs.error) throw toAppError(docs.error);
+  const docs = await fetchAllPages((from, to) => supabase.from('stock_documents').select('id, number, kind, status, work_order_id').eq('wo_transfer_id', id).order('kind', { ascending: true }).order('id', { ascending: true }).range(from, to));
   return {
     id: data.id, number: data.number, projectId: data.project_id, warehouseId: data.warehouse_id,
     fromWorkOrderId: data.from_work_order_id, toWorkOrderId: data.to_work_order_id, note: data.note ?? null,
     occurredOn: data.occurred_on, createdBy: data.created_by, createdAt: data.created_at,
     // `kind` is `text` with a CHECK of the two halves, which the generated row states as `string`.
-    halves: (docs.data ?? []).map((d) => ({
+    halves: docs.map((d) => ({
       id: d.id, number: d.number, kind: d.kind as WoTransferHalf['kind'], status: d.status, workOrderId: d.work_order_id ?? null,
     })),
   };

@@ -3,14 +3,17 @@ import type { TFunction } from 'i18next';
 import type { ListExportImportConfig, ListLayoutConfig, ListShowingConfig, ListSearchConfig, ListViewsConfig } from '@/src/components/templates/ListPage';
 import type { IconName } from '@/src/components/blocks/Icon';
 import { trackFilterApplied } from '@/src/lib/analytics';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { useProjectListModel, StatusFilter } from './useProjectListModel';
 import type { ProjectView } from '@/src/hooks/useProjectView';
 
 import type { Column } from '@/src/components/templates/table';
 import { workingSetToQuery } from '@/src/lib/projects/projectFilterQuery';
-// eslint-disable-next-line react-refresh/only-export-components -- a lazy part, not an export; HMR-only lint concern
-const ProjectFilterBuilder = React.lazy(() => import('./ProjectFilterBuilder').then((module) => ({ default: module.ProjectFilterBuilder })));
+// The wide toolbar shows the filter at once, so its code comes with the page. Asked for only when drawn, it showed "Loading…" for
+// 0.8 s after the list was ready (#3785). A phone opens the filter in a drawer and loads it then.
+const ProjectFilterBuilder = lazyWithPreload(() => import('./ProjectFilterBuilder').then((module) => ({ default: module.ProjectFilterBuilder })));
+if (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1280px)').matches) ProjectFilterBuilder.preload().catch(() => undefined);
 // eslint-disable-next-line react-refresh/only-export-components -- a lazy part, not an export; HMR-only lint concern
 const ProjectsTransferActions = React.lazy(() => import('./ProjectsTransferActions'));
 const FILTERS: StatusFilter[] = ['All', 'My Projects', 'Ongoing', 'Completed', 'at-risk'];

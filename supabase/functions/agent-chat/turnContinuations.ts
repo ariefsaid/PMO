@@ -11,11 +11,12 @@ import { writeRefusalFor } from './featureSwitches.ts';
 import { modeOf, readToolMode } from './toolMode.ts';
 import { buildPlanAwarePrompt, actionForMode, AUTOMATIONS_ENABLED, INVOICE_DRAFTS_ENABLED, REMINDERS_ENABLED } from './actionCatalog.ts';
 import { buildGroundingHint, makeId, timedSpan } from './turnPresentation.ts';
-import { getPermissionCheck, auditAgentDenial, rederiveDeputyAuth, dispatchActionForced, findValidatedJournal } from './confirmedAction.ts';
+import { getPermissionCheck, auditAgentDenial, rederiveDeputyAuth, dispatchActionForced, findValidatedJournal, WRITE_WITHOUT_ANSWER } from './confirmedAction.ts';
 import { runToolLoop } from './toolLoop.ts';
 import { AGENT_READ_ROW_CAP } from './actions.ts';
 import { recordErrorEvent } from '../_shared/errorEvent.ts';
 import type { AgentEvent, AgentRunStatus, AgentAction } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
+import { changeOutcome } from '../../../pmo-portal/src/lib/agent/runtime/changeOutcome.ts';
 import type { HandlerDeps, PersistenceRuntime, CanFn } from './handlerTypes.ts';
 import { wrapUntrustedToolResult } from './untrustedEnvelope.ts';
 
@@ -318,15 +319,9 @@ export async function* handleDecision(
     try {
       writeResult = await timedSpan(deps, action.name, validation.value, () => dispatchActionForced(action, validation.value, { ...deputyCtx, role: reAuthRole, approvalId: pendingId }));
     } catch {
-      // DB error during write
-      messages.push({
-        role: 'tool',
-        tool_call_id: toolId,
-        name: toolName,
-        content: JSON.stringify({ error: 'Write failed; database error.' }),
-      });
-      yield* runContinuation(req, deps, emit, statusEvent, deputyCtx, messages, persist, 'decision');
-      return;
+      // No answer came back, so the change may be saved. It is reported below like any other result: a chip that nobody
+      // resolves would say "Approving…" for good.
+      writeResult = WRITE_WITHOUT_ANSWER;
     }
   }
 
@@ -343,6 +338,7 @@ export async function* handleDecision(
   });
 
   // Emit write_resolved audit event (FR-AW-013, AC-AW-001)
+  const outcome = changeOutcome(writeResult);
   yield emit('system', {
     text: 'approved',
     payload: {
@@ -350,6 +346,8 @@ export async function* handleDecision(
       decision: 'approved',
       actionName: toolName,
       pendingId,
+      ...(outcome === 'made' ? {} : { done: false }),
+      ...(outcome === 'unsure' ? { unsure: true } : {}),
     },
   });
 

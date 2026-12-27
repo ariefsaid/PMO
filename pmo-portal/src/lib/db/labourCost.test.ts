@@ -75,11 +75,11 @@ describe('labour cost IO (#2670)', () => {
     expect(h.calls.rpc).toEqual([['save_labour_cost_settings', { p_enabled: true }]]);
   });
 
-  it('classes list oldest first capped at 200; create trims both fields', async () => {
+  it('classes list oldest first, page by page; create trims both fields', async () => {
     h.push({ data: [{ id: 'c1', code: 'WELD', name: 'Welder', archived_at: null }], error: null });
     await expect(listLabourClasses()).resolves.toEqual([{ id: 'c1', code: 'WELD', name: 'Welder', archivedAt: null }]);
     expect(h.calls.order).toContainEqual(['created_at', { ascending: true }]);
-    expect(h.calls.limit).toContainEqual(200);
+    expect(h.calls.range).toContainEqual([0, 999]);
     h.push({ data: null, error: null });
     await addLabourClass('  FIT ', '  Fitter ');
     expect(h.calls.insert).toEqual([{ code: 'FIT', name: 'Fitter' }]);

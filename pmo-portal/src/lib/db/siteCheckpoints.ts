@@ -45,7 +45,7 @@ const hhmm = (v: unknown): string => str(v, 'checkpoint time').slice(0, 5);
 
 export async function getCheckpointList(): Promise<CheckpointTemplateItem[]> {
   const { data, error } = await supabase.from('site_checkpoint_templates')
-    .select('id, position, name, marks_work_start, due_time, grace_minutes, photo_required').order('position', { ascending: true }).limit(12);
+    .select('id, position, name, marks_work_start, due_time, grace_minutes, photo_required').order('position', { ascending: true }).limit(12); // bounded: position is 1 to 12 and unique per organisation (migration 1385)
   if (error) fail(error);
   if (!Array.isArray(data)) return malformed('checkpoint list');
   return data.map((r: unknown) => {

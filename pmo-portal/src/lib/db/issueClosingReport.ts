@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 
 export interface IssueClosingReportSettings {
   org_id: string;
@@ -118,13 +119,12 @@ export async function updateIssueClosingReportSettings(
  * List all custom department groups for the caller's organisation.
  */
 export async function listIssueDepartmentGroups(): Promise<IssueDepartmentGroup[]> {
-  const { data, error } = await supabase
+  return fetchAllPages((from, to) => supabase
     .from('issue_department_groups')
     .select('*')
     .order('name', { ascending: true })
-    .limit(200);
-  if (error) throwWrite(error);
-  return data ?? [];
+    .order('id', { ascending: true })
+    .range(from, to));
 }
 
 /**

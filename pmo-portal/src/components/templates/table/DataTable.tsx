@@ -11,7 +11,7 @@ import { ListPhoneSortContext } from './ListPhoneSortContext';
 import { cn } from '@/src/lib/ui/cn';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { FIRST_TABLE_ROWS, useFirstRows } from '@/src/hooks/useFirstRows';
+import { firstTableRows, useFirstRows } from '@/src/hooks/useFirstRows';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { RowMenu, MenuButton, type RowMenuItem } from './RowMenu';
 import { Toolbar, SearchMini, type FilteredEmptyOptions, type SearchMiniProps } from './TableControls';
@@ -470,7 +470,11 @@ export function DataTable<Row>({
       ...(columnMaxSize(column) !== undefined ? { maxSize: columnMaxSize(column) } : {}),
     };
   }), [columns, isControlledSort, sortable]);
-  const currentRowIds = useMemo(() => displayRows.map((row, index) => rowKey(row) || String(index)), [rowKey, displayRows]);
+  // A screen passes a new `rowKey` on every pass. The same ids stay the same array, so the grid keeps its rows (#3785).
+  const nextRowIds = useMemo(() => displayRows.map((row, index) => rowKey(row) || String(index)), [rowKey, displayRows]);
+  const stableRowIds = useRef(nextRowIds);
+  if (stableRowIds.current.length !== nextRowIds.length || stableRowIds.current.some((id, index) => id !== nextRowIds[index])) stableRowIds.current = nextRowIds;
+  const currentRowIds = stableRowIds.current;
   const rowSelectionState = useMemo<RowSelectionState>(
     () => Object.fromEntries([...(selection?.selectedIds ?? [])].map((id) => [id, true])),
     [selection?.selectedIds],
@@ -525,7 +529,7 @@ export function DataTable<Row>({
       .flatMap((group) => [{ type: 'heading' as const, label: group.label, count: group.rows.length, rows: group.rows }, ...group.rows.map((modelRow) => ({ type: 'data' as const, modelRow, group: group.label }))]);
   }, [groupBy, groupOrder, modelRows]);
   // The first screenful is drawn at once and the rest right after it. The grid does the same for its own rows.
-  const firstRows = useFirstRows(groupedRows.length, isDesktop ? FIRST_TABLE_ROWS : 8, wholeRows);
+  const firstRows = useFirstRows(groupedRows.length, isDesktop ? firstTableRows(columns) : 8, wholeRows);
   const drawnRows = useMemo(() => (firstRows < groupedRows.length ? groupedRows.slice(0, firstRows) : groupedRows), [groupedRows, firstRows]);
   const groupToggle = (key: string, count: number) => (
     <button type="button" aria-expanded={!collapsedGroups.has(key)} onClick={() => toggleGroup(key)}>

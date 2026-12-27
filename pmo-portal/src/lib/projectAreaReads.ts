@@ -4,7 +4,7 @@ import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
-import { projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
+import { projectBudgetPositionsQuery, projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
 import { areaFromParam, type Area } from './projectDetailAreas';
 import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
 import { billingReconciliationPageQuery } from './routeQueries/useBillingStages';
@@ -84,7 +84,10 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     if (!isPriceVisibilityResolved() || !may('view', 'workOrder')) return [];
     const viewer = { orgId, id: identity.userId, role: profileRole };
     const withMoney = projectOrdersTableQuery(viewer, projectId, may('view', 'salesInvoice'), may('view', 'workOrderPlan'));
-    if (!moneyScoped(profileRole, builtInRoleKey)) return [withMoney];
+    if (!moneyScoped(profileRole, builtInRoleKey)) {
+      // The phases and the header's budget use: the page showed a loading part until each was read (#3785).
+      return [withMoney, milestonesQuery(orgId, projectId), ...(may('view', 'salesInvoice') ? [projectBudgetPositionsQuery(orgId, [projectId])] : [])];
+    }
     // On a project outside their scope the page asks for the same orders without the money figures.
     return [{ ...withMoney, afterMoneyScope: true }, { ...projectOrdersTableQuery(viewer, projectId, false, false), outsideMoneyScope: true }];
   }
@@ -103,13 +106,19 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
   // Activity is a drawer over the Overview; its own history read has already started.
   if (area === 'overview' || area === 'activity') {
     const flags = projectOverviewFlags({ may, realRole: profileRole });
-    return [
-      projectTasksQuery(orgId, projectId),
+    const scoped = moneyScoped(profileRole, builtInRoleKey);
+    // Outside the project the server refuses a Project Manager's summary when it asks for money, so these reads wait for the scope answer.
+    const withMoney = [
       // The summary carries prices and does not wait for the price answer by itself, so it starts only once that is known.
       ...(isPriceVisibilityResolved() ? [projectOverviewQuery(client, orgId, projectId, flags)] : []),
       ...(flags.budget && flags.money ? [salesInvoicesQuery(orgId, projectId)] : []),
       ...(flags.budget && flags.commitments ? [projectProcurementsQuery(orgId, projectId)] : []),
-    ];
+    ].map((read) => ({ ...read, afterMoneyScope: scoped }));
+    if (!scoped) return [projectTasksQuery(orgId, projectId), ...withMoney];
+    // Outside it the page's own summary read (same key) brings the phases and the comment count only, instead of failing first (#3785).
+    const { queryFn } = projectOverviewQuery(client, orgId, projectId, { money: false, commitments: false, budget: false });
+    const { queryKey } = projectOverviewQuery(client, orgId, projectId, flags);
+    return [projectTasksQuery(orgId, projectId), ...withMoney, { queryKey, queryFn, outsideMoneyScope: true }];
   }
   return [];
 }

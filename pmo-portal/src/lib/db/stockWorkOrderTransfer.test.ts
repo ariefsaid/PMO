@@ -8,7 +8,7 @@ const h = vi.hoisted(() => {
   const storageRemove = vi.fn(async (_paths: string[]) => ({ error: null }));
   const storageFrom = vi.fn((_bucket: string) => ({ upload: storageUpload, remove: storageRemove }));
   const query: Record<string, unknown> = {};
-  Object.assign(query, { select: () => query, order: () => query, eq: () => query, limit: () => query, maybeSingle, then: (r: (v: unknown) => void) => r(queue.shift() ?? { data: [], error: null }) });
+  Object.assign(query, { select: () => query, order: () => query, eq: () => query, limit: () => query, range: () => query, maybeSingle, then: (r: (v: unknown) => void) => r(queue.shift() ?? { data: [], error: null }) });
   return { rpc, queue, query, storageUpload, storageRemove, storageFrom };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: () => h.query, storage: { from: h.storageFrom } } }));

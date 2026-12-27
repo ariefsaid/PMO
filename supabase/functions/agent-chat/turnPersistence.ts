@@ -5,6 +5,7 @@
  * wraps a turn's event stream so every yielded event is ALSO persisted (best-effort).
  */
 import type { AgentEvent, AgentRunStatus } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
+import { blocksRepeat } from '../../../pmo-portal/src/lib/agent/runtime/changeOutcome.ts';
 import { hashToolArgs, insertEvent, setRunStatus } from './persistence.ts';
 import type { HandlerDeps, PersistenceRuntime, JournaledWrite, ToolJournal } from './handlerTypes.ts';
 
@@ -65,9 +66,7 @@ export async function* withPersistence(
         const payload = ev.payload as { name?: string; input?: unknown; result?: unknown } | undefined;
         if (payload?.name) {
           const argsHash = hashToolArgs(payload.input ?? {});
-          const status = payload.result && typeof payload.result === 'object' && 'error' in (payload.result as object)
-            ? 'errored' as const
-            : 'completed' as const;
+          const status = blocksRepeat(payload.result) ? 'completed' as const : 'errored' as const;
           journal = { toolName: payload.name, argsHash, status };
           // Keep the in-memory journal current within this same request (a run can
           // journal a write and then, later in the SAME turn, propose it again after

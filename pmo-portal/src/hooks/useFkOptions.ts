@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectKeys } from './projectQueryKeys';
+import { companyOptionsQuery } from '@/src/lib/routeQueries/useDirectories';
 import { useAuth } from '@/src/auth/useAuth';
 import type { ComboboxOption } from '@/src/components/blocks/fields';
 
@@ -32,8 +33,7 @@ export function useVendorOptions(opts?: { enabled?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
-    queryKey: ['companies', orgId, 'options'],
-    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.listOptions(signal),
+    ...companyOptionsQuery(orgId),
     select: (rows) => rows.filter((c) => c.type === 'Vendor').map((c) => ({ value: c.id, label: companyDisplayName(c), ...(c.short_name ? { sub: c.name } : {}) })),
     enabled: Boolean(orgId) && opts?.enabled !== false,
     staleTime: FK_STALE_MS,
@@ -112,8 +112,7 @@ export function useClientCompanyOptions(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
-    queryKey: ['companies', orgId, 'options'],
-    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.listOptions(signal),
+    ...companyOptionsQuery(orgId),
     select: (rows) => rows.filter((c) => c.type === 'Client').map((c) => ({ value: c.id, label: companyDisplayName(c), ...(c.short_name ? { sub: c.name } : {}) })),
     enabled: enabled && Boolean(orgId),
     staleTime: FK_STALE_MS,

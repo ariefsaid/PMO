@@ -20,7 +20,7 @@ export interface WorkOrderScope {
 export async function listWorkOrderScope(workOrderId: string): Promise<WorkOrderScope> {
   const { data, error } = await supabase.from('work_order_lines').select('*, boq_items(*)')
     .eq('work_order_id', workOrderId)
-    .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(LIST_LIMIT);
+    .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
   if (error) fail(error);
   const rows = (data ?? []) as Array<WorkOrderLineRow & { boq_items: BoqItemRow | null }>;
   refuseSaturated(rows, 'allocations');
@@ -97,7 +97,7 @@ export async function listProjectAcceptances(projectId: string): Promise<WorkOrd
     .eq('project_id', projectId)
     .order('prepared_at', { ascending: false })
     .order('id', { ascending: false })
-    .limit(LIST_LIMIT);
+    .limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
   if (error) fail(error);
   const rows = (data ?? []) as WorkOrderAcceptanceWithLines[];
   refuseSaturated(rows, 'acceptances');
@@ -111,7 +111,7 @@ export async function listWorkOrderAcceptances(workOrderId: string): Promise<Wor
     .eq('work_order_id', workOrderId)
     .order('prepared_at', { ascending: false })
     .order('id', { ascending: false })
-    .limit(LIST_LIMIT);
+    .limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
   if (error) fail(error);
   const rows = (data ?? []) as WorkOrderAcceptanceWithLines[];
   refuseSaturated(rows, 'acceptances');
@@ -123,7 +123,7 @@ export async function listWorkOrderLines(workOrderId: string): Promise<WorkOrder
     .eq('work_order_id', workOrderId)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
-    .limit(LIST_LIMIT);
+    .limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
   if (error) fail(error);
   const rows = data ?? [];
   refuseSaturated(rows, 'allocations');
@@ -140,7 +140,7 @@ export async function listWorkOrderBoq(workOrderId: string): Promise<BoqItemRow[
     .eq('work_order_id', workOrderId)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
-    .limit(LIST_LIMIT);
+    .limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
   if (error) fail(error);
   const rows = (data ?? []) as Array<{ boq_items: BoqItemRow | null }>;
   refuseSaturated(rows, 'allocations');
@@ -172,7 +172,7 @@ export async function listProjectWorkOrderLines(projectId: string): Promise<Work
     .eq('work_orders.project_id', projectId)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
-    .limit(LIST_LIMIT);
+    .limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
   if (error) fail(error);
   const rows = (data ?? []).map(({ work_orders: _wo, ...row }) => row) as WorkOrderLineRow[];
   refuseSaturated(rows, 'allocations');

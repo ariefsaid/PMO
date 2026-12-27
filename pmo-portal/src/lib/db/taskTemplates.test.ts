@@ -4,7 +4,7 @@ const h = vi.hoisted(() => {
   const result = { value: { data: [] as unknown, error: null as unknown } };
   const calls: Array<[string, unknown[]]> = [];
   const builder: Record<string, unknown> = {};
-  for (const k of ['select', 'order', 'limit', 'eq', 'single'] as const) builder[k] = (...a: unknown[]) => { calls.push([k, a]); return builder; };
+  for (const k of ['select', 'order', 'limit', 'range', 'eq', 'single'] as const) builder[k] = (...a: unknown[]) => { calls.push([k, a]); return builder; };
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const rpc = vi.fn(() => Promise.resolve(result.value));
   return { calls, result, rpc, from: vi.fn(() => builder) };

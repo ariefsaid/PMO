@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { toAppError } from '@/src/lib/appError';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { nullableArg } from './nullableArg';
@@ -84,11 +85,10 @@ const fail = (error: { message: string; code?: string; details?: string }): neve
 
 /** Every template the caller may read (archived ones reach an Admin only, by row security), by name. */
 export async function listTaskTemplates(): Promise<TaskTemplateSummary[]> {
-  const { data, error } = await supabase.from('task_templates')
+  const data = await fetchAllPages((from, to) => supabase.from('task_templates')
     .select('id, name, record_type, auto_event, archived_at, task_template_items(count)')
-    .order('name', { ascending: true }).limit(500);
-  if (error) fail(error);
-  return (data ?? []).map((r) => ({
+    .order('name', { ascending: true }).order('id', { ascending: true }).range(from, to));
+  return data.map((r) => ({
     id: r.id, name: r.name, recordType: r.record_type as TemplateRecordType, autoEvent: r.auto_event as TemplateAutoEvent | null,
     archivedAt: r.archived_at, taskCount: r.task_template_items[0]?.count ?? 0,
   }));

@@ -261,7 +261,7 @@ export async function listCrewWorkersByIds(ids: readonly string[]): Promise<Crew
   for (let i = 0; i < unique.length; i += ID_CHUNK) chunks.push(unique.slice(i, i + ID_CHUNK));
   const pages = await Promise.all(chunks.map(async (chunk) => {
     const { data, error } = await supabase.from('people_directory').select('id, display_name:name, archived_at')
-      .in('id', chunk).is('archived_at', null).order('id', { ascending: true }).limit(ID_CHUNK);
+      .in('id', chunk).is('archived_at', null).order('id', { ascending: true }).limit(ID_CHUNK); // bounded: the ids of a chunk are at most ID_CHUNK and the directory has one row per id
     fail(error);
     return (data ?? []) as CrewWorkerRow[];
   }));

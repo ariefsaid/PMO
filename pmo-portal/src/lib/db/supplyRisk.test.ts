@@ -116,7 +116,7 @@ describe('listSupplyRiskWarnings', () => {
     expect(h.calls.in).toContainEqual(['status', ['Issued', 'Acknowledged']]);
     expect(h.calls.in).toContainEqual(['procurements.companies.supply_risk_status', ['at_risk', 'inactive']]);
     expect(h.calls.eq).toContainEqual(['procurements.project_id', 'p1']);
-    expect(h.calls.limit).toContainEqual(500);
+    expect(h.calls.range).toEqual([[0, 999]]);
   });
 
   it('scopes by work order when asked instead of the project', async () => {

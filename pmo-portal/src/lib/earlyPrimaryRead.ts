@@ -21,9 +21,11 @@ import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from './procurement/procurementHeadline';
 import { projectAreaReads } from './projectAreaReads';
+import { PAGE_FIRST_READ_PATHS, RECORD_FIRST_READ } from './routeQueries/pageFirstReadPaths';
 import { erpOrphansQuery, moneyScopeQuery } from './routeQueries/projectArea';
 import { recordHistoryQuery } from './recordHistoryQuery';
 import { repositories } from './repositories';
+import { preloadRepository } from './repositories/lazyRepository';
 import { SESSION_QUERY_OPTIONS } from './queryPolicies';
 import { allWorkOrdersQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 
@@ -31,16 +33,6 @@ const homeReadByRole: Partial<Record<Role, 'company' | 'manager' | 'engineer'>> 
   Admin: 'company', Executive: 'company', Finance: 'company', 'Project Manager': 'manager', Engineer: 'engineer',
 };
 const projectManagerRole = 'Project Manager';
-
-/** Pages whose first reads are in routeQueries/pageFirstReads. That file loads only for them. */
-const PAGE_FIRST_READ_PATHS = ['/administration/users', '/material-requests', '/crews', '/stock/ledger', '/stock/documents', '/equipment', '/finance/reports', '/calendar', '/incidents/closing-time',
-  '/finance/payables', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/projects/work-in-hand', '/finance/work-in-hand', '/sales',
-  '/expiring-documents', '/equipment/expiring', '/administration/integrations', '/equipment/assets', '/quantity-changes', '/people', '/finance/billing-board', '/finance/billing-plan',
-  '/journals', '/safety', '/stock/materials', '/stock/setup', '/stock/reorder', '/stock/at-risk', '/stock/transfers', '/stock/usage-standards', '/timesheets/review', '/views', '/imprest'];
-/** Record pages whose first reads are in that file too. */
-const RECORD_FIRST_READ = new RegExp('^/(?:(?:companies|contacts|procurement|meetings|incidents)/(?!new$|closing-time$)[^/]+(?:/[^/]+)?'
-  + '|procurement/[^/]+/purchase-orders/[^/]+/print'
-  + '|(?:equipment/assets|expenses|imprest|views|sales-invoices|incoming-payments|quantity-changes|subcontract-certificates|site-reports|tasks|material-requests|stock/documents|stock/transfers)/(?!new$|crews$|settings$)[^/]+)$');
 
 export interface EarlyIdentity {
   userId: string;
@@ -226,7 +218,14 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     if (identity.role && homeReadByRole[identity.role] === 'engineer') startMyTasks();
     // The list and the flags set the order, so they set which rows are on the first page. The rows' figures follow them.
     // An Engineer opens on their own projects, which wait for their tasks.
-    if (identity.role && homeReadByRole[identity.role] !== 'engineer') void Promise.all([list, health]).then(startPageReads);
+    // Their code loads now: were it loaded after the list arrives, the page would draw first and hold these reads back a second or more (#3785).
+    if (identity.role && homeReadByRole[identity.role] !== 'engineer' && !url.search) {
+      preloadRepository(repositories.milestone);
+      preloadRepository(repositories.projectMoney);
+      void Promise.all([import('./routeQueries/pageFirstReads'), list, health])
+        .then(([{ startPageFirstReads }]) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query)))
+        .catch(() => undefined);
+    }
   }
   else if (path === '/' && identity.role && ['company', 'manager'].includes(homeReadByRole[identity.role] ?? '')) {
     const figures = homeReadByRole[identity.role] === 'company' ? prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) }) : undefined;

@@ -48,11 +48,10 @@ describe('AC-PLP-008 line planning data seam', () => {
   });
 
   it('lists categories, leaving retired ones out for a picker', async () => {
-    const is = vi.fn().mockResolvedValue({ data: [{ id: CAT, name: 'Site' }], error: null });
-    const limit = vi.fn().mockReturnValue({ is });
-    const order2 = vi.fn().mockReturnValue({ limit });
-    const order1 = vi.fn().mockReturnValue({ order: order2 });
-    h.from.mockReturnValue({ select: vi.fn().mockReturnValue({ order: order1 }) });
+    const range = vi.fn().mockResolvedValue({ data: [{ id: CAT, name: 'Site' }], error: null });
+    const is = vi.fn().mockReturnValue({ range });
+    const query = { order: vi.fn().mockReturnThis(), is };
+    h.from.mockReturnValue({ select: vi.fn().mockReturnValue(query) });
     expect(await listPurchaseLineCategories({ activeOnly: true })).toEqual([{ id: CAT, name: 'Site' }]);
     expect(is).toHaveBeenCalledWith('archived_at', null);
   });

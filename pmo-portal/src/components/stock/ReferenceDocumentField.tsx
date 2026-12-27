@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Combobox } from '@/src/components/blocks/fields';
 import { useReferenceDocuments } from '@/src/hooks/useStockTransfers';
 import { formatDayYear } from '@/src/lib/format';
+import { REFERENCE_LIMIT } from '@/src/lib/db/stockTransfers';
 
 export interface ReferenceChoice { id: string; label: string }
 
@@ -24,7 +25,7 @@ export function ReferenceDocumentField({ value, onChange }: { value: ReferenceCh
       value={value?.id ?? null} selectedOption={value ? { value: value.id, label: value.label } : null}
       onChange={(id, option) => onChange({ id, label: option.label })} clearable onClear={() => onChange(null)}
       placeholder={t('transfers.reference.placeholder')} searchPlaceholder={t('transfers.reference.search')}
-      helper={q.isError ? t('transfers.reference.failed') : t('transfers.reference.help')} emptyMessage={t('transfers.reference.empty')}
+      helper={q.isError ? t('transfers.reference.failed') : (q.data?.length ?? 0) >= REFERENCE_LIMIT ? t('transfers.reference.cut', { count: REFERENCE_LIMIT }) : t('transfers.reference.help')} emptyMessage={t('transfers.reference.empty')}
       serverSearch={{ options, status: q.isError ? 'error' : q.isPending ? 'loading' : 'ready', onQueryChange: setTyped, onOpenChange: setOpen, onRetry: () => void q.refetch() }} />
   );
 }

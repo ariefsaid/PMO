@@ -12,6 +12,11 @@ export const contactPageArgs = (input: ContactsPageInput) => ({
   page: input.page, pageSize: input.pageSize, companyId: input.companyId === 'All' ? undefined : input.companyId,
   search: input.search.trim() || undefined,
 });
+/** Every company's name and type, for the supplier and client pickers. */
+export const companyOptionsQuery = (orgId: string | undefined) => ({
+  queryKey: ['companies', orgId, 'options'] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.listOptions(signal),
+});
 export const companiesPageQuery = (orgId: string | undefined, input: CompaniesPageInput) => ({
   queryKey: ['companies', orgId, 'page', input.type, input.search, input.page, input.pageSize] as const,
   queryFn: ({ signal }: { signal: AbortSignal }) => repositories.company.listPage(companyPageArgs(input), signal),

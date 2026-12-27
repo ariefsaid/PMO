@@ -58,7 +58,7 @@ describe('runDraftInvoice (#787)', () => {
     vi.useFakeTimers();
     const p = runDraftInvoice(PREPARED, ctx(() => new Promise(() => {})));
     await vi.advanceTimersByTimeAsync(DRAFT_INVOICE_DISPATCH_TIMEOUT_MS + 1);
-    expect(await p).toEqual({ error: 'ERPNext did not answer in time. The draft may still appear — check Sales Invoices before asking again.', code: 'external-unreachable' });
+    expect(await p).toEqual({ error: 'ERPNext did not answer in time. The draft may still appear — check Sales Invoices before asking again.', code: 'external-unreachable', outcomeUnknown: true });
   });
   it('an invalid replayed draft is refused without dispatching', async () => {
     const invoke = vi.fn<Invoker>();
@@ -107,7 +107,7 @@ describe('runDraftInvoice (#787)', () => {
       const p = runDraftInvoice(NATIVE, nativeCtx(vi.fn<Rpc>(() => new Promise(() => {}))));
       await vi.advanceTimersByTimeAsync(DRAFT_INVOICE_DISPATCH_TIMEOUT_MS + 1);
       const out = (await p) as { error: string; code: string };
-      expect(out).toEqual({ error: 'PMO did not answer in time. The draft may still appear — check Sales Invoices before asking again.', code: 'timeout' });
+      expect(out).toEqual({ error: 'PMO did not answer in time. The draft may still appear — check Sales Invoices before asking again.', code: 'timeout', outcomeUnknown: true });
       expect(out.error).not.toMatch(/could not be saved/);
     });
     it('a thrown non-timeout error stays "could not be saved"', async () => {

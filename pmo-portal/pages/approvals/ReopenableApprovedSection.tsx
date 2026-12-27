@@ -12,7 +12,7 @@ import {
   useReopenableApprovedTimesheets,
   useTimesheetMutations,
 } from '@/src/hooks/useTimesheetApproval';
-import { REOPENABLE_WINDOW_DAYS } from '@/src/lib/db/timesheetTransition';
+import { REOPENABLE_PAGE_LIMIT, REOPENABLE_WINDOW_DAYS } from '@/src/lib/db/timesheetTransition';
 import { weekLabel } from '../timesheets/TimesheetBulkApprove';
 
 /**
@@ -239,6 +239,11 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
           );
         })}
         </div>
+        {data.length >= REOPENABLE_PAGE_LIMIT && (
+          <p data-testid="reopenable-cut-note" className="mt-2 text-control text-muted-foreground">
+            {t('approvalInbox:reopenCut', 'Only the newest {{count}} approved weeks are listed. Older weeks in this period are not shown.', { count: REOPENABLE_PAGE_LIMIT })}
+          </p>
+        )}
       </DisclosurePanel>
 
       {/* ⚑ SHOULD-FIX 1 — the attestation confirm. Reason-required (the confirm is gated until the

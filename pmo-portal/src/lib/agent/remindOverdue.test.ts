@@ -100,4 +100,14 @@ describe('prepareRemindOverdue (#1639)', () => {
       ok: true, sent: [{ to: 'Site engineer', task: 'Pour foundation' }], skipped: [], remainingToday: 19,
     }));
   });
+
+  it('says that no reminder was sent when every task was skipped', async () => {
+    const { client } = fakeSupabase(world([]));
+    client.rpc.mockResolvedValueOnce({ data: { remaining: 0, items: [
+      { task_id: T(1), outcome: 'limit_reached', task_name: 'Pour foundation', recipient_name: null },
+    ] }, error: null } as never);
+    const out = await runRemindOverdue(ONE, ctx(client));
+    expect(out).toMatchObject({ refused: true, message: 'No reminder was sent.', sent: [] });
+    expect(out).not.toHaveProperty('ok');
+  });
 });

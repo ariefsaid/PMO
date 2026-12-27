@@ -30,9 +30,17 @@ type WeekStartsOn = 0 | 1 | 2 | 3 | 4 | 5 | 6
 /** Packing-effective minimum in minutes so tiny events do not stack invisibly. */
 const MIN_PACK_SLOT = 30
 
-/** The instant re-expressed in the display time zone (TZDate extends Date). */
-function toZoned(date: Date, timeZone: string): TZDate {
-  return new TZDate(date.getTime(), timeZone)
+const HOST_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+/**
+ * The instant re-expressed in the display time zone (TZDate extends Date).
+ * pmo: a plain Date already answers in the host's own zone. A TZDate asks Intl for the offset at every step, which was
+ * 11,600 lookups for one month of tasks (#3785).
+ */
+function toZoned(date: Date, timeZone: string): Date {
+  return timeZone === HOST_ZONE
+    ? new Date(date.getTime())
+    : new TZDate(date.getTime(), timeZone)
 }
 
 /**
@@ -42,28 +50,31 @@ function toZoned(date: Date, timeZone: string): TZDate {
  * clones its input). Bounded: the maps are dropped whole past MEMO_MAX entries.
  */
 const MEMO_MAX = 5000
-const dayStartMemo = new Map<string, TZDate>()
-const nextDayStartMemo = new Map<string, TZDate>()
-const dayKeyMemo = new Map<string, string>()
+type ZoneMemo<V> = Map<string, Map<number, V>>
+const dayStartMemo: ZoneMemo<Date> = new Map()
+const nextDayStartMemo: ZoneMemo<Date> = new Map()
+const dayKeyMemo: ZoneMemo<string> = new Map()
 
-function memo<V>(cache: Map<string, V>, date: Date, timeZone: string, make: () => V): V {
-  const key = `${timeZone}|${date.getTime()}`
-  let value = cache.get(key)
+function memo<V>(cache: ZoneMemo<V>, date: Date, timeZone: string, make: () => V): V {
+  let zone = cache.get(timeZone)
+  if (!zone) cache.set(timeZone, (zone = new Map()))
+  const key = date.getTime()
+  let value = zone.get(key)
   if (value === undefined) {
-    if (cache.size >= MEMO_MAX) cache.clear()
+    if (zone.size >= MEMO_MAX) zone.clear()
     value = make()
-    cache.set(key, value)
+    zone.set(key, value)
   }
   return value
 }
 
 /** Zoned midnight of the day containing the instant. */
-function zonedStartOfDay(date: Date, timeZone: string): TZDate {
+function zonedStartOfDay(date: Date, timeZone: string): Date {
   return memo(dayStartMemo, date, timeZone, () => startOfDay(toZoned(date, timeZone)))
 }
 
 /** Zoned midnight of the day after the one containing the instant (DST-safe: calendar day, not +24h). */
-function zonedNextDayStart(date: Date, timeZone: string): TZDate {
+function zonedNextDayStart(date: Date, timeZone: string): Date {
   return memo(nextDayStartMemo, date, timeZone, () =>
     zonedStartOfDay(addDays(toZoned(date, timeZone), 1), timeZone)
   )
@@ -611,18 +622,26 @@ function buildEventIndex<TData>(
     packTimedSegments(bucket.timed)
   }
 
-  const weekRows: EventCalendarWeekRow<TData>[] = []
-  for (const [rowIndex, segs] of barSegmentsByRow) {
-    const rowStart = addWeeks(firstRowStart, rowIndex)
-    weekRows.push({
-      rowIndex,
-      rowStart,
-      bars: packWeekRowLanes(segs, rowIndex, rowStart, timeZone),
-    })
+  // pmo: placing the bars in lanes is slow for thousands of items, and only the library's own month cells use it (#3785),
+  // so it runs when somebody asks.
+  let weekRows: EventCalendarWeekRow<TData>[] | undefined
+  return {
+    occurrences,
+    byDay,
+    get weekRows() {
+      weekRows ??= [...barSegmentsByRow]
+        .map(([rowIndex, segs]) => {
+          const rowStart = addWeeks(firstRowStart, rowIndex)
+          return {
+            rowIndex,
+            rowStart,
+            bars: packWeekRowLanes(segs, rowIndex, rowStart, timeZone),
+          }
+        })
+        .sort((a, b) => a.rowIndex - b.rowIndex)
+      return weekRows
+    },
   }
-  weekRows.sort((a, b) => a.rowIndex - b.rowIndex)
-
-  return { occurrences, byDay, weekRows }
 }
 
 /** Cache key for index memoization; cheap string compare. */

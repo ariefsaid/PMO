@@ -282,7 +282,7 @@ describe('AC-IMP-084 form reads and the claim-to-float link', () => {
 });
 
 describe('FR-IMP-073 awaiting reads', () => {
-  it('FR-IMP-073 listAwaitingImprest reads Submitted plans and Requested/Approved replenishments, each bounded', async () => {
+  it('FR-IMP-073 listAwaitingImprest reads Submitted plans and Requested/Approved replenishments, each page by page', async () => {
     h.result.value = { data: [{ id: 'x' }], error: null };
     const out = await dal.listAwaitingImprest();
     expect(h.calls.from).toEqual(['imprest_plans', 'imprest_replenishments']);
@@ -290,7 +290,7 @@ describe('FR-IMP-073 awaiting reads', () => {
     expect(h.calls.in).toContainEqual(['status', ['Requested', 'Approved']]);
     expect(out.plans).toEqual([{ id: 'x' }]);
     expect(out.replenishments).toEqual([{ id: 'x' }]);
-    expect(h.calls.limit).toEqual([LIST_LIMIT, LIST_LIMIT]);
+    expect(h.calls.range).toEqual([[0, 999], [0, 999]]);
   });
   it('FR-IMP-073 a failed awaiting read throws rather than returning an empty inbox', async () => {
     h.result.value = { data: null, error: { message: 'denied', code: '42501' } };

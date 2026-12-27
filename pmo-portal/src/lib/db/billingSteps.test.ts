@@ -77,10 +77,10 @@ describe('billing steps DAL sends every declared argument (#2680)', () => {
 describe('listStepTemplates (#2680)', () => {
   it('reads only live templates, names-ordered, and maps steps sorted by position with their documents', async () => {
     const chain: Record<string, unknown> = {};
-    const calls: Record<string, unknown[]> = { from: [], select: [], is: [], order: [], limit: [] };
+    const calls: Record<string, unknown[]> = { from: [], select: [], is: [], order: [], range: [] };
     void calls;
     const next = { value: { data: null as unknown, error: null } };
-    for (const m of ['select', 'is', 'order', 'limit'] as const) chain[m] = (...a: unknown[]) => { calls[m].push(a.length <= 1 ? a[0] : a); return chain; };
+    for (const m of ['select', 'is', 'order', 'range'] as const) chain[m] = (...a: unknown[]) => { calls[m].push(a.length <= 1 ? a[0] : a); return chain; };
     (chain as unknown as { then: (res: (v: unknown) => unknown) => void }).then = (res) => res(next.value);
     h.from.mockImplementation((t: string) => { calls.from.push(t); return chain; });
     next.value = {
@@ -108,7 +108,7 @@ describe('listStepTemplates (#2680)', () => {
 
   it('a template read refusal keeps its code', async () => {
     const chain: Record<string, unknown> = {};
-    for (const m of ['select', 'is', 'order', 'limit'] as const) chain[m] = () => chain;
+    for (const m of ['select', 'is', 'order', 'range'] as const) chain[m] = () => chain;
     (chain as unknown as { then: (res: (v: { data: unknown; error: { message: string; code?: string } | null }) => unknown) => void }).then = (res) => res({ data: null, error: { message: 'denied', code: '42501' } });
     h.from.mockImplementation(() => chain);
     await expect(listStepTemplates()).rejects.toMatchObject({ code: '42501' });

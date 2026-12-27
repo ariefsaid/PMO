@@ -338,7 +338,13 @@ function EventCalendarMonthWeek({
 }) {
   const settings = useEventCalendarSettings()
   const viewConfig = useEventCalendarViewConfig()
-  const { bars, rowStart } = useEventCalendarWeek(week[0])
+  // pmo: with no bar slots and cells of the app's own, the bars show nothing. A drag still needs the lane of its item.
+  const isDragging = useEventCalendarSelector<unknown, boolean>(
+    (state) => state.drag !== null
+  )
+  const drawsBars =
+    cap > 0 || !viewConfig.renderMonthCell || week.length < 7 || isDragging
+  const { bars, rowStart } = useEventCalendarWeek(week[0], drawsBars)
   const colOffset = showWeekNumber ? 1 : 0
   const dayMs = 86400000
   const rowStartMs = zonedStartOfDay(

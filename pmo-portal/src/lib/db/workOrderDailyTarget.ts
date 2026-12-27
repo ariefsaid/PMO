@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
 import {
@@ -29,11 +30,10 @@ export async function getProjectDailyTarget(projectId: string, asOf?: string | n
   return parseProjectDailyTarget(data as Record<string, unknown>);
 }
 
-/** The caller's own organisation's non-working dates, earliest first (empty while the plan is off). One row per calendar date, so 1000 covers decades. */
+/** The caller's own organisation's non-working dates, earliest first (empty while the plan is off). One row per calendar date, in order. */
 export async function listNonWorkingDates(): Promise<NonWorkingDate[]> {
-  const { data, error } = await supabase.from('org_non_working_dates').select('work_date, label, created_at').order('work_date', { ascending: true }).limit(1000);
-  if (error) fail(error);
-  return (data ?? []).map((r) => ({ date: r.work_date, label: r.label ?? null, createdAt: r.created_at }));
+  const data = await fetchAllPages((from, to) => supabase.from('org_non_working_dates').select('work_date, label, created_at').order('work_date', { ascending: true }).range(from, to));
+  return data.map((r) => ({ date: r.work_date, label: r.label ?? null, createdAt: r.created_at }));
 }
 export async function addNonWorkingDate(date: string, label: string): Promise<void> {
   const { error } = await supabase.rpc('non_working_date_add', { p_date: date, p_label: nullableArg(label.trim() === '' ? null : label.trim()) });
