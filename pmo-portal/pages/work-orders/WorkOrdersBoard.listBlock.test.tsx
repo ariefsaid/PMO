@@ -14,6 +14,12 @@ import i18next from 'i18next';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// The page is loaded on a narrow screen, where the filters load only when opened. The wide screen is in WorkOrdersBoard.wideFilter.test.ts.
+const screenAtLoad = vi.hoisted(() => {
+  const usual = window.matchMedia;
+  window.matchMedia = ((query: string) => ({ ...usual(query), matches: false })) as typeof window.matchMedia;
+  return { usual };
+});
 const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], modalLoads: 0, filterLoads: 0, listPending: false, listError: false, exceptionPending: false, exceptionError: false, costPending: false, billingError: false, permission: true, detailsEnabled: [] as boolean[], retryFigures: vi.fn(), choices: {} as Record<string, unknown>, refetchChoices: vi.fn() }));
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
@@ -43,6 +49,8 @@ vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <bu
 vi.mock('../lists/ListFilterChips', async (load) => { h.filterLoads++; return load<typeof import('../lists/ListFilterChips')>(); });
 
 import { WorkOrdersBoard } from './WorkOrdersBoard';
+
+window.matchMedia = screenAtLoad.usual;
 
 const row = (id: string, title: string, status: DashboardRow['status'], late = 0): DashboardRow => ({
   id, wo_number: id.toUpperCase(), title, status, project_id: 'p1', project_name: 'Tower A', end_date: '2026-12-10',
