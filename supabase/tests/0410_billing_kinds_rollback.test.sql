@@ -10,6 +10,8 @@ insert into public.sales_invoices (id,org_id,project_id,si_number,invoice_date,a
                                    currency,status,erp_docstatus,billing_kind)
 values ('04080000-0000-0000-0000-0000000000e1','04080000-0000-0000-0000-000000000001','04080000-0000-0000-0000-0000000000d1','SI-BK-ROLLBACK','2026-01-01',10,'exclusive',0,'USD','Unpaid',1,'other');
 
+-- 3111 (#3800) added billing_kind to the billed-work view, so its rollback comes first.
+\ir 3111_billed_view_down.inc
 \set bk_embedded 1
 \ir 0410_billing_kinds_down_runner.sql
 select throws_ok('select pg_temp.run_bk_down()','P0001',null,

@@ -53,7 +53,7 @@ export const NATIVE_REVENUE_REFUSALS = [
   // Invoice body (23514) and tax (P0001).
   'invoice-lines-count', 'invoice-line-invalid', 'invoice-total-invalid', 'vat-rate-missing',
   // State (P0001) and approval SoD.
-  'invoice-not-receivable', 'invoice-has-receipts', 'receipt-already-cancelled', 'illegal-transition',
+  'invoice-not-receivable', 'invoice-has-receipts', 'down-payment-recovered', 'receipt-already-cancelled', 'illegal-transition',
   'sod-self-approval', 'sod-author-missing', 'native-drafts-open',
   // 0704 (#1817): a time-and-materials claim's invoice; 0924: a progress or down-payment claim's.
   'claim-already-invoiced', 'no-client', 'claim-total-mismatch', 'claim-kind', 'claim-erp-raise-in-flight',

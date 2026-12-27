@@ -4,6 +4,7 @@
   "budgetCategoryCount_one": "{{count}} budget category",
   "budgetCategoryCount_other": "{{count}} budget categories",
   "invoice": {
+    "downPaymentRecovered": "Claims already deduct this down payment. Withdraw those claims, or cancel their invoices, first.",
     "holder": {
       "none": "No holder is named.",
       "nextPayment": "wait for payment."

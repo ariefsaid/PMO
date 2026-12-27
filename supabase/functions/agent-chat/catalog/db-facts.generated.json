@@ -31830,6 +31830,13 @@
           "ordinal": 10,
           "description": null,
           "select": true
+        },
+        {
+          "name": "billing_kind",
+          "udt_name": "text",
+          "ordinal": 11,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -55782,6 +55789,16 @@
       "argumentNames": [
         "p_org",
         "p_project"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "project_line_claimed_quantity",
+      "arguments": "p_boq_item_id uuid, p_except_claim uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_boq_item_id",
+        "p_except_claim"
       ],
       "execute": false
     },

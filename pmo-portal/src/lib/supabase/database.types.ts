@@ -30613,6 +30613,7 @@ export type Database = {
       }
       sales_invoice_work_billed: {
         Row: {
+          billing_kind: string | null
           currency: string | null
           id: string | null
           invoice_date: string | null
