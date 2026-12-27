@@ -104,7 +104,7 @@ direktur keuangan pada akhir bulan, dan yang mengekspor angkanya ke lembar kerja
    - **Ditagih sampai saat ini** — nilai invoice kumulatif sampai bulan acuan.
    - **Saldo awal ditagih** — nilai invoice dari sebelum bulan pertama yang dipilih.
    - **Sisa yang harus ditagih** — nilai kontrak yang ditandatangani dikurangi penagihan kontrak yang sudah
-     ditagih. Invoice bertanda **Penagihan lain** dihitung sebagai pendapatan tetapi tidak mengurangi kontrak.
+     ditagih. Invoice bertanda **Penagihan lainnya** dihitung sebagai pendapatan tetapi tidak mengurangi kontrak.
 
    Setiap angka punya satu keterangan singkat tentang dasarnya. Angka yang belum dapat diketahui
    menampilkan **—** dan **Belum diketahui**. Satu baris di bawah judul menyebut angkanya, alasannya
