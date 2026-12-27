@@ -49,6 +49,7 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1350, height: 940 });
   await page.goto(`${base}/login`);
+  await page.waitForSelector('input[type=email], input[name=email]');
   await page.type('input[type=email], input[name=email]', email);
   await page.type('input[type=password]', 'Passw0rd!dev');
   await page.keyboard.press('Enter');
