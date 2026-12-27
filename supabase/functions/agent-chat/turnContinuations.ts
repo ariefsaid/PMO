@@ -16,6 +16,7 @@ import { runToolLoop } from './toolLoop.ts';
 import { AGENT_READ_ROW_CAP } from './actions.ts';
 import { recordErrorEvent } from '../_shared/errorEvent.ts';
 import type { AgentEvent, AgentRunStatus, AgentAction } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
+import { changeNotDone } from '../../../pmo-portal/src/lib/agent/runtime/changeNotDone.ts';
 import type { HandlerDeps, PersistenceRuntime, CanFn } from './handlerTypes.ts';
 import { wrapUntrustedToolResult } from './untrustedEnvelope.ts';
 
@@ -350,6 +351,7 @@ export async function* handleDecision(
       decision: 'approved',
       actionName: toolName,
       pendingId,
+      ...(changeNotDone(writeResult) ? { done: false } : {}),
     },
   });
 

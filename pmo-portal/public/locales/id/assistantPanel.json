@@ -173,6 +173,7 @@
   "stepLimit": "Saya telah mencapai batas langkah untuk pertanyaan ini — Anda dapat bertanya lanjutan untuk melanjutkan.",
   "writeApproved": "Penulisan disetujui ✓",
   "writeDenied": "Penulisan ditolak",
+  "writeNotDone": "Disetujui, tetapi perubahan tidak dilakukan",
   "answerNeeded": "Perlu jawaban",
   "youAnswered": "Jawaban Anda: ",
   "yourAnswer": "Jawaban Anda",

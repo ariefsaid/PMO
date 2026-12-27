@@ -240,6 +240,8 @@ export interface WriteResolvedPayload {
   actionName: string;
   /** Echo of the pendingId from the chip for UI correlation. */
   pendingId: string;
+  /** False when the person approved but the change was refused, so nothing was saved. Absent on a change that was made. */
+  done?: boolean;
 }
 
 // ── ADR-0045: ask-user question / answer payload types ───────────────────────
