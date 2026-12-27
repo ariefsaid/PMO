@@ -7,7 +7,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
     from: (table: string) => ({
       select: () => (table === 'org_billing_plan_settings'
         ? { maybeSingle: h.maybeSingle }
-        : { order: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }),
+        : { order: () => ({ range: () => Promise.resolve({ data: [], error: null }) }) }),
     }),
   },
 }));

@@ -89,14 +89,14 @@ describe('overdue', () => {
 });
 
 describe('the work order reads', () => {
-  it('listWorkOrderInspections caps at 200 oldest first and never selects the unreadable estimate column', async () => {
+  it('listWorkOrderInspections reads page by page, oldest first, and never selects the unreadable estimate column', async () => {
     h.push({ data: [{ id: 'i1' }], error: null });
     const rows = await listWorkOrderInspections('wo1');
     expect(rows).toEqual([{ id: 'i1' }]);
     expect(h.calls.from).toEqual(['third_party_inspections']);
     expect(h.calls.eq).toContainEqual(['work_order_id', 'wo1']);
     expect(h.calls.order).toContainEqual(['created_at', { ascending: true }]);
-    expect(h.calls.limit).toContainEqual(200);
+    expect(h.calls.range).toContainEqual([0, 999]);
     expect(String(h.calls.select[0])).not.toContain('estimate');
   });
 
