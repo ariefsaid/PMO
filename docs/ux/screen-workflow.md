@@ -21,7 +21,7 @@ This is the current sequence for a screen change. The design sources have distin
    and decision reference privately. A matching approved target can be reused within that
    scope. A reference from a library alone provides no approval. Keep proposed removals until
    the owner names them. Escalate a change to the design before building it.
-3. **Build.** Start `bmad-build` in a fresh chat with the story, approved picture, relevant
+3. **Build.** Start Amelia (`bmad-agent-dev`, which replaces `bmad-build`) in a fresh chat with the story, approved picture, relevant
    lessons and inventory. Use steps 5–6. Return unresolved placement to Sally. Preserve
    permissions and behaviour. Batch workers hand browser checks to the coordinator.
 4. **Review.** Give a fresh `bmad-review` the diff, approved picture, original inventory
