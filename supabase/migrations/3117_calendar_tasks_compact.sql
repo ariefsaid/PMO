@@ -8,6 +8,8 @@ create function public.calendar_tasks_compact(p_from date, p_to date, p_project_
 returns json
 language sql stable security invoker
 set search_path = pg_catalog, public, pg_temp
+-- The list is read four times below. With the small server's 2 MB it went to the disk each time (2.2 MB written per opening).
+set work_mem = '8MB'
 as $$
   with t as materialized (
     select t.id, t.name, t.status, t.project_id, t.start_date, t.end_date, t.assignee_id, t.created_by,
