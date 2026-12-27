@@ -2,6 +2,7 @@ import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { repositories } from '@/src/lib/repositories';
 import type { CompanyInput, CompanyType } from '@/src/lib/db/companies';
 import type { ImportDescriptor } from './types';
+import { existingBy, keyText } from './importShared';
 
 /** The three company_type enum values (mirrors the New-company form). */
 const COMPANY_TYPES: CompanyType[] = ['Internal', 'Client', 'Vendor'];
@@ -33,6 +34,12 @@ export const companyImportDescriptor: ImportDescriptor<CompanyInput> = {
       },
     },
   ],
+  // A company is the same company when its legal name and type match: a repeat of the file marks every row as existing.
+  existingKeys: existingBy(
+    async () => (await repositories.company.listOptions()).map((c) => `${keyText(c.name)}|${keyText(c.type)}`),
+    (cells) => `${keyText(cells.name)}|${keyText(cells.type)}`,
+    'A company with this name and type already exists.',
+  ),
   toInput: (cells) => ({ name: cells.name.trim(), type: cells.type.trim() as CompanyType, ...(cells.short_name?.trim() ? { short_name: cells.short_name.trim() } : {}) }),
   create: (input) => repositories.company.create(input),
 };

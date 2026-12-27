@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
  * Read-only probes the budget import needs before it writes (#495, ADR-0027).
@@ -52,4 +53,33 @@ export async function findImportedLine(
     .maybeSingle();
   if (error) throw error;
   return (data as { id: string } | null) ?? null;
+}
+
+/** One imported line of a Draft budget, as much of it as the import needs to tell that a file row is already there. */
+export interface ImportedDraftLine {
+  project_id: string;
+  category: string;
+  description: string | null;
+  fiscal_year: string | null;
+  import_key: string;
+}
+
+/**
+ * Every line that an import wrote into a Draft budget version (RLS scopes the rows), read once when the budget import's
+ * preview opens. A row of the file with no Reference has an identity that includes its amount, so a corrected amount would
+ * pass the database's own skip and add a second line. The preview compares the row's project, category, description and
+ * year with these lines instead.
+ */
+export async function listImportedDraftLines(): Promise<ImportedDraftLine[]> {
+  const rows = await fetchAllPages((from, to) => supabase
+    .from('budget_line_items')
+    .select('id, category, description, fiscal_year, import_key, budget_versions!inner(project_id, status)')
+    .eq('budget_versions.status', 'Draft')
+    .not('import_key', 'is', null)
+    .order('id', { ascending: true })
+    .range(from, to));
+  return rows.flatMap((r) => {
+    const version = Array.isArray(r.budget_versions) ? r.budget_versions[0] : r.budget_versions;
+    return version && r.import_key ? [{ project_id: version.project_id, category: r.category, description: r.description, fiscal_year: r.fiscal_year, import_key: r.import_key }] : [];
+  });
 }

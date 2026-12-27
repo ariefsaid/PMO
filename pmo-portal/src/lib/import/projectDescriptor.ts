@@ -13,6 +13,7 @@ import type { ImportStageDate } from '@/src/lib/db/projectStageEntries';
 import { TAX_TREATMENT_OPTIONS, parseNeutralTaxFacts } from '@/src/lib/taxTreatment';
 import type { ImportDescriptor } from './types';
 import { makeRefLookup, refValidate, refId } from './refLookup';
+import { existingBy, keyText } from './importShared';
 
 /** The `tax_treatment` domain, read off the single shared options list (0197's CHECK verbatim). */
 const TAX_TREATMENTS: readonly TaxTreatment[] = TAX_TREATMENT_OPTIONS.map((o) => o.value);
@@ -48,6 +49,17 @@ export type ProjectImportInput = CreateProjectInput & Partial<Record<StageDateKe
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
+/** A date is written year-month-day and is a day that exists: 03/04/2026 has two readings (3 April or 4 March) and is never guessed. */
+const isRealDay = (v: string) => {
+  if (!ISO_DATE.test(v)) return false;
+  const day = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === v;
+};
+function dateError(raw: string, label: string): string | null {
+  const v = raw.trim();
+  return v === '' || isRealDay(v) ? null : `${label} must be written year-month-day, like 2026-12-31.`;
+}
+
 function stageDatesOf(cells: Partial<Record<StageDateKey, string>>): ImportStageDate[] {
   return STAGE_DATE_COLUMNS.flatMap((c) => {
     const v = cells[c.key]?.trim();
@@ -63,7 +75,7 @@ function stageDateErrors(cells: Record<string, string>): Partial<Record<StageDat
   const today = formatCalendarDayInTimeZone(new Date(), getActiveOrgTimezone());
   for (let i = 0; i < dated.length; i++) {
     const v = cells[dated[i].key].trim();
-    if (!ISO_DATE.test(v)) return { [dated[i].key]: 'Stage dates must be YYYY-MM-DD.' };
+    if (!isRealDay(v)) return { [dated[i].key]: 'Stage dates must be YYYY-MM-DD.' };
     if (v > today) return { [dated[i].key]: 'A stage date cannot be in the future.' };
     if (i > 0 && v < cells[dated[i - 1].key].trim()) return { [dated[i].key]: 'Stage dates must not go backwards.' };
   }
@@ -144,8 +156,8 @@ export function makeProjectImportDescriptor(
         numeric: true,
         validate: (raw) => moneyCellError(raw, 'Tax amount'),
       },
-      { key: 'start_date', label: 'Start date', required: false, validate: () => null },
-      { key: 'end_date', label: 'End date', required: false, validate: () => null },
+      { key: 'start_date', label: 'Start date', required: false, validate: (raw) => dateError(raw, 'Start date') },
+      { key: 'end_date', label: 'End date', required: false, validate: (raw) => dateError(raw, 'End date') },
       ...STAGE_DATE_COLUMNS.map((c) => ({ key: c.key, label: c.label, required: false, validate: () => null })),
     ],
     // The cross-field half of 0197's CHECK. Keyed to the cells the user must fix, so the preview
@@ -166,6 +178,12 @@ export function makeProjectImportDescriptor(
       }
       return { ...stageErrors, ...errors };
     },
+    // A project is the same project when its name matches, at any stage.
+    existingKeys: existingBy(
+      async () => (await repositories.project.listIdentity()).map((p) => keyText(p.name)),
+      (cells) => keyText(cells.name),
+      'A project with this name already exists.',
+    ),
     toInput: (cells) => {
       const base = {
         name: cells.name.trim(),

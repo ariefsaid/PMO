@@ -25,7 +25,13 @@ export interface WorkOrderImportDeps {
   boqLines: readonly { id: string; itemCode: string; quantity: number }[];
   /** Client references already on the project, so a re-run is refused as "already there" rather than duplicated. */
   existingReferences: () => Promise<Iterable<string>>;
+  /** The orders of the project with no client reference, as `workOrderUntaggedKey` writes them, so a re-run is refused for them too. */
+  existingUntagged?: () => Promise<Iterable<string>>;
 }
+
+/** A work order with no client reference is the same order when its title and its dates match. */
+export const workOrderUntaggedKey = (o: { title?: string | null; startDate?: string | null; endDate?: string | null }) =>
+  `untagged:${(o.title ?? '').trim().toLowerCase()}|${(o.startDate ?? '').trim()}|${(o.endDate ?? '').trim()}`;
 
 const validDate = (raw: string) => {
   const v = raw.trim();
@@ -47,8 +53,16 @@ const scopeOf = (cells: Cells): ScopeLine[] => {
 export function makeWorkOrderImportDescriptor(deps: WorkOrderImportDeps, t?: TFunction): ImportDescriptor<WorkOrderImportInput> {
   const L = labelOf(t);
   // An area is named by its code or its name (a code wins); a live code is unique per organisation.
-  const areaIds = new Map<string, string>([...deps.areas.map((a) => [a.name.trim().toLowerCase(), a.id] as const), ...deps.areas.map((a) => [a.code.trim().toLowerCase(), a.id] as const)]);
-  const areaId = (raw: string) => areaIds.get(raw.trim().toLowerCase()) ?? null;
+  // A name that two areas share has no single area: the row is refused and the person names the area by its code.
+  const areasByCode = new Map(deps.areas.map((a) => [a.code.trim().toLowerCase(), a.id] as const));
+  const areasByName = new Map<string, string[]>();
+  for (const a of deps.areas) { const k = a.name.trim().toLowerCase(); areasByName.set(k, [...(areasByName.get(k) ?? []), a.id]); }
+  const areaId = (raw: string) => {
+    const k = raw.trim().toLowerCase();
+    const named = areasByName.get(k);
+    return areasByCode.get(k) ?? (named?.length === 1 ? named[0] : null);
+  };
+  const areaShared = (raw: string) => !areasByCode.has(raw.trim().toLowerCase()) && (areasByName.get(raw.trim().toLowerCase())?.length ?? 0) > 1;
   const items = new Map(deps.boqLines.map((l) => [l.itemCode.trim().toLowerCase(), l] as const));
   const money = (raw: string, scale: number) => parseNeutralMoneyInputAtScale(raw.trim(), scale);
   const figure = (raw: string) => { const n = money(raw, 2); return n === null ? null : formatNumberExact(n); };
@@ -67,7 +81,7 @@ export function makeWorkOrderImportDescriptor(deps: WorkOrderImportDeps, t?: TFu
       inRowTitle: true, previewSize: 104,
       hint: L('import:workOrders.referenceHint', "The client's own number for the order. Each reference is used once on this project; scope lines name it."),
     }),
-    ...(deps.areas.length > 0 ? [F('area', 'Area', 'Wilayah', false, (raw) => (raw.trim() === '' || areaId(raw) ? null : L('import:workOrders.error.area', 'Area "{{value}}" is not one of your areas.').replace('{{value}}', raw.trim())), { previewSize: 80, hint: L('import:workOrders.areaHint', 'The code or name of one of your areas. Leave blank for none.') })] : []),
+    ...(deps.areas.length > 0 ? [F('area', 'Area', 'Wilayah', false, (raw) => (raw.trim() === '' || areaId(raw) ? null : areaShared(raw) ? L('import:workOrders.error.areaShared', 'More than one area is named "{{value}}". Write the code of the area instead.').replace('{{value}}', raw.trim()) : L('import:workOrders.error.area', 'Area "{{value}}" is not one of your areas.').replace('{{value}}', raw.trim())), { previewSize: 80, hint: L('import:workOrders.areaHint', 'The code or name of one of your areas. Leave blank for none.') })] : []),
     F('startDate', 'Start date', 'Tanggal mulai', false, optionalDate(L('import:workOrders.startDate', 'Start date')), { previewSize: 88 }),
     F('endDate', 'End date', 'Tanggal selesai', false, optionalDate(L('import:workOrders.endDate', 'End date')), { previewSize: 88 }),
     F('orderValue', 'Order value', 'Nilai order', true, (raw) => {
@@ -154,8 +168,11 @@ export function makeWorkOrderImportDescriptor(deps: WorkOrderImportDeps, t?: TFu
       });
     },
     existingKeys: {
-      load: async () => [...(await deps.existingReferences())].map((k) => k.trim().toLowerCase()).filter(Boolean),
-      keyOf: (c) => (c.clientPoNumber ?? '').trim().toLowerCase(),
+      load: async () => [
+        ...[...(await deps.existingReferences())].map((k) => k.trim().toLowerCase()).filter(Boolean),
+        ...(await deps.existingUntagged?.() ?? []),
+      ],
+      keyOf: (c) => ((c.clientPoNumber ?? '').trim() === '' ? workOrderUntaggedKey(c) : (c.clientPoNumber ?? '').trim().toLowerCase()),
       alreadyThere: L('import:workOrders.alreadyThere', 'This client reference is already on this project.'),
       unavailable: L('import:workOrders.existingUnavailable', 'Could not check for client references already on this project.'),
       nothingNew: L('import:workOrders.nothingNew', 'Nothing to import: every work order is already on this project.'),

@@ -320,3 +320,13 @@ it('keeps a new-looking historical reference as an opaque legacy candidate and r
     hasReference: true,
   }));
 });
+
+describe('the budget import refuses a fiscal year the budget screen cannot show (REQ-16)', () => {
+  const year = () => makeBudgetImportDescriptor(projects, 'batch-1').fields.find((f) => f.key === 'fiscalYear')!;
+  it.each(['FY2026', '26', '2026/2027', '2026-2028', '2027-2026', '20260', 'next year'])('refuses "%s"', (raw) => {
+    expect(year().validate(raw)).toMatch(/fiscal year/i);
+  });
+  it.each(['', ' ', '2026', '2026-2027', ' 2027 '])('accepts "%s"', (raw) => {
+    expect(year().validate(raw)).toBeNull();
+  });
+});
