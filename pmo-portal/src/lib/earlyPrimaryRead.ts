@@ -226,7 +226,11 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     if (identity.role && homeReadByRole[identity.role] === 'engineer') startMyTasks();
     // The list and the flags set the order, so they set which rows are on the first page. The rows' figures follow them.
     // An Engineer opens on their own projects, which wait for their tasks.
-    if (identity.role && homeReadByRole[identity.role] !== 'engineer') void Promise.all([list, health]).then(startPageReads);
+    if (identity.role && homeReadByRole[identity.role] !== 'engineer') {
+      void Promise.all([list, health]).then(startPageReads);
+      // Their code loads now. If it loads after the list arrives, the page draws first and these reads start a second or more later (#3785).
+      for (const code of [import('./routeQueries/pageFirstReads'), import('./repositories/milestones'), import('./repositories/projectMoney')]) void code.catch(() => undefined);
+    }
   }
   else if (path === '/' && identity.role && ['company', 'manager'].includes(homeReadByRole[identity.role] ?? '')) {
     const figures = homeReadByRole[identity.role] === 'company' ? prefetch(client, identity, { ...dashboardQuery(identity.orgId), queryFn: () => import('./repositories/dashboard').then(({ sessionDashboardReads }) => sessionDashboardReads.executive(sessionClient())) }) : undefined;

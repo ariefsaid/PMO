@@ -2,6 +2,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { Role } from '@/src/auth/AuthContext';
 import { can } from '@/src/auth/policy';
 import { orgDayDate, orgDayNow } from '@/src/hooks/useOrgToday';
+import { readProjectView } from '@/src/hooks/useProjectView';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { USER_DIRECTORY_PAGE_SIZE } from '@/src/lib/db/adminUsers';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -80,6 +81,8 @@ export const PAGES: Record<string, Page> = {
     reads: async ({ params, client, identity, start }) => {
       const { orgId } = identity;
       const pickerKey = projectPickerQuery(orgId).queryKey;
+      // The phases follow the project list. Their code loads now, so they start before the page draws (#3785).
+      void import('@/src/lib/repositories/milestones').catch(() => undefined);
       const picker = client.getQueryData(projectKeys.all(orgId)) ? undefined : start(projectPickerQuery(orgId));
       const [{ loadWindowFor, localeWeekStart, parseWorkDate }, { getDateFnsLocale }] = await Promise.all([import('@/src/lib/calendar/workCalendar'), import('@/src/lib/locale/dateFnsLocale')]);
       if (!identity.isCurrent()) return;
@@ -311,8 +314,7 @@ export const PAGES: Record<string, Page> = {
     },
   },
   '/projects': {
-    reads: async ({ client, identity, start, may }) => {
-      const { readProjectView } = await import('@/src/hooks/useProjectView');
+    reads: ({ client, identity, start, may }) => {
       if (!['table', 'cards'].includes(readProjectView())) return;
       const { orgId, userId, profileRole, builtInRoleKey } = identity;
       // The caller waits for the list and the flags first: both set the order, so both set which rows are on the first page.
