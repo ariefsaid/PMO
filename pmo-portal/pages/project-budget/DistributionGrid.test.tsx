@@ -191,6 +191,34 @@ describe('DistributionGrid (#1472 B1)', () => {
     expect(onSave.mock.lastCall?.[2]).toBe('T2');
   });
 
+  it('#3797 takes its own save as the new copy when the page reads it again before it reports the save', async () => {
+    setActiveLocale(EN);
+    const saved = (updatedAt: string) => ({
+      method: 'percent_by_year' as const, inputs: { '2026': '100' }, categoryOverrides: {},
+      basis: { projectStart: '2026-01-01', projectEnd: '2026-12-31', years: [{ name: '2026', start: '2026-01-01', end: '2026-12-31' }] },
+      rows: [{ category: 'Labor' as const, fiscal_year: '2026', ordinal: 0, amount: '100.01', method: 'percent_by_year' as const, is_override: false }], updatedAt,
+    });
+    const onSave = vi.fn().mockResolvedValue(true);
+    const grid = (savedPlan: ReturnType<typeof saved>) => (
+      <FinanceI18nTestProvider>
+        <DistributionGrid versionId="v1" lines={baseLines} projectStart="2026-01-01" projectEnd="2026-12-31" fiscalYears={years} currency="USD"
+          editorIdentity="user1:Finance" savedPlan={savedPlan} onSave={onSave} />
+      </FinanceI18nTestProvider>
+    );
+    const view = render(grid(saved('T1')));
+    const saveReviewed = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Preview distribution' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save reviewed distribution' }));
+      const confirm = await screen.findByRole('dialog', { name: 'Save this distribution?' });
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Save distribution' }));
+      await waitFor(() => expect(confirm).not.toBeInTheDocument());
+    };
+    onSave.mockImplementationOnce(async () => { view.rerender(grid(saved('T2'))); return true; });
+    await saveReviewed();
+    await saveReviewed();
+    expect(onSave.mock.lastCall?.[2]).toBe('T2');
+  });
+
   it('refuses to preview when a project span is not covered by the complete fiscal-year calendar', async () => {
     setActiveLocale(EN);
     renderGrid({

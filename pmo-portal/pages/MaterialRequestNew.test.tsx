@@ -26,7 +26,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequest: (id?: string) => ({
     data: id ? (h.existing ?? { projectId: 'p1', workOrderId: 'w1', neededBy: '2026-11-25', note: null, lines: [{ id: 'l1', itemId: 'i1', quantity: 2, overPlanReason: null }], events: [] }) : undefined,
-    isPending: false, isError: false,
+    isPending: false, isError: false, refetch: async () => ({ data: h.existing }),
   }),
   useMaterialRequestMutations: () => ({ saveDraft: h.saveDraft, submit: h.submit }),
   useMaterialRequestMinLead: () => ({ data: (h as { minLead?: number }).minLead ?? 0 }),
@@ -714,6 +714,20 @@ describe('a returned request opens with what was typed and why it came back (fix
     await userEvent.click(await screen.findByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(h.saveDraft.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1', openedLineIds: ['l1'] })));
     expect(await screen.findByText(/changed since you opened it/i)).toBeInTheDocument();
+  });
+  it('#3797 when the draft was saved but the send was refused, the next save holds the lines that were just saved', async () => {
+    const draft = (lineId: string) => ({ ...returned(), neededBy: '2099-11-25', lines: [{ id: lineId, itemId: 'i1', quantity: 2, overPlanReason: null }] });
+    h.existing = draft('l1');
+    h.saveDraft.mutateAsync.mockImplementationOnce(async () => { h.existing = draft('l2'); return 'r1'; });
+    h.submit.mutateAsync.mockRejectedValueOnce(new Error('MRQ_CUTOFF: requests for tomorrow close at 12:00; the earliest date you can request is 2026-11-22'));
+    render(<MemoryRouter initialEntries={['/material-requests/r1/edit']}><ToastProvider><Routes>
+      <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
+      <Route path="*" element={null} />
+    </Routes></ToastProvider></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: 'Send for approval' }));
+    expect(await screen.findByText(/closed at 12:00.*earliest date/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(h.saveDraft.mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'r1', openedLineIds: ['l2'] })));
   });
   it('keeps a saved reason without marking it required when the request is within plan', async () => {
     h.existing = { ...returned(), lines: [{ id: 'l1', itemId: 'i1', quantity: 2, overPlanReason: 'Kept for later' }] };

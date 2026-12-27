@@ -265,7 +265,10 @@ const MaterialRequestNewPage: React.FC = () => {
       trackFormOutcome('material-request-form', 'material-requests', 'draft_saved');
       if (submit) {
         try { await m.submit.mutateAsync({ id, clientRequestId }); }
-        catch (err) { setSaved(true); setError(refusal(err)); navigate(`/material-requests/${id}/edit`, { replace: true }); return; }
+        catch (err) {
+          // The draft was saved, so its lines have new ids: the form now holds that copy (#3797). A failed read leaves the next save unchecked.
+          if (requestId) setOpenedLineIds((await existing.refetch()).data?.lines.map((l) => l.id));
+          setSaved(true); setError(refusal(err)); navigate(`/material-requests/${id}/edit`, { replace: true }); return; }
         trackFormOutcome('material-request-form', 'material-requests', 'completed');
         toast(t('form.submitted', 'Request sent for approval'), undefined, 'success');
       } else toast(t('form.saved', 'Draft saved'), undefined, 'success');

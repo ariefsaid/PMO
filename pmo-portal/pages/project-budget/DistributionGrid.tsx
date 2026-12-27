@@ -123,7 +123,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
   const [localEdits, setLocalEdits] = useState(false);
   // #3797: which save of the distribution the entered values came from, fixed when they were read. A save of our own moves it to the saved one.
   const [openedUpdatedAt, setOpenedUpdatedAt] = useState<string | undefined>(undefined);
-  const adoptNextSave = useRef(false);
+  const [ownSaveLanded, setOwnSaveLanded] = useState(false);
   const priorContext = useRef<string | null>(null);
   const priorWritesDisabled = useRef(writesDisabled);
   const validationSummaryRef = useRef<HTMLDivElement>(null);
@@ -173,13 +173,14 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
     setOpenedUpdatedAt(savedPlan ? savedPlan.updatedAt : NO_DISTRIBUTION_YET);
     setSavedInputsInitialized(true);
   }, [savedInputsInitialized, savedPlan, savedPlanError, savedPlanLoading]);
-  // After a save of our own the saved plan is the copy we hold: take its save time once the read returns it.
+  // After a save of our own the saved plan is the copy we hold: take its save time. The page may read it again before or after `onSave` returns,
+  // so this is state and not a ref: the effect must also run when the read came first.
   useEffect(() => {
-    if (adoptNextSave.current && savedPlan?.updatedAt && savedPlan.updatedAt !== openedUpdatedAt) {
-      adoptNextSave.current = false;
+    if (ownSaveLanded && savedPlan?.updatedAt && savedPlan.updatedAt !== openedUpdatedAt) {
+      setOwnSaveLanded(false);
       setOpenedUpdatedAt(savedPlan.updatedAt);
     }
-  }, [savedPlan?.updatedAt, openedUpdatedAt]);
+  }, [ownSaveLanded, savedPlan?.updatedAt, openedUpdatedAt]);
 
   const savedPlanIsCurrent = savedPlan !== null && savedPlanMatchesDraft(savedPlan, lines, projectStart, projectEnd, fiscalYears);
 
@@ -294,7 +295,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
     try {
       const refreshed = await onSave(review.plan, review.source, openedUpdatedAt);
       if (!refreshed) return;
-      adoptNextSave.current = true;
+      setOwnSaveLanded(true);
       setConfirmOpen(false);
       setReview(null);
       setStaleReview(false);
