@@ -69,9 +69,6 @@ case "${1:-}" in
     trap off EXIT
     scripts/lib/net-lock.sh x supabase db reset 2>&1 | tail -1
     docker exec -i "$db" psql -U postgres -qX < <(cat scripts/perf/large-org-seed.sql scripts/perf/large-org-field-seed.sql) | tail -2
-    # The first run of these jobs after a seed creates the rows of the whole day (26 s on the small size). On a real server
-    # that is over long before people start, so do it here: else a run that meets a quarter of an hour fails, another passes.
-    sql -c 'select public.materialise_site_checkpoints()' -c 'select public.remind_late_site_checkpoints()' >/dev/null
     sql -c 'vacuum analyze' 2>/dev/null
     # `supabase status` needs the API container that the limits replace, so read it first.
     status="$(supabase status -o env 2>/dev/null)"
