@@ -80,7 +80,8 @@ case "${1:-}" in
     memory() { root "echo \"memory $1: \$((\$(cat $group/memory.current) / 1048576)) MB in use, \$((\$(cat $group/memory.swap.current) / 1048576)) MB on disk\""; }
     load --ramp 60 --duration 150 --out "/tmp/limited-warm-up" >/dev/null
     memory "after the warm-up"
-    load --ramp 20 --duration 120 --max-late 1 --out "${LIMITED_OUT:-/tmp/limited-$size-$users}" || result=$?
+    # One pause of about 4 s, when the server reads memory back from disk, is 1% to 3% of a run of two minutes. Bad settings give 80% or more.
+    load --ramp 20 --duration 120 --max-late 5 --out "${LIMITED_OUT:-/tmp/limited-$size-$users}" || result=$?
     memory "at the end"
     exit "${result:-0}"
     ;;

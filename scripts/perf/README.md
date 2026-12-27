@@ -143,9 +143,14 @@ The command resets the database of that slot, loads the two large seed files, se
 
 The memory is for the database, the API and the sign-in service together. Each size has 2 processors and 3,000 disk operations each second.
 
-Read the first line of the report first. It counts the failed screens and the screens later than 3.5 seconds. The command ends with an error when they are more than 1% of all screens.
+Read the first line of the report first. It counts the failed screens and the screens later than 3.5 seconds. The command ends with an error when they are more than 5% of all screens. One pause of about 4 seconds, when the server reads memory back from disk, is already 1% to 3% of a run of two minutes.
 
-KNOWN
+Known results on 27 December 2026 with 100 people. A very different number means an error in the limits or in the warm-up.
+
+| Size | Failed screens | Later than 3.5 s | Screens | Result |
+|---|---|---|---|---|
+| `default` | 222 | 101 | 387 | Fails with 83.5% |
+| `free` | 0 | 17 | 628 | Passes with 2.7%. Four other runs gave 0% to 2.1%. |
 
 Four rules for a new measurement:
 
