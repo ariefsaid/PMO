@@ -14,7 +14,7 @@ export async function listAllowances(projectId: string): Promise<MaterialAllowan
     .eq('boq_items.project_id', projectId)
     .order('id');
   if (error) throw toAppError(error);
-  return ((data ?? []) as unknown as Array<{ id: string; boq_item_id: string; item_id: string; planned_quantity: string }>)
+  return ((data ?? []) as Array<{ id: string; boq_item_id: string; item_id: string; planned_quantity: string }>)
     .map((r) => ({ id: r.id, boqItemId: r.boq_item_id, itemId: r.item_id, plannedQuantity: r.planned_quantity }));
 }
 

@@ -187,7 +187,7 @@ export async function listWorkOrderCostLines(workOrderId: string): Promise<WorkO
       .eq('work_order_id', workOrderId)
       .order('record_id', { ascending: true });
     if (afterId !== null) q = q.gt('record_id', afterId);
-    return q.limit(limit) as unknown as PromiseLike<{ data: CostLineRow[] | null; error: { message: string; code?: string } | null }>;
+    return q.limit(limit) as PromiseLike<{ data: CostLineRow[] | null; error: { message: string; code?: string } | null }>;
   });
   return rows
     .map((r) => ({

@@ -120,7 +120,7 @@ const ARRAY_KEYS = ['projects', 'invoiced', 'invoiced_before', 'progress'] as co
 
 /** Narrow the RPC's jsonb to the facts shape. A malformed body is an error, never an empty pack. */
 export function parseManagementPackFacts(data: unknown): ManagementPackFacts {
-  const d = data as Record<string, unknown> | null;
+  const d = data as Partial<ManagementPackFacts> | null;
   const beforeFacts = d != null && typeof d === 'object' ? d.invoiced_before : undefined;
   const beforeCountsValid = Array.isArray(beforeFacts) && beforeFacts.every((fact: unknown) => {
     if (fact === null || typeof fact !== 'object' || Array.isArray(fact)) return false;
@@ -138,7 +138,7 @@ export function parseManagementPackFacts(data: unknown): ManagementPackFacts {
     ARRAY_KEYS.every((k) => Array.isArray(d[k])) &&
     beforeCountsValid;
   if (!ok) throw new AppError('The management pack response was malformed', 'pack-malformed');
-  return d as unknown as ManagementPackFacts;
+  return d as ManagementPackFacts;
 }
 
 export async function getManagementPackFacts(range: ManagementPackRange = {}): Promise<ManagementPackFacts> {

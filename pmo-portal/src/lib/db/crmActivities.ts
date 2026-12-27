@@ -118,7 +118,7 @@ async function readActivityPage(
       `occurred_at.lt.${cursor.occurred_at},and(occurred_at.eq.${cursor.occurred_at},id.lt.${cursor.id})`,
     );
   }
-  const { data, error } = (await query) as unknown as PageResult<CrmActivityRow>;
+  const { data, error } = (await query) as PageResult<CrmActivityRow>;
   if (error) throw toAppError(error);
   const all = data ?? [];
   const rows = all.slice(0, ACTIVITY_PAGE_SIZE);

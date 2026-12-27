@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { Json, Tables } from '@/src/lib/supabase/database.types';
 
 /**
@@ -94,28 +95,18 @@ function throwWrite(error: PostgrestErrorLike): never {
 const ROW_COLUMNS = 'id,list_key,name,config,created_at,updated_at';
 
 /**
- * Explicit ceiling for one person's pills on one list (PostgREST's max_rows would truncate at
- * 1000 SILENTLY — bound the read instead, the FPR-12 rule).
- * ponytail: 200 views on one list. The read keeps the oldest 200, so the 201st+ disappears; only a
- * person who never deletes a view can reach it, and paging is the answer then, not now.
- */
-export const SAVED_VIEWS_READ_LIMIT = 200;
-
-/**
  * The caller's own saved views for ONE list key, in save order with an id tiebreak.
- * org_id/user_id are NEVER sent — RLS scopes the rows. A person's per-list views are
- * UI-created (save/rename/delete), so the read is one bounded ordered read, not paged.
+ * org_id/user_id are NEVER sent — RLS scopes the rows.
  */
 export async function listSavedListViews(listKey: string): Promise<SavedListViewRow[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAllPages((from, to) => supabase
     .from('saved_list_views')
     .select(ROW_COLUMNS)
     .eq('list_key', listKey)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
-    .limit(SAVED_VIEWS_READ_LIMIT);
-  if (error) throwWrite(error);
-  return (data ?? []).map(toViewRow);
+    .range(from, to));
+  return rows.map(toViewRow);
 }
 
 /**

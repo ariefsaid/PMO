@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import type { Json } from '@/src/lib/supabase/database.types';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { toStorageAppError } from '@/src/lib/storageError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
@@ -79,7 +80,7 @@ export async function recordAttendance(
     p_work_order_id: workOrderId,
     p_work_date: workDate,
     p_source: source,
-    p_rows: rows as unknown as never,
+    p_rows: rows as unknown as Json,
   });
   fail(error);
   return Number(data ?? 0);

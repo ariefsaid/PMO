@@ -67,7 +67,7 @@ export async function createPurchaseRequest(
     p_import_batch_id: importBatchId,
     p_imported_at: importedAt,
     ...(externalRef ? { p_external_ref: externalRef } : {}),
-  })) as unknown as { data: PurchaseRequestRow; error: RpcErrorLike | null };
+  })) as { data: PurchaseRequestRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }
@@ -96,7 +96,7 @@ export async function createRfq(
     p_import_key: importKey,
     p_import_batch_id: importBatchId,
     p_imported_at: importedAt,
-  })) as unknown as { data: RfqRow; error: RpcErrorLike | null };
+  })) as { data: RfqRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }
@@ -128,7 +128,7 @@ export async function createPurchaseOrder(
     p_import_batch_id: importBatchId,
     p_imported_at: importedAt,
     ...(externalRef ? { p_external_ref: externalRef } : {}),
-  })) as unknown as { data: PurchaseOrderRow; error: RpcErrorLike | null };
+  })) as { data: PurchaseOrderRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }
@@ -160,7 +160,7 @@ export async function createPayment(
     p_import_key: importKey,
     p_import_batch_id: importBatchId,
     p_imported_at: importedAt,
-  })) as unknown as { data: PaymentRow; error: RpcErrorLike | null };
+  })) as { data: PaymentRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }

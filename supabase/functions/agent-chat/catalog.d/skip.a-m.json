@@ -149,6 +149,10 @@
       "reason": "settings"
     },
     {
+      "table": "document_types",
+      "reason": "config"
+    },
+    {
       "table": "dsr_consumables",
       "reason": "internal"
     },
@@ -227,6 +231,10 @@
     {
       "table": "expense_posting_erp_mirror",
       "reason": "erp"
+    },
+    {
+      "table": "expiry_documents",
+      "reason": "pii"
     },
     {
       "table": "external_command_outbox",
