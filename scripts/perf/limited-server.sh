@@ -64,6 +64,10 @@ limit() {
         "$(docker inspect -f '{{.Config.Image}}' "$rest")" >/dev/null
   docker restart "$kong" >/dev/null   # the gateway remembers the address of the first API container
   answers "$small_rest"
+  # The hosted service sends its answers compressed and the local gateway does not, which makes a large answer look about ten
+  # times slower on a phone line. A restart of the gateway writes this file again, so "off" removes the change.
+  docker exec -u 0 "$kong" sh -c 'sed -i "1i gzip on; gzip_types application/json application/vnd.pgrst.object+json; gzip_proxied any; gzip_comp_level 5;" /usr/local/kong/nginx-kong.conf \
+    && /usr/local/openresty/nginx/sbin/nginx -p /usr/local/kong -c nginx.conf -s reload' 2>/dev/null
   # Move the processes into the shared group. Memory that they take from now on counts against the limit.
   root "for c in $(docker inspect -f '{{.Id}}' "$db" "$small_rest" "$auth" | tr '\n' ' '); do
           for p in \$(cat /sys/fs/cgroup/system.slice/docker-\$c.scope/cgroup.procs); do echo \$p > $group/cgroup.procs || true; done; done
