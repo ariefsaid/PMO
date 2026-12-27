@@ -10,6 +10,13 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.55.4](https://github.com/ariefsaid/PMO/compare/v0.55.3...v0.55.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* the app no longer loses, repeats or hides data without saying so ([#3814](https://github.com/ariefsaid/PMO/issues/3814)) ([a9f8849](https://github.com/ariefsaid/PMO/commit/a9f8849d33cd0c658af48a9a193f662e2767cd05))
+
 ## [0.55.3](https://github.com/ariefsaid/PMO/compare/v0.55.2...v0.55.3) (2026-12-26)
 
 
