@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { getDayKey, segmentOccurrence, zonedStartOfDay } from './event-calendar-lib'
+import { TZDate } from '@date-fns/tz'
+import { addDays, format, startOfDay } from 'date-fns'
+import { getDayKey, segmentOccurrence, toZoned, zonedStartOfDay } from './event-calendar-lib'
 
 // 2026-11-12 23:30 UTC: already the 13th in Auckland, still the 12th in Honolulu.
 const instant = new Date(Date.UTC(2026, 10, 12, 23, 30))
@@ -25,5 +27,27 @@ describe('zoned day maths is remembered per (instant, zone), never across zones'
       expect(segs).toHaveLength(1)
       expect(getDayKey(segs[0]!.day, zone)).toBe('2026-11-13')
     }
+  })
+})
+
+describe('the computer\'s own zone needs no zone lookup (#3785)', () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+  it('uses a plain date there and a zoned date elsewhere', () => {
+    expect(toZoned(instant, zone)).not.toBeInstanceOf(TZDate)
+    expect(toZoned(instant, zone === 'Pacific/Auckland' ? 'Pacific/Honolulu' : 'Pacific/Auckland')).toBeInstanceOf(TZDate)
+  })
+
+  it('gives the same days as a zoned date through a whole year, clock changes included', () => {
+    const wrong: string[] = []
+    for (let hour = 0; hour < 366 * 24; hour += 5) {
+      const at = new Date(Date.UTC(2026, 0, 1, hour, 30))
+      const zoned = new TZDate(at.getTime(), zone)
+      const same = getDayKey(at, zone) === format(zoned, 'yyyy-MM-dd')
+        && zonedStartOfDay(at, zone).getTime() === startOfDay(zoned).getTime()
+        && zonedStartOfDay(addDays(toZoned(at, zone), 1), zone).getTime() === startOfDay(addDays(zoned, 1)).getTime()
+      if (!same) wrong.push(at.toISOString())
+    }
+    expect(wrong).toEqual([])
   })
 })
