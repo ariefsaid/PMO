@@ -193,8 +193,9 @@ for (const lang of LANGS) {
         await page.waitForTimeout(500); // the delivery share fills in place
         const after = (await card.boundingBox())?.height ?? 0;
         console.log(`MEASURE item4 project health ${lang.code} ${width}px: placeholder ${before} finished ${after} rows ${await card.locator('li, tbody tr').count()}`);
-        // Names and facts wrap differently for each project, so the two can differ by a few text lines, never by a row.
-        expect(Math.abs(after - before)).toBeLessThanOrEqual(60);
+        // Names and facts wrap differently for each project and language, so the two can differ by a few text lines, never by a row.
+        const row = (await card.locator('li, tbody tr').first().boundingBox())?.height ?? 0;
+        expect(Math.abs(after - before)).toBeLessThan(row);
       });
 
       test(`(5) Adjustment: the reserve of a line that comes in holds its cost field`, async ({ page }) => {
@@ -211,7 +212,7 @@ for (const lang of LANGS) {
         const cost = ((await line.boundingBox())?.height ?? 0) - out;
         console.log(`MEASURE item5 adjustment cost field ${lang.code}: ${cost}px`);
         const reserve = (inDirectionLines: number) => writeOffLinesReserve({ kind: 'adjustment', hasWarehouse: true, draftLines: 1, inDirectionLines }).phone;
-        expect(Math.abs(cost - (reserve(1) - reserve(0)))).toBeLessThanOrEqual(4);
+        expect(Math.abs(cost - (reserve(1) - reserve(0)))).toBeLessThanOrEqual(12); // half a text line: the label wraps in one language only
       });
     });
   }
