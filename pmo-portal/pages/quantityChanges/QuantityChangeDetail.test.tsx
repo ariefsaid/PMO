@@ -123,7 +123,8 @@ describe('quantity change request record', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(h.m.updateDraft.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'q1', openedLineIds: ['l1'] })));
-    expect(await screen.findByText(/changed since you opened it/i)).toBeInTheDocument();
+    // the pop-up shows the sentence, and its screen reader line repeats it a moment later: one or two matches are both right
+    expect((await screen.findAllByText(/changed since you opened it/i))[0]).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();   // still editing: the typed values stay
   });
 
