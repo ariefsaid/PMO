@@ -17,7 +17,14 @@ group="/sys/fs/cgroup/limited-$stack" swap=/swap.limited
 [ "$(uname)" = Linux ] || { echo "limited-server: Linux only. Use the test box." >&2; exit 2; }
 root() { docker run --rm -i --privileged --pid=host --cgroupns=host "$(docker inspect -f '{{.Config.Image}}' "$db")" nsenter -t 1 -m -u -i -n -p -- bash -euc "$1"; }
 sql() { docker exec -i "$db" psql -h localhost -U supabase_admin -d postgres -qAtX -v ON_ERROR_STOP=1 "$@"; }
-ready() { for _ in $(seq 90); do docker exec "$db" pg_isready -h localhost -q && return; sleep 1; done; echo "limited-server: the database did not start" >&2; return 1; }
+ready() { for _ in $(seq 90); do docker exec "$db" pg_isready -h localhost -q && return 0; sleep 1; done; echo "limited-server: the database did not start" >&2; return 1; }
+# The API answers 200 after it has read the schema. The gateway answers with any status when it is up.
+answers() {
+  local api; api="http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$1"):3000/"
+  local gate; gate="http://$(docker port "$kong" 8000 | head -1)/auth/v1/health"
+  for _ in $(seq 120); do curl -sfo /dev/null "$api" && curl -so /dev/null "$gate" && return 0; sleep 1; done
+  echo "limited-server: the API did not answer" >&2; return 1
+}
 size() { node --input-type=module -e "import('$PWD/scripts/server-size.mjs').then(({ SIZES }) => console.log(SIZES['$1'].$2 ?? ''))"; }
 
 SETTINGS=(work_mem=2184kB maintenance_work_mem=32MB effective_cache_size=384MB max_connections=60 jit=off max_parallel_workers_per_gather=1)
@@ -27,7 +34,7 @@ off() {
   root "[ ! -d $group ] || { echo max > $group/memory.max; echo max > $group/cpu.max; }"
   for s in shared_buffers "${SETTINGS[@]%%=*}"; do sql -c "alter system reset $s"; done
   sql -c "alter role authenticator reset pgrst.db_prepared_statements"
-  docker restart "$db" >/dev/null; ready; docker restart "$auth" >/dev/null; docker start "$rest" >/dev/null; docker restart "$kong" >/dev/null
+  docker restart "$db" >/dev/null; ready; docker restart "$auth" >/dev/null; docker start "$rest" >/dev/null; docker restart "$kong" >/dev/null; answers "$rest"
   root "[ ! -d $group ] || rmdir $group; [ ! -f $swap ] || { swapoff $swap; rm $swap; }"
   echo "limited-server: off"
 }
@@ -48,6 +55,7 @@ limit() {
     | docker run -d --name "$small_rest" --network "supabase_network_$stack" --network-alias "$rest" --env-file /dev/stdin -e "PGRST_DB_POOL=$pool" \
         "$(docker inspect -f '{{.Config.Image}}' "$rest")" >/dev/null
   docker restart "$kong" >/dev/null   # the gateway remembers the address of the first API container
+  answers "$small_rest"
   # Move the processes into the shared group. Memory that they take from now on counts against the limit.
   root "for c in $(docker inspect -f '{{.Id}}' "$db" "$small_rest" "$auth" | tr '\n' ' '); do
           for p in \$(cat /sys/fs/cgroup/system.slice/docker-\$c.scope/cgroup.procs); do echo \$p > $group/cgroup.procs || true; done; done
@@ -61,12 +69,14 @@ case "${1:-}" in
     trap off EXIT
     scripts/lib/net-lock.sh x supabase db reset 2>&1 | tail -1
     docker exec -i "$db" psql -U postgres -qX < <(cat scripts/perf/large-org-seed.sql scripts/perf/large-org-field-seed.sql) | tail -2
-    sql -c 'vacuum analyze'
+    sql -c 'vacuum analyze' 2>/dev/null
+    # `supabase status` needs the API container that the limits replace, so read it first.
+    status="$(supabase status -o env 2>/dev/null)"
+    SUPABASE_ANON_KEY="$(sed -n 's/^ANON_KEY="\(.*\)"/\1/p' <<<"$status")"; export SUPABASE_ANON_KEY
     limit "$size"
-    SUPABASE_ANON_KEY="$(supabase status -o env 2>/dev/null | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')"; export SUPABASE_ANON_KEY
     # The ramp fills the memory: a run that starts from an empty server gives a result that is too good.
     node scripts/perf/load-mix.mjs --users "$users" --ramp 120 --duration 120 --max-late 1 \
-      --url "$(supabase status -o env 2>/dev/null | sed -n 's/^API_URL="\(.*\)"/\1/p')" --db "$stack" --out "${LIMITED_OUT:-/tmp/limited-$size-$users}"
+      --url "$(sed -n 's/^API_URL="\(.*\)"/\1/p' <<<"$status")" --db "$stack" --out "${LIMITED_OUT:-/tmp/limited-$size-$users}"
     root "echo \"memory at the end: \$((\$(cat $group/memory.current) / 1048576)) MB in use, \$((\$(cat $group/memory.swap.current) / 1048576)) MB on swap\""
     ;;
   free|pro|default) limit "$1" ;;

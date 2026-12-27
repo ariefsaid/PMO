@@ -122,3 +122,40 @@ shell-family request names on home, Projects, a project, Approvals and back to P
 one browser context per role. `PERF_SETTLE_MS` defaults to 6000 per step. Organization reads are
 counted conservatively even when a page itself requests that table. The output contains no row
 values or request bodies; keep runtime evidence in the private round report.
+
+## Limited server
+
+`limited-server.sh` gives the local stack the memory and processors of a small hosted server. Use it before a release that changes reads, and to choose the values in `scripts/server-size.mjs`. It runs on the test box only.
+
+Push the branch as `box/<name>`. Then run one command from your worktree:
+
+```sh
+TEST_BOX_ALONE=1 scripts/test-box.sh box/<name> run scripts/perf/limited-server.sh check free 100
+```
+
+The command resets the database of that slot, loads the two large seed files, sets the limits, sends the load of 100 people, prints the report and removes the limits. Use `pro` for the paid size. Use `default` for the free size with Supabase's own settings.
+
+| Size | Memory | Settings |
+|---|---|---|
+| `free` | 320 MB | The `free` line of `scripts/server-size.mjs` |
+| `pro` | 850 MB | The `pro` line |
+| `default` | 320 MB | The `default` line, with a buffer of 224 MB |
+
+The memory is for the database, the API and the sign-in service together. Each size has 2 processors and 3,000 disk operations each second.
+
+Read the first line of the report first. It counts the failed screens and the screens later than 3.5 seconds. The command ends with an error when they are more than 1% of all screens.
+
+Four rules for a new measurement:
+
+- Read the failed screens before the times. A read that fails at once looks like a fast page.
+- Keep the two minutes of warm-up. Memory fills slowly, so a short run looks better than real use.
+- Record pages (`load-capture.mjs --mix`) on a server without limits. A recording from a slow server holds the old delays.
+- Hold the whole box (`TEST_BOX_ALONE=1`). Another run on the box changes the times.
+
+What it does not model:
+
+- Supabase shares processors between customers and gives no guaranteed amount. The copy has 2 for itself.
+- The times are for the data. The drawing of the page in the browser is not in them. Use `route-sweep.mjs` for that.
+- The people are a field organisation: most of them open one home screen. The table in `docs/runbooks/server-size.md` used four office roles on all pages, so its numbers are not comparable with this report.
+
+To open real pages on the limited server, run `limited-server.sh free`, do the work, then run `limited-server.sh off`.

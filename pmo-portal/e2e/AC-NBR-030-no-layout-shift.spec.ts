@@ -172,6 +172,27 @@ for (const lang of LANGS) {
         const after = await rectOf(page, probe);
         console.log(`MEASURE item3 invoice-record ${lang.code} ${width}px: factsTop ${before?.top} -> ${after?.top} shift=${(after?.top ?? 0) - (before?.top ?? 0)}px`);
       });
+
+      test(`(4) Home: the Project health placeholder is as tall as the finished card`, async ({ page }) => {
+        await pinLocale(page, lang.code, lang.numberLocale);
+        await signIn(page, 'exec@acme.test');
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        await page.route(/\/rest\/v1\/rpc\/get_executive_dashboard/, async (route) => { await gate; await route.continue().catch(() => undefined); });
+        await page.goto('/');
+        const card = page.locator('[data-testid="project-health"], [data-testid="project-health-hold"]').first();
+        await expect(card.locator('[data-skeleton-shape]')).toBeVisible();
+        await waitForFonts(page);
+        const before = (await card.boundingBox())?.height ?? 0;
+        release();
+        await expect(card.locator('[data-skeleton-shape]')).toHaveCount(0);
+        await expect(card.locator('a[href^="/projects/"]').first()).toBeVisible();
+        await page.waitForTimeout(500); // the delivery share fills in place
+        const after = (await card.boundingBox())?.height ?? 0;
+        console.log(`MEASURE item4 project health ${lang.code} ${width}px: placeholder ${before} finished ${after} rows ${await card.locator('li, tbody tr').count()}`);
+        // Names and facts wrap differently for each project, so the two can differ by a few text lines, never by a row.
+        expect(Math.abs(after - before)).toBeLessThanOrEqual(60);
+      });
     });
   }
 }
