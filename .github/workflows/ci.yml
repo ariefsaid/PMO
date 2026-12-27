@@ -831,11 +831,9 @@ jobs:
       # (as scripts/supabase-start-lean.sh): no step here uses mail, images, analytics or the pooler, and
       # mailpit's host port 54324 sits in the runner's ephemeral range ('address already in use', run 43675525098).
       - name: Start local Supabase stack
-        # The stack's host ports (54321-54329) sit inside the runner's ephemeral range, so an outbound
-        # connection can hold one at the moment a container binds it ('address already in use': 54324 in
-        # run 43675525098, 54322 in run 43688317045). A reserved port is never handed out as a source port.
+        # The stack's host ports sit inside the runner's ephemeral range; the script says how it frees them.
         run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          bash scripts/ci-free-db-ports.sh
           supabase start -x studio,realtime,vector,mailpit,imgproxy,logflare,supavisor
 
       - name: Financial statement script tests (local Supabase required)
@@ -1063,7 +1061,7 @@ jobs:
       - name: Start local Supabase stack
         # Reserve the stack's host ports first (see the pgtap job's note on the ephemeral range).
         run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          bash scripts/ci-free-db-ports.sh
           # #3428: the e2e build answers ONLY on https (#3415), so the auth service's site URL must
           # be that https origin: GoTrue sends the OAuth consent page to site_url, and its
           # magic-link fallback lands there when a requested redirect misses the allowlist. This
@@ -1254,7 +1252,7 @@ jobs:
       - name: Start local Supabase stack
         # Reserve the stack's host ports first (see the pgtap job's note on the ephemeral range).
         run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          bash scripts/ci-free-db-ports.sh
           supabase start -x studio,realtime,vector
 
       # Applies every migration in order and re-seeds from supabase/seed.sql so tests
@@ -1383,7 +1381,7 @@ jobs:
       - name: Start local Supabase stack
         # Reserve the stack's host ports first (see the pgtap job's note on the ephemeral range).
         run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          bash scripts/ci-free-db-ports.sh
           supabase start -x studio,realtime,vector
 
       # Applies every migration in order and re-seeds from supabase/seed.sql so tests
@@ -1575,7 +1573,7 @@ jobs:
       - name: Start local Supabase stack
         # Reserve the stack's host ports first (see the pgtap job's note on the ephemeral range).
         run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          bash scripts/ci-free-db-ports.sh
           # #3428: the e2e build answers ONLY on https (#3415), so the auth service's site URL must
           # be that https origin: GoTrue sends the OAuth consent page to site_url, and its
           # magic-link fallback lands there when a requested redirect misses the allowlist. This
@@ -1996,7 +1994,7 @@ jobs:
           if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then npx --prefix pmo-portal playwright install-deps chromium; else npx --prefix pmo-portal playwright install --with-deps chromium; fi
       - name: Start isolated local stack
         run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          bash scripts/ci-free-db-ports.sh
           SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io supabase start -x studio,realtime,vector
       - name: Configure local production build
         run: |
