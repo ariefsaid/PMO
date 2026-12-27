@@ -3,7 +3,7 @@
 -- The over-quantity block also covers a claim without a work order.
 begin;
 create extension if not exists pgtap;
-select plan(29);
+select plan(30);
 create function pg_temp.err(q text) returns text language plpgsql as $f$ begin execute q; return null; exception when others then return sqlerrm; end $f$;
 create function pg_temp.act_as(p text) returns void language sql as $f$ select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true) $f$;
 
@@ -21,6 +21,8 @@ insert into projects (id, org_id, name, status, contract_value, tax_treatment, t
   ('31110000-0000-0000-0000-0000000000c3', '31110000-0000-0000-0000-000000000001', 'DD P3', 'Ongoing Project', 1000, 'exclusive', 0, 'USD', null, 1, 1, false, '31110000-0000-0000-0000-000000000051');
 insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate) values
   ('31110000-0000-0000-0000-0000000000e1', '31110000-0000-0000-0000-000000000001', '31110000-0000-0000-0000-0000000000c1', 'L1', 'Line 1', 'm3', 100, 10);
+insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate, earning_basis) values
+  ('31110000-0000-0000-0000-0000000000e2', '31110000-0000-0000-0000-000000000001', '31110000-0000-0000-0000-0000000000c1', 'L2', 'Line 2', 'ls', 1, 500, 'lump_sum');
 insert into project_progress_entries (org_id, project_id, month, pct_complete) values
   ('31110000-0000-0000-0000-000000000001', '31110000-0000-0000-0000-0000000000c2', date_trunc('month', now())::date, 50);
 insert into sales_invoices (id, org_id, project_id, si_number, invoice_date, amount, erp_outstanding_amount, tax_treatment, tax_amount, currency, status, erp_docstatus, billing_kind)
@@ -39,8 +41,13 @@ select is((select coalesce(string_agg(p.proname, ', ' order by p.proname), '') f
             where p.pronamespace = 'public'::regnamespace and p.prosrc like '%sales_invoice_work_billed%' and p.prosrc not like '%billing_kind%'
               and p.proname not in ('get_executive_dashboard', 'get_pm_dashboard_projects', 'my_home_needs',   -- revenue and margin: both kinds count
                                     'work_order_billed_months_core', 'work_order_cost_amounts_unrounded',        -- billed on a work order: both kinds count
-                                    'assert_sales_invoice_within_work_order')),
+                                    'assert_sales_invoice_within_work_order',
+                                    'project_discipline_revenue')),   -- profit by discipline: both kinds are revenue
           '', 'every reader of billed work separates Contract from Other billing, or is listed here as needing both');
+select is((select coalesce(string_agg(viewname, ', ' order by viewname), '') from pg_views
+            where schemaname = 'public' and definition like '%sales_invoice_work_billed%' and definition not like '%billing_kind%'
+              and viewname not in ('work_order_billing_lines', 'work_order_uninvoiced_acceptance')),   -- billed on a work order: both kinds count
+          '', 'every view over billed work separates the kinds, or is listed here as needing both');
 
 set local role authenticated;
 select pg_temp.act_as('31110000-0000-0000-0000-0000000000a1');
@@ -55,8 +62,14 @@ select is((select jsonb_build_array(i ->> 'net', i ->> 'other_net', i ->> 'other
 select is((select (u ->> 'cents')::bigint from jsonb_array_elements(get_finance_hub_figures() -> 'pack' -> 'unbilled') u where u ->> 'currency' = 'USD'), 20000::bigint, 'finance hub: done, not yet billed is earned 500 less contract billing 300');
 
 -- the down payment
+reset role;
+insert into project_documents (id, org_id, project_id, category, title, status, author_id, file_path) values
+  ('31110000-0000-0000-0000-0000000000d1', '31110000-0000-0000-0000-000000000001', '31110000-0000-0000-0000-0000000000c1', 'Contract', 'DD evidence', 'Approved', '31110000-0000-0000-0000-0000000000a1',
+   '31110000-0000-0000-0000-000000000001/31110000-0000-0000-0000-0000000000c1/31110000-0000-0000-0000-0000000000d1/dd.pdf');
+set local role authenticated;
 create temp table ids (k text primary key, v uuid);
 insert into ids select 'dp', create_progress_claim('31110000-0000-0000-0000-0000000000c1', 'down_payment', p_down_payment_amount => 100, p_recovery_pct => 20);
+select attach_claim_evidence((select v from ids where k = 'dp'), '31110000-0000-0000-0000-0000000000d1');
 select pg_temp.act_as('31110000-0000-0000-0000-0000000000a2');
 select lives_ok($q$select create_native_progress_claim_invoice((select v from ids where k = 'dp'))$q$, 'the down payment is invoiced');
 select pg_temp.act_as('31110000-0000-0000-0000-0000000000a3');
@@ -80,10 +93,7 @@ select is(pg_temp.err($q$select create_progress_claim('31110000-0000-0000-0000-0
 select is((select count(*)::int from progress_claims where withdrawn_at is null and kind = 'progress'), 1, 'the refused claim left no claim');
 select lives_ok($q$select create_progress_claim('31110000-0000-0000-0000-0000000000c1', 'progress', p_lines => '[{"boq_item_id":"31110000-0000-0000-0000-0000000000e1","quantity":40}]'::jsonb)$q$, 'on block, exactly the rest of the contract is allowed');
 select alike(pg_temp.err($q$select create_progress_claim('31110000-0000-0000-0000-0000000000c1', 'progress', p_lines => '[{"boq_item_id":"31110000-0000-0000-0000-0000000000e1","quantity":0.001}]'::jsonb)$q$), 'CLM\_OVER\_CONTRACT: only 0 m3%', 'and then nothing more');
-reset role;
-update boq_items set earning_basis = 'lump_sum' where id = '31110000-0000-0000-0000-0000000000e1';
-set local role authenticated;
-select lives_ok($q$select create_progress_claim('31110000-0000-0000-0000-0000000000c1', 'progress', p_lines => '[{"boq_item_id":"31110000-0000-0000-0000-0000000000e1","quantity":0.5}]'::jsonb)$q$, 'a lump-sum line keeps its own rule');
+select lives_ok($q$select create_progress_claim('31110000-0000-0000-0000-0000000000c1', 'progress', p_lines => '[{"boq_item_id":"31110000-0000-0000-0000-0000000000e2","quantity":0.5}]'::jsonb)$q$, 'a lump-sum line keeps its own rule');
 select is((get_project_billing('31110000-0000-0000-0000-0000000000c1') ->> 'dp_billed')::numeric, 0::numeric, 'the cancelled down payment is not billed');
 reset role;
 select ok(position('for update' in prosrc) > 0 and position('project_line_claimed_quantity' in prosrc) > position('public.projects p where p.id = v_project for update' in prosrc), 'the cap takes the project lock before it reads the claimed total') from pg_proc where proname = 'enforce_claim_line_cap';
