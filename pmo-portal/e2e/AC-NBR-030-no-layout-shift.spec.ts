@@ -10,6 +10,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signIn, waitForFonts } from './helpers';
 import { overrideProfile } from './support/profile-override';
+import { writeOffLinesReserve } from '../src/components/stock/linesLoadingHeights';
 
 const LANGS = [{ code: 'en', numberLocale: 'en-US' }, { code: 'id', numberLocale: 'id-ID' }] as const;
 const WIDTHS = [1440, 390] as const;
@@ -192,6 +193,24 @@ for (const lang of LANGS) {
         console.log(`MEASURE item4 project health ${lang.code} ${width}px: placeholder ${before} finished ${after} rows ${await card.locator('li, tbody tr').count()}`);
         // Names and facts wrap differently for each project, so the two can differ by a few text lines, never by a row.
         expect(Math.abs(after - before)).toBeLessThanOrEqual(60);
+      });
+
+      test(`(5) Adjustment: the reserve of a line that comes in holds its cost field`, async ({ page }) => {
+        test.skip(width !== 390, 'on the grid the cost sits in the row');
+        await pinLocale(page, lang.code, lang.numberLocale);
+        await signIn(page, 'admin@acme.test');
+        await page.goto('/stock/new/adjustment');
+        const line = page.getByTestId('count-line-1');
+        await expect(line).toBeVisible();
+        await waitForFonts(page);
+        const out = (await line.boundingBox())?.height ?? 0;
+        await line.getByRole('combobox').last().click();
+        await page.getByRole('option').nth(1).click();
+        await expect(line.locator('[id$="-cost"]')).toBeVisible();
+        const cost = ((await line.boundingBox())?.height ?? 0) - out;
+        console.log(`MEASURE item5 adjustment cost field ${lang.code}: ${cost}px`);
+        const reserve = (inDirectionLines: number) => writeOffLinesReserve({ kind: 'adjustment', hasWarehouse: true, draftLines: 1, inDirectionLines }).phone;
+        expect(Math.abs(cost - (reserve(1) - reserve(0)))).toBeLessThanOrEqual(4);
       });
     });
   }
