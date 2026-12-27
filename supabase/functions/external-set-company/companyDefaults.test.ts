@@ -7,7 +7,7 @@ import { assertEquals, assertMatch } from '@std/assert';
 import { handleSetCompanyRequest, setTestJwks } from './index.ts';
 import { PENDING_SAVE_WINDOW_MS } from './companyDefaults.ts';
 import {
-  createAuthedRequest, createJwtAuthority, createTestJwksResolver, installEdgeEnv, jsonResponse, rpcCall, restCall,
+  cappedPage, createAuthedRequest, createJwtAuthority, createTestJwksResolver, installEdgeEnv, jsonResponse, rpcCall, restCall,
   supabaseRpc, supabaseSelect, withFetchMock, type FetchCall, type MockRoute,
 } from '../_shared/testing/edgeTestKit.ts';
 import fixture from '../../../pmo-portal/src/lib/adapterSeam/erpnext/__fixtures__/companyDefaults.json' with { type: 'json' };
@@ -33,7 +33,7 @@ const ACCOUNTS: Record<string, Record<string, unknown>> = {
   'Creditors - OTH': { name: 'Creditors - OTH', company: COMPANY, is_group: 0, disabled: 0, root_type: 'Liability', account_type: 'Payable' },
 };
 
-interface Opts { role?: string; featureEnabled?: boolean; put?: Case | 'down'; request?: () => Response; tier?: string; record?: () => Response; pending?: boolean }
+interface Opts { role?: string; featureEnabled?: boolean; put?: Case | 'down'; request?: () => Response; tier?: string; record?: () => Response; pending?: boolean; extraAccounts?: number }
 function routes(o: Opts, state: { company: Record<string, unknown> }): MockRoute[] {
   const put = o.put ?? bedCase('payable<-Payable (accept)');
   return [
@@ -50,7 +50,8 @@ function routes(o: Opts, state: { company: Record<string, unknown> }): MockRoute
     supabaseRpc('record_company_defaults_result', (c) => o.record?.() ?? jsonResponse((c.bodyJson as { p_rejection: unknown }).p_rejection === null ? { state: 'applied' } : { state: 'rejected' })),
     supabaseRpc('replace_erp_cost_centre_mirror', () => jsonResponse(2)),
     supabaseSelect('erp_company_default_requests', () => jsonResponse(o.pending ? [{ id: 'req-9' }] : [])),
-    supabaseSelect('erp_account_mirror', () => jsonResponse([
+    supabaseSelect('erp_account_mirror', (c) => cappedPage(c, [
+      ...Array.from({ length: o.extraAccounts ?? 0 }, (_, i) => ({ erp_name: `A${i} - EPC`, company: COMPANY, is_group: false, disabled: false, root_type: 'Income', account_type: null })),
       { erp_name: 'Creditors - EPC', company: COMPANY, is_group: false, disabled: false, root_type: 'Liability', account_type: 'Payable' },
       { erp_name: 'Cash - EPC', company: COMPANY, is_group: false, disabled: false, root_type: 'Asset', account_type: 'Cash' },
       { erp_name: 'Probe Bank A - EPC', company: COMPANY, is_group: false, disabled: false, root_type: 'Asset', account_type: 'Bank' },
@@ -170,6 +171,11 @@ describe('company defaults set from PMO', () => {
     assertEquals(r.res.status, 400);
     assertEquals(rpcCall(r.calls, 'request_company_defaults').length, 0);
     assertEquals(erpCalls(r.calls).length, 0);
+  });
+
+  it('#3793 an account past the 1,000-row cap is still offered', async () => {
+    const r = await call({ setupAction: 'company-defaults-options' }, { role: 'Finance', extraAccounts: 1500 });
+    assertEquals((r.json.options as Record<string, unknown>).payable, ['Creditors - EPC']);
   });
 
   it('the options read lists the company\'s cost centres from the ERP into the mirror and offers each slot only accounts of its kind', async () => {

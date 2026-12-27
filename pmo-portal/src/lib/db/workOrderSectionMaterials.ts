@@ -74,9 +74,9 @@ export interface MaterialCheckRow {
 }
 
 export async function getMaterialCheck(workOrderId: string): Promise<MaterialCheckRow[]> {
-  const { data, error } = await supabase.rpc('work_order_section_material_check', { p_work_order_id: workOrderId });
-  if (error) throw toAppError(error);
-  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+  // The function sorts by section and item, so its own order pages the read.
+  const data = await fetchAllPages((from, to) => supabase.rpc('work_order_section_material_check', { p_work_order_id: workOrderId }).range(from, to));
+  return (data as Array<Record<string, unknown>>).map((r) => ({
     sectionId: (r.section_id as string | null) ?? null, itemId: String(r.item_id),
     planQty: r.plan_qty == null ? null : Number(r.plan_qty), requestedQty: Number(r.requested_qty),
     remainingQty: r.remaining_qty == null ? null : Number(r.remaining_qty), workOrderPlanQty: Number(r.work_order_plan_qty),

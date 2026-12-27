@@ -373,9 +373,8 @@ export async function listPendingChanges(recordIds: string[]): Promise<PendingCh
 
 /** The Admin match screen's proposals (0797 `list_equipment_asset_matches`): link or add per unlinked Odoo asset. */
 export async function listAssetMatches(): Promise<EquipmentAssetMatchRow[]> {
-  const { data, error } = await supabase.rpc('list_equipment_asset_matches');
-  fail(error);
-  return data ?? [];
+  // The function sorts by kind and Odoo id, so its own order pages the read.
+  return fetchAllPages((from, to) => supabase.rpc('list_equipment_asset_matches').range(from, to));
 }
 
 /** Apply the accepted proposals in one server transaction (0797 `accept_equipment_asset_matches`). */

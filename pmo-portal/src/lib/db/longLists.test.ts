@@ -45,6 +45,14 @@ import { overContract } from './quantityChanges';
 import { previewOpeningHistory } from './stockOpening';
 import { getPayablesBillHold } from './threeWayMatch';
 import { listWorkOrderCostMoney } from './workOrderCostMoney';
+import { listAssetMatches } from './equipment';
+import { listVisibleLeaveRequests } from './leave';
+import { listMedicalReleases, listReleaseHolds } from './medicalRelease';
+import { getMovementProofStatus } from './stockTransfers';
+import { listManpowerProgress } from './manpowerNeeds';
+import { getStandardMatchCounts } from './usageStandards';
+import { getMaterialCheck } from './workOrderSectionMaterials';
+import { listSectionProgress } from './workOrderSections';
 
 const pad = (n: number) => String(n).padStart(5, '0');
 const many = (row: (id: string) => Record<string, unknown>) => Array.from({ length: 1500 }, (_, i) => row(pad(i)));
@@ -148,4 +156,25 @@ describe('#3793 functions that return money rows are read past the 1,000-row cap
     h.state.failCode = '42501';
     expect(await listWorkOrderEarnedBilled('p')).toBe('restricted');
   });
+});
+
+it('#3793 leave, medical release, equipment, stock, manpower, standard and section lists are read past the 1,000-row cap', async () => {
+  h.tables.leave_requests_visible = many((id) => ({ id, days: 1, status: 'Pending' }));
+  h.tables.medical_releases_visible = many((id) => ({ id, status: 'Pending' }));
+  h.tables.medical_release_holds = many((id) => ({ person_id: id, state: 'pending' }));
+  h.tables.list_equipment_asset_matches = many((id) => ({ external_id: id, kind: 'equipment' }));
+  h.tables.get_stock_movement_proof_status = many((id) => ({ movement_id: id, movement_number: 'same', movement_date: '2026-01-01' }));
+  expect(distinct(await listVisibleLeaveRequests(), 'id')).toBe(1500);
+  expect(distinct(await listMedicalReleases(), 'id')).toBe(1500);
+  expect((await listReleaseHolds('2026-01-01')).size).toBe(1500);
+  expect(distinct(await listAssetMatches(), 'external_id')).toBe(1500);
+  expect(distinct(await getMovementProofStatus(), 'movementId')).toBe(1500);
+  h.tables.manpower_need_progress = many((id) => ({ need_id: id }));
+  h.tables.cus_standard_match_counts = many((id) => ({ standard_id: id, match_lines: 1 }));
+  h.tables.work_order_section_material_check = many((id) => ({ section_id: 's', item_id: id }));
+  h.tables.work_order_section_progress = many((id) => ({ section_id: 's', work_order_line_id: id, unit: 'm', quantity: 1 }));
+  expect(await listManpowerProgress()).toHaveLength(1500);
+  expect(Object.keys(await getStandardMatchCounts())).toHaveLength(1500);
+  expect(distinct(await getMaterialCheck('w'), 'itemId')).toBe(1500);
+  expect(distinct(await listSectionProgress('w'), 'workOrderLineId')).toBe(1500);
 });

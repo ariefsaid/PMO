@@ -364,7 +364,7 @@ export async function handleRefreshReferences(
     };
   }
 
-  const query = referenceQuery(deps, target);
+  const query = referenceQuery(deps, target, parsed.items.map((item) => item.item_id));
   const { data, error } = await query;
   if (error || !Array.isArray(data)) {
     return {
@@ -464,24 +464,28 @@ export async function handleRefreshReferences(
 function referenceQuery(
   deps: HandlerDeps,
   target: RefreshTarget,
+  itemIds: string[], // at most MAX_IDS: a record with a long document list is never cut at the API's row cap
 ): PromiseLike<{ data: unknown; error: unknown }> {
   if (target.kind === "project") {
     return deps.callerClient!.from("project_documents")
       .select("id,source,status,author_id,ms_item_kind,ms_drive_id,ms_item_id")
-      .eq("project_id", target.id) as unknown as PromiseLike<
+      .eq("project_id", target.id)
+      .in("ms_item_id", itemIds) as unknown as PromiseLike<
         { data: unknown; error: unknown }
       >;
   }
   if (target.kind === "procurement") {
     return deps.callerClient!.from("procurement_documents")
       .select("id,source,ms_drive_id,ms_item_id")
-      .eq("procurement_id", target.id) as unknown as PromiseLike<
+      .eq("procurement_id", target.id)
+      .in("ms_item_id", itemIds) as unknown as PromiseLike<
         { data: unknown; error: unknown }
       >;
   }
   return deps.callerClient!.from("budget_version_document_links")
     .select("id,ms_drive_id,ms_item_id")
-    .eq("budget_version_id", target.id) as unknown as PromiseLike<
+    .eq("budget_version_id", target.id)
+      .in("ms_item_id", itemIds) as unknown as PromiseLike<
       { data: unknown; error: unknown }
     >;
 }

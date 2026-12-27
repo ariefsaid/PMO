@@ -111,7 +111,6 @@ export interface OdooProjectLinksRead {
   planId: number | null;
   plans?: Array<{ id: string; name: string }>;
   accounts: Array<{ id: string; code: string | null; name: string }>;
-  truncated?: boolean;
   linked: Array<{ projectId: string; accountId: string; attention: string | null }>;
 }
 export interface SaveDefaultsInput { account_defaults?: Record<string, string>; unit_map?: Record<string, string>; default_warehouse_id?: string }

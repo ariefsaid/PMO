@@ -73,9 +73,9 @@ export interface SectionProgressRow {
 
 /** Validated daily-report quantities per section and contract item (FR-WOS-016). Empty until a report is validated: absent, not zero. */
 export async function listSectionProgress(workOrderId: string): Promise<SectionProgressRow[]> {
-  const { data, error } = await supabase.rpc('work_order_section_progress', { p_work_order_id: workOrderId });
-  if (error) throw toAppError(error);
-  return (data ?? []).map((r) => {
+  const data = await fetchAllPages((from, to) => supabase.rpc('work_order_section_progress', { p_work_order_id: workOrderId })
+    .order('section_id').order('work_order_line_id').order('unit').range(from, to));
+  return data.map((r) => {
     const n = Number(r.quantity);
     if (!Number.isFinite(n)) throw new AppError('Section progress: unreadable quantity', MALFORMED);
     return { sectionId: r.section_id, workOrderLineId: r.work_order_line_id, unit: r.unit, quantity: n.toFixed(3) };

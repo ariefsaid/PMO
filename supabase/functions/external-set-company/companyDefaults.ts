@@ -12,6 +12,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../../pmo-portal/src/lib/appError.ts';
+import { fetchAllPages, type PageResult } from '../../../pmo-portal/src/lib/pagedRead.ts';
 import { AdapterError } from '../../../pmo-portal/src/lib/adapterSeam/contract.ts';
 import { COMPANY_DEFAULT_SLOTS, defaultTargetProblem, type CompanyDefaultSlot } from '../../../pmo-portal/src/lib/adapterSeam/companyDefaults.ts';
 import { companyDefaultsForOrg, hasCompanyDefaultsWriter } from '../_shared/companyDefaultsForOrg.ts';
@@ -73,21 +74,22 @@ export async function companyDefaultOptions(ctx: ConnectCtx, tier: string) {
   }
   const { error: mirrorError } = await ctx.serviceClient.rpc('replace_erp_cost_centre_mirror', { p_org_id: ctx.orgId, p_company: target.company, p_rows: centres });
   if (mirrorError) throw new AppError('The request could not be completed', 'INTERNAL');
+  type Row = { erp_name: string; company: string; is_group: boolean; disabled: boolean; root_type?: string | null; account_type?: string | null };
+  const targets = (table: string, columns: string) => fetchAllPages<Row>((from, to) => ctx.serviceClient.from(table).select(columns)
+    .eq('org_id', ctx.orgId).eq('company', target.company).eq('is_group', false).eq('disabled', false).order('erp_name').range(from, to) as unknown as PromiseLike<PageResult<Row>>)
+    .catch(() => { throw new AppError('The request could not be completed', 'INTERNAL'); });
   const [accounts, mirrored, pending] = await Promise.all([
-    ctx.serviceClient.from('erp_account_mirror').select('erp_name,company,is_group,disabled,root_type,account_type')
-      .eq('org_id', ctx.orgId).eq('company', target.company).eq('is_group', false).eq('disabled', false).order('erp_name').limit(5000),
-    ctx.serviceClient.from('erp_cost_centre_mirror').select('erp_name,company,is_group,disabled')
-      .eq('org_id', ctx.orgId).eq('company', target.company).eq('is_group', false).eq('disabled', false).order('erp_name').limit(5000),
+    targets('erp_account_mirror', 'erp_name,company,is_group,disabled,root_type,account_type'),
+    targets('erp_cost_centre_mirror', 'erp_name,company,is_group,disabled'),
     ctx.serviceClient.from('erp_company_default_requests').select('id')
       .eq('org_id', ctx.orgId).eq('external_tier', tier).eq('company', target.company).eq('state', 'pending')
       .gte('requested_at', new Date(Date.now() - PENDING_SAVE_WINDOW_MS).toISOString()).limit(1),
   ]);
-  if (accounts.error || mirrored.error || pending.error) throw new AppError('The request could not be completed', 'INTERNAL');
-  type Row = { erp_name: string; company: string; is_group: boolean; disabled: boolean; root_type?: string | null; account_type?: string | null };
+  if (pending.error) throw new AppError('The request could not be completed', 'INTERNAL');
   const fits = (slot: CompanyDefaultSlot, rows: Row[]) => rows.filter((row) => defaultTargetProblem(slot, target.company, {
     name: row.erp_name, company: row.company, isGroup: row.is_group, disabled: row.disabled, rootType: row.root_type ?? null, accountType: row.account_type ?? null,
   }) === null).map((row) => row.erp_name);
   const options = Object.fromEntries(COMPANY_DEFAULT_SLOTS.map((slot) =>
-    [slot, fits(slot, (slot === 'cost_centre' ? mirrored.data : accounts.data) as Row[])]));
+    [slot, fits(slot, slot === 'cost_centre' ? mirrored : accounts)]));
   return { company: target.company, options, pending: (pending.data ?? []).length > 0 };
 }

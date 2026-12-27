@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 
 // Chainable PostgREST builder mock (the agentRuns.test.ts reference pattern, extended with the
 // write chain, the paged-read terminal and an ordered result queue).
@@ -23,7 +24,7 @@ const h = vi.hoisted(() => {
   return { from, rpc, calls, results, push: (r: Res) => results.push(r) };
 });
 
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: (...args: unknown[]) => pageable((h.rpc as (...a: unknown[]) => unknown)(...args)) } }));
 
 import {
   getMaterialCheck, getSectionLinePlans, listAllocations, listLiveSections, setAllocation,

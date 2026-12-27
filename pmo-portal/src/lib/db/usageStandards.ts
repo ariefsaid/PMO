@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { nullableArg } from './nullableArg';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { wireValidator } from '@/src/lib/wireDoc';
@@ -57,9 +58,8 @@ export async function listUsageStandards(f: UsageStandardFilter): Promise<{ rows
 
 /** FR-CUS-004: lines in live (Draft or Issued) work orders each active standard's rule matches. */
 export async function getStandardMatchCounts(): Promise<Record<string, number>> {
-  const { data, error } = await supabase.rpc('cus_standard_match_counts');
-  if (error) throw toAppError(error);
-  return Object.fromEntries((data ?? []).map((r: { standard_id: string; match_lines: number }) => [r.standard_id, Number(r.match_lines)]));
+  const data = await fetchAllPages((from, to) => supabase.rpc('cus_standard_match_counts').order('standard_id').range(from, to));
+  return Object.fromEntries(data.map((r: { standard_id: string; match_lines: number }) => [r.standard_id, Number(r.match_lines)]));
 }
 
 const payload = (i: UsageStandardInput) => ({
