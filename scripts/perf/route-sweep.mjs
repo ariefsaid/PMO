@@ -50,6 +50,8 @@ options:
   --routes frag   only routes whose path or label contains frag
   --route a,b     only routes whose path or label is exactly a or b (e.g. /approvals, /work-orders/:id/material)
   --runs N        repetitions for measure
+  --mode 1x|4x    measure only this mode (default both)
+  --shard i/n     measure only part i of n (1/3, 2/3, 3/3), to run parts at the same time
   --top N         rows for analyze
 
 env: PERF_URL (default http://127.0.0.1:4173), PERF_OUTPUT (default docs/private/perf/route-sweep, untracked),
@@ -146,6 +148,10 @@ export function buildRoutes(id) {
     '/administration/cost-attribution', '/administration/usage', '/administration/features', '/administration/terminology',
     '/administration/modules', '/administration/plan', '/administration/document-types', '/administration/document-categories',
     '/administration/scheduled-reports', '/administration/all-settings',
+    '/administration', '/administration/email-notifications', '/administration/equipment-plan', '/administration/equipment-targets',
+    '/administration/leave-phone', '/administration/material-requests', '/administration/purchase-types', '/administration/quantity-limit',
+    '/administration/roles', '/administration/setup-workflows', '/administration/site-clearance', '/administration/stock-receiving',
+    '/administration/stock-transfers', '/administration/task-templates', '/master-data/companies',
     '/finance', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/finance/billing-board', '/finance/billing-plan', '/finance/payables', '/finance/reports',
     '/finance/work-in-hand', '/finance/opening-balances', '/finance/statements', '/journals', '/erp-purchases', '/integrations',
     '/views', '/views/new', '/settings/profile',
@@ -156,18 +162,24 @@ export function buildRoutes(id) {
   ]) add(p);
   const project = id.project;
   add(`/projects/${project || 'NO-SEED-ROW'}`, '/projects/:projectId', Boolean(project));
-  for (const t of ['overview', 'orders', 'budget', 'procurement', 'tasks', 'issues', 'contract', 'materials', 'documents', 'activity']) {
+  for (const t of ['overview', 'orders', 'budget', 'procurement', 'tasks', 'issues', 'contract', 'materials', 'documents', 'activity',
+    'billing', 'boq', 'margin', 'schedule', 'stock', 'team', 'work-orders']) {
     add(`/projects/${project || 'NO-SEED-ROW'}/${t}`, `/projects/:projectId/${t}`, Boolean(project));
   }
   add(`/projects/${id.seedProject || 'NO-SEED-ROW'}/overview`, '/projects/:projectId/overview (seed demo project)', Boolean(id.seedProject));
   const procurement = id.procurement;
-  for (const t of ['', '/items', '/quotes', '/files', '/details']) {
+  for (const t of ['', '/items', '/quotes', '/files', '/details', '/orders', '/receipts', '/invoices']) {
     add(`/procurement/${procurement || 'NO-SEED-ROW'}${t}`, `/procurement/:procurementId${t}`, Boolean(procurement));
   }
   add(`/procurement/${id.poProcurement || 'NO-SEED-ROW'}/purchase-orders/${id.po || 'NO-SEED-ROW'}/print`, '/procurement/:procurementId/purchase-orders/:orderId/print', Boolean(id.poProcurement && id.po));
   add(`/companies/${id.company || 'NO-SEED-ROW'}/contacts`, '/companies/:companyId/contacts', Boolean(id.company));
   add(`/companies/${id.company || 'NO-SEED-ROW'}/projects`, '/companies/:companyId/projects', Boolean(id.company));
   add(`/companies/${id.vendorCompany || 'NO-SEED-ROW'}/procurement`, '/companies/:companyId/procurement', Boolean(id.vendorCompany));
+  add(`/companies/${id.company || 'NO-SEED-ROW'}/purchases`, '/companies/:companyId/purchases', Boolean(id.company));
+  add(`/companies/${id.company || 'NO-SEED-ROW'}/activity`, '/companies/:companyId/activity', Boolean(id.company));
+  add(`/contacts/${id.contact || 'NO-SEED-ROW'}/activity`, '/contacts/:contactId/activity', Boolean(id.contact));
+  add(`/incidents/${id.incident || 'NO-SEED-ROW'}/investigation`, '/incidents/:incidentId/investigation', Boolean(id.incident));
+  add(`/meetings/${id.meeting || 'NO-SEED-ROW'}/actions`, '/meetings/:meetingId/actions', Boolean(id.meeting));
   add(`/contacts/${id.contact || 'NO-SEED-ROW'}/meetings`, '/contacts/:contactId/meetings', Boolean(id.contact));
   add(`/incidents/${id.incident || 'NO-SEED-ROW'}/tasks`, '/incidents/:incidentId/tasks', Boolean(id.incident));
   add(`/incidents/${id.incident || 'NO-SEED-ROW'}/photos`, '/incidents/:incidentId/photos', Boolean(id.incident));
@@ -187,7 +199,7 @@ export function buildRoutes(id) {
   ];
   for (const [prefix, v, param] of D) add(`${prefix}${v || 'NO-SEED-ROW'}`, `${prefix}${param}`, Boolean(v));
   add(`/clearance/${id.person || 'NO-SEED-ROW'}`, '/clearance/:personId', Boolean(id.person));
-  for (const area of ['scope', 'cost', 'billing', 'material', 'checks', 'documents', 'issues', 'tasks']) {
+  for (const area of ['scope', 'cost', 'billing', 'material', 'checks', 'documents', 'issues', 'tasks', 'history', 'plan']) {
     add(`/work-orders/${id.wo || 'NO-SEED-ROW'}/${area}`, `/work-orders/:id/${area}`, Boolean(id.wo));
   }
   add(`/stock/transfers/${id.transfer || 'NO-SEED-ROW'}/print`, '/stock/transfers/:transferId/print', Boolean(id.transfer));
@@ -342,8 +354,10 @@ if (cmd === 'measure') {
   const done = new Set(jl(file).filter((r) => r.measurementVersion === MILESTONE_VERSION).map((r) => `${r.role}|${r.route}|${r.mode}|${r.run}`));
   const want = new Set(selectRoles());
   const rs = selectRoutes(routes).map((r) => r.path);
-  for (const p of openable.filter((x) => want.has(x.role) && rs.includes(x.route))) {
-    for (const mode of ['1x', '4x']) for (let run = 1; run <= runs; run++) {
+  const [part, parts] = flag('shard', '1/1').split('/').map(Number);
+  const modes = flag('mode') ? [flag('mode')] : ['1x', '4x'];
+  for (const p of openable.filter((x) => want.has(x.role) && rs.includes(x.route)).filter((_, i) => i % parts === part - 1)) {
+    for (const mode of modes) for (let run = 1; run <= runs; run++) {
       if (done.has(`${p.role}|${p.route}|${mode}|${run}`)) continue;
       try {
         const r = await loadOnce(p.role, p.route, mode === '4x');
