@@ -12,6 +12,7 @@ import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
 import { orgSwitchQuery } from './useOrgSwitch';
 import { certificateViewQuery, incidentQuery, incomingPaymentQuery, meetingQuery, procurementDetailQuery, quantityChangeQuery, salesInvoiceQuery, siteReportQuery, subjectDocumentsQuery } from './recordDetails';
+import { companyOptionsQuery } from './useDirectories';
 import { calendarTasksQuery, orgProfilesQuery, taskQuery } from './useTasks';
 import { erpPurchasesQuery, incomingPaymentsQuery, projectConsumptionQuery, salesInvoicesQuery } from './projectArea';
 import { projectMilestoneDatesQuery, projectPickerQuery, projectsQuery } from './useProjects';
@@ -107,6 +108,15 @@ const PAGES: Record<string, Page> = {
   '/finance/receivables': receivableInvoices,
   '/finance/receivables/invoices': receivableInvoices,
   '/finance/receivables/payments': receivables,
+  // The purchase form shows its project and supplier lists at once. A person who may also record documents first chooses what they have.
+  '/procurement/new': {
+    feature: 'procurement',
+    reads: ({ identity: { orgId }, start, may, params }) => {
+      if (may('create', 'procDoc') && !params.get('have')) return;
+      void start(projectsQuery(orgId));
+      void start(companyOptionsQuery(orgId));
+    },
+  },
   '/projects/work-in-hand': { reads: workInHandReads },
   '/finance/work-in-hand': { feature: 'revenue', reads: workInHandReads },
   '/sales': {
@@ -408,6 +418,7 @@ function recordPage(path: string): Page | undefined {
   if (!base) return undefined;
   let id: string;
   try { id = decodeURIComponent(path.slice(base.length).split('/')[0]); } catch { return undefined; }
+  if (!/\d/.test(id)) return undefined; // a word such as "new" or "settings" is a page of its own, not a record id
   return { feature: RECORDS[base].feature, reads: (context) => RECORDS[base].reads(id, context) };
 }
 
