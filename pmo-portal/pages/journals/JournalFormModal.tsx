@@ -95,21 +95,18 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({ draft, curre
   const run = async (andSubmit: boolean) => {
     setSubmitError(null);
     setBusy(true);
+    let savedId: string | null = null;
     try {
       const id = await persist();
-      if (andSubmit) {
-        try {
-          await submit.mutateAsync(id);
-        } catch (err) {
-          // The draft is saved and the form stays open, so the next save starts from the version this save made.
-          opened.current = (await repositories.journal.get(id).catch(() => null))?.entry.updated_at;
-          throw err;
-        }
-      }
+      savedId = id;
+      if (andSubmit) await submit.mutateAsync(id);
       toast(andSubmit ? t('journals:form.submitted', 'Journal submitted') : t('journals:form.saved', 'Draft saved'), undefined, 'success');
       onDone(id);
     } catch (err) {
       setSubmitError(staleSaveError(err, classifyMutationError(err, journalErrorOverrides(t))));
+      // The draft is saved and only the submit was refused: the form stays open, so the next save starts from the version this save
+      // made. The reason shows first, and the buttons stay off until that version is read.
+      if (savedId) opened.current = (await repositories.journal.get(savedId).catch(() => null))?.entry.updated_at;
     } finally {
       setBusy(false);
     }
