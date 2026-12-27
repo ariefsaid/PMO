@@ -10,6 +10,15 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.55.5](https://github.com/ariefsaid/PMO/compare/v0.55.4...v0.55.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* a purchase shows paid only when every invoice is paid, and credit notes are not open invoices ([168fcb2](https://github.com/ariefsaid/PMO/commit/168fcb298b770427b16ad9ba036994b9a908a329))
+* lists no longer stop at a hidden limit, and the assistant says when a change was not made ([1011d29](https://github.com/ariefsaid/PMO/commit/1011d292d54f3c6b1aa29da785e85e08226cfece))
+* long lists, credit notes and assistant changes are correct, and slow pages open sooner ([#3822](https://github.com/ariefsaid/PMO/issues/3822)) ([2032865](https://github.com/ariefsaid/PMO/commit/2032865183df5559bd36c6cb8fd138b20e35f7d3))
+
 ## [0.55.4](https://github.com/ariefsaid/PMO/compare/v0.55.3...v0.55.4) (2026-12-27)
 
 
