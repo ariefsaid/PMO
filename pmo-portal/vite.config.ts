@@ -11,6 +11,7 @@ import { catalogueBase, versionedCatalogues } from './src/lib/build/catalogueVer
 import { appFileCache } from './src/lib/build/appFileCache';
 import { apiPreconnect } from './src/lib/build/apiPreconnect';
 import { pageHintSources, startupPreload } from './src/lib/build/startupPreload';
+import { usesPageFirstReads } from './src/lib/routeQueries/pageFirstReadPaths';
 import { codeSplittingGroups } from './src/lib/build/vendorChunk';
 import { startupGraph } from './src/lib/build/startupGraph';
 import { isDeployBuild } from '../scripts/sourcemapPolicy.mjs';
@@ -166,6 +167,8 @@ const PAGE_HINTS: Record<string, string[]> = pageHintSources(readFileSync(path.r
 // Every page's first read goes through the shared data file (`app-read`), so it downloads with the page's code. Without
 // this it is found only when that code runs, one more trip later (#3757). Home also reads through two files of its own.
 for (const route of Object.keys(PAGE_HINTS)) PAGE_HINTS[route].push('src/lib/repositories/procurement.ts');
+// The file that starts a page's first reads was found only when the startup code ran, so those reads began one trip later (#3785).
+for (const route of Object.keys(PAGE_HINTS)) if (usesPageFirstReads(route)) PAGE_HINTS[route].push('src/lib/routeQueries/pageFirstReads.ts');
 PAGE_HINTS['/'].push('src/lib/repositories/dashboard.ts', 'src/lib/db/homeNeeds.ts');
 for (const [route, files] of Object.entries(FIRST_PAINT_MODULES)) PAGE_HINTS[route] = [...(PAGE_HINTS[route] ?? []), ...files];
 
