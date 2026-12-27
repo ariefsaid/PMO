@@ -198,6 +198,29 @@ for (const lang of LANGS) {
         expect(Math.abs(after - before)).toBeLessThan(row);
       });
 
+      test(`(6) Home of a project manager: My projects and the contract value keep their height`, async ({ page }) => {
+        await pinLocale(page, lang.code, lang.numberLocale);
+        await signIn(page, 'pm@acme.test');
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        await page.route(/\/rest\/v1\/rpc\/my_home_needs/, async (route) => { await gate; await route.continue().catch(() => undefined); });
+        await page.goto('/');
+        const card = page.getByTestId('pm-projects');
+        const tile = page.getByTestId('kpi-my-contract-value');
+        await expect(card.locator('[data-skeleton-shape]')).toBeVisible();
+        await waitForFonts(page);
+        const height = async (part: typeof card) => (await part.boundingBox())?.height ?? 0;
+        const before = { card: await height(card), tile: await height(tile) };
+        release();
+        await expect(card.locator('a[href^="/projects/"]').first()).toBeVisible();
+        await page.waitForTimeout(500);
+        const after = { card: await height(card), tile: await height(tile) };
+        const rows = card.locator('ul > li');
+        console.log(`MEASURE item6 pm home ${lang.code} ${width}px: projects ${before.card} -> ${after.card} rows ${await rows.count()} of ${await height(rows.first())}; tile ${before.tile} -> ${after.tile}`);
+        expect(Math.abs(after.card - before.card)).toBeLessThan(await height(rows.first()));
+        expect(Math.abs(after.tile - before.tile)).toBeLessThanOrEqual(12);
+      });
+
       test(`(5) Adjustment: the reserve of a line that comes in holds its cost field`, async ({ page }) => {
         test.skip(width !== 390, 'on the grid the cost sits in the row');
         await pinLocale(page, lang.code, lang.numberLocale);

@@ -236,7 +236,7 @@ export const PMDashboard: React.FC = () => {
       error={projectsError}
       retrying={projectsHold.retrying || projectsQuery.fetchStatus === 'fetching'}
       onRetry={() => void projectsQuery.refetch()}
-      className={projectsPending || projectsError ? 'min-h-[147px]! max-sm:min-h-[160px]!' : undefined}
+      className={projectsPending || projectsError ? 'min-h-[147px]! max-sm:min-h-[139px]!' : undefined}
       to={projectsHref(userId)}
       linkLabel={t('hub.pm.openMyProjects', 'Open my projects')}
       help={t('hub.pm.contractHelp', 'Contract value for your delivery projects, in each project currency; currencies are not converted or added together.')}
