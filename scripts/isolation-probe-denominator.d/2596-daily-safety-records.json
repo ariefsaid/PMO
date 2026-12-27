@@ -82,7 +82,7 @@
     "safety_day_writable(uuid)",
     "safety_may_see_people_day(uuid)",
     "safety_photo_stored(text)",
-    "safety_save_talk(uuid,text,text,timestamp with time zone,jsonb)",
+    "safety_save_talk(uuid,text,text,timestamp with time zone,jsonb,uuid)",
     "safety_day_missing(uuid)",
     "submit_safety_day(uuid)",
     "correct_safety_day(uuid,text)",

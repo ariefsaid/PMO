@@ -597,7 +597,8 @@
       "checkedLabel": "Last checked",
       "checkedNever": "Not recorded",
       "checkedToday": "today"
-    }
+    },
+    "stillOwnedAfterDisconnect": "{{service}} is disconnected. These record types are still owned by {{service}}, so PMO keeps them read-only: {{list}}. To release them to PMO, ask your PMO operator."
   },
   "invoicePairs": {
     "title": "Invoices on both sides",

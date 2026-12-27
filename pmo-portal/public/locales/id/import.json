@@ -325,6 +325,7 @@
     "nothingToDo": "Tidak ada yang ditambah atau diubah: setiap baris sama dengan daftar."
   },
   "clientTakeoff": {
+    "alreadyThere": "Item ini sudah ada di draf permintaan pada perintah kerja ini.",
     "itemCode": "Kode item",
     "takeoff": "Kuantitas take-off",
     "requested": "Kuantitas diminta",
@@ -417,7 +418,7 @@
     "taxAmountHint": "Opsional. Kosong berarti 0.",
     "currencyHint": "Opsional. Perintah kerja memakai mata uang proyek.",
     "exampleTitle": "Pekerjaan sipil dudukan pompa",
-    "alreadyThere": "Referensi klien ini sudah ada di proyek ini.",
+    "alreadyThere": "Referensi klien ini, atau judul ini dengan tanggal yang sama, sudah ada di proyek ini.",
     "existingUnavailable": "Tidak dapat memeriksa referensi klien yang sudah ada di proyek ini.",
     "nothingNew": "Tidak ada yang diimpor: setiap perintah kerja sudah ada di proyek ini.",
     "blocked": "Tidak ada yang diimpor selama ada baris bermasalah. Perbaiki baris yang ditandai tidak valid atau sudah ada, lalu unggah file lagi.",
@@ -433,6 +434,7 @@
       "reference": "Referensi klien maksimal 100 karakter.",
       "referenceTwice": "Referensi klien \"{{value}}\" muncul dua kali (baris {{first}} dan {{second}}).",
       "area": "Area \"{{value}}\" bukan salah satu area Anda.",
+      "areaShared": "Lebih dari satu area bernama \"{{value}}\". Tulis kode areanya.",
       "date": "{{field}} harus berupa tanggal tahun-bulan-hari, misalnya 2026-12-31.",
       "dateOrder": "Tanggal selesai tidak boleh sebelum tanggal mulai.",
       "value": "Nilai order harus berupa angka 0 atau lebih (maksimal 2 desimal).",
@@ -448,13 +450,17 @@
     }
   },
   "numberReading": {
-    "count_one": "{{count}} angka di berkas ini punya titik dan tiga digit di belakangnya.",
-    "count_other": "{{count}} angka di berkas ini punya titik dan tiga digit di belakangnya.",
+    "count_one": "{{count}} angka di berkas ini punya titik atau koma dan tiga digit di belakangnya.",
+    "count_other": "{{count}} angka di berkas ini punya titik atau koma dan tiga digit di belakangnya.",
     "question": "{{example}} di berkas ini berarti",
     "choose": "— Pilih cara baca —",
-    "thousands": "{{value}} (titik memisahkan ribuan)",
-    "decimal": "{{value}} (titik adalah tanda desimal)",
-    "blocked": "Pilih cara membaca angka bertitik sebelum mengimpor.",
-    "rowMarked": "{{example}} bisa dibaca dua cara. Pilih cara baca di atas."
+    "thousands": "{{value}} (titik atau koma memisahkan ribuan)",
+    "decimal": "{{value}} (titik atau koma adalah tanda desimal)",
+    "blocked": "Pilih cara membaca angka bertitik atau berkoma sebelum mengimpor.",
+    "rowMarked": "{{example}} bisa dibaca dua cara. Pilih cara baca di atas.",
+    "problemComma": "\"{{value}}\" bisa dibaca dua cara. Tulis {{whole}} untuk bilangan bulat atau {{decimal}} untuk desimal, tanpa koma.",
+    "problemZero": "\"{{value}}\" ditulis dengan koma desimal. Tulis titik desimal: {{decimal}}.",
+    "problemMachine": "\"{{value}}\" bukan jumlah. Tulis angka dengan digit, seperti 1250.5.",
+    "mixedNote": "Berkas ini memakai titik dan koma. Pilihan Anda membaca semuanya dengan cara yang sama."
   }
 }

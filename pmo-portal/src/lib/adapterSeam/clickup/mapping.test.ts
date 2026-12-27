@@ -40,6 +40,11 @@ describe('AC-CUA-031 clickUpTaskToPmoRecord maps a ClickUp task JSON to the cano
     });
   });
 
+  it('#3805 an assignee ClickUp names but the member map does not know leaves the PMO assignee alone (no assignee_id in the record)', () => {
+    const record = clickUpTaskToPmoRecord({ ...rawTask, assignees: [{ id: 999 }] }, maps);
+    expect('assignee_id' in record).toBe(false);
+  });
+
   it('AC-CUA-031 an unassigned task maps to a null assignee_id', () => {
     const record = clickUpTaskToPmoRecord({ ...rawTask, assignees: [] }, maps);
     expect(record.assignee_id).toBeNull();

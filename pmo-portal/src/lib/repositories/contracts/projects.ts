@@ -24,7 +24,7 @@ export interface ProjectRepository {
   searchPickerOptions(input: { query: string; offset: number; statuses?: readonly ProjectStatus[]; anyStage?: boolean }): Promise<{ rows: ProjectPickerOption[]; hasMore: boolean }>;
   /** Display identity (id, name, short name) of just these projects, at any stage; unreadable ids are absent. */
   identitiesByIds(ids: readonly string[]): Promise<ProjectIdentity[]>;
-  listIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name'>>>;
+  listIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name' | 'client_id'>>>;
   listNumbers(ids: readonly string[]): Promise<Array<Pick<ProjectRow, 'id' | 'pmo_project_number'>>>;
   get(id: string): Promise<OpportunityRow | null>;
   /** The readable subset of `ids` in batched reads; ids the caller cannot read are absent. */

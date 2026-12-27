@@ -49,7 +49,9 @@ comparison and the chosen one together on the purchase.
    **Record another document → Purchase order** if you have it.
 8. If your organisation prints orders, use **Print purchase order** (on the **Timeline** tab, or in
    the ⋯ menu). The printed order carries the reference, the supplier, the lines and who is
-  authorised to collect.
+  authorised to collect. When the purchase has more than one order, the printed order lists no
+  lines, because the lines belong to the purchase and not to one order. It states that, and its
+  total is the amount of that order.
 
 ## What the result looks like
 
@@ -135,7 +137,9 @@ penawaran, perbandingannya, dan pilihan Anda di pembelian yang sama.
    supplier dengan **Catat dokumen lain → Pesanan pembelian** bila Anda memilikinya.
 8. Bila organisasi Anda mencetak pesanan, gunakan **Cetak pesanan pembelian** (di tab **Linimasa**,
    atau di menu ⋯). Pesanan tercetak memuat referensi, supplier, baris, dan siapa yang
-   berwenang mengambil.
+   berwenang mengambil. Bila pembelian punya lebih dari satu pesanan, pesanan tercetak tidak
+   mencantumkan baris, karena baris milik pembelian dan bukan milik satu pesanan. Cetakan
+   menyatakan hal itu, dan totalnya adalah nilai pesanan tersebut.
 
 ## Hasilnya seperti apa
 

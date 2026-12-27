@@ -12,6 +12,8 @@ export interface ImportSkipLookup {
   /** Looks up an existing procurement (case header) by (import_key, import_batch_id) within
    *  the caller's RLS-scoped org. */
   findExistingCase(importKey: string, importBatchId: string): Promise<{ id: string } | null>;
+  /** The project an existing case belongs to (null = none), so a repeat of a file that names another project is reported, not filed under the old one. */
+  getCaseProject?(procurementId: string): Promise<string | null>;
   /** Looks up an existing record row in `table` by (procurement_id, import_key, import_batch_id). */
   findExistingRecord(
     table: RecordTableName,
@@ -109,6 +111,12 @@ export const supabaseImportSkipLookup: ImportSkipLookup = {
 
   async listCaseRecords(table, procurementId, keys) {
     return listMatches(table, keys, procurementId);
+  },
+
+  async getCaseProject(procurementId) {
+    const { data, error } = await supabase.from('procurements').select('project_id').eq('id', procurementId).maybeSingle();
+    if (error) throw error;
+    return data?.project_id ?? null;
   },
 
   async findExistingCase(importKey, importBatchId) {

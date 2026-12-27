@@ -37,6 +37,7 @@ function routes(w: World, seen: string[] = []): MockRoute[] {
     supabaseSelect('procurements', () => log('case', w.caseRow === null ? none() : one({ code: 'PRC-001', project_id: PROJECT, vendor_id: VENDOR, currency: 'IDR', ...w.caseRow }))),
     supabaseSelect('procurement_items', () => log('items', jsonResponse([{ name: 'Cable tray', quantity: 4, rate: 10, description: null }, { name: 'Bolt', quantity: 2, rate: 5, description: 'M8' }]))),
     supabaseSelect('external_refs', (c) => log('refs', (param(c, 'domain') === 'companies' ? w.vendorRef : w.poRef) ? one({ external_record_id: param(c, 'domain') === 'companies' ? w.vendorRef : w.poRef }) : none())),
+    supabaseSelect('organizations', () => one({ default_timezone: 'Asia/Jakarta' })),   // the organisation day for a document with no date (#3804)
     supabaseSelect('purchase_orders', () => log('po', one({ procurement_id: CASE }))),
     supabaseSelect('purchase_order_lines', (c) => log('rev', jsonResponse(param(c, 'revision') === '1' ? w.createLines ?? [] : w.revisionLines ?? [{ boq_item_id: BOQ, quantity: '6.000', rate: '10.00', unit: 'm' }]))),
     supabaseSelect('boq_items', () => log('boq', jsonResponse(w.boq ?? [{ id: BOQ, item_code: 'Cable tray', description: 'Cable tray 300mm' }]))),
@@ -71,7 +72,9 @@ describe('FR-ODC-102 the project cost account resolves, or says why not', () => 
 describe('AC-OPP-010 / 013 / 014 the order inputs', () => {
   it('the case\'s vendor, lines, project account and the org\'s mappings, as the order body needs them', async () => {
     const r = await withFetchMock(routes({ link: '101', vendorRef: 'Vendor:9' }), () => resolveOdooOrderInputs(sc(), ORG, cmd({ procurementId: CASE, referenceNumber: 'PO-77', date: '2026-12-01' }), RESOLVED, CURRENCY_ID));
-    assertEquals(r.ctx, { companyId: 1, currencyId: CURRENCY_ID, itemMap: CONFIG.item_map, unitMap: CONFIG.unit_map, costAccountId: '101', taxIds: [7] });
+    const { today, ...ctx } = r.ctx;
+    assertEquals(today, new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()));   // the organisation's day, not the UTC day (#3804)
+    assertEquals(ctx, { companyId: 1, currencyId: CURRENCY_ID, itemMap: CONFIG.item_map, unitMap: CONFIG.unit_map, costAccountId: '101', taxIds: [7] });
     assertEquals(r.input, {
       vendor: 'Vendor:9', caseNumber: 'PRC-001', vendorReference: 'PO-77', expectedDate: '2026-12-01', projectIds: [PROJECT],
       lines: [{ name: 'Cable tray', quantity: 4, rate: 10, description: null }, { name: 'Bolt', quantity: 2, rate: 5, description: 'M8' }],
@@ -231,6 +234,7 @@ describe('AC-OPP-040 / 042 / 046 the bill inputs', () => {
   function billRoutes(w: BillWorld, seen: string[] = []): MockRoute[] {
     const log = (n: string, r: Response) => { seen.push(n); return r; };
     return [
+      supabaseSelect('organizations', () => one({ default_timezone: 'Asia/Jakarta' })),   // the organisation day (#3804)
       supabaseSelect('external_project_bindings', () => log('binding', one({ external_container_id: '101' }))),
       supabaseSelect('external_master_records', (c) => param(c, 'kind') === 'tax'
         ? log('taxes', jsonResponse((w.mirror ?? MIRROR).map((m) => ({ active: true, tombstoned_at: null, ...m }))))

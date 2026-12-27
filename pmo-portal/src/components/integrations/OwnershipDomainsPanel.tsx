@@ -23,10 +23,13 @@ interface OwnershipDomainsPanelProps {
   };
   /** Connectable tiers, in display order (odoo never employs ownership domains). */
   tiers: ReadonlyArray<ExternalTier>;
+  /** Tiers with a live connection. When given, a tier that is not among them but still owns record types is shown as disconnected and still owning them (#3805). ClickUp and Odoo release theirs on disconnect, so in practice this is ERPNext. */
+  connectedTiers?: ReadonlyArray<string>;
 }
 
-export const OwnershipDomainsPanel: React.FC<OwnershipDomainsPanelProps> = ({ query, tiers }) => {
+export const OwnershipDomainsPanel: React.FC<OwnershipDomainsPanelProps> = ({ query, tiers, connectedTiers }) => {
   const { t } = useTranslation();
+  const { t: ta } = useTranslation('administration');
   const ownershipRows = query?.data ?? [];
   // Group employed domains by tier (from external_domain_ownership)
   const domainsByTier: Record<ExternalTier, string[]> = {
@@ -97,6 +100,11 @@ export const OwnershipDomainsPanel: React.FC<OwnershipDomainsPanelProps> = ({ qu
                   <p className="mt-2 flex items-center gap-1 text-sm text-muted-foreground">
                     <Icon name="info" className="size-3.55 shrink-0" aria-hidden="true" />
                     <span>{t('integrations.organization.readiness.clickupLocation', 'Data resides with ClickUp (US-hosted).')}</span>
+                  </p>
+                )}
+                {connectedTiers && !connectedTiers.includes(tier) && (
+                  <p className="mt-2 text-sm text-foreground" data-testid="tier-still-owns">
+                    {ta('integrations.stillOwnedAfterDisconnect', '{{service}} is disconnected. These record types are still owned by {{service}}, so PMO keeps them read-only: {{list}}. To release them to PMO, ask your PMO operator.', { service: tierLabel(tier), list: domains.map(domainLabel).join(', ') })}
                   </p>
                 )}
                 {tier === 'erpnext' && (

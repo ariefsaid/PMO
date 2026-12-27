@@ -17,11 +17,20 @@
  * last READ the place and confirmed it. The list may only SHRINK: an uncovered offender fails, and a
  * stale entry (the code is gone) fails too — lower or delete the entry in the same change.
  *
+ * Migrations (#3804): a new migration (number 3103 or higher) may not take the day from the database
+ * clock, which runs in UTC: `current_date`, `now()::date`, `current_timestamp::date`, or the UTC day of
+ * now(). A function that stores, numbers or decides something for an organisation takes the day from
+ * `org_today(org)` (or `org_date(org, instant)`). Same allowlist; the key is the path from the repository root.
+ *
  * Run: node scripts/check-org-today.mjs [--self-test]
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join, relative } from 'node:path';
+
+const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../supabase/migrations');
+/** Migrations before this number predate the guard and are not scanned. */
+export const FIRST_CHECKED_MIGRATION = 3103;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = resolve(HERE, '../pmo-portal');
@@ -38,6 +47,28 @@ export const RULES = {
   // The device clock read into a variable and then cut into calendar fields: `const now = new Date(); ... now.getFullYear()` (a month, week or range default).
   'device-now-calendar-fields': (code) => (code.match(/\b(\w+)\s*=\s*new\s+Date\s*\(\s*\)\s*;[\s\S]{0,250}?\b\1\.(?:getFullYear|getMonth|getDate|setDate)\s*\(/g) ?? []).length,
 };
+
+export const SQL_RULES = {
+  'sql-current-date': (code) => (code.match(/\bcurrent_date\b/gi) ?? []).length,
+  'sql-now-as-date': (code) => (code.match(/\bnow\s*\(\s*\)\s*::\s*date\b|\bcurrent_timestamp\s*::\s*date\b|\bnow\s*\(\s*\)\s+at\s+time\s+zone\s+'utc'\s*\)\s*::\s*date\b/gi) ?? []).length,
+};
+
+const blankSqlComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/--[^\n]*/g, '');
+
+/** files: { 'supabase/migrations/<n>_x.sql': source } -> offences, for migrations numbered FIRST_CHECKED_MIGRATION or higher. */
+export function scanSql(files) {
+  const found = {};
+  for (const [path, src] of Object.entries(files)) {
+    const n = Number(/(?:^|\/)(\d+)_[^/]*\.sql$/.exec(path)?.[1] ?? NaN);
+    if (!(n >= FIRST_CHECKED_MIGRATION) || /\/rollback\//.test(path)) continue;
+    const code = blankSqlComments(src);
+    for (const [rule, count] of Object.entries(SQL_RULES)) {
+      const c = count(code);
+      if (c > 0) (found[path] ??= {})[rule] = c;
+    }
+  }
+  return found;
+}
 
 const blankComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1');
 
@@ -84,6 +115,14 @@ function walk(dir, out = {}) {
   return out;
 }
 
+function walkSql() {
+  const out = {};
+  for (const name of readdirSync(MIGRATIONS)) if (/\.sql$/.test(name)) out[`supabase/migrations/${name}`] = readFileSync(join(MIGRATIONS, name), 'utf8');
+  return out;
+}
+
+const SQL_HINT = "take the day from org_today(org) or org_date(org, instant), not the database clock (UTC)";
+
 function selfTest() {
   const bad = (src) => scan({ 'pages/X.tsx': src })['pages/X.tsx'] ?? {};
   const allow = (entry) => ({ 'pages/X.tsx': entry });
@@ -112,6 +151,16 @@ function selfTest() {
     ['a fixed caller leaves a stale entry that fails', compare({}, allow({ rule: 'iso-slice-0-10', count: 1, reason: 'r', verified: '2026-11-26' })).some((e) => e.includes('stale'))],
     ['an entry without a reason fails', compare({}, allow({ rule: 'toIso-new-date', count: 1, verified: '2026-11-26' })).some((e) => e.includes('reason'))],
     ['an entry without a verified day fails', compare({}, allow({ rule: 'toIso-new-date', count: 1, reason: 'r' })).some((e) => e.includes('verified'))],
+    ['a new migration with current_date is flagged', scanSql({ 'supabase/migrations/3200_x.sql': 'select current_date;' })['supabase/migrations/3200_x.sql']?.['sql-current-date'] === 1],
+    ['a parameter default of CURRENT_DATE is flagged', scanSql({ 'supabase/migrations/3200_x.sql': 'create function f(p date default CURRENT_DATE) returns int as $$ select 1 $$ language sql;' })['supabase/migrations/3200_x.sql']?.['sql-current-date'] === 1],
+    ['now()::date is flagged', scanSql({ 'supabase/migrations/3200_x.sql': 'select now()::date;' })['supabase/migrations/3200_x.sql']?.['sql-now-as-date'] === 1],
+    ['the UTC day of now() is flagged', scanSql({ 'supabase/migrations/3200_x.sql': "select (now() at time zone 'utc')::date;" })['supabase/migrations/3200_x.sql']?.['sql-now-as-date'] === 1],
+    ['the organisation day passes', Object.keys(scanSql({ 'supabase/migrations/3200_x.sql': 'select org_today(p_org);' })).length === 0],
+    ['a comment mention in a new migration is not flagged', Object.keys(scanSql({ 'supabase/migrations/3200_x.sql': '-- not current_date\n/* now()::date */ select 1;' })).length === 0],
+    ['an old migration is not scanned', Object.keys(scanSql({ 'supabase/migrations/3102_x.sql': 'select current_date;' })).length === 0],
+    ['a rollback file is not scanned', Object.keys(scanSql({ 'supabase/migrations/rollback/3200_x_down.sql': 'select current_date;' })).length === 0],
+    ['an unlisted migration offender fails', compare(scanSql({ 'supabase/migrations/3200_x.sql': 'select current_date;' }), {}, SQL_HINT).length === 1],
+    ['a listed migration offender passes', compare(scanSql({ 'supabase/migrations/3200_x.sql': 'select current_date;' }), { 'supabase/migrations/3200_x.sql': { rule: 'sql-current-date', count: 1, reason: 'a database-wide job, not an organisation', verified: '2026-12-27' } }, SQL_HINT).length === 0],
   ];
   const failed = checks.filter(([, ok]) => !ok).map(([name]) => name);
   if (failed.length) { console.error(`✗ org-today guard self-test: ${failed.join('; ')}`); process.exit(1); }
@@ -123,8 +172,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else {
     const files = Object.assign({}, ...ROOTS.map((r) => walk(join(APP, r))));
     const allowed = JSON.parse(readFileSync(ALLOWLIST, 'utf8'));
-    const errors = compare(scan(files), allowed);
+    const errors = [...compare({ ...scan(files), ...scanSql(walkSql()) }, allowed, `a screen takes the day from useOrgToday(); a migration from org_today(org) or org_date(org, instant), never the database clock (UTC)`)];
     if (errors.length) { console.error(errors.map((e) => `✗ ${e}`).join('\n')); process.exit(1); }
-    console.log(`✓ org today: no screen takes its default day from the device's clock beyond the allowlist (${Object.keys(allowed).length} file(s) left to fix).`);
+    console.log(`✓ org today: no screen takes its default day from the device's clock and no new migration from the database's clock, beyond the allowlist (${Object.keys(allowed).length} file(s) left to fix).`);
   }
 }

@@ -36,6 +36,7 @@ import { AppError } from '../../appError.ts';
 import { fetchAllRowsByKeyset } from '../../pagedRead.ts';
 import { fetchGlEntries, fetchPaymentLedgerEntries, type GlEntryRow, type LedgerFetchResult, type PaymentLedgerEntryRow } from './ledgerFetch.ts';
 import type { ErpClientDeps } from './client.ts';
+import { ERP_OVERLAP_SECONDS } from './sweepCursor.ts';
 import { readWm, advanceWm, type WatermarkServiceClient } from './watermark.ts';
 
 export { readWm, advanceWm, type WatermarkServiceClient };
@@ -125,6 +126,7 @@ export async function feedLedgerMirrors(
   const glResult = await fetchGlEntries(client, {
     company,
     since: fullReplay ? undefined : earlierCursor(glCursor, glRepair) ?? undefined,
+    ...(fullReplay ? {} : { overlapSeconds: ERP_OVERLAP_SECONDS }),
     ...(fullReplay ? { maxPages: 300 } : {}),
   });
   if (fullReplay && !glResult.caughtUp) throw new AppError('Full statement replay page budget exhausted; mirror and watermark were not changed', 'external-unreachable');
@@ -134,7 +136,7 @@ export async function feedLedgerMirrors(
     : async (voucher) => {
       const r = await fetchGlEntries(client, { company, voucher, maxPages: VOUCHER_MAX_PAGES });
       return { caughtUp: r.caughtUp, rows: r.rows.map(glRowToMirror) };
-    });
+    }, glResult.replayed);
   const glFed = gl.fed;
   // Held at the first voucher not yet replaced (the per-tick budget ran out): the next tick re-reads from it.
   const glNext = gl.holdAt ?? (glResult.cursor ?? maxModified(glResult.rows));
@@ -159,12 +161,13 @@ export async function feedLedgerMirrors(
   const pleResult = await fetchPaymentLedgerEntries(client, {
     company,
     since: earlierCursor(pleCursor, pleRepair) ?? undefined,
+    overlapSeconds: ERP_OVERLAP_SECONDS,   // a row that commits late is read again; a row the mirror already holds is left out (#3805)
   });
   const ple = await upsertMirrorRows(serviceClient, PLE_LEDGER, orgId, company, pleResult.rows.map(pleRowToMirror),
     async (voucher) => {
       const r = await fetchPaymentLedgerEntries(client, { company, voucher, maxPages: VOUCHER_MAX_PAGES });
       return { caughtUp: r.caughtUp, rows: r.rows.map(pleRowToMirror) };
-    });
+    }, pleResult.replayed);
   const pleNext = ple.holdAt ?? (pleResult.cursor ?? maxModified(pleResult.rows));
   const pleCaughtUp = pleResult.caughtUp && ple.holdAt === null;
   const pleFinalCursor = await advanceWm(serviceClient, orgId, LEDGER_PLE_WM_DOMAIN, pleNext, pleCursor);
@@ -272,16 +275,20 @@ const voucherKey = (type: unknown, no: unknown): string | null =>
  *
  *  `readVoucher` (null = no reconcile, the full-replay path): a fetched voucher whose mirror copy holds
  *  a row this batch did not re-deliver may have been reposted, so its current set is read and the
- *  voucher is replaced atomically instead of upserted. */
+ *  voucher is replaced atomically instead of upserted.
+ *
+ *  `replayed`: the first rows that come only from the overlap read (#3805). The ones the mirror already holds with the same
+ *  `modified` are left out: they need no write, and a voucher cut by the window edge must not look like a reposted one. */
 async function upsertMirrorRows(
   sc: LedgerFeedServiceClient,
   ledger: LedgerTable,
   orgId: string,
   company: string,
-  rows: Array<Record<string, unknown>>,
+  fetched: Array<Record<string, unknown>>,
   readVoucher: VoucherRead | null,
+  replayed = 0,
 ): Promise<{ fed: number; holdAt: string | null; skipped: string[] }> {
-  if (rows.length === 0) return { fed: 0, holdAt: null, skipped: [] };
+  if (fetched.length === 0) return { fed: 0, holdAt: null, skipped: [] };
   const { table } = ledger;
   type MirrorKeyRow = { id: string; erp_name?: string; erp_modified?: string; voucher_type?: string | null; voucher_no?: string | null; company?: string | null };
   // THEME-DATA-33: read only the mirror rows this tick needs, in bounded batches — the changed
@@ -290,13 +297,15 @@ async function upsertMirrorRows(
   // over `id`, so no batch can be silently truncated at PostgREST's row cap, and a read error throws
   // before any write (fail closed).
   const existing = new Map<string, string>();
-  const names = [...new Set(rows.map((r) => String(r.erp_name)))];
+  const names = [...new Set(fetched.map((r) => String(r.erp_name)))];
   for (let i = 0; i < names.length; i += LOOKUP_BATCH) {
     const batch = names.slice(i, i + LOOKUP_BATCH);
     for (const r of await readMirrorRows<MirrorKeyRow>(sc, ledger, orgId, (q) => q.in('erp_name', batch))) {
       if (r.erp_name) existing.set(String(r.erp_name), String(r.erp_modified ?? ''));
     }
   }
+  const rows = fetched.filter((r, i) => i >= replayed || existing.get(String(r.erp_name)) !== String(r.erp_modified));
+  if (rows.length === 0) return { fed: 0, holdAt: null, skipped: [] };
   const mirrored: MirrorKeyRow[] = [];
   if (readVoucher) {
     const touched = new Map<string, string>(); // voucher_no -> every key seen for it

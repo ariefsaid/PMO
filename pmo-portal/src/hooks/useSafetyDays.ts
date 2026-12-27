@@ -61,7 +61,7 @@ export function useSafetyMutations() {
     updateFitness: useMutation({ mutationFn: (v: { id: string; result: 'fit' | 'not_fit' | 'not_checked'; note?: string | null }) => repo().updateFitness(v.id, { result: v.result, note: v.note }), onSuccess }),
     deleteFitness: useMutation({ mutationFn: (id: string) => repo().deleteFitness(id), onSuccess }),
     answerChecklist: useMutation({ mutationFn: (v: { id: string; answer: 'yes' | 'no' | 'not_applicable' | null; note: string | null }) => repo().answerChecklist(v.id, v.answer, v.note), onSuccess }),
-    saveTalk: useMutation({ mutationFn: (v: { dayId: string; topic: string; presenter: string; heldAt: string; attendees: { workerId?: string; visitorName?: string }[] }) => repo().saveTalk(v.dayId, v), onSuccess }),
+    saveTalk: useMutation({ mutationFn: (v: { dayId: string; topic: string; presenter: string; heldAt: string; attendees: { workerId?: string; visitorName?: string }[]; requestId?: string }) => repo().saveTalk(v.dayId, v), onSuccess }),
     deleteTalk: useMutation({ mutationFn: (id: string) => repo().deleteTalk(id), onSuccess }),
     savePermit: useMutation({ mutationFn: (v: { dayId: string; permitNumber: string; typeId?: string | null; validFrom: string; validTo: string; issuedBy?: string | null }) => repo().savePermit(v.dayId, v), onSuccess }),
     setPermitState: useMutation({ mutationFn: (v: { id: string; state: 'open' | 'closed' }) => repo().setPermitState(v.id, v.state), onSuccess }),

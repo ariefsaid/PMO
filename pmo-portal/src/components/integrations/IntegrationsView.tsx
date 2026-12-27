@@ -320,7 +320,7 @@ export const IntegrationsView: React.FC = () => {
       )}
 
       {/* Employed domains section (existing read-only panel, AC-IRUX-007) */}
-      <OwnershipDomainsPanel query={ownershipQuery} tiers={TIERS} />
+      <OwnershipDomainsPanel query={ownershipQuery} tiers={TIERS} connectedTiers={connectedTiers} />
 
       {/* Connect Modal */}
       {connectTier && (

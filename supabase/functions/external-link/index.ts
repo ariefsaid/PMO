@@ -170,25 +170,25 @@ async function buildProjectMemberMap(
   serviceClient: SupabaseClient,
   orgId: string,
   listId: string,
-): Promise<ClickUpMemberMap> {
-  const empty: ClickUpMemberMap = { pmoToClickUp: {}, clickUpToPmo: {} };
+): Promise<{ map: ClickUpMemberMap; failed: boolean }> {
+  const empty = { map: { pmoToClickUp: {}, clickUpToPmo: {} } as ClickUpMemberMap, failed: false };
   try {
     const rawMembers = await getListMembers(deps, listId);
     const clickUpMembers = rawMembers.filter(
       (m): m is { id: number; email: string } => typeof m.email === 'string' && m.email.length > 0,
     );
-    if (clickUpMembers.length === 0) return empty;
+    if (clickUpMembers.length === 0) return empty;       // a List with no members yet: nothing failed
 
     const { data: profiles, error } = await serviceClient.from('profiles').select('id, email').eq('org_id', orgId);
     if (error || !profiles) {
       console.error('member-map profiles lookup failed (non-fatal, linking continues)', error);
-      return empty;
+      return { ...empty, failed: true };
     }
 
-    return buildClickUpMemberMap(profiles as Array<{ id: string; email: string }>, clickUpMembers);
+    return { map: buildClickUpMemberMap(profiles as Array<{ id: string; email: string }>, clickUpMembers), failed: false };
   } catch (err) {
     console.error('ClickUp member map build failed (non-fatal, linking continues)', err);
-    return empty;
+    return { ...empty, failed: true };
   }
 }
 
@@ -457,7 +457,7 @@ export async function handleLinkRequest(req: Request): Promise<Response> {
     }
 
     // Best-effort member map (FR-CUA-013, OD-INT-10 §4): never blocks the link.
-    const memberMap = await buildProjectMemberMap(clickUpDeps, serviceClient, profile.org_id, listId);
+    const { map: memberMap, failed: memberMapFailed } = await buildProjectMemberMap(clickUpDeps, serviceClient, profile.org_id, listId);
 
     // Pre-insert check: prevent linking a List that's already actively bound to another project
     const { data: existingBinding, error: existingError } = await serviceClient
@@ -487,7 +487,8 @@ export async function handleLinkRequest(req: Request): Promise<Response> {
       p_actor_id: userId,
       p_project_id: projectId,
       p_container_id: listId,
-      p_config: { direction, statusMap, memberMap },
+      // A failed read is not saved as a good empty map: it is flagged, the sweep rebuilds the map on its first tick, and the person is told.
+      p_config: { direction, statusMap, memberMap, ...(memberMapFailed ? { member_map_unavailable: true } : {}) },
     });
 
     if (insertError) {
@@ -504,6 +505,7 @@ export async function handleLinkRequest(req: Request): Promise<Response> {
     return json({
       ok: true,
       binding: { id: bindingId, direction, listId },
+      ...(memberMapFailed ? { warnings: ['member-map-unavailable'] } : {}),
     });
   }
 

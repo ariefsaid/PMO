@@ -86,12 +86,12 @@ interface ResolvedBinding {
  * `commit-rejected`, mapped to 422 below) when the List's statuses cannot cover all four PMO
  * statuses, rather than persisting a binding that will fail on its first outbound write.
  */
-async function captureMaps(
+export async function captureMaps(
   clientDeps: { fetchImpl: typeof fetch; token: string; baseUrl?: string },
   listId: string,
   serviceClient: SupabaseClient,
   orgId: string,
-): Promise<{ statusMap: ClickUpStatusMap; memberMap: ClickUpMemberMap }> {
+): Promise<{ statusMap: ClickUpStatusMap; memberMap: ClickUpMemberMap; memberMapFailed: boolean }> {
   const raw = (await clickUpRequest(clientDeps, {
     method: 'GET',
     path: `/list/${listId}`,
@@ -110,6 +110,8 @@ async function captureMaps(
   // email. Never blocks onboarding — a fetch failure or a List with no members yet simply degrades
   // to an empty map (an unmapped assignee is the routine, non-fatal case).
   let memberMap: ClickUpMemberMap = { pmoToClickUp: {}, clickUpToPmo: {} };
+  // A failed read is reported, never saved as a good empty map: the caller flags the binding and the sweep rebuilds it (#3805).
+  let memberMapFailed = false;
   try {
     const rawMembers = (await clickUpRequest(clientDeps, {
       method: 'GET',
@@ -125,13 +127,15 @@ async function captureMaps(
         memberMap = buildClickUpMemberMap(profiles as Array<{ id: string; email: string }>, clickUpMembers);
       } else {
         console.error('member-map profiles lookup failed (non-fatal, onboarding continues)', error);
+        memberMapFailed = true;
       }
     }
   } catch (err) {
     console.error('ClickUp member map build failed (non-fatal, onboarding continues)', err);
+    memberMapFailed = true;
   }
 
-  return { statusMap, memberMap };
+  return { statusMap, memberMap, memberMapFailed };
 }
 
 serveWithErrorReporting('clickup-onboard', async (req: Request): Promise<Response> => {
@@ -207,10 +211,15 @@ serveWithErrorReporting('clickup-onboard', async (req: Request): Promise<Respons
     // ── provision ──
     if (operation === 'provision') {
       if (!body.target) return json({ error: 'BAD_REQUEST', message: 'target is required for provision' }, 400);
+      let memberMapFailed = false;
       const result = await provisionBinding(projectId, {
         ...clientDeps,
         target: body.target,
-        captureMaps: (listId: string) => captureMaps(clientDeps, listId, serviceClient, orgId),
+        captureMaps: async (listId: string) => {
+          const maps = await captureMaps(clientDeps, listId, serviceClient, orgId);
+          memberMapFailed = maps.memberMapFailed;
+          return maps;
+        },
         countPmoTasks: async (pid: string) => {
           const { count } = await serviceClient
             .from('tasks')
@@ -235,14 +244,14 @@ serveWithErrorReporting('clickup-onboard', async (req: Request): Promise<Respons
               project_id: binding.projectId,
               external_tier: CLICKUP_TIER,
               external_container_id: binding.listId,
-              config: { statusMap: binding.statusMap, memberMap: binding.memberMap },
+              config: { statusMap: binding.statusMap, memberMap: binding.memberMap, ...(memberMapFailed ? { member_map_unavailable: true } : {}) },
             },
             { onConflict: 'org_id,project_id,external_tier' },
           );
           if (error) throw new AppError(error.message, error.code);
         },
       });
-      return json({ ok: true, direction: result.direction, binding: result.binding });
+      return json({ ok: true, direction: result.direction, binding: result.binding, ...(memberMapFailed ? { warnings: ['member-map-unavailable'] } : {}) });
     }
 
     // push-seed + pull-adopt both need the resolved binding.

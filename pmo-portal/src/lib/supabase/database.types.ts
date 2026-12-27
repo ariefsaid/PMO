@@ -39957,6 +39957,7 @@ export type Database = {
       safety_save_talk: {
         Args: {
           p_attendees: Json
+          p_client_request_id?: string
           p_day: string
           p_held_at: string
           p_presenter: string

@@ -9,6 +9,8 @@ import {
   parsePastedRows,
   rowToCells,
   validateRows,
+  numberProblemWords,
+  commaReadings,
   applyMatches,
   ImportParseError,
   IMPORT_SKIPPED,
@@ -173,7 +175,10 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
 
   const validation = useMemo<RowValidation[]>(() => {
     if (!parsed) return [];
-    const checked = validateRows(parsed.rows, descriptor.fields, mapping, descriptor.validateRow, descriptor.validateSheet);
+    const checked = validateRows(parsed.rows, descriptor.fields, mapping, descriptor.validateRow, descriptor.validateSheet, (problem, raw) => {
+      const word = { comma: 'problemComma', zero: 'problemZero', machine: 'problemMachine' }[problem];
+      return t(`import:numberReading.${word}`, numberProblemWords(problem, raw), { ...commaReadings(raw) });
+    });
     // Until the file's reading is chosen, a row with a dotted number is marked and cannot be imported.
     const rows = numberReading.pending
       ? checked.map((v) => {
@@ -187,7 +192,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
           }
           for (const field of descriptor.fields) {
             const col = mapping[field.key];
-            if (marked && field.numeric && col != null && marked.includes(col) && !errors[field.key]) {
+            if (marked && field.numeric && col != null && marked.includes(col)) {
               errors[field.key] = t('import:numberReading.rowMarked', '{{example}} can be read two ways. Choose a reading above.', { example: parsed.rows[v.index][col].trim() });
             }
           }

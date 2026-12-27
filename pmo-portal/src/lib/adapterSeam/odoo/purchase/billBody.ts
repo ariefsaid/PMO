@@ -72,7 +72,7 @@ function billLine(line: BillLineInput, ctx: BillCtx): Record<string, unknown> {
   };
 }
 
-export function buildBillBody(bill: BillInput, ctx: BillCtx, today = new Date().toISOString().slice(0, 10)): Record<string, unknown> {
+export function buildBillBody(bill: BillInput, ctx: BillCtx, today = ctx.today ?? new Date().toISOString().slice(0, 10)): Record<string, unknown> {
   assertOrderResolved(bill, ctx);
   const verdict = validateTaxes(ctx.taxes, ctx.companyId);   // defence in depth: the resolver already validated the set
   if (verdict.outcome === 'refused') refuse(`${verdict.code}: ${verdict.tax}`);

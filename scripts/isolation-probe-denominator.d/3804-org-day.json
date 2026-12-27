@@ -1,0 +1,6 @@
+{
+  "definer_functions": [
+    "next_procurement_doc_number_at(uuid,text,timestamp with time zone)",
+    "service_org_timezone(uuid)"
+  ]
+}

@@ -210,7 +210,11 @@ const PurchaseOrderPrintPage: React.FC = () => {
     },
   ];
 
-  const items = procurement.items ?? [];
+  // The lines belong to the purchase, not to one order. With two or more orders no line can be tied to this order's total,
+  // so the paper lists none and says why; the total is this order's own amount.
+  const orderCount = procurement.purchase_orders?.length ?? 0;
+  const linesNotSplit = orderCount > 1;
+  const items = linesNotSplit ? [] : procurement.items ?? [];
   const calculatedTotal = items.length > 0 && items.every((item) => item.amount != null)
     ? items.reduce((sum, item) => sum + Number(item.amount), 0)
     : null;
@@ -283,19 +287,28 @@ const PurchaseOrderPrintPage: React.FC = () => {
             </div>
           </section>
 
-          <PrintTable<ProcurementItemRow>
-            mobileStack
-            columns={columns}
-            data={items}
-            keyExtractor={(item) => item.id}
-          />
+          {linesNotSplit ? (
+            <p className="mb-4 text-sm text-muted-foreground" data-testid="po-lines-not-split">
+              {t('purchaseOrderPrint.linesNotSplit', {
+                count: orderCount,
+                defaultValue: 'This purchase has {{count}} orders. Its lines are not split by order, so none is listed here. The total is the amount of this order.',
+              })}
+            </p>
+          ) : (
+            <PrintTable<ProcurementItemRow>
+              mobileStack
+              columns={columns}
+              data={items}
+              keyExtractor={(item) => item.id}
+            />
+          )}
 
           <div className="flex justify-end border-b border-foreground pb-6 pt-2 text-sm break-inside-avoid print:break-inside-avoid">
             <div className="w-full space-y-2 sm:w-72">
               <div className="flex items-center justify-between text-sm font-bold text-foreground">
                 <span>{t('purchaseOrderPrint.total', 'Order total')}:</span>
                 <Figure className="font-mono">
-                  {!maySeePrices ? <WithheldPrice /> : totalAmount == null ? t('purchaseOrderPrint.totalUnavailable', 'Total unavailable: some line amounts are missing') : formatCurrency(totalAmount, currency)}
+                  {!maySeePrices ? <WithheldPrice /> : totalAmount == null ? (linesNotSplit ? t('purchaseOrderPrint.orderAmountUnavailable', 'Total unavailable: the amount of this order is not recorded') : t('purchaseOrderPrint.totalUnavailable', 'Total unavailable: some line amounts are missing')) : formatCurrency(totalAmount, currency)}
                 </Figure>
               </div>
             </div>

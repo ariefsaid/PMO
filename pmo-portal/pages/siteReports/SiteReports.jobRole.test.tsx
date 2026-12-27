@@ -23,6 +23,10 @@ const h = vi.hoisted(() => ({
   crews: [{ id: 'c1', code: 'CR-1', name: 'Pipe crew' }] as unknown[],
   exportXlsx: vi.fn(),
 }));
+// The export reads every page of the filter itself: two windows here, of which the screen holds the first.
+vi.mock('@/src/lib/repositories', () => ({
+  repositories: { dailySiteReport: { list: async (_filter: unknown, page: number) => (page === 0 ? { rows: h.rows, hasMore: true } : { rows: [h.rows[0]], hasMore: false }) } },
+}));
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
   useDailySiteReports: (filter: unknown, page: number) => { h.calls.push([filter, page]); return { data: { rows: h.rows, hasMore: h.hasMore }, isPending: false, isError: false, refetch: vi.fn() }; },
@@ -86,9 +90,9 @@ describe('#3284 the Quantity Surveyor finds, filters and exports on /site-report
     // One Export & import menu in the header; the loaded-rows Export lives inside it.
     await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
     await userEvent.click(await screen.findByRole('button', { name: /^Export$/ }));
-    expect(h.exportXlsx).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
     const [rows, columns, entity] = h.exportXlsx.mock.calls[0] as [unknown[], Array<{ key: string; exportValue?: (r: unknown) => unknown }>, string];
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3); // the two on screen and the one on the next page
     expect(entity).toBe('Site reports');
     expect(columns.map((c) => c.key)).toEqual(['workOrder', 'date', 'crew', 'author', 'status', 'waiting']);
     expect(columns[0].exportValue?.(row('a', 'submitted'))).toBe('WO a');
