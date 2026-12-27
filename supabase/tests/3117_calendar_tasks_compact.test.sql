@@ -1,4 +1,4 @@
--- 3114_calendar_tasks_compact.test.sql
+-- 3117_calendar_tasks_compact.test.sql
 -- calendar_tasks_compact() carries, for each role, exactly the tasks and names that calendar_tasks() returns. 2890 proves that
 -- calendar_tasks() equals the table read under the caller's own row rules. A second organisation sees none of them.
 begin;
@@ -18,25 +18,25 @@ language sql stable as $$
 $$;
 grant execute on function pg_temp.full(date, date, uuid) to authenticated;
 
-insert into organizations (id, name) values ('31140000-0000-0000-0000-000000000002', 'CT Org B');
-insert into auth.users (id, email) values ('31140000-0000-0000-0000-0000000000b1', 'ctc-b-admin@example.com');
+insert into organizations (id, name) values ('31170000-0000-0000-0000-000000000002', 'CT Org B');
+insert into auth.users (id, email) values ('31170000-0000-0000-0000-0000000000b1', 'ctc-b-admin@example.com');
 insert into profiles (id, org_id, full_name, email, role, status) values
-  ('31140000-0000-0000-0000-0000000000b1', '31140000-0000-0000-0000-000000000002', 'B Admin', 'ctc-b-admin@example.com', 'Admin', 'active');
+  ('31170000-0000-0000-0000-0000000000b1', '31170000-0000-0000-0000-000000000002', 'B Admin', 'ctc-b-admin@example.com', 'Admin', 'active');
 
 -- 3094: one task linked straight to a phase, one through its task group, one with neither.
 insert into project_milestones (id, org_id, project_id, name, sort_order) values
-  ('31140000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT direct phase', 90),
-  ('31140000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT group phase', 91);
+  ('31170000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT direct phase', 90),
+  ('31170000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT group phase', 91);
 insert into task_groups (id, org_id, project_id, name, milestone_id) values
-  ('31140000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT group', '31140000-0000-0000-0000-0000000000c2');
+  ('31170000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT group', '31170000-0000-0000-0000-0000000000c2');
 -- One archived and one tombstoned task in the window: neither is listed. Chosen before this test adds its own tasks, so it never picks one of them.
 update tasks set archived_at = now() where id = (select id from tasks where end_date >= '2025-09-01' order by id limit 1);
 update tasks set tombstoned_at = now() where id = (select id from tasks where end_date >= '2025-09-01' and archived_at is null order by id desc limit 1);
 
 insert into tasks (id, org_id, project_id, name, status, end_date, milestone_id, task_group_id) values
-  ('31140000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT direct', 'To Do', '2031-01-05', '31140000-0000-0000-0000-0000000000c1', null),
-  ('31140000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT grouped', 'To Do', '2031-01-06', null, '31140000-0000-0000-0000-0000000000d1'),
-  ('31140000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT loose', 'To Do', '2031-01-07', null, null);
+  ('31170000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT direct', 'To Do', '2031-01-05', '31170000-0000-0000-0000-0000000000c1', null),
+  ('31170000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT grouped', 'To Do', '2031-01-06', null, '31170000-0000-0000-0000-0000000000d1'),
+  ('31170000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'CT loose', 'To Do', '2031-01-07', null, null);
 
 set local role authenticated;
 
@@ -61,7 +61,7 @@ select is(pg_temp.full('2000-01-01', '2100-01-01'), public.calendar_tasks('2000-
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 select is(pg_temp.full('2000-01-01', '2100-01-01'), public.calendar_tasks('2000-01-01', '2100-01-01'), 'Engineer: the same tasks and names');
 
-set local request.jwt.claims = '{"sub":"31140000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"31170000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select is(public.calendar_tasks_compact('2000-01-01', '2100-01-01')::jsonb, '{"tasks": [], "projects": [], "people": [], "phases": []}'::jsonb,
   'second organisation: no task and no name of the first organisation');
 

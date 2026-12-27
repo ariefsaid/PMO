@@ -3,7 +3,7 @@
 -- 4.8 MB and 470 ms. This read lists each name once and each task as a short array: 2.3 MB and 50 ms. The app puts the names back.
 -- Same tasks and same names as calendar_tasks, under the caller's own row rules (security invoker). The app sorts the tasks.
 -- calendar_tasks stays for browser tabs that were opened before this release.
--- Rollback: rollback/3114_calendar_tasks_compact_down.sql.
+-- Rollback: rollback/3117_calendar_tasks_compact_down.sql.
 create function public.calendar_tasks_compact(p_from date, p_to date, p_project_id uuid default null)
 returns json
 language sql stable security invoker

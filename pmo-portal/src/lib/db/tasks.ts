@@ -265,7 +265,7 @@ const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 export async function listCalendarTasks(
   opts: { from: string; to: string; projectId?: string },
 ): Promise<CalendarTask[]> {
-  // One request for the whole window, with each name listed once (migration 3114): a busy month holds thousands of tasks.
+  // One request for the whole window, with each name listed once (migration 3117): a busy month holds thousands of tasks.
   const { data, error } = await supabase.rpc('calendar_tasks_compact', { p_from: opts.from, p_to: opts.to, ...(opts.projectId ? { p_project_id: opts.projectId } : {}) });
   if (error) throw toAppError(error);
   const { tasks, projects, people, phases } = data as CompactCalendar;
