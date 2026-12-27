@@ -4,6 +4,12 @@ import { rowReturnPending } from '@/src/lib/rowReturnPlace';
 
 /** About one screen of table rows. */
 export const FIRST_TABLE_ROWS = 16;
+/** The same for a table whose rows have a second line under the name. */
+const FIRST_TWO_LINE_ROWS = 11;
+
+export function firstTableRows(columns: readonly { secondaryCell?: unknown }[]): number {
+  return columns.some((col) => col.secondaryCell) ? FIRST_TWO_LINE_ROWS : FIRST_TABLE_ROWS;
+}
 
 /**
  * How many rows of a long list to draw now (#3757). The first screenful is drawn and shown at once. React then draws the

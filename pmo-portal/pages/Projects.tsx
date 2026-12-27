@@ -28,6 +28,7 @@ import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';
 import { trackProjectDetailOpened } from '@/src/lib/analytics';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
+import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { formatExactCents } from '@/src/lib/exactDecimal';
 import { overBudgetTotals } from './projects/overBudgetTotals';
@@ -69,6 +70,7 @@ type ProjectGroupBy = 'none' | 'status' | 'pm' | 'client';
 const Projects: React.FC = () => {
   const { t } = useTranslation();
   const copy = useListStateCopy();
+  const [workInHandRef, workInHandNear] = useNearViewport();
   const statusLabel = useProjectStatusLabel();
   const { effectiveRole, realRole } = useEffectiveRole();
   const may = usePermission();
@@ -483,8 +485,8 @@ const Projects: React.FC = () => {
       /></React.Suspense>}
       </ListBody>
     </ListPage>
-    {/* Work in hand is its own card on the page background, not a panel inside the list card. */}
-    <WorkInHandSummary testId="projects-work-in-hand" className="mt-4" />
+    {/* Work in hand is its own card on the page background, not a panel inside the list card. It sits below the list, so it reads only when it is near the screen. */}
+    <div ref={workInHandRef}><WorkInHandSummary testId="projects-work-in-hand" className="mt-4" enabled={workInHandNear} /></div>
     </>
   );
 };
