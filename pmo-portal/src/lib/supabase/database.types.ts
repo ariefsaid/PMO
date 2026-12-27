@@ -32339,6 +32339,10 @@ export type Database = {
         Args: { p_from: string; p_project_id?: string; p_to: string }
         Returns: Json
       }
+      calendar_tasks_compact: {
+        Args: { p_from: string; p_project_id?: string; p_to: string }
+        Returns: Json
+      }
       can_add_incident_evidence: {
         Args: { p_incident: string }
         Returns: boolean

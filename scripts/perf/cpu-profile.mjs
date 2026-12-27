@@ -25,7 +25,7 @@ const mapFor = (url) => {
 };
 // original "file:function" for a profile callFrame (0-based line/col -> 1-based line)
 function label(cf) {
-  const m = cf.url && mapFor(cf.url);
+  const m = /^https?:/.test(cf.url) && mapFor(cf.url);
   if (!m) return `${cf.url ? path.basename(cf.url) : '(native)'}:${cf.functionName || '(anon)'}`;
   const o = originalPositionFor(m, { line: cf.lineNumber + 1, column: cf.columnNumber });
   const src = (o.source || '').replace(/^.*?pmo-portal\/node_modules\//, 'nm/').replace(/^.*?pmo-portal\//, '').replace(/^(\.\.\/)+/, '');

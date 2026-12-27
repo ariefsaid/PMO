@@ -42,7 +42,7 @@ export interface WorkEventOptions {
 
 /** Whole days an item due on `date` is past `today` (both 'YYYY-MM-DD'); null when it is not past. */
 export function daysLate(date: string, today: string | undefined): number | null {
-  if (!today) return null;
+  if (!today || date >= today) return null;
   const days = differenceInCalendarDays(parseLocalDate(today), parseLocalDate(date));
   return days > 0 ? days : null;
 }
@@ -53,10 +53,20 @@ export function toWorkEvents(
   canMove: (task: WorkTask) => boolean = () => false,
   opts: WorkEventOptions = {},
 ): CalendarEvent<WorkItem>[] {
+  // A month holds a few dates and possibly thousands of tasks, so each date is worked out once (#3785).
+  const days = new Map<string, { start: Date; end: Date; late: number | null }>();
+  const dayOf = (date: string) => {
+    let day = days.get(date);
+    if (!day) {
+      const start = parseLocalDate(date);
+      days.set(date, (day = { start, end: addDays(start, 1), late: daysLate(date, opts.today) }));
+    }
+    return day;
+  };
   const taskEvents = tasks.map((task): CalendarEvent<WorkItem> => {
-    const start = parseLocalDate(task.end_date);
+    const { start, end, late } = dayOf(task.end_date);
     const done = task.status === TASK_DONE;
-    const lateDays = done ? null : daysLate(task.end_date, opts.today);
+    const lateDays = done ? null : late;
     const projectName = task.project_name ?? null;
     const title = [
       task.name,
@@ -68,7 +78,7 @@ export function toWorkEvents(
       id: `task:${task.id}`,
       title,
       start,
-      end: addDays(start, 1),
+      end,
       allDay: true,
       readOnly: !canMove(task),
       color: done ? 'var(--color-mark-neutral)' : 'var(--color-primary)',
@@ -76,16 +86,16 @@ export function toWorkEvents(
     };
   });
   const milestoneEvents = milestones.map((m): CalendarEvent<WorkItem> => {
-    const start = parseLocalDate(m.targetDate);
+    const { start, end, late } = dayOf(m.targetDate);
     // A phase is late only when its row says it is unfinished. A row with no value (`done` absent) claims nothing.
-    const lateDays = m.done === false ? daysLate(m.targetDate, opts.today) : null;
+    const lateDays = m.done === false ? late : null;
     const projectName = opts.projectName?.(m.projectId) ?? null;
     const title = [m.name, ...(lateDays !== null && opts.late ? [opts.late(lateDays)] : []), ...(opts.withProject && projectName ? [projectName] : [])].join(' · ');
     return {
       id: `milestone:${m.id}`,
       title,
       start,
-      end: addDays(start, 1),
+      end,
       allDay: true,
       readOnly: true,
       priority: 1,
@@ -104,10 +114,11 @@ export function countLate(
   window: { from: string; to: string } | null,
 ): { tasks: number; phases: number } {
   if (!today || !window) return { tasks: 0, phases: 0 };
-  const inside = (date: string) => date >= window.from && date < window.to;
+  // 'YYYY-MM-DD' text sorts as dates do: late is before today.
+  const late = (date: string) => date >= window.from && date < window.to && date < today;
   return {
-    tasks: tasks.filter((t) => t.status !== TASK_DONE && inside(t.end_date) && daysLate(t.end_date, today) !== null).length,
-    phases: milestones.filter((m) => m.done === false && inside(m.targetDate) && daysLate(m.targetDate, today) !== null).length,
+    tasks: tasks.filter((t) => t.status !== TASK_DONE && late(t.end_date)).length,
+    phases: milestones.filter((m) => m.done === false && late(m.targetDate)).length,
   };
 }
 
