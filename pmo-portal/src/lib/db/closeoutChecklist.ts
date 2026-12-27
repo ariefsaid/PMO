@@ -71,7 +71,7 @@ export interface WaitingCloseoutItem {
 /** The organisation's list, in order. */
 export async function getCloseoutTemplate(): Promise<CloseoutTemplateItem[]> {
   const { data, error } = await supabase.from('closeout_checklist_templates')
-    .select('id,position,name,required,target_days,owner_job_role,depends_on_position').order('position').limit(ITEM_LIMIT);
+    .select('id,position,name,required,target_days,owner_job_role,depends_on_position').order('position').limit(ITEM_LIMIT); // bounded: position is 1 to 20 and unique per organisation (migration 1400)
   if (error) fail(error);
   return (data ?? []).map((r) => ({ ...(r.id ? { id: r.id } : {}), name: r.name, required: r.required, targetDays: r.target_days ?? null,
     dependsOn: r.depends_on_position ?? null,
@@ -98,7 +98,7 @@ export async function setCloseoutTemplate(items: CloseoutTemplateItem[], openedI
 export async function listWorkOrderCloseoutItems(workOrderId: string): Promise<WorkOrderCloseoutItem[]> {
   const { data, error } = await supabase.from('work_order_closeout_items')
     .select('id,position,name,required,started_on,done_on,document_id,done_by,target_days,due_on,owner_job_role,depends_on_id,doer:profiles!done_by(full_name)')
-    .eq('work_order_id', workOrderId).order('position').limit(ITEM_LIMIT);
+    .eq('work_order_id', workOrderId).order('position').limit(ITEM_LIMIT); // bounded: position is 1 to 20 and unique per work order (migration 1400)
   if (error) fail(error);
   return (data ?? []).map((r) => ({
     id: r.id,

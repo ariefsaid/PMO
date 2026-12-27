@@ -107,5 +107,6 @@
   "pushCount": {
     "failed": "{{count}} failed",
     "held": "{{count}} held"
-  }
+  },
+  "reopenCut": "Only the newest {{count}} approved weeks are listed. Older weeks in this period are not shown."
 }

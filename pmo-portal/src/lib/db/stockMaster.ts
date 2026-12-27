@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { rankSearchRows, searchWordFilters } from '@/src/lib/searchWords';
 import type { Tables } from '@/src/lib/supabase/database.types';
@@ -114,15 +115,13 @@ export async function listStockItemsPage(f: StockItemPageFilter = {}): Promise<S
 
 /** The material categories a list can filter by (owner-material import's list, read-only here). */
 export async function listStockMaterialCategories(): Promise<StockMaterialCategoryRow[]> {
-  const { data, error } = await supabase
+  return fetchAllPages((from, to) => supabase
     .from('stock_material_categories')
     .select('id, code, name')
     .is('archived_at', null)
     .order('code')
-    // A bounded org list by design; the limit keeps the read honest for the unpaged-read guard.
-    .limit(500);
-  if (error) throw toAppError(error);
-  return data ?? [];
+    .order('id')
+    .range(from, to));
 }
 
 /** Start the tag read now and hand back its promise, so a screen's balance read and its tag read go out together. A read nobody awaits

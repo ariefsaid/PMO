@@ -25,22 +25,24 @@ export async function listProjectTaskTab(projectId: string): Promise<ProjectTask
       .order('id', { referencedTable: 'tasks', ascending: true })
       .order('sort_order', { referencedTable: 'groups', ascending: true })
       .order('created_at', { referencedTable: 'groups', ascending: true })
-      .limit(500, { referencedTable: 'groups' })
+      .order('id', { referencedTable: 'groups', ascending: true })
       .order('id', { referencedTable: 'orders', ascending: true })
       .range(from, from + PAGE_SCAN_SIZE - 1, { referencedTable: 'tasks' })
+      .range(from, from + PAGE_SCAN_SIZE - 1, { referencedTable: 'groups' })
       .range(from, from + PAGE_SCAN_SIZE - 1, { referencedTable: 'orders' });
     if (error) throw toAppError(error);
     const page = data?.[0];
     if (!page) break;
     const tasks = page.tasks ?? [];
     const orders = page.orders ?? [];
-    if (from === 0) result.groups = page.groups ?? [];
+    const groups = page.groups ?? [];
+    result.groups.push(...groups);
     for (const { source_issue, ...task } of tasks) {
       if (source_issue?.incident_id) result.sourceIssues.set(task.id, source_issue.incident_id);
       result.tasks.push({ ...task, assignee: task.assignee ?? null, dependencies: task.dependencies ?? [] });
     }
     result.orders.push(...orders);
-    if (tasks.length < PAGE_SCAN_SIZE && orders.length < PAGE_SCAN_SIZE) break;
+    if (tasks.length < PAGE_SCAN_SIZE && orders.length < PAGE_SCAN_SIZE && groups.length < PAGE_SCAN_SIZE) break;
   }
   result.orders.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
   return result;

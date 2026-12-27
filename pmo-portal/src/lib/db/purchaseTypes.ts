@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { priceSource } from '@/src/lib/priceReadPath';
 
 /**
@@ -31,10 +32,9 @@ export async function getPurchaseTypesEnabled(): Promise<boolean> {
 }
 
 export async function listPurchaseTypes(): Promise<PurchaseType[]> {
-  const { data, error } = await supabase.from('purchase_types').select('id, name, name_id, is_rental, position, active')
-    .order('position', { ascending: true }).order('name', { ascending: true }).limit(200);
-  if (error) fail(error);
-  return (data ?? []).map(toType);
+  const data = await fetchAllPages((from, to) => supabase.from('purchase_types').select('id, name, name_id, is_rental, position, active')
+    .order('position', { ascending: true }).order('name', { ascending: true }).order('id', { ascending: true }).range(from, to));
+  return data.map(toType);
 }
 
 export async function setPurchaseTypesEnabled(enabled: boolean): Promise<void> {
@@ -85,10 +85,9 @@ export async function getRentalLinks(procurementId: string, extendsId: string | 
   type Row = { id: string; title: string; rental_from: string | null; rental_to: string | null; status: string };
   const map = (r: Row): RentalLink => ({ id: r.id, title: r.title, rentalFrom: r.rental_from, rentalTo: r.rental_to, status: r.status });
   const [exts, parent] = await Promise.all([
-    supabase.from(priceSource('procurements') as 'procurements').select(cols).eq('extends_procurement_id', procurementId).order('rental_from', { ascending: true }).limit(50),
+    fetchAllPages((from, to) => supabase.from(priceSource('procurements') as 'procurements').select(cols).eq('extends_procurement_id', procurementId).order('rental_from', { ascending: true }).order('id', { ascending: true }).range(from, to)),
     extendsId ? supabase.from(priceSource('procurements') as 'procurements').select(cols).eq('id', extendsId).limit(1) : Promise.resolve({ data: [] as Row[], error: null }),
   ]);
-  if (exts.error) fail(exts.error);
   if (parent.error) fail(parent.error);
-  return { extends: parent.data?.[0] ? map(parent.data[0]) : null, extensions: (exts.data ?? []).map(map) };
+  return { extends: parent.data?.[0] ? map(parent.data[0]) : null, extensions: exts.map(map) };
 }

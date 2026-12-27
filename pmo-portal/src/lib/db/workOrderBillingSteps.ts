@@ -87,7 +87,7 @@ function toStep(r: StepRow): WorkOrderStep {
 export async function listWorkOrderSteps(workOrderId: string): Promise<WorkOrderStep[]> {
   const { data, error } = await supabase.from('work_order_billing_steps')
     .select('id,work_order_id,project_id,position,name,owner_role_key,assignee_id,target_days,optional,claim_evidence_enabled,started_on,done_on,skipped_on,skipped_reason,assignee:profiles!work_order_billing_steps_assignee_id_fkey(full_name),documents:work_order_billing_step_documents(id,position,name,required,document_id)')
-    .eq('work_order_id', workOrderId).order('position').limit(STEP_LIMIT);
+    .eq('work_order_id', workOrderId).order('position').limit(STEP_LIMIT); // bounded: position is 1 to 20 and unique per work order (migration 1770)
   if (error) fail(error);
   return (data ?? []).map(toStep);
 }

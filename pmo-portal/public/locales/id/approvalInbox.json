@@ -107,5 +107,6 @@
   "pushCount": {
     "failed": "{{count}} gagal",
     "held": "{{count}} ditahan"
-  }
+  },
+  "reopenCut": "Hanya {{count}} minggu disetujui terbaru yang ditampilkan. Minggu yang lebih lama dalam periode ini tidak ditampilkan."
 }

@@ -69,9 +69,6 @@ export interface ProgressAssessmentInput {
   expected?: Array<{ boqItemId: string; quantityToDate: number }>;
 }
 
-/** Claims shown per project. A project bills monthly; 500 is years of claims and below PostgREST's 1000. */
-const CLAIM_LIST_LIMIT = 500;
-
 function fail(error: { message: string; code?: string }): never {
   throw toAppError(error);
 }
@@ -134,18 +131,23 @@ function openStagesBlockingInvoice(stages: ClaimStageGateRow[]): number {
 }
 
 export async function listProjectClaims(projectId: string): Promise<ProgressClaimWithInvoice[]> {
-  const { data, error } = await supabase.from('progress_claims')
+  const data = await fetchAllPages((from, to) => supabase.from('progress_claims')
     .select('*, lines:progress_claim_lines(*), evidence:progress_claim_evidence(id,document_id,document_status,document_revision), stages:claim_billing_stages(position,completed_on,skipped_on,invoice_step)')
-    .eq('project_id', projectId).order('created_at', { ascending: false }).limit(CLAIM_LIST_LIMIT);
-  if (error) fail(error);
+    .eq('project_id', projectId).order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to));
   // A claim has at most 20 stages (the table's check), so the embedded read is never truncated.
-  const claims = ((data ?? []) as Array<ProgressClaimRow & { lines: ProgressClaimLineRow[]; evidence: ClaimEvidenceRef[]; stages?: ClaimStageGateRow[] | null }>)
+  const claims = ((data) as Array<ProgressClaimRow & { lines: ProgressClaimLineRow[]; evidence: ClaimEvidenceRef[]; stages?: ClaimStageGateRow[] | null }>)
     .map(({ stages, ...claim }) => ({ ...claim, open_stage_count: openStagesBlockingInvoice(stages ?? []) }));
   if (claims.length === 0) return [];
-  const { data: invoices, error: invoiceError } = await supabase.from('sales_invoices')
-    .select('id,si_number,pmo_number,status,amount').in('id', claims.map((claim) => claim.id));
-  if (invoiceError) fail(invoiceError);
-  const byId = new Map((invoices ?? []).map((invoice) => [invoice.id, invoice]));
+  // The claim ids go in chunks: a long list of ids would overrun the request line.
+  const claimIds = claims.map((claim) => claim.id);
+  const invoiceChunks = await Promise.all(Array.from({ length: Math.ceil(claimIds.length / BY_IDS_CHUNK) }, async (_, i) => {
+    const { data: invoices, error: invoiceError } = await supabase.from('sales_invoices')
+      .select('id,si_number,pmo_number,status,amount').in('id', claimIds.slice(i * BY_IDS_CHUNK, (i + 1) * BY_IDS_CHUNK))
+      .limit(BY_IDS_CHUNK); // bounded: a chunk of ids as long as the limit, one invoice per claim id
+    if (invoiceError) fail(invoiceError);
+    return invoices ?? [];
+  }));
+  const byId = new Map(invoiceChunks.flat().map((invoice) => [invoice.id, invoice]));
   return claims.map((claim) => {
     const invoice = byId.get(claim.id);
     return { ...claim, invoice: invoice ? { si_number: invoice.si_number, pmo_number: invoice.pmo_number, status: invoice.status, amount: invoice.amount } : null };

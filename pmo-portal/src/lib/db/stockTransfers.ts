@@ -86,10 +86,9 @@ export async function setProofTiming(timing: ProofTiming): Promise<void> {
  * Null when no work order, or more than one with different people, claims the location. Only a default: the database still decides who may receive.
  */
 export async function getSiteSupervisorOf(warehouseId: string): Promise<string | null> {
-  const { data, error } = await supabase.from('work_orders').select('responsible_person_id').eq('site_warehouse_id', warehouseId)
-    .neq('status', 'Cancelled').not('responsible_person_id', 'is', null).limit(20);
-  if (error) throw toAppError(error);
-  const ids = [...new Set((data ?? []).map((r) => r.responsible_person_id as string))];
+  const data = await fetchAllPages((from, to) => supabase.from('work_orders').select('responsible_person_id').eq('site_warehouse_id', warehouseId)
+    .neq('status', 'Cancelled').not('responsible_person_id', 'is', null).order('id', { ascending: true }).range(from, to));
+  const ids = [...new Set(data.map((r) => r.responsible_person_id as string))];
   return ids.length === 1 ? ids[0] : null;
 }
 
@@ -156,9 +155,8 @@ export async function getStockTransfer(id: string): Promise<StockTransfer | null
 
 }
 export async function listHandoverConfirmations(transferId: string): Promise<HandoverConfirmation[]> {
-  const { data, error } = await supabase.from('stock_handover_confirmations').select('*').eq('transfer_id', transferId).order('confirmed_at').limit(200);
-  if (error) throw toAppError(error);
-  return (data ?? []).map((c) => ({
+  const data = await fetchAllPages((from, to) => supabase.from('stock_handover_confirmations').select('*').eq('transfer_id', transferId).order('confirmed_at').order('id').range(from, to));
+  return data.map((c) => ({
     id: c.id, transferId: c.transfer_id, stage: c.stage as HandoverStage, proofType: c.proof_type as HandoverProofType,
     signerKind: c.signer_kind as SignerKind, signerName: c.signer_name,
     recordedBy: c.recorded_by, confirmedAt: c.confirmed_at, goodsPhotoPath: c.goods_photo_path ?? null, signerPhotoPath: c.signer_photo_path ?? null,
@@ -166,7 +164,7 @@ export async function listHandoverConfirmations(transferId: string): Promise<Han
   }));
 }
 
-const REFERENCE_LIMIT = 20;
+export const REFERENCE_LIMIT = 20;
 /**
  * Issued or Approved project documents of every project the reader may open, newest first. Each word must be in the number or the title.
  * ponytail: the first 20 matches only, no next page; one more word narrows the list.
@@ -175,7 +173,7 @@ export async function searchReferenceDocuments(search: string): Promise<Referenc
   let q = supabase.from('project_documents').select('id, code, title, category, doc_date, status, project:projects!project_documents_project_id_fkey(name)')
     .in('status', ['Issued', 'Approved']);
   for (const word of search.trim().split(/\s+/).filter(Boolean)) q = q.or(`code.ilike.${likeAny(word)},title.ilike.${likeAny(word)}`);
-  const { data, error } = await q.order('doc_date', { ascending: false, nullsFirst: false }).order('id').limit(REFERENCE_LIMIT);
+  const { data, error } = await q.order('doc_date', { ascending: false, nullsFirst: false }).order('id').limit(REFERENCE_LIMIT); // bounded: a type-ahead of the first 20; a full list shows a helper line that tells the person to type more (ReferenceDocumentField)
   if (error) throw toAppError(error);
   return (data ?? []).map((d) => ({ id: d.id, label: [d.code, d.title].filter(Boolean).join(' · '), project: d.project?.name ?? '', category: d.category ?? '',
     date: d.doc_date, status: d.status as ReferenceDocument['status'] }));

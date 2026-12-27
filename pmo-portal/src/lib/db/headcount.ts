@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { fetchAllPages, fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 
 /**
  * Daily head count of people with no name on the roster (docs/specs/guard-headcount.spec.md, migration 1710).
@@ -60,10 +60,9 @@ const EVIDENCE_COLUMNS = 'id, headcount_id, document_id, project_documents(title
 /** The files cited on the given lines, oldest first. */
 export async function listHeadcountEvidence(headcountIds: string[]): Promise<HeadcountEvidence[]> {
   if (headcountIds.length === 0) return [];
-  const { data, error } = await supabase.from('headcount_day_documents').select(EVIDENCE_COLUMNS)
-    .in('headcount_id', headcountIds).order('attached_at', { ascending: true }).order('id', { ascending: true }).limit(500);
-  if (error) throw toAppError(error);
-  return (data ?? []).map((r) => ({
+  const data = await fetchAllPages((from, to) => supabase.from('headcount_day_documents').select(EVIDENCE_COLUMNS)
+    .in('headcount_id', headcountIds).order('attached_at', { ascending: true }).order('id', { ascending: true }).range(from, to));
+  return data.map((r) => ({
     id: r.id, headcountId: r.headcount_id, documentId: r.document_id,
     title: r.project_documents?.title ?? '', filePath: r.project_documents?.file_path ?? null,
   }));

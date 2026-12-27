@@ -91,7 +91,10 @@ export async function listWorkOrderCostLinks(lines: readonly WorkOrderCostLine[]
   const [answers, equipment] = await Promise.all([
     Promise.all(sources.map(({ source, ids }) => Promise.all(chunksOf(ids).map((group) => supabase.from(tables[source]).select('id, procurement_id').in('id', group))))),
     Promise.all(chunksOf(equipmentIds).map(async (group) => {
-      try { return await supabase.from('equipment_usage_entries').select('id, asset_id').in('id', group).limit(CHUNK); } catch { return null; }
+      try {
+        // bounded: a chunk of ids as long as the limit, one row per id
+        return await supabase.from('equipment_usage_entries').select('id, asset_id').in('id', group).limit(CHUNK);
+      } catch { return null; }
     })),
   ]);
   sources.forEach(({ source }, index) => {
@@ -110,7 +113,7 @@ export async function listWorkOrderTimesheetLabels(lines: readonly WorkOrderCost
   const labels: Record<string, { person: string; weekStart: string }> = {};
   const answers = await Promise.all(chunksOf(ids).map((group) => supabase.from('timesheet_entries')
     .select('id, timesheet:timesheets(week_start_date, owner:profiles!timesheets_user_id_fkey(full_name))')
-    .in('id', group).limit(CHUNK)));
+    .in('id', group).limit(CHUNK))); // bounded: a chunk of ids as long as the limit, one row per id
   for (const { data, error } of answers) {
     if (error) throw toAppError(error);
     for (const row of data ?? []) {

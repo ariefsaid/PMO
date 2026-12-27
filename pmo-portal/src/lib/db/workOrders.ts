@@ -282,7 +282,7 @@ export async function listOpenWorkOrdersForHome() {
     .in('status', ['Draft', 'Issued'])
     .order('created_at', { ascending: false })
     .order('id', { ascending: true })
-    .limit(5);
+    .limit(5); // bounded: the Home tile shows the newest 5 open orders and always shows a See all link to the full list (WorkOrdersTile)
   if (error) throwWrite(error);
   return data ?? [];
 }

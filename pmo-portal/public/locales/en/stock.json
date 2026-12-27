@@ -966,6 +966,7 @@
       "search": "Search number or title",
       "help": "Search the number or title of a letter in the project documents. Only Issued or Approved documents.",
       "empty": "No matching document. Write the reference in Note.",
+      "cut": "Showing the first {{count}} documents. Type more of the number or title to find another.",
       "failed": "The document list could not load. You can still send without a reference.",
       "detail": "Reference document",
       "line": "Reference document: {{document}}"

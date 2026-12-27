@@ -4,6 +4,7 @@
  * `repositories.integrations.saveExpenseAccount` (the validating edge action), never a table write.
  */
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { toAppError } from '@/src/lib/appError';
 import type { ExpenseAccountKey } from '@/src/lib/adapterSeam/erpnext/expenseAccountRules';
 import type { ExpensePosting } from '@/src/lib/adapterSeam/erpnext/expensePostingKey';
@@ -27,16 +28,16 @@ export interface ExpenseAccountMapRow {
   updatedAt: string;
 }
 
-/** A claim has at most 4 postings (an advance one per cash return) — 50 is a generous, bounded read. */
+/** Every posting of a claim, oldest first (an advance has one for each cash return). */
 export async function listExpensePostings(claimId: string): Promise<ExpensePostingRow[]> {
-  const { data, error } = await supabase
+  const data = await fetchAllPages((from, to) => supabase
     .from('expense_posting_erp_mirror')
     .select('id, posting, push_state, push_error, erp_name, erp_cancelled_at, created_at')
     .eq('claim_id', claimId)
     .order('created_at', { ascending: true })
-    .limit(50);
-  if (error) throw toAppError(error);
-  return (data ?? []).map((r) => ({
+    .order('id', { ascending: true })
+    .range(from, to));
+  return data.map((r) => ({
     id: r.id,
     posting: r.posting as ExpensePostingKind,
     pushState: r.push_state as ExpensePushState,

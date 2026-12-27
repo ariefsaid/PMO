@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
@@ -23,15 +24,15 @@ function throwWrite(error: { message: string; code?: string }): never {
 
 /** The groups of one project, newest-last. RLS scopes the org; org_id is never sent. */
 export async function listTaskGroups(projectId: string): Promise<TaskGroupRow[]> {
-  const { data, error } = await supabase
+  const data = await fetchAllPages((from, to) => supabase
     .from('task_groups')
     .select('*')
     .eq('project_id', projectId)
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: true })
-    .limit(500);
-  if (error) throwWrite(error);
-  return (data ?? []) as TaskGroupRow[];
+    .order('id', { ascending: true })
+    .range(from, to));
+  return data as TaskGroupRow[];
 }
 
 export async function createTaskGroup(input: TaskGroupInput, projectId: string): Promise<void> {

@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { AppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { setTemplateStepRoles } from './workOrderBillingSteps';
 
 /**
@@ -12,7 +13,6 @@ import { setTemplateStepRoles } from './workOrderBillingSteps';
 
 /** A template has at most 20 steps, each with at most 20 checklist items (the tables' checks). */
 const STEP_LIMIT = 20;
-const TEMPLATE_LIMIT = 200;
 const WAITING_LIMIT = 200;
 
 function fail(error: { message: string; code?: string; details?: string | null }): never {
@@ -97,11 +97,11 @@ function patchPayload(p: StepPatch) {
 }
 
 export async function listStepTemplates(): Promise<StepTemplate[]> {
-  const { data, error } = await supabase.from('billing_step_templates')
+  const data = await fetchAllPages((from, to) => supabase.from('billing_step_templates')
     .select('id,name,steps:billing_step_template_steps(id,position,name,owner_role,owner_role_key,hidden_from_role_keys,target_days,client_side,optional,invoice_step,claim_evidence_enabled,documents:billing_step_template_documents(position,name,required))')
-    .is('archived_at', null).order('name').limit(TEMPLATE_LIMIT);
-  if (error) fail(error);
-  return (data ?? []).map((t) => ({
+    .is('archived_at', null).order('name').order('id').range(from, to)
+    .then((page) => { if (page.error) fail(page.error); return page; }));
+  return data.map((t) => ({
     id: t.id,
     name: t.name,
     steps: [...(t.steps ?? [])].sort((a, b) => a.position - b.position).slice(0, STEP_LIMIT).map((s) => ({

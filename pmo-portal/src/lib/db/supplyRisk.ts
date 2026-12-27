@@ -4,6 +4,7 @@
  * `set_vendor_supply_status` (Admin/Finance, audited); `companies_supply_risk_guard` refuses a direct write.
  */
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { toAppError } from '@/src/lib/appError';
 import type { SupplyRiskCurrency, SupplyRiskStatus, SupplyRiskSuggestion } from '@/src/lib/supplyRisk';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
@@ -110,16 +111,14 @@ export async function listSupplyRiskWarnings(scope: { projectId?: string; workOr
     .in('procurements.companies.supply_risk_status', ['at_risk', 'inactive']);
   if (scope.workOrderId) q = q.eq('work_order_id', scope.workOrderId);
   if (scope.projectId) q = q.eq('procurements.project_id', scope.projectId);
-  // Bounded: one project's open orders from flagged suppliers (a handful in practice); never an unbounded org read.
-  const { data, error } = await q.limit(500);
-  if (error) throw toAppError(error);
+  const data = await fetchAllPages((from, to) => q.order('id', { ascending: true }).range(from, to));
   const seen = new Set<string>();
   const out: SupplyRiskWarning[] = [];
   type WarningReadRow = {
     work_order_id: string | null;
     procurements: { companies: { id: string; name: string; supply_risk_status: string } | null } | null;
   };
-  for (const row of (data ?? []) as unknown as WarningReadRow[]) {
+  for (const row of data as unknown as WarningReadRow[]) {
     const company = row.procurements?.companies;
     if (!row.work_order_id || !company) continue;
     const key = `${row.work_order_id}|${company.id}`;

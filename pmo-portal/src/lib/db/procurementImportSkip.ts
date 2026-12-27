@@ -57,7 +57,7 @@ async function listMatches(table: RecordTableName | 'procurements', keys: string
         };
       if (procurementId !== undefined) query = query.eq('procurement_id', procurementId);
       if (cursor !== undefined) query = query.gt('id', cursor);
-      const { data, error } = await query.limit(pageSize);
+      const { data, error } = await query.limit(pageSize); // bounded: not a cut, the loop reads the next page after the last id until a page is short
       if (error) throw error;
       if (!Array.isArray(data) || data.some(row => typeof row.id !== 'string' || typeof row.import_key !== 'string')) throw new Error('Invalid record lookup response');
       const page = data as ImportRecordMatch[];

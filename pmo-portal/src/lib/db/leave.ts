@@ -52,9 +52,7 @@ export async function setLeaveSettings(s: LeaveSettings): Promise<void> {
 }
 
 export async function listLeaveTypes(): Promise<LeaveType[]> {
-  const { data, error } = await supabase.from('leave_types').select('id, name, archived_at').order('name').limit(500);
-  fail(error);
-  return data ?? [];
+  return fetchAllPages((from, to) => supabase.from('leave_types').select('id, name, archived_at').order('name').order('id').range(from, to));
 }
 
 export async function createLeaveType(name: string): Promise<void> {

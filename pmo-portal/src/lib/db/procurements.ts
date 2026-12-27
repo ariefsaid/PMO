@@ -337,7 +337,11 @@ export async function listProcurementsByProject(projectId: string, signal?: Abor
   // from the request ids alone, so they arrive with the rows instead of one round trip after them.
   const rowsFirst = opts?.openCommitments === false;
   const routes = rowsFirst
-    ? readRoutesBesideRows(supabase.from(priceSource('procurements') as 'procurements').select('id').eq('project_id', projectId).eq('status', 'Requested').order('id', { ascending: true }).limit(1000))
+    ? readRoutesBesideRows(fetchAllRowsByKeyset((afterId, limit) => {
+      let query = supabase.from(priceSource('procurements') as 'procurements').select('id').eq('project_id', projectId).eq('status', 'Requested').order('id', { ascending: true }).limit(limit);
+      if (afterId !== null) query = query.gt('id', afterId);
+      return query;
+    }, undefined, signal).then((rows) => ({ data: rows, error: null }), (error: unknown) => ({ data: null, error })))
     : undefined;
   const data = await fetchAllRowsByKeyset((afterId, limit) => {
     let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(PROJECT_DETAIL_SELECT))

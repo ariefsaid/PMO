@@ -1,4 +1,4 @@
-import { fetchAllPages, fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { fetchAllPages, fetchAllRowsByKeyset, PAGE_SCAN_SIZE } from '@/src/lib/pagedRead';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
@@ -399,6 +399,11 @@ export async function listMaterialRequestHeaders(ids: string[]): Promise<Materia
 type LineItemRow = { code: string; name: string; unit: { code: string } | null };
 const lineItem = (i: LineItemRow | null | undefined) => ({ itemCode: i?.code ?? null, itemName: i?.name ?? null, unitCode: i?.unit?.code ?? null });
 
+async function completeEmbedded<C>(list: C[] | null | undefined, page: (from: number, to: number) => DbResult<C[]>): Promise<C[]> {
+  const rows = list ?? [];
+  return rows.length < PAGE_SCAN_SIZE ? rows : fetchAllPages<C>(page);
+}
+
 /** One request with its lines, every step of every round and its history, in one read (each embedded table keeps its own RLS). */
 export async function getMaterialRequest(id: string): Promise<MaterialRequestDetail | null> {
   const req = await (supabase.from('material_requests').select(`${REQUEST_COLUMNS}, borrowing, reservation_checked, `
@@ -409,9 +414,9 @@ export async function getMaterialRequest(id: string): Promise<MaterialRequestDet
       + 'steps:material_request_steps!material_request_steps_request_id_fkey(id, round, position, role, job_role, label, status, decided_by, acted_for, decided_at, reason), '
       + 'events:material_request_events!material_request_events_request_id_fkey(id, action, from_status, to_status, step_position, actor_id, acted_for, reason, created_at)')
     .eq('id', id)
-    .order('line_no', { referencedTable: 'lines', ascending: true }).limit(200, { referencedTable: 'lines' })
-    .order('round', { referencedTable: 'steps', ascending: true }).order('position', { referencedTable: 'steps', ascending: true }).limit(500, { referencedTable: 'steps' })
-    .order('created_at', { referencedTable: 'events', ascending: true }).order('id', { referencedTable: 'events', ascending: true }).limit(1000, { referencedTable: 'events' })
+    .order('line_no', { referencedTable: 'lines', ascending: true }).limit(200, { referencedTable: 'lines' }) // bounded: line_no is 1 to 200 and unique per request (migration 1000)
+    .order('round', { referencedTable: 'steps', ascending: true }).order('position', { referencedTable: 'steps', ascending: true })
+    .order('created_at', { referencedTable: 'events', ascending: true }).order('id', { referencedTable: 'events', ascending: true })
     .limit(1) as DbResult<Array<RequestDbRow & Record<'lines' | 'steps' | 'events', Array<Record<string, unknown>> | null> & {
       work_order?: MaterialRequestDetail['workOrder']; project?: MaterialRequestDetail['project']; to_warehouse?: MaterialRequestDetail['toWarehouse'];
       borrowing?: boolean | null; reservation_checked?: boolean | null;
@@ -419,6 +424,13 @@ export async function getMaterialRequest(id: string): Promise<MaterialRequestDet
   if (req.error) fail(req.error);
   const head = req.data?.[0];
   if (!head) return null;
+  // The row cap also cuts an embedded list. A list that fills the page is read again page by page, so a short one costs no request.
+  const steps = await completeEmbedded(head.steps, (from, to) => supabase.from('material_request_steps')
+    .select('id, round, position, role, job_role, label, status, decided_by, acted_for, decided_at, reason').eq('request_id', id)
+    .order('round', { ascending: true }).order('position', { ascending: true }).range(from, to) as DbResult<Array<Record<string, unknown>>>);
+  const events = await completeEmbedded(head.events, (from, to) => supabase.from('material_request_events')
+    .select('id, action, from_status, to_status, step_position, actor_id, acted_for, reason, created_at').eq('request_id', id)
+    .order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to) as DbResult<Array<Record<string, unknown>>>);
   return {
     ...toRow(head),
     workOrder: head.work_order ?? null, project: head.project ?? null, toWarehouse: head.to_warehouse ?? null,
@@ -432,12 +444,12 @@ export async function getMaterialRequest(id: string): Promise<MaterialRequestDet
       overPlanReason: (l.over_plan_reason as string | null) ?? null,
       ...lineItem(l.item as LineItemRow | null | undefined),
     })),
-    steps: (head.steps ?? []).map((s) => ({
+    steps: steps.map((s) => ({
       id: String(s.id), round: Number(s.round), position: Number(s.position), role: s.role as Role, jobRole: (s.job_role as string | null) ?? null, label: String(s.label),
       status: s.status as StepStatus, decidedBy: (s.decided_by as string | null) ?? null, actedFor: (s.acted_for as string | null) ?? null,
       decidedAt: (s.decided_at as string | null) ?? null, reason: (s.reason as string | null) ?? null,
     })),
-    events: (head.events ?? []).map((e) => ({
+    events: events.map((e) => ({
       id: String(e.id), action: String(e.action), fromStatus: (e.from_status as string | null) ?? null, toStatus: (e.to_status as string | null) ?? null,
       stepPosition: e.step_position == null ? null : Number(e.step_position), actorId: (e.actor_id as string | null) ?? null,
       actedFor: (e.acted_for as string | null) ?? null, reason: (e.reason as string | null) ?? null, createdAt: String(e.created_at),
@@ -530,7 +542,7 @@ export async function listRequestPurchaseLines(projectId: string, workOrderId: s
 
 export async function listApprovalChain(): Promise<ChainStep[]> {
   const { data, error } = await supabase.from('approval_chain_steps').select('id, position, role, job_role, label, only_over_plan')
-    .order('position', { ascending: true }).limit(10);
+    .order('position', { ascending: true }).limit(10); // bounded: position is 1 to 10 and unique per organisation (migration 1000)
   if (error) fail(error);
   return (data ?? []).map((s) => ({ id: s.id, position: s.position, role: s.role, jobRole: s.job_role ?? null, label: s.label, onlyOverPlan: s.only_over_plan }));
 }
@@ -580,10 +592,9 @@ export const getDeliveryNoteSettings = async (): Promise<DeliveryNoteSettings> =
 export const getUsageThresholds = async (): Promise<UsageThresholds> => (await getMaterialRequestSettings()).usageThresholds;
 
 export async function listStandIns(): Promise<StandIn[]> {
-  const { data, error } = await (supabase.from('approval_stand_ins').select('id, delegator_id, stand_in_id, starts_on, ends_on, revoked_at')
-    .order('starts_on', { ascending: false }).order('id', { ascending: true }).limit(200) as DbResult<Array<Record<string, string | null>>>);
-  if (error) fail(error);
-  return (data ?? []).map((s) => ({
+  const data = await fetchAllPages<Record<string, string | null>>((from, to) => supabase.from('approval_stand_ins').select('id, delegator_id, stand_in_id, starts_on, ends_on, revoked_at')
+    .order('starts_on', { ascending: false }).order('id', { ascending: true }).range(from, to) as DbResult<Array<Record<string, string | null>>>);
+  return data.map((s) => ({
     id: String(s.id), delegatorId: String(s.delegator_id), standInId: String(s.stand_in_id), startsOn: String(s.starts_on),
     endsOn: String(s.ends_on), revokedAt: s.revoked_at ?? null,
   }));
@@ -592,7 +603,7 @@ export async function listStandIns(): Promise<StandIn[]> {
 /** #2598: the pins set on one project, by chain position. */
 export async function listStepPins(projectId: string): Promise<StepPin[]> {
   const { data, error } = await supabase.from('approval_step_pins').select('position, role, job_role, approver_id').eq('project_id', projectId)
-    .order('position', { ascending: true }).limit(10);
+    .order('position', { ascending: true }).limit(10); // bounded: position is 1 to 10 and unique per project (migration 1045)
   if (error) fail(error);
   return (data ?? []).map((p) => ({ position: p.position, role: p.role, jobRole: p.job_role ?? null, approverId: p.approver_id }));
 }
@@ -723,10 +734,9 @@ export async function setUsageInstalledSource(source: UsageInstalledSource): Pro
 /** The installed-material warnings recorded on a work order, for its card (spec FR-UW-006). */
 export interface InstalledUsageWarning { itemId: string; itemName: string; unit: string; installedQty: number; planQty: number; threshold: number }
 export async function listInstalledUsageWarnings(workOrderId: string): Promise<InstalledUsageWarning[]> {
-  const { data, error } = await supabase.from('material_installed_usage_alerts')
-    .select('item_id, installed_qty, plan_qty, pct, stock_items(name, stock_units(code))').eq('work_order_id', workOrderId).eq('kind', 'installed_usage').order('created_at', { ascending: true }).limit(200);
-  if (error) fail(error);
-  return (data ?? []).map((r) => ({
+  const data = await fetchAllPages((from, to) => supabase.from('material_installed_usage_alerts')
+    .select('item_id, installed_qty, plan_qty, pct, stock_items(name, stock_units(code))').eq('work_order_id', workOrderId).eq('kind', 'installed_usage').order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to));
+  return data.map((r) => ({
     itemId: r.item_id, itemName: r.stock_items?.name ?? '', unit: r.stock_items?.stock_units?.code ?? '',
     installedQty: Number(r.installed_qty), planQty: Number(r.plan_qty), threshold: Number(r.pct),
   }));

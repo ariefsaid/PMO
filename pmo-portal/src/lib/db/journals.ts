@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { JournalLinePayload } from '@/src/lib/journals/journalBalance';
 
 /**
@@ -91,10 +92,6 @@ export interface JournalDraftInput {
   openedUpdatedAt?: string;
 }
 
-/** `save_journal_draft` takes at most 200 lines; one more row is never read. */
-const LINES_LIMIT = 200;
-const AUTHORS_LIMIT = 500;
-
 const fail = (error: { message: string; code?: string } | null): void => { if (error) throw toAppError(error); };
 const rpcData = async <T>(call: PromiseLike<{ data: T; error: { message: string; code?: string } | null }>): Promise<T> => {
   const { data, error } = await call;
@@ -113,15 +110,13 @@ export async function getJournal(id: string): Promise<JournalDetail | null> {
   const row = entry as JournalEntryRow;
   const journalIds = row.reverses_journal_id ? [row.id, row.reverses_journal_id] : [row.id];
   const [lines, authors] = await Promise.all([
-    supabase.from('journal_entry_lines').select('*').eq('journal_id', row.id).order('line_no', { ascending: true }).limit(LINES_LIMIT),
-    supabase.from('journal_entry_authors').select('journal_id, profile_id').in('journal_id', journalIds).limit(AUTHORS_LIMIT),
+    fetchAllPages((from, to) => supabase.from('journal_entry_lines').select('*').eq('journal_id', row.id).order('line_no', { ascending: true }).order('id', { ascending: true }).range(from, to)),
+    fetchAllPages((from, to) => supabase.from('journal_entry_authors').select('journal_id, profile_id').in('journal_id', journalIds).order('journal_id', { ascending: true }).order('profile_id', { ascending: true }).range(from, to)),
   ]);
-  fail(lines.error);
-  fail(authors.error);
-  const authorRows = (authors.data ?? []) as Array<{ journal_id: string; profile_id: string }>;
+  const authorRows = authors as Array<{ journal_id: string; profile_id: string }>;
   return {
     entry: row,
-    lines: (lines.data ?? []) as JournalLineRow[],
+    lines: lines as JournalLineRow[],
     authorIds: authorRows.filter((a) => a.journal_id === row.id).map((a) => a.profile_id),
     originalAuthorIds: authorRows.filter((a) => a.journal_id !== row.id).map((a) => a.profile_id),
   };

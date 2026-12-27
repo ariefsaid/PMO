@@ -260,11 +260,10 @@ export async function listProjectIssueLinesPage(f: IssueLinePageFilter): Promise
 
 /** Posted issue lines of one project: what a Return may cite. Explicit columns only (no `unit_cost`). */
 export async function listProjectIssueLines(projectId: string): Promise<IssueLineRow[]> {
-  const { data, error } = await supabase
+  const data = await fetchAllPages((from, to) => supabase
     .from('stock_document_lines')
     .select('id, item_id, quantity, boq_item_id, item:stock_items(code,name,unit:stock_units(code)), boq:boq_items(item_code,description), document:stock_documents!inner(id,number,occurred_on,warehouse_id,work_order_id,kind,status,project_id)')
     .eq('document.kind', 'issue').eq('document.status', 'Posted').eq('document.project_id', projectId)
-    .order('id', { ascending: false }).limit(100);
-  if (error) throw toAppError(error);
-  return ((data ?? []) as IssueLineRead[]).map((l) => ({ ...l, quantity: String(l.quantity) }));
+    .order('id', { ascending: false }).range(from, to));
+  return (data as IssueLineRead[]).map((l) => ({ ...l, quantity: String(l.quantity) }));
 }
