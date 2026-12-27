@@ -40,7 +40,11 @@ export async function handleDisconnect(deps: HandlerDeps): Promise<HandlerResult
     .eq('user_id', userId)
     .single();
 
-  if (error || !conn) {
+  // Only "no row" means not connected (as in graphRead.ts). Any other error is an outage: the connection and its token may still be there.
+  if (error && (error as { code?: string }).code !== 'PGRST116') {
+    return { status: 503, body: { error: 'INTERNAL_ERROR', message: 'could not read the connection; please retry' }, headers };
+  }
+  if (!conn) {
     return { status: 404, body: { error: 'NOT_CONNECTED', message: 'no active connection' }, headers };
   }
   const connection = conn as ConnectionRow;
