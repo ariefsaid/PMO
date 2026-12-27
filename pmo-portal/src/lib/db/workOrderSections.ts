@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { AppError, assertSaved, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 
@@ -73,9 +73,9 @@ export interface SectionProgressRow {
 
 /** Validated daily-report quantities per section and contract item (FR-WOS-016). Empty until a report is validated: absent, not zero. */
 export async function listSectionProgress(workOrderId: string): Promise<SectionProgressRow[]> {
-  const { data, error } = await supabase.rpc('work_order_section_progress', { p_work_order_id: workOrderId });
-  if (error) throw toAppError(error);
-  return (data ?? []).map((r) => {
+  const data = await fetchAllPages((from, to) => supabase.rpc('work_order_section_progress', { p_work_order_id: workOrderId })
+    .order('section_id').order('work_order_line_id').order('unit').range(from, to));
+  return data.map((r) => {
     const n = Number(r.quantity);
     if (!Number.isFinite(n)) throw new AppError('Section progress: unreadable quantity', MALFORMED);
     return { sectionId: r.section_id, workOrderLineId: r.work_order_line_id, unit: r.unit, quantity: n.toFixed(3) };
@@ -118,11 +118,12 @@ export async function createSection(workOrderId: string, input: SectionInput): P
 }
 
 export async function updateSection(id: string, input: SectionInput): Promise<void> {
-  const { error } = await supabase.from('work_order_sections').update({
+  const { data, error } = await supabase.from('work_order_sections').update({
     code: input.code.trim(), name: input.name.trim(), location_note: input.locationNote?.trim() || null,
     foreman_id: input.foremanId, sort_order: input.sortOrder,
-  }).eq('id', id);
+  }).eq('id', id).select('id');
   if (error) throw toAppError(error);
+  assertSaved(data);
 }
 
 /** Readiness and its note; the author and time are stamped by the database. A foreman may call this on their own section. */

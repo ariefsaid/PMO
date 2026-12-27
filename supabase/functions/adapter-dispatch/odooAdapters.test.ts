@@ -46,6 +46,7 @@ const object = (body: unknown) => jsonResponse(body, { headers: { 'content-type'
 const world = (config?: Record<string, unknown>, { caseCurrency = 'IDR', odooCurrency = [12, 'IDR'], odooCalls = [] as string[] } = {}) => [
   supabaseSelect('external_org_bindings', () => binding(config)),
   supabaseRpc('read_vault_secret', () => jsonResponse('odoo-test-key')),
+  supabaseSelect('organizations', () => object({ default_timezone: 'Asia/Jakarta' })),   // the organisation day (#3804)
   supabaseSelect('procurements', () => object({ org_id: '0d000000-0000-4000-8000-000000000008', code: 'PRC-1', project_id: null, vendor_id: null, currency: caseCurrency })),
   supabaseSelect('purchase_orders', () => object({ procurement_id: 'c0000000-0000-4000-8000-000000000001' })),
   { label: 'odoo', host: 'odoo.example.test', response: (call: { url: URL }) => {
@@ -144,6 +145,7 @@ describe('P5 the Odoo adapter factory for a vendor bill', () => {
   const billWorld = (config?: Record<string, unknown>, { account = 'liability_current', odooCalls = [] as string[] } = {}) => [
     supabaseSelect('external_org_bindings', () => binding({ item_map: { A: '55', B: '56' }, ...config })),
     supabaseRpc('read_vault_secret', () => jsonResponse('odoo-test-key')),
+    supabaseSelect('organizations', () => object({ default_timezone: 'Asia/Jakarta' })),   // the organisation day (#3804)
     supabaseSelect('procurements', () => object({ org_id: '0d000000-0000-4000-8000-000000000008', code: 'PRC-1', project_id: null, vendor_id: 'v-1', currency: 'IDR' })),
     supabaseSelect('purchase_orders', () => jsonResponse([])),
     supabaseSelect('purchase_order_lines', () => jsonResponse([])),

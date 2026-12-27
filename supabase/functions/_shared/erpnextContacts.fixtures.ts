@@ -42,6 +42,7 @@ export function contactDb(seed: Record<string, Row[]> = {}, opts: { failTable?: 
         contains: () => b,
         order: () => b,
         limit: () => b,
+        range: () => b,
         eq: (k: string, v: unknown) => {
           filters.push([k, v]);
           return b;

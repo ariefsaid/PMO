@@ -217,14 +217,16 @@ export async function recordStockHandover(transferId: string, confirmation: Conf
 }
 
 export async function getMovementProofStatus(f: { status?: 'outstanding' | 'complete'; from?: string; to?: string; movementId?: string } = {}): Promise<ProofStatusRow[]> {
-  const all = supabase.rpc('get_stock_movement_proof_status', {
-    p_status: nullableArg(f.status ?? null), p_from: nullableArg(f.from ?? null), p_to: nullableArg(f.to ?? null),
+  const data = await fetchAllPages((from, to) => {
+    const all = supabase.rpc('get_stock_movement_proof_status', {
+      p_status: nullableArg(f.status ?? null), p_from: nullableArg(f.from ?? null), p_to: nullableArg(f.to ?? null),
+    });
+    return (f.movementId ? all.eq('movement_id', f.movementId) : all)
+      .order('movement_date', { ascending: false }).order('movement_number', { ascending: false }).order('movement_id').range(from, to);
   });
-  const { data, error } = await (f.movementId ? all.eq('movement_id', f.movementId) : all);
-  if (error) throw toAppError(error);
   // `returns table` states no nullability, so the generated row marks every column NOT NULL; the proof dates and the gap
   // are genuinely absent while proof is outstanding, and the mode/status/rule columns are bounded by the database's CHECKs.
-  return (data ?? []).map((r) => ({
+  return data.map((r) => ({
     movementId: r.movement_id, number: r.movement_number, mode: r.mode as ProofStatusRow['mode'], status: r.transfer_status, movementDate: r.movement_date,
     fromWarehouseId: r.from_warehouse_id, fromWarehouseName: r.from_warehouse_name, toWarehouseId: r.to_warehouse_id, toWarehouseName: r.to_warehouse_name,
     tagRules: (r.tag_rules ?? []) as ProofRule[], requiredProof: r.required_proof, hasPaper: r.has_paper === true, hasConfirmation: r.has_confirmation === true,

@@ -159,3 +159,33 @@ Deno.test({
     }
   },
 });
+
+// REQ-26 (#3803): a read that stops at its row limit says so. The read asks for one row more than it returns;
+// that extra row is the proof that the list was cut. The answer then carries `truncated: true` and a note, so the
+// model does not report a cut list as "all of them".
+Deno.test({
+  name: 'REQ-26 query_entity marks a plain read as truncated when more rows exist than it returns',
+  sanitizeOps: false,
+  sanitizeResources: false,
+  fn: async () => {
+    const filter = { column: 'project_id', op: 'eq' as const, value: 'p1' };
+    const many = Array.from({ length: 51 }, (_, n) => ({ id: `t${n}` }));
+    const { ctx, trace } = mockCtx(many);
+    const cut = (await runQueryEntity({ entity: 'tasks', columns: ['id'], filter }, ctx)) as { rowCount: number; rows: unknown[]; truncated?: boolean; note?: string };
+    assertEquals(cut.rows.length, 50);
+    assertEquals(cut.rowCount, 50);
+    assertEquals(cut.truncated, true);
+    assert(typeof cut.note === 'string' && cut.note.length > 0, 'expected a note that says the list is cut');
+    assertEquals(trace.find((c) => c[0] === 'limit'), ['limit', 51]);
+
+    const { ctx: fewCtx } = mockCtx([{ id: 'a' }, { id: 'b' }]);
+    const whole = (await runQueryEntity({ entity: 'tasks', columns: ['id'], filter }, fewCtx)) as { rows: unknown[]; truncated?: boolean };
+    assertEquals(whole.rows.length, 2);
+    assertEquals(whole.truncated, undefined);
+
+    const { ctx: limitedCtx } = mockCtx([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    const limited = (await runQueryEntity({ entity: 'tasks', columns: ['id'], filter, limit: 2 }, limitedCtx)) as { rows: unknown[]; truncated?: boolean };
+    assertEquals(limited.rows.length, 2);
+    assertEquals(limited.truncated, true);
+  },
+});

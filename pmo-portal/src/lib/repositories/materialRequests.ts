@@ -27,8 +27,8 @@ export const materialRequestRepository = {
     wrap(() => dal.getLinePlans(workOrderId, itemIds, excludeRequestId)),
   priorRequests: (workOrderId: string, itemId: string, excludeRequestId?: string | null) =>
     wrap(() => dal.listPriorRequestLines(workOrderId, itemId, excludeRequestId)),
-  saveDraft: (id: string | null, header: dal.MaterialRequestHeader, lines: dal.MaterialRequestLineInput[], clientRequestId?: string) =>
-    wrap(() => dal.saveMaterialRequestDraft(id, header, lines, clientRequestId)),
+  saveDraft: (id: string | null, header: dal.MaterialRequestHeader, lines: dal.MaterialRequestLineInput[], clientRequestId?: string, openedLineIds?: readonly string[]) =>
+    wrap(() => dal.saveMaterialRequestDraft(id, header, lines, clientRequestId, openedLineIds)),
   submit: (id: string, clientRequestId?: string) => wrap(() => dal.submitMaterialRequest(id, clientRequestId)),
   decideStep: (id: string, stepPosition: number, decision: dal.StepDecision, opts?: { reason?: string | null; sourceWarehouseId?: string | null }) =>
     wrap(() => dal.decideMaterialRequestStep(id, stepPosition, decision, opts)),
@@ -37,7 +37,7 @@ export const materialRequestRepository = {
   setManifestNumber: (id: string, manifest: string) => wrap(() => dal.setMaterialRequestManifestNumber(id, manifest)),
   purchaseLines: (projectId: string, workOrderId: string, itemIds: string[]) => wrap(() => dal.listRequestPurchaseLines(projectId, workOrderId, itemIds)),
   chain: () => wrap(() => dal.listApprovalChain()),
-  setChain: (steps: dal.ChainStepInput[]) => wrap(() => dal.setApprovalChain(steps)),
+  setChain: (steps: dal.ChainStepInput[], openedStepIds?: readonly string[]) => wrap(() => dal.setApprovalChain(steps, openedStepIds)),
   settings: () => wrap(() => dal.getMaterialRequestSettings()),
   cutoff: () => wrap(() => dal.getMaterialRequestCutoff()),
   setCutoff: (cutoff: string | null) => wrap(() => dal.setMaterialRequestCutoff(cutoff)),

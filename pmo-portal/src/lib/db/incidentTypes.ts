@@ -1,6 +1,6 @@
 import { conditionalListWrite, type ListPreimage, type ListPatch } from './conditionalListWrite';
 import { supabase } from '@/src/lib/supabase/client';
-import { toAppError } from '@/src/lib/appError';
+import { assertSaved, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 
@@ -27,13 +27,15 @@ export async function addIncidentType(label: string): Promise<void> {
 }
 
 export async function renameIncidentType(id: string, label: string): Promise<void> {
-  const { error } = await supabase.from('incident_types').update({ label: label.trim() }).eq('id', id);
+  const { data, error } = await supabase.from('incident_types').update({ label: label.trim() }).eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 
 export async function setIncidentTypeArchived(id: string, archived: boolean): Promise<void> {
-  const { error } = await supabase.from('incident_types').update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id);
+  const { data, error } = await supabase.from('incident_types').update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 
 export const conditionalUpdateIncidentType = (expected: ListPreimage, patch: ListPatch) =>

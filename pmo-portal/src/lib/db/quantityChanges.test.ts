@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 import { AppError } from '@/src/lib/appError';
 
 /** #2578 quantity change DAL: list filter/order/paging (AC-QCR-024), write payloads (never org_id or an actor), refusals, files. */
@@ -18,7 +19,7 @@ const h = vi.hoisted(() => {
   const storage = { upload: vi.fn(() => Promise.resolve({ error: null })), remove: vi.fn(() => Promise.resolve({ error: null })), createSignedUrl: vi.fn() };
   return { from, rpc, calls, rpcCalls, result, storage };
 });
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc, storage: { from: () => h.storage } } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: (n: string, a?: unknown) => pageable(h.rpc(n, a)), storage: { from: () => h.storage } } }));
 
 import * as dal from './quantityChanges';
 
@@ -210,7 +211,7 @@ describe('AC-QCR detail and derived reads (#2578)', () => {
     await expect(dal.getLimit()).resolves.toBeNull();
     h.result.queue = [{ data: null, error: null }];
     await expect(dal.getLimit()).resolves.toBeNull();
-    h.result.queue = [{ data: null, error: null }];
+    h.result.queue = [{ data: [{ id: 'f1' }], error: null }];
     await dal.archiveFile('f1');
     const upd = h.calls.find(([k]) => k === 'update')?.[1][0] as Record<string, unknown>;
     expect(typeof upd.archived_at).toBe('string');

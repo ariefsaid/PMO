@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 
 const rpc = vi.hoisted(() => vi.fn());
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: (...args: unknown[]) => pageable(rpc(...args)) } }));
 
 import { listOpeningBalances } from './openingBalances';
 

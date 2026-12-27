@@ -129,7 +129,7 @@ vi.mock('@/src/components/meetings/MinutesEditor', async () => {
     const [slashMenuOpen, setSlashMenuOpen] = React.useState(false);
     const [inserted, setInserted] = React.useState<string[]>([]);
     React.useImperativeHandle(ref, () => ({ insertActionItem: (id: string) => { insertActionItem(id); setInserted((items) => [...items, id]); }, getDocument: () => doc.current }), []);
-    React.useEffect(() => onReady(initialBlocks), []); // eslint-disable-line react-hooks/exhaustive-deps
+    React.useEffect(() => onReady(initialBlocks), []); // eslint-disable-line react-hooks/exhaustive-deps -- the stub editor reports its first blocks once on mount
     return (
       <div data-testid="stub-editor" data-editable={String(editable)} data-tasks-external={String(tasksExternal)}>
         {inserted.map((id) => <p key={id}>Action block {id}</p>)}

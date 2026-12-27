@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { companiesPageQuery } from '@/src/lib/routeQueries/useDirectories';
+import { companyQuery } from '@/src/lib/routeQueries/recordDetails';
 import type { CompanyDirectoryPage, CompanyOptionRow, CompanyRow, CompanyType, CompanyInput } from '@/src/lib/db/companies';
 import type { CompanyTypeFilter } from '@/src/lib/listWorkingSet';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -123,8 +124,7 @@ export function useCompany(id: string | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<CompanyRow | null>({
-    queryKey: ['company', orgId, id],
-    queryFn: () => repositories.company.get(id!),
+    ...companyQuery(orgId, id),
     enabled: Boolean(orgId && id),
   });
 }
@@ -184,6 +184,8 @@ export function useProcurementsByVendor(companyId: string | undefined) {
 export interface UpdateCompanyArgs {
   id: string;
   input: CompanyInput;
+  /** The values the form opened with: the save writes only what changed since, and refuses an older copy (#3797). */
+  opened?: Partial<CompanyInput>;
 }
 
 /**
@@ -232,7 +234,7 @@ export function useCompanyMutations() {
   });
 
   const update = useMutation({
-    mutationFn: ({ id, input }: UpdateCompanyArgs) => repositories.company.update(id, input),
+    mutationFn: ({ id, input, opened }: UpdateCompanyArgs) => repositories.company.update(id, input, opened),
     onMutate: ({ input }: UpdateCompanyArgs) => {
       if (input.short_name === undefined && isExternal(input.type)) setPendingPush(beginPush(IDLE_PENDING_PUSH));
     },

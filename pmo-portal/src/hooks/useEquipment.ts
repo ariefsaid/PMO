@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useOrgId } from '@/src/hooks/useOrgId';
+import { equipmentAllocationsQuery, equipmentAssetPagesQuery, equipmentAssetQuery, equipmentCostingQuery, equipmentUsageTotalsQuery } from '@/src/lib/routeQueries/equipmentReads';
 import type { CostingDraft, UsageInput, UsageStatus } from '@/src/lib/db/equipment';
 
 /**
@@ -25,9 +26,7 @@ const namesOne = (q: { assetId?: string; projectId?: string }): boolean => Boole
 export function useEquipmentAssetPages({ withTotal = false, enabled = true }: { withTotal?: boolean; enabled?: boolean } = {}) {
   const orgId = useOrgId();
   const pages = useInfiniteQuery({
-    queryKey: ['equipment-assets', orgId, 'pages'],
-    queryFn: ({ pageParam }) => repositories.equipment.listAssets(pageParam),
-    initialPageParam: 0,
+    ...equipmentAssetPagesQuery(orgId),
     getNextPageParam: (lastPage, pages) => lastPage.truncated
       ? pages.reduce((loaded, page) => loaded + page.rows.length, 0)
       : undefined,
@@ -59,8 +58,7 @@ export function useEquipmentUsage(range: { from: string; to: string; assetId?: s
 export function useEquipmentUsageTotals(q: { projectId?: string; assetId?: string; from: string; to: string }) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['equipment-usage-totals', orgId, q],
-    queryFn: () => repositories.equipment.listUsageTotals(q),
+    ...equipmentUsageTotalsQuery(orgId, q),
     enabled: Boolean(orgId && q.from && q.to) && namesOne(q),
   });
 }
@@ -68,24 +66,21 @@ export function useEquipmentUsageTotals(q: { projectId?: string; assetId?: strin
 export function useEquipmentAsset(id: string | undefined) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['equipment-assets', orgId, 'one', id ?? ''],
-    queryFn: () => repositories.equipment.getAsset(id as string),
+    ...equipmentAssetQuery(orgId, id),
     enabled: Boolean(orgId && id),
   });
 }
 export function useEquipmentCosting(includeHistory = false, assetId?: string) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['equipment-costing', orgId, includeHistory, ...(assetId ? [assetId] : [])],
-    queryFn: () => assetId ? repositories.equipment.listCosting(includeHistory, assetId) : repositories.equipment.listCosting(includeHistory),
+    ...equipmentCostingQuery(orgId, includeHistory, assetId),
     enabled: Boolean(orgId),
   });
 }
 export function useEquipmentAllocations(q: { assetId?: string; projectId?: string; from: string; to: string }) {
   const orgId = useOrgId();
   return useQuery({
-    queryKey: ['equipment-allocations', orgId, q],
-    queryFn: () => repositories.equipment.listAllocations(q),
+    ...equipmentAllocationsQuery(orgId, q),
     enabled: Boolean(orgId && q.from && q.to) && namesOne(q),
   });
 }

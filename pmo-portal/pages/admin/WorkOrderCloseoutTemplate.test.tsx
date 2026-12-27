@@ -6,13 +6,14 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   save: vi.fn(),
+  opened: undefined as unknown,
   may: true,
   failed: false,
   data: [{ name: 'Item one', required: true, targetDays: null }, { name: 'Item two', required: false, targetDays: null }] as unknown,
 }));
 vi.mock('@/src/hooks/useCloseoutChecklist', () => ({
   useCloseoutTemplate: () => ({ data: h.failed ? undefined : h.data, isError: h.failed, refetch: vi.fn() }),
-  useSaveCloseoutTemplate: () => ({ mutateAsync: h.save, isPending: false }),
+  useSaveCloseoutTemplate: () => ({ mutateAsync: (v: { items: unknown; openedItemIds?: string[] }) => { h.opened = v.openedItemIds; return h.save(v.items); }, isPending: false }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.may }));
 import WorkOrderCloseoutTemplate from './WorkOrderCloseoutTemplate';
@@ -24,6 +25,26 @@ beforeEach(() => {
   h.may = true; h.failed = false;
   h.data = [{ name: 'Item one', required: true, targetDays: null }, { name: 'Item two', required: false, targetDays: null }];
   h.save.mockReset().mockResolvedValue(2);
+  h.opened = undefined;
+});
+
+describe('#3797 the editor sends the list it opened', () => {
+  const save = async () => {
+    const user = userEvent.setup(); setup();
+    await user.type(itemField(1).getByRole('textbox', { name: 'Item name' }), '!');
+    await user.click(screen.getByRole('button', { name: 'Save checklist' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalled());
+  };
+  it('sends the ids of the items it opened, so a colleague\'s save is refused by the database', async () => {
+    h.data = [{ id: 'i1', name: 'Item one', required: true, targetDays: null }, { id: 'i2', name: 'Item two', required: false, targetDays: null }];
+    await save();
+    expect(h.opened).toEqual(['i1', 'i2']);
+  });
+  it('an opened list with no items is still sent as empty', async () => {
+    h.data = [{ id: 'i1', name: 'Item one', required: true, targetDays: null }];
+    await save();
+    expect(h.opened).toEqual(['i1']);
+  });
 });
 
 describe('AC-WCO-001 the organisation close-out checklist editor', () => {

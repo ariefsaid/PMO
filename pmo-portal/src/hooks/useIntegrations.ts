@@ -3,6 +3,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { IntegrationBinding, ConnectCredential, IntegrationHealth, ExternalTier, ClickUpListItem, LinkInput, UnlinkInput, ProjectBinding } from '@/src/lib/repositories/types';
 import { useAuth } from '@/src/auth/useAuth';
 import { setProjectBinding } from '@/src/lib/adapterSeam/ownershipCache';
+import { integrationBindingsQuery, integrationHealthKey, integrationHealthQuery } from '@/src/lib/routeQueries/adminReads';
 
 /**
  * The single constructor for the org health cache family (AC-IRUX-009).
@@ -15,7 +16,7 @@ export function integrationHealthQueryKey(
   orgId: string | undefined,
   tier: ExternalTier,
 ): readonly ['integrations', 'health', string | undefined, ExternalTier] {
-  return ['integrations', 'health', orgId, tier];
+  return integrationHealthKey(orgId, tier);
 }
 
 /**
@@ -32,8 +33,7 @@ export function useIntegrations({ loadCompanies = true, projectBindingsRequireCl
 
   // Query: list all bindings for the org
   const { data: bindings = [], isPending, isError, isSuccess, error, refetch } = useQuery<IntegrationBinding[]>({
-    queryKey: ['integrations', 'bindings', orgId],
-    queryFn: () => repositories.integrations.listBindings(orgId!),
+    ...integrationBindingsQuery(orgId),
     enabled: Boolean(orgId),
   });
 
@@ -67,7 +67,7 @@ export function useIntegrations({ loadCompanies = true, projectBindingsRequireCl
   // Helper: fetch health for a specific tier (direct call, not a hook)
   const getHealth = async (tier: ExternalTier): Promise<IntegrationHealth> => {
     if (!orgId) throw new Error('No orgId available');
-    return repositories.integrations.getIntegrationHealth(orgId, tier);
+    return integrationHealthQuery(orgId, tier).queryFn();
   };
 
   // Query: list ClickUp lists for the org

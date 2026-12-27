@@ -4,8 +4,11 @@
  * service client, scoped to the org; nothing here trusts the command's payload for a fact the database owns. A value that
  * cannot be resolved is explicit (`unlinked`, `needs-attention`, a named refusal), never a default or a guess.
  */
+import { readOrgDay } from '../../../pmo-portal/src/lib/adapterSeam/orgDay.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../../pmo-portal/src/lib/appError.ts';
+import { fetchAllPages, fetchAllRowsByKeyset } from '../../../pmo-portal/src/lib/pagedRead.ts';
+import { BY_IDS_CHUNK } from '../../../pmo-portal/src/lib/db/limits.ts';
 import { AdapterError, type AdapterCommand } from '../../../pmo-portal/src/lib/adapterSeam/contract.ts';
 import { resolveExternalRef, type ExternalRefsLookupClient } from '../../../pmo-portal/src/lib/adapterSeam/refs.ts';
 import { parseOdooExternalRef } from '../../../pmo-portal/src/lib/adapterSeam/odoo/purchase/anchors.ts';
@@ -65,10 +68,31 @@ async function orderCtx(sc: SupabaseClient, orgId: string, c: CaseRow, resolved:
     if (account.status !== 'resolved') return refuse(account.status === 'unlinked' ? 'project-unlinked' : 'project-needs-attention');
     costAccountId = account.accountId;
   }
-  return { companyId: resolved.companyId, currencyId, itemMap: asMap(resolved.config.item_map), unitMap: asMap(resolved.config.unit_map), costAccountId, taxIds: asIds(resolved.config.purchase_tax_ids) };
+  const today = await readOrgDay(sc, orgId);   // the date of an order or bill that carries none is the organisation's day (#3804)
+  return { today, companyId: resolved.companyId, currencyId, itemMap: asMap(resolved.config.item_map), unitMap: asMap(resolved.config.unit_map), costAccountId, taxIds: asIds(resolved.config.purchase_tax_ids) };
 }
 
 type ItemRow = { name: string; quantity: number; rate: number; description: string | null };
+
+type PoLineRow = { boq_item_id: string; quantity: number | string; rate: number | string; unit: string };
+
+/** Every line of one order revision: the API returns 1,000 rows at most, and a line left out is a line Odoo sets to 0 (#3793). */
+const readRevisionLines = (sc: SupabaseClient, orgId: string, poId: string, revision: number, reason: string): Promise<PoLineRow[]> =>
+  fetchAllPages<PoLineRow>((from, to) => sc.from('purchase_order_lines').select('boq_item_id,quantity,rate,unit')
+    .eq('org_id', orgId).eq('po_id', poId).eq('revision', revision).order('boq_item_id').range(from, to)).catch(() => refuse(reason));
+
+type BoqRow = { id: string; item_code: string; description: string | null };
+
+/** The BoQ items behind order lines, by id, in groups that keep the request address short. */
+async function readBoqItems(sc: SupabaseClient, orgId: string, ids: readonly string[], reason: string): Promise<Map<string, BoqRow>> {
+  const found = new Map<string, BoqRow>();
+  for (let i = 0; i < ids.length; i += BY_IDS_CHUNK) {
+    const { data, error } = await sc.from('boq_items').select('id,item_code,description').eq('org_id', orgId).in('id', ids.slice(i, i + BY_IDS_CHUNK));
+    if (error) return refuse(reason);
+    for (const row of (data ?? []) as BoqRow[]) found.set(row.id, row);
+  }
+  return found;
+}
 
 /**
  * One identity for a PO line across create and revise (FR-OPP-016): a revision can only name a line by its BoQ item, so a PO that
@@ -77,13 +101,8 @@ type ItemRow = { name: string; quantity: number; rate: number; description: stri
  */
 async function readPoLines(sc: SupabaseClient, orgId: string, poId: unknown): Promise<ItemRow[]> {
   if (typeof poId !== 'string' || poId === '') return [];
-  const lines = await sc.from('purchase_order_lines').select('boq_item_id,quantity,rate').eq('org_id', orgId).eq('po_id', poId).eq('revision', 1).order('boq_item_id');
-  if (lines.error) return refuse('lines-unreadable');
-  const rows = (lines.data ?? []) as Array<{ boq_item_id: string; quantity: number | string; rate: number | string }>;
-  if (rows.length === 0) return [];
-  const boq = await sc.from('boq_items').select('id,item_code,description').eq('org_id', orgId).in('id', rows.map((l) => l.boq_item_id));
-  if (boq.error) return refuse('lines-unreadable');
-  const byId = new Map((boq.data as Array<{ id: string; item_code: string; description: string | null }>).map((b) => [b.id, b]));
+  const rows = await readRevisionLines(sc, orgId, poId, 1, 'lines-unreadable');
+  const byId = await readBoqItems(sc, orgId, rows.map((l) => l.boq_item_id), 'lines-unreadable');
   return rows.map((l) => {
     const item = byId.get(l.boq_item_id) ?? refuse('lines-unreadable');
     return { name: item.item_code, quantity: Number(l.quantity), rate: Number(l.rate), description: item.description };
@@ -94,10 +113,12 @@ async function readPoLines(sc: SupabaseClient, orgId: string, poId: unknown): Pr
 async function readOrderFacts(sc: SupabaseClient, orgId: string, procurementId: unknown, poId?: unknown): Promise<{ c: CaseRow; items: ItemRow[]; vendor: string | null }> {
   const c = await readCase(sc, orgId, procurementId);
   const own = await readPoLines(sc, orgId, poId);
-  const items = own.length ? { data: own, error: null } : await sc.from('procurement_items').select('name,quantity,rate,description').eq('org_id', orgId).eq('procurement_id', procurementId as string).order('id');
-  if (items.error) return refuse('lines-unreadable');
+  const items: ItemRow[] = own.length ? own : await fetchAllRowsByKeyset<ItemRow & { id: string }>((afterId, limit) => {
+    const query = sc.from('procurement_items').select('id,name,quantity,rate,description').eq('org_id', orgId).eq('procurement_id', procurementId as string);
+    return (afterId === null ? query : query.gt('id', afterId)).order('id').limit(limit);
+  }).catch(() => refuse('lines-unreadable'));
   const vendor = c.vendor_id ? await resolveExternalRef(sc as unknown as ExternalRefsLookupClient, orgId, 'companies', c.vendor_id) : null;
-  return { c, items: items.data as ItemRow[], vendor };
+  return { c, items, vendor };
 }
 
 /** Line subtotal in cents, rounded per line as Odoo rounds a line subtotal. */
@@ -145,17 +166,15 @@ export async function resolveOdooReviseInputs(sc: SupabaseClient, orgId: string,
   const orderRef = await resolveExternalRef(sc as unknown as ExternalRefsLookupClient, orgId, 'procurement', poId);
   const orderId = parseOdooExternalRef('purchase.order', orderRef);
   if (orderId === null) return refuse('order-not-in-odoo');
-  const lines = await sc.from('purchase_order_lines').select('boq_item_id,quantity,rate,unit').eq('org_id', orgId).eq('po_id', poId).eq('revision', revision as number).order('boq_item_id');
-  if (lines.error || !lines.data?.length) return refuse('revision-lines-missing');
-  const boq = await sc.from('boq_items').select('id,item_code').eq('org_id', orgId).in('id', lines.data.map((l: { boq_item_id: string }) => l.boq_item_id));
-  if (boq.error) return refuse('revision-lines-missing');
-  const codes = new Map((boq.data as Array<{ id: string; item_code: string }>).map((b) => [b.id, b.item_code]));
+  const lines = await readRevisionLines(sc, orgId, poId, revision as number, 'revision-lines-missing');
+  if (lines.length === 0) return refuse('revision-lines-missing');
+  const byId = await readBoqItems(sc, orgId, lines.map((l) => l.boq_item_id), 'revision-lines-missing');
   const c = await readCase(sc, orgId, (po.data as { procurement_id: string }).procurement_id);
   return {
     orderId,
     ctx: await orderCtx(sc, orgId, c, resolved, currencyId),
-    lines: (lines.data as Array<{ boq_item_id: string; quantity: number | string; rate: number | string; unit: string }>).map((l) => ({
-      itemRef: codes.get(l.boq_item_id) ?? refuse('revision-lines-missing'), quantity: String(l.quantity), rate: String(l.rate), unit: l.unit,
+    lines: lines.map((l) => ({
+      itemRef: byId.get(l.boq_item_id)?.item_code ?? refuse('revision-lines-missing'), quantity: String(l.quantity), rate: String(l.rate), unit: l.unit,
     })),
   };
 }

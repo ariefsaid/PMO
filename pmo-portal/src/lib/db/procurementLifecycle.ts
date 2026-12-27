@@ -1,6 +1,7 @@
 import { getPlanPurchaseSubmitContext, type PlanPurchaseSubmitContext } from './equipmentPlans';
 import { supabase } from '@/src/lib/supabase/client';
 import { arePricesHidden, maskSelection, priceSource, waitForPriceVisibility } from '@/src/lib/priceReadPath';
+import { completeNestedLists } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import type { ProcurementRow, ProcurementWithRefs } from './procurements';
 import { attachApprovalRoutes } from './approvalRoutes';
@@ -210,7 +211,9 @@ export async function getProcurementDetail(id: string, opts?: { lean?: boolean }
     .eq('id', id)
     .single();
   if (error) throwRpc(error);
-  const row = data as unknown as ProcurementDetail;
+  const [row] = await completeNestedLists([data as unknown as ProcurementDetail], 'items', (purchase, from, to) =>
+    supabase.from(priceSource('procurement_items') as 'procurement_items').select('*').eq('procurement_id', purchase.id)
+      .order('created_at').order('id').range(from, to));
   const base = { ...row, quotations: pricesHidden ? [] : row.quotations ?? [] };
   // lean: the approvals preview shows the record's lines and budget impact only, so the route, payment-ceiling and
   // plan-purchase reads (which only the record page uses) are not issued.
@@ -241,7 +244,7 @@ export async function transitionProcurement(
     p_id: id,
     p_to: to,
     p_notes: notes,
-  })) as unknown as { data: null; error: RpcErrorLike | null };
+  })) as { data: null; error: RpcErrorLike | null };
   if (error) throwRpc(error);
 }
 
@@ -254,7 +257,7 @@ export async function isPreCutoverProcurement(procurementId: string, invoiceId?:
   const { data, error } = (await supabase.rpc('pre_cutover_procurement', {
     p_procurement_id: procurementId,
     ...(invoiceId ? { p_invoice_id: invoiceId } : {}),
-  })) as unknown as { data: boolean | null; error: RpcErrorLike | null };
+  })) as { data: boolean | null; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data === true;
 }
@@ -270,7 +273,7 @@ export async function setProcurementInvoiceEfaktur(
     p_invoice_id: invoiceId,
     p_efaktur_number: efakturNumber as string,
     p_efaktur_date: efakturDate as string,
-  })) as unknown as { data: null; error: RpcErrorLike | null };
+  })) as { data: null; error: RpcErrorLike | null };
   if (error) throwRpc(error);
 }
 
@@ -295,7 +298,7 @@ export async function createQuotation(
     p_import_key: importKey,
     p_import_batch_id: importBatchId,
     p_imported_at: importedAt,
-  })) as unknown as { data: Tables<'procurement_quotations'>; error: RpcErrorLike | null };
+  })) as { data: Tables<'procurement_quotations'>; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }
@@ -322,7 +325,7 @@ export async function createReceipt(
     p_import_key: importKey,
     p_import_batch_id: importBatchId,
     p_imported_at: importedAt,
-  })) as unknown as { data: ProcurementReceiptRow; error: RpcErrorLike | null };
+  })) as { data: ProcurementReceiptRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }
@@ -408,7 +411,7 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<Procurem
     ...(input.withheldAmount
       ? { p_withheld_amount: input.withheldAmount, ...(input.withheldPphType ? { p_withheld_pph_type: input.withheldPphType } : {}) }
       : {}),
-  })) as unknown as { data: ProcurementInvoiceRow; error: RpcErrorLike | null };
+  })) as { data: ProcurementInvoiceRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }
@@ -457,7 +460,7 @@ export async function captureVendorInvoice(
     ...(input.withheldAmount
       ? { p_withheld_amount: input.withheldAmount, ...(input.withheldPphType ? { p_withheld_pph_type: input.withheldPphType } : {}) }
       : {}),
-  })) as unknown as { data: ProcurementInvoiceRow; error: RpcErrorLike | null };
+  })) as { data: ProcurementInvoiceRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
 }

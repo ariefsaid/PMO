@@ -28,6 +28,9 @@ function viewport(desktop = true) {
 function page(path = '/projects?view=table') {
   return render(<MemoryRouter initialEntries={[path]}><ToastProvider><Projects /></ToastProvider></MemoryRouter>);
 }
+// The toolbar loads its filter builder on demand. Load it first, so a slow load does not use up a test's wait.
+await import('../projects/ProjectFilterBuilder');
+
 beforeEach(() => { sessionStorage.clear(); viewport(); state.isPending = false; state.isError = false; });
 
 describe('UIP-003 project recognition', () => {

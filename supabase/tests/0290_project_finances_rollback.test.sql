@@ -23,6 +23,8 @@ values ('02900000-0000-0000-0000-000000000001','sales_invoice','02900000-0000-00
 
 -- 0410 (#1471) replaced assign_sales_invoice_project / the mirror guard / get_project_finances, so rolling back 0290 at head
 -- means rolling back 0410 first (reverse order), exactly as an operator would.
+-- 3111 (#3800) added billing_kind to the billed-work view, so its rollback comes first.
+\ir 3111_billed_view_down.inc
 \set bk_embedded 1
 \ir 0410_billing_kinds_down_runner.sql
 \set pfin_embedded 1

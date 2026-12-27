@@ -22,7 +22,9 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { PageHeader } from '@/src/components/templates/PageHeader';
-import { FormSection, FormGrid, FormBar, useEntityForm } from '@/src/components/blocks/form';
+import { FormSection, FormGrid, FormBar, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
+import { isStaleRefusal } from '@/src/lib/staleRefusal';
 import { TextArea, TextField, SelectField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useClientCompanies, useProjectManagers } from '@/src/hooks/useProjects';
 import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';
@@ -205,7 +207,8 @@ export interface ProjectFormModalProps {
   /** Create handler — receives the full CreateProjectInput (mode="create"). */
   onSubmit?: (input: CreateProjectInput) => Promise<void>;
   /** Edit-header handler — receives id + ProjectHeaderInput (mode="editHeader"). */
-  onSave?: (id: string, input: ProjectHeaderInput) => Promise<void>;
+  /** `opened` is the project as the form opened it: only changed fields are written, and an older copy is refused (#3797). */
+  onSave?: (id: string, input: ProjectHeaderInput, opened?: ProjectFormInitial) => Promise<void>;
   /** Return the reason to keep it on the form, beside the entries it is about; return nothing when the host shows it. */
   onError: (err: unknown) => string | void;
   /**
@@ -232,6 +235,10 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
 }) => {
   const classificationOptions = useProjectClassificationOptions();
   const isEdit = mode === 'editHeader';
+  // The project as the form opened it, and the in-form notice for a refused older copy (#3797).
+  const [opened] = useState(() => initial);
+  const staleSaveError = useStaleSaveError(onClose);
+  const [staleError, setStaleError] = useState<SubmitError | null>(null);
   const { t } = useTranslation(['common', 'projects', 'boardDrag']);
   const today = useOrgToday();
   const statusLabel = useProjectStatusLabel();
@@ -457,6 +464,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setRefusal(null);
+    setStaleError(null);
     void form.handleSubmit(async (values) => {
       try {
         const classification = {
@@ -482,7 +490,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
               ? { receipt_withholding_article: values.receiptWithholdingArticle === 'pph23' || values.receiptWithholdingArticle === 'pph4_2' ? values.receiptWithholdingArticle : null }
               : {}),
           };
-          await onSave(initial.id, input);
+          await onSave(initial.id, input, opened);
         } else if (onSubmit) {
           if (numberProposal.status !== 'success' || !values.pmoProjectNumber.trim()) return;
           const base = withDefaultProjectManager({
@@ -541,6 +549,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
         }
         const reason = onError(err);
         setRefusal(reason ?? null);
+        if (isStaleRefusal(err)) setStaleError(staleSaveError(err, { headline: '' }));
         const fact = failure.code ? WON_REFUSALS[failure.code] : undefined;
         if (fact && reason) setRefusedFact({ field: fact, value: values[fact], message: reason });
       }
@@ -1010,6 +1019,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
       onClose={onClose}
       loading={form.isSubmitting}
       dirty={form.isDirty}
+      submitError={staleError}
       submitDisabled={submitDisabled}
       errorSummary={errorSummary.length ? errorSummary : undefined}
     >

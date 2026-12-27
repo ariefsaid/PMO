@@ -95,22 +95,22 @@ describe('material request writes', () => {
     const { result } = renderHook(() => useMaterialRequestMutations(), { wrapper });
     const header = { workOrderId: 'wo1', neededBy: '2026-11-25', toWarehouseId: null, note: null };
     await act(async () => {
-      await result.current.saveDraft.mutateAsync({ id: null, header, lines: [], clientRequestId: 'c1' });
+      await result.current.saveDraft.mutateAsync({ id: null, header, lines: [], clientRequestId: 'c1', openedLineIds: ['l1'] });
       await result.current.submit.mutateAsync({ id: 'mr1', clientRequestId: 'c2' });
       await result.current.decide.mutateAsync({ id: 'mr1', position: 2, decision: 'return', reason: 'split it', sourceWarehouseId: 'wh1' });
       await result.current.cancel.mutateAsync({ id: 'mr1', reason: 'not needed' });
       await result.current.retryTransfer.mutateAsync({ id: 'mr1', sourceWarehouseId: 'wh1' });
-      await result.current.setChain.mutateAsync([{ role: 'Engineer', jobRole: null, label: 'Plan check', onlyOverPlan: false }]);
+      await result.current.setChain.mutateAsync({ steps: [{ role: 'Engineer', jobRole: null, label: 'Plan check', onlyOverPlan: false }], openedStepIds: ['s1'] });
       await result.current.setCutoff.mutateAsync('12:00');
       await result.current.setStandIn.mutateAsync({ delegatorId: 'u1', standInId: 'u2', startsOn: '2026-11-20', endsOn: '2026-11-27' });
       await result.current.revokeStandIn.mutateAsync('s1');
     });
-    expect(h.repo.saveDraft).toHaveBeenCalledWith(null, header, [], 'c1');
+    expect(h.repo.saveDraft).toHaveBeenCalledWith(null, header, [], 'c1', ['l1']);
     expect(h.repo.submit).toHaveBeenCalledWith('mr1', 'c2');
     expect(h.repo.decideStep).toHaveBeenCalledWith('mr1', 2, 'return', { reason: 'split it', sourceWarehouseId: 'wh1' });
     expect(h.repo.cancel).toHaveBeenCalledWith('mr1', 'not needed');
     expect(h.repo.retryTransfer).toHaveBeenCalledWith('mr1', 'wh1');
-    expect(h.repo.setChain).toHaveBeenCalled();
+    expect(h.repo.setChain).toHaveBeenCalledWith([{ role: 'Engineer', jobRole: null, label: 'Plan check', onlyOverPlan: false }], ['s1']);
     expect(h.repo.setCutoff).toHaveBeenCalledWith('12:00');
     expect(h.repo.setStandIn).toHaveBeenCalledWith({ delegatorId: 'u1', standInId: 'u2', startsOn: '2026-11-20', endsOn: '2026-11-27' });
     expect(h.repo.revokeStandIn).toHaveBeenCalledWith('s1');

@@ -2,7 +2,8 @@ import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { rankSearchRows, searchWordFilters } from '@/src/lib/searchWords';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
-import type { Tables } from '@/src/lib/supabase/database.types';
+import { updateFromOpened } from './openedWrite';
+import type { Tables, TablesUpdate } from '@/src/lib/supabase/database.types';
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from './projectTransitions';
 import type { TaxTreatment } from './procurementLifecycle';
 import type { ProjectClassification } from '../projectClassification';
@@ -36,12 +37,12 @@ export interface ProjectVatEditability {
 export async function getProjectVatEditability(id: string): Promise<ProjectVatEditability> {
   const { data: raw, error } = await supabase.rpc('get_project_vat_editability', { p_id: id });
   if (error) throwWrite(error as PostgrestErrorLike);
-  const data = raw as unknown as Record<string, unknown> | null;
+  const data = raw as Partial<ProjectVatEditability> | null;
   if (!data || typeof data.eligible !== 'boolean' || typeof data.hasInvoices !== 'boolean'
       || ![null, 'vat-live-invoice', 'vat-command-pending'].includes(data.reason as string | null)) {
     throw new Error('Project VAT editability is unavailable');
   }
-  return data as unknown as ProjectVatEditability;
+  return data as ProjectVatEditability;
 }
 export type ProjectStatus = ProjectRow['status'];
 
@@ -330,9 +331,9 @@ export async function listProjectIdentitiesByIds(ids: readonly string[], client:
  * the identity map short and make existing projects look unknown. Ordered by `id` so the
  * scan is total (the previous read had no order at all).
  */
-export async function listProjectIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name'>>> {
-  return fetchAllPages<Pick<ProjectRow, 'id' | 'name'>>((from, to) =>
-    supabase.from('projects').select('id,name').order('id', { ascending: true }).range(from, to),
+export async function listProjectIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name' | 'client_id'>>> {
+  return fetchAllPages<Pick<ProjectRow, 'id' | 'name' | 'client_id'>>((from, to) =>
+    supabase.from('projects').select('id,name,client_id').order('id', { ascending: true }).range(from, to),
   );
 }
 
@@ -353,7 +354,7 @@ export async function getProject(id: string, client: typeof supabase = supabase,
   const query = client.from('projects').select(`${SELECT}, value_author:profiles!projects_contract_value_set_by_fkey(full_name)`).eq('id', id);
   const { data, error } = await (orgId ? query.eq('org_id', orgId) : query).maybeSingle();
   if (error) throw toAppError(error);
-  return (data as unknown as ProjectWithRefs) ?? null;
+  return (data as ProjectWithRefs) ?? null;
 }
 
 /**
@@ -439,7 +440,7 @@ export async function listProjectsByClient(clientId: string): Promise<ProjectWit
     .select(SELECT)
     .eq('client_id', clientId);
   if (error) throw toAppError(error);
-  return (data ?? []) as unknown as ProjectWithRefs[];
+  return (data ?? []) as ProjectWithRefs[];
 }
 
 /**
@@ -449,10 +450,12 @@ export async function listProjectsByClient(clientId: string): Promise<ProjectWit
  * RPC-only `status`/`decided_at`/`customer_contract_ref`/`contract_date` columns (0008 grant).
  * Throws an `AppError` (code preserved) on failure.
  */
-export async function updateProjectHeader(id: string, input: ProjectHeaderInput): Promise<void> {
-  const { data, error } = await supabase
-    .from('projects')
-    .update({
+export async function updateProjectHeader(id: string, input: ProjectHeaderInput, opened?: Partial<ProjectHeaderInput>): Promise<void> {
+  await updateFromOpened({
+    id, opened, notFound: 'Project not found or you do not have permission to edit it.',
+    write: (patch) => supabase.from('projects').update(patch as TablesUpdate<'projects'>),
+    read: (columns, rowId) => supabase.from('projects').select(columns).eq('id', rowId).maybeSingle(),
+    next: {
       name: input.name,
       ...(input.short_name !== undefined ? { short_name: input.short_name?.trim() || null } : {}),
       code: input.code,
@@ -468,11 +471,8 @@ export async function updateProjectHeader(id: string, input: ProjectHeaderInput)
       ...(input.award_type !== undefined ? { award_type: input.award_type } : {}),
       ...(input.bidding_entity !== undefined ? { bidding_entity: input.bidding_entity } : {}),
       ...(input.receipt_withholding_article !== undefined ? { receipt_withholding_article: input.receipt_withholding_article } : {}),
-    })
-    .eq('id', id)
-    .select('id');
-  if (error) throwWrite(error);
-  assertWriteLanded(data, 'Project not found or you do not have permission to edit it.');
+    },
+  });
 }
 
 /** Update an open opportunity's independent % Get estimate. */

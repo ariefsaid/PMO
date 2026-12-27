@@ -37,6 +37,7 @@ function routes(w: World, seen: string[] = []): MockRoute[] {
     supabaseSelect('procurements', () => log('case', w.caseRow === null ? none() : one({ code: 'PRC-001', project_id: PROJECT, vendor_id: VENDOR, currency: 'IDR', ...w.caseRow }))),
     supabaseSelect('procurement_items', () => log('items', jsonResponse([{ name: 'Cable tray', quantity: 4, rate: 10, description: null }, { name: 'Bolt', quantity: 2, rate: 5, description: 'M8' }]))),
     supabaseSelect('external_refs', (c) => log('refs', (param(c, 'domain') === 'companies' ? w.vendorRef : w.poRef) ? one({ external_record_id: param(c, 'domain') === 'companies' ? w.vendorRef : w.poRef }) : none())),
+    supabaseSelect('organizations', () => one({ default_timezone: 'Asia/Jakarta' })),   // the organisation day for a document with no date (#3804)
     supabaseSelect('purchase_orders', () => log('po', one({ procurement_id: CASE }))),
     supabaseSelect('purchase_order_lines', (c) => log('rev', jsonResponse(param(c, 'revision') === '1' ? w.createLines ?? [] : w.revisionLines ?? [{ boq_item_id: BOQ, quantity: '6.000', rate: '10.00', unit: 'm' }]))),
     supabaseSelect('boq_items', () => log('boq', jsonResponse(w.boq ?? [{ id: BOQ, item_code: 'Cable tray', description: 'Cable tray 300mm' }]))),
@@ -71,7 +72,9 @@ describe('FR-ODC-102 the project cost account resolves, or says why not', () => 
 describe('AC-OPP-010 / 013 / 014 the order inputs', () => {
   it('the case\'s vendor, lines, project account and the org\'s mappings, as the order body needs them', async () => {
     const r = await withFetchMock(routes({ link: '101', vendorRef: 'Vendor:9' }), () => resolveOdooOrderInputs(sc(), ORG, cmd({ procurementId: CASE, referenceNumber: 'PO-77', date: '2026-12-01' }), RESOLVED, CURRENCY_ID));
-    assertEquals(r.ctx, { companyId: 1, currencyId: CURRENCY_ID, itemMap: CONFIG.item_map, unitMap: CONFIG.unit_map, costAccountId: '101', taxIds: [7] });
+    const { today, ...ctx } = r.ctx;
+    assertEquals(today, new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()));   // the organisation's day, not the UTC day (#3804)
+    assertEquals(ctx, { companyId: 1, currencyId: CURRENCY_ID, itemMap: CONFIG.item_map, unitMap: CONFIG.unit_map, costAccountId: '101', taxIds: [7] });
     assertEquals(r.input, {
       vendor: 'Vendor:9', caseNumber: 'PRC-001', vendorReference: 'PO-77', expectedDate: '2026-12-01', projectIds: [PROJECT],
       lines: [{ name: 'Cable tray', quantity: 4, rate: 10, description: null }, { name: 'Bolt', quantity: 2, rate: 5, description: 'M8' }],
@@ -231,6 +234,7 @@ describe('AC-OPP-040 / 042 / 046 the bill inputs', () => {
   function billRoutes(w: BillWorld, seen: string[] = []): MockRoute[] {
     const log = (n: string, r: Response) => { seen.push(n); return r; };
     return [
+      supabaseSelect('organizations', () => one({ default_timezone: 'Asia/Jakarta' })),   // the organisation day (#3804)
       supabaseSelect('external_project_bindings', () => log('binding', one({ external_container_id: '101' }))),
       supabaseSelect('external_master_records', (c) => param(c, 'kind') === 'tax'
         ? log('taxes', jsonResponse((w.mirror ?? MIRROR).map((m) => ({ active: true, tombstoned_at: null, ...m }))))
@@ -366,5 +370,54 @@ describe('AC-OPP-040 / 042 / 046 the bill inputs', () => {
 
   it('the composite facts: the case\'s vendor partner, the untaxed total and the line count the bill is made of', async () => {
     assertEquals(await withFetchMock(billRoutes({}), () => billCompositeFacts(sc(), ORG, { procurementId: CASE })), { partnerId: 9, amount: '50.00', lineCount: 2 });
+  });
+});
+
+describe('#3793 an order longer than one API page keeps every line', () => {
+  const N = 1500;
+  const ids = Array.from({ length: N }, (_, i) => `b0000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+  const lines = ids.map((id) => ({ boq_item_id: id, quantity: '1.000', rate: '2.00', unit: 'm' }));
+  /** Like the API: a page holds at most 1,000 rows, and a longer list is cut without an error. */
+  const page = <T>(rows: T[], c: FetchCall) => {
+    const from = Number(c.url.searchParams.get('offset') ?? 0);
+    return jsonResponse(rows.slice(from, from + Math.min(1000, Number(c.url.searchParams.get('limit') ?? 1000))));
+  };
+  const long = (own: boolean, failSecondPage = false): MockRoute[] => {
+    const cut = <T>(rows: T[], c: FetchCall) => failSecondPage && Number(c.url.searchParams.get('offset') ?? 0) > 0 ? jsonResponse({ message: 'boom' }, { status: 500 }) : page(rows, c);
+    return [
+      supabaseSelect('purchase_order_lines', (c) => cut(own ? lines : [], c)),
+      supabaseSelect('procurement_items', (c) => {
+        const after = c.url.searchParams.get('id')?.replace(/^gt\./, '') ?? '';
+        if (failSecondPage && after) return jsonResponse({ message: 'boom' }, { status: 500 });
+        return page(ids.filter((id) => id > after).map((id) => ({ id, name: id, quantity: 1, rate: 2, description: null })), c);
+      }),
+      supabaseSelect('boq_items', (c) => {
+        assert(c.url.href.length < 8000, 'the request address stays short enough for the gateway');
+        const asked = new Set(c.url.searchParams.get('id')!.replace(/^in\.\(|\)$/g, '').split(','));
+        return page(ids.filter((id) => asked.has(id)).map((id) => ({ id, item_code: id, description: null })), c);
+      }),
+      ...routes({ link: '101', vendorRef: 'Vendor:9', poRef: 'purchase.order:312' }),
+    ];
+  };
+  const revise = { domain: 'procurement', operation: 'revise', record: { id: 'r-1', poId: PO, revision: 2 } } as unknown as AdapterCommand;
+
+  it('a create sends every line, from the order or from the case', async () => {
+    for (const own of [true, false]) {
+      const r = await withFetchMock(long(own), () => resolveOdooOrderInputs(sc(), ORG, cmd({ procurementId: CASE }), RESOLVED, CURRENCY_ID));
+      assertEquals(new Set(r.input.lines.map((l) => l.name)).size, N);
+    }
+  });
+  it('the facts that find an order again count every line', async () => {
+    assertEquals(await withFetchMock(long(true), () => orderCompositeFacts(sc(), ORG, { id: PO, procurementId: CASE })), { partnerId: 9, amount: '3000.00', lineCount: N });
+  });
+  it('a revision names every line, so none is set to quantity 0 in Odoo', async () => {
+    const r = await withFetchMock(long(true), () => resolveOdooReviseInputs(sc(), ORG, revise, RESOLVED, CURRENCY_ID));
+    assertEquals(new Set(r.lines.map((l) => l.itemRef)).size, N);
+  });
+  it('a page that fails refuses the command, never a part of the order', async () => {
+    const e1 = await assertRejects(() => withFetchMock(long(true, true), () => resolveOdooReviseInputs(sc(), ORG, revise, RESOLVED, CURRENCY_ID)), Error);
+    assert(e1.message.includes('revision-lines-missing'));
+    const e2 = await assertRejects(() => withFetchMock(long(false, true), () => resolveOdooOrderInputs(sc(), ORG, cmd({ procurementId: CASE }), RESOLVED, CURRENCY_ID)), Error);
+    assert(e2.message.includes('lines-unreadable'));
   });
 });

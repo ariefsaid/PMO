@@ -1,14 +1,15 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { repositories } from '@/src/lib/repositories';
+import { quantityChangesListQuery } from '@/src/lib/routeQueries/siteReads';
 import type { QcrFileKind, QcrListFilter, QcrRaiseInput, QcrRequest } from '@/src/lib/db/quantityChanges';
 
 /** #2578 quantity change hooks. Keys are org-scoped (FR-QRY-002); every mutation refreshes the whole family. */
 const root = (orgId: string | undefined) => ['quantity-changes', orgId] as const;
 export const qcrKeys = {
   root,
-  list: (orgId: string | undefined, filter: QcrListFilter, page: number) => [...root(orgId), 'list', filter, page] as const,
+  list: (orgId: string | undefined, filter: QcrListFilter, page: number) => quantityChangesListQuery(orgId, filter, page).queryKey,
   detail: (orgId: string | undefined, id: string | undefined) => [...root(orgId), 'detail', id] as const,
   over: (orgId: string | undefined, projectId: string | undefined, onlyOver: boolean) => [...root(orgId), 'over', projectId, onlyOver] as const,
   budget: (orgId: string | undefined, workOrderId: string | undefined) => [...root(orgId), 'budget', workOrderId] as const,
@@ -20,7 +21,8 @@ export const qcrKeys = {
 const repo = () => repositories.quantityChange;
 
 export function useQuantityChangeRequests(filter: QcrListFilter, page: number) {
-  return useOrgQuery(['quantity-changes', 'list', filter, page], () => repo().list(filter, page));
+  const orgId = useOrgId();
+  return useQuery({ ...quantityChangesListQuery(orgId, filter, page), enabled: Boolean(orgId) });
 }
 export function useQuantityChangeRequest(id: string | undefined) {
   return useOrgQuery(['quantity-changes', 'detail', id], () => repo().get(id as string), { enabled: Boolean(id) });
@@ -55,7 +57,7 @@ export function useQuantityChangeMutations() {
   const opts = { onSuccess: refresh };
   return {
     raise: useMutation({ mutationFn: (input: QcrRaiseInput) => repo().raise(input), ...opts }),
-    updateDraft: useMutation({ mutationFn: (v: { id: string; lines: QcrRaiseInput['lines'] | null; note?: string | null }) => repo().updateDraft(v.id, v.lines, v.note), ...opts }),
+    updateDraft: useMutation({ mutationFn: (v: { id: string; lines: QcrRaiseInput['lines'] | null; note?: string | null; openedLineIds?: readonly string[] }) => repo().updateDraft(v.id, v.lines, v.note, v.openedLineIds), ...opts }),
     submit: useMutation({ mutationFn: (id: string) => repo().submit(id), ...opts }),
     approve: useMutation({ mutationFn: (id: string) => repo().approve(id), ...opts }),
     returnRequest: useMutation({ mutationFn: (v: { id: string; reason: string }) => repo().returnRequest(v.id, v.reason), ...opts }),

@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { repositories } from '@/src/lib/repositories';
+import { orgProfilesQuery } from '@/src/lib/routeQueries/useTasks';
 import type { ProfileRow } from '@/src/lib/db/profiles';
 import { useAuth } from '@/src/auth/useAuth';
 
@@ -13,7 +13,7 @@ export function useOrgProfilesLoader(): () => Promise<ProfileRow[]> {
   const qc = useQueryClient();
   const orgId = useAuth().currentUser?.org_id;
   return useCallback(
-    () => qc.fetchQuery({ queryKey: ['org-profiles', orgId], queryFn: () => repositories.profile.listOrgProfiles(), staleTime: 5 * 60_000 }),
+    () => qc.fetchQuery(orgProfilesQuery(orgId)),
     [qc, orgId],
   );
 }

@@ -7,6 +7,7 @@ import { moneyFigure } from '@/src/lib/dashboardMoney';
 import { formatUtcMonthYearFull } from '@/src/lib/format';
 import { TREND_MONTHS, type InvoicedTrend } from '@/src/lib/dashboardTrend';
 import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 
 const W = 400;
 const H = 88;
@@ -80,6 +81,38 @@ export const InvoicedTrendTile: React.FC<{ trend: InvoicedTrend; /** Inside a ca
           </div>
         </div>
       )}
+    </section>
+  );
+};
+
+/**
+ * The tile's loading state: the same frame and the same text and chart slots as the tile, so its height comes from
+ * the tile's own classes and not from a typed number. A text slot is one line of the tile's text size.
+ */
+export const InvoicedTrendTileLoading: React.FC<{ bare?: boolean; compact?: boolean }> = ({ bare = false, compact = false }) => {
+  const { t } = useTranslation();
+  const line = (width: string) => <Skeleton className={cn('inline-block h-3 align-middle', width)} />;
+  const label = <span className="sr-only">{t('ui.listState.loading', 'Loading…')}</span>;
+  if (compact) return (
+    <section aria-busy="true" data-testid="invoiced-trend-loading" data-compact="true" className="grid min-w-0 gap-1">
+      {label}
+      <p className="text-control">{line('w-40')}</p>
+      <Skeleton className="h-14 w-full" />
+      <div aria-hidden="true" className="flex justify-between gap-3 text-control"><span>{line('w-24')}</span><span>{line('w-24')}</span></div>
+    </section>
+  );
+  return (
+    <section aria-busy="true" data-testid="invoiced-trend-loading" className={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-4', !bare && 'rounded-card border border-border bg-card px-4 pb-3.5 pt-4')}>
+      {label}
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <span className="text-control">{line('w-56')}</span>
+        <div className={FIGURE_LINE_CLASS}><Skeleton className="h-8 w-40" /></div>
+        <p className="text-control">{line('w-48')}</p>
+      </div>
+      <div className="flex min-w-0 basis-72 flex-1 flex-col gap-1.5 sm:max-w-lg">
+        <Skeleton className="aspect-[400/88] w-full" />
+        <div aria-hidden="true" className="flex justify-between gap-3 text-control"><span>{line('w-24')}</span><span>{line('w-24')}</span></div>
+      </div>
     </section>
   );
 };

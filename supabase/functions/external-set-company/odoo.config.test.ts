@@ -7,7 +7,7 @@ import { afterAll, describe, it } from '@std/testing/bdd';
 import { assertEquals } from '@std/assert';
 import { handleSetCompanyRequest, setTestJwks } from './index.ts';
 import {
-  createAuthedRequest, createJwtAuthority, createTestJwksResolver, installEdgeEnv, jsonResponse, rpcCall,
+  cappedPage, createAuthedRequest, createJwtAuthority, createTestJwksResolver, installEdgeEnv, jsonResponse, rpcCall,
   supabaseRpc, supabaseSelect, withFetchMock, type FetchCall, type MockRoute,
 } from '../_shared/testing/edgeTestKit.ts';
 
@@ -37,7 +37,7 @@ function routes(o: Opts): MockRoute[] {
     supabaseRpc('service_feature_enabled', () => jsonResponse(true)),
     supabaseRpc('actor_authorization_state', () => jsonResponse({ active: o.active ?? true })),
     supabaseSelect('external_org_bindings', () => one({ config: o.config ?? {} })),
-    supabaseSelect('external_master_records', (c) => jsonResponse((o.mirror ?? MIRROR)[(c.url.searchParams.get('kind') ?? '').replace('eq.', '')] ?? [])),
+    supabaseSelect('external_master_records', (c) => cappedPage(c, (o.mirror ?? MIRROR)[(c.url.searchParams.get('kind') ?? '').replace('eq.', '')] ?? [])),
     rpc('odoo_pmo_units', () => jsonResponse(o.units ?? ['m', 'm2', 'm3'])),
     rpc('set_odoo_org_config', () => jsonResponse(null)),
   ];
@@ -73,6 +73,12 @@ describe('Odoo router — propose-config', () => {
       assertEquals([read.url.searchParams.get('org_id'), read.url.searchParams.get('external_tier'), read.url.searchParams.get('active'), read.url.searchParams.get('tombstoned_at')], ['eq.org-1', 'eq.odoo', 'eq.true', 'is.null']);
     }
     assertEquals(rpcCall(r.calls, 'odoo_pmo_units')[0].bodyJson, { p_org_id: 'org-1' });
+  });
+
+  it('#3793 a saved default past the 1,000-row cap is found, so it does not ask for attention', async () => {
+    const account = Array.from({ length: 1500 }, (_, i) => row(String(i + 1), `Payable ${i}`, { account_type: 'liability_payable' }, String(i)));
+    const r = await call({ setupAction: 'propose-config', map: true }, { mirror: { ...MIRROR, account }, config: { account_defaults: { payable: '1500' } } });
+    assertEquals(r.json.attention, []);
   });
 
   it('AC-ODC-070 a saved default whose record is no longer live is flagged as needing attention', async () => {

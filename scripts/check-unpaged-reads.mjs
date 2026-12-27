@@ -1,33 +1,47 @@
 #!/usr/bin/env node
 /**
- * Guard: no NEW un-paged Supabase list read in `pmo-portal/src/lib/db/**` (#1770, FPR-12).
+ * Guard: no NEW list read that stops at the API's row cap without a sign (#1770, FPR-12, #3793).
  *
- * PostgREST `max_rows = 1000` truncates SILENTLY (HTTP 200, short body, no error), so an un-paged
- * `.from(t).select()` is correct until `t` passes 1,000 org-visible rows, then quietly wrong
- * (see `pmo-portal/src/lib/pagedRead.ts`).
+ * PostgREST `max_rows = 1000` truncates SILENTLY (HTTP 200, short body, no error), so a read without pages is correct
+ * until the list passes 1,000 rows, then quietly wrong (see `pmo-portal/src/lib/pagedRead.ts`). The cap applies to a
+ * table, to the rows of a function, to a nested list of each parent, and to a `.limit()` that asks for more.
  *
- * Heuristic (deliberately simple): for every `.from(` in a non-test db file, the chain is its
- * statement (up to the `;` at paren depth 0). The bound markers are searched in the WINDOW: from
- * `.from(` to the next `.from(` or top-level `}` / `export`, so `let q = …select(); … q.limit(n)`
- * counts. If the chain has `.select(` and none of the markers below, it is an offender:
+ * Files: `pmo-portal/src/lib/**` and `supabase/functions/**`, without tests. Offenders (key = `file :: what #n`):
+ *   `table`          `.from(…).select(…)` with no bound. A table name from a helper or a variable is shown as written.
+ *   `function name`  `.rpc('name')` with no bound, when the generated types say that it returns a list.
+ *   `nested table`   a to-many embed (`lines:progress_claim_lines(*)`), found from the foreign keys in the generated types.
+ *   `limit n`        `.limit(n)` above the cap, written as a number or a constant of the same file.
+ *
+ * Heuristic (deliberately simple): the chain is its statement (up to the `;` at paren depth 0). The bound markers are
+ * searched in the WINDOW: from the call to the next `.from(` / `.rpc(` or top-level `}` / `export`, so
+ * `let q = …select(); … q.limit(n)` counts. Not an offender:
  *   bounded:   `.range(` `.limit(` `.single()` `.maybeSingle()` `head: true` `.eq('id', …)`
  *   wrapped:   `pagedRead` / `fetchAllPages` / `fetchAllRowsByKeyset` / `fetchAll…`
  *   not a read: chain contains `.insert(` `.update(` `.upsert(` `.delete(` (their `.select()` is a RETURNING)
- * Known ceilings: `.in('id', ids)` is NOT treated as bounded (flagged; use batchedByIds or allowlist);
- * a marker anywhere in the statement counts, so a multi-query statement can mask one read.
+ *   nested:    a `(count)` embed, or a file that completes that list with `completeNestedLists`
+ * Known ceilings: `.in('id', ids)` is NOT treated as bounded (flagged; group the ids or allowlist); a marker anywhere in
+ * the window counts, so a multi-query statement can mask one read; a nested list whose parent table is in another file
+ * is found only through its foreign key hint.
  *
- * Every offender that existed when the guard landed is in ALLOWLIST with a reason. A NEW offender
- * fails; a STALE entry (no longer an offender) fails too. Key = `file :: table #n` (n-th offender
- * on that table in that file, source order).
+ * Every offender that is bounded for another reason is in ALLOWLIST (or BOUNDED_FUNCTIONS) with that reason. A NEW
+ * offender fails; a STALE entry (no longer an offender) fails too.
  *
- * Run: node scripts/check-unpaged-reads.mjs [--self-test]
+ * A second class (#3803): a fixed `.limit(n)` that nobody reports. A read that stops at 500 or 200 rows hides the rest with no sign, as
+ * the cap of 1,000 did. In `pmo-portal/src/lib/{db,repositories,routeQueries}` a `.limit(n)` with a number or a constant of the same
+ * file (2 to 1,000) is an unreported limit unless the call reads one row more (`limit + 1`) or its function names `truncated` or
+ * `hasMore`. Existing ones are counted per file in `scripts/unreported-limits-baseline.json`: a count above it fails, a count
+ * below it fails as stale (`--update-limits` lowers it), and a file that is not in it must be at zero.
+ *
+ * Run: node scripts/check-unpaged-reads.mjs [--self-test] [--update-limits]
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, relative } from 'node:path';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DB_DIR = 'pmo-portal/src/lib/db';
+const DIRS = ['pmo-portal/src/lib', 'supabase/functions'];
+const TYPES = 'pmo-portal/src/lib/supabase/database.types.ts';
+const ROW_CAP = 1000;
 
 const BOUNDED = [/\.range\(/, /\.limit\(/, /\.single\(\)/, /\.maybeSingle\(\)/, /head:\s*true/, /\.eq\(\s*['"]id['"]/];
 const WRAPPED = /pagedRead|fetchAll\w*/;
@@ -45,19 +59,80 @@ function statementFrom(src, start) {
   return src.slice(start);
 }
 
+/** What the generated types say: the functions that return a list, and the foreign keys of each table. */
+export function readSchema(types) {
+  const pub = types.slice(types.indexOf('\n  public: {'));
+  const at = pub.indexOf('\n    Functions: {');
+  const block = (text) => [...text.matchAll(/\n {6}(\w+):([\s\S]*?)(?=\n {6}\w+:|\n {4}\})/g)];
+  const lists = new Set();
+  for (const [, name, body] of block(pub.slice(at, pub.indexOf('\n    Enums: {')))) {
+    const returns = body.split('Returns:').slice(1).join('');
+    if (/\[\]/.test(returns.split('SetofOptions')[0]) || /isSetofReturn: true/.test(returns)) lists.add(name);
+  }
+  const keys = {};
+  for (const [, name, body] of block(pub.slice(0, at))) {
+    keys[name] = [...body.matchAll(/foreignKeyName: "(\w+)"\s+columns: \[[^\]]*\]\s+isOneToOne: (\w+)\s+referencedRelation: "(\w+)"/g)]
+      .map(([, key, one, to]) => ({ key, one: one === 'true', to }));
+  }
+  return { lists, keys };
+}
+
 /** Offender keys for one source text. */
-export function findOffenders(file, src) {
+export function findOffenders(file, src, { lists, keys } = { lists: new Set(), keys: {} }) {
   const seen = {};
   const out = [];
-  for (const m of src.matchAll(/\.from\(\s*(['"`])([^'"`]+)\1/g)) {
-    const stmt = statementFrom(src, m.index);
-    const rest = src.slice(m.index + 1);
-    const win = stmt + rest.slice(stmt.length - 1).split(/\.from\(|\n\}|\nexport /)[0];
-    if (!/\.select\(/.test(stmt) || WRITE.test(stmt) || WRAPPED.test(win) || BOUNDED.some((r) => r.test(win))) continue;
-    const table = m[2];
-    const k = `${file} :: ${table}`;
+  const add = (what) => {
+    const k = `${file} :: ${what}`;
     seen[k] = (seen[k] ?? 0) + 1;
     out.push(`${k} #${seen[k]}`);
+  };
+  src = src.replace(/^\s*(\*|\/\*|\/\/).*$/gm, ''); // a read in a comment is not a read
+  const parents = new Set();
+  for (const m of src.matchAll(/\.(from|rpc)\(\s*((?:[^()]|\([^()]*\))*)/g)) {
+    const literal = /^(['"`])([^'"`]+)\1/.exec(m[2]);
+    const isTable = m[1] === 'from';
+    if (isTable) for (const [, t] of m[2].matchAll(/['"](\w+)['"]/g)) parents.add(t);
+    if (!isTable && !(literal && lists.has(literal[2]))) continue;
+    const stmt = statementFrom(src, m.index);
+    const rest = src.slice(m.index + 1);
+    const win = stmt + rest.slice(stmt.length - 1).split(/\.from\(|\.rpc\(|\n\}|\nexport /)[0];
+    if (/fetchAllByIds\([^;]*$/.test(src.slice(Math.max(0, m.index - 200), m.index))) continue; // one page of ids, one row each
+    if ((isTable && !/\.select\(/.test(stmt)) || WRITE.test(stmt) || WRAPPED.test(win) || BOUNDED.some((r) => r.test(win))) continue;
+    add(isTable ? (literal?.[2] ?? m[2].replace(/\s+as\s.*$/, '').replace(/\s+/g, ' ')) : `function ${literal[2]}`);
+  }
+  for (const [, table, hints] of src.matchAll(/(?<![\w.])(\w+)((?:!\w+)*)\((?!\)|count\))/g)) {
+    if (!Object.hasOwn(keys, table)) continue;
+    const hint = hints.split('!').find((h) => h && h !== 'inner' && h !== 'left');
+    const toOne = [...parents].some((p) => keys[p]?.some((k) => k.to === table));
+    const many = hint ? keys[table].some((k) => k.key === hint && !k.one) : !toOne && keys[table].some((k) => parents.has(k.to) && !k.one);
+    if (many && !(/completeNestedLists/.test(src) && parents.has(table))) add(`nested ${table}`);
+  }
+  const constant = (name) => new RegExp(`const ${name}\\s*=\\s*([\\d_]+)`).exec(src)?.[1];
+  for (const [, n, plus] of src.matchAll(/\.limit\(\s*([\w]+)(\s*\+\s*1)?\s*[,)]/g)) {
+    const value = Number((/^\d/.test(n) ? n : constant(n) ?? '0').replace(/_/g, '')) + (plus ? 1 : 0);
+    if (value > ROW_CAP) add(`limit ${value}`);
+  }
+  return out;
+}
+
+const LIMIT_DIRS = ['pmo-portal/src/lib/db', 'pmo-portal/src/lib/repositories', 'pmo-portal/src/lib/routeQueries'];
+const LIMIT_BASELINE = 'scripts/unreported-limits-baseline.json';
+const REPORTS_CUT = /truncated|hasMore|has_more/;
+
+/** `.limit(n)` calls whose cut nobody reports: the key text of each, `limit n`. */
+export function findUnreportedLimits(src) {
+  src = src.replace(/^\s*(\*|\/\*|\/\/).*$/gm, '');
+  const constant = (name) => new RegExp(`const ${name}\\s*=\\s*([\\d_]+)`).exec(src)?.[1];
+  const out = [];
+  for (const m of src.matchAll(/\.limit\(\s*([\w]+)(\s*\+\s*1)?\s*[,)]/g)) {
+    if (m[2]) continue; // one row more than it shows: the caller can say that the list is cut
+    const n = Number((/^\d/.test(m[1]) ? m[1] : constant(m[1]) ?? '0').replace(/_/g, ''));
+    if (n < 2 || n > ROW_CAP) continue; // one row is a lookup; above the cap is the first class
+    const before = src.slice(0, m.index);
+    const start = Math.max(before.lastIndexOf('\nexport '), before.lastIndexOf('\nfunction '), before.lastIndexOf('\nasync function '), 0);
+    const after = src.slice(m.index).search(/\nexport |\nfunction |\nasync function /);
+    const fn = src.slice(start, after === -1 ? src.length : m.index + after);
+    if (!REPORTS_CUT.test(fn)) out.push(`limit ${n}`);
   }
   return out;
 }
@@ -66,8 +141,8 @@ function listFiles(dir) {
   const out = [];
   for (const n of readdirSync(dir)) {
     const p = resolve(dir, n);
-    if (statSync(p).isDirectory()) { if (n !== '__tests__') out.push(...listFiles(p)); }
-    else if (/\.(ts|tsx)$/.test(n) && !/\.test\.|\.d\.ts$/.test(n)) out.push(p);
+    if (statSync(p).isDirectory()) { if (!['__tests__', 'testing', 'node_modules', 'supabase'].includes(n)) out.push(...listFiles(p)); }
+    else if (/\.(ts|tsx)$/.test(n) && !/\.test\.|\.d\.ts$|harness|fixture/i.test(n)) out.push(p);
   }
   return out;
 }
@@ -78,6 +153,98 @@ export function compare(offenders, allowKeys) {
   const found = new Set(offenders);
   return { fresh: offenders.filter((k) => !allow.has(k)), stale: [...allow].filter((k) => !found.has(k)) };
 }
+
+/** Reason -> functions whose rows stay under the cap at every call. */
+const BOUNDED_FUNCTIONS = {
+  'the function has its own row limit (or takes a page size), at most 1,000': [
+    'billing_board', 'billing_plan_candidates', 'billing_unaccepted_progress', 'budget_version_read', 'dsr_validation_queue',
+    'get_imprest_open_requests', 'list_orders_to_receive', 'list_record_history', 'list_vendor_withholding_bills', 'list_vendor_withholding_slips',
+    'lookup_procurement_import_cases', 'my_waiting_billing_steps', 'my_waiting_closeout_items', 'my_waiting_work_order_steps', 'om_material_lines',
+    'om_material_rollup', 'overdue_billing_steps_by_claim', 'phone_check_in_requests', 'search_receiving_orders', 'claim_connect_sends',
+    'checkin_photos_due', 'claim_email_outbox', 'expense_posting_queue', 'odoo_pmo_units', 'm365_record_folder_candidates',
+    'select_trigger_events',
+  ],
+  'one row, or a few totals (per currency, status or role)': [
+    'billing_entry_links', 'count_daily_reports_by_status', 'fx_rate_on', 'get_expense_advance_aging_totals', 'get_imprest_position',
+    'get_org_fiscal_year_setting', 'get_project_drawdown', 'get_project_overview_read', 'get_supplier_payables_totals', 'operator_usage_summary',
+    'org_usage_summary', 'org_agent_run_stats', 'operator_agent_run_stats', 'po_variation_route', 'procurement_payment_within_ceiling',
+    'project_discipline_revenue', 'project_reserved_position', 'project_subcontract_exposure', 'qcr_approval_state', 'qcr_work_order_budget',
+    'resolved_org_plan', 'm365_org_app_resolve', 'm365_org_app_status', 'get_budget_push_status', 'connect_open_purchase_statuses',
+  ],
+  'a write that returns the record it wrote': [
+    'apply_native_receipt', 'correct_vendor_withholding_slip', 'import_budget_line_v2', 'po_set_order_job_roles', 'record_receipt_match_lines',
+    'record_vendor_withholding_slip', 'set_daily_report_validate_roles', 'set_sales_invoice_efaktur', 'set_sales_invoice_received_date', 'submit_sales_invoice',
+    'void_vendor_withholding_slip', 'grant_sales_invoice_submit_clearance',
+  ],
+  'fixed set: feature keys, plans, months or fiscal years': [
+    'operator_org_overrides', 'operator_plan_catalogue', 'operator_resolved_org_features', 'resolved_org_features', 'service_resolved_org_features',
+    'get_paid_receipt_months', 'list_budget_fiscal_years',
+  ],
+  'rows of one record or one person, far below the cap': [
+    'approved_timesheet_for_push', 'dsr_report_revenue', 'get_imprest_plan_usage', 'get_work_order_effective_hours', 'mrq_plan_for',
+    'mrq_section_plan_for', 'person_clearance_items', 'site_checkpoints_for_day', 'safety_work_order_days', 'stock_transfer_receiving_items',
+    'subcontract_cap_exceptions', 'tpi_costs', 'work_order_cost_variations', 'work_order_roster', 'work_order_section_rollup',
+    'om_material_section_rollup', 'get_budget_projection', 'get_budget_comparison',
+  ],
+  'what waits for one person, or the records one person runs': [
+    'actor_money_projects', 'mrq_waiting_for_me', 'my_manpower_to_fill', 'my_open_ahead_alerts', 'stock_kept_locations',
+    'stock_my_default_kept_warehouses', 'stock_my_supervised_sites', 'supervisor_loan_crews', 'supervisor_task_issue_work_orders',
+  ],
+  'one row per id, and the caller sends one page or a group of ids': [
+    'get_projects_money_collection', 'project_budget_positions', 'person_clearance_summary', 'task_linked_records', 'work_order_issue_eligibility',
+    'normalize_procurement_import_refs', 'get_imprest_positions', 'get_imprest_requester_routes', 'm365_claim_document_checks',
+  ],
+  'the caller reads one row more than it shows and says when the list is cut': [
+    'list_equipment_allocations', 'list_equipment_usage_totals', 'list_tm_claims', 'preview_tm_claim',
+  ],
+  'settings kept by hand, or a preview of one setting': [
+    'list_cost_attribution_rules', 'preview_cost_attribution', 'list_equipment_costing', 'preview_equipment_costing',
+  ],
+  'a report of one period, grouped by crew, department or machine': [
+    'attendance_rate_by_crew', 'get_issue_closing_time_report', 'list_equipment_breakdowns',
+  ],
+  'people on leave on one day: revisit past about 1,000 people on leave': [
+    'leave_on_date',
+  ],
+  'open orders of one vendor, one row per work order or project': [
+    'vendor_exposed_work_orders',
+  ],
+  'one opening for each location of the file': [
+    'load_stock_opening_history',
+  ],
+  'one row per organisation: revisit past 1,000 organisations': [
+    'operator_list_orgs',
+  ],
+  'a work queue: what the cap leaves out is read by the next run': [
+    'outbox_reconcile_candidates', 'outbox_retry_pending',
+  ],
+};
+/** Reason -> nested lists that stay under the cap for one parent. */
+const BOUNDED_NESTED = {
+  'lines or steps of one record, limited by the database or by hand entry (about 500 at most)': [
+    'billing_stage_template_documents', 'claim_billing_stage_documents', 'billing_step_template_steps', 'task_dependencies', 'dsr_progress_lines',
+    'dsr_idle_periods', 'dsr_consumables', 'dsr_photos', 'dsr_events', 'equipment_plan_lines',
+    'equipment_plan_lines_masked', 'incident_tasks', 'material_request_lines', 'material_request_steps', 'material_request_events',
+    'meeting_attendees', 'stock_transfer_lines', 'stock_transfer_site_counts', 'stock_document_lines', 'progress_claim_lines',
+    'progress_claim_evidence', 'claim_billing_stages', 'sales_invoice_authors', 'incoming_payment_allocations', 'survey_participants',
+    'survey_record_documents', 'task_template_items', 'task_template_item_dependencies', 'work_order_billing_step_documents', 'work_order_billing_steps',
+    'work_order_candidate_items',
+  ],
+  'one week of one person': [
+    'timesheet_entries',
+  ],
+  'records of one purchase': [
+    'procurement_quotations', 'procurement_receipts', 'procurement_invoices', 'purchase_requests', 'rfqs',
+    'purchase_orders', 'payments', 'procurement_status_events',
+  ],
+  'an acceptance takes its lines from work order lines, and that read refuses 1,000 or more': [
+    'work_order_acceptance_lines',
+  ],
+  'paged or limited in the query through referencedTable': [
+    'equipment_status_days', 'rate_catalogue_rates', 'tasks', 'task_groups', 'work_orders',
+    'agent_runs',
+  ],
+};
 
 /** key -> one-line reason. */
 const ALLOWLIST = {
@@ -114,6 +281,90 @@ const ALLOWLIST = {
   'pmo-portal/src/lib/db/workOrderBilling.ts :: work_orders #1': 'bounded: .in(id) over the listed work orders / invoices',
   'pmo-portal/src/lib/db/emailNotifications.ts :: email_event_settings #1': 'bounded: four event keys by CHECK (migration 1220), one row per key per org',
   'pmo-portal/src/lib/db/scheduledReports.ts :: profiles #1': 'bounded: org members (users), well under 1000; revisit past ~1000 users',
+  'pmo-portal/src/lib/adapterSeam/erpnext/dispatchBudget.ts :: budget_category_account_map #1': 'bounded: one row per budget category or account key of one organisation',
+  'pmo-portal/src/lib/adapterSeam/erpnext/dispatchProcurement.ts :: procurement_items #1': 'first page only: a full page is read again by id',
+  'pmo-portal/src/lib/adapterSeam/erpnext/dispatchProcurement.ts :: procurement_erp_links #1': 'bounded: ERP documents of one purchase',
+  'pmo-portal/src/lib/adapterSeam/erpnext/dispatchProcurement.ts :: procurement_erp_links #2': 'bounded: ERP documents of one purchase',
+  'pmo-portal/src/lib/adapterSeam/erpnext/dispatchRevenue.ts :: contract_rate_lines #1': 'bounded: one current rate per line key of one claim (500 lines at most)',
+  'pmo-portal/src/lib/adapterSeam/refs.ts :: external_refs #1': 'bounded: .in(id) over one group of ids',
+  'pmo-portal/src/lib/adapterSeam/refs.ts :: external_refs #2': 'bounded: ids of one record and its lines (200 lines at most)',
+  "pmo-portal/src/lib/db/paymentChannels.ts :: priceSource('procurements') #1": 'bounded: .in(id) over the listed purchases',
+  'pmo-portal/src/lib/db/procurementFiles.ts :: FILE_TABLE_BY_PHASE[phase] #1': 'bounded: files of at most BY_IDS_CHUNK parent records',
+  "pmo-portal/src/lib/db/vendorWithholdingSlips.ts :: priceSource('procurements') #1": 'bounded: .in(id) over one page of bills',
+  'pmo-portal/src/lib/db/workOrderCostMoney.ts :: TABLE[source] #1': 'bounded: .in(id) over one group of ids (CHUNK, 200)',
+  'pmo-portal/src/lib/db/workOrderCostMoney.ts :: tables[source] #1': 'bounded: .in(id) over one group of ids (CHUNK, 200)',
+  'pmo-portal/src/lib/repositories/budgetOccupant.ts :: budget_version_account_erp_mirror #1': 'bounded: accounts of one budget version and year',
+  'pmo-portal/src/lib/repositories/budgetOccupant.ts :: budget_version_erp_mirror #1': 'bounded: one row per budget version and year',
+  'pmo-portal/src/lib/repositories/budgetProjection.ts :: budget_version_account_erp_mirror #1': 'bounded: accounts of one budget version and year',
+  'pmo-portal/src/lib/repositories/expensePostings.ts :: expense_account_map #1': 'bounded: one row per budget category or account key of one organisation',
+  'pmo-portal/src/lib/repositories/integrations.ts :: external_org_bindings #1': 'bounded: one row per ERP tier',
+  'pmo-portal/src/lib/repositories/odoo.ts :: revenue_erp_mirror #1': 'a query builder: each caller adds .limit() or .range()',
+  'pmo-portal/src/lib/repositories/odoo.ts :: external_command_outbox #1': 'bounded: unfinished sends of one purchase',
+  'pmo-portal/src/lib/repositories/odoo.ts :: external_command_outbox #2': 'bounded: unfinished sends of one invoice',
+  'pmo-portal/src/lib/repositories/odoo.ts :: external_command_outbox #3': 'bounded: unfinished sends of the listed invoices',
+  'pmo-portal/src/lib/repositories/projectOdooChoices.ts :: external_master_records #1': 'a query builder: each caller adds .range() or .maybeSingle()',
+  'pmo-portal/src/lib/repositories/recordHistory.ts :: profiles #1': 'bounded: .in(id) over one group of ids',
+  'pmo-portal/src/lib/repositories/recordHistory.ts :: table #1': 'bounded: .in(id) over one group of ids',
+  'pmo-portal/src/lib/repositories/recordHistory.ts :: projects #1': 'bounded: .in(id) over one group of ids',
+  'pmo-portal/src/lib/repositories/recordHistory.ts :: vendor_withholding_slip_bills #1': 'bounded: .in(id) over one group of ids',
+  'supabase/functions/_shared/clickupOrgSecret.ts :: external_org_bindings #1': 'bounded: one connection per organisation; revisit past 1,000 connected organisations',
+  'supabase/functions/_shared/companyCandidates.ts :: external_refs #1': 'bounded: companies with the same name or tax id',
+  'supabase/functions/_shared/erpFeedEmployee.ts :: profiles #1': 'bounded: people with one work email',
+  'supabase/functions/_shared/erpFeedNotifications.ts :: profiles #1': 'bounded: Admin and Finance users of one organisation',
+  'supabase/functions/_shared/erpFeedNotifications.ts :: profiles #2': 'bounded: Admin and Finance users of one organisation',
+  'supabase/functions/_shared/erpnextContacts.ts :: contacts #1': 'bounded: contacts of one company with one name',
+  'supabase/functions/_shared/erpnextFeedDeps.ts :: incoming_payments #1': 'bounded: receipts of one invoice',
+  'supabase/functions/_shared/inFlightAnchorProbe.ts :: external_command_outbox #1': 'bounded: the keys of one document',
+  'supabase/functions/_shared/odooLedgerFeed.ts :: external_domain_ownership #1': 'bounded: one row per organisation and domain',
+  'supabase/functions/_shared/odooPartyFeed.ts :: external_refs #1': 'bounded: ids of one feed page',
+  'supabase/functions/_shared/odooPartyFeed.ts :: companies #1': 'bounded: .in(id) over one group of ids',
+  'supabase/functions/_shared/odooPurchaseRefs.ts :: boq_items #1': 'bounded: .in(id) over one group of ids',
+  'supabase/functions/_shared/odooPurchaseRefs.ts :: external_master_records #1': 'bounded: the tax ids of one line',
+  'supabase/functions/_shared/odooRevenueRefs.ts :: external_master_records #1': 'bounded: one tax id',
+  'supabase/functions/_shared/projectInvoiceAttribution.ts :: projects #1': 'bounded: .in(id) over one group of ids',
+  'supabase/functions/adapter-dispatch/budgetOccupant.ts :: budget_category_account_map #1': 'bounded: one row per budget category or account key of one organisation',
+  'supabase/functions/adapter-dispatch/odooPaymentGate.ts :: external_command_outbox #1': 'bounded: sends of one invoice',
+  'supabase/functions/agent-chat/draftInvoice.ts :: external_domain_ownership #1': 'bounded: the domains that one connection owns, a fixed set',
+  'supabase/functions/agent-chat/draftInvoice.ts :: projects #1': 'bounded: projects of at most CANDIDATE_LIMIT matches',
+  'supabase/functions/agent-chat/overdue.ts :: profiles #1': 'bounded: people of at most OVERDUE_TASK_CAP tasks',
+  'supabase/functions/agent-chat/overdue.ts :: projects #1': 'bounded: projects of the capped task and invoice lists',
+  'supabase/functions/clickup-onboard/index.ts :: profiles #1': 'bounded: org members (users), well under 1000; revisit past ~1000 users',
+  'supabase/functions/external-link/index.ts :: profiles #1': 'bounded: org members (users), well under 1000; revisit past ~1000 users',
+  'supabase/functions/clickup-sweep/index.ts :: external_project_bindings #1': 'bounded: linked projects of one organisation',
+  'supabase/functions/clickup-sweep/index.ts :: external_domain_ownership #1': 'bounded: one connection per organisation; revisit past 1,000 connected organisations',
+  'supabase/functions/erpnext-sweep/budgetBackstopLive.ts :: budget_version_account_erp_mirror #1': 'bounded: accounts of one budget version',
+  'supabase/functions/erpnext-sweep/doctypePoll.ts :: external_sync_watermarks #1': 'bounded: the domains that one connection owns, a fixed set',
+  'supabase/functions/erpnext-sweep/expensePostingBackstopLive.ts :: expense_account_map #1': 'bounded: one row per budget category or account key of one organisation',
+  'supabase/functions/erpnext-sweep/expensePostingBackstopLive.ts :: expense_posting_erp_mirror #1': 'bounded: postings of the sends in one sweep; the next sweep reads the rest',
+  'supabase/functions/erpnext-sweep/fiscalYear.ts :: external_command_outbox #1': 'bounded: sends of one record',
+  'supabase/functions/erpnext-sweep/imprestPostingBackstopLive.ts :: imprest_posting_erp_mirror #1': 'bounded: postings of the sends in one sweep; the next sweep reads the rest',
+  'supabase/functions/erpnext-sweep/index.ts :: external_org_bindings #1': 'bounded: one connection per organisation; revisit past 1,000 connected organisations',
+  'supabase/functions/erpnext-sweep/index.ts :: external_org_bindings #2': 'bounded: one connection per organisation; revisit past 1,000 connected organisations',
+  'supabase/functions/erpnext-sweep/index.ts :: external_domain_ownership #1': 'bounded: a few domains per connected organisation; revisit past about 100 of them',
+  'supabase/functions/erpnext-sweep/index.ts :: external_sync_watermarks #1': 'bounded: a few domains per connected organisation; revisit past about 50 of them',
+  'supabase/functions/erpnext-sweep/index.ts :: erp_sweep_full_run #1': 'bounded: one connection per organisation; revisit past 1,000 connected organisations',
+  'supabase/functions/erpnext-sweep/index.ts :: erp_statement_pass_run #1': 'bounded: one connection per organisation; revisit past 1,000 connected organisations',
+  'supabase/functions/erpnext-sweep/index.ts :: erp_financial_statement_report_batch #1': 'bounded: one row per organisation, in groups of 100',
+  'supabase/functions/erpnext-sweep/linkRepair.ts :: external_refs #1': 'bounded: links of one page of invoices',
+  'supabase/functions/erpnext-sweep/linkRepair.ts :: external_refs #2': 'bounded: links of one page of invoices',
+  'supabase/functions/erpnext-webhook/index.ts :: external_org_bindings #1': 'bounded: one connection per organisation; revisit past 1,000 connected organisations',
+  'supabase/functions/erpnext-webhook/index.ts :: external_domain_ownership #1': 'bounded: the domains that one connection owns, a fixed set',
+  'supabase/functions/external-set-company/connect.ts :: target.table #1': 'bounded: records named by the open match proposals; a missing name shows the id',
+  'supabase/functions/external-set-company/index.ts :: external_domain_ownership #1': 'bounded: the domains that one connection owns, a fixed set',
+  'supabase/functions/external-set-company/odoo/projectLinks.ts :: external_master_records #1': 'a query builder: each caller adds .range()',
+  'supabase/functions/external-set-company/odoo/purchasing.ts :: external_master_records #1': 'bounded: journals of one accounting system',
+  'supabase/functions/external-set-company/setup.ts :: external_domain_ownership #1': 'bounded: the domains that one connection owns, a fixed set',
+  'supabase/functions/m365-token-custody/documentVerification.ts :: project_documents #1': 'bounded: at most MAX_IDS (20) items',
+  'supabase/functions/m365-token-custody/documentVerification.ts :: procurement_documents #1': 'bounded: at most MAX_IDS (20) items',
+  'supabase/functions/m365-token-custody/documentVerification.ts :: budget_version_document_links #1': 'bounded: at most MAX_IDS (20) items',
+  'supabase/functions/m365-token-custody/index.ts :: limit 18000 #1': 'not a row limit: a time limit in milliseconds',
+  'supabase/functions/m365-token-custody/index.ts :: limit 30000 #1': 'not a row limit: a time limit in milliseconds',
+  'supabase/functions/m365-token-custody/index.ts :: limit 12000 #1': 'not a row limit: a time limit in milliseconds',
+  'supabase/functions/m365-token-custody/index.ts :: limit 12000 #2': 'not a row limit: a time limit in milliseconds',
+  'supabase/functions/m365-token-custody/recordFolders.ts :: isProc ? "procurement_documents" : "project_documents" #1': 'bounded: records linked to the folders of one search',
+  'supabase/functions/odoo-sweep/index.ts :: external_org_bindings #1': 'bounded: one connection per organisation; revisit past 1,000 connected organisations',
+  'supabase/functions/operator-org/index.ts :: org_features #1': 'bounded: feature switches of one organisation',
+  'supabase/functions/telegram-notify/index.ts :: alert_send_log #1': 'bounded: one row per organisation and alert code',
 };
 
 function selfTest() {
@@ -130,6 +381,58 @@ function selfTest() {
   if (compare(o, []).fresh.length !== 1) fails.push('new offender not reported');
   if (compare([], ['gone #1']).stale.length !== 1) fails.push('stale entry not reported');
   if (compare(o, o).fresh.length + compare(o, o).stale.length) fails.push('matched allowlist flagged');
+  const schema = readSchema(`
+  public: {
+    Tables: {
+      claims: {
+        Relationships: []
+      }
+      claim_lines: {
+        Relationships: [
+          {
+            foreignKeyName: "claim_lines_claim_id_fkey"
+            columns: ["claim_id"]
+            isOneToOne: false
+            referencedRelation: "claims"
+          }
+        ]
+      }
+    }
+    Functions: {
+      many_rows: { Args: never; Returns: { id: string }[] }
+      one_value: { Args: never; Returns: number }
+    }
+    Enums: {
+    }
+`);
+  const found = (src) => findOffenders('x.ts', src, schema).map((k) => k.replace('x.ts :: ', '')).join();
+  const cases = [
+    ['a table name from a helper', "supabase.from(priceSource('things') as 'things').select('*').order('id');", "priceSource('things') #1"],
+    ['a table name from a variable', "supabase.from(table).select('*');", 'table #1'],
+    ['a function that returns a list', "supabase.rpc('many_rows');", 'function many_rows #1'],
+    ['a function that returns one value', "supabase.rpc('one_value');", ''],
+    ['a function read by page', "fetchAllPages((a, b) => supabase.rpc('many_rows').range(a, b));", ''],
+    ['a function asked about groups of ids', "fetchAllByIds(ids, (group) => supabase.rpc('many_rows', { p_ids: group }));", ''],
+    ['a nested list', "supabase.from('claims').select('*, lines:claim_lines(*)').limit(50);", 'nested claim_lines #1'],
+    ['a nested list by its foreign key', "const S = 'lines:claim_lines!claim_lines_claim_id_fkey(id)';", 'nested claim_lines #1'],
+    ['a nested count, and a parent record', "supabase.from('claims').select('claim_lines(count)').limit(5); supabase.from('claim_lines').select('claims(id)').limit(5);", ''],
+    ['a completed nested list', "completeNestedLists(rows, 'lines', (p, a, b) => supabase.from('claim_lines').select('*').range(a, b)); supabase.from('claims').select('*, lines:claim_lines(*)').limit(50);", ''],
+    ['a limit above the cap', "supabase.from('claims').select('id').limit(5000);", 'limit 5000 #1'],
+    ['a constant above the cap', "const MAX = 1_000;\nsupabase.from('claims').select('id').limit(MAX + 1);", 'limit 1001 #1'],
+    ['a read in a comment', "// supabase.from('claims').select('id');", ''],
+  ];
+  for (const [name, src, want] of cases) if (found(src) !== want) fails.push(`${name}: got "${found(src)}", want "${want}"`);
+  const limits = (src) => findUnreportedLimits(src).join();
+  const limitCases = [
+    ['a fixed limit that nobody reports', "export async function list() { return supabase.from('t').select('*').limit(500); }", 'limit 500'],
+    ['a constant limit that nobody reports', "const LIST_LIMIT = 200;\nexport async function list() { return supabase.from('t').select('*').limit(LIST_LIMIT); }", 'limit 200'],
+    ['a limit that reads one row more', "const LIST_LIMIT = 200;\nexport async function list() { return supabase.from('t').select('*').limit(LIST_LIMIT + 1); }", ''],
+    ['a limit whose function reports the cut', "export async function list() { const r = await supabase.from('t').select('*').limit(50); return { rows: r.data, truncated: r.data.length === 50 }; }", ''],
+    ['a one row lookup', "export async function one() { return supabase.from('t').select('*').limit(1); }", ''],
+    ['a limit that is a page size', "export async function page(limit) { return supabase.from('t').select('*').limit(limit); }", ''],
+    ['two functions, only the second reports', "export async function a() { return supabase.from('t').select('*').limit(10); }\nexport async function b() { return { hasMore: true, rows: await supabase.from('t').select('*').limit(10) }; }", 'limit 10'],
+  ];
+  for (const [name, src, want] of limitCases) if (limits(src) !== want) fails.push(`${name}: got "${limits(src)}", want "${want}"`);
   if (fails.length) { console.error('check-unpaged-reads self-test FAILED:\n  ' + fails.join('\n  ')); process.exit(1); }
   console.log('check-unpaged-reads self-test OK');
 }
@@ -137,14 +440,39 @@ function selfTest() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--self-test')) selfTest();
   else {
-    const offenders = listFiles(resolve(REPO, DB_DIR)).sort()
-      .flatMap((f) => findOffenders(relative(REPO, f), readFileSync(f, 'utf8')));
-    const { fresh, stale } = compare(offenders, Object.keys(ALLOWLIST));
+    const schema = readSchema(readFileSync(resolve(REPO, TYPES), 'utf8'));
+    const offenders = DIRS.flatMap((dir) => listFiles(resolve(REPO, dir))).sort()
+      .flatMap((f) => findOffenders(relative(REPO, f), readFileSync(f, 'utf8'), schema));
+    const reasoned = [...Object.values(BOUNDED_FUNCTIONS).flat().map((n) => `function ${n}`), ...Object.values(BOUNDED_NESTED).flat().map((n) => `nested ${n}`)];
+    const whatOf = (key) => key.split(' :: ')[1].replace(/ #\d+$/, '');
+    const byName = offenders.filter((k) => /^(function|nested) /.test(whatOf(k)));
+    const { fresh, stale } = compare(offenders.filter((k) => !byName.includes(k)), Object.keys(ALLOWLIST));
+    const named = compare(byName.map(whatOf), reasoned);
+    fresh.push(...byName.filter((k) => named.fresh.includes(whatOf(k))));
+    stale.push(...named.stale);
+    // Second class: fixed limits nobody reports, counted per file against the baseline.
+    const counted = {};
+    for (const dir of LIMIT_DIRS) for (const f of listFiles(resolve(REPO, dir)).sort()) {
+      const n = findUnreportedLimits(readFileSync(f, 'utf8')).length;
+      if (n > 0) counted[relative(REPO, f)] = n;
+    }
+    if (process.argv.includes('--update-limits')) {
+      writeFileSync(resolve(REPO, LIMIT_BASELINE), `${JSON.stringify(counted, null, 2)}\n`);
+      console.log(`check-unpaged-reads: baseline of unreported limits written (${Object.keys(counted).length} files)`);
+      process.exit(0);
+    }
+    const baseline = JSON.parse(readFileSync(resolve(REPO, LIMIT_BASELINE), 'utf8'));
+    for (const [file, n] of Object.entries(counted)) {
+      if (n > (baseline[file] ?? 0)) fresh.push(`${file} :: ${n} unreported limit(s), baseline ${baseline[file] ?? 0}`);
+    }
+    for (const [file, n] of Object.entries(baseline)) {
+      if ((counted[file] ?? 0) < n) stale.push(`${file} :: baseline ${n}, now ${counted[file] ?? 0} (run node scripts/check-unpaged-reads.mjs --update-limits)`);
+    }
     if (fresh.length || stale.length) {
-      for (const k of fresh) console.error(`UNPAGED READ: ${k}\n  add .range()/.limit()/pagedRead (or allowlist with a reason if provably bounded)`);
+      for (const k of fresh) console.error(`UNPAGED READ: ${k}\n  add .range()/.limit()/pagedRead (or allowlist with a reason if provably bounded).\n  For a fixed .limit(n): read every page, or read one row more (.limit(n + 1)) and report that the list is cut.`);
       for (const k of stale) console.error(`STALE ALLOWLIST ENTRY: ${k}\n  no longer an offender; remove it`);
       process.exit(1);
     }
-    console.log(`check-unpaged-reads OK (${offenders.length} allowlisted, 0 new)`);
+    console.log(`check-unpaged-reads OK (${offenders.length} with a written reason, ${Object.values(counted).reduce((a, b) => a + b, 0)} unreported limits at their baseline, 0 new)`);
   }
 }

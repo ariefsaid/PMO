@@ -78,7 +78,7 @@ $$;
 
 -- ── Grants (AC-TWM-012) ────────────────────────────────────────────────────────────────────────────────────
 select is(has_function_privilege('anon', 'public.approve_bill_match_exception(uuid,text)', 'EXECUTE')
-       or has_function_privilege('anon', 'public.record_bill_match_lines(uuid,jsonb)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.record_bill_match_lines(uuid,jsonb,jsonb)', 'EXECUTE')
        or has_function_privilege('anon', 'public.get_bill_match(uuid)', 'EXECUTE'), false,
   'AC-TWM-012 anon cannot execute the three-way match RPCs');
 select is(has_function_privilege('authenticated', 'public.bill_match_evaluate(uuid)', 'EXECUTE')

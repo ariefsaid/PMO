@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   setup: { data: { tier: 'odoo', desk_journal_id: '7', needs_desk_journal: false } as unknown },
   listArgs: [] as unknown[][],
   saveDraft: vi.fn(), submit: vi.fn(), approve: vi.fn(), returnToMaker: vi.fn(), reverse: vi.fn(), post: vi.fn(),
+  getJournal: vi.fn(),
   me: 'u-other',
   role: 'Finance' as Role,
   mayApprove: undefined as boolean | undefined,
@@ -32,6 +33,10 @@ vi.mock('@/src/hooks/useJournals', () => ({
   useRequestJournalReversal: () => mutation(h.reverse),
   usePostJournal: () => mutation(h.post),
 }));
+vi.mock('@/src/lib/repositories', async (orig) => {
+  const real = await orig<typeof import('@/src/lib/repositories')>();
+  return { ...real, repositories: { ...real.repositories, journal: { ...real.repositories.journal, get: h.getJournal } } };
+});
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Site Alpha', short_name: null }], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-11-15' }));
@@ -69,7 +74,7 @@ beforeEach(() => {
   h.details = { j1: detail() };
   h.setup = { data: { tier: 'odoo', desk_journal_id: '7', needs_desk_journal: false } };
   h.listArgs.length = 0;
-  for (const fn of [h.saveDraft, h.submit, h.approve, h.returnToMaker, h.reverse, h.post]) fn.mockReset();
+  for (const fn of [h.saveDraft, h.submit, h.approve, h.returnToMaker, h.reverse, h.post, h.getJournal]) fn.mockReset();
 });
 
 describe('/journals (#895)', () => {
@@ -297,6 +302,8 @@ describe('/journals (#895)', () => {
   it('a refused submit keeps the dialog open and says why', async () => {
     h.saveDraft.mockResolvedValue('j-new');
     h.submit.mockRejectedValue(Object.assign(new Error('account 6100 is archived in the ledger'), { code: 'P0001' }));
+    let readDraft: (v: unknown) => void = () => {};
+    h.getJournal.mockReturnValue(new Promise((resolve) => { readDraft = resolve; }));
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'New journal' }));
     const dialog = await screen.findByRole('dialog', { name: 'New journal' });
@@ -309,10 +316,15 @@ describe('/journals (#895)', () => {
     await userEvent.type(within(line2).getByLabelText('Credit (IDR)'), '10');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
     expect(await within(dialog).findByText('account 6100 is archived in the ledger')).toBeInTheDocument();
+    // the reason shows while the saved draft is still being read, and the buttons stay off until it is
+    expect(h.getJournal).toHaveBeenCalledWith('j-new');
+    expect(within(dialog).getByRole('button', { name: 'Submit' })).toBeDisabled();
+    readDraft({ entry: { updated_at: '2026-11-15T02:00:00Z' } });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Submit' })).toBeEnabled());
     // a second try replaces the same draft rather than creating another
     await userEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(h.saveDraft).toHaveBeenCalledTimes(2));
-    expect(h.saveDraft.mock.calls[1][0]).toMatchObject({ id: 'j-new' });
+    expect(h.saveDraft.mock.calls[1][0]).toMatchObject({ id: 'j-new', openedUpdatedAt: '2026-11-15T02:00:00Z' });
   });
 
   it('FR-MJE-024 the setup notice shows when an Admin still has to choose the Odoo desk journal', () => {

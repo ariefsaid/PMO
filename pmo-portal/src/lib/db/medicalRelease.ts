@@ -1,5 +1,6 @@
 import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import type { Database } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
@@ -37,9 +38,8 @@ export interface ReleasePerson { id: string; name: string; code: string | null; 
 export const RELEASE_PEOPLE_PAGE_SIZE = 25;
 
 export async function listMedicalReleases(): Promise<MedicalReleaseRow[]> {
-  const { data, error } = await supabase.rpc('medical_releases_visible');
-  fail(error);
-  return toMedicalReleaseRows(data ?? []);
+  // The function sorts by state, release date and id, so its own order pages the read.
+  return toMedicalReleaseRows(await fetchAllPages((from, to) => supabase.rpc('medical_releases_visible').range(from, to)));
 }
 
 type MedicalVisibleRow = Database['public']['Functions']['medical_releases_visible']['Returns'][number];
@@ -105,7 +105,6 @@ export async function decideMedicalRelease(id: string, decision: 'Approved' | 'D
 
 /** People held from rostering on a date, with the state word only (pending or deferred). */
 export async function listReleaseHolds(date: string): Promise<Map<string, ReleaseState>> {
-  const { data, error } = await supabase.rpc('medical_release_holds', { p_date: date });
-  fail(error);
-  return new Map((data ?? []).map((h) => [h.person_id, h.state === 'deferred' ? 'deferred' : 'pending'] as const));
+  const data = await fetchAllPages((from, to) => supabase.rpc('medical_release_holds', { p_date: date }).order('person_id').range(from, to));
+  return new Map(data.map((h) => [h.person_id, h.state === 'deferred' ? 'deferred' : 'pending'] as const));
 }

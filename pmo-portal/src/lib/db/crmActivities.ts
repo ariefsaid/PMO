@@ -45,7 +45,7 @@ export async function listActivities(contactId: string): Promise<CrmActivityRow[
       .order('id', { ascending: true })
       .limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<CrmActivityRow>>;
+    return query;
   });
   return rows.sort(
     (a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.id.localeCompare(a.id),
@@ -73,7 +73,7 @@ export async function listActivitiesForContacts(
       .order('id', { ascending: true })
       .limit(limit);
     if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<PageResult<CrmActivityRow>>;
+    return query;
   });
   return rows.sort(
     (a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.id.localeCompare(a.id),
@@ -118,7 +118,7 @@ async function readActivityPage(
       `occurred_at.lt.${cursor.occurred_at},and(occurred_at.eq.${cursor.occurred_at},id.lt.${cursor.id})`,
     );
   }
-  const { data, error } = (await query) as unknown as PageResult<CrmActivityRow>;
+  const { data, error } = (await query) as PageResult<CrmActivityRow>;
   if (error) throw toAppError(error);
   const all = data ?? [];
   const rows = all.slice(0, ACTIVITY_PAGE_SIZE);

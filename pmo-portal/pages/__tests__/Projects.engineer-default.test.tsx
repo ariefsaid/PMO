@@ -92,6 +92,9 @@ const renderAsPM = (url = '/projects') =>
     </ImpersonationProvider>,
   );
 
+// The toolbar loads its filter builder on demand. Load it first, so a slow load does not use up a test's wait.
+await import('../projects/ProjectFilterBuilder');
+
 beforeEach(() => {
   // Populated state — the filter tab is only rendered when data exists.
   projectsState.isPending = false;

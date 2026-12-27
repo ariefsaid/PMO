@@ -550,8 +550,8 @@ const Companies: React.FC = () => {
             toast(t('companies.toast.created', 'Company created'), input.name, 'success');
             setFormTarget(null);
           }}
-          onUpdate={async (id, input, segment) => {
-            await update.mutateAsync({ id, input });
+          onUpdate={async (id, input, segment, opened) => {
+            await update.mutateAsync({ id, input, opened });
             try {
               await setProjectNumberSegment.mutateAsync({ id, segment });
             } catch (segmentSaveError) {

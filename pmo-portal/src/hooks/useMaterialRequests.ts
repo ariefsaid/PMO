@@ -8,11 +8,12 @@ import { useOrgId } from '@/src/hooks/useOrgId';
 import { useEnabledOffWhenModuleOff } from '@/src/hooks/moduleGate';
 import { useMaterialRequestSetting } from '@/src/hooks/useMaterialRequestSettings';
 import { useInboxQueryFn } from './inboxQueryFn';
+import { MATERIAL_REQUEST_QUERY_ROOT, materialRequestCountQuery, materialRequestHeadersQuery, materialRequestPagesQuery, materialRequestQuery, materialRequestWaitingQuery } from '@/src/lib/routeQueries/siteReads';
 import { waitingStepsOf } from '@/src/lib/approvals/inboxMappers';
 import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** Material requests (#2524) over the repository seam (ADR-0017). Keys carry org_id (tenant scope); every write refreshes the whole root. */
-export const MATERIAL_REQUEST_QUERY_ROOT = 'material-requests';
+export { MATERIAL_REQUEST_QUERY_ROOT };
 
 
 export function useMaterialRequests(filter: MaterialRequestFilter, enabled = true) {
@@ -24,13 +25,11 @@ export function useMaterialRequests(filter: MaterialRequestFilter, enabled = tru
 export function useMaterialRequestPages(filter: MaterialRequestPageFilter, page = 1, enabled = true, pageSize?: number) {
   const orgId = useOrgId();
   const rows = useQuery({
-    queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'pages', filter, page, ...(pageSize ? [pageSize] : [])],
-    queryFn: () => pageSize ? repo.page(filter, page, pageSize) : repo.page(filter, page),
+    ...materialRequestPagesQuery(orgId, filter, page, pageSize),
     enabled: enabled && Boolean(orgId),
   });
   const count = useQuery({
-    queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'count', filter],
-    queryFn: () => repo.count(filter),
+    ...materialRequestCountQuery(orgId, filter),
     enabled: enabled && Boolean(orgId),
   });
   return { ...rows, total: count.data };
@@ -38,20 +37,21 @@ export function useMaterialRequestPages(filter: MaterialRequestPageFilter, page 
 
 export function useMaterialRequest(id: string | undefined) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'one', id], queryFn: () => repo.get(id as string), enabled: Boolean(orgId) && Boolean(id) });
+  return useQuery({ ...materialRequestQuery(orgId, id), enabled: Boolean(orgId) && Boolean(id) });
 }
 
 /** The headers of the given requests in one batched read (the approvals inbox). */
 export function useMaterialRequestHeaders(ids: string[]) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'headers', ids], queryFn: () => repo.headers(ids), enabled: Boolean(orgId) && ids.length > 0 });
+  return useQuery({ ...materialRequestHeadersQuery(orgId, ids), enabled: Boolean(orgId) && ids.length > 0 });
 }
 
 /** FR-MRQ-017: the caller's open steps. The server already applies role, stand-in window and one-step-per-person. */
 export function useWaitingForMe(enabled = true) {
   const orgId = useOrgId();
-  const queryFn = useInboxQueryFn(() => repo.waitingForMe(), waitingStepsOf);
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'waiting'], queryFn, enabled: enabled && Boolean(orgId) });
+  const waiting = materialRequestWaitingQuery(orgId);
+  const queryFn = useInboxQueryFn(waiting.queryFn, waitingStepsOf);
+  return useQuery({ queryKey: waiting.queryKey, queryFn, enabled: enabled && Boolean(orgId) });
 }
 
 /** FR-MRQ-002: plan and already-requested figures for the lines being drafted. */
@@ -132,8 +132,8 @@ export function useMaterialRequestMutations() {
   const opts = { onSuccess: refresh };
   return {
     saveDraft: useMutation({
-      mutationFn: (a: { id: string | null; header: MaterialRequestHeader; lines: MaterialRequestLineInput[]; clientRequestId?: string }) =>
-        repo.saveDraft(a.id, a.header, a.lines, a.clientRequestId), ...opts,
+      mutationFn: (a: { id: string | null; header: MaterialRequestHeader; lines: MaterialRequestLineInput[]; clientRequestId?: string; openedLineIds?: readonly string[] }) =>
+        repo.saveDraft(a.id, a.header, a.lines, a.clientRequestId, a.openedLineIds), ...opts,
     }),
     submit: useMutation({ mutationFn: (a: { id: string; clientRequestId?: string }) => repo.submit(a.id, a.clientRequestId), ...opts }),
     decide: useMutation({
@@ -152,7 +152,7 @@ export function useMaterialRequestMutations() {
     cancel: useMutation({ mutationFn: (a: { id: string; reason?: string | null }) => repo.cancel(a.id, a.reason), ...opts }),
     retryTransfer: useMutation({ mutationFn: (a: { id: string; sourceWarehouseId: string }) => repo.retryTransfer(a.id, a.sourceWarehouseId), ...opts }),
     setManifestNumber: useMutation({ mutationFn: (a: { id: string; manifest: string }) => repo.setManifestNumber(a.id, a.manifest), ...opts }),
-    setChain: useMutation({ mutationFn: (steps: ChainStepInput[]) => repo.setChain(steps), ...opts }),
+    setChain: useMutation({ mutationFn: ({ steps, openedStepIds }: { steps: ChainStepInput[]; openedStepIds?: readonly string[] }) => repo.setChain(steps, openedStepIds), ...opts }),
     setCutoff: useMutation({ mutationFn: (c: string | null) => repo.setCutoff(c), ...opts }),
     setMinLead: useMutation({ mutationFn: (d: number) => repo.setMinLead(d), ...opts }),
     setDeliveryNoteSettings: useMutation({

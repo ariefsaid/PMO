@@ -28,7 +28,8 @@ import { useRefusalLine } from '@/src/lib/refusals';
 import { waitingForText } from '@/src/lib/approvals/waitingFor';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { useCanApprovePlan, useEquipmentPlanApprovalRoute, useEquipmentPlanSettings, usePlanCategories, usePlanMutations, usePlansForMonth } from '@/src/hooks/useEquipmentPlans';
-import { monthEnd, monthStart, planTotal, type EquipmentPlan, type PlanLineInput } from '@/src/lib/repositories/equipmentPlans';
+import { monthEnd, monthStart, openedPlanLines, planTotal, type EquipmentPlan, type PlanLineInput } from '@/src/lib/repositories/equipmentPlans';
+import { useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
 import { formatCurrency, formatDay, formatMonthYear, parseMoneyInputAtScale } from '@/src/lib/format';
 
 import { orgDayDate } from '@/src/hooks/useOrgToday';
@@ -76,6 +77,9 @@ const PlanEditor: React.FC<{ projectId: string; month: string; plan: EquipmentPl
   const { currency, isResolved } = useOrgCurrencyState();
   const money = (value: number) => isResolved ? formatCurrency(value, currency) : '—';
   const [lines, setLines] = useState<LineDraft[]>(() => (plan ? fromPlan(plan) : []));
+  // #3797: the lines as this editor last read or saved them. The database refuses the save when another tab changed the plan since.
+  const [openedLines, setOpenedLines] = useState<PlanLineInput[]>(() => (plan ? openedPlanLines(plan) : []));
+  const staleLine = useStaleSaveLine();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [confirmApprove, setConfirmApprove] = useState(false);
@@ -142,7 +146,7 @@ const PlanEditor: React.FC<{ projectId: string; month: string; plan: EquipmentPl
     const out = collect();
     if (!out) return false;
     setError(null);
-    try { await m.save.mutateAsync({ id: planId.current, projectId, month, lines: out }); return true; } catch (err) { setError(refusal(err)); return false; }
+    try { await m.save.mutateAsync({ id: planId.current, projectId, month, lines: out, openedLines }); setOpenedLines(out); return true; } catch (err) { setError(staleLine(err, refusal(err))); return false; }
   };
 
   return (

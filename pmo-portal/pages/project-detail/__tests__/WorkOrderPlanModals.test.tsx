@@ -14,6 +14,7 @@ vi.mock('@/src/hooks/useWorkOrderPlanVsActual', () => ({
   useSaveWorkOrderPlan: () => ({ mutateAsync: h.saveBatch }),
 }));
 
+import { AppError } from '@/src/lib/appError';
 import SharedCostSplitModal from '../SharedCostSplitModal';
 import WorkOrderPlanModal from '../WorkOrderPlanModal';
 import { planValueProblem, splitSum } from '@/src/lib/workOrderPlanVsActual';
@@ -46,7 +47,21 @@ describe('SharedCostSplitModal', () => {
     fireEvent.change(screen.getByLabelText('WO-2 (%)'), { target: { value: '40' } });
     expect(screen.getByTestId('wo-split-sum').textContent).not.toMatch(/must be/);
     fireEvent.submit(screen.getByLabelText('WO-1 (%)').closest('form') as HTMLFormElement);
-    await waitFor(() => expect(h.setSplit).toHaveBeenCalledWith([{ workOrderId: 'A', percent: '60' }, { workOrderId: 'B', percent: '40' }]));
+    await waitFor(() => expect(h.setSplit).toHaveBeenCalledWith({ opened: [], split: [{ workOrderId: 'A', percent: '60' }, { workOrderId: 'B', percent: '40' }] }));
+  });
+  it('#3798: sends the split it opened, and an older copy keeps the typed values', async () => {
+    h.setSplit.mockRejectedValue(new AppError('SAV_CHANGED: this split changed since it was opened', 'SAV02'));
+    const orders = [wo('A', 'WO-1'), wo('B', 'WO-2')];
+    const opened = [{ workOrderId: 'A', percent: '50' }, { workOrderId: 'B', percent: '50' }];
+    const { rerender } = render(<SharedCostSplitModal projectId="p1" workOrders={orders} split={opened} onClose={() => {}} />);
+    // a background read brings a colleague's split while the form is open: the form still sends what it opened
+    rerender(<SharedCostSplitModal projectId="p1" workOrders={orders} split={[{ workOrderId: 'A', percent: '10' }, { workOrderId: 'B', percent: '90' }]} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('WO-1 (%)'), { target: { value: '60' } });
+    fireEvent.change(screen.getByLabelText('WO-2 (%)'), { target: { value: '40' } });
+    fireEvent.submit(screen.getByLabelText('WO-1 (%)').closest('form') as HTMLFormElement);
+    await waitFor(() => expect(h.setSplit).toHaveBeenCalledWith(expect.objectContaining({ opened })));
+    expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(screen.getByLabelText('WO-1 (%)')).toHaveValue('60');
   });
 });
 
@@ -62,6 +77,19 @@ describe('WorkOrderPlanModal', () => {
     expect(h.saveBatch).toHaveBeenCalledWith({ workOrderId: 'A', changes: [
       { kind: 'direct_budget', value: '1500', note: null }, { kind: 'crew_hours', value: null, note: null },
     ] });
+  });
+
+  it('#3797 sends only the figures the person changed, so a figure a colleague saved meanwhile is not put back', async () => {
+    const onClose = vi.fn();
+    render(<WorkOrderPlanModal projectId="p1" workOrder={wo('A', 'WO-1')} onClose={onClose}
+      plans={[
+        { id: 'pl1', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '100.00', note: null },
+        { id: 'pl2', workOrderId: 'A', disciplineId: null, kind: 'indirect_budget', value: '50.00', note: null },
+      ]} />);
+    fireEvent.change(screen.getByLabelText('Crew hours'), { target: { value: '8' } });
+    fireEvent.submit(screen.getByLabelText('Crew hours').closest('form') as HTMLFormElement);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(h.saveBatch).toHaveBeenCalledWith({ workOrderId: 'A', changes: [{ kind: 'crew_hours', value: '8', note: null }] });
   });
 
   it('saves multiple changes as one operation', async () => {

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { toAppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { wireValidator } from '@/src/lib/wireDoc';
 
 /**
@@ -41,9 +41,8 @@ const v = wireValidator('Opening balances', 'invalid');
 const { num, text: str } = v;
 
 async function listPastWorkOrders(): Promise<PastWorkOrder[]> {
-  const { data, error } = await supabase.rpc('work_order_history_report');
-  if (error) throw toAppError(error);
-  return (data ?? []).map((r): PastWorkOrder => ({
+  const data = await fetchAllPages((from, to) => supabase.rpc('work_order_history_report').order('closed_on').order('label').order('id').range(from, to));
+  return data.map((r): PastWorkOrder => ({
     kind: 'past_work_order', id: r.id, workOrderId: r.work_order_id, label: str(r.label, 'label'), subLabel: r.project_name ?? null,
     closedOn: str(r.closed_on, 'finish date'), currency: str(r.currency, 'currency'), sales: num(r.sales_amount, 'sales'), cost: num(r.cost_amount, 'cost'),
     margin: num(r.margin, 'margin'), note: r.note ?? null, loadedAt: r.loaded_at, loadedBy: r.loaded_by_name ?? null,
@@ -51,9 +50,11 @@ async function listPastWorkOrders(): Promise<PastWorkOrder[]> {
 }
 
 export async function listOpeningBalances(): Promise<OpeningBalance[]> {
-  const [{ data, error }, past] = await Promise.all([supabase.rpc('opening_balances_overview'), listPastWorkOrders()]);
-  if (error) throw toAppError(error);
-  return [...(data ?? []).map((r): OpeningBalance => {
+  const [loaded, past] = await Promise.all([
+    fetchAllPages((from, to) => supabase.rpc('opening_balances_overview').order('kind').order('as_of').order('label').order('id').range(from, to)),
+    listPastWorkOrders(),
+  ]);
+  return [...loaded.map((r): OpeningBalance => {
     const base: OpeningBase = {
       id: r.id, asOf: r.as_of, loadedAt: r.loaded_at, loadedBy: r.loaded_by_name ?? null, label: str(r.label, 'label'), subLabel: r.sub_label ?? null,
       currency: str(r.currency, 'currency'), lineCount: num(r.line_count, 'line count'), note: r.note ?? null,

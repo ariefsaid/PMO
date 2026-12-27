@@ -10,6 +10,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
 import { useCheckpointList, useSetCheckpointList } from '@/src/hooks/useSiteCheckpoints';
 import { draftsToItems, toDraft, type Draft } from './siteCheckpointDraft';
 
@@ -32,6 +33,9 @@ const SiteCheckpointTemplate: React.FC = () => {
   const [error, setError] = useState<string>();
   const [dirty, setDirty] = useState(false);
   const [baseline, setBaseline] = useState<string>();
+  // #3797: the checkpoint ids the drafts came from. The database refuses the save when a colleague saved the list since.
+  const [openedItemIds, setOpenedItemIds] = useState<string[] | undefined>(undefined);
+  const staleLine = useStaleSaveLine();
   const snapshot = JSON.stringify(query.data);
   const changed = dirty && !!query.data && baseline !== snapshot;
 
@@ -39,6 +43,7 @@ const SiteCheckpointTemplate: React.FC = () => {
     if (!query.data || dirty || query.isError || baseline === snapshot) return;
     setDrafts(query.data.map(toDraft));
     setBaseline(snapshot);
+    setOpenedItemIds(query.data.every((i) => i.id) ? query.data.map((i) => i.id as string) : undefined);
   }, [query.data, query.isError, dirty, baseline, snapshot]);
   const busy = useSettingsSaveBusy();
 
@@ -64,12 +69,12 @@ const SiteCheckpointTemplate: React.FC = () => {
     const result = draftsToItems(drafts);
     if ('error' in result) { setError(t(`admin.siteCheckpoints.invalid.${result.error}`, 'Check the checkpoints')); return; }
     try {
-      await save.mutateAsync(result.items);
+      await save.mutateAsync({ items: result.items, openedItemIds });
       setDirty(false);
       if (!shared) toast(t('admin.siteCheckpoints.saved', 'Checkpoints saved'), undefined, 'success');
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
-      setError(detail || headline);
+      setError(staleLine(err, detail || headline));
       if (shared) throw err;
     }
   };
@@ -79,6 +84,7 @@ const SiteCheckpointTemplate: React.FC = () => {
     setError(undefined);
     setDrafts((query.data ?? []).map(toDraft));
     setBaseline(snapshot);
+    setOpenedItemIds(query.data?.every((i) => i.id) ? query.data.map((i) => i.id as string) : undefined);
   };
   const validation = draftsToItems(drafts);
   const shared: boolean = useSettingsSaveEntry(allowed ? {

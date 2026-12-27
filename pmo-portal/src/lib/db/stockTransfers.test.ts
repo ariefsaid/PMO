@@ -14,8 +14,9 @@ const h = vi.hoisted(() => {
   Object.assign(query, { or, in: within, select: () => query, order: () => query, eq: () => query, limit: () => query, range: () => query, update: () => query, maybeSingle, then: (r: (v: unknown) => void) => r(queue.shift() ?? { data: [], error: null }) });
   return { rpc, queue, upload, query, maybeSingle, signed, fromCalls, from, or, within };
 });
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from, storage: { from: () => ({ upload: h.upload, createSignedUrl: h.signed }) } } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: (...args: unknown[]) => pageable((h.rpc as (...a: unknown[]) => unknown)(...args)), from: h.from, storage: { from: () => ({ upload: h.upload, createSignedUrl: h.signed }) } } }));
 
+import { pageable, pageEq } from '@/src/test/pageable';
 import { getMovementProofStatus, getTransferSettings, getStockTransfer, handoverPhotoUrl, listHandoverConfirmations, listStockTransfers, receiveStockTransfer, recallStockTransfer, recordStockHandover, resolveStockShortfall, searchReferenceDocuments, sendStockTransfer, setItemQualityCheck, setHandoverScope, setProofTiming, setReceiptPhotosRequired, setTagProofRule, setTransferMode, uploadHandoverPhoto } from './stockTransfers';
 
 beforeEach(() => { h.queue.length = 0; h.rpc.mockClear(); h.upload.mockClear(); h.fromCalls.length = 0; });
@@ -69,10 +70,9 @@ describe('stockTransfers DAL', () => {
     expect(r).toMatchObject({ movementId: 'm', number: 'TST-1', proofStatus: 'outstanding', missing: 'paper', fromWarehouseName: 'Central', toWarehouseName: 'Site', tagRules: ['paper'], proofCompletedAt: null });
   });
   it('asks for the proof status of one transfer only (#3757)', async () => {
-    const eq = vi.fn(() => Promise.resolve({ data: [], error: null }));
-    h.rpc.mockReturnValueOnce({ eq } as never);
+    pageEq.mockClear();
     await getMovementProofStatus({ movementId: 't1' });
-    expect(eq).toHaveBeenCalledWith('movement_id', 't1');
+    expect(pageEq).toHaveBeenCalledWith('movement_id', 't1');
   });
   it('AC-TST-026 the settings read defaults to one_step and before_posting when nothing is set', async () => {
     h.queue.push({ data: null, error: null });

@@ -7,7 +7,7 @@ import { afterAll, describe, it } from '@std/testing/bdd';
 import { assertEquals } from '@std/assert';
 import { handleSetCompanyRequest, setTestJwks } from './index.ts';
 import {
-  createAuthedRequest, createJwtAuthority, createTestJwksResolver, installEdgeEnv, jsonResponse, rpcCall,
+  cappedPage, createAuthedRequest, createJwtAuthority, createTestJwksResolver, installEdgeEnv, jsonResponse, rpcCall,
   supabaseRpc, supabaseSelect, withFetchMock, type FetchCall, type MockRoute,
 } from '../_shared/testing/edgeTestKit.ts';
 
@@ -21,7 +21,7 @@ const one = (body: unknown) => jsonResponse(body, { headers: { 'content-type': '
 const none = () => new Response('null', { status: 200, headers: { 'content-type': 'application/json' } });
 const pgError = (code: string, message: string) => jsonResponse({ code, message, details: null, hint: null }, { status: 400 });
 
-interface Opts { accounts?: number; role?: string; active?: boolean; plan?: number | null; rpc?: Record<string, (c: FetchCall) => Response> }
+interface Opts { accounts?: number; links?: number; plans?: number; role?: string; active?: boolean; plan?: number | null; rpc?: Record<string, (c: FetchCall) => Response> }
 function routes(o: Opts): MockRoute[] {
   const rpc = (fn: string) => supabaseRpc(fn, o.rpc?.[fn] ?? (() => jsonResponse(null)));
   return [
@@ -32,13 +32,13 @@ function routes(o: Opts): MockRoute[] {
     supabaseSelect('external_org_bindings', () => one({ config: o.plan === null ? {} : { analytic_plan_id: o.plan ?? 7 } })),
     supabaseSelect('external_master_records', (c) => {
       const kind = (c.url.searchParams.get('kind') ?? '').replace('eq.', '');
-      return jsonResponse(kind === 'analytic_plan'
-        ? [{ external_id: '7', name: 'Projects' }, { external_id: '8', name: 'Other' }]
+      return cappedPage(c, kind === 'analytic_plan'
+        ? o.plans !== undefined ? Array.from({ length: o.plans }, (_, i) => ({ external_id: String(i + 1), name: `Plan ${i}` })) : [{ external_id: '7', name: 'Projects' }, { external_id: '8', name: 'Other' }]
         : o.accounts !== undefined
           ? Array.from({ length: o.accounts }, (_, i) => ({ external_id: String(i + 1), code: `A${i}`, name: `Account ${i}` }))
           : [{ external_id: '101', code: 'PRJ-1', name: 'Bridge One' }, { external_id: '102', code: 'PRJ-2', name: 'Bridge Two' }]);
     }),
-    supabaseSelect('external_project_bindings', () => jsonResponse([{ project_id: PROJECT, external_container_id: '101', config: { plan_id: '7' } }, { project_id: '0b000000-0000-4000-8000-0000000000c2', external_container_id: '102', config: { plan_id: '7', attention: 'archived' } }])),
+    supabaseSelect('external_project_bindings', (c) => cappedPage(c, o.links !== undefined ? Array.from({ length: o.links }, (_, i) => ({ project_id: `p${i}`, external_container_id: String(i + 1), config: null })) : [{ project_id: PROJECT, external_container_id: '101', config: { plan_id: '7' } }, { project_id: '0b000000-0000-4000-8000-0000000000c2', external_container_id: '102', config: { plan_id: '7', attention: 'archived' } }])),
     rpc('link_odoo_cost_account'), rpc('unlink_odoo_cost_account'), rpc('set_odoo_analytic_plan'),
   ];
 }
@@ -55,17 +55,17 @@ describe('Odoo router — list-projects', () => {
   it('FR-ODC-071 lists only the chosen plan\'s live accounts of this org, with who holds each (and why a link needs attention), and never calls Odoo', async () => {
     const r = await call({ setupAction: 'list-projects' });
     assertEquals(r.res.status, 200);
-    assertEquals(r.json, { planId: 7, accounts: [{ id: '101', code: 'PRJ-1', name: 'Bridge One' }, { id: '102', code: 'PRJ-2', name: 'Bridge Two' }], truncated: false, linked: [{ projectId: PROJECT, accountId: '101', attention: null }, { projectId: '0b000000-0000-4000-8000-0000000000c2', accountId: '102', attention: 'archived' }] });
+    assertEquals(r.json, { planId: 7, accounts: [{ id: '101', code: 'PRJ-1', name: 'Bridge One' }, { id: '102', code: 'PRJ-2', name: 'Bridge Two' }], linked: [{ projectId: PROJECT, accountId: '101', attention: null }, { projectId: '0b000000-0000-4000-8000-0000000000c2', accountId: '102', attention: 'archived' }] });
     const read = mirrorRead(r.calls, 'analytic_account');
     assertEquals([read.url.searchParams.get('org_id'), read.url.searchParams.get('external_tier'), read.url.searchParams.get('parent_external_id'), read.url.searchParams.get('active'), read.url.searchParams.get('tombstoned_at')],
       ['eq.org-1', 'eq.odoo', 'eq.7', 'eq.true', 'is.null']);
     assertEquals(r.calls.filter((c) => c.url.host.startsWith('odoo')).length, 0);
   });
 
-  it('a plan with more accounts than one page says so, and returns exactly one page', async () => {
-    const r = await call({ setupAction: 'list-projects' }, { accounts: 1001 });
-    assertEquals([r.json.truncated, (r.json.accounts as unknown[]).length], [true, 1000]);
-    assertEquals(mirrorRead(r.calls, 'analytic_account').url.searchParams.get('limit'), '1001');
+  it('#3793 every account, link and plan is listed past the 1,000-row cap', async () => {
+    const r = await call({ setupAction: 'list-projects' }, { accounts: 1500, links: 1500 });
+    assertEquals([(r.json.accounts as unknown[]).length, (r.json.linked as unknown[]).length], [1500, 1500]);
+    assertEquals(((await call({ setupAction: 'list-projects' }, { plan: null, plans: 1500 })).json.plans as unknown[]).length, 1500);
   });
 
   it('with no plan chosen it offers the plans to choose from and no accounts', async () => {

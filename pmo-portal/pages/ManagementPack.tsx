@@ -419,7 +419,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   );
   const earnedBars = (pack && last >= 0 ? filteredRows : []).flatMap((row) => {
     const m = row.months[last];
-    return row.kind === 'contract' && row.contractNet != null && m ? [{ key: row.key, name: row.projectName ?? row.projectNumber ?? '—', currency: row.currency, contract: row.contractNet, earned: m.recognisedToDate }] : [];
+    return row.kind === 'contract' && row.contractNet != null && m ? [{ key: row.key, name: row.projectName ?? row.projectNumber ?? '—', currency: row.currency, contract: row.contractNet, earned: m.recognisedToDate - m.otherToDate }] : [];
   });
   const trendCurrencies = (pack?.totals ?? []).filter((tot) => tot.months.length >= 3);
   const totalsColumns: Column<TotalsRow>[] = [

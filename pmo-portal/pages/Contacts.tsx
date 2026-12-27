@@ -533,8 +533,8 @@ const Contacts: React.FC = () => {
             toast(t('contacts.toast.created', 'Contact created'), input.full_name, 'success');
             setFormTarget(null);
           }}
-          onUpdate={async (id, input) => {
-            await update.mutateAsync({ id, input });
+          onUpdate={async (id, input, opened) => {
+            await update.mutateAsync({ id, input, opened });
             toast(t('contacts.toast.updated', 'Contact updated'), input.full_name, 'success');
             setFormTarget(null);
           }}

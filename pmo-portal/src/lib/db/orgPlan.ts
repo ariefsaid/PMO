@@ -31,13 +31,6 @@ export interface OrgPlan {
   ai_monthly_messages: number | null;
 }
 
-interface RpcResult {
-  data: unknown;
-  error: { message?: string; code?: string } | null;
-}
-
-type UnresolvedPlanRpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<RpcResult>;
-
 /** The caller-scoped plan projection (S3). Named once so a rename is one edit AND one test. */
 export const RESOLVED_ORG_PLAN_RPC = 'resolved_org_plan';
 
@@ -81,8 +74,7 @@ export function toOrgPlan(row: unknown): OrgPlan | null {
 export async function getOwnOrgPlan(): Promise<OrgPlan | null> {
   if (unavailable) return null; // one probe per page load: nothing here can make the RPC appear
   try {
-    const rpc = supabase.rpc as unknown as UnresolvedPlanRpc;
-    const { data, error } = await rpc(RESOLVED_ORG_PLAN_RPC);
+    const { data, error } = await supabase.rpc(RESOLVED_ORG_PLAN_RPC);
     if (error) {
       if (isMissingRpcError(error)) unavailable = true;
       return null;

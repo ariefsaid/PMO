@@ -16,9 +16,10 @@ test('an admin saves and reads back equipment targets and the plan approval step
     await page.reload();
     await expect(target).toHaveValue(nextTarget);
   } finally {
+    const changed = await target.inputValue() !== originalTarget;
     await target.fill(originalTarget);
     const save = page.getByRole('button', { name: 'Save changes' });
-    if (await save.isVisible()) await save.click();
+    if (changed) await save.click();
     await expect(save).toHaveCount(0);
   }
   await page.goto('/administration/equipment-plan');
@@ -33,9 +34,10 @@ test('an admin saves and reads back equipment targets and the plan approval step
     await page.reload();
     await expect(step).toHaveValue(nextStep);
   } finally {
+    const changed = await step.inputValue() !== originalStep;
     await step.selectOption(originalStep);
     const save = page.getByRole('button', { name: 'Save changes' });
-    if (await save.isVisible()) await save.click();
+    if (changed) await save.click();
     await expect(save).toHaveCount(0);
   }
 });

@@ -80,9 +80,10 @@ describe('revenueNative DAL (#784) — names the four RPCs and sends what the us
     await expect(createNativeSalesInvoice({ projectId: 'p', customerId: 'c', lines: [] })).rejects.toBeInstanceOf(AppError);
     await expect(cancelNativeReceipt('ip-1')).rejects.toBeInstanceOf(AppError);
   });
-  it('#784 the final refusal codes from migration 0275, #1415 migration 0731 and 0704 (#1817) and 0924 (#2465) and 1021 (#2624) are all known (37)', () => {
-    expect(NATIVE_REVENUE_REFUSALS).toHaveLength(37);
+  it('#784 the final refusal codes from migration 0275, #1415 migration 0731 and 0704 (#1817) and 0924 (#2465) and 1021 (#2624) and 3111 (#3800) are all known (38)', () => {
+    expect(NATIVE_REVENUE_REFUSALS).toHaveLength(38);
     expect(NATIVE_REVENUE_REFUSALS).toEqual(expect.arrayContaining([
+      'down-payment-recovered',
       'pmo-native', 'receipt-split-mismatch', 'sod-self-approval', 'illegal-transition',
       'allocation-exceeds-unapplied', 'allocation-exceeds-balance', 'allocation-amount-invalid', 'allocation-duplicate-invoice',
       'allocation-client-mismatch', 'allocation-currency-mismatch', 'allocation-already-reversed', 'receipt-not-applicable',

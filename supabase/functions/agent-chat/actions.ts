@@ -56,7 +56,7 @@ export function isDestructiveDeleteAction(name: string): boolean {
 
 type QueryFilterOp = 'eq' | 'in' | 'neq' | 'lt' | 'lte' | 'gt' | 'gte';
 type QueryEntityResult =
-  | { rowCount: number; rows: unknown[] }
+  | { rowCount: number; rows: unknown[]; truncated?: true; note?: string }
   | { groups: Array<{ key: unknown; count: number; sum?: number }>; rowCount: number; truncated: boolean; groupsTruncated?: boolean; note?: string }
   | { error: string; code?: string; detail?: string };
 interface QueryEntityFilter { column: string; op: QueryFilterOp; value: unknown }
@@ -176,7 +176,7 @@ export async function runRead(input: unknown, ctx: DeputyContext): Promise<
       if (aggregate) q = q.order('id', { ascending: true });
       const result = await (aggregate
         ? q.range(offset, offset + size - 1)
-        : q.limit(size));
+        : q.limit(size + 1)); // one row more than the answer holds: its presence says the list was cut
       if (result.error) {
         const error = result.error as { code?: string; message?: string };
         return {
@@ -186,7 +186,13 @@ export async function runRead(input: unknown, ctx: DeputyContext): Promise<
         };
       }
       const rows = result.data ?? [];
-      if (!aggregate) return { rowCount: rows.length, rows };
+      if (!aggregate) {
+        if (rows.length <= size) return { rowCount: rows.length, rows };
+        return {
+          rowCount: size, rows: rows.slice(0, size), truncated: true,
+          note: `The list is cut: only the first ${size} matching rows are shown and more exist. Say so, and do not count these rows as all of them.`,
+        };
+      }
       for (const value of rows) {
         const row = value as Record<string, unknown>, key = row[inp.group_by!];
         let group = groups.get(key);

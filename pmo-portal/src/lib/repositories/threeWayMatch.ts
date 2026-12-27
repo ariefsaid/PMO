@@ -22,6 +22,6 @@ export const threeWayMatchRepository = {
   payablesHold: (procurementIds: readonly string[]): Promise<Map<string, boolean>> => wrap(() => getPayablesBillHold(procurementIds)),
   orderedItems: (procurementId: string): Promise<OrderedItem[]> => wrap(() => listOrderedItems(procurementId)),
   recordedLines: (kind: 'receipt' | 'bill', id: string): Promise<MatchLineInput[]> => wrap(() => getRecordedMatchLines(kind, id)),
-  recordReceiptLines: (receiptId: string, lines: Array<{ itemId: string; quantity: number }>): Promise<void> => wrap(() => recordReceiptMatchLines(receiptId, lines)),
-  recordBillLines: (invoiceId: string, lines: Array<{ itemId: string; quantity: number; rate: number }>): Promise<BillMatch> => wrap(() => recordBillMatchLines(invoiceId, lines)),
+  recordReceiptLines: (receiptId: string, lines: Array<{ itemId: string; quantity: number }>, opened?: readonly MatchLineInput[]): Promise<void> => wrap(() => recordReceiptMatchLines(receiptId, lines, opened)),
+  recordBillLines: (invoiceId: string, lines: Array<{ itemId: string; quantity: number; rate: number }>, opened?: readonly MatchLineInput[]): Promise<BillMatch> => wrap(() => recordBillMatchLines(invoiceId, lines, opened)),
 };

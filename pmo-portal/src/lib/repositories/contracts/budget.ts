@@ -51,7 +51,7 @@ export interface BudgetRepository {
   getDistribution(versionId: string): Promise<BudgetDistributionPlan | null>;
   /** #1472 S6A: persists one snapshot atomically via `save_budget_distribution` (0577). Amounts are
    *  exact decimal strings; org scope is stamped server-side and is never a client argument. */
-  saveDistribution(versionId: string, plan: BudgetDistributionPlan): Promise<void>;
+  saveDistribution(versionId: string, plan: BudgetDistributionPlan, openedUpdatedAt?: string): Promise<void>;
   /** #1472 B2: atomically changes a Draft's mode after comparing its complete exact source witness. */
   switchDraftMode(
     versionId: string,
@@ -62,6 +62,8 @@ export interface BudgetRepository {
   /** #495 import probes — see `src/lib/db/budgetImportSkip.ts` for why each is scoped as it is. */
   findImportTargetDraft(projectId: string): Promise<{ id: string } | null>;
   findImportedLine(versionId: string, importKey: string): Promise<{ id: string } | null>;
+  /** Every line an import wrote into a Draft budget: the preview marks a file row that is already there. */
+  listImportedDraftLines(): Promise<import('@/src/lib/db/budgetImportSkip').ImportedDraftLine[]>;
   cloneVersion(versionId: string): Promise<string>;
   /** HIGH-C: returns the ERP push CONSEQUENCE (the PMO transition itself either succeeded or threw).
    *  Never `void` — a push that failed (or never reached the edge function) must be surfaced.

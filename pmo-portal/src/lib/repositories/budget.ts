@@ -26,7 +26,7 @@ import {
   returnVersion,
   resubmitVersion,
 } from '@/src/lib/db/budgets';
-import { findImportTargetDraft, findImportedLine } from '@/src/lib/db/budgetImportSkip';
+import { findImportTargetDraft, findImportedLine, listImportedDraftLines } from '@/src/lib/db/budgetImportSkip';
 import { wrap } from './repositoryErrors';
 import type { BudgetRepository } from './contracts/budget';
 
@@ -47,11 +47,12 @@ export const budgetRepository: BudgetRepository = {
   createVersion: (projectId, name, provenance, budgetMode) =>
     wrap(() => createBudgetVersion(projectId, name, provenance, budgetMode)),
   getDistribution: (versionId) => wrap(() => getBudgetDistribution(versionId)),
-  saveDistribution: (versionId, plan) => wrap(() => saveBudgetDistribution(versionId, plan)),
+  saveDistribution: (versionId, plan, openedUpdatedAt) => wrap(() => saveBudgetDistribution(versionId, plan, openedUpdatedAt)),
   switchDraftMode: (versionId, targetMode, expectedLines, assignments) =>
     wrap(() => switchBudgetDraftMode(versionId, targetMode, expectedLines, assignments)),
   findImportTargetDraft: (projectId) => wrap(() => findImportTargetDraft(projectId)),
   findImportedLine: (versionId, importKey) => wrap(() => findImportedLine(versionId, importKey)),
+  listImportedDraftLines: () => wrap(() => listImportedDraftLines()),
   cloneVersion: (versionId) => wrap(() => cloneVersion(versionId)),
   activateVersion: (versionId, onPushSettled) => wrap(() => activateVersion(versionId, onPushSettled)),
   returnVersion: (versionId, reason) => wrap(() => returnVersion(versionId, reason)),

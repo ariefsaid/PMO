@@ -1,4 +1,5 @@
-import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
+import { userViewsQuery } from '@/src/lib/routeQueries/adminReads';
+import { userViewQuery } from '@/src/lib/routeQueries/recordDetails';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import type { UserViewRow, UserViewListRow, UserViewInput } from '@/src/lib/db/userViews';
@@ -14,9 +15,7 @@ export function useUserViews(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<UserViewListRow[]>({
-    queryKey: ['user_views', orgId],
-    ...SESSION_QUERY_OPTIONS,
-    queryFn: () => repositories.userView.list(),
+    ...userViewsQuery(orgId),
     enabled: Boolean(orgId) && enabled,
   });
 }
@@ -30,8 +29,7 @@ export function useUserView(id: string | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<UserViewRow | null>({
-    queryKey: ['user_view', orgId, id],
-    queryFn: () => repositories.userView.get(id!),
+    ...userViewQuery(orgId, id),
     enabled: Boolean(orgId && id),
   });
 }

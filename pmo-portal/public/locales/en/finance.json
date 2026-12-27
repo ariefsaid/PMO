@@ -4,6 +4,7 @@
   "budgetCategoryCount_one": "{{count}} budget category",
   "budgetCategoryCount_other": "{{count}} budget categories",
   "invoice": {
+    "downPaymentRecovered": "Claims already deduct this down payment. Withdraw those claims, or cancel their invoices, first.",
     "holder": {
       "none": "No holder is named.",
       "nextPayment": "wait for payment."
@@ -576,13 +577,13 @@
       "recordedToDate": "Recorded to date",
       "wholeRecordedSource": "Source: mapped ERP ledger through {{date}}.",
       "wholeRecordedUnknownSource": "Source: mapped ERP ledger. The reading date is unavailable.",
-      "wholeRecordedSourcePmo": "Source: paid purchases before tax and internal equipment charges, latest payment {{date}}.",
-      "wholeRecordedUnknownSourcePmo": "Source: paid purchases before tax and internal equipment charges.",
+      "wholeRecordedSourcePmo": "Source: paid purchases before tax, paid expense claims and internal equipment charges, latest payment {{date}}.",
+      "wholeRecordedUnknownSourcePmo": "Source: paid purchases before tax, paid expense claims and internal equipment charges.",
       "noForecastRowsSubPmo": "No approved budget is recorded for this fiscal year.",
-      "noComparisonRowsSubPmo": "All-years comparison reads the active approved budget and paid purchases.",
+      "noComparisonRowsSubPmo": "All-years comparison reads the active approved budget, paid purchases and paid expense claims.",
       "recordedNoYearSplit": "Spending is not split by year yet. See All years.",
       "recordedNotFiscalYear": "{{year}} is not a fiscal year of your calendar, so spending cannot be placed in it.",
-      "forecastActualsSourcePmo": "Paid purchases before tax and internal equipment charges in this fiscal year, latest payment {{date}}. Commitments are project-wide and not included in the fiscal-year final-cost formula.",
+      "forecastActualsSourcePmo": "Paid purchases before tax, paid expense claims and internal equipment charges in this fiscal year, latest payment {{date}}. Commitments are project-wide and not included in the fiscal-year final-cost formula.",
       "forecastFinalFormulaPmo": "Calculated as paid spending to date plus cost to finish.",
       "recordedAsOf": "As of {{date}}",
       "recordedDateUnknown": "Date unavailable",

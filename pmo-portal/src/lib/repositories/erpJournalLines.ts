@@ -84,7 +84,7 @@ export async function listProjectJournalLines(projectId: string): Promise<ErpJou
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase.rpc('project_erp_journal_lines', { p_project_id: projectId }).range(from, from + PAGE - 1);
     if (error) throw toAppError(error);
-    const page = (data ?? []) as unknown as Raw[];
+    const page = (data ?? []) as Raw[];
     out.push(...page);
     if (page.length < PAGE) break;
   }

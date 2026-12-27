@@ -56,3 +56,8 @@ Deno.test('summarizeClickupSweep: an org failure fails the run', () => {
 Deno.test('summarizeClickupSweep: no ClickUp-bound org is skipped, not failed', () => {
   assertEquals(summarizeClickupSweep({ ok: true, orgs: 0, applied: 0, failures: [] }), { items: 0, orgCount: 0, skipped: true });
 });
+
+Deno.test('#3805 an org whose sweep returned { error } fails the run, even when no failure was listed', () => {
+  assertEquals(summarizeClickupSweep({ ok: true, orgs: 1, applied: 0, perOrg: [{ orgId: 'o1', error: 'ClickUp unreachable' }], failures: [] }),
+    { items: 0, orgCount: 1, failedCode: 'ORG_SWEEP_FAILED' });
+});

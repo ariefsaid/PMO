@@ -21,6 +21,6 @@
     "attach_closeout_item_document(uuid,uuid)",
     "complete_closeout_item(uuid,date)",
     "lock_closeout_item(uuid)",
-    "set_closeout_checklist(jsonb)"
+    "set_closeout_checklist(jsonb,uuid[])"
   ]
 }

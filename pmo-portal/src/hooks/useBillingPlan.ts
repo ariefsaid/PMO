@@ -1,10 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
+import { useOrgId } from '@/src/hooks/useOrgId';
+import { billingPlanCandidatesQuery, billingPlanSettingsQuery } from '@/src/lib/routeQueries/financeReads';
 
 /** #2682 — the billing plan's candidates. Key carries org_id; `projectId` null = every project the viewer can see. */
 export function useBillingPlanCandidates(projectId: string | null, enabled = true, workOrderId?: string) {
-  return useOrgQuery(['billing-plan-candidates', projectId, workOrderId ?? null], () => repositories.billingStages.readPlanCandidates(projectId, workOrderId), { enabled });
+  const orgId = useOrgId();
+  return useQuery({ ...billingPlanCandidatesQuery(orgId, projectId, workOrderId), enabled: enabled && Boolean(orgId) });
 }
 
 /** Assessed but not yet client-accepted quantities, shown in a separate billing-plan group. */
@@ -14,7 +17,8 @@ export function useBillingUnacceptedProgress(projectId: string | null, enabled =
 
 /** The plan's settings (target, currency, month overrides, reminder switch). #2675 reuses this hook for the reminder. */
 export function useBillingPlanSettings(enabled = true) {
-  return useOrgQuery(['billing-plan-settings'], () => repositories.billingStages.getPlanSettings(), { enabled });
+  const orgId = useOrgId();
+  return useQuery({ ...billingPlanSettingsQuery(orgId), enabled: enabled && Boolean(orgId) });
 }
 
 export function useSaveBillingPlanSettings() {

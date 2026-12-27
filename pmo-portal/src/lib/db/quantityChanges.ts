@@ -1,7 +1,7 @@
 import { getVisibleOrganizationId } from './organizations';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { AppError, assertSaved, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
@@ -156,10 +156,10 @@ export async function getRequest(id: string): Promise<QcrDetail | null> {
 
 /** FR-QCR-001: every contract line with C, P (and the source that set it), E and the over flags; one set-based read. */
 export async function overContract(projectId: string, onlyOver = false): Promise<OverContractRow[]> {
-  const { data, error } = await supabase.rpc('qcr_over_contract', { p_project_id: projectId, p_only_over: onlyOver });
-  if (error) fail(error);
+  // The function sorts by BOQ line number and then by id, and does not return the line number, so its own order pages the read.
+  const data = await fetchAllPages((from, to) => supabase.rpc('qcr_over_contract', { p_project_id: projectId, p_only_over: onlyOver }).range(from, to));
   // `returns table` states no nullability, and its enum-ish columns are `text` with a CHECK: narrowed here.
-  return (data ?? []).map((r) => ({
+  return data.map((r) => ({
     ...r, rate: Number(r.rate), contract_quantity: Number(r.contract_quantity), progress_quantity: Number(r.progress_quantity),
     forecast_quantity: r.forecast_quantity === null ? null : Number(r.forecast_quantity),
     earning_basis: r.earning_basis as OverContractRow['earning_basis'],
@@ -209,9 +209,11 @@ export async function raiseRequest(input: QcrRaiseInput): Promise<string> {
   if (error) fail(error);
   return String(data);
 }
-export async function updateDraft(id: string, lines: QcrRaiseInput['lines'] | null, note?: string | null): Promise<void> {
+/** `openedLineIds` = the request's line ids as the editor started from them: the database refuses an older copy when lines are sent (SAV_CHANGED, #3797). */
+export async function updateDraft(id: string, lines: QcrRaiseInput['lines'] | null, note?: string | null, openedLineIds?: readonly string[]): Promise<void> {
   const { error } = await supabase.rpc('qcr_update_draft', {
     p_request_id: id, p_lines: lines === null ? null : lineArgs(lines), p_note: nullableArg(note ?? null),
+    ...(openedLineIds ? { p_expected_line_ids: [...openedLineIds] } : {}),
   });
   if (error) fail(error);
 }
@@ -295,8 +297,9 @@ export async function uploadFile(request: Pick<QcrRequest, 'id' | 'org_id'>, kin
 }
 
 export async function archiveFile(fileId: string): Promise<void> {
-  const { error } = await supabase.from('quantity_change_request_files').update({ archived_at: new Date().toISOString() }).eq('id', fileId);
+  const { data, error } = await supabase.from('quantity_change_request_files').update({ archived_at: new Date().toISOString() }).eq('id', fileId).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 
 export async function fileUrl(path: string): Promise<string> {

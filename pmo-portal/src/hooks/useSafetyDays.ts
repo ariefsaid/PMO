@@ -1,9 +1,10 @@
 import type { ListPreimage, ListPatch } from '@/src/lib/db/conditionalListWrite';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useBatchedRefresh } from '@/src/hooks/useBatchedRefresh';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { repositories } from '@/src/lib/repositories';
+import { safetySummaryQuery } from '@/src/lib/routeQueries/siteReads';
 import type { SafetyDay, SafetyDetailKind, SafetyListKind } from '@/src/lib/db/safetyDays';
 
 /** The on/off menu hook lives in `useSafetyMenuOn` (#3534) so the rail skips this module's repository. Re-exported here. */
@@ -17,7 +18,7 @@ export const safetyKeys = {
   days: (orgId: string | undefined, woId: string | undefined, from: string, to: string) => [...root(orgId), 'wo-days', woId, from, to] as const,
   detail: (orgId: string | undefined, id: string | undefined) => [...root(orgId), 'detail', id] as const,
   roster: (orgId: string | undefined, woId: string | undefined, date: string | undefined) => [...root(orgId), 'roster', woId, date] as const,
-  summary: (orgId: string | undefined, project: string | null, month: string | null) => [...root(orgId), 'summary', project, month] as const,
+  summary: (orgId: string | undefined, project: string | null, month: string | null) => safetySummaryQuery(orgId, project, month).queryKey,
   summaryDetail: (orgId: string | undefined, kind: string, project: string | null, month: string | null) => [...root(orgId), 'summary-detail', kind, project, month] as const,
 };
 const repo = () => repositories.safetyDay;
@@ -35,7 +36,8 @@ export function useSafetyRoster(workOrderId: string | undefined, date: string | 
   return useOrgQuery(['safety-days', 'roster', workOrderId, date], () => repo().rosterWorkers(workOrderId as string, date as string), { enabled: Boolean(workOrderId && date) });
 }
 export function useSafetySummary(project: string | null, month: string | null) {
-  return useOrgQuery(['safety-days', 'summary', project, month], () => repo().getSummary(project, month));
+  const orgId = useOrgId();
+  return useQuery({ ...safetySummaryQuery(orgId, project, month), enabled: Boolean(orgId) });
 }
 export function useSafetySummaryDetail(kind: SafetyDetailKind | null, project: string | null, month: string | null) {
   return useOrgQuery(['safety-days', 'summary-detail', kind ?? '', project, month], () => repo().getSummaryDetail(kind as SafetyDetailKind, project, month), { enabled: Boolean(kind) });
@@ -59,7 +61,7 @@ export function useSafetyMutations() {
     updateFitness: useMutation({ mutationFn: (v: { id: string; result: 'fit' | 'not_fit' | 'not_checked'; note?: string | null }) => repo().updateFitness(v.id, { result: v.result, note: v.note }), onSuccess }),
     deleteFitness: useMutation({ mutationFn: (id: string) => repo().deleteFitness(id), onSuccess }),
     answerChecklist: useMutation({ mutationFn: (v: { id: string; answer: 'yes' | 'no' | 'not_applicable' | null; note: string | null }) => repo().answerChecklist(v.id, v.answer, v.note), onSuccess }),
-    saveTalk: useMutation({ mutationFn: (v: { dayId: string; topic: string; presenter: string; heldAt: string; attendees: { workerId?: string; visitorName?: string }[] }) => repo().saveTalk(v.dayId, v), onSuccess }),
+    saveTalk: useMutation({ mutationFn: (v: { dayId: string; topic: string; presenter: string; heldAt: string; attendees: { workerId?: string; visitorName?: string }[]; requestId?: string }) => repo().saveTalk(v.dayId, v), onSuccess }),
     deleteTalk: useMutation({ mutationFn: (id: string) => repo().deleteTalk(id), onSuccess }),
     savePermit: useMutation({ mutationFn: (v: { dayId: string; permitNumber: string; typeId?: string | null; validFrom: string; validTo: string; issuedBy?: string | null }) => repo().savePermit(v.dayId, v), onSuccess }),
     setPermitState: useMutation({ mutationFn: (v: { id: string; state: 'open' | 'closed' }) => repo().setPermitState(v.id, v.state), onSuccess }),

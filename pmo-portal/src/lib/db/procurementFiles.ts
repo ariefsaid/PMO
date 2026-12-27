@@ -285,11 +285,11 @@ export async function listProcurementFilesForParents(
           const { data, error } = await supabase
             .from(FILE_TABLE_BY_PHASE[phase])
             .select('*')
-            .in(PARENT_COL_BY_PHASE[phase] as never, chunk)
+            .in(PARENT_COL_BY_PHASE[phase], chunk)
             .is('archived_at', null)
             .order('created_at', { ascending: false });
           if (error) throwWrite(error);
-          return (data ?? []) as unknown as Record<string, unknown>[];
+          return (data ?? []) as Record<string, unknown>[];
         }));
         for (const row of rowsByChunk.flat()) {
           const normalized = normalizeRow(phase, row);

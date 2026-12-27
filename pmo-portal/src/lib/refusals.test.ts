@@ -54,6 +54,10 @@ describe('parseRefusal', () => {
     expect(parseRefusal({ message: 'CLM_OVER_CAP: only 0 unit still claimable on this work-order line (ordered 10, already claimed 10); lower the quantity' })?.values)
       .toEqual({ headroom: '0' });
   });
+  it('reads the headroom out of the contract-quantity refusal of a claim without a work order', () => {
+    expect(parseRefusal({ message: 'CLM_OVER_CONTRACT: only 2.5 m3 still claimable on this contract line (contract 100, already claimed 97.5); lower the quantity' }))
+      .toMatchObject({ code: 'CLM_OVER_CONTRACT', values: { headroom: '2.5' } });
+  });
   it('is null for anything that is not a refusal', () => {
     expect(parseRefusal({ code: '42501', message: 'permission denied for table x' })).toBeNull();
     expect(parseRefusal({ message: 'Update failed: try later' })).toBeNull();

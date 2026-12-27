@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 
 // Chainable PostgREST builder mock (the agentRuns.test.ts reference pattern, extended with the
 // write chain, the paged-read terminal and an ordered result queue).
@@ -23,7 +24,7 @@ const h = vi.hoisted(() => {
   return { from, rpc, calls, results, push: (r: Res) => results.push(r) };
 });
 
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: (...args: unknown[]) => pageable((h.rpc as (...a: unknown[]) => unknown)(...args)) } }));
 
 import {
   createSection, deleteSection, listReadinessEvents, listSectionProgress,
@@ -108,7 +109,7 @@ describe('section writes', () => {
   });
 
   it('update keys the row by id with the same trimming', async () => {
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 's1' }], error: null });
     await updateSection('s1', { code: 'A', name: 'Earth', locationNote: 'x', foremanId: null, sortOrder: 3 });
     expect(h.calls.update).toEqual([{ code: 'A', name: 'Earth', location_note: 'x', foreman_id: null, sort_order: 3 }]);
     expect(h.calls.eq).toContainEqual(['id', 's1']);

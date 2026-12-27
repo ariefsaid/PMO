@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { AppError, assertSaved, toAppError } from '@/src/lib/appError';
+import { fetchAllPages, fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 
 /**
  * Manpower needs (migrations 1740-1741): a position and head count wanted by a date, with the people proposed linked to it.
@@ -64,9 +64,7 @@ export async function listManpowerNeeds(): Promise<ManpowerNeedRow[]> {
 }
 
 export async function listManpowerProgress(): Promise<ManpowerProgressRow[]> {
-  const { data, error } = await supabase.rpc('manpower_need_progress');
-  if (error) fail(error);
-  return data ?? [];
+  return fetchAllPages((from, to) => supabase.rpc('manpower_need_progress').order('need_id').range(from, to));
 }
 
 export async function listManpowerLinks(): Promise<ManpowerLinkRow[]> {
@@ -100,8 +98,9 @@ export async function linkManpowerPerson(needId: string, personId: string): Prom
 }
 
 export async function unlinkManpowerPerson(linkId: string): Promise<void> {
-  const { error } = await supabase.from('manpower_need_people').delete().eq('id', linkId);
+  const { data, error } = await supabase.from('manpower_need_people').delete().eq('id', linkId).select('id');
   if (error) fail(error);
+  assertSaved(data);
 }
 
 /** The database's own answer to "may I write here" (existing crew authority or the HR capability), so the screen never guesses. */

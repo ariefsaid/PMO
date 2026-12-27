@@ -334,7 +334,7 @@ export async function assembleTmClaim(input: AssembleTmClaimInput): Promise<stri
     p_from: input.from,
     p_to: input.to,
     ...(input.workOrderId ? { p_work_order: input.workOrderId } : {}),
-    ...(input.exclude && input.exclude.length > 0 ? { p_exclude: input.exclude as unknown as Json } : {}),
+    ...(input.exclude && input.exclude.length > 0 ? { p_exclude: input.exclude as Json } : {}),
   });
   fail(error);
   if (typeof data !== 'string' || data === '') throw new AppError('the claim was not assembled', 'tm-malformed');

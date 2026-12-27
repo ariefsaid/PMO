@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 
 // Chainable PostgREST builder mock (the agentRuns.test.ts reference pattern, extended with the
 // write chain, the paged-read terminal and an ordered result queue).
@@ -23,7 +24,7 @@ const h = vi.hoisted(() => {
   return { from, rpc, calls, results, push: (r: Res) => results.push(r) };
 });
 
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: (...args: unknown[]) => pageable((h.rpc as (...a: unknown[]) => unknown)(...args)) } }));
 
 import {
   getMaterialCheck, getSectionLinePlans, listAllocations, listLiveSections, setAllocation,
@@ -90,7 +91,7 @@ describe('setAllocation', () => {
 
   it('a quantity on an already allocated pair updates that row', async () => {
     h.push(existingRead('a1'));
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'a1' }], error: null });
     await setAllocation('wo1', 's1', 'i1', '4.5');
     expect(h.calls.update).toEqual([{ quantity: 4.5 }]);
     expect(h.calls.eq).toContainEqual(['id', 'a1']);
@@ -99,7 +100,7 @@ describe('setAllocation', () => {
 
   it('null removes an existing allocation and is a no-op when none exists', async () => {
     h.push(existingRead('a1'));
-    h.push({ data: null, error: null });
+    h.push({ data: [{ id: 'a1' }], error: null });
     await setAllocation('wo1', 's1', 'i1', null);
     expect(h.calls.delete.length).toBe(1);
     expect(h.calls.eq).toContainEqual(['id', 'a1']);

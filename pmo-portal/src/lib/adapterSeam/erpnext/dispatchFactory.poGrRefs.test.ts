@@ -105,6 +105,59 @@ describe('erpnext/dispatchFactory — Slice 5 PO/GR cross-doctype ref resolution
     expect(body.items[0].schedule_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  // #3804: 06:00 on 1 January in Jakarta is still 31 December in UTC; the fallback date is a week from the organisation's day.
+  it('#3804 a purchase order with no date is scheduled a week from the organisation day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2025-12-31T23:00:00Z'));
+    try {
+      const client = multiTableClient({
+        external_org_bindings: ACTIVATED_ROW,
+        organizations: { default_timezone: 'Asia/Jakarta' },
+        procurements: { org_id: 'org-1', vendor_id: 'company-1' },
+        external_refs: [{ external_record_id: 'Supplier:Spike Supplier' }],
+        procurement_items: [{ name: 'SPIKE-ITEM-1', quantity: 2, rate: 100000 }],
+      });
+      const fetchImpl = erpFetch([]);
+      const command = { domain: 'procurement', operation: 'create', record: { id: 'pmo-po-1', procurementId: 'proc-1', erp_doc_kind: 'purchase-order' } } as const;
+      const adapter = await resolveErpDispatchAdapter({
+        serviceClient: client, orgId: 'org-1', command, fetchImpl, apiKey: 'k', apiSecret: 's',
+        doctypeBodies: (await import('./doctypeBodies.ts')).DOCTYPE_BODIES,
+      });
+      await adapter.commit(command);
+      const calls = (fetchImpl as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+      const postCall = calls.find(([, init]) => (init as RequestInit)?.method === 'POST');
+      expect(JSON.parse((postCall![1] as RequestInit).body as string).items[0].schedule_date).toBe('2026-01-08');
+    } finally { vi.useRealTimers(); }
+  });
+
+  // #3793: the API cuts a list at 1,000 rows without an error, so a longer purchase reached ERPNext with 1,000 lines only.
+  it('#3793 a purchase order carries every line of a purchase longer than one API page', async () => {
+    const all = Array.from({ length: 1500 }, (_, i) => ({ id: String(i).padStart(5, '0'), name: 'SPIKE-ITEM-1', quantity: 1, rate: i + 1 }));
+    const base = multiTableClient({
+      external_org_bindings: ACTIVATED_ROW,
+      procurements: { org_id: 'org-1', vendor_id: 'company-1' },
+      external_refs: [{ external_record_id: 'Supplier:Spike Supplier' }],
+    });
+    const items = (after: string): unknown => ({
+      eq: () => items(after), order: () => items(after), limit: () => items(after), gt: (_: string, id: string) => items(id),
+      then: (resolve: (v: unknown) => unknown) => resolve({ data: all.filter((r) => r.id > after).slice(0, 1000), error: null }),
+    });
+    const client = { ...base, from: (table: string) => (table === 'procurement_items' ? { select: () => items('') } : base.from(table)) } as unknown as DispatchServiceClient;
+    const fetchImpl = erpFetch([]);
+    const capture = vi.fn();
+    const command = { domain: 'procurement' as const, operation: 'create' as const, record: { id: 'pmo-po-1', procurementId: 'proc-1', erp_doc_kind: 'purchase-order' } };
+    const adapter = await resolveErpDispatchAdapter({
+      serviceClient: client, orgId: 'org-1', command, fetchImpl, apiKey: 'k', apiSecret: 's', captureProcurementSourceLines: capture,
+      doctypeBodies: (await import('./doctypeBodies.ts')).DOCTYPE_BODIES,
+    });
+    await adapter.commit(command);
+    const post = (fetchImpl as unknown as { mock: { calls: unknown[][] } }).mock.calls.find(([, init]) => (init as RequestInit)?.method === 'POST');
+    const body = JSON.parse((post![1] as RequestInit).body as string) as { items: Array<{ rate: number }> };
+    expect(new Set(body.items.map((i) => i.rate)).size).toBe(1500);
+    expect(capture.mock.calls[0][0]).toHaveLength(1500);
+    expect(capture.mock.calls[0][0][0]).toEqual({ name: 'SPIKE-ITEM-1', quantity: 1, rate: 1 }); // the snapshot keeps its shape
+  });
+
   // PD-ECA-5 / ECA2-T15: an accepted item link writes config.item_map[<line name>] = <ERP item code>.
   async function purchaseOrderBody(config: Record<string, unknown>, lines: Array<{ name: string; quantity: number; rate: number }>, itemNames: string[]) {
     const client = multiTableClient({

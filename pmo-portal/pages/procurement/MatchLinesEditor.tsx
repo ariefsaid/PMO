@@ -4,10 +4,11 @@ import { NumberField } from '@/src/components/blocks/fields';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError } from '@/src/components/blocks/form';
 import { ListState } from '@/src/components/blocks/ListState';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import { useMatchLinesEditorData, useSaveMatchLines } from '@/src/hooks/useMatchSettingsAndLines';
-import type { BillMatch } from '@/src/lib/repositories/threeWayMatch';
+import type { BillMatch, MatchLineInput } from '@/src/lib/repositories/threeWayMatch';
 
 /**
  * #2634 (FR-TWM-011/012): the receipt-lines and bill-lines editor. One row per ordered item of the purchase: the quantity
@@ -33,7 +34,10 @@ export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, target
   const { items, lines } = useMatchLinesEditorData(kind, targetId, procurementId);
   const save = useSaveMatchLines();
   const [rows, setRows] = useState<Record<string, Row>>({});
-  const [ready, setReady] = useState(false);
+  // The recorded lines the form started from; null until they are read. A colleague's later save is refused as an older copy (#3798).
+  const [opened, setOpened] = useState<readonly MatchLineInput[] | null>(null);
+  const ready = opened !== null;
+  const staleSaveError = useStaleSaveError(onClose);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
@@ -47,7 +51,7 @@ export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, target
       const r = recorded.get(i.id);
       return [i.id, { qty: r ? formatNumberExact(Number(r.quantity)) : '', rate: formatNumberExact(Number(r?.rate ?? i.rate)) }];
     })));
-    setReady(true);
+    setOpened(lines.data);
   }, [items.data, lines.data, ready]);
 
   const set = (id: string, patch: Partial<Row>) => { setDirty(true); setRows((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } })); };
@@ -82,14 +86,15 @@ export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, target
     setFormError(null);
     if (Object.keys(next).length) return;
     if (out.length === 0) { setFormError(t('procurement:threeWayMatch.lines.noLines', 'Enter a quantity for at least one item.')); return; }
+    if (!opened) return;
     setSaveError(null);
     save.mutate(
-      bill ? { kind: 'bill', id: targetId, lines: out } : { kind: 'receipt', id: targetId, lines: out.map(({ itemId, quantity }) => ({ itemId, quantity })) },
+      bill ? { kind: 'bill', id: targetId, opened, lines: out } : { kind: 'receipt', id: targetId, opened, lines: out.map(({ itemId, quantity }) => ({ itemId, quantity })) },
       {
         onSuccess: (match) => { setResult(match); setDirty(false); },
         onError: (err) => {
           const c = classifyMutationError(err, refusals, { suppressCapture: true });
-          setSaveError({ headline: refusals[(err as { code?: string })?.code ?? ''] ?? c.headline, detail: refusals[(err as { code?: string })?.code ?? ''] ? undefined : c.detail });
+          setSaveError(staleSaveError(err, { headline: refusals[(err as { code?: string })?.code ?? ''] ?? c.headline, detail: refusals[(err as { code?: string })?.code ?? ''] ? undefined : c.detail }));
         },
       },
     );

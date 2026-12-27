@@ -4,17 +4,19 @@ import type { UsageStandardFilter, UsageStandardInput } from '@/src/lib/reposito
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { MATERIAL_REQUEST_QUERY_ROOT } from '@/src/hooks/useMaterialRequests';
+import { USAGE_STANDARD_QUERY_ROOT, usageStandardMatchCountsQuery, usageStandardsListQuery } from '@/src/lib/routeQueries/siteReads';
 
 /** Usage standards and the consumable plan (#2577) over the repository seam (ADR-0017). Keys carry org_id (tenant scope). */
-export const USAGE_STANDARD_QUERY_ROOT = 'usage-standards';
+export { USAGE_STANDARD_QUERY_ROOT };
 
 export function useUsageStandards(filter: UsageStandardFilter) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: [USAGE_STANDARD_QUERY_ROOT, orgId, 'list', filter], queryFn: () => repo.list(filter), enabled: Boolean(orgId), placeholderData: (prev) => prev });
+  return useQuery({ ...usageStandardsListQuery(orgId, filter), enabled: Boolean(orgId), placeholderData: (prev) => prev });
 }
 
 export function useStandardMatchCounts() {
-  return useOrgQuery([USAGE_STANDARD_QUERY_ROOT, 'match-counts'], () => repo.matchCounts());
+  const orgId = useOrgId();
+  return useQuery({ ...usageStandardMatchCountsQuery(orgId), enabled: Boolean(orgId) });
 }
 
 export function useUsageStandardMutations() {

@@ -27,6 +27,7 @@ import { hasLeft } from '@/src/lib/assignablePeople';
 import { UsageThresholdsEditor } from './materialRequests/UsageThresholdsEditor';
 import { UsageInstalledSourceEditor } from './materialRequests/UsageInstalledSourceEditor';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
+import { useOpenedIds, useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
 
 const ROLES: Role[] = ['Engineer', 'Project Manager', 'Finance', 'Executive', 'Admin'];
 /** An approver is never a field (light) account, so the step picker offers managers and officers only. */
@@ -47,15 +48,19 @@ const ChainEditor: React.FC = () => {
   const jobRoleOptions = useJobRoleOptions(t('settings.jobRoleNone', 'None: anyone with the access level'), APPROVER_TIERS);
   const savedSteps = (chain.data ?? []).map((s) => ({ role: s.role, jobRole: s.jobRole, label: s.label, onlyOverPlan: s.onlyOverPlan }));
   const steps: ChainStepInput[] = draft ?? savedSteps;
-  const edit = (i: number, p: Partial<ChainStepInput>) => setDraft(steps.map((s, j) => (j === i ? { ...s, ...p } : s)));
-  const move = (i: number, d: -1 | 1) => { const n = [...steps]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x); setDraft(n); };
+  // #3797: the chain as the person started to edit it; the database refuses the save when a colleague saved a chain since.
+  const opened = useOpenedIds(chain.data?.map((s) => s.id));
+  const staleLine = useStaleSaveLine();
+  const change = (next: ChainStepInput[]) => { opened.begin(); setDraft(next); };
+  const edit = (i: number, p: Partial<ChainStepInput>) => change(steps.map((s, j) => (j === i ? { ...s, ...p } : s)));
+  const move = (i: number, d: -1 | 1) => { const n = [...steps]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x); change(n); };
   const save = async () => {
     setError(null);
-    try { await m.setChain.mutateAsync(steps); setDraft(null); toast(t('settings.chainSaved', 'Approval chain saved'), t('settings.chainSavedSub', 'Requests already sent keep their steps.'), 'success'); }
-    catch (err) { setError(refusal(err)); throw err; }
+    try { await m.setChain.mutateAsync({ steps, openedStepIds: opened.ids }); setDraft(null); opened.clear(); toast(t('settings.chainSaved', 'Approval chain saved'), t('settings.chainSavedSub', 'Requests already sent keep their steps.'), 'success'); }
+    catch (err) { setError(staleLine(err, refusal(err))); throw err; }
   };
   const valid = steps.length > 0 && steps.every((s) => s.label.trim());
-  const pageSave = useSettingsSaveEntry(canManage ? { dirty: draft !== null, invalid: !valid, busy: m.setChain.isPending, save, reset: () => { setDraft(null); setError(null); } } : null);
+  const pageSave = useSettingsSaveEntry(canManage ? { dirty: draft !== null, invalid: !valid, busy: m.setChain.isPending, save, reset: () => { opened.clear(); setDraft(null); setError(null); } } : null);
   return (
     <SettingsSection id="approval-chain" title={t('settings.chain', 'Approval chain')} description={t('settings.chainSub', 'Steps are taken in this order. A change applies to new requests only.')}
       notice={<>
@@ -96,7 +101,7 @@ const ChainEditor: React.FC = () => {
               {canManage && <span className="flex flex-wrap gap-2">
                 <Button variant="ghost" size="sm" disabled={i === 0} onClick={() => move(i, -1)}>{t('settings.moveUp', 'Move up')}</Button>
                 <Button variant="ghost" size="sm" disabled={i === steps.length - 1} onClick={() => move(i, 1)}>{t('settings.moveDown', 'Move down')}</Button>
-                <Button variant="ghost" size="sm" onClick={() => setDraft(steps.filter((_, j) => j !== i))}>{t('settings.removeStep', 'Remove step')}</Button>
+                <Button variant="ghost" size="sm" onClick={() => change(steps.filter((_, j) => j !== i))}>{t('settings.removeStep', 'Remove step')}</Button>
               </span>}
             </div>
           </SettingRow>
@@ -105,7 +110,7 @@ const ChainEditor: React.FC = () => {
         <CanWrite entity="approvalChain" action="manage">
           <SettingRow label={t('settings.stepsLabel', 'Steps')}>
             <span className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setDraft([...steps, { role: 'Project Manager', jobRole: null, label: '', onlyOverPlan: false }])}>{t('settings.addStep', 'Add step')}</Button>
+              <Button variant="outline" onClick={() => change([...steps, { role: 'Project Manager', jobRole: null, label: '', onlyOverPlan: false }])}>{t('settings.addStep', 'Add step')}</Button>
               {!pageSave && <Button variant="primary" disabled={!draft || !valid} loading={m.setChain.isPending} onClick={() => { void save().catch(() => undefined); }}>{t('settings.saveChain', 'Save chain')}</Button>}
             </span>
           </SettingRow>

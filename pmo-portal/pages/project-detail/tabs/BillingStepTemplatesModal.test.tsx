@@ -98,7 +98,22 @@ describe('BillingStepTemplatesModal', () => {
     await waitFor(() => expect(h.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
       steps: [expect.objectContaining({ templateStepId: 's2', claimEvidenceEnabled: false }),
         expect.objectContaining({ templateStepId: 's1', claimEvidenceEnabled: true })],
+      openedStepIds: ['s1', 's2'],   // #3797: the steps it opened, in any order the person leaves them
     })));
+  });
+
+  it('#3797 a template saved by a colleague since it was opened is refused, and the form says so and keeps what was typed', async () => {
+    const saved = template();
+    saved.steps[0] = { ...saved.steps[0], templateStepId: 's1' };
+    saved.steps[1] = { ...saved.steps[1], templateStepId: 's2' };
+    h.templates = { data: [saved], isPending: false, isError: false };
+    h.save.mutateAsync.mockRejectedValue(Object.assign(new Error('SAV_CHANGED: this template changed since it was opened'), { code: 'SAV02' }));
+    const user = userEvent.setup(); view();
+    await user.click(screen.getByRole('button', { name: 'Edit Progress claim' }));
+    await user.click(screen.getByRole('button', { name: 'Save template' }));
+    expect(await screen.findByText(/changed since you opened it/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Template name')).toHaveValue('Progress claim');
   });
 
   it('no templates yet says so', () => {

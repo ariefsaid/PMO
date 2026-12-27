@@ -49,6 +49,7 @@ export interface JournalEntryRow {
   external_record_id: string | null;
   external_name: string | null;
   posted_date: string | null;
+  updated_at: string;
   held_reason: string | null;
 }
 
@@ -86,6 +87,8 @@ export interface JournalDraftInput {
   date: string;
   memo: string;
   lines: JournalLinePayload[];
+  /** The draft's `updated_at` as the person opened it: the database refuses an older copy (SAV_CHANGED, #3798). */
+  openedUpdatedAt?: string;
 }
 
 /** `save_journal_draft` takes at most 200 lines; one more row is never read. */
@@ -107,7 +110,7 @@ export async function getJournal(id: string): Promise<JournalDetail | null> {
   const { data: entry, error } = await supabase.from('journal_entries').select('*').eq('id', id).maybeSingle();
   fail(error);
   if (!entry) return null;
-  const row = entry as unknown as JournalEntryRow;
+  const row = entry as JournalEntryRow;
   const journalIds = row.reverses_journal_id ? [row.id, row.reverses_journal_id] : [row.id];
   const [lines, authors] = await Promise.all([
     supabase.from('journal_entry_lines').select('*').eq('journal_id', row.id).order('line_no', { ascending: true }).limit(LINES_LIMIT),
@@ -115,10 +118,10 @@ export async function getJournal(id: string): Promise<JournalDetail | null> {
   ]);
   fail(lines.error);
   fail(authors.error);
-  const authorRows = (authors.data ?? []) as unknown as Array<{ journal_id: string; profile_id: string }>;
+  const authorRows = (authors.data ?? []) as Array<{ journal_id: string; profile_id: string }>;
   return {
     entry: row,
-    lines: (lines.data ?? []) as unknown as JournalLineRow[],
+    lines: (lines.data ?? []) as JournalLineRow[],
     authorIds: authorRows.filter((a) => a.journal_id === row.id).map((a) => a.profile_id),
     originalAuthorIds: authorRows.filter((a) => a.journal_id !== row.id).map((a) => a.profile_id),
   };
@@ -140,7 +143,8 @@ export async function getLedgerSetup(): Promise<JournalLedgerSetup> {
 }
 
 export const saveJournalDraft = async (input: JournalDraftInput): Promise<string> =>
-  (await rpcData(supabase.rpc('save_journal_draft', { p_id: nullableArg(input.id), p_kind: input.kind, p_date: input.date, p_memo: nullableArg(input.memo), p_lines: input.lines as unknown as Json }))) as string;
+  (await rpcData(supabase.rpc('save_journal_draft', { p_id: nullableArg(input.id), p_kind: input.kind, p_date: input.date, p_memo: nullableArg(input.memo), p_lines: input.lines as unknown as Json,
+    ...(input.openedUpdatedAt ? { p_expected_updated_at: input.openedUpdatedAt } : {}) }))) as string;
 export const submitJournal = async (id: string): Promise<void> => { await rpcData(supabase.rpc('submit_journal', { p_id: id })); };
 export const approveJournal = async (id: string): Promise<void> => { await rpcData(supabase.rpc('approve_journal', { p_id: id })); };
 export const returnJournal = async (id: string, reason: string): Promise<void> => { await rpcData(supabase.rpc('return_journal', { p_id: id, p_reason: reason })); };

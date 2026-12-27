@@ -209,7 +209,7 @@ export async function listProjectWorkOrders(projectId: string): Promise<WorkOrde
       .eq('project_id', projectId)
       .order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as PromiseLike<{ data: WorkOrderRow[] | null; error: { message: string; code?: string } | null }>;
+    return q.limit(limit);
   });
   rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
   return attachIssueEligibility(rows);
@@ -223,7 +223,7 @@ export async function listProjectWorkOrderNames(projectId: string): Promise<Work
   return fetchAllRowsByKeyset<WorkOrderName>(async (afterId, limit) => {
     let q = supabase.from('work_orders').select('id, wo_number, title').eq('project_id', projectId).order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as PromiseLike<{ data: WorkOrderName[] | null; error: { message: string; code?: string } | null }>;
+    return q.limit(limit);
   });
 }
 
@@ -239,7 +239,7 @@ export async function listWorkOrderStatusesByProject(projectIds: string[]): Prom
   const rows = await fetchAllRowsByKeyset<Raw>(async (afterId, limit) => {
     let q = supabase.from('work_orders').select('id, status, project_id, created_at').in('project_id', projectIds).order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as PromiseLike<{ data: Raw[] | null; error: { message: string; code?: string } | null }>;
+    return q.limit(limit);
   });
   rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
   for (const row of rows) byProject[row.project_id]?.push({ id: row.id, status: row.status });
@@ -270,7 +270,7 @@ export async function listAllWorkOrders(client: typeof supabase = supabase): Pro
       .select('id, wo_number, title, status, project_id, start_date, end_date, created_at, project:projects!work_orders_project_id_fkey(name)')
       .order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as PromiseLike<{ data: Raw[] | null; error: { message: string; code?: string } | null }>;
+    return q.limit(limit);
   });
   rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
   return rows.map(({ project, created_at: _created, ...row }) => ({ ...row, project_name: project?.name ?? null }));

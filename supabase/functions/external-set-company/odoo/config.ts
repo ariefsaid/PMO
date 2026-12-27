@@ -4,23 +4,20 @@
  * `set_odoo_org_config` call per key with the whole merged object. Admin and Finance only; Odoo is never called.
  */
 import { DEFAULT_TYPES, proposeOdooConfig, type ConfigMaster } from '../../../../pmo-portal/src/lib/adapterSeam/odoo/configProposal.ts';
+import { fetchAllPages, type PageResult } from '../../../../pmo-portal/src/lib/pagedRead.ts';
 import { odooError, type OdooCtx } from './router.ts';
 
 const ODOO_ID = /^[0-9]{1,9}$/;
-/** ponytail: one bounded read per kind; a chart of accounts past this is read in part and the screen says nothing is missing. Page it when a real org nears it. */
-const MIRROR_LIMIT = 5000;
 const ACCOUNT_TYPES = [...new Set(Object.values(DEFAULT_TYPES).flat())];
 const MAP_KEYS = ['account_defaults', 'unit_map'] as const;
 
 type Row = ConfigMaster & { code: string | null };
-const liveRows = async (c: OdooCtx, kind: string): Promise<Row[]> => {
+const liveRows = (c: OdooCtx, kind: string): Promise<Row[]> => fetchAllPages<Row>((from, to) => {
   let q = c.sc.from('external_master_records').select('external_id, code, name, attrs, active, tombstoned_at')
     .eq('org_id', c.orgId).eq('external_tier', 'odoo').eq('kind', kind).eq('active', true).is('tombstoned_at', null);
   if (kind === 'account') q = q.in('attrs->>account_type', ACCOUNT_TYPES);
-  const { data, error } = await q.order('name').limit(MIRROR_LIMIT);
-  if (error) throw error;
-  return (data ?? []) as Row[];
-};
+  return q.order('name').order('external_id').range(from, to) as unknown as PromiseLike<PageResult<Row>>;
+});
 const asMap = (v: unknown): Record<string, string> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, string> : {});
 
 async function readConfig(c: OdooCtx): Promise<Record<string, unknown>> {

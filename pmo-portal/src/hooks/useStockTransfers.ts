@@ -2,11 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { stockTransfersRepository as repo, type TransferStatus } from '@/src/lib/repositories/stockTransfers';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
+import { proofStatusQuery, stockTransferQuery, stockTransfersQuery, transferSettingsQuery } from '@/src/lib/routeQueries/siteReads';
 
 /** The organisation's transfer mode and proof timing (#2690). While it has not loaded, screens behave as one-step: nothing new shows. */
 export function useTransferSettings() {
   const orgId = useOrgId();
-  return useQuery({ queryKey: ['stock-transfer-settings', orgId], queryFn: () => repo.settings.get(), enabled: Boolean(orgId), staleTime: 60_000, retry: false });
+  return useQuery({ ...transferSettingsQuery(orgId), enabled: Boolean(orgId), retry: false });
 }
 /** The default receiver for a transfer to this location: the supervisor of its work order (#3103). Unknown or ambiguous = no default. */
 export function useDestinationSupervisor(warehouseId: string) {
@@ -16,10 +17,12 @@ export function useDestinationSupervisor(warehouseId: string) {
 export const useIsTwoStep = (): boolean => useTransferSettings().data?.mode === 'two_step';
 
 export function useStockTransfers(status?: TransferStatus, enabled = true) {
-  return useOrgQuery(['stock-transfers', status ?? 'all'], () => repo.list(status), { enabled });
+  const orgId = useOrgId();
+  return useQuery({ ...stockTransfersQuery(orgId, status), enabled: enabled && Boolean(orgId) });
 }
 export function useStockTransfer(id: string | undefined) {
-  return useOrgQuery(['stock-transfer', id], () => repo.get(id!), { enabled: Boolean(id) });
+  const orgId = useOrgId();
+  return useQuery({ ...stockTransferQuery(orgId, id), enabled: Boolean(id) && Boolean(orgId) });
 }
 /** Letters and other documents a transfer can name, searched on the server while the picker is open. */
 export function useReferenceDocuments(search: string, enabled: boolean) {
@@ -34,7 +37,8 @@ export function useHandoverPhotoUrl(path: string | null) {
 }
 export function useProofStatus(status?: 'outstanding' | 'complete', enabled = true) {
   // react-query refetches on window focus by default; the explicit true below was that default restated.
-  return useOrgQuery(['stock-proof-status', status ?? 'all'], () => repo.proofStatus({ status }), { enabled });
+  const orgId = useOrgId();
+  return useQuery({ ...proofStatusQuery(orgId, status), enabled: enabled && Boolean(orgId) });
 }
 /** The proof status of one transfer: its own page needs no other row (#3757). */
 export function useTransferProofStatus(transferId: string | undefined) {

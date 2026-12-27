@@ -31,6 +31,12 @@ describe('approvals inbox mappers: each kind comes out as its own list read retu
     expect(bare.claim.rejection_notes).toBe('no receipt');
   });
 
+  it('REQ-21 a full inbox list of 200 claims is not trusted as the whole list: the mapper refuses it so the list reads for itself', () => {
+    const claims = (n: number) => Array.from({ length: n }, (_, k) => ({ id: `c${k}`, title: `Claim ${k}` }));
+    expect(expenseClaimsAwaitingOf(inbox({ expenses: claims(199) }))).toHaveLength(199);
+    expect(() => expenseClaimsAwaitingOf(inbox({ expenses: claims(200) }))).toThrow(/cut at 200/);
+  });
+
   it('AC-N7-003 the manager queue lists newest week first and only sheets the viewer may decide, hours as numbers', () => {
     const sheet = (id: string, week: string, manager: string | null, user = 'owner') => ({
       id, week_start_date: week, user_id: user, owner: { full_name: 'X', manager_id: manager }, entries: [{ id: `${id}e`, hours: '7.5' }],

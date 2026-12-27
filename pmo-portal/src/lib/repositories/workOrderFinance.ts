@@ -37,9 +37,14 @@ export interface ProjectPlanVsActual {
   costLines?: CostAmountLine[];
 }
 
+/**
+ * Only a real refusal reads as restricted: not allowed (42501), a rule raised by the function (P0001) or the project
+ * is not visible (P0002). A timeout (57014), a lost connection or any other fault is an error the screen retries (#3799).
+ */
+const REFUSAL_CODES: ReadonlySet<string> = new Set(['42501', 'P0001', 'P0002']);
 function isRefused(err: unknown): boolean {
   const code = (err as { code?: unknown } | null)?.code;
-  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code);
+  return typeof code === 'string' && REFUSAL_CODES.has(code);
 }
 
 async function load(projectId: string, readBilling: () => Promise<WorkOrderBillingRow[]> = () => listWorkOrderBilling(projectId), readCost: () => Promise<CostAmountLine[]> = () => listProjectCostAmounts(projectId)): Promise<ProjectPlanVsActual> {
@@ -154,6 +159,6 @@ export const workOrderFinanceRepository = {
    * writes none of it.
    */
   setPlan: (projectId: string, workOrderId: string, changes: readonly PlanChange[]): Promise<void> => wrap(() => setWorkOrderPlan(projectId, workOrderId, changes)),
-  setSplit: (projectId: string, split: readonly SplitPercent[]): Promise<number> => wrap(() => setSharedSplit(projectId, split)),
+  setSplit: (projectId: string, split: readonly SplitPercent[], opened?: readonly SplitPercent[]): Promise<number> => wrap(() => setSharedSplit(projectId, split, opened)),
   clearSplit: (projectId: string): Promise<number> => wrap(() => clearSharedSplit(projectId)),
 };

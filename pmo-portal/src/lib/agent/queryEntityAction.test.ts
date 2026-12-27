@@ -63,8 +63,8 @@ function mockCtx(
 // ── Task 6: AC-AR-007 happy path + row cap ────────────────────────────────────
 
 it('AC-AR-007 caps rows at AGENT_READ_ROW_CAP and returns only whitelisted columns', async () => {
-  // Supabase already applied .limit(); the mock returns exactly CAP rows.
-  const cappedRows = Array.from({ length: AGENT_READ_ROW_CAP }, (_, i) => ({
+  // The read asks for one row more than the cap; the mock has it, so the answer is cut and says so.
+  const cappedRows = Array.from({ length: AGENT_READ_ROW_CAP + 1 }, (_, i) => ({
     id: String(i),
     name: `p${i}`,
   }));
@@ -73,12 +73,14 @@ it('AC-AR-007 caps rows at AGENT_READ_ROW_CAP and returns only whitelisted colum
   const res = await runQueryEntity(
     { entity: 'projects', columns: ['id', 'name'] },
     ctx,
-  ) as { rowCount: number; rows: unknown[] };
+  ) as { rowCount: number; rows: unknown[]; truncated?: true };
 
   expect(res.rowCount).toBeLessThanOrEqual(AGENT_READ_ROW_CAP);
-  expect(res.rows.length).toBeLessThanOrEqual(AGENT_READ_ROW_CAP);
-  // The limit passed to supabase must be min(undefined ?? CAP, CAP) = CAP
-  expect(ctx.capturedLimit).toBe(AGENT_READ_ROW_CAP);
+  expect(res.rows).toHaveLength(AGENT_READ_ROW_CAP);
+  expect(res.rowCount).toBe(AGENT_READ_ROW_CAP);
+  expect(res.truncated).toBe(true);
+  // The limit passed to supabase is min(undefined ?? CAP, CAP) = CAP, plus the one row that tells a cut list (#3803)
+  expect(ctx.capturedLimit).toBe(AGENT_READ_ROW_CAP + 1);
 });
 
 it('AC-AR-007 respects a lower explicit limit (does not over-fetch)', async () => {
@@ -91,7 +93,7 @@ it('AC-AR-007 respects a lower explicit limit (does not over-fetch)', async () =
   ) as { rowCount: number; rows: unknown[] };
 
   expect(res.rowCount).toBe(1);
-  expect(ctx.capturedLimit).toBe(10); // min(10, 50) = 10
+  expect(ctx.capturedLimit).toBe(11); // min(10, 50) = 10, plus the one row that tells a cut list (#3803)
 });
 
 it('AC-AR-007 clamps an over-large explicit limit to AGENT_READ_ROW_CAP', async () => {
@@ -100,7 +102,7 @@ it('AC-AR-007 clamps an over-large explicit limit to AGENT_READ_ROW_CAP', async 
     { entity: 'projects', columns: ['id', 'name'], limit: 9999 },
     ctx,
   );
-  expect(ctx.capturedLimit).toBe(AGENT_READ_ROW_CAP); // min(9999, 50) = 50
+  expect(ctx.capturedLimit).toBe(AGENT_READ_ROW_CAP + 1); // min(9999, 50) = 50, plus the one row that tells a cut list (#3803)
 });
 
 // ── Task 7: AC-AR-006 off-whitelist entity / column ───────────────────────────

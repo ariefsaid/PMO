@@ -8,7 +8,7 @@ export const peopleRepository: PeopleRepository = {
   listPage: (input) => wrap(() => dal.listPeoplePage(input)),
   pageOf: (input) => wrap(() => dal.findPersonPage(input)),
   create: (input) => wrap(() => dal.createPerson(input)),
-  update: (id, input) => wrap(() => dal.updatePerson(id, input)),
+  update: (id, input, opened) => wrap(() => dal.updatePerson(id, input, opened)),
   updateFields: (id, input) => wrap(() => dal.updatePersonFields(id, input)),
   markLeft: (id, leftOn) => wrap(() => dal.markPersonLeft(id, leftOn)),
 };

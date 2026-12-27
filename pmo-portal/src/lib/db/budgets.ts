@@ -82,6 +82,8 @@ export interface BudgetDistributionPlan {
   categoryOverrides: BudgetCategoryOverrides;
   basis: BudgetDistributionBasis;
   rows: BudgetDistributionPlanRow[];
+  /** Set by the read only: when the saved plan was last saved. A form sends it back as the copy it opened (#3797); a plan compared for equality leaves it out. */
+  updatedAt?: string;
 }
 
 export type BudgetVersionWithItems = BudgetVersionRow & {
@@ -437,6 +439,7 @@ export async function getBudgetDistribution(versionId: string): Promise<BudgetDi
     categoryOverrides: parseCategoryOverrides(data.category_overrides),
     basis: parseDistributionBasis(data.basis),
     rows: parseDistributionRows(data.rows),
+    ...(typeof data.updated_at === 'string' ? { updatedAt: data.updated_at } : {}),
   };
 }
 
@@ -445,9 +448,10 @@ export async function getBudgetDistribution(versionId: string): Promise<BudgetDi
  * per-category overrides). Rows, basis, inputs and overrides pass through VERBATIM — exact decimal
  * strings, no numeric conversion, no invented fields. org_id is NEVER sent; the definer RPC stamps
  * the org, validates the whole snapshot under lock against the live source lines, and records the
- * editor (NFR-002). A rejection throws — the caller keeps its entered values and re-reviews.
+ * editor (NFR-002). A rejection throws — the caller keeps its entered values and re-reviews. `openedUpdatedAt` = the read's `updatedAt` as the
+ * grid opened it (the epoch, `NO_DISTRIBUTION_YET`, when there was none): the database refuses an older copy (SAV_CHANGED, #3797).
  */
-export async function saveBudgetDistribution(versionId: string, plan: BudgetDistributionPlan): Promise<void> {
+export async function saveBudgetDistribution(versionId: string, plan: BudgetDistributionPlan, openedUpdatedAt?: string): Promise<void> {
   // The wire format is jsonb; these rebuilds copy each field VERBATIM (no numeric conversion, no
   // re-shaping) — they exist only to give the typed structures Json's index signature honestly.
   const basisJson: Json = {
@@ -475,6 +479,7 @@ export async function saveBudgetDistribution(versionId: string, plan: BudgetDist
       is_override: row.is_override,
     })),
     p_category_overrides: overridesJson,
+    ...(openedUpdatedAt ? { p_expected_updated_at: openedUpdatedAt } : {}),
   });
   if (error) throw toAppError(error);
 }
@@ -575,8 +580,8 @@ export function mapAggregateRow(raw: unknown): BudgetVersionWithItems {
   const total = Number(rawTotal);
   if (!Number.isFinite(total)) throw new Error('Missing or invalid budget version total');
   return {
-    ...(version as unknown as BudgetVersionRow),
-    line_items: lines as unknown as BudgetLineItemRow[],
+    ...(version as BudgetVersionRow),
+    line_items: lines as BudgetLineItemRow[],
     total,
     editor_ids: editors as string[],
   };
@@ -683,7 +688,7 @@ export async function listBudgetArchiveLiveTargets(versionIds: readonly string[]
   // A failed binding read disables the optional cancel choice, while the mirror query still
   // powers the action-required banner and preserves the ability to archive PMO's version.
   const cancellationAvailable = !bindingError && binding?.version_major === 16 && typeof binding.activated_at === 'string';
-  const targets = ((data ?? []) as unknown as Array<Partial<BudgetArchiveMirrorTarget>>)
+  const targets = ((data ?? []) as Array<Partial<BudgetArchiveMirrorTarget>>)
     .filter((row): row is BudgetArchiveMirrorTarget =>
       typeof row.id === 'string' &&
       typeof row.budget_version_id === 'string' &&
@@ -725,7 +730,7 @@ export async function listLegacyBudgetArchiveLiveTargets(versionIds: readonly st
   const [{ data: binding, error: bindingError }, data] = await Promise.all([bindingRead, mirrorScan]);
   const cancellationAvailable = !bindingError && typeof binding?.activated_at === 'string' &&
     binding?.version_major === 15;
-  return ((data ?? []).map((row) => ({ ...row, to_fiscal_year: null })) as unknown as Array<Partial<BudgetArchiveMirrorTarget>>)
+  return ((data ?? []).map((row) => ({ ...row, to_fiscal_year: null })) as Array<Partial<BudgetArchiveMirrorTarget>>)
     .filter((row): row is BudgetArchiveMirrorTarget =>
       typeof row.id === 'string' &&
       typeof row.budget_version_id === 'string' &&
@@ -761,7 +766,7 @@ export async function listBudgetArchiveTargets(versionId: string): Promise<Budge
     return result;
   });
   if (!Array.isArray(data)) throw new AppError('Budget archive target read returned an unexpected response');
-  return (data as unknown as Array<Record<string, unknown>>).map((row) => {
+  return (data as Array<Record<string, unknown>>).map((row) => {
     if ((row.source_kind !== 'account' && row.source_kind !== 'legacy') ||
         typeof row.fiscal_year !== 'string' || typeof row.erp_budget_name !== 'string' ||
         !(typeof row.to_fiscal_year === 'string' || row.to_fiscal_year === null) ||
@@ -820,7 +825,7 @@ export async function createLineItem(
     .select()
     .single();
   if (error) throw toAppError(error);
-  return data as unknown as BudgetLineItemRow;
+  return data as BudgetLineItemRow;
 }
 
 /**
@@ -932,7 +937,7 @@ export async function createBudgetVersion(
       if (isVersionAllocationConflict(error) && attempt + 1 < VERSION_ALLOCATION_ATTEMPTS) continue;
       throw toAppError(error);
     }
-    return data as unknown as BudgetVersionRow;
+    return data as BudgetVersionRow;
   }
   throw new Error('Version allocation attempts exhausted');
 }

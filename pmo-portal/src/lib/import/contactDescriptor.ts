@@ -2,6 +2,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { ContactInput } from '@/src/lib/db/contacts';
 import type { ImportDescriptor } from './types';
 import { makeRefLookup, refValidate, refId } from './refLookup';
+import { existingBy, keyText } from './importShared';
 
 /**
  * Contacts import descriptor (ADR-0027 fast-follow). Factory: closes over the org's companies
@@ -28,6 +29,12 @@ export function makeContactImportDescriptor(
       { key: 'phone', label: 'Phone', required: false, validate: () => null },
       { key: 'notes', label: 'Notes', required: false, validate: () => null },
     ],
+    // The same person at the same company.
+    existingKeys: existingBy(
+      async () => (await repositories.contact.list()).map((c) => `${c.company_id}|${keyText(c.full_name)}`),
+      (cells) => `${refId(company, cells.company_id ?? '') ?? ''}|${keyText(cells.full_name)}`,
+      'This person is already a contact of this company.',
+    ),
     toInput: (cells) => ({
       company_id: refId(company, cells.company_id ?? '') ?? '',
       full_name: cells.full_name.trim(),

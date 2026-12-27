@@ -26,6 +26,7 @@ import { ImportButton } from '@/src/components/import';
 import { makePeopleImportDescriptor, type ManagerChoice } from '@/src/lib/import';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { MarkLeftDialog } from './MarkLeftDialog';
 import { PEOPLE_PAGE_SIZE, type PersonListRow, type PeopleListStatus } from '@/src/lib/db/people';
 
@@ -45,6 +46,9 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
   const { create, update } = usePeopleMutations();
   const loadProfiles = useOrgProfilesLoader();
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
+  // The person as the form opened it: the save writes only what changed since, and refuses an older copy (#3797).
+  const [opened] = useState(() => person);
+  const staleSaveError = useStaleSaveError(onClose);
   const form = useEntityForm<FormValues>({
     initialValues: initial(person), idPrefix: 'person', requiredFields: person ? ['name', 'code'] : ['name'], module: 'people',
     validate: (v) => {
@@ -70,7 +74,7 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
     void form.handleSubmit(async (v) => {
       const base = { name: v.name.trim(), job_title: v.job_title.trim() || null, profile_id: v.profile_id || null, manager_id: v.manager_id || null };
       try {
-        if (person) await update.mutateAsync({ id: person.id, input: { ...base, code: v.code.trim() } });
+        if (person) await update.mutateAsync({ id: person.id, input: { ...base, code: v.code.trim() }, opened: opened ?? undefined });
         else {
           const created = await create.mutateAsync({ ...base, code: v.code.trim() || null });
           // #3257: a new person's code sorts last, so they land thousands of rows past page one. Hand the
@@ -83,7 +87,7 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
         const message = err instanceof Error ? err.message : '';
         if (message.includes('people_code_live')) setSubmitError({ headline: t('administration:people.dupCode', 'That person code is already in use'), detail: t('administration:people.dupCodeSub', 'Choose another code, or leave it blank to have one assigned.') });
         else if (message.includes('people_profile_live')) setSubmitError({ headline: t('administration:people.dupProfile', 'That user is already linked to another person'), detail: t('administration:people.dupProfileSub', 'Choose a different user, or clear the link.') });
-        else { const c = classifyMutationError(err); setSubmitError({ headline: c.headline, detail: c.detail }); }
+        else { const c = classifyMutationError(err); setSubmitError(staleSaveError(err, { headline: c.headline, detail: c.detail })); }
       }
     });
   };
@@ -182,8 +186,7 @@ const People: React.FC = () => {
     if (!q.data || q.isPlaceholderData || page <= 1) return;
     const last = Math.max(1, Math.ceil(q.data.total / pageSize));
     if (page > last) goToPage(last);
-    // goToPage is a URL write; it is re-created each render, so key on what decides the outcome.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- goToPage is re-created each render, so only the page data that decides the outcome is listed
   }, [q.data, q.isPlaceholderData, page]);
 
   /**

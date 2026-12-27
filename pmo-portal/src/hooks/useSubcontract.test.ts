@@ -165,9 +165,9 @@ describe('useSubcontract hooks (src/hooks/useSubcontract.ts)', () => {
     const { result } = renderHook(() => useSubcontractMutations('po-1', 'proc-1'), { wrapper: Wrapper });
 
     await act(async () => {
-      await result.current.setPoLines.mutateAsync([]);
+      await result.current.setPoLines.mutateAsync({ lines: [], openedLineIds: ['l1'] });
     });
-    expect(h.setPoLines).toHaveBeenCalledWith('po-1', []);
+    expect(h.setPoLines).toHaveBeenCalledWith('po-1', [], ['l1']);
 
     await act(async () => {
       await result.current.issuePoLines.mutateAsync();

@@ -219,7 +219,7 @@ export function toSalesInvoiceRow(row: Record<string, unknown>): SalesInvoiceRow
     efaktur_number: (row.efaktur_number as string | null | undefined) ?? null,
     efaktur_date: (row.efaktur_date as string | null | undefined) ?? null,
     retention_held: retentionHeld(row.retention_held),
-  } as unknown as SalesInvoiceRow;
+  } as SalesInvoiceRow;
 }
 
 export async function listSalesInvoices(
@@ -246,7 +246,7 @@ export async function listSalesInvoices(
   };
 
   const data = await fetchAllPages<Record<string, unknown>>((from, to) =>
-    build(from, to) as unknown as PromiseLike<PageResult<Record<string, unknown>>>,
+    build(from, to) as PromiseLike<PageResult<Record<string, unknown>>>,
   );
   return data.map(toSalesInvoiceRow);
 }
@@ -263,7 +263,7 @@ export async function listOverdueInvoiceFacts(): Promise<OverdueInvoiceFact[]> {
       .in('status', [...OPEN_CLIENT_INVOICE_STATUSES])
       .is('paired_erp_invoice_id', null)
       .order('id', { ascending: true })
-      .range(from, to) as unknown as PromiseLike<PageResult<Record<string, unknown>>>,
+      .range(from, to) as PromiseLike<PageResult<Record<string, unknown>>>,
   );
   return rows.map((row) => ({
     ...row,
@@ -271,7 +271,7 @@ export async function listOverdueInvoiceFacts(): Promise<OverdueInvoiceFact[]> {
     erp_due_date: (row.erp_due_date as string | null | undefined) ?? null,
     received_date: (row.received_date as string | null | undefined) ?? null,
     retention_held: retentionHeld(row.retention_held),
-  }) as unknown as OverdueInvoiceFact);
+  }) as OverdueInvoiceFact);
 }
 
 /**
@@ -312,7 +312,7 @@ function toIncomingPaymentRow(row: Record<string, unknown>): IncomingPaymentRow 
     ...row,
     customer_name: customer?.name ?? null,
     allocations: embedded.filter((a) => !a.reversed_at).map(({ reversed_at: _reversed, ...live }) => live),
-  } as unknown as IncomingPaymentRow;
+  } as IncomingPaymentRow;
 }
 
 const RECEIPT_PUSH_STATES = ['pending', 'committing', 'committed', 'quarantined', 'held', 'confirmed'] as const;
@@ -408,7 +408,7 @@ export async function listIncomingPayments(
         .eq('sales_invoice_id', invoiceId)
         .is('reversed_at', null)
         .order('id', { ascending: true })
-        .range(from, to) as unknown as PromiseLike<PageResult<{ incoming_payment_id: string }>>,
+        .range(from, to),
     );
     allocatedReceiptIds = [...new Set(allocations.map((a) => a.incoming_payment_id))];
   }
@@ -435,7 +435,7 @@ export async function listIncomingPayments(
   };
 
   const data = await fetchAllPages<Record<string, unknown>>((from, to) =>
-    build(from, to) as unknown as PromiseLike<PageResult<Record<string, unknown>>>,
+    build(from, to),
   );
   return withReceiptPushCommands(data.map(toIncomingPaymentRow));
 }
@@ -451,7 +451,7 @@ export async function listMonthlyInvoiceFacts(from: string, toExclusive: string)
       .gte('invoice_date', from).lt('invoice_date', toExclusive)
       .order('id', { ascending: true });
     if (afterId !== null) query = query.gt('id', afterId);
-    return query.limit(limit) as unknown as PromiseLike<PageResult<MonthlyInvoiceFact>>;
+    return query.limit(limit) as PromiseLike<PageResult<MonthlyInvoiceFact>>;
   });
 }
 
@@ -555,7 +555,7 @@ export function parseProjectFinances(data: unknown, projectId: string): ProjectF
     throw new AppError('Project finance reading unavailable', 'invalid-project-finances');
   }
   // The legacy guard intentionally excludes cash_received; read that additive unknown only after it succeeds.
-  const payload = data as unknown as Omit<ProjectFinances, 'cash_received' | 'contract_excess'> & { cash_received?: unknown; contract_excess?: unknown };
+  const payload = data as Omit<ProjectFinances, 'cash_received' | 'contract_excess'> & { cash_received?: unknown; contract_excess?: unknown };
   return {
     ...payload,
     cash_received: parseProjectReceiptCash(payload.cash_received),
@@ -655,11 +655,11 @@ export async function getRevenueByProject(): Promise<RevenueByProjectRow[]> {
     let query = supabase
       .from('sales_invoice_work_billed')
       .select('id, project_id, currency, net, recovery')
-      .in('status', REVENUE_STATUSES as unknown as string[])
+      .in('status', REVENUE_STATUSES)
       .eq('is_down_payment', false)
       .order('id', { ascending: true });
     if (afterId !== null) query = query.gt('id', afterId);
-    return query.limit(limit) as unknown as PromiseLike<PageResult<WorkRow>>;
+    return query.limit(limit) as PromiseLike<PageResult<WorkRow>>;
   });
 
   type ArRow = { id: string; project_id: string | null; currency: string | null; erp_outstanding_amount: number | null };
@@ -667,11 +667,11 @@ export async function getRevenueByProject(): Promise<RevenueByProjectRow[]> {
     let query = supabase
       .from('sales_invoices')
       .select('id, project_id, currency, erp_outstanding_amount')
-      .in('status', REVENUE_STATUSES as unknown as string[])
+      .in('status', REVENUE_STATUSES)
       .is('paired_erp_invoice_id', null)   // ECA-5: the paired PMO copy's receivable is its ERP invoice's
       .order('id', { ascending: true });
     if (afterId !== null) query = query.gt('id', afterId);
-    return query.limit(limit) as unknown as PromiseLike<PageResult<ArRow>>;
+    return query.limit(limit);
   });
   const [work, ar] = await Promise.all([workScan, arScan]);
   for (const row of work) {
@@ -770,7 +770,7 @@ export async function proposeInvoicePairs(): Promise<InvoicePairProposal[]> {
   const data = await fetchAllPages<Row>((from, to) =>
     supabase.rpc('propose_invoice_pairs')
       .order('invoice_date').order('pmo_number').order('erp_number').order('pmo_invoice_id').order('erp_invoice_id')
-      .range(from, to) as unknown as PromiseLike<PageResult<Row>>,
+      .range(from, to),
   );
   return data.map((r) => ({
     pmoInvoiceId: r.pmo_invoice_id, erpInvoiceId: r.erp_invoice_id, ambiguous: r.ambiguous,
@@ -836,7 +836,7 @@ export async function listUnpairedNativeInvoices(): Promise<UnpairedNativeInvoic
   const data = await fetchAllPages<Row>((from, to) =>
     supabase.rpc('list_unpaired_native_invoices')
       .order('invoice_date').order('pmo_number').order('invoice_id')
-      .range(from, to) as unknown as PromiseLike<PageResult<Row>>,
+      .range(from, to),
   );
   return data.map((r) => ({
     invoiceId: r.invoice_id, pmoNumber: r.pmo_number, customerName: r.customer_name, invoiceDate: r.invoice_date,
@@ -854,7 +854,7 @@ export async function listAcceptedInvoicePairs(): Promise<AcceptedInvoicePair[]>
       .not('paired_erp_invoice_id', 'is', null)
       .order('paired_at', { ascending: false })
       .order('id', { ascending: true })
-      .range(from, to) as unknown as PromiseLike<PageResult<Row>>,
+      .range(from, to) as PromiseLike<PageResult<Row>>,
   );
   let states = new Map<string, ErpLifecycle>();
   let lifecycleReadFailed = false;

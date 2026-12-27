@@ -7,7 +7,7 @@ export const documentCategoryRepository: DocumentCategoryRepository = {
   list: () => wrap(() => dal.listDocumentCategories()),
   create: (name, roles) => wrap(() => dal.createCategory(name, roles)),
   rename: (id, name) => wrap(() => dal.renameCategory(id, name)),
-  setAccess: (id, roles, keys) => wrap(() => dal.setCategoryAccess(id, roles, keys)),
+  setAccess: (id, roles, keys, openedRoles) => wrap(() => dal.setCategoryAccess(id, roles, keys, openedRoles)),
   archive: (id) => wrap(() => dal.archiveCategory(id)),
   restore: (id) => wrap(() => dal.restoreCategory(id)),
   reorder: (ids) => wrap(() => dal.reorderCategories(ids)),

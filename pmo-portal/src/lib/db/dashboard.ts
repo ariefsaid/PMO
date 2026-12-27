@@ -295,7 +295,7 @@ const DEAL_SELECT = 'id,name,short_name,pmo_project_number,code,status,contract_
  */
 export async function listDealProjects(statuses: readonly ProjectStatus[]): Promise<DealProjectRow[]> {
   return fetchAllPages<DealProjectRow>((from, to) => supabase.from('projects').select(DEAL_SELECT)
-    .in('status', statuses as ProjectStatus[]).is('archived_at', null).order('id', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: DealProjectRow[] | null; error: { message: string; code?: string } | null }>);
+    .in('status', statuses as ProjectStatus[]).is('archived_at', null).order('id', { ascending: true }).range(from, to) as PromiseLike<{ data: DealProjectRow[] | null; error: { message: string; code?: string } | null }>);
 }
 
 /**

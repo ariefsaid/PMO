@@ -94,7 +94,7 @@ select lives_ok($$ select three_way_match_held_count() $$,
 reset role;
 
 -- Mutation 3 — the Paid-bill refusal of the bill-lines writer.
-select ok(pg_temp.mutate('public.record_bill_match_lines(uuid,jsonb)'::regprocedure,
+select ok(pg_temp.mutate('public.record_bill_match_lines(uuid,jsonb,jsonb)'::regprocedure,
   'if v_inv.status::text = ''Paid'' then', 'if false then'),
   'AC-TWM-021 the Paid-bill site exists in the shipped record_bill_match_lines');
 set local role authenticated;
@@ -105,7 +105,7 @@ select lives_ok($$ select record_bill_match_lines('26341000-0000-0000-0000-00000
 reset role;
 
 -- Mutation 4 — the Paid-or-Cancelled refusal of the receipt-lines writer.
-select ok(pg_temp.mutate('public.record_receipt_match_lines(uuid,jsonb)'::regprocedure,
+select ok(pg_temp.mutate('public.record_receipt_match_lines(uuid,jsonb,jsonb)'::regprocedure,
   'if v_proc.status::text in (''Paid'', ''Cancelled'') then', 'if false then'),
   'AC-TWM-021 the closed-purchase site exists in the shipped record_receipt_match_lines');
 set local role authenticated;
@@ -126,9 +126,9 @@ select is((select count(*)::int from procurement_receipt_lines where receipt_id 
   'AC-TWM-021 the mutated write left no receipt line behind');
 select is((select enabled from org_three_way_match_settings where org_id = '26341000-0000-0000-0000-00000000000a'), true,
   'AC-TWM-021 the mutated settings write is undone');
-select is(pg_get_functiondef('public.record_bill_match_lines(uuid,jsonb)'::regprocedure) like '%if v_inv.status::text = ''Paid'' then%', true,
+select is(pg_get_functiondef('public.record_bill_match_lines(uuid,jsonb,jsonb)'::regprocedure) like '%if v_inv.status::text = ''Paid'' then%', true,
   'AC-TWM-021 the shipped bill-lines writer is back as migrated');
-select is(pg_get_functiondef('public.record_receipt_match_lines(uuid,jsonb)'::regprocedure) like '%if false then%', false,
+select is(pg_get_functiondef('public.record_receipt_match_lines(uuid,jsonb,jsonb)'::regprocedure) like '%if false then%', false,
   'AC-TWM-021 the shipped receipt-lines writer is back as migrated');
 
 select * from finish();

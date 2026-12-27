@@ -163,6 +163,15 @@ describe('work-order billing DAL (OD-BILL-1)', () => {
     const doc = await getUnbilledWorkOrders(2);
     expect(doc.incomplete.map((r) => r.workOrderId)).toEqual(['wo-a', 'wo-b']);
   });
+  it('#3786 the scan goes on past 2,000 archived rows until it finds the live ones', async () => {
+    h.state.rpc = { data: { totals: [], incomplete_count: 2101, rows: [] }, error: null };
+    h.state.paged = [
+      ...Array.from({ length: 2100 }, (_, i) => ({ work_order_id: `old-${i}`, wo_number: null, title: 'Old', project_id: 'p-archived' })),
+      { work_order_id: 'wo-a', wo_number: 'WO-A', title: 'A', project_id: 'p2' },
+    ];
+    h.state.tables = { projects: { data: [{ id: 'p2', name: 'Annex' }], error: null }, work_orders: { data: [], error: null } };
+    expect((await getUnbilledWorkOrders(8)).incomplete.map((r) => r.workOrderId)).toEqual(['wo-a']);
+  });
   it('AC-UNB-005 with everything totalled the dashboard asks for no list', async () => {
     h.state.rpc = { data: { totals: [], incomplete_count: 0, rows: [] }, error: null };
     const doc = await getUnbilledWorkOrders(8);

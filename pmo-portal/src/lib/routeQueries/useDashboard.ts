@@ -8,3 +8,8 @@ export const dashboardQuery = (orgId: string | undefined) => ({
   enabled: Boolean(orgId),
   ...MONEY_QUERY_OPTIONS,
 });
+
+export const salesPipelineQuery = (orgId: string | undefined) => ({
+  queryKey: ['sales-pipeline', orgId] as const,
+  queryFn: () => repositories.dashboard.salesPipeline(),
+});

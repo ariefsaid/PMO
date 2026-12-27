@@ -1,4 +1,5 @@
 import { expensePageQuery } from '@/src/lib/routeQueries/useExpenseClaims';
+import { expenseClaimLinesQuery, expenseClaimQuery } from '@/src/lib/routeQueries/recordDetails';
 import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -56,11 +57,13 @@ export function useExpenseClaimPages(filters: ExpenseClaimFilters = {}, page = 1
 }
 
 export function useExpenseClaim(id: string | undefined) {
-  return useOrgQuery(['expense-claim', id], () => repositories.expenseClaim.get(id as string), { enabled: Boolean(id) });
+  const orgId = useOrgId();
+  return useQuery({ ...expenseClaimQuery(orgId, id), enabled: Boolean(id) && Boolean(orgId) });
 }
 
 export function useExpenseClaimLines(id: string | undefined) {
-  return useOrgQuery(['expense-claim-lines', id], () => repositories.expenseClaim.lines(id as string), { enabled: Boolean(id) });
+  const orgId = useOrgId();
+  return useQuery({ ...expenseClaimLinesQuery(orgId, id), enabled: Boolean(id) && Boolean(orgId) });
 }
 
 /** The route of ONE Submitted record (detail page). */
@@ -115,7 +118,9 @@ export function useOwnExpenseAdvances(opts: { withFloat?: boolean } = {}) {
 export function useExpenseClaimsAwaitingDecision(enabled = true) {
   const orgId = useOrgId();
   const queryFn = useInboxQueryFn(async (): Promise<ExpenseClaimAwaiting[]> => {
-    const { rows } = await repositories.expenseClaim.list({ status: 'Submitted' });
+    const first = await repositories.expenseClaim.list({ status: 'Submitted' });
+    // The list stops at the newest 200. A cut list is read again in full, so the oldest waiting claim can be reached (REQ-21).
+    const rows = first.truncated ? await repositories.expenseClaim.listEvery({ status: 'Submitted' }) : first.rows;
     const routes = await repositories.expenseClaim.routes(rows.map((r) => r.id)).catch(() => [] as ExpenseClaimRoute[]);
     const byId = new Map(routes.map((r) => [r.claimId, r]));
     return rows.map((claim) => ({ claim, route: byId.get(claim.id) ?? null }));

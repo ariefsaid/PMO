@@ -24,7 +24,7 @@ export interface ProjectRepository {
   searchPickerOptions(input: { query: string; offset: number; statuses?: readonly ProjectStatus[]; anyStage?: boolean }): Promise<{ rows: ProjectPickerOption[]; hasMore: boolean }>;
   /** Display identity (id, name, short name) of just these projects, at any stage; unreadable ids are absent. */
   identitiesByIds(ids: readonly string[]): Promise<ProjectIdentity[]>;
-  listIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name'>>>;
+  listIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name' | 'client_id'>>>;
   listNumbers(ids: readonly string[]): Promise<Array<Pick<ProjectRow, 'id' | 'pmo_project_number'>>>;
   get(id: string): Promise<OpportunityRow | null>;
   /** The readable subset of `ids` in batched reads; ids the caller cannot read are absent. */
@@ -34,7 +34,8 @@ export interface ProjectRepository {
   /** Create a new opportunity (Leads / Internal Project only; org_id stamped by RLS). */
   create(input: CreateProjectInput): Promise<ProjectRow>;
   /** Update the project's header fields (name/code/client/end customer/PM/dates). */
-  updateHeader(id: string, input: ProjectHeaderInput): Promise<void>;
+  /** `opened`: the values the form opened with (#3797). */
+  updateHeader(id: string, input: ProjectHeaderInput, opened?: Partial<ProjectHeaderInput>): Promise<void>;
   /** Update the per-opportunity % Get estimate (0–1 fraction). */
   updateGetProbability(id: string, probability: number): Promise<void>;
   /** Update the per-opportunity % Go override (0–1 fraction). */

@@ -17,7 +17,7 @@ insert into work_order_lines(org_id,work_order_id,boq_item_id,quantity) values
  ('33520000-0000-0000-0000-000000000001','33520000-0000-0000-0000-000000000031','33520000-0000-0000-0000-000000000041',10);
 select is(has_table_privilege('authenticated','public.work_order_acceptances','INSERT'),false,'AC-CQ-004 client cannot insert acceptance headers');
 select is(has_table_privilege('authenticated','public.work_order_acceptance_lines','INSERT'),false,'AC-CQ-004 client cannot insert acceptance lines');
-select is(has_function_privilege('anon','public.prepare_work_order_acceptance(uuid,date,boolean,jsonb,uuid,text,uuid)','EXECUTE'),false,'AC-CQ-005 anon cannot prepare BAST');
+select is(has_function_privilege('anon','public.prepare_work_order_acceptance(uuid,date,boolean,jsonb,uuid,text,uuid,timestamptz)','EXECUTE'),false,'AC-CQ-005 anon cannot prepare BAST');
 select is(has_function_privilege('authenticated','public.withdraw_work_order_acceptance(uuid)','EXECUTE'),true,'AC-CQ-004 authenticated may invoke gated withdrawal RPC');
 select is(has_function_privilege('authenticated','public.confirm_work_order_acceptance(uuid)','EXECUTE'),true,'AC-CQ-005 authenticated may invoke gated confirmation RPC');
 set local role authenticated;

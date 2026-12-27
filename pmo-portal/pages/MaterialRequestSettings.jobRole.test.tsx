@@ -56,7 +56,8 @@ describe('AC-RTD-014 an approval step can name the built-in role that decides it
     expect(within(step).getByText('Set by the built-in role.')).toBeInTheDocument();
     await userEvent.type(within(step).getByLabelText('What this step checks'), 'Stock check');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(h.setChain).toHaveBeenCalledWith([{ role: 'Engineer', jobRole: 'material_coordinator', label: 'Stock check', onlyOverPlan: false }]);
+    // #3797: an opened chain with no steps is still sent, so a colleague's first chain is seen
+    expect(h.setChain).toHaveBeenCalledWith({ steps: [{ role: 'Engineer', jobRole: 'material_coordinator', label: 'Stock check', onlyOverPlan: false }], openedStepIds: [] });
   });
 
   it('choosing None returns the step to its access level', async () => {
@@ -66,7 +67,7 @@ describe('AC-RTD-014 an approval step can name the built-in role that decides it
     await userEvent.selectOptions(within(step).getByLabelText('Built-in role that decides'), '');
     expect(within(step).getByLabelText('Role')).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(h.setChain).toHaveBeenCalledWith([{ role: 'Project Manager', jobRole: null, label: 'Site check', onlyOverPlan: false }]);
+    expect(h.setChain).toHaveBeenCalledWith({ steps: [{ role: 'Project Manager', jobRole: null, label: 'Site check', onlyOverPlan: false }], openedStepIds: ['c1'] });
   });
 
   it('with built-in roles off, a plain step shows no built-in role control; a step that names one shows it disabled with the reason', () => {

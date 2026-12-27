@@ -23,7 +23,7 @@
     "site_checkpoint_may_record(uuid,uuid)",
     "site_checkpoint_photo_stored(text)",
     "site_checkpoint_photo_path_ok(text,boolean)",
-    "set_site_checkpoint_list(jsonb)",
+    "set_site_checkpoint_list(jsonb,uuid[])",
     "record_site_checkpoint(uuid,text,text)",
     "materialise_site_checkpoints(timestamp with time zone)",
     "remind_late_site_checkpoints(timestamp with time zone)",

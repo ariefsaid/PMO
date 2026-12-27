@@ -31,8 +31,8 @@ export interface BillingStagesRepository {
   savePlanReminder(input: { reminderOn: boolean; afterDays: number | null }): Promise<void>;
   saveMonthTarget(month: string, target: number | null): Promise<void>;
   getTemplate(projectId: string): Promise<StageTemplateInput[]>;
-  setTemplate(projectId: string, stages: StageTemplateInput[]): Promise<number>;
-  setTerms(projectId: string, stages: StageTemplateInput[], day: number | null, warnDays: number, pct: number): Promise<void>;
+  setTemplate(projectId: string, stages: StageTemplateInput[], openedStageIds?: readonly string[]): Promise<number>;
+  setTerms(projectId: string, stages: StageTemplateInput[], day: number | null, warnDays: number, pct: number, openedStageIds?: readonly string[]): Promise<void>;
   getTerms(projectId: string): Promise<ProjectBillingTerms | null>;
   setInvoiceDeadline(projectId: string, day: number | null, warnDays: number): Promise<void>;
   setRetention(projectId: string, pct: number): Promise<void>;
@@ -49,7 +49,7 @@ export interface BillingStagesRepository {
   cancelRelease(releaseId: string): Promise<void>;
   // Per-claim billing steps and templates (#2680)
   listStepTemplates(): Promise<StepTemplate[]>;
-  saveStepTemplate(templateId: string | null, name: string, steps: StepInput[]): Promise<string>;
+  saveStepTemplate(templateId: string | null, name: string, steps: StepInput[], openedStepIds?: readonly string[]): Promise<string>;
   archiveStepTemplate(templateId: string): Promise<void>;
   loadTemplateOntoProject(projectId: string, templateId: string): Promise<number>;
   loadTemplateOntoClaim(claimId: string, templateId: string): Promise<number>;

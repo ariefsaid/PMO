@@ -24,6 +24,7 @@ import {
   type CategoryTotal,
   type DistributionReadinessStatus,
   type DistributionValidationIssue,
+  NO_DISTRIBUTION_YET,
 } from '@/src/lib/budget/savedDistribution';
 import type {
   BudgetCategoryOverride,
@@ -61,7 +62,8 @@ interface DistributionGridProps {
   onRetryRead?: () => void;
   onReadinessChange?: (readiness: { versionId: string; status: DistributionReadinessStatus }) => void;
   /** False means the server write committed but the post-save read did not reconcile. */
-  onSave: (plan: BudgetDistributionPlan, source: DistributionSourceWitness[]) => Promise<boolean>;
+  /** `openedUpdatedAt`: the saved distribution's `updatedAt` as this grid opened it (#3797); the database refuses an older copy. */
+  onSave: (plan: BudgetDistributionPlan, source: DistributionSourceWitness[], openedUpdatedAt?: string) => Promise<boolean>;
 }
 
 interface DistributionReview {
@@ -119,6 +121,9 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [savedInputsInitialized, setSavedInputsInitialized] = useState(false);
   const [localEdits, setLocalEdits] = useState(false);
+  // #3797: which save of the distribution the entered values came from, fixed when they were read. A save of our own moves it to the saved one.
+  const [openedUpdatedAt, setOpenedUpdatedAt] = useState<string | undefined>(undefined);
+  const [ownSaveLanded, setOwnSaveLanded] = useState(false);
   const priorContext = useRef<string | null>(null);
   const priorWritesDisabled = useRef(writesDisabled);
   const validationSummaryRef = useRef<HTMLDivElement>(null);
@@ -164,8 +169,18 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
         { ...override, inputs: localizeCanonicalInputs(override.inputs) },
       ])));
     }
+    // A read that carries no save time (an older server) leaves the copy unchecked; no saved plan at all opens as "none yet".
+    setOpenedUpdatedAt(savedPlan ? savedPlan.updatedAt : NO_DISTRIBUTION_YET);
     setSavedInputsInitialized(true);
   }, [savedInputsInitialized, savedPlan, savedPlanError, savedPlanLoading]);
+  // After a save of our own the saved plan is the copy we hold: take its save time. The page may read it again before or after `onSave` returns,
+  // so this is state and not a ref: the effect must also run when the read came first.
+  useEffect(() => {
+    if (ownSaveLanded && savedPlan?.updatedAt && savedPlan.updatedAt !== openedUpdatedAt) {
+      setOwnSaveLanded(false);
+      setOpenedUpdatedAt(savedPlan.updatedAt);
+    }
+  }, [ownSaveLanded, savedPlan?.updatedAt, openedUpdatedAt]);
 
   const savedPlanIsCurrent = savedPlan !== null && savedPlanMatchesDraft(savedPlan, lines, projectStart, projectEnd, fiscalYears);
 
@@ -278,8 +293,9 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
   const saveReviewed = async () => {
     if (!review || review.contextKey !== contextKey || staleReview) return;
     try {
-      const refreshed = await onSave(review.plan, review.source);
+      const refreshed = await onSave(review.plan, review.source, openedUpdatedAt);
       if (!refreshed) return;
+      setOwnSaveLanded(true);
       setConfirmOpen(false);
       setReview(null);
       setStaleReview(false);

@@ -312,6 +312,7 @@ const queuedPreloadNamespaces = new Set<string>();
 const englishFallbackStarted = new WeakSet<I18nInstance>();
 const CATALOGUES_LOADED_EVENT = 'catalogues-loaded';
 const coalescedLoadedInstances = new WeakSet<I18nInstance>();
+const preInitDefaults = new WeakSet<I18nInstance>();
 
 // Any component rendering `useTranslation()` while `I18nProvider` waits for the profile's language
 // calls `i18next.getFixedT()` before `i18next.init()` has populated `options`. Ensure the standard
@@ -345,10 +346,18 @@ function ensurePreInitSafeOptions(instance: I18nInstance): void {
     bindI18n: `languageChanged ${CATALOGUES_LOADED_EVENT}`,
   };
   instance.options = opts as I18nInstance['options'];
-  // Before `init()` creates the translator, `t()` returns undefined. A page whose code is already loaded can draw that
-  // early (#3757), so give it the English default until then; `init()` replaces this object.
-  const early = instance as unknown as { translator?: { translate: (key: unknown, options?: Record<string, unknown>) => unknown } };
-  early.translator ??= { translate: (key, options) => options?.defaultValue ?? options?.defaultValue_other ?? (Array.isArray(key) ? key[key.length - 1] : key) };
+  // Before `init()`, `t()` returns undefined. A page whose code is already loaded can draw that early (#3757), so give it
+  // the English default until then.
+  if (preInitDefaults.has(instance)) return;
+  preInitDefaults.add(instance);
+  const translate = instance.t as unknown as (...args: unknown[]) => unknown;
+  const withDefault = (...args: unknown[]): unknown => {
+    const text = translate(...args);
+    if (text !== undefined || instance.isInitialized) return text;
+    const [key, options] = args as [unknown, Record<string, unknown> | undefined];
+    return options?.defaultValue ?? options?.defaultValue_other ?? (Array.isArray(key) ? key[key.length - 1] : key);
+  };
+  instance.t = withDefault as unknown as I18nInstance['t'];
 }
 ensurePreInitSafeOptions(i18next);
 

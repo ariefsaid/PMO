@@ -1,8 +1,8 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { fetchAllByIds, fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
-import type { Database, Tables } from '@/src/lib/supabase/database.types';
+import type { Database, Tables, TablesInsert, TablesUpdate } from '@/src/lib/supabase/database.types';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
 
 /**
@@ -138,7 +138,7 @@ export async function listExpenseClaims(
     .order('id', { ascending: false })
     .range(0, EXPENSE_LIST_LIMIT);
   if (error) throwWrite(error);
-  const rows = ((data ?? []) as unknown as ExpenseClaimWithRefs[]).map(normalizeDecision);
+  const rows = ((data ?? []) as ExpenseClaimWithRefs[]).map(normalizeDecision);
   return { rows: rows.slice(0, EXPENSE_LIST_LIMIT), truncated: rows.length > EXPENSE_LIST_LIMIT };
 }
 
@@ -158,7 +158,7 @@ export async function listExpenseClaimsPage(
     .order('id', { ascending: false })
     .range(offset, offset + pageSize);
   if (error) throwWrite(error);
-  const rows = (data ?? []) as unknown as ExpenseClaimListRow[];
+  const rows = (data ?? []) as ExpenseClaimListRow[];
   return { rows: rows.slice(0, pageSize), truncated: rows.length > pageSize };
 }
 
@@ -167,6 +167,19 @@ export async function countExpenseClaims(filters: ExpenseClaimFilters = {}): Pro
   const { count, error } = await applyFilters(supabase.from('expense_claims').select('id', { count: 'exact', head: true }), filters);
   if (error) throwWrite(error);
   return count ?? undefined;
+}
+
+/**
+ * Every claim of a filter, with the columns of `listExpenseClaims` (the approvals read needs the same rows). The newest-200 list stops
+ * there and the approver could not reach the oldest waiting claim (REQ-21, #3803); this one reads every page, then newest first.
+ */
+export async function listEveryExpenseClaim(filters: ExpenseClaimFilters = {}): Promise<ExpenseClaimWithRefs[]> {
+  const rows = await fetchAllRowsByKeyset<ExpenseClaimWithRefs>(async (afterId, limit) => {
+    let q = applyFilters(supabase.from('expense_claims').select(SELECT), filters).order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit);
+  });
+  return rows.map(normalizeDecision).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 }
 
 /** Complete filtered list for Export; an id keyset prevents the REST cap or a concurrent insert from trimming it. */
@@ -183,7 +196,7 @@ export async function listAllExpenseClaimRows(filters: ExpenseClaimFilters = {})
 export async function getExpenseClaim(id: string): Promise<ExpenseClaimWithRefs | null> {
   const { data, error } = await supabase.from('expense_claims').select(SELECT).eq('id', id).maybeSingle();
   if (error) throwWrite(error);
-  return data ? normalizeDecision(data as unknown as ExpenseClaimWithRefs) : null;
+  return data ? normalizeDecision(data as ExpenseClaimWithRefs) : null;
 }
 
 /** Byte-wise string compare — `localeCompare` would order ids and dates by locale, not by the value. */
@@ -238,7 +251,7 @@ export async function listExpenseClaimLines(claimId: string): Promise<ExpenseCla
 }
 
 export async function createExpenseClaim(input: ExpenseClaimInput): Promise<ExpenseClaimWithRefs> {
-  const body: Record<string, unknown> = {
+  const body: TablesInsert<'expense_claims'> = {
     kind: input.kind,
     title: input.title,
     purpose: input.purpose,
@@ -248,13 +261,13 @@ export async function createExpenseClaim(input: ExpenseClaimInput): Promise<Expe
   if (input.kind === 'advance') body.amount = input.amount ?? 0;
   if (input.kind === 'claim' && input.advanceId) body.advance_id = input.advanceId;
   if (input.imprestFloatId) body.imprest_float_id = input.imprestFloatId;
-  const { data, error } = await supabase.from('expense_claims').insert(body as never).select(SELECT).single();
+  const { data, error } = await supabase.from('expense_claims').insert(body).select(SELECT).single();
   if (error) throwWrite(error);
-  return data as unknown as ExpenseClaimWithRefs;
+  return data as ExpenseClaimWithRefs;
 }
 
 export async function updateExpenseClaim(id: string, kind: ExpenseKind, patch: ExpenseClaimPatch): Promise<void> {
-  const body: Record<string, unknown> = {
+  const body: TablesUpdate<'expense_claims'> = {
     title: patch.title,
     purpose: patch.purpose,
     project_id: patch.projectId,
@@ -263,7 +276,7 @@ export async function updateExpenseClaim(id: string, kind: ExpenseKind, patch: E
   if (kind === 'advance') body.amount = patch.amount ?? 0;
   else body.advance_id = patch.advanceId ?? null;
   if (patch.imprestFloatId !== undefined) body.imprest_float_id = patch.imprestFloatId;
-  const { data, error } = await supabase.from('expense_claims').update(body as never).eq('id', id).select('id');
+  const { data, error } = await supabase.from('expense_claims').update(body).eq('id', id).select('id');
   if (error) throwWrite(error);
   assertWriteLanded(data, 'Expense claim not found, or it can no longer be edited.');
 }
@@ -330,10 +343,8 @@ interface RouteRpcRow {
 }
 
 export async function getExpenseClaimRoutes(ids: string[]): Promise<ExpenseClaimRoute[]> {
-  if (ids.length === 0) return [];
-  const { data, error } = await supabase.rpc('get_expense_claim_approval_routes', { p_ids: ids });
-  if (error) throwWrite(error);
-  return ((data ?? []) as unknown as RouteRpcRow[]).map(toExpenseClaimRoute);
+  const data = await fetchAllByIds(ids, (group) => supabase.rpc('get_expense_claim_approval_routes', { p_ids: group }));
+  return (data as RouteRpcRow[]).map(toExpenseClaimRoute);
 }
 
 function toExpenseClaimRoute(r: RouteRpcRow): ExpenseClaimRoute {
@@ -370,7 +381,7 @@ export async function getExpenseAdvanceAging(
   const base = supabase.rpc('get_expense_advance_aging');
   const { data, error } = await (opts.claimantId ? base.eq('claimant_id', opts.claimantId) : base).range(0, AGING_LIMIT);
   if (error) throwWrite(error);
-  const raw = (data ?? []) as unknown as AgingRpcRow[];
+  const raw = (data ?? []) as AgingRpcRow[];
   return {
     truncated: raw.length > AGING_LIMIT,
     rows: raw.slice(0, AGING_LIMIT).map((r) => ({
@@ -421,7 +432,7 @@ export async function searchOwnExpenseAdvances(
   const base = supabase.rpc('get_expense_advance_aging').eq('claimant_id', opts.claimantId);
   const { data, error } = await (term ? base.ilike('claim_number', likeContains(term)) : base).range(opts.offset, opts.offset + ADVANCE_SEARCH_PAGE);
   if (error) throwWrite(error);
-  const raw = (data ?? []) as unknown as AgingRpcRow[];
+  const raw = (data ?? []) as AgingRpcRow[];
   const page = raw.slice(0, ADVANCE_SEARCH_PAGE);
   const floats = await getOwnAdvanceFloatIds(opts.claimantId, page.map((r) => r.advance_id));
   return {
@@ -445,7 +456,7 @@ export async function getExpenseAdvanceAgingTotals(): Promise<Record<string, Rec
   const { data, error } = await supabase.rpc('get_expense_advance_aging_totals');
   if (error) throwWrite(error);
   const totals: Record<string, Record<AgingBucket, number>> = {};
-  for (const r of (data ?? []) as unknown as AgingTotalsRpcRow[]) {
+  for (const r of (data ?? []) as AgingTotalsRpcRow[]) {
     totals[r.currency] ??= { '0-30': 0, '31-60': 0, '61-90': 0, '90+': 0 };
     totals[r.currency][r.bucket] = Number(r.outstanding);
   }

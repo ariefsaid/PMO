@@ -136,7 +136,7 @@ describe('useCompanyMutations', () => {
     await act(async () => {
       await result.current.update.mutateAsync({ id: 'c1', input: { name: 'X', type: 'Vendor' } });
     });
-    expect(company.update).toHaveBeenCalledWith('c1', { name: 'X', type: 'Vendor' });
+    expect(company.update).toHaveBeenCalledWith('c1', { name: 'X', type: 'Vendor' }, undefined);
   });
 
   it('AC-CO-005: archive invokes the repository with the id', async () => {

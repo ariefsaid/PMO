@@ -2,6 +2,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { NewProcurementInput } from '@/src/lib/db/procurementCrud';
 import type { ImportDescriptor } from './types';
 import { makeRefLookup, refValidate, refId } from './refLookup';
+import { existingBy, keyText } from './importShared';
 
 /**
  * Procurement import descriptor (ADR-0027 fast-follow). Factory: closes over the org's projects
@@ -30,6 +31,12 @@ export function makeProcurementImportDescriptor(
       { key: 'projectId', label: 'Project', labelIsAppCopy: true, required: false, validate: refValidate(project, false) },
       { key: 'vendorId', label: 'Supplier', required: false, validate: refValidate(vendor, false) },
     ],
+    // The same title, project and supplier is the same purchase: a repeat of the file marks it.
+    existingKeys: existingBy(
+      async () => (await repositories.procurement.list({ narrow: 'link' })).map((p) => `${keyText(p.title)}|${p.project_id ?? ''}|${keyText(p.vendor?.name)}`),
+      (cells) => `${keyText(cells.title)}|${refId(project, cells.projectId ?? '') ?? ''}|${keyText(vendors.find((v) => v.id === refId(vendor, cells.vendorId ?? ''))?.name)}`,
+      'A purchase with this title, project and supplier already exists.',
+    ),
     toInput: (cells) => ({
       title: cells.title.trim(),
       projectId: refId(project, cells.projectId ?? ''),

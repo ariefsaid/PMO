@@ -46,7 +46,7 @@ it('AC-TAG-002 header editing retains a retired org option and allows explicit c
   expect(screen.getByLabelText('Location')).toHaveValue('West Java');
   await user.selectOptions(screen.getByLabelText('Sector'), '');
   await user.click(screen.getByRole('button', { name: 'Save project' }));
-  await waitFor(() => expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ service_line: 'Retired practice', sector: null })));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ service_line: 'Retired practice', sector: null }), expect.objectContaining({ id: 'p1' })));
   expect(await axe(container)).toHaveNoViolations();
 });
 it('AC-TAG-002 a location over 140 characters is refused inline and not submitted', async () => {
@@ -67,7 +67,7 @@ it("AC-WHA-007: editing a project's header sets its default receipt withholding 
   render(<ToastProvider><ProjectFormModal mode="editHeader" initial={initial} onClose={vi.fn()} onSave={onSave} onError={vi.fn()} /></ToastProvider>);
   await user.selectOptions(screen.getByLabelText('Client withholding article'), 'pph4_2');
   await user.click(screen.getByRole('button', { name: 'Save project' }));
-  await waitFor(() => expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ receipt_withholding_article: 'pph4_2' })));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ receipt_withholding_article: 'pph4_2' }), expect.objectContaining({ id: 'p1' })));
 });
 it('AC-WHA-007: a host that does not supply the default article neither shows nor writes it', async () => {
   const user = userEvent.setup(); const onSave = vi.fn().mockResolvedValue(undefined);

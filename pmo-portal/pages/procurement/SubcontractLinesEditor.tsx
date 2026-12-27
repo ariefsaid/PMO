@@ -4,6 +4,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { NumberField } from '@/src/components/blocks/fields';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
 import { ListState } from '@/src/components/blocks/ListState';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatMoneyInputValue, formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import { useBoqItems } from '@/src/hooks/useProgressBilling';
@@ -19,6 +20,7 @@ function useLineForm<T>(
   initial: Record<string, string>,
 ) {
   const { t } = useTranslation('procurement');
+  const staleSaveError = useStaleSaveError(onClose);
   const [values, setValues] = useState<Record<string, string>>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -38,7 +40,7 @@ function useLineForm<T>(
       .then(onClose)
       .catch((err: unknown) => {
         const { headline, detail } = classifyMutationError(err, undefined, { suppressCapture: true });
-        setSaveError({ headline, detail });
+        setSaveError(staleSaveError(err, { headline, detail }));
       })
       .finally(() => setSaving(false));
   };
@@ -56,13 +58,15 @@ const parseQty = (raw: string, errs: Record<string, string>, key: string, messag
 /** Set (replace) the draft BoQ lines of a subcontract PO: a quantity per project BoQ item, the item's rate and unit. */
 export const SubcontractLinesEditor: React.FC<{
   projectId: string;
-  initial: Array<{ boq_item_id: string; quantity: number }>;
+  initial: Array<{ id: string; boq_item_id: string; quantity: number }>;
   currency: string;
   draftRead?: { isPending: boolean; isError: boolean; onRetry: () => void };
   onClose: () => void;
-  onSave: (lines: SetPoLinesInput[]) => Promise<unknown>;
+  /** `openedLineIds`: the draft lines this form started from. */
+  onSave: (lines: SetPoLinesInput[], openedLineIds: readonly string[]) => Promise<unknown>;
 }> = ({ projectId, initial, currency, draftRead, onClose, onSave }) => {
   const { t } = useTranslation('procurement');
+  const [openedLineIds] = useState(() => initial.map((l) => l.id));
   const boq = useBoqItems(projectId);
   const items = boq.data ?? [];
   const unavailable = boq.isPending || boq.isError || draftRead?.isPending || draftRead?.isError;
@@ -72,7 +76,7 @@ export const SubcontractLinesEditor: React.FC<{
       const quantity = parseQty(values[item.id] ?? '', errs, item.id, bad);
       return quantity === null ? [] : [{ boqItemId: item.id, quantity, rate: Number(item.rate), unit: item.unit }];
     }),
-    onSave, onClose,
+    (lines) => onSave(lines, openedLineIds), onClose,
     Object.fromEntries(initial.map((l) => [l.boq_item_id, formatMoneyInputValue(Number(l.quantity))])),
   );
   return (

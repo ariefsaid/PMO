@@ -78,7 +78,7 @@ export const ClockInSection: React.FC<{
     window.history.replaceState(null, '', window.location.pathname);
     if (documentAllowsCamera() && documentAllowsGeolocation()) clearResumeGuard();
     if (wo.my_worker_id && !wo.check_in) open(wo);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open is re-made each render, and the resumed ref lets the form open only once
   }, [workOrders]);
 
   const stateOf = (wo: MyHomeWorkOrder): Seen | null => seen[keyOf(wo)] ?? wo.check_in ?? null;

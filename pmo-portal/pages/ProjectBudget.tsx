@@ -1,3 +1,4 @@
+import { isStaleRefusal } from '@/src/lib/staleRefusal';
 import { useBudgetFirstContent } from './project-detail/BudgetFirstContentContext';
 import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
@@ -93,6 +94,8 @@ interface AuthoringRecovery {
   kind: AuthoringRecoveryKind;
   versionId: string;
   expected?: AuthoringSnapshotExpectation;
+  /** The grid's opened copy is no longer the saved one (#3797): the review loads the saved distribution into the grid. */
+  reloadGrid?: boolean;
 }
 
 interface AuthoringRefreshResult {
@@ -116,13 +119,14 @@ function sourceWitnesses(version: BudgetVersionWithItems): DistributionSourceWit
 
 function canonicalBudgetPlan(plan: BudgetDistributionPlan | null): string {
   if (!plan) return 'null';
+  const { updatedAt: _version, ...content } = plan;   // the save time is not part of what a plan says
   const rows = [...plan.rows].sort((left, right) => left.category.localeCompare(right.category) || left.ordinal - right.ordinal || left.fiscal_year.localeCompare(right.fiscal_year));
   const sortKeys = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(sortKeys);
     if (typeof value !== 'object' || value === null) return value;
     return Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([left], [right]) => left.localeCompare(right)).map(([key, entry]) => [key, sortKeys(entry)]));
   };
-  return JSON.stringify(sortKeys({ ...plan, rows }));
+  return JSON.stringify(sortKeys({ ...content, rows }));
 }
 
 function expectedModeSnapshot(request: BudgetModeSwitchRequest, projectId: string, versionNumber: number): AuthoringSnapshotExpectation {
@@ -220,6 +224,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const [selectedRows, setSelectedRows] = useState<Set<string>>(() => new Set());
   const [modeSwitchOpen, setModeSwitchOpen] = useState(false);
   const [modeSwitchStaleNonce, setModeSwitchStaleNonce] = useState(0);
+  const [gridLoads, setGridLoads] = useState(0);   // a new value mounts the distribution grid again, from the saved distribution
   const [distributionReadiness, setDistributionReadiness] = useState<{ versionId: string | null; status: DistributionReadinessStatus }>({ versionId: null, status: 'loading' });
   const [authoringRecovery, setAuthoringRecovery] = useState<AuthoringRecovery | null>(null);
   const [authoringRefreshPending, setAuthoringRefreshPending] = useState(false);
@@ -390,10 +395,11 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       }
       if (authoringRecovery.kind === 'saved-read-failed' && refreshed.status === 'current') {
         setAuthoringRecovery(null);
+        setGridLoads((current) => current + 1);
         toast(t('projectDetail.budget.budgetRefreshComplete', 'Budget data is current again.'), undefined, 'success');
         return;
       }
-      setAuthoringRecovery({ kind: refreshed.status === 'changed' && authoringRecovery.expected ? 'saved-changed' : 'rereview', versionId: authoringRecovery.versionId });
+      setAuthoringRecovery({ kind: refreshed.status === 'changed' && authoringRecovery.expected ? 'saved-changed' : 'rereview', versionId: authoringRecovery.versionId, reloadGrid: authoringRecovery.reloadGrid });
       setDraftEditorOpen(true);
     } finally {
       setAuthoringRefreshPending(false);
@@ -436,7 +442,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       toast(headline, detail, 'warning');
     }
   };
-  const saveDistribution = async (plan: BudgetDistributionPlan, source: DistributionSourceWitness[]) => {
+  const saveDistribution = async (plan: BudgetDistributionPlan, source: DistributionSourceWitness[], openedUpdatedAt?: string) => {
     if (!draftVersion) return false;
     const expected: AuthoringSnapshotExpectation = {
       projectId,
@@ -446,7 +452,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       distribution: plan,
     };
     try {
-      await mutations.saveDistribution.mutateAsync({ versionId: draftVersion.id, plan });
+      await mutations.saveDistribution.mutateAsync({ versionId: draftVersion.id, plan, openedUpdatedAt });
       setAuthoringRecovery({ kind: 'saved-read-failed', versionId: draftVersion.id, expected });
       setDraftEditorOpen(true);
       const refreshed = await refreshAuthoringSnapshot(draftVersion.id, expected);
@@ -460,11 +466,13 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       toast(t('projectDetail.budget.distributionSavedToast', 'Fiscal-year distribution saved'), undefined, 'success');
       return true;
     } catch (error) {
-      if ((error as { code?: string })?.code === '40001') {
+      // 40001: the source lines moved. SAV_CHANGED (#3797): a colleague saved a distribution since this one was opened. Both read the budget again.
+      if ((error as { code?: string })?.code === '40001' || isStaleRefusal(error)) {
         setDraftEditorOpen(true);
-        setAuthoringRecovery({ kind: 'stale-read-failed', versionId: draftVersion.id });
+        const reloadGrid = isStaleRefusal(error);
+        setAuthoringRecovery({ kind: 'stale-read-failed', versionId: draftVersion.id, reloadGrid });
         const refreshed = await refreshAuthoringSnapshot(draftVersion.id);
-        setAuthoringRecovery({ kind: refreshed.status === 'failed' ? 'stale-read-failed' : 'stale-rejected', versionId: draftVersion.id });
+        setAuthoringRecovery({ kind: refreshed.status === 'failed' ? 'stale-read-failed' : 'stale-rejected', versionId: draftVersion.id, reloadGrid });
         setModeSwitchStaleNonce((current) => current + 1);
         return false;
       }
@@ -501,6 +509,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           setSelectedVersionId(authoringRecovery.versionId);
           setDraftEditorOpen(true);
           setModeSwitchStaleNonce((current) => current + 1);
+          if (authoringRecovery.reloadGrid || authoringRecovery.kind === 'saved-changed') setGridLoads((current) => current + 1);
           setAuthoringRecovery(null);
         }}>
           {t('projectDetail.budget.reviewCurrentDraft', 'Review current draft')}
@@ -944,6 +953,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       {draftMode === 'whole_project' && (
         <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
         <DistributionGrid
+          key={gridLoads}
           versionId={draftVersion.id}
           lines={draftVersion.line_items}
           projectStart={project.start_date}

@@ -6,11 +6,10 @@ import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/compone
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/src/components/shadcn/card';
 import { formatTileMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { AttentionProject } from '@/src/lib/db/dashboard';
-import { CardLink } from './CardLink';
+import { ProjectHealthFrame } from './ProjectHealthFrame';
 import { overBudget } from './homeHealth';
 import { HealthBars, HealthFacts, HealthStatus } from './HealthParts';
 
@@ -74,21 +73,12 @@ export const ProjectHealthTable: React.FC<{
     state: { pagination: { pageIndex: 0, pageSize: Math.max(rows.length, 1) } },
   });
 
+  const count = stateSlot || rows.length === 0 ? null : total === undefined
+    ? t('home.healthCountBare', { count: rows.length, defaultValue_one: '{{count}} project, worst first', defaultValue_other: '{{count}} projects, worst first' })
+    : t('home.healthCount', '{{count}} of {{total}} active projects, worst first', { count: rows.length, total });
   return (
-    <Card data-testid="project-health" className={className ? `gap-0 pb-0 ${className}` : 'gap-0 pb-0'}>
-      <CardHeader className="border-b border-border">
-        <CardTitle><h2>{t('home.projectHealth', 'Project health')}</h2></CardTitle>
-        {((!stateSlot && rows.length > 0) || headerFigure) && (
-          <CardDescription className="tabular">
-            {stateSlot || rows.length === 0 ? null : total === undefined
-              ? t('home.healthCountBare', { count: rows.length, defaultValue_one: '{{count}} project, worst first', defaultValue_other: '{{count}} projects, worst first' })
-              : t('home.healthCount', '{{count}} of {{total}} active projects, worst first', { count: rows.length, total })}
-            {headerFigure && <span className="block">{headerFigure}</span>}
-          </CardDescription>
-        )}
-        <CardAction><CardLink to="/projects">{t('home.allProjectsBare', 'All projects')}</CardLink></CardAction>
-      </CardHeader>
-      {stateSlot ? <div className="px-4 py-2">{stateSlot}</div>
+    <ProjectHealthFrame className={className} count={count} headerFigure={headerFigure} padded={Boolean(stateSlot)}>
+      {stateSlot ? stateSlot
         : rows.length === 0 ? <p className="px-4 py-4 text-muted-foreground">{t('home.noActiveProjects', 'No active projects.')}</p>
           : (
             <DataGrid
@@ -100,6 +90,6 @@ export const ProjectHealthTable: React.FC<{
               <div className="w-full overflow-x-auto [&_*]:border-border"><DataGridTable /></div>
             </DataGrid>
           )}
-    </Card>
+    </ProjectHealthFrame>
   );
 };

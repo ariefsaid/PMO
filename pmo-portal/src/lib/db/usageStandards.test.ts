@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { pageable } from '@/src/test/pageable';
 
 // Chainable, thenable query-builder mock (the stockAllowances.test.ts harness) with rpc.
 const h = vi.hoisted(() => {
@@ -12,7 +13,7 @@ const h = vi.hoisted(() => {
   const rpc = vi.fn((name: string, args?: unknown) => { calls.rpc.push([name, args]); return Promise.resolve(queue.shift() ?? { data: null, error: null }); });
   return { from, rpc, calls, queue };
 });
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: (...args: unknown[]) => pageable((h.rpc as (...a: unknown[]) => unknown)(...args)) } }));
 
 import {
   listUsageStandards, getStandardMatchCounts, createUsageStandard, updateUsageStandard, setUsageStandardArchived,

@@ -111,7 +111,7 @@ const BudgetPasteRowsDialog: React.FC<BudgetPasteRowsDialogProps> = ({
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
   // AC-ERR-001: a rejected row is also shown inline and stays; a fresh object per results change re-announces it.
   const firstError = results.find((r) => r.error)?.error;
-  const submitError = useMemo(() => (firstError ? { headline: firstError.headline, detail: firstError.detail } : null), [results]); // eslint-disable-line react-hooks/exhaustive-deps
+  const submitError = useMemo(() => (firstError ? { headline: firstError.headline, detail: firstError.detail } : null), [results]); // eslint-disable-line react-hooks/exhaustive-deps -- firstError comes from results, and each new results array must re-announce the error
   const failedRetryable = results.filter((r) => r.status === 'failed' && r.retryable);
 
   const headerText = t('budgetPaste.header', 'First row is a header');

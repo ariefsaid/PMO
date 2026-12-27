@@ -10,6 +10,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signIn, waitForFonts } from './helpers';
 import { overrideProfile } from './support/profile-override';
+import { writeOffLinesReserve } from '../src/components/stock/linesLoadingHeights';
 
 const LANGS = [{ code: 'en', numberLocale: 'en-US' }, { code: 'id', numberLocale: 'id-ID' }] as const;
 const WIDTHS = [1440, 390] as const;
@@ -171,6 +172,79 @@ for (const lang of LANGS) {
         await page.waitForTimeout(300);
         const after = await rectOf(page, probe);
         console.log(`MEASURE item3 invoice-record ${lang.code} ${width}px: factsTop ${before?.top} -> ${after?.top} shift=${(after?.top ?? 0) - (before?.top ?? 0)}px`);
+      });
+
+      test(`(4) Home: the Project health placeholder is as tall as the finished card`, async ({ page }) => {
+        await pinLocale(page, lang.code, lang.numberLocale);
+        await signIn(page, 'exec@acme.test');
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        await page.route(/\/rest\/v1\/rpc\/get_executive_dashboard/, async (route) => { await gate; await route.continue().catch(() => undefined); });
+        await page.goto('/');
+        const card = page.locator('[data-testid="project-health"], [data-testid="project-health-hold"]').first();
+        await expect(card.locator('[data-skeleton-shape]')).toBeVisible();
+        await waitForFonts(page);
+        // The card can mount again while Home loads its parts, and has no box at that moment.
+        let before = 0;
+        await expect.poll(async () => { before = (await card.boundingBox())?.height ?? 0; return before; }).toBeGreaterThan(0);
+        release();
+        await expect(card.locator('[data-skeleton-shape]')).toHaveCount(0);
+        await expect(card.locator('a[href^="/projects/"]').first()).toBeVisible();
+        await page.waitForTimeout(500); // the delivery share fills in place
+        const after = (await card.boundingBox())?.height ?? 0;
+        console.log(`MEASURE item4 project health ${lang.code} ${width}px: placeholder ${before} finished ${after} rows ${await card.locator('li, tbody tr').count()}`);
+        // Names and facts wrap differently for each project and language, so the two can differ by a few text lines, never by a row.
+        const row = (await card.locator('li, tbody tr').first().boundingBox())?.height ?? 0;
+        expect(Math.abs(after - before)).toBeLessThan(row);
+      });
+
+      test(`(6) Home of a project manager: My projects and the contract value keep their height`, async ({ page }) => {
+        await pinLocale(page, lang.code, lang.numberLocale);
+        await signIn(page, 'pm@acme.test');
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        // Other journeys give this person more projects during a full run. The placeholder is sized for the sample ones, so keep those.
+        await page.route(/\/rest\/v1\/rpc\/my_home_needs/, async (route) => {
+          await gate;
+          const response = await route.fetch();
+          const body = await response.json();
+          if (Array.isArray(body?.sources?.pmProjects)) {
+            body.sources.pmProjects = body.sources.pmProjects.filter((project: { id: string }) => /^4[01]0{6}-0000-/.test(project.id));
+          }
+          await route.fulfill({ response, json: body });
+        });
+        await page.goto('/');
+        const card = page.getByTestId('pm-projects');
+        const tile = page.getByTestId('kpi-my-contract-value');
+        await expect(card.locator('[data-skeleton-shape]')).toBeVisible();
+        await waitForFonts(page);
+        const height = async (part: typeof card) => (await part.boundingBox())?.height ?? 0;
+        const before = { card: await height(card), tile: await height(tile) };
+        release();
+        await expect(card.locator('a[href^="/projects/"]').first()).toBeVisible();
+        await page.waitForTimeout(500);
+        const after = { card: await height(card), tile: await height(tile) };
+        const rows = card.locator('ul > li');
+        console.log(`MEASURE item6 pm home ${lang.code} ${width}px: projects ${before.card} -> ${after.card} rows ${await rows.count()} of ${await height(rows.first())}; tile ${before.tile} -> ${after.tile}`);
+        expect(Math.abs(after.card - before.card)).toBeLessThan(await height(rows.first()));
+        expect(Math.abs(after.tile - before.tile)).toBeLessThanOrEqual(12);
+      });
+
+      // Phone only: on the desktop grid the cost sits in the row.
+      if (width === 390) test(`(5) Adjustment: the reserve of a line that comes in holds its cost field`, async ({ page }) => {
+        await pinLocale(page, lang.code, lang.numberLocale);
+        await signIn(page, 'admin@acme.test');
+        await page.goto('/stock/new/adjustment');
+        const line = page.getByTestId('count-line-1');
+        await expect(line).toBeVisible();
+        await waitForFonts(page);
+        const out = (await line.boundingBox())?.height ?? 0;
+        await line.locator('select').last().selectOption('in'); // a phone shows the native list
+        await expect(line.locator('[id$="-cost"]')).toBeVisible();
+        const cost = ((await line.boundingBox())?.height ?? 0) - out;
+        console.log(`MEASURE item5 adjustment cost field ${lang.code}: ${cost}px`);
+        const reserve = (inDirectionLines: number) => writeOffLinesReserve({ kind: 'adjustment', hasWarehouse: true, draftLines: 1, inDirectionLines }).phone;
+        expect(Math.abs(cost - (reserve(1) - reserve(0)))).toBeLessThanOrEqual(12); // half a text line: the label wraps in one language only
       });
     });
   }

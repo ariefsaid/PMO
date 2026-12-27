@@ -246,6 +246,30 @@ describe('AC-2201 billed work counts every project and never reads an unpriced i
   });
 });
 
+describe('#3800 Other billing is revenue but does not use up the contract (DD-BKIND-1)', () => {
+  const invoiced = [{ project_id: 'p1', currency: 'IDR', month: '2026-02-01', net: 500_000, invoice_count: 2, other_net: 200_000, other_count: 1 }];
+  const invoiced_before = [{ project_id: 'p1', currency: 'IDR', net: 150_000, invoice_count: 2, other_net: 50_000, other_count: 1 }];
+  const april = (over: Partial<ManagementPackFacts>) => buildManagementPack(facts({ invoiced, invoiced_before, ...over })).rows[0].months[3];
+
+  it.each([
+    ['billing', {}, 'invoiced', 650_000, 0, 800_000],
+    ['progress', { progress: [{ project_id: 'p1', month: '2026-02-01', pct_complete: 50, entered_at: '', entered_by_name: null }] }, 'progress', 850_000, 200_000, 600_000],
+    ['contract lines', { earned: [{ project_id: 'p1', month: '2026-04-01', earned_value: 600_000 }] }, 'earned', 850_000, 200_000, 600_000],
+  ] as const)('on the %s basis', (_name, over, basis, recognisedToDate, unbilled, remainingWork) => {
+    expect(april(over as Partial<ManagementPackFacts>)).toMatchObject({
+      basis, invoicedToDate: c(650_000), otherToDate: c(250_000), leftToBill: c(800_000),
+      recognisedToDate: c(recognisedToDate), unbilled: c(unbilled), remainingWork: c(remainingWork),
+    });
+  });
+
+  it('an Other invoice in another currency does not make the contract balance unknown, a Contract one does', () => {
+    const usd = { project_id: 'p1', currency: 'USD', month: '2026-02-01', net: 100, invoice_count: 1 };
+    const left = (f: typeof usd & { other_net?: number; other_count?: number }) => buildManagementPack(facts({ invoiced: [f] })).rows[0].months[3].leftToBill;
+    expect(left({ ...usd, other_net: 100, other_count: 1 })).toBe(c(1_200_000));
+    expect(left(usd)).toBeNull();
+  });
+});
+
 describe('AC-MMP-009 remaining work (DD-MMP-3)', () => {
   it('AC-MMP-009: net contract minus recognised to date, per month', () => {
     const row = buildManagementPack(scenario).rows[0];

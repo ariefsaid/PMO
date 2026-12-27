@@ -17,6 +17,7 @@ import { useProjectBillingTerms, useSaveBillingTerms } from '@/src/hooks/useBill
 import type { StageTemplateInput } from '@/src/lib/db/billingStages';
 import { unitCostFieldText } from '@/src/lib/stockFormat';
 import { normalizeTypedDecimal } from '@/src/lib/format';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 
 /**
  * The project's billing terms (#2522, #1572): the ordered billing stages each new progress claim must pass, the monthly
@@ -71,6 +72,9 @@ export const BillingTermsModal: React.FC<{ projectId: string; onClose: () => voi
   const save = useSaveBillingTerms(projectId);
   const nextKey = useRef(0);
   const [rows, setRows] = useState<StageRow[] | null>(null);
+  // #3797: the stage ids the rows came from. The database refuses the save when a colleague saved the stages since. Unset when a stage has no id (a read that carries none).
+  const [openedStageIds, setOpenedStageIds] = useState<string[] | undefined>(undefined);
+  const staleSaveError = useStaleSaveError(onClose);
   const [day, setDay] = useState('');
   const [warn, setWarn] = useState('5');
   const [retention, setRetention] = useState('0');
@@ -81,6 +85,7 @@ export const BillingTermsModal: React.FC<{ projectId: string; onClose: () => voi
   useEffect(() => {
     if (rows !== null || !query.data) return;
     setRows(query.data.stages.map((s) => toRow(s, nextKey.current++)));
+    setOpenedStageIds(query.data.stages.every((s) => s.id) ? query.data.stages.map((s) => s.id as string) : undefined);
     const terms = query.data.terms;
     if (terms) { setDay(terms.deadlineDay == null ? '' : String(terms.deadlineDay)); setWarn(String(terms.warnDays)); setRetention(unitCostFieldText(String(terms.retentionPct))); }
   }, [query.data, rows]);
@@ -110,10 +115,10 @@ export const BillingTermsModal: React.FC<{ projectId: string; onClose: () => voi
     setErrors(next);
     if (next.day || next.warn || next.retention || next.names || next.targets) return;
     try {
-      await save.mutateAsync({ stages: (rows ?? []).map(toStage), deadlineDay: dayNum, warnDays: warnNum, retentionPct: pct });
+      await save.mutateAsync({ stages: (rows ?? []).map(toStage), deadlineDay: dayNum, warnDays: warnNum, retentionPct: pct, openedStageIds });
       onClose();
     } catch (err) {
-      setSubmitError(classifyMutationError(err));
+      setSubmitError(staleSaveError(err, classifyMutationError(err)));
     }
   };
 

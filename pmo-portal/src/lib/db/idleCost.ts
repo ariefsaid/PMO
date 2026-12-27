@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { toAppError } from '@/src/lib/appError';
 import { sumDecimal } from '@/src/lib/exactDecimal';
 import { wireValidator } from '@/src/lib/wireDoc';
@@ -42,9 +43,8 @@ export async function setIdleCostScope(scope: IdleCostScope): Promise<void> {
 }
 
 export async function listProjectIdleCost(projectId: string): Promise<IdleCostRow[]> {
-  const { data, error } = await supabase.rpc('work_order_idle_cost', { p_project_id: projectId });
-  if (error) throw toAppError(error);
-  return parseIdleCostRows(data ?? []);
+  return parseIdleCostRows(await fetchAllPages((from, to) => supabase.rpc('work_order_idle_cost', { p_project_id: projectId })
+    .order('work_order_id').order('reason_label').order('reason_id').range(from, to)));
 }
 
 /** The idle section of a cost bundle uses the same validation as the standalone RPC. */

@@ -28,7 +28,7 @@ export interface DashboardWorkOrderCost {
 /** `null` asks for every work order the reader's row access shows (migration 2874), so a board need not wait for its list. */
 export async function getDashboardWorkOrderCosts(projectIds: readonly string[] | null): Promise<DashboardWorkOrderCost[]> {
   // The generated Args type has no nullable form for an array argument; the function takes null (2874).
-  const { data, error } = await supabase.rpc('work_order_dashboard_costs', { p_project_ids: (projectIds ? [...projectIds] : null) as unknown as string[] });
+  const { data, error } = await supabase.rpc('work_order_dashboard_costs', { p_project_ids: (projectIds ? [...projectIds] : null) as string[] });
   if (error) throw toAppError(error);
   return data as unknown as DashboardWorkOrderCost[];
 }
@@ -73,7 +73,9 @@ export function costAmountRowFromWire(row: Record<string, unknown>): CostAmountR
 export async function listProjectCostAmountRows(projectId: string): Promise<CostAmountRow[]> {
   return fetchAllPages<CostAmountRow>((from, to) =>
     supabase.rpc('work_order_cost_amounts', { p_project_id: projectId })
-      .order('record_id', { ascending: true }).order('source', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: CostAmountRow[] | null; error: { message: string; code?: string } | null }>);
+      .order('record_id', { ascending: true }).order('source', { ascending: true })
+      // A grouped labour row has no record id: these columns name one group, so two pages never repeat or skip it.
+      .order('work_order_id').order('discipline_id').order('labour_class_id').order('reason').order('quantity_unit').range(from, to));
 }
 
 export async function listProjectCostAmounts(projectId: string): Promise<CostAmountLine[]> {
@@ -139,7 +141,7 @@ export function planRowFromWire(row: Record<string, unknown>): PlanRow {
 export async function listProjectPlanLines(projectId: string): Promise<PlanLine[]> {
   const rows = await fetchAllPages<PlanRow>((from, to) =>
     supabase.from('work_order_plan_lines').select('id, work_order_id, section_id, discipline_id, category_id, kind, value::text, note')
-      .eq('project_id', projectId).order('id', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: PlanRow[] | null; error: { message: string; code?: string } | null }>);
+      .eq('project_id', projectId).order('id', { ascending: true }).range(from, to));
   return parsePlanRows(rows);
 }
 
@@ -211,10 +213,12 @@ export function parseSplitRows(rows: SplitRow[]): SplitPercent[] | null {
   });
 }
 
-export async function setSharedSplit(projectId: string, split: readonly SplitPercent[]): Promise<number> {
+/** `opened` = the saved split the form started from (none = []): the database refuses an older copy (SAV_CHANGED, #3798). */
+export async function setSharedSplit(projectId: string, split: readonly SplitPercent[], opened?: readonly SplitPercent[]): Promise<number> {
   const { data, error } = await supabase.rpc('set_shared_cost_split', {
     p_project_id: projectId,
     p_split: split.map((s) => ({ work_order_id: s.workOrderId, percent: s.percent })),
+    ...(opened ? { p_expected_split: opened.map((s) => ({ work_order_id: s.workOrderId, percent: s.percent })) } : {}),
   });
   if (error) throw toAppError(error);
   return Number(data ?? 0);

@@ -69,7 +69,7 @@ describe('AC-DCV-020 Administration › Document categories', () => {
     await user.click(byName(/Finance/));
     await user.click(byName(/Executive/));
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(state.setAccess).toHaveBeenCalledWith('c-inv', ['Executive', 'Admin'], []));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalledWith('c-inv', ['Executive', 'Admin'], [], ['Finance', 'Admin']));
   });
 
   it('saves role and name drafts after a slow role write', async () => {
@@ -120,7 +120,7 @@ describe('AC-DCV-020 Administration › Document categories', () => {
     const card = await screen.findByTestId('document-category-c-inv');
     await user.click(within(card).getByRole('checkbox', { name: /Finance/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(state.setAccess).toHaveBeenCalledWith('c-inv', ['Admin'], []));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalledWith('c-inv', ['Admin'], [], ['Finance', 'Admin']));
   });
 
   it('creates a category with the chosen roles (Admin always included, never an org id)', async () => {
@@ -502,7 +502,7 @@ describe('Administration › Document categories (deferred creation)', () => {
     expect(state.create).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Combined category', ['Executive', 'Admin']));
-    await waitFor(() => expect(state.setAccess).toHaveBeenCalledExactlyOnceWith('c-inv', ['Admin'], []));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalledExactlyOnceWith('c-inv', ['Admin'], [], ['Finance', 'Admin']));
   });
 });
 
@@ -719,7 +719,7 @@ describe('Administration › Document categories (deferred archive and restore)'
     await user.type(within(form).getByLabelText(/Category name/i), 'Legal');
     await user.click(screen.getByRole('button', { name: /Create category/i }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(state.setAccess).toHaveBeenCalledExactlyOnceWith('c-draw', ['Executive', 'Project Manager', 'Engineer', 'Admin'], []));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalledExactlyOnceWith('c-draw', ['Executive', 'Project Manager', 'Engineer', 'Admin'], [], ALL));
     await waitFor(() => expect(state.rename).toHaveBeenCalledExactlyOnceWith('c-inv', 'Bills'));
     await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Legal', ['Admin']));
     await waitFor(() => expect(state.archive).toHaveBeenCalledExactlyOnceWith('c-inv'));
@@ -1003,7 +1003,7 @@ describe('Administration › Document categories (deferred reorder)', () => {
     await moveRow(user, 'c-con', 'Move up');
 
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(state.setAccess).toHaveBeenCalledExactlyOnceWith('c-draw', ['Executive', 'Project Manager', 'Engineer', 'Admin'], []));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalledExactlyOnceWith('c-draw', ['Executive', 'Project Manager', 'Engineer', 'Admin'], [], ALL));
     await waitFor(() => expect(state.rename).toHaveBeenCalledExactlyOnceWith('c-inv', 'Bills'));
     await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Legal', ['Admin']));
     await waitFor(() => expect(state.archive).toHaveBeenCalledExactlyOnceWith('c-inv'));

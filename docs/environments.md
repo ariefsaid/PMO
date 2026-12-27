@@ -370,6 +370,11 @@ token/ref wasn't supplied — can't verify, so it never reports a pass). `provis
 runs this automatically before applying migrations; `--skip-auth-check` bypasses it and is valid
 **only** for the shared STAGING/DEMO project, never a real client tenant (prints a loud warning).
 
+### Server size settings (`scripts/server-size.mjs`)
+
+The free and paid servers need different database settings. One command shows or applies them:
+[runbooks/server-size.md](runbooks/server-size.md).
+
 ### Agent prod-readiness check (`scripts/check-agent-prod-readiness.mjs`)
 
 Before enabling the agent tier against a real deployment (or as a periodic health check),

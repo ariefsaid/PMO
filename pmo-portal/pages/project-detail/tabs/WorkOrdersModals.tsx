@@ -174,7 +174,7 @@ const WorkOrdersModals: React.FC<{
 
   return (
     <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}>
-      {assessOpen && summary && <ProgressAssessmentModal boqItems={boqRows} assessedByBoqItem={summary.assessedByBoqItem} defaultMonth={thisMonth()}
+      {assessOpen && summary && <ProgressAssessmentModal boqItems={boqRows} assessedByBoqItem={summary.assessedByBoqItem} assessmentMonth={summary.assessment?.month ?? null} defaultMonth={thisMonth()}
         onClose={onCloseAssessment} onSave={onSaveAssessment} onError={onError} />}
 
       {percentOpen && <RecordProgressModal open onClose={onClosePercent} projectId={projectId} projectName={projectName}

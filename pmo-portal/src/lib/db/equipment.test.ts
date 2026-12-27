@@ -24,7 +24,7 @@ const h = vi.hoisted(() => {
   const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Object.assign(Promise.resolve(result.value), { eq: (...e: unknown[]) => { calls.eq.push(e); return Promise.resolve(result.value); } }); });
   return { from, rpc, calls, result };
 });
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: (n: string, a?: unknown) => Object.assign(h.rpc(n, a), { range: () => Promise.resolve(h.result.value) }) } }));
 
 const dispatchMocks = vi.hoisted(() => ({ dispatchDomainCommand: vi.fn() }));
 vi.mock('@/src/lib/adapterSeam/dispatchClient', () => dispatchMocks);

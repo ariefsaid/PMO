@@ -2,6 +2,7 @@
 // "bring in clients and vendors" step and by the change feed, so both match the same way.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../../pmo-portal/src/lib/appError.ts';
+import { fetchAllPages } from '../../../pmo-portal/src/lib/pagedRead.ts';
 import { normalizePartyName, taxKey, type PartyCandidate, type PartyDoctype } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/partyAdopt.ts';
 
 type CompanyRow = { id: string; name: string; erp_tax_id: string | null };
@@ -14,19 +15,18 @@ type CompanyRow = { id: string; name: string; erp_tax_id: string | null };
 export async function findCompanyCandidates(client: SupabaseClient, orgId: string, doctype: PartyDoctype, name: string, taxId?: string | null): Promise<PartyCandidate[]> {
   const wanted = normalizePartyName(name);
   const type = doctype === 'Supplier' ? 'Vendor' : 'Client';
-  const base = () => client.from('companies').select('id, name, erp_tax_id').eq('org_id', orgId).eq('type', type).is('archived_at', null);
+  const like = (column: string, pattern: string) => fetchAllPages<CompanyRow>((from, to) => client.from('companies').select('id, name, erp_tax_id')
+    .eq('org_id', orgId).eq('type', type).is('archived_at', null).ilike(column, pattern).order('id').range(from, to));
   // ponytail: SQL narrows by the longest word (case-insensitive), the normalised compare is exact in code; a
   // word split by punctuation inside the stored name ("A.C.M.E") is the ceiling. The tax id is narrowed in SQL by its characters in order
   // (`%0%1%2%`, whatever punctuation is stored between them) and compared normalised in code.
   const word = wanted.split(' ').sort((a, b) => b.length - a.length)[0] ?? '';
-  const byName = word ? await base().ilike('name', `%${word.replace(/[\\%_]/g, '\\$&')}%`) : { data: [], error: null };
-  if (byName.error) throw new AppError(byName.error.message, byName.error.code);
+  const byName = word ? await like('name', `%${word.replace(/[\\%_]/g, '\\$&')}%`) : [];
   const wantedTax = taxKey(taxId);
-  const byTax = wantedTax ? await base().ilike('erp_tax_id', `%${[...wantedTax].join('%')}%`) : { data: [], error: null };
-  if (byTax.error) throw new AppError(byTax.error.message, byTax.error.code);
+  const byTax = wantedTax ? await like('erp_tax_id', `%${[...wantedTax].join('%')}%`) : [];
   const found = new Map<string, CompanyRow>();
-  for (const row of (byName.data ?? []) as CompanyRow[]) if (normalizePartyName(row.name) === wanted) found.set(row.id, row);
-  for (const row of (byTax.data ?? []) as CompanyRow[]) if (taxKey(row.erp_tax_id) === wantedTax) found.set(row.id, row);
+  for (const row of byName) if (normalizePartyName(row.name) === wanted) found.set(row.id, row);
+  for (const row of byTax) if (taxKey(row.erp_tax_id) === wantedTax) found.set(row.id, row);
   const rows = [...found.values()];
   if (rows.length === 0) return [];
   const { data: linked, error: linkedError } = await client.from('external_refs').select('pmo_record_id')

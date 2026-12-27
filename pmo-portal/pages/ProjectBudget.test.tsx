@@ -2163,6 +2163,29 @@ describe('budget-whole-project AC-001 (S6A)', () => {
     expect(mockSaveBudgetDistribution).toHaveBeenCalledTimes(1);
   });
 
+  it('#3797 a refused older copy is told in words, and the review loads the saved distribution so the next save is accepted', async () => {
+    budgetState.data = 0;
+    versionsState.data = [wholeProjectDraft];
+    budgetDistributionState.data = { ...currentWholeProjectDistribution, updatedAt: 'T1' };
+    mockSaveBudgetDistribution.mockImplementationOnce(async () => {
+      budgetDistributionState.data = { ...currentWholeProjectDistribution, updatedAt: 'T2' };   // a colleague's save, seen by the read after the refusal
+      throw Object.assign(new Error('SAV_CHANGED: this distribution changed since it was opened'), { code: 'SAV02' });
+    });
+    renderPage();
+    const saveReviewed = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Preview distribution' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save reviewed distribution' }));
+      await userEvent.click(within(await screen.findByRole('dialog', { name: 'Save this distribution?' })).getByRole('button', { name: 'Save distribution' }));
+    };
+    await saveReviewed();
+    expect(mockSaveBudgetDistribution.mock.lastCall?.[0]).toMatchObject({ openedUpdatedAt: 'T1' });
+    const recovery = await screen.findByTestId('budget-authoring-recovery');
+    expect(recovery).toHaveTextContent(/it was not saved/i);
+    await userEvent.click(within(recovery).getByRole('button', { name: 'Review current draft' }));
+    await saveReviewed();
+    expect(mockSaveBudgetDistribution.mock.lastCall?.[0]).toMatchObject({ openedUpdatedAt: 'T2' });
+  });
+
   it('keeps an unknown distribution transport outcome uncertain and offers read reconciliation only', async () => {
     budgetState.data = 0;
     versionsState.data = [wholeProjectDraft];

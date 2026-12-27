@@ -29,6 +29,8 @@ export interface OrderCtx {
   /** The project's resolved cost account (analytic account id); null when the project did not resolve. */
   costAccountId: string | null;
   taxIds: readonly number[];
+  /** The organisation's day, read by the resolver: the date of an order or bill that carries none (#3804). The UTC day only when it is absent. */
+  today?: string;
 }
 
 const refuse = (reason: string): never => { throw new AdapterError('commit-rejected', reason); };
@@ -61,8 +63,8 @@ export function lineVals(line: OrderLineInput, ctx: OrderCtx, plannedAt: string)
   };
 }
 
-export function plannedAt(date: string | null | undefined): string {
-  return `${/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? date : new Date().toISOString().slice(0, 10)} 00:00:00`;
+export function plannedAt(date: string | null | undefined, today: string = new Date().toISOString().slice(0, 10)): string {
+  return `${/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? date : today} 00:00:00`;
 }
 
 /** Checks that apply to a whole order before any line is built. */
@@ -75,7 +77,7 @@ export function assertOrderResolved(po: Pick<OrderInput, 'projectIds' | 'lines'>
 export function buildOrderBody(po: OrderInput, ctx: OrderCtx): Record<string, unknown> {
   assertOrderResolved(po, ctx);
   const partnerId = vendorPartnerId(po.vendor);
-  const planned = plannedAt(po.expectedDate);
+  const planned = plannedAt(po.expectedDate, ctx.today);
   return {
     partner_id: partnerId,
     company_id: ctx.companyId,

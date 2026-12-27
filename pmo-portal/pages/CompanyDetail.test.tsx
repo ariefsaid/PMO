@@ -287,6 +287,7 @@ describe('CompanyDetail', () => {
     expect(mutations.update.mutateAsync).toHaveBeenCalledWith({
       id: 'co1',
       input: expect.objectContaining({ name: 'Cascade Holdings' }),
+      opened: expect.objectContaining({ id: 'co1' }),
     });
   });
 
@@ -369,7 +370,7 @@ it('company detail edits the local short name while legal identity stays read-on
   expect(within(dialog).getByLabelText(/company name/i)).toBeDisabled();
   await userEvent.type(within(dialog).getByLabelText(/short name/i), 'Example');
   await userEvent.click(within(dialog).getByRole('button', { name: /save company/i }));
-  expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: company.id, input: { name: company.name, type: 'Client', short_name: 'Example' } });
+  expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: company.id, input: { name: company.name, type: 'Client', short_name: 'Example' }, opened: expect.objectContaining({ id: company.id }) });
 });
 
 it('preserves the stored legal name when saving an external company nickname', async () => {
@@ -381,7 +382,7 @@ it('preserves the stored legal name when saving an external company nickname', a
   const dialog = await screen.findByRole('dialog', { name: /edit company/i });
   await userEvent.type(within(dialog).getByLabelText(/short name/i), 'Example');
   await userEvent.click(within(dialog).getByRole('button', { name: /save company/i }));
-  expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: original.id, input: { name: original.name, type: 'Client', short_name: 'Example' } });
+  expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: original.id, input: { name: original.name, type: 'Client', short_name: 'Example' }, opened: expect.objectContaining({ id: original.id }) });
   await waitFor(() => expect(mutations.setProjectNumberSegment.mutateAsync).toHaveBeenCalledWith({ id: original.id, segment: null }));
 });
 

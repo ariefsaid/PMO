@@ -44,7 +44,7 @@ export function useDocumentCategoryMutations() {
     create: useMutation({ mutationFn: (v: { name: string; roles: CategoryRole[] }) => repo.create(v.name, v.roles), onSuccess: refresh }),
     rename: useMutation({ mutationFn: (v: { id: string; name: string }) => repo.rename(v.id, v.name), onSuccess: refresh }),
     /** Role access and hidden job roles in one save (both or neither). */
-    setAccess: useMutation({ mutationFn: (v: { id: string; roles: CategoryRole[]; keys: string[] }) => repo.setAccess(v.id, v.roles, v.keys), onSuccess: refresh }),
+    setAccess: useMutation({ mutationFn: (v: { id: string; roles: CategoryRole[]; keys: string[]; openedRoles?: readonly CategoryRole[] }) => repo.setAccess(v.id, v.roles, v.keys, v.openedRoles), onSuccess: refresh }),
     archive: useMutation({ mutationFn: (id: string) => repo.archive(id), onSuccess: refresh }),
     restore: useMutation({ mutationFn: (id: string) => repo.restore(id), onSuccess: refresh }),
     reorder: useMutation({ mutationFn: (ids: string[]) => repo.reorder(ids), onSuccess: refresh }),

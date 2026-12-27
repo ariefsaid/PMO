@@ -933,6 +933,77 @@ describe('external-link — ClickUp branch', () => {
       },
     );
   });
+
+  it('#3805 a failed member read still links, saves no refresh time, and tells the person the member map is unavailable', async () => {
+    await withFetchMock(
+      [
+        supabaseSelect('profiles', (call) => {
+          // Two distinct queries hit /rest/v1/profiles: the caller's own profile (?id=eq.<uid>) and
+          // the org-wide member-map join (?org_id=eq.<org>) — disambiguate on the query param.
+          if (call.url.searchParams.has('org_id')) {
+            return jsonResponse([
+              { id: 'user-1', email: 'matched@example.com' },
+              { id: 'user-unmatched', email: 'nobody@example.com' },
+            ]);
+          }
+          return jsonResponse({ org_id: 'org-1', role: 'Admin', status: 'active' }, {
+            headers: { 'content-type': 'application/vnd.pgrst.object+json' },
+          });
+        }),
+
+        supabaseSelect('platform_operators', () => new Response('null', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })),
+
+        supabaseSelect('external_org_bindings', () =>
+          jsonResponse({ secret_ref: 'vault-ref', status: 'active', config: {}, site_url: 'https://erp.example.com' }, {
+            headers: { 'content-type': 'application/vnd.pgrst.object+json' },
+          })),
+
+        supabaseRpc('read_vault_secret', () => jsonResponse('test-pat-token')),
+
+        clickup('/api/v2/list/list-1', () => jsonResponse(LINKABLE_LIST)),
+        clickup('/api/v2/list/list-1/task', () => jsonResponse({ tasks: [] })),
+        clickup('/api/v2/list/list-1/member', () => jsonResponse({ err: 'down' }, { status: 500 })),
+
+        supabaseSelect('projects', () =>
+          jsonResponse({ id: 'proj-1', project_manager_id: 'user-1', org_id: 'org-1' }, {
+            headers: { 'content-type': 'application/vnd.pgrst.object+json' },
+          })),
+
+        supabaseSelect('external_project_bindings', () => new Response('null', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })),
+
+        { label: 'pmo-task-count', method: 'HEAD', pathname: '/rest/v1/tasks', response: () => countResponse(0) },
+
+        {
+          label: 'insert binding',
+          method: 'POST',
+          pathname: '/rest/v1/rpc/link_external_project_audited',
+          response: (call) => {
+            const body = call.bodyJson as { p_config: { memberMap: unknown; member_map_unavailable?: boolean } };
+            assertEquals(body.p_config.member_map_unavailable, true);   // the sweep rebuilds it on its first tick
+            return jsonResponse('binding-1');
+          },
+        },
+
+      ],
+      async ({ calls }) => {
+        const res = await handleLinkRequest(await authed({
+          tier: 'clickup',
+          projectId: 'proj-1',
+          listId: 'list-1',
+          direction: 'push-seed',
+        }));
+        assertEquals(res.status, 200);
+        assertEquals(rpcCall(calls, 'link_external_project_audited').length, 1);
+        assertEquals(((await res.json()) as { warnings?: string[] }).warnings, ['member-map-unavailable']);
+      },
+    );
+  });
 });
 
 describe('external-link — ERPNext company changes', () => {

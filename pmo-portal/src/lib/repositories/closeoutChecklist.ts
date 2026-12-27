@@ -9,7 +9,7 @@ import type { CloseoutChecklistRepository } from './contracts/closeoutChecklist'
 export const closeoutChecklistRepository: CloseoutChecklistRepository = {
   assignOwner: (itemId, ownerRole) => wrap(() => assignCloseoutItemOwner(itemId, ownerRole)),
   getTemplate: () => wrap(() => getCloseoutTemplate()),
-  setTemplate: (items) => wrap(() => setCloseoutTemplate(items)),
+  setTemplate: (items, openedItemIds) => wrap(() => setCloseoutTemplate(items, openedItemIds)),
   listItems: (workOrderId) => wrap(() => listWorkOrderCloseoutItems(workOrderId)),
   listOpenDue: () => wrap(() => listOpenCloseoutDue()),
   waitingItems: () => wrap(() => getWaitingCloseoutItems()),

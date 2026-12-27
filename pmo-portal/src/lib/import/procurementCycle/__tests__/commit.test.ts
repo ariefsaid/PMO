@@ -1305,3 +1305,35 @@ it('rejects a later unsupported case status before writing the Draft case or PR'
   expect(createProcurement).not.toHaveBeenCalled();
   expect(createPurchaseRequest).not.toHaveBeenCalled();
 });
+
+describe('commitGroups: a repeat of a purchase history file with a corrected project (REQ-18)', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const caseOf = (project: string | undefined): ValidatedGroup => ({
+    valid: true, groupErrors: [],
+    group: { caseRef: 'CASE-1', attrs: { title: 'Pump', project, caseStatus: undefined }, rows: [
+      { caseRef: 'CASE-1', type: 'PO', project, title: 'Pump', caseStatus: undefined, vendor: undefined, externalRef: 'PO-9', status: 'Approved', date: '2025-01-01', amount: '100', rowNumber: 2 },
+    ], errors: [] },
+    rows: [{ rowNumber: 2, valid: true, errors: [] } as never],
+  });
+
+  it('reports a conflict, creates no record and does not move the case, when the existing case belongs to another project', async () => {
+    const skipLookup = makeStubSkipLookup({
+      findExistingCase: vi.fn().mockResolvedValue({ id: 'existing-case' }),
+      getCaseProject: vi.fn().mockResolvedValue('proj-OLD'),
+    });
+    const result = await commitGroups([caseOf('Solar EPC')], { requestedById: REQUESTER, projectLookup, vendorLookup, importBatchId: BATCH_ID, skipLookup });
+    expect(result.cases[0].headerStatus).toBe('failed');
+    expect(result.cases[0].headerError).toMatch(/another project/i);
+    expect(createPurchaseOrder).not.toHaveBeenCalled();
+    expect(createProcurement).not.toHaveBeenCalled();
+  });
+
+  it('carries on as before when the existing case has the same project', async () => {
+    const skipLookup = makeStubSkipLookup({
+      findExistingCase: vi.fn().mockResolvedValue({ id: 'existing-case' }),
+      getCaseProject: vi.fn().mockResolvedValue('proj-1'),
+    });
+    const result = await commitGroups([caseOf('Solar EPC')], { requestedById: REQUESTER, projectLookup, vendorLookup, importBatchId: BATCH_ID, skipLookup });
+    expect(result.cases[0].headerStatus).toBe('skipped');
+  });
+});

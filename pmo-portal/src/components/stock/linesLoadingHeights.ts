@@ -15,8 +15,9 @@ const COUNT_NEW = { noWarehouse: { phone: 276, md: 143 }, withWarehouse: { phone
 const ADJUSTMENT_NEW: LinesReserve = { phone: 326, md: 143 };
 /** A reopened draft always shows each line's on-hand row; extra lines add a row or a card. */
 const COUNT_DRAFT = { first: { phone: 260, md: 143 }, extra: { phone: 188, md: 61 } };
-// ponytail: the phone cost figure (~90px) is an estimate: no in-direction line was measured. On the grid the cost sits in the row.
-const ADJUSTMENT_DRAFT = { first: { phone: 340, md: 143 }, extra: { phone: 268, md: 61 }, cost: { phone: 90, md: 0 } };
+// The phone cost field is 108px in English and 128px in Indonesian, where its label takes one more line: the reserve is the middle
+// (measured by AC-NBR-030). On the grid the cost sits in the row.
+const ADJUSTMENT_DRAFT = { first: { phone: 340, md: 143 }, extra: { phone: 268, md: 61 }, cost: { phone: 118, md: 0 } };
 
 /**
  * The count / adjustment editor's reserve. A new document is one blank line: a count shows its fill action once a

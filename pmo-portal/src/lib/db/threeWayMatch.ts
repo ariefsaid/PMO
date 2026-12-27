@@ -1,19 +1,12 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError } from '@/src/lib/appError';
+import { fetchAllByIds, fetchAllPages } from '@/src/lib/pagedRead';
 
 /**
  * Three-way match DAL (#2622, migration 1018, docs/specs/three-way-match.spec.md). The rule, the payment gate and the
  * exception's separation of duties all live in the database; this module only reads a bill's match and carries a
  * person's exception approval. Nothing here sends `org_id`, an actor or a stamp.
- *
- * The 1018 RPCs and table are not yet in the generated `database.types.ts` (no local database in the session that wrote
- * this): `rpc` and `table` below are the one cast each, to be dropped when the types are regenerated.
  */
-type RpcResult = { data: unknown; error: { message: string; code?: string; details?: string | null } | null };
-const rpc = (name: string, args: Record<string, unknown>): Promise<RpcResult> =>
-  (supabase.rpc as unknown as (n: string, a: Record<string, unknown>) => Promise<RpcResult>)(name, args);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see the note above: the table is not in the generated types yet.
-const table = (name: string): any => supabase.from(name as never);
 
 /** A refusal is classified by its machine-readable detail when it carries one, else by its SQLSTATE. */
 function fail(error: { message: string; code?: string; details?: string | null }): never {
@@ -92,7 +85,7 @@ export function parseBillMatch(raw: unknown): BillMatch {
 
 /** One bill's match (Admin, Executive, Project Manager, Finance; 1018 §11). */
 export async function getBillMatch(invoiceId: string): Promise<BillMatch> {
-  const { data, error } = await rpc('get_bill_match', { p_invoice_id: invoiceId });
+  const { data, error } = await supabase.rpc('get_bill_match', { p_invoice_id: invoiceId });
   if (error) fail(error);
   return parseBillMatch(data);
 }
@@ -103,14 +96,14 @@ export async function getBillMatch(invoiceId: string): Promise<BillMatch> {
  * as it now stands.
  */
 export async function approveBillMatchException(invoiceId: string, reason: string): Promise<BillMatch> {
-  const { data, error } = await rpc('approve_bill_match_exception', { p_invoice_id: invoiceId, p_reason: reason });
+  const { data, error } = await supabase.rpc('approve_bill_match_exception', { p_invoice_id: invoiceId, p_reason: reason });
   if (error) fail(error);
   return parseBillMatch(data);
 }
 
 /** The organisation's match setting; null when it was never set (the match is off). */
 export async function getThreeWayMatchSettings(): Promise<ThreeWayMatchSettings | null> {
-  const { data, error } = await table('org_three_way_match_settings')
+  const { data, error } = await supabase.from('org_three_way_match_settings')
     .select('enabled,quantity_tolerance_pct,amount_tolerance_pct').maybeSingle();
   if (error) fail(error);
   if (!data) return null;
@@ -121,7 +114,7 @@ export async function getThreeWayMatchSettings(): Promise<ThreeWayMatchSettings 
 
 /** Save the organisation's match setting (Admin only; the database refuses anyone else with 42501). */
 export async function setThreeWayMatchSettings(input: { enabled: boolean; quantityTolerancePct: number; amountTolerancePct: number }): Promise<ThreeWayMatchSettings> {
-  const { data, error } = await rpc('set_three_way_match_settings', {
+  const { data, error } = await supabase.rpc('set_three_way_match_settings', {
     p_enabled: input.enabled, p_quantity_tolerance_pct: input.quantityTolerancePct, p_amount_tolerance_pct: input.amountTolerancePct,
   });
   if (error) fail(error);
@@ -145,7 +138,7 @@ export async function setThreeWayMatchSettingsGuarded(input: GuardedThreeWayMatc
 
 /** How many bills of the organisation are held now (Admin only), shown before the match is switched off. */
 export async function getThreeWayMatchHeldCount(): Promise<number> {
-  const { data, error } = await rpc('three_way_match_held_count', {});
+  const { data, error } = await supabase.rpc('three_way_match_held_count');
   if (error) fail(error);
   return Number(data ?? 0);
 }
@@ -153,11 +146,9 @@ export async function getThreeWayMatchHeldCount(): Promise<number> {
 /** #3232: which purchases' bills the match holds — one set-based call answering the gate's own question (2878).
  *  Rows come back only for the caller's own organisation; other organisations' ids are simply absent. */
 export async function getPayablesBillHold(procurementIds: readonly string[]): Promise<Map<string, boolean>> {
-  if (procurementIds.length === 0) return new Map();
-  const { data, error } = await rpc('payables_bill_hold', { p_procurement_ids: [...procurementIds] });
-  if (error) fail(error);
+  const data = await fetchAllByIds(procurementIds, (group) => supabase.rpc('payables_bill_hold', { p_procurement_ids: group }));
   const holds = new Map<string, boolean>();
-  for (const row of (data ?? []) as Array<{ procurement_id: string; has_held_bill: boolean }>) {
+  for (const row of data) {
     holds.set(String(row.procurement_id), row.has_held_bill === true);
   }
   return holds;
@@ -166,33 +157,39 @@ export async function getPayablesBillHold(procurementIds: readonly string[]): Pr
 /** A purchase's ordered items: the order lines the receipt and bill lines are keyed on (D-TWM-1). */
 export interface OrderedItem { id: string; name: string; quantity: string; rate: string }
 export async function listOrderedItems(procurementId: string): Promise<OrderedItem[]> {
-  const { data, error } = await table('procurement_items').select('id,name,quantity,rate').eq('procurement_id', procurementId).order('name');
-  if (error) fail(error);
-  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({ id: String(r.id), name: String(r.name ?? ''), quantity: String(r.quantity), rate: String(r.rate) }));
+  const rows = await fetchAllPages((from, to) => supabase.from('procurement_items').select('id,name,quantity,rate')
+    .eq('procurement_id', procurementId).order('name').order('id').range(from, to));
+  return rows.map((r) => ({ id: r.id, name: r.name ?? '', quantity: String(r.quantity), rate: String(r.rate) }));
 }
 
-/** The lines already recorded for a receipt (kind `receipt`) or a bill (kind `bill`), for the editor to start from. */
+/**
+ * The lines already recorded for a receipt (kind `receipt`) or a bill (kind `bill`), for the editor to start from. The
+ * editor replaces every line on save, so a list cut at one page would lose the rest.
+ */
 export interface MatchLineInput { itemId: string; quantity: string; rate?: string }
 export async function getRecordedMatchLines(kind: 'receipt' | 'bill', id: string): Promise<MatchLineInput[]> {
-  const receipt = kind === 'receipt';
-  const { data, error } = await table(receipt ? 'procurement_receipt_lines' : 'procurement_bill_match_lines')
-    .select(receipt ? 'item_id,quantity' : 'item_id,quantity,rate').eq(receipt ? 'receipt_id' : 'invoice_id', id);
-  if (error) fail(error);
-  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
-    itemId: String(r.item_id), quantity: String(r.quantity), ...(receipt ? {} : { rate: String(r.rate) }),
-  }));
+  if (kind === 'receipt') {
+    const rows = await fetchAllPages((from, to) => supabase.from('procurement_receipt_lines').select('item_id,quantity')
+      .eq('receipt_id', id).order('item_id').range(from, to));
+    return rows.map((r) => ({ itemId: r.item_id, quantity: String(r.quantity) }));
+  }
+  const rows = await fetchAllPages((from, to) => supabase.from('procurement_bill_match_lines').select('item_id,quantity,rate')
+    .eq('invoice_id', id).order('item_id').range(from, to));
+  return rows.map((r) => ({ itemId: r.item_id, quantity: String(r.quantity), rate: String(r.rate) }));
 }
 
-/** Replace a receipt's lines (receipt roles). Returns nothing the screen needs; it refreshes the bills' matches. */
-export async function recordReceiptMatchLines(receiptId: string, lines: Array<{ itemId: string; quantity: number }>): Promise<void> {
-  const { error } = await rpc('record_receipt_match_lines', { p_receipt_id: receiptId, p_lines: lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity })) });
+/** Replace a receipt's lines (receipt roles). `opened` = the lines the form started from: the database refuses an older copy (SAV_CHANGED, #3798). Returns nothing the screen needs; it refreshes the bills' matches. */
+export async function recordReceiptMatchLines(receiptId: string, lines: Array<{ itemId: string; quantity: number }>, opened?: readonly MatchLineInput[]): Promise<void> {
+  const { error } = await supabase.rpc('record_receipt_match_lines', { p_receipt_id: receiptId, p_lines: lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity })),
+    ...(opened ? { p_expected_lines: opened.map((l) => ({ item_id: l.itemId, quantity: l.quantity })) } : {}) });
   if (error) fail(error);
 }
 
 /** Replace a bill's match lines (bill roles); returns the match as it now stands so a cleared hold shows at once. */
-export async function recordBillMatchLines(invoiceId: string, lines: Array<{ itemId: string; quantity: number; rate: number }>): Promise<BillMatch> {
-  const { data, error } = await rpc('record_bill_match_lines', {
+export async function recordBillMatchLines(invoiceId: string, lines: Array<{ itemId: string; quantity: number; rate: number }>, opened?: readonly MatchLineInput[]): Promise<BillMatch> {
+  const { data, error } = await supabase.rpc('record_bill_match_lines', {
     p_invoice_id: invoiceId, p_lines: lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity, rate: l.rate })),
+    ...(opened ? { p_expected_lines: opened.map((l) => ({ item_id: l.itemId, quantity: l.quantity, rate: l.rate })) } : {}),
   });
   if (error) fail(error);
   return parseBillMatch(data);
