@@ -433,6 +433,24 @@ describe('erpnext/ledgerMirrorFeed — #901 a cancel reaches the mirror', () => 
     expect(h(sc).ple.get('PLE-REV')).toMatchObject({ delinked: true, amount: '-125000.00' });
   });
 
+  it('#3805 the feed reads again from before its cursor (not on a full replay), and applying the replayed rows twice leaves the mirror unchanged', async () => {
+    const sc = fakeServiceClient();
+    const glSpy = vi.spyOn(ledgerFetch, 'fetchGlEntries').mockResolvedValue({ rows: [glRow('GLE-LATE', { modified: '2026-10-07 09:58:00.000000' })], caughtUp: true });
+    vi.spyOn(ledgerFetch, 'fetchPaymentLedgerEntries').mockResolvedValue({ rows: [pleRow('PLE-LATE', { modified: '2026-10-07 09:58:00.000000' })], caughtUp: true });
+    await feedLedgerMirrors(sc, { client, orgId: 'org-1', company: 'PMO Smoke Co' });
+    expect(glSpy).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ overlapSeconds: 600 }));
+    const afterFirst = JSON.stringify([Array.from(h(sc).gl.values()), Array.from(h(sc).ple.values())]);
+    // The next tick delivers the same rows again (they sit inside the window): nothing changes, nothing fails.
+    await feedLedgerMirrors(sc, { client, orgId: 'org-1', company: 'PMO Smoke Co' });
+    expect(JSON.stringify([Array.from(h(sc).gl.values()), Array.from(h(sc).ple.values())])).toBe(afterFirst);
+    expect(h(sc).fake.rowsOf('erp_gl_entry_mirror')).toHaveLength(1);
+    // A full replay is a read from the beginning: no overlap.
+    glSpy.mockClear();
+    glSpy.mockResolvedValue({ rows: [], caughtUp: true });
+    await feedLedgerMirrors(fakeServiceClient(), { client, orgId: 'org-1', company: 'PMO Smoke Co', fullReplay: true }).catch(() => {});
+    if (glSpy.mock.calls.length) expect(glSpy.mock.calls[0][1]).not.toHaveProperty('overlapSeconds');
+  });
+
   it('the boundary row the >= cursor re-delivers every tick does not fail the feed (idempotent re-apply)', async () => {
     const sc = fakeServiceClient(
       [{ org_id: 'org-1', erp_name: 'GLE-LAST', account: 'Cost of Goods Sold - PSC', is_cancelled: false, erp_modified: '2026-10-07 10:00:00.000000' }],
@@ -530,10 +548,13 @@ describe('erpnext/ledgerMirrorFeed — #901 fix round: bounded + ordered + monot
     const tick2 = await feedLedgerMirrors(sc, { client: erp.client, orgId: 'org-1', company: 'PMO Smoke Co' });
     const allGlUrls = erp.urls.filter((url) => url.includes('/api/resource/GL%20Entry'));
     const resumedUrls = allGlUrls.slice(firstTickUrls.length);
-    expect(tick2.glFed).toBe(2);
+    // The overlap re-reads ONE page (500 rows) from 10 minutes before the cursor and applies it again, without changing anything (#3805): 2 new + 500 replayed.
+    expect(tick2.glFed).toBe(502);
     expect(tick2.glCaughtUp).toBe(true);
     expect(tick2.glCursor).toBe('2026-10-07 10:05:00.000000|GLE-LATE');
-    expect(resumedUrls).toHaveLength(2);
+    expect(resumedUrls).toHaveLength(3);
+    expect(JSON.parse(new URL(resumedUrls[0]!).searchParams.get('filters') ?? '[]')).toContainEqual(['modified', '<=', tiedModified]);
+    resumedUrls.shift();
     expect(JSON.parse(new URL(resumedUrls[0]!).searchParams.get('filters') ?? '[]')).toEqual([
       ['company', '=', 'PMO Smoke Co'],
       ['modified', '=', tiedModified],
@@ -573,7 +594,7 @@ describe('erpnext/ledgerMirrorFeed — #901 fix round: bounded + ordered + monot
     expect(tick2.glCaughtUp).toBe(true);
     expect(tick2.glFed).toBe(4);
     expect(tick2.glCursor).toBe(cursor2);
-    expect(fetchSpy).toHaveBeenNthCalledWith(2, erp.client, { company: 'PMO Smoke Co', since: cursor1 });
+    expect(fetchSpy).toHaveBeenNthCalledWith(2, erp.client, { company: 'PMO Smoke Co', since: cursor1, overlapSeconds: 600 });
     const tick3 = await feedLedgerMirrors(sc, { client: erp.client, orgId: 'org-1', company: 'PMO Smoke Co' });
     expect(tick3.glCaughtUp).toBe(true);
     expect(tick3.glFed).toBe(0);

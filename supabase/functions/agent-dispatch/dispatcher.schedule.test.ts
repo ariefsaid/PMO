@@ -123,3 +123,19 @@ Deno.test('#3805 a busy tick starts no unit after its budget; the next tick runs
   assertEquals(w.firedOwners.length, 3);              // the two that were deferred ran at the next tick
   assertEquals(new Set(w.firedOwners).size, 3);       // and the first did not run twice
 });
+
+Deno.test('#3805 the tick returns how many units ran, failed and were left for the next tick', async () => {
+  const autos = ['a1', 'a2', 'a3'].map((id) => schedule(id, 'org-J', '0 8 * * *', '2026-03-01T00:00:00Z', '2026-03-09T01:00:02Z'));
+  const w = makeWorld(autos, { 'org-J': 'Asia/Jakarta' });
+  let clock = 0;
+  const first = await runDispatchTick(w.deps('2026-03-10T01:00:00Z', { nowMs: () => (clock += 100_000), tickBudgetMs: 150_000 }) as never);
+  assertEquals(first, { fired: 1, failed: 0, deferred: 2 });
+  const second = await runDispatchTick(w.deps('2026-03-10T01:05:00Z', { nowMs: () => 0 }) as never);
+  assertEquals(second, { fired: 2, failed: 0, deferred: 0 });
+});
+
+Deno.test('#3805 a unit that throws is counted as failed', async () => {
+  const w = makeWorld([schedule('a1', 'org-J', '0 8 * * *', '2026-03-01T00:00:00Z', '2026-03-09T01:00:02Z')], { 'org-J': 'Asia/Jakarta' });
+  const deps = w.deps('2026-03-10T01:00:00Z', { verifyOtp: async () => { throw new Error('mint down'); } });
+  assertEquals(await runDispatchTick(deps as never), { fired: 0, failed: 1, deferred: 0 });
+});

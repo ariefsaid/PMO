@@ -36,6 +36,7 @@ import { AppError } from '../../appError.ts';
 import { fetchAllRowsByKeyset } from '../../pagedRead.ts';
 import { fetchGlEntries, fetchPaymentLedgerEntries, type GlEntryRow, type LedgerFetchResult, type PaymentLedgerEntryRow } from './ledgerFetch.ts';
 import type { ErpClientDeps } from './client.ts';
+import { ERP_OVERLAP_SECONDS } from './sweepCursor.ts';
 import { readWm, advanceWm, type WatermarkServiceClient } from './watermark.ts';
 
 export { readWm, advanceWm, type WatermarkServiceClient };
@@ -125,6 +126,7 @@ export async function feedLedgerMirrors(
   const glResult = await fetchGlEntries(client, {
     company,
     since: fullReplay ? undefined : earlierCursor(glCursor, glRepair) ?? undefined,
+    ...(fullReplay ? {} : { overlapSeconds: ERP_OVERLAP_SECONDS }),
     ...(fullReplay ? { maxPages: 300 } : {}),
   });
   if (fullReplay && !glResult.caughtUp) throw new AppError('Full statement replay page budget exhausted; mirror and watermark were not changed', 'external-unreachable');
@@ -159,6 +161,7 @@ export async function feedLedgerMirrors(
   const pleResult = await fetchPaymentLedgerEntries(client, {
     company,
     since: earlierCursor(pleCursor, pleRepair) ?? undefined,
+    overlapSeconds: ERP_OVERLAP_SECONDS,   // a row that commits late is read again; the per-row `erp_modified >=` guard makes the re-apply a no-op (#3805)
   });
   const ple = await upsertMirrorRows(serviceClient, PLE_LEDGER, orgId, company, pleResult.rows.map(pleRowToMirror),
     async (voucher) => {

@@ -20,7 +20,7 @@ const LINK = ['$session_id', 'user_id'] as const;
  *  plans-S4 `agent_missing_tool`. */
 export const SERVER_EVENT_ALLOWLIST: Record<ServerEventName, ReadonlySet<string>> = {
   job_run: new Set(['job', 'status', 'items_processed', 'duration_ms', 'error_code', 'org_count',
-    'recovered', 'reconcile_errors', 'org_error_count',
+    'recovered', 'reconcile_errors', 'org_error_count', 'units_failed', 'units_deferred',
     // Server telemetry correlation + statement freshness (serverTelemetry.ts, spec server-telemetry.spec.md):
     // run_id = the run's OTLP trace id; the statement fields are the native statement pass's aggregate
     // outcome for the tick; org_error_codes is a comma-joined list of STABLE error-step tokens only

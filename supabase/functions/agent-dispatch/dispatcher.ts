@@ -523,7 +523,11 @@ export async function notifyOwner(
  * The deputy invariant (NFR-AAN-SEC-001) holds by construction: service_role touches ONLY the
  * quarantined table set; the fired run touches business data ONLY under the minted owner client.
  */
-export async function runDispatchTick(deps: RunDispatchTickDeps): Promise<void> {
+/** What one tick did, for the job record (#3805): units fired, units that failed, units left for the next tick (deadline). */
+export interface DispatchTally { fired: number; failed: number; deferred: number }
+
+export async function runDispatchTick(deps: RunDispatchTickDeps): Promise<DispatchTally> {
+  const tally: DispatchTally = { fired: 0, failed: 0, deferred: 0 };
   const now = deps.now();
   const nowMs = deps.nowMs ?? Date.now;
   const tickStartedMs = nowMs();
@@ -641,6 +645,7 @@ export async function runDispatchTick(deps: RunDispatchTickDeps): Promise<void> 
     // and a trigger event stays behind its cursor (#3805).
     if (nowMs() - tickStartedMs > tickBudgetMs) {
       if (automation.kind === 'trigger' && event) markUnclaimed(automation.trigger_on!.source, automation.org_id, event);
+      tally.deferred += 1;
       logStructuredError({ fn: 'agent-dispatch', errorCode: 'TICK_DEADLINE_DEFERRED', contextId: automation.id });
       continue;
     }
@@ -862,6 +867,7 @@ export async function runDispatchTick(deps: RunDispatchTickDeps): Promise<void> 
       } finally {
         clearTimeout(timer);
       }
+      tally.fired += 1;
 
       // FR-AAN-015: stamp last_fired_at on fire. Schedules were already stamped by their claim
       // (AUDIT-M2 above) — only triggers stamp here (watermark is their dedupe authority).
@@ -869,6 +875,7 @@ export async function runDispatchTick(deps: RunDispatchTickDeps): Promise<void> 
         await stampLastFired(deps.serviceClient, automation.id, now.toISOString());
       }
     } catch {
+      tally.failed += 1;
       // Item 2 (reliability): isolate this unit's failure — log code-only (NFR-AAN-SEC-007/008,
       // never the prompt/condition text), continue to the next unit. The watermark for an
       // attempted trigger event has already been recorded above (markAttempted), independent of
@@ -923,6 +930,7 @@ export async function runDispatchTick(deps: RunDispatchTickDeps): Promise<void> 
       await advanceWatermark(deps.serviceClient, source, orgId, safe.reduce((m, a) => (isAfter(a, m) ? a : m)));
     }
   }
+  return tally;
 }
 
 /**

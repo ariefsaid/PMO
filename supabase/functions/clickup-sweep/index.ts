@@ -224,7 +224,7 @@ async function refreshBindingMemberMap(
   }
   const { error } = await serviceClient.rpc('merge_external_project_binding_config', {
     p_org_id: orgId, p_external_tier: CLICKUP_TIER, p_container_id: row.external_container_id,
-    p_patch: { ...(r.changed ? { memberMap: r.map } : {}), member_map_refreshed_at: new Date().toISOString() },
+    p_patch: { ...(r.changed ? { memberMap: r.map } : {}), member_map_refreshed_at: new Date().toISOString(), member_map_unavailable: false },
   });
   if (error) {
     console.error(`[clickup-sweep] member map save failed: org=${orgId} list=${row.external_container_id}`, error);
