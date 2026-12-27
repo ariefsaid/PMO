@@ -107,7 +107,7 @@ export async function getJournal(id: string): Promise<JournalDetail | null> {
   const { data: entry, error } = await supabase.from('journal_entries').select('*').eq('id', id).maybeSingle();
   fail(error);
   if (!entry) return null;
-  const row = entry as unknown as JournalEntryRow;
+  const row = entry as JournalEntryRow;
   const journalIds = row.reverses_journal_id ? [row.id, row.reverses_journal_id] : [row.id];
   const [lines, authors] = await Promise.all([
     supabase.from('journal_entry_lines').select('*').eq('journal_id', row.id).order('line_no', { ascending: true }).limit(LINES_LIMIT),
@@ -115,10 +115,10 @@ export async function getJournal(id: string): Promise<JournalDetail | null> {
   ]);
   fail(lines.error);
   fail(authors.error);
-  const authorRows = (authors.data ?? []) as unknown as Array<{ journal_id: string; profile_id: string }>;
+  const authorRows = (authors.data ?? []) as Array<{ journal_id: string; profile_id: string }>;
   return {
     entry: row,
-    lines: (lines.data ?? []) as unknown as JournalLineRow[],
+    lines: (lines.data ?? []) as JournalLineRow[],
     authorIds: authorRows.filter((a) => a.journal_id === row.id).map((a) => a.profile_id),
     originalAuthorIds: authorRows.filter((a) => a.journal_id !== row.id).map((a) => a.profile_id),
   };

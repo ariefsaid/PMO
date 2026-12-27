@@ -72,7 +72,7 @@ export const integrationsRepository: IntegrationsRepository = {
         .eq('external_tier', tier)
         .maybeSingle();
       if (error) throw error;
-      return data as unknown as IntegrationBinding | null;
+      return data as IntegrationBinding | null;
     });
   },
   listBindings: async (orgId: string): Promise<IntegrationBinding[]> => {
@@ -82,7 +82,7 @@ export const integrationsRepository: IntegrationsRepository = {
         .select('org_id, external_tier, site_url, status, connected_by, connected_at, disconnected_at, config')
         .eq('org_id', orgId);
       if (error) throw error;
-      return (data ?? []) as unknown as IntegrationBinding[];
+      return (data ?? []) as IntegrationBinding[];
     });
   },
   connectIntegration: async (orgId: string, credential: ConnectCredential): Promise<ConnectResponse> => {
@@ -196,7 +196,7 @@ export const integrationsRepository: IntegrationsRepository = {
           .order('id', { ascending: true })
           .range(from, to),
       );
-      return rows as unknown as ProjectBinding[];
+      return rows as ProjectBinding[];
     });
   },
   listCompanies: async (orgId: string, tier: ExternalTier): Promise<{ name: string }[]> => {

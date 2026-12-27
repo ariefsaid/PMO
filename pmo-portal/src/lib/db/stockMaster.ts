@@ -107,7 +107,7 @@ export async function listStockItemsPage(f: StockItemPageFilter = {}): Promise<S
   const sortKey = f.sortKey === 'name' || f.sortKey === 'lead_time_days' ? f.sortKey : 'code';
   const { data, error, count } = await q.order(sortKey, { ascending: f.sortDir !== 'desc' }).order('id').range(from, from + pageSize - 1);
   if (error) throw toAppError(error);
-  const rows = (data ?? []) as unknown as StockItemPageRow[];
+  const rows = (data ?? []) as StockItemPageRow[];
   // The picker asks without a sort: an exact code or a whole-phrase match leads. A list with a chosen sort keeps it.
   return { rows: f.sortKey ? rows : rankSearchRows(rows, term, (r) => r.code, (r) => [r.name, r.description]), total: count ?? 0 };
 }
@@ -207,8 +207,8 @@ export async function updateStockUnit(id: string, i: StockUnitInput): Promise<vo
   if (error) throw toAppError(error);
   assertWriteLanded(data, 'You cannot change this unit.');
 }
-/** `stock_items.consumable` (1320) is not in the generated types yet; the form sends it only when it has a value. */
-const consumableColumn = (i: StockItemInput): Record<string, never> => (i.consumable === undefined ? {} : ({ consumable: i.consumable } as unknown as Record<string, never>));
+/** The form sends `consumable` only when it has a value. */
+const consumableColumn = (i: StockItemInput) => (i.consumable === undefined ? {} : { consumable: i.consumable });
 export async function createStockItem(i: StockItemInput): Promise<StockItemRow> {
   const { data, error } = await supabase.from('stock_items').insert({
     code: i.code.trim(), name: i.name.trim(), description: i.description?.trim() || null, unit_id: i.unitId, lead_time_days: i.leadTimeDays,
