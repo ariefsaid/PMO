@@ -46,7 +46,8 @@ export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly 
   people: ['myHome'],
   'setup-workflows': ['financeHub'],
   'purchase-types': ['purchaseTypes'],
-  'material-requests': ['materialRequests'],
+  'material-requests': ['materialRequests', 'refusals'],
+  'document-categories': ['refusals'],
   'stock-transfers': ['stock'],
   'stock-receiving': ['stock'],
   'leave-phone': ['crewTools', 'crews'],
@@ -55,7 +56,7 @@ export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly 
   'equipment-targets': ['equipment'],
   modules: ['finance', 'materialRequests'],
   accounting: ['billingSteps'],
-  projects: ['closeout', 'crews', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
+  projects: ['closeout', 'crews', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
 };
 
 /** A path segment from `/administration/:section`, or nothing when it is not a section this build has. */
