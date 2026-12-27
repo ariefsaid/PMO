@@ -18,6 +18,8 @@ function fail(error: { message: string; code?: string; details?: string | null }
 }
 
 export interface CloseoutTemplateItem {
+  /** A saved item's id, set by the read: the ids of the list a form opened are the version the database compares (#3797). Never sent. */
+  id?: string;
   name: string;
   required: boolean;
   /** Optional target in days (1–365, #2800); null = the item carries no target and is never overdue. */
@@ -69,9 +71,9 @@ export interface WaitingCloseoutItem {
 /** The organisation's list, in order. */
 export async function getCloseoutTemplate(): Promise<CloseoutTemplateItem[]> {
   const { data, error } = await supabase.from('closeout_checklist_templates')
-    .select('position,name,required,target_days,owner_job_role,depends_on_position').order('position').limit(ITEM_LIMIT);
+    .select('id,position,name,required,target_days,owner_job_role,depends_on_position').order('position').limit(ITEM_LIMIT);
   if (error) fail(error);
-  return (data ?? []).map((r) => ({ name: r.name, required: r.required, targetDays: r.target_days ?? null,
+  return (data ?? []).map((r) => ({ ...(r.id ? { id: r.id } : {}), name: r.name, required: r.required, targetDays: r.target_days ?? null,
     dependsOn: r.depends_on_position ?? null,
     ...(r.owner_job_role ? { ownerJobRole: r.owner_job_role } : {}) }));
 }
@@ -79,12 +81,14 @@ export async function getCloseoutTemplate(): Promise<CloseoutTemplateItem[]> {
 /**
  * Replaces the organisation's list whole (Admin). Work orders already issued keep the list they were issued with.
  * `target_days` is sent only when the item carries a target, so a list saved before targets existed produces the
- * same payload it always did and reads back as untargeted.
+ * same payload it always did and reads back as untargeted. `openedItemIds` = the item ids as the form started from them: the database
+ * refuses an older copy (SAV_CHANGED, #3797).
  */
-export async function setCloseoutTemplate(items: CloseoutTemplateItem[]): Promise<number> {
+export async function setCloseoutTemplate(items: CloseoutTemplateItem[], openedItemIds?: readonly string[]): Promise<number> {
   const { data, error } = await supabase.rpc('set_closeout_checklist', {
     p_items: items.map((i) => ({ name: i.name, required: i.required, ...(i.targetDays === null ? {} : { target_days: i.targetDays }),
       ...(i.ownerJobRole ? { owner_job_role: i.ownerJobRole } : {}), ...(i.dependsOn ? { depends_on: i.dependsOn } : {}) })),
+    ...(openedItemIds ? { p_expected_item_ids: [...openedItemIds] } : {}),
   });
   if (error) fail(error);
   return Number(data);

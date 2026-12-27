@@ -203,7 +203,16 @@ for (const lang of LANGS) {
         await signIn(page, 'pm@acme.test');
         let release: () => void = () => undefined;
         const gate = new Promise<void>((resolve) => { release = resolve; });
-        await page.route(/\/rest\/v1\/rpc\/my_home_needs/, async (route) => { await gate; await route.continue().catch(() => undefined); });
+        // Other journeys give this person more projects during a full run. The placeholder is sized for the sample ones, so keep those.
+        await page.route(/\/rest\/v1\/rpc\/my_home_needs/, async (route) => {
+          await gate;
+          const response = await route.fetch();
+          const body = await response.json();
+          if (Array.isArray(body?.sources?.pmProjects)) {
+            body.sources.pmProjects = body.sources.pmProjects.filter((project: { id: string }) => /^4[01]0{6}-0000-/.test(project.id));
+          }
+          await route.fulfill({ response, json: body });
+        });
         await page.goto('/');
         const card = page.getByTestId('pm-projects');
         const tile = page.getByTestId('kpi-my-contract-value');

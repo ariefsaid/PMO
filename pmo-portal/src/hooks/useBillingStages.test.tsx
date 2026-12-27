@@ -29,7 +29,7 @@ it('saves every billing term through one repository operation', async () => {
   const stages = [{ name: 'Approval', clientSide: true, documents: [] }];
   await act(async () => { await result.current.mutateAsync({ stages, deadlineDay: 25, warnDays: 5, retentionPct: 2.5 }); });
   expect(h.setTerms).toHaveBeenCalledOnce();
-  expect(h.setTerms).toHaveBeenCalledWith('p1', stages, 25, 5, 2.5);
+  expect(h.setTerms).toHaveBeenCalledWith('p1', stages, 25, 5, 2.5, undefined);
 });
 
 it('refreshes reconciliation when returning to the screen after an invoice change', async () => {

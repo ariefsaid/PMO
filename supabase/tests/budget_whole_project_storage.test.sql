@@ -192,9 +192,10 @@ select is(
   'AC-007 clone keeps each overridden category on its own method'
 );
 select ok(
-  to_regprocedure('public.save_budget_distribution(uuid,text,jsonb,jsonb,jsonb,jsonb)') is not null
+  to_regprocedure('public.save_budget_distribution(uuid,text,jsonb,jsonb,jsonb,jsonb,timestamp with time zone)') is not null
+  and to_regprocedure('public.save_budget_distribution(uuid,text,jsonb,jsonb,jsonb,jsonb)') is null
   and to_regprocedure('public.save_budget_distribution(uuid,text,jsonb,jsonb,jsonb)') is null,
-  'AC-007 only the six-argument save signature exists (the five-argument call still resolves to it)'
+  'AC-007 only the seven-argument save signature exists (a call without the opened copy still resolves to it)'
 );
 
 select throws_ok($$select public.save_budget_distribution(

@@ -12,7 +12,7 @@ export interface QuantityChangeRepository {
   approvalState(requestId: string): Promise<QcrApprovalState>;
   versions(boqItemId: string): Promise<QuantityVersion[]>;
   raise(input: QcrRaiseInput): Promise<string>;
-  updateDraft(id: string, lines: QcrRaiseInput['lines'] | null, note?: string | null): Promise<void>;
+  updateDraft(id: string, lines: QcrRaiseInput['lines'] | null, note?: string | null, openedLineIds?: readonly string[]): Promise<void>;
   submit(id: string): Promise<void>;
   approve(id: string): Promise<void>;
   returnRequest(id: string, reason: string): Promise<void>;

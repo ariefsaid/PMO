@@ -75,7 +75,7 @@ describe('close-out checklist DAL', () => {
       { name: 'Item one', required: true, targetDays: 5, dependsOn: null },
       { name: 'Item two', required: false, targetDays: null, dependsOn: null },
     ]);
-    expect(h.calls).toContainEqual(['closeout_checklist_templates.select', ['position,name,required,target_days,owner_job_role,depends_on_position']]);
+    expect(h.calls).toContainEqual(['closeout_checklist_templates.select', ['id,position,name,required,target_days,owner_job_role,depends_on_position']]);
   });
 
   it('AC-WCO-013 a dependency is sent only for the item that records one, by its earlier position', async () => {

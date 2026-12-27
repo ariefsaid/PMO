@@ -57,7 +57,7 @@ export function useQuantityChangeMutations() {
   const opts = { onSuccess: refresh };
   return {
     raise: useMutation({ mutationFn: (input: QcrRaiseInput) => repo().raise(input), ...opts }),
-    updateDraft: useMutation({ mutationFn: (v: { id: string; lines: QcrRaiseInput['lines'] | null; note?: string | null }) => repo().updateDraft(v.id, v.lines, v.note), ...opts }),
+    updateDraft: useMutation({ mutationFn: (v: { id: string; lines: QcrRaiseInput['lines'] | null; note?: string | null; openedLineIds?: readonly string[] }) => repo().updateDraft(v.id, v.lines, v.note, v.openedLineIds), ...opts }),
     submit: useMutation({ mutationFn: (id: string) => repo().submit(id), ...opts }),
     approve: useMutation({ mutationFn: (id: string) => repo().approve(id), ...opts }),
     returnRequest: useMutation({ mutationFn: (v: { id: string; reason: string }) => repo().returnRequest(v.id, v.reason), ...opts }),

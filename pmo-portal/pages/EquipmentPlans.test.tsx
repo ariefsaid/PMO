@@ -131,6 +131,8 @@ describe('monthly equipment plan page (#2700)', () => {
     expect(call.projectId).toBe('p1');
     expect(call.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(call.lines[0]).toMatchObject({ description: 'Excavator', vendorId: 'v1', quantity: 1, rate: 500 });
+    // #3797: a plan that did not exist when it was opened is an opened list with no lines
+    expect((h.save.mock.calls[0]![0] as { openedLines: unknown }).openedLines).toEqual([]);
   });
 
   it('#2788 with prices hidden, re-saving a saved line leaves its unknown rate and vendor out (the stored ones stay)', async () => {
@@ -148,6 +150,10 @@ describe('monthly equipment plan page (#2700)', () => {
     const sent = (h.save.mock.calls[0]![0] as { lines: Array<Record<string, unknown>> }).lines[0]!;
     expect(sent).toMatchObject({ id: 'l1', description: 'Mobile crane 25t', quantity: 2 });
     expect('rate' in sent || 'vendorId' in sent).toBe(false);
+    // #3797: the lines it opened go back with the save, so a change made in another tab is seen by the database; a hidden price is left out of them too
+    const opened = (h.save.mock.calls[0]![0] as { openedLines: Array<Record<string, unknown>> }).openedLines;
+    expect(opened).toEqual([expect.objectContaining({ id: 'l1', description: 'Mobile crane', quantity: 2 })]);
+    expect('rate' in opened[0]! || 'vendorId' in opened[0]!).toBe(false);
   });
 
   it('AC-EQP-016 a line missing its vendor is not sent and says what to fix', async () => {

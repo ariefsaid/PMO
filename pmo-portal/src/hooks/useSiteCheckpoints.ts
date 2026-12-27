@@ -24,7 +24,7 @@ export function useSetCheckpointList() {
   const orgId = useOrgId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (items: CheckpointTemplateItem[]) => repo.setList(items),
+    mutationFn: ({ items, openedItemIds }: { items: CheckpointTemplateItem[]; openedItemIds?: readonly string[] }) => repo.setList(items, openedItemIds),
     onSuccess: () => qc.invalidateQueries({ queryKey: root(orgId) }),
   });
 }

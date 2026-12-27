@@ -240,10 +240,14 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
+/** What a grid sends as the copy it opened when the version had no saved distribution yet (#3797): the epoch, which the database reads as "none". */
+export const NO_DISTRIBUTION_YET = '1970-01-01T00:00:00Z';
+
 export function stablePlan(plan: BudgetDistributionPlan): string {
+  const { updatedAt: _version, ...content } = plan;   // the save time is not part of what a plan says
   const rows = [...plan.rows].sort((left, right) =>
     left.category.localeCompare(right.category) || left.ordinal - right.ordinal || left.fiscal_year.localeCompare(right.fiscal_year));
-  return stableJson({ ...plan, rows });
+  return stableJson({ ...content, rows });
 }
 
 /**

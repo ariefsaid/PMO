@@ -82,6 +82,8 @@ export interface BudgetDistributionPlan {
   categoryOverrides: BudgetCategoryOverrides;
   basis: BudgetDistributionBasis;
   rows: BudgetDistributionPlanRow[];
+  /** Set by the read only: when the saved plan was last saved. A form sends it back as the copy it opened (#3797); a plan compared for equality leaves it out. */
+  updatedAt?: string;
 }
 
 export type BudgetVersionWithItems = BudgetVersionRow & {
@@ -437,6 +439,7 @@ export async function getBudgetDistribution(versionId: string): Promise<BudgetDi
     categoryOverrides: parseCategoryOverrides(data.category_overrides),
     basis: parseDistributionBasis(data.basis),
     rows: parseDistributionRows(data.rows),
+    ...(typeof data.updated_at === 'string' ? { updatedAt: data.updated_at } : {}),
   };
 }
 
@@ -445,9 +448,10 @@ export async function getBudgetDistribution(versionId: string): Promise<BudgetDi
  * per-category overrides). Rows, basis, inputs and overrides pass through VERBATIM — exact decimal
  * strings, no numeric conversion, no invented fields. org_id is NEVER sent; the definer RPC stamps
  * the org, validates the whole snapshot under lock against the live source lines, and records the
- * editor (NFR-002). A rejection throws — the caller keeps its entered values and re-reviews.
+ * editor (NFR-002). A rejection throws — the caller keeps its entered values and re-reviews. `openedUpdatedAt` = the read's `updatedAt` as the
+ * grid opened it (the epoch, `NO_DISTRIBUTION_YET`, when there was none): the database refuses an older copy (SAV_CHANGED, #3797).
  */
-export async function saveBudgetDistribution(versionId: string, plan: BudgetDistributionPlan): Promise<void> {
+export async function saveBudgetDistribution(versionId: string, plan: BudgetDistributionPlan, openedUpdatedAt?: string): Promise<void> {
   // The wire format is jsonb; these rebuilds copy each field VERBATIM (no numeric conversion, no
   // re-shaping) — they exist only to give the typed structures Json's index signature honestly.
   const basisJson: Json = {
@@ -475,6 +479,7 @@ export async function saveBudgetDistribution(versionId: string, plan: BudgetDist
       is_override: row.is_override,
     })),
     p_category_overrides: overridesJson,
+    ...(openedUpdatedAt ? { p_expected_updated_at: openedUpdatedAt } : {}),
   });
   if (error) throw toAppError(error);
 }

@@ -209,9 +209,11 @@ export async function raiseRequest(input: QcrRaiseInput): Promise<string> {
   if (error) fail(error);
   return String(data);
 }
-export async function updateDraft(id: string, lines: QcrRaiseInput['lines'] | null, note?: string | null): Promise<void> {
+/** `openedLineIds` = the request's line ids as the editor started from them: the database refuses an older copy when lines are sent (SAV_CHANGED, #3797). */
+export async function updateDraft(id: string, lines: QcrRaiseInput['lines'] | null, note?: string | null, openedLineIds?: readonly string[]): Promise<void> {
   const { error } = await supabase.rpc('qcr_update_draft', {
     p_request_id: id, p_lines: lines === null ? null : lineArgs(lines), p_note: nullableArg(note ?? null),
+    ...(openedLineIds ? { p_expected_line_ids: [...openedLineIds] } : {}),
   });
   if (error) fail(error);
 }

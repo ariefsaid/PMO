@@ -47,7 +47,7 @@ export const budgetRepository: BudgetRepository = {
   createVersion: (projectId, name, provenance, budgetMode) =>
     wrap(() => createBudgetVersion(projectId, name, provenance, budgetMode)),
   getDistribution: (versionId) => wrap(() => getBudgetDistribution(versionId)),
-  saveDistribution: (versionId, plan) => wrap(() => saveBudgetDistribution(versionId, plan)),
+  saveDistribution: (versionId, plan, openedUpdatedAt) => wrap(() => saveBudgetDistribution(versionId, plan, openedUpdatedAt)),
   switchDraftMode: (versionId, targetMode, expectedLines, assignments) =>
     wrap(() => switchBudgetDraftMode(versionId, targetMode, expectedLines, assignments)),
   findImportTargetDraft: (projectId) => wrap(() => findImportTargetDraft(projectId)),

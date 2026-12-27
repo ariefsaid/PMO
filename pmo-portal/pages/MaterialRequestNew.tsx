@@ -39,6 +39,7 @@ import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
 import { isPositiveDecimal, isWholeQuantity, parseQuantity, readQuantity, unitCostFieldText } from '@/src/lib/stockFormat';
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
+import { useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 
@@ -65,6 +66,7 @@ const MaterialRequestNewPage: React.FC = () => {
   const navigate = useNavigate();
   const { requestId } = useParams();
   const refusal = useRefusalText();
+  const staleLine = useStaleSaveLine();
   const existing = useMaterialRequest(requestId);
   const [projectId, setProjectId] = useState('');
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
@@ -95,6 +97,8 @@ const MaterialRequestNewPage: React.FC = () => {
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<FormLine[]>([newLine()]);
   const [seeded, setSeeded] = useState(false);
+  // #3797: the line ids of the draft as this form opened it; the database refuses the save when another tab saved the draft since.
+  const [openedLineIds, setOpenedLineIds] = useState<string[] | undefined>(undefined);
   const [saved, setSaved] = useState(false);
   const [blockedLeave, setBlockedLeave] = useState<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +109,7 @@ const MaterialRequestNewPage: React.FC = () => {
   const req = existing.data;
   if (requestId && req && !seeded) {
     setSeeded(true);
+    setOpenedLineIds(req.lines.map((l) => l.id));
     setProjectId(req.projectId); setWorkOrderId(req.workOrderId); setSectionId(req.sectionId ?? ''); setNeededBy(req.neededBy); setNote(req.note ?? ''); setToWarehouseId(req.toWarehouseId ?? '');
     setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: unitCostFieldText(String(l.quantity)), reason: l.overPlanReason ?? '' })));
   }
@@ -217,7 +222,9 @@ const MaterialRequestNewPage: React.FC = () => {
   // A failed or loading section read is missing information, not an unplanned request: hold the send, keep the draft.
   const sectionPlanMissing = Boolean(sectionId) && (sectionPlans.isPending || sectionPlans.isError);
   const complete = !sectionPlanMissing && warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.keys(errors).length === 0;
-  const busy = m.saveDraft.isPending || m.submit.isPending;
+  // After a refused send the saved draft is read again; no save may start from the old line ids meanwhile.
+  const [rereading, setRereading] = useState(false);
+  const busy = m.saveDraft.isPending || m.submit.isPending || rereading;
   const planFailed = plans.isError || (Boolean(sectionId) && sectionPlans.isError);
   const planLoading = plans.isPending || (Boolean(sectionId) && sectionPlans.isPending);
 
@@ -253,19 +260,28 @@ const MaterialRequestNewPage: React.FC = () => {
         header: { workOrderId, sectionId: sectionId || null, neededBy, toWarehouseId: destination || null, note: note.trim() || null },
         lines: lines.map((l) => ({ itemId: l.itemId, quantity: quantityOf(l.quantity), overPlanReason: l.reason.trim() || null })),
         clientRequestId: requestId ? undefined : clientRequestId,
+        openedLineIds,
       });
       // The request now exists on the server: the device copy has done its job.
       if (draftScope) clearMaterialRequestDraft(draftScope);
       trackFormOutcome('material-request-form', 'material-requests', 'draft_saved');
       if (submit) {
         try { await m.submit.mutateAsync({ id, clientRequestId }); }
-        catch (err) { setSaved(true); setError(refusal(err)); navigate(`/material-requests/${id}/edit`, { replace: true }); return; }
+        catch (err) {
+          // The draft was saved, so its lines have new ids: the form now holds that copy (#3797). A failed read leaves the next save unchecked.
+          // The reason shows first, so a slow read never hides it.
+          setError(refusal(err));
+          if (requestId) {
+            setRereading(true);
+            try { setOpenedLineIds((await existing.refetch()).data?.lines.map((l) => l.id)); } finally { setRereading(false); }
+          }
+          setSaved(true); navigate(`/material-requests/${id}/edit`, { replace: true }); return; }
         trackFormOutcome('material-request-form', 'material-requests', 'completed');
         toast(t('form.submitted', 'Request sent for approval'), undefined, 'success');
       } else toast(t('form.saved', 'Draft saved'), undefined, 'success');
       setSaved(true);
       navigate(`/material-requests/${id}`);
-    } catch (err) { setError(refusal(err)); }
+    } catch (err) { setError(staleLine(err, refusal(err))); }
   };
 
   if (requestId && existing.isPending) return <ListState variant="loading" rows={4} />;

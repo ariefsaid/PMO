@@ -137,11 +137,24 @@ export async function listPlansForMonth(month: string): Promise<EquipmentPlan[]>
   return ((data ?? []) as PlanDbRow[]).map(toPlan);
 }
 
-export async function savePlan(input: { id: string; projectId: string; month: string; lines: PlanLineInput[] }): Promise<string> {
+const lineArgs = (lines: readonly PlanLineInput[]) => lines.map((l) => ({ id: l.id, work_order_id: l.workOrderId, category_id: l.categoryId, description: l.description, quantity: l.quantity,
+  ...(l.rate !== undefined ? { rate: l.rate } : {}), ...(l.vendorId !== undefined ? { vendor_id: l.vendorId } : {}), date_from: l.dateFrom, date_to: l.dateTo }));
+
+/** A saved plan's lines as the save call takes them: what a form sends back as the copy it opened. A price hidden from the person stays out. */
+export function openedPlanLines(plan: EquipmentPlan): PlanLineInput[] {
+  return plan.lines.map((l) => ({ id: l.id, workOrderId: l.workOrderId, categoryId: l.categoryId, description: l.description ?? '', quantity: l.quantity,
+    ...(l.rate === null ? {} : { rate: l.rate }), ...(l.vendorId === null ? {} : { vendorId: l.vendorId }), dateFrom: l.dateFrom, dateTo: l.dateTo }));
+}
+
+/**
+ * `openedLines` = the plan's lines as the editor started from them (a new plan opens with none): the database refuses an older copy. A line
+ * keeps its id across saves, so the values are compared with the id (SAV_CHANGED, #3797). A price hidden from the person is not compared.
+ */
+export async function savePlan(input: { id: string; projectId: string; month: string; lines: PlanLineInput[]; openedLines?: readonly PlanLineInput[] }): Promise<string> {
   const { data, error } = await supabase.rpc('save_equipment_plan', {
     p_id: input.id, p_project: input.projectId, p_month: input.month,
-    p_lines: input.lines.map((l) => ({ id: l.id, work_order_id: l.workOrderId, category_id: l.categoryId, description: l.description, quantity: l.quantity,
-      ...(l.rate !== undefined ? { rate: l.rate } : {}), ...(l.vendorId !== undefined ? { vendor_id: l.vendorId } : {}), date_from: l.dateFrom, date_to: l.dateTo })),
+    p_lines: lineArgs(input.lines),
+    ...(input.openedLines ? { p_expected_lines: lineArgs(input.openedLines) } : {}),
   });
   if (error) fail(error);
   return (data as { id: string }).id;

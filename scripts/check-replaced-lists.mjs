@@ -98,12 +98,8 @@ const GROUPS = {
   'called only by dsr_save_draft, which refuses an older report (DSR_STALE) before it replaces the lines': [
     'dsr_replace_lines(public.daily_site_reports,jsonb)',
   ],
-  'OPEN, not money: a list that one person maintains and saves whole, so the later save wins today; each needs its own opened copy, listed in the #3797 report': [
-    'load_billing_step_template_onto_claim(uuid,uuid)', 'load_billing_step_template_onto_project(uuid,uuid)', 'mrq_save_draft(uuid,jsonb,jsonb,uuid)', 'mrq_set_chain(jsonb)',
-    'qcr_update_draft(uuid,jsonb,text)', 'save_billing_step_template(uuid,text,jsonb)',
-    'save_budget_distribution(uuid,text,jsonb,jsonb,jsonb,jsonb)', 'save_equipment_plan(uuid,uuid,date,jsonb)', 
-    'set_billing_stage_template(uuid,jsonb)', 'set_closeout_checklist(jsonb)', 'set_document_category_roles(uuid,public.user_role[])',
-    'set_site_checkpoint_list(jsonb)',  'set_work_order_plan(uuid,uuid,jsonb)',
+  'writes only the figures it is sent: each form sends the figures its person changed (WorkOrderPlanModal and SectionPlanModal, tested), so a colleague\'s other figures stay (pgTAP 3113); a figure two people both changed is the one-key case above': [
+    'set_work_order_plan(uuid,uuid,jsonb)',
   ],
 };
 export const ALLOWLIST = Object.fromEntries(Object.entries(GROUPS).flatMap(([reason, keys]) => keys.map((k) => [k, reason])));

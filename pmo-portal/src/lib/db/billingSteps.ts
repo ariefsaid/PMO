@@ -121,10 +121,12 @@ export async function listStepTemplates(): Promise<StepTemplate[]> {
   }));
 }
 
-export async function saveStepTemplate(templateId: string | null, name: string, steps: StepInput[]): Promise<string> {
+/** `openedStepIds` = the template's step ids as the form started from them: the database refuses an older copy (SAV_CHANGED, #3797). */
+export async function saveStepTemplate(templateId: string | null, name: string, steps: StepInput[], openedStepIds?: readonly string[]): Promise<string> {
   const { data, error } = await supabase.rpc('save_billing_step_template', {
     // The function has no default for p_template: a new template sends null.
     p_template: nullableArg(templateId), p_name: name, p_steps: steps.map(stepPayload),
+    ...(openedStepIds ? { p_expected_step_ids: [...openedStepIds] } : {}),
   });
   if (error) fail(error);
   const id = String(data);

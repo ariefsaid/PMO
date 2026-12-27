@@ -75,6 +75,8 @@ export interface SaveBillingTermsInput {
   deadlineDay: number | null;
   warnDays: number;
   retentionPct: number;
+  /** The stage ids the form opened (#3797): the database refuses an older copy. */
+  openedStageIds?: readonly string[];
 }
 
 /** Saves all terms in one transaction; new claims take the new stage list. */
@@ -82,7 +84,7 @@ export function useSaveBillingTerms(projectId: string) {
   const qc = useQueryClient();
   const orgId = useAuth().currentUser?.org_id;
   return useMutation({
-    mutationFn: (input: SaveBillingTermsInput) => repositories.billingStages.setTerms(projectId, input.stages, input.deadlineDay, input.warnDays, input.retentionPct),
+    mutationFn: (input: SaveBillingTermsInput) => repositories.billingStages.setTerms(projectId, input.stages, input.deadlineDay, input.warnDays, input.retentionPct, input.openedStageIds),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['project-billing-terms', orgId, projectId] }); },
   });
 }
