@@ -4,7 +4,7 @@
 --    The work order cost page takes them out of the unassigned rest for the same reason.
 -- 2. project_pmo_paid_by_category missed issued stock (2240), so the budget table differed from the project total.
 -- 3. The hire charge named its year by calendar year, so an organisation with another fiscal year read no charge in a year view. It now uses the real fiscal year.
--- 4. A site cash plan counted an advance and the approved claim that settles it. 5. A rental extension lost its work order and discipline.
+-- 4. A rental extension lost its work order and discipline.
 -- Tests: 3112_project_cost_complete.test.sql. Rollback: rollback/3112_project_cost_complete_down.sql.
 -- drops: equipment_hire_charges(uuid,jsonb,uuid) | "select v.id, v.setting_key, v.version, v.asset_id, e.project_id, date_trunc('month', e.work_date)::date, v.charge_category," | the year is the fiscal year of the month, not the calendar year
 -- drops: equipment_hire_charges(uuid,jsonb,uuid) | "to_char(e.work_date, 'YYYY')," | the year is the fiscal year of the month, not the calendar year
@@ -24,7 +24,6 @@
 -- drops: spend_route_project_figures_core(uuid[]) | "where c.org_id = public.auth_org_id() and c.project_id = pp.project_id" | without an accounting system the recorded spending already holds the paid claims
 -- drops: spend_approval_line_figures(uuid[]) | "sum(greatest(0, c.amount)) as amount," | without an accounting system the recorded spending already holds the paid claims
 -- drops: work_order_cost_amounts_unrounded(uuid) | "and (a.source <> 'expense_claim' or v_erp)" | the paid claims are now inside the project actual
--- drops: imprest_drawn(uuid,date,budget_category) | "select coalesce(sum(case c.kind when 'claim' then c.amount else public.expense_advance_outstanding(c.id) end), 0)" | an advance no longer counts the part an approved claim already counts
 -- drops: extend_rental_procurement(uuid,uuid,date,date,jsonb) | "'purchase_type_id', v_o.purchase_type_id, 'rental_from', p_from, 'rental_to', p_to, 'extends_procurement_id', p_original);" | the extension keeps the work order and the discipline
 
 -- Paid staff expense claims of projects, one row per project and category. An advance is cash in custody, not cost (DD-EXP-1).
@@ -813,22 +812,6 @@ begin
      and i.erp_cancelled_at is null and i.paired_erp_invoice_id is null and not w.is_down_payment
    group by w.currency;
 end $function$;
-
-CREATE OR REPLACE FUNCTION public.imprest_drawn(p_float uuid, p_month date, p_category budget_category)
- RETURNS numeric
- LANGUAGE sql
- STABLE
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-  select coalesce(sum(case c.kind when 'claim' then c.amount
-                  -- 3112: an approved claim against an advance is spending already; until it is paid the advance still shows it as out.
-                  else greatest(public.expense_advance_outstanding(c.id)
-                         - coalesce((select sum(s.amount) from public.expense_claims s
-                                      where s.advance_id = c.id and s.status = 'Approved' and s.imprest_float_id is not null), 0), 0) end), 0)   -- mut:imprest_once
-    from public.expense_claims c
-   where c.imprest_float_id = p_float and c.imprest_month = p_month and c.budget_category = p_category
-     and c.status in ('Approved','Paid')
-$function$;
 
 CREATE OR REPLACE FUNCTION public.extend_rental_procurement(p_id uuid, p_original uuid, p_from date, p_to date, p_items jsonb DEFAULT NULL::jsonb)
  RETURNS procurements

@@ -713,18 +713,6 @@ begin
    group by w.currency;
 end $function$;
 
-CREATE OR REPLACE FUNCTION public.imprest_drawn(p_float uuid, p_month date, p_category budget_category)
- RETURNS numeric
- LANGUAGE sql
- STABLE
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-  select coalesce(sum(case c.kind when 'claim' then c.amount else public.expense_advance_outstanding(c.id) end), 0)
-    from public.expense_claims c
-   where c.imprest_float_id = p_float and c.imprest_month = p_month and c.budget_category = p_category
-     and c.status in ('Approved','Paid')
-$function$;
-
 CREATE OR REPLACE FUNCTION public.extend_rental_procurement(p_id uuid, p_original uuid, p_from date, p_to date, p_items jsonb DEFAULT NULL::jsonb)
  RETURNS procurements
  LANGUAGE plpgsql

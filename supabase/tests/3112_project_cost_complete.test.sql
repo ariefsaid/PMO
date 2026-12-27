@@ -1,9 +1,8 @@
 -- 3112_project_cost_complete.test.sql (#3801). Migration under test: 3112_project_cost_complete.sql.
--- Paid staff claims are project cost, once, in every reader. A hire charge falls in the real fiscal year. A cash advance and the
--- approved claim that settles it count once. A rental extension keeps its work order and discipline.
+-- Paid staff claims are project cost, once, in every reader. A hire charge falls in the real fiscal year. A rental extension keeps its work order and discipline.
 begin;
 create extension if not exists pgtap;
-select plan(35);
+select plan(31);
 create function pg_temp.act_as(p text) returns void language sql as $f$ select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true) $f$;
 
 insert into organizations (id, name, default_currency, default_timezone) values
@@ -48,7 +47,6 @@ insert into equipment_usage_entries (org_id, asset_id, project_id, work_date, qu
   ('31120000-0000-0000-0000-00000000000a', '31120000-0000-0000-0000-000000000401', '31120000-0000-0000-0000-0000000000c2', '2027-02-10', 5, 'hours', 'work', 'Approved', '31120000-0000-0000-0000-0000000000a2', '31120000-0000-0000-0000-0000000000a3', now());
 update work_orders set status = 'Cancelled' where id = '31120000-0000-0000-0000-0000000000e2';
 set local session_replication_role = origin;
-grant usage on schema pg_temp to authenticated;
 
 set local role authenticated;
 select pg_temp.act_as('31120000-0000-0000-0000-0000000000a1');
@@ -63,8 +61,8 @@ select is((select amount from project_pmo_paid_by_category('31120000-0000-0000-0
 select is((select spent from project_pmo_positions(array['31120000-0000-0000-0000-0000000000c2']::uuid[])), null::numeric, 'a claim in another currency makes the total unknown, never a wrong number');
 select is((select spent_complete from project_pmo_positions(array['31120000-0000-0000-0000-0000000000c2']::uuid[])), false, 'and says it is incomplete');
 -- work order cost: paid 100 and approved 7 on the order, the paid 40 plus the purchase 300 in the unassigned rest
-select is((select sum(amount::numeric) from work_order_cost_amounts_unrounded('31120000-0000-0000-0000-0000000000c1') where source = 'expense_claim'), 107::numeric, 'work order cost holds its own claims');
-select is((select sum(amount::numeric) from work_order_cost_amounts_unrounded('31120000-0000-0000-0000-0000000000c1')), 447::numeric, 'and no paid claim is counted twice: 440 spent plus 7 approved');
+select is((select sum(amount::numeric) from work_order_cost_amounts('31120000-0000-0000-0000-0000000000c1') where source = 'expense_claim'), 107::numeric, 'work order cost holds its own claims');
+select is((select sum(amount::numeric) from work_order_cost_amounts('31120000-0000-0000-0000-0000000000c1')), 447::numeric, 'and no paid claim is counted twice: 440 spent plus 7 approved');
 -- approval routing: the same money as before, once
 select is((select (figures ->> 'proj_spent')::numeric from spend_approval_project_figures(array['31120000-0000-0000-0000-0000000000c1']::uuid[])), 447::numeric, 'approval: project spending is 440 paid plus 7 approved');
 select is((select (figures -> 'recorded' -> 'Vehicle' ->> 'amount')::numeric from spend_approval_project_figures(array['31120000-0000-0000-0000-0000000000c1']::uuid[])), 440::numeric, 'approval: the line''s recorded spending holds the paid claims');
@@ -88,8 +86,9 @@ update organizations set fiscal_year_start_month = 4 where id = '31120000-0000-0
 select is((select fiscal_year from equipment_hire_charges('31120000-0000-0000-0000-00000000000a')), '2026-2027', 'a year from April: February 2027 is in 2026-2027');
 select is((select amount from equipment_charge_project_actuals('31120000-0000-0000-0000-0000000000c2', '2026-2027')), 50::numeric, 'the year view finds the charge');
 select is((select count(*)::int from equipment_charge_project_actuals('31120000-0000-0000-0000-0000000000c2', '2027')), 0, 'and the wrong year does not');
+insert into budget_category_account_map (org_id, category, erp_account) select '31120000-0000-0000-0000-00000000000a', charge_category, '5100' from equipment_costing_settings where org_id = '31120000-0000-0000-0000-00000000000a' group by charge_category;
 insert into external_org_bindings (org_id, external_tier, site_url, secret_ref, status, connected_by, connected_at, activated_at, statement_calendar)
-  values ('31120000-0000-0000-0000-00000000000a', 'erpnext', 'https://erp.example.test', 'test-ref', 'active', '31120000-0000-0000-0000-0000000000a1', now(), now(), '[{"name":"FY26 books","start":"2026-07-01","end":"2027-06-30"}]');
+  values ('31120000-0000-0000-0000-00000000000a', 'erpnext', 'https://erp.example.test', 'test-ref', 'active', '31120000-0000-0000-0000-0000000000a1', '2027-03-01', '2027-03-01', '[{"name":"FY26 books","start":"2026-07-01","end":"2027-06-30"}]');
 select is((select fiscal_year from equipment_hire_charges('31120000-0000-0000-0000-00000000000a')), 'FY26 books', 'with an accounting system the charge carries its year name');
 delete from external_org_bindings where org_id = '31120000-0000-0000-0000-00000000000a';
 
@@ -100,21 +99,6 @@ select is((select row(work_order_id, discipline_id)::text from procurements wher
 select lives_ok($$select extend_rental_procurement('31120000-0000-0000-0000-000000000312', '31120000-0000-0000-0000-000000000302', '2026-02-01', '2026-02-28', '[{"id":"31120000-0000-0000-0000-000000000322","name":"Pump","quantity":1,"rate":5}]')$$, 'a rental whose work order was cancelled can still be extended');
 select is((select work_order_id from procurements where id = '31120000-0000-0000-0000-000000000312'), null::uuid, 'without the cancelled work order');
 reset role;
-
--- site cash: a 1,000 advance, then a claim of 600 against it
-set local session_replication_role = replica;
-insert into imprest_floats (id, org_id, project_id, custodian_id, float_amount, currency, created_by) values ('31120000-0000-0000-0000-000000000501', '31120000-0000-0000-0000-00000000000a', '31120000-0000-0000-0000-0000000000c1', '31120000-0000-0000-0000-0000000000a1', 9000, 'IDR', '31120000-0000-0000-0000-0000000000a1');
-insert into expense_claims (id, org_id, kind, claimant_id, project_id, budget_category, title, amount, currency, status, submitted_at, approved_at, imprest_float_id, imprest_month, advance_id) values
-  ('31120000-0000-0000-0000-000000000511', '31120000-0000-0000-0000-00000000000a', 'advance', '31120000-0000-0000-0000-0000000000a2', '31120000-0000-0000-0000-0000000000c1', 'Labor', 'cash out', 1000, 'IDR', 'Paid', now(), now(), '31120000-0000-0000-0000-000000000501', '2026-05-01', null),
-  ('31120000-0000-0000-0000-000000000512', '31120000-0000-0000-0000-00000000000a', 'claim', '31120000-0000-0000-0000-0000000000a2', '31120000-0000-0000-0000-0000000000c1', 'Labor', 'against it', 600, 'IDR', 'Submitted', now(), null, '31120000-0000-0000-0000-000000000501', '2026-05-01', '31120000-0000-0000-0000-000000000511');
-select is(imprest_drawn('31120000-0000-0000-0000-000000000501', '2026-05-01', 'Labor'), 1000::numeric, 'the advance is drawn');
-update expense_claims set status = 'Approved' where id = '31120000-0000-0000-0000-000000000512';
-select is(imprest_drawn('31120000-0000-0000-0000-000000000501', '2026-05-01', 'Labor'), 1000::numeric, 'approving the claim against it draws nothing more');
-update expense_claims set status = 'Paid', advance_applied = 600 where id = '31120000-0000-0000-0000-000000000512';
-select is(imprest_drawn('31120000-0000-0000-0000-000000000501', '2026-05-01', 'Labor'), 1000::numeric, 'and paying it changes nothing either');
-update expense_claims set status = 'Approved', advance_applied = 0, amount = 1500 where id = '31120000-0000-0000-0000-000000000512';
-select is(imprest_drawn('31120000-0000-0000-0000-000000000501', '2026-05-01', 'Labor'), 1500::numeric, 'a claim above the advance draws its own amount, never less');
-set local session_replication_role = origin;
 
 -- The guard for this kind of fault: every reader of what PMO paid on a project reads the claims and the issued stock too.
 select is((select coalesce(string_agg(x.f, ', '), '') from unnest(array['project_finance_actuals(uuid)', 'project_pmo_spent_position(uuid)', 'project_pmo_paid_by_category(uuid,date,date)', 'project_pmo_positions(uuid[])']) x(f)
