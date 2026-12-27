@@ -165,6 +165,7 @@ select is((select sum(amount) from stock_issue_cost_lines('25190000-0000-0000-00
 select is((get_project_finances('25190000-0000-0000-0000-0000000000d1')->'actuals'->>'total')::numeric,1550::numeric,'AC-ISC-002 project excludes stocked bill and includes 450 consumed plus direct delivery 1100');
 select is((select spent from project_pmo_positions(array['25190000-0000-0000-0000-0000000000d1']::uuid[])),1550::numeric,'AC-ISC-002 dashboard same source');
 select is((select amount from project_pmo_spent_position('25190000-0000-0000-0000-0000000000d1')),1550::numeric,'AC-ISC-002 single-project position same source');
+select is((select sum(amount) from project_pmo_paid_by_category('25190000-0000-0000-0000-0000000000d1')),1550::numeric,'#3801 the budget table holds the issued stock too');
 select is((select sum(amount::numeric) from work_order_cost_amounts('25190000-0000-0000-0000-0000000000d1') where reason in ('counted','unassigned','split-when-custom')),1550::numeric,'AC-ISC-002 work order totals reconcile project');
 select pg_temp.act_as('25190000-0000-0000-0000-0000000000b1');
 select is((select count(*) from stock_issue_cost_settings),0::bigint,'AC-ISC-004 settings isolated');

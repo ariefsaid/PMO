@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "project_paid_claims_scoped(uuid[],date,date)"
+  ]
+}

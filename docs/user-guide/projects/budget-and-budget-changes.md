@@ -54,7 +54,8 @@ Open the project, then the **Budget** tab.
 ### Reading the budget
 
 - **Budget vs actual by category** lists each category's budget, what is spent, what is
-  committed in open orders, what is left, and **% used**.
+  committed in open orders, what is left, and **% used**. Without an accounting system, spent is the
+  project's paid purchases, paid expense claims, issued stock and internal equipment charges.
 - **Forecast** (a view beside **Budget vs actual**, available when an accounting system is
   connected or the project's own paid purchases are used) adds, per financial year, the **Cost
   to finish** the manager estimates and the **Forecast final**.
@@ -152,6 +153,8 @@ Buka proyek, lalu tab **Anggaran**.
 
 - **Anggaran vs aktual per kategori** memuat anggaran tiap kategori, yang terpakai, yang
   terikat di pesanan terbuka, sisanya, dan **% digunakan**.
+  Tanpa sistem akuntansi, yang terpakai adalah pembelian yang sudah dibayar, klaim biaya yang sudah
+  dibayar, stok yang dikeluarkan, dan biaya peralatan internal proyek itu.
 - **Proyeksi** (tampilan di samping **Anggaran vs aktual**, tersedia bila sistem akuntansi
   terhubung atau pembelian yang sudah dibayar di PMO dipakai) menambahkan, per tahun fiskal,
   **Biaya penyelesaian** yang diestimasi manajer dan **Proyeksi akhir**.
