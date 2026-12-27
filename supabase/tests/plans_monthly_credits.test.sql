@@ -189,8 +189,9 @@ select is(public.plan_monthly_ai_allowance_tick('2026-02-01'::date), 0,
 -- ── Scheduled the way this repo schedules jobs (0094 / 0564 pattern) ────────────────────────────
 select is((select count(*)::int from cron.job where jobname = 'plan-monthly-ai-allowance'), 1,
   'AC-PLN-011 the monthly grant is registered as a pg_cron job');
-select ok((select schedule from cron.job where jobname = 'plan-monthly-ai-allowance') like '%1 * *',
-  'AC-PLN-011 the job runs on the first day of the month');
+-- 3106: the tick runs on each of the first seven days, so a failed night is made up. The month is still granted once (above).
+select is((select schedule from cron.job where jobname = 'plan-monthly-ai-allowance'), '13 1 1-7 * *',
+  'AC-PLN-011 ...and it runs in the first week of every month');
 
 -- A NULL period uses the current month, and stays idempotent on a second call.
 select cmp_ok(public.plan_monthly_ai_allowance_tick(), '>=', 3,
