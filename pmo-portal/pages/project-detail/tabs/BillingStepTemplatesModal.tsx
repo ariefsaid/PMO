@@ -17,6 +17,7 @@ import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import type { StepInput, StepTemplate } from '@/src/lib/db/billingSteps';
+import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 
 /**
  * The organisation's billing step templates (#2680, docs/specs/claim-billing-steps.spec.md FR-CBS-001/051): named lists of steps a
@@ -50,6 +51,9 @@ const TemplateForm: React.FC<{ template: StepTemplate | null; onClose: () => voi
   const roleName = useBuiltInRoleName();
   const refusalText = useRefusalText();
   const { save } = useStepTemplateMutations();
+  const staleSaveError = useStaleSaveError(onClose);
+  // #3797: the template's steps as this form started from them; a new template has none to compare.
+  const [openedStepIds] = useState(() => (template ? template.steps.flatMap((s) => (s.templateStepId ? [s.templateStepId] : [])) : undefined));
   const nextKey = useRef(0);
   const [name, setName] = useState(template?.name ?? '');
   const [rows, setRows] = useState<Row[]>(() => (template?.steps ?? []).map((s) => toRow(s, nextKey.current++)));
@@ -68,11 +72,11 @@ const TemplateForm: React.FC<{ template: StepTemplate | null; onClose: () => voi
     setErrors(next);
     if (next.name || next.steps || next.targets) return;
     try {
-      await save.mutateAsync({ templateId: template?.id ?? null, name: name.trim(), steps: rows.map(toStep) });
+      await save.mutateAsync({ templateId: template?.id ?? null, name: name.trim(), steps: rows.map(toStep), openedStepIds });
       onClose();
     } catch (err) {
       const r = refusalText(err);
-      setSubmitError(r.known ? { headline: r.headline, detail: r.detail || undefined } : classifyMutationError(err));
+      setSubmitError(staleSaveError(err, r.known ? { headline: r.headline, detail: r.detail || undefined } : classifyMutationError(err)));
     }
   };
 

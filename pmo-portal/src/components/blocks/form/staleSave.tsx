@@ -1,21 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/src/lib/queryClient';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
+import { useRefusalLine, useRefusalText } from '@/src/lib/refusals';
+import { isStaleRefusal } from '@/src/lib/staleRefusal';
 import type { SubmitError } from './types';
 
-/**
- * The refusal codes that mean "the record changed after you opened it" (#3797). A form that saves a record or a list from a
- * copy it opened shows these as a recoverable error: the typed values stay, and the person may reload. A new function that
- * refuses an older copy adds its code here and its sentence to `refusals.json` (en and id).
- */
-export const STALE_REFUSAL_CODES: readonly string[] = ['SAV_CHANGED', 'PRG_STALE'];
-
-export function isStaleRefusal(err: unknown): boolean {
-  const code = parseRefusal(err)?.code;
-  return code !== undefined && STALE_REFUSAL_CODES.includes(code);
-}
+export { STALE_REFUSAL_CODES, isStaleRefusal } from '@/src/lib/staleRefusal';
 
 /**
  * For a form's save error: `(err, fallback) => SubmitError`. An older-copy refusal reads in the person's language, with a Reload
@@ -37,5 +28,28 @@ export function useStaleSaveError(onReload: () => void): (err: unknown, fallback
         </Button>
       ),
     };
+  };
+}
+
+/**
+ * For a settings editor that shows the saved list until the first edit (#3797): the copy the person started from. `begin()` at every
+ * edit fixes it at the first one, `ids` is what to send with the save, and `clear()` after a save or a reset starts the next copy.
+ * A background refresh of the saved list does not move it, so a colleague's save is seen by the database, not hidden here.
+ */
+export function useOpenedIds(saved: readonly string[] | undefined) {
+  const [opened, setOpened] = useState<readonly string[] | null>(null);
+  return { ids: opened ?? saved, begin: () => setOpened((cur) => cur ?? saved ?? null), clear: () => setOpened(null) };
+}
+
+/**
+ * `useStaleSaveError` for an editor with one line of error text (a settings page). An older-copy refusal reads in the person's
+ * language and refreshes the cached data, so a reset shows the colleague's list; any other failure keeps the caller's `fallback`.
+ */
+export function useStaleSaveLine(): (err: unknown, fallback: string) => string {
+  const line = useRefusalLine();
+  return (err, fallback) => {
+    if (!isStaleRefusal(err)) return fallback;
+    void queryClient.invalidateQueries();
+    return line(err);
   };
 }

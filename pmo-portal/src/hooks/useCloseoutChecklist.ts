@@ -14,7 +14,7 @@ export function useSaveCloseoutTemplate() {
   const qc = useQueryClient();
   const orgId = useOrgId();
   return useMutation({
-    mutationFn: (items: CloseoutTemplateItem[]) => repositories.closeoutChecklist.setTemplate(items),
+    mutationFn: ({ items, openedItemIds }: { items: CloseoutTemplateItem[]; openedItemIds?: readonly string[] }) => repositories.closeoutChecklist.setTemplate(items, openedItemIds),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['closeout-template', orgId] }); },
   });
 }

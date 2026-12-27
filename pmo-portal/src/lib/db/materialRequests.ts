@@ -602,13 +602,17 @@ export async function listStepPins(projectId: string): Promise<StepPin[]> {
 const toLinesJson = (lines: MaterialRequestLineInput[]): Json =>
   lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity, over_plan_reason: l.overPlanReason }));
 
-/** FR-MRQ-001/004: create (id null) or edit a draft; a replayed create with the same client id returns the first. */
-export async function saveMaterialRequestDraft(id: string | null, header: MaterialRequestHeader, lines: MaterialRequestLineInput[], clientRequestId?: string): Promise<string> {
+/**
+ * FR-MRQ-001/004: create (id null) or edit a draft; a replayed create with the same client id returns the first.
+ * `openedLineIds` = the draft's line ids as the form started from them: the database refuses an older copy (SAV_CHANGED, #3797).
+ */
+export async function saveMaterialRequestDraft(id: string | null, header: MaterialRequestHeader, lines: MaterialRequestLineInput[], clientRequestId?: string, openedLineIds?: readonly string[]): Promise<string> {
   const { data, error } = await supabase.rpc('mrq_save_draft', {
     p_request_id: nullableArg(id),
     p_header: { work_order_id: header.workOrderId, needed_by: nullableArg(header.neededBy), to_warehouse_id: nullableArg(header.toWarehouseId), note: nullableArg(header.note), ...(header.sectionId ? { section_id: header.sectionId } : {}) },
     p_lines: toLinesJson(lines),
     p_client_request_id: nullableArg(clientRequestId ?? null),
+    ...(openedLineIds ? { p_expected_line_ids: [...openedLineIds] } : {}),
   });
   if (error) fail(error);
   return String(data);
@@ -645,11 +649,13 @@ export async function setMaterialRequestManifestNumber(id: string, manifest: str
   if (error) fail(error);
 }
 
-export async function setApprovalChain(steps: ChainStepInput[]): Promise<void> {
+/** `openedStepIds` = the chain's step ids as the editor started from them: the database refuses an older copy (SAV_CHANGED, #3797). */
+export async function setApprovalChain(steps: ChainStepInput[], openedStepIds?: readonly string[]): Promise<void> {
   const { error } = await supabase.rpc('mrq_set_chain', {
     p_steps: steps.map((s) => (s.jobRole
       ? { job_role: s.jobRole, label: s.label, only_over_plan: s.onlyOverPlan }
       : { role: s.role, label: s.label, only_over_plan: s.onlyOverPlan })),
+    ...(openedStepIds ? { p_expected_step_ids: [...openedStepIds] } : {}),
   });
   if (error) fail(error);
 }

@@ -79,6 +79,19 @@ describe('WorkOrderPlanModal', () => {
     ] });
   });
 
+  it('#3797 sends only the figures the person changed, so a figure a colleague saved meanwhile is not put back', async () => {
+    const onClose = vi.fn();
+    render(<WorkOrderPlanModal projectId="p1" workOrder={wo('A', 'WO-1')} onClose={onClose}
+      plans={[
+        { id: 'pl1', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '100.00', note: null },
+        { id: 'pl2', workOrderId: 'A', disciplineId: null, kind: 'indirect_budget', value: '50.00', note: null },
+      ]} />);
+    fireEvent.change(screen.getByLabelText('Crew hours'), { target: { value: '8' } });
+    fireEvent.submit(screen.getByLabelText('Crew hours').closest('form') as HTMLFormElement);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(h.saveBatch).toHaveBeenCalledWith({ workOrderId: 'A', changes: [{ kind: 'crew_hours', value: '8', note: null }] });
+  });
+
   it('saves multiple changes as one operation', async () => {
     const onClose = vi.fn();
     render(<WorkOrderPlanModal projectId="p1" workOrder={wo('A', 'WO-1')} onClose={onClose} plans={[]} />);

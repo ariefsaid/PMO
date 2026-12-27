@@ -18,7 +18,7 @@
     "qcr_request_count(uuid)",
     "qcr_return(uuid,text)",
     "qcr_submit(uuid)",
-    "qcr_update_draft(uuid,jsonb,text)",
+    "qcr_update_draft(uuid,jsonb,text,uuid[])",
     "qcr_withdraw(uuid,text)",
     "qcr_work_order_budget(uuid)",
     "record_quantity_forecast(uuid,numeric,text)"

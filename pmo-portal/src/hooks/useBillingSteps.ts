@@ -17,8 +17,8 @@ export function useStepTemplateMutations() {
   const orgId = useOrgId();
   const invalidate = () => { void qc.invalidateQueries({ queryKey: ['billing-step-templates', orgId] }); };
   const save = useMutation({
-    mutationFn: ({ templateId, name, steps }: { templateId: string | null; name: string; steps: StepInput[] }) =>
-      repositories.billingStages.saveStepTemplate(templateId, name, steps),
+    mutationFn: ({ templateId, name, steps, openedStepIds }: { templateId: string | null; name: string; steps: StepInput[]; openedStepIds?: readonly string[] }) =>
+      repositories.billingStages.saveStepTemplate(templateId, name, steps, openedStepIds),
     onSuccess: invalidate,
   });
   const saveWorkOrder = useMutation({

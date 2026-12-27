@@ -50,8 +50,8 @@ it('the closer read waits for the flag; a save replaces the list whole and refre
   const { result } = renderHook(() => useSaveCloseoutTemplate(), { wrapper: w });
   h.setTemplate.mockResolvedValue(undefined);
   const items = [{ name: 'Handover', required: true }] as never;
-  await act(async () => { await result.current.mutateAsync(items); });
-  expect(h.setTemplate).toHaveBeenCalledWith(items);
+  await act(async () => { await result.current.mutateAsync({ items, openedItemIds: ['i1'] }); });
+  expect(h.setTemplate).toHaveBeenCalledWith(items, ['i1']);
   expect(spy).toHaveBeenCalledWith({ queryKey: ['closeout-template', 'org-1'] });
 });
 

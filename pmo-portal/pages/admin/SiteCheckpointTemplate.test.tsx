@@ -6,13 +6,13 @@ import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin
 import SiteCheckpointTemplate from './SiteCheckpointTemplate';
 
 const h = vi.hoisted(() => ({
-  allowed: true, failed: false, save: vi.fn(),
+  allowed: true, failed: false, save: vi.fn(), opened: undefined as unknown,
   data: [{ name: 'Start', due_time: '08:00', grace_minutes: 5, photo_required: true, marks_work_start: true }],
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.allowed }));
 vi.mock('@/src/hooks/useSiteCheckpoints', () => ({
   useCheckpointList: () => ({ data: h.data, isError: h.failed, refetch: vi.fn() }),
-  useSetCheckpointList: () => ({ mutateAsync: h.save, isPending: false }),
+  useSetCheckpointList: () => ({ mutateAsync: (v: { items: unknown; openedItemIds?: string[] }) => { h.opened = v.openedItemIds; return h.save(v.items); }, isPending: false }),
 }));
 
 const view = () => <ToastProvider><SettingsSaveProvider><SiteCheckpointTemplate /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>;
@@ -66,6 +66,24 @@ it('does not replace changed checkpoints and reloads the latest saved rows on re
     await userEvent.click(screen.getByRole('button', { name: 'Reload saved values' }));
     expect(screen.getByLabelText('Name')).toHaveValue('New shift');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  } finally {
+    h.data = previous;
+  }
+
+});
+
+it('#3797 sends the ids of the checkpoints it opened, so a colleague\'s save is refused by the database', async () => {
+  const user = userEvent.setup();
+  h.allowed = true;
+  h.save.mockClear();
+  const previous = h.data;
+  h.data = [{ id: 'c1', name: 'Start', due_time: '08:00', grace_minutes: 5, photo_required: true, marks_work_start: true }] as never;
+  try {
+    render(view());
+    await user.type(screen.getByLabelText('Name'), ' up');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalled());
+    expect(h.opened).toEqual(['c1']);
   } finally {
     h.data = previous;
   }

@@ -4,7 +4,7 @@ import type { CloseoutTemplateItem, WaitingCloseoutItem, WorkOrderCloseoutItem, 
 export interface CloseoutChecklistRepository {
   assignOwner(itemId: string, ownerRole: string): Promise<void>;
   getTemplate(): Promise<CloseoutTemplateItem[]>;
-  setTemplate(items: CloseoutTemplateItem[]): Promise<number>;
+  setTemplate(items: CloseoutTemplateItem[], openedItemIds?: readonly string[]): Promise<number>;
   listItems(workOrderId: string): Promise<WorkOrderCloseoutItem[]>;
   /** Open, targeted items on Issued work orders — one batch read for the work-orders list's overdue count (#2800). */
   listOpenDue(): Promise<OpenCloseoutDueRow[]>;

@@ -1,3 +1,4 @@
+import { isStaleRefusal, useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
 import { DecisionSurface } from '@/src/components/blocks/DecisionNotice';
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -124,6 +125,9 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState<Record<string, { quantity: string; reason: string }>>({});
+  // #3797: the line ids the edit started from. The database refuses the save when a colleague saved the lines since.
+  const [openedLineIds, setOpenedLineIds] = useState<string[] | undefined>(undefined);
+  const staleLine = useStaleSaveLine();
 
   const currency = workOrder?.currency ?? 'XXX';
   const money = (v: string) => formatCurrency(Number(v), currency, { precision: 'minor' });
@@ -136,6 +140,8 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
 
   const run = async (work: () => Promise<unknown>, success: string) => {
     try { await work(); toast(success, workOrder?.label ?? '', 'success'); return true; } catch (err) {
+      // An older copy (#3797): the typed values stay in the form, the saved lines are read again, and the person starts the edit anew.
+      if (isStaleRefusal(err)) { toast(staleLine(err, ''), workOrder?.label ?? '', 'warning'); return false; }
       const { headline, detail: d } = classifyMutationError(err);
       toast(headline, d, 'warning');
       setDialogError(d ? joinSentences(headline, d) : headline);
@@ -148,6 +154,7 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
       if (!ok) return;
     }
     setEdits(Object.fromEntries(lines.map((l) => [l.id, { quantity: unitCostFieldText(String(l.requested_quantity)), reason: l.reason }])));
+    setOpenedLineIds(lines.map((l) => l.id));
     setEditing(true);
   };
   const editErrors = lines.map((l) => {
@@ -159,6 +166,7 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
     const ok = await run(() => m.updateDraft.mutateAsync({
       id: request.id,
       lines: lines.map((l) => ({ boqItemId: l.boq_item_id, requestedQuantity: readQuantity(edits[l.id].quantity), reason: edits[l.id].reason.trim() })),
+      openedLineIds,
     }), t('toast.saved', 'Saved'));
     if (ok) setEditing(false);
   };

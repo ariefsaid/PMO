@@ -18,6 +18,8 @@ function fail(error: { message: string; code?: string; details?: string | null }
 }
 
 export interface StageTemplateInput {
+  /** A saved stage's id, set by the read: the ids of the list a form opened are the version the database compares (#3797). Never sent. */
+  id?: string;
   name: string;
   clientSide: boolean;
   /** Target whole days, 1 to 365 (#2592); null = no target, never overdue. */
@@ -128,30 +130,34 @@ const stagesPayload = (stages: StageTemplateInput[]) => stages.map((s) => ({
   documents: s.documents.map((d) => ({ name: d.name, required: d.required })),
 }));
 
-export async function setBillingStageTemplate(projectId: string, stages: StageTemplateInput[]): Promise<number> {
+/** `openedStageIds` = the stage ids as the form started from them: the database refuses an older copy (SAV_CHANGED, #3797). */
+export async function setBillingStageTemplate(projectId: string, stages: StageTemplateInput[], openedStageIds?: readonly string[]): Promise<number> {
   const { data, error } = await supabase.rpc('set_billing_stage_template', {
     p_project: projectId,
     p_stages: stagesPayload(stages),
+    ...(openedStageIds ? { p_expected_stage_ids: [...openedStageIds] } : {}),
   });
   if (error) fail(error);
   return Number(data);
 }
 
-export async function setProjectBillingTerms(projectId: string, stages: StageTemplateInput[], day: number | null, warnDays: number, pct: number): Promise<void> {
+export async function setProjectBillingTerms(projectId: string, stages: StageTemplateInput[], day: number | null, warnDays: number, pct: number, openedStageIds?: readonly string[]): Promise<void> {
   const { error } = await supabase.rpc('set_project_billing_terms', {
     p_project: projectId,
     p_stages: stagesPayload(stages),
     p_day: day as number, p_warn_days: warnDays, p_pct: pct,
+    ...(openedStageIds ? { p_expected_stage_ids: [...openedStageIds] } : {}),
   });
   if (error) fail(error);
 }
 
 export async function getBillingStageTemplate(projectId: string): Promise<StageTemplateInput[]> {
   const { data, error } = await supabase.from('billing_stage_templates')
-    .select('position,name,client_side,target_days,optional,invoice_step,owner_role,documents:billing_stage_template_documents(position,name,required)')
+    .select('id,position,name,client_side,target_days,optional,invoice_step,owner_role,documents:billing_stage_template_documents(position,name,required)')
     .eq('project_id', projectId).order('position').limit(STAGE_LIMIT);
   if (error) fail(error);
   return (data ?? []).map((s) => ({
+    ...(s.id ? { id: s.id } : {}),
     name: s.name,
     clientSide: s.client_side,
     targetDays: s.target_days,

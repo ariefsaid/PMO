@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -110,6 +110,20 @@ describe('quantity change request record', () => {
     expect(shell).toContainElement(screen.getByTestId('qcr-status'));
     expect(shell).toContainElement(screen.getByTestId('qcr-lines'));
     expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
+  });
+
+  it('#3797 saving edited lines sends the line ids it opened, and a colleague\'s save is told in words with the edit kept', async () => {
+    h.detail = make('draft');
+    h.userId = 'pm';
+    h.realRole = 'Project Manager';
+    h.m.updateDraft.mutateAsync.mockRejectedValueOnce(Object.assign(new Error('SAV_CHANGED: this request changed since it was opened'), { code: 'SAV02' }));
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Request actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(h.m.updateDraft.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'q1', openedLineIds: ['l1'] })));
+    expect(await screen.findByText(/changed since you opened it/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();   // still editing: the typed values stay
   });
 
   it('AC-QCR-023 shows the exact value change (1,100 - 1,000 at 50,000 = 5,000,000.00)', () => {

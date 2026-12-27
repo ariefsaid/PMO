@@ -1,3 +1,4 @@
+import { isStaleRefusal } from '@/src/lib/staleRefusal';
 import { useBudgetFirstContent } from './project-detail/BudgetFirstContentContext';
 import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
@@ -116,13 +117,14 @@ function sourceWitnesses(version: BudgetVersionWithItems): DistributionSourceWit
 
 function canonicalBudgetPlan(plan: BudgetDistributionPlan | null): string {
   if (!plan) return 'null';
+  const { updatedAt: _version, ...content } = plan;   // the save time is not part of what a plan says
   const rows = [...plan.rows].sort((left, right) => left.category.localeCompare(right.category) || left.ordinal - right.ordinal || left.fiscal_year.localeCompare(right.fiscal_year));
   const sortKeys = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(sortKeys);
     if (typeof value !== 'object' || value === null) return value;
     return Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([left], [right]) => left.localeCompare(right)).map(([key, entry]) => [key, sortKeys(entry)]));
   };
-  return JSON.stringify(sortKeys({ ...plan, rows }));
+  return JSON.stringify(sortKeys({ ...content, rows }));
 }
 
 function expectedModeSnapshot(request: BudgetModeSwitchRequest, projectId: string, versionNumber: number): AuthoringSnapshotExpectation {
@@ -436,7 +438,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       toast(headline, detail, 'warning');
     }
   };
-  const saveDistribution = async (plan: BudgetDistributionPlan, source: DistributionSourceWitness[]) => {
+  const saveDistribution = async (plan: BudgetDistributionPlan, source: DistributionSourceWitness[], openedUpdatedAt?: string) => {
     if (!draftVersion) return false;
     const expected: AuthoringSnapshotExpectation = {
       projectId,
@@ -446,7 +448,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       distribution: plan,
     };
     try {
-      await mutations.saveDistribution.mutateAsync({ versionId: draftVersion.id, plan });
+      await mutations.saveDistribution.mutateAsync({ versionId: draftVersion.id, plan, openedUpdatedAt });
       setAuthoringRecovery({ kind: 'saved-read-failed', versionId: draftVersion.id, expected });
       setDraftEditorOpen(true);
       const refreshed = await refreshAuthoringSnapshot(draftVersion.id, expected);
@@ -460,7 +462,8 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       toast(t('projectDetail.budget.distributionSavedToast', 'Fiscal-year distribution saved'), undefined, 'success');
       return true;
     } catch (error) {
-      if ((error as { code?: string })?.code === '40001') {
+      // 40001: the source lines moved. SAV_CHANGED (#3797): a colleague saved a distribution since this one was opened. Both read the budget again.
+      if ((error as { code?: string })?.code === '40001' || isStaleRefusal(error)) {
         setDraftEditorOpen(true);
         setAuthoringRecovery({ kind: 'stale-read-failed', versionId: draftVersion.id });
         const refreshed = await refreshAuthoringSnapshot(draftVersion.id);

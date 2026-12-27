@@ -273,8 +273,8 @@ export function useBudgetMutations(projectId: string) {
   /** #1472 S6A: persists the confirmed snapshot; on success the shared invalidation re-reads the
    *  plan, the version list, the precheck and project finances. No optimistic save — a rejection
    *  leaves the prior cached plan untouched for re-review. */
-  const saveDistribution = useMutation<void, Error, { versionId: string; plan: BudgetDistributionPlan }>({
-    mutationFn: ({ versionId, plan }) => repositories.budget.saveDistribution(versionId, plan),
+  const saveDistribution = useMutation<void, Error, { versionId: string; plan: BudgetDistributionPlan; openedUpdatedAt?: string }>({
+    mutationFn: ({ versionId, plan, openedUpdatedAt }) => repositories.budget.saveDistribution(versionId, plan, openedUpdatedAt),
     onSuccess: invalidateBoth,
   });
 

@@ -15,7 +15,7 @@
     "set_equipment_plan_settings(boolean,text,boolean)",
     "upsert_equipment_plan_category(uuid,text,text,integer)",
     "set_equipment_plan_category_active(uuid,boolean)",
-    "save_equipment_plan(uuid,uuid,date,jsonb)",
+    "save_equipment_plan(uuid,uuid,date,jsonb,jsonb)",
     "submit_equipment_plan(uuid)",
     "reopen_equipment_plan(uuid)",
     "reject_equipment_plan(uuid,text)",

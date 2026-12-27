@@ -1134,7 +1134,7 @@ describe('delegation — methods pass args through and return the DAL result', (
     await expect(repositories.budget.getDistribution('v1')).resolves.toBe(plan);
     expect(budgetsDal.getBudgetDistribution).toHaveBeenCalledWith('v1');
     await repositories.budget.saveDistribution('v1', plan);
-    expect(budgetsDal.saveBudgetDistribution).toHaveBeenCalledWith('v1', plan);
+    expect(budgetsDal.saveBudgetDistribution).toHaveBeenCalledWith('v1', plan, undefined);
 
     await repositories.budget.cloneVersion('v1');
     expect(budgetsDal.cloneVersion).toHaveBeenCalledWith('v1');

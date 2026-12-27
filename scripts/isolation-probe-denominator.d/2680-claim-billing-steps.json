@@ -16,7 +16,7 @@
     "overdue_billing_steps_by_claim(uuid)",
     "remove_claim_billing_step(uuid,text)",
     "renumber_claim_steps(uuid,uuid[],date)",
-    "save_billing_step_template(uuid,text,jsonb)",
+    "save_billing_step_template(uuid,text,jsonb,uuid[])",
     "update_claim_billing_step(uuid,jsonb)"
   ]
 }

@@ -705,6 +705,16 @@ describe('a returned request opens with what was typed and why it came back (fix
     expect(await screen.findByDisplayValue('Extra slab pour')).toBeInTheDocument();
     expect(screen.getByTestId('mrq-returned-reason')).toHaveTextContent('Split the pour over two days');
   });
+  it('#3797 saving an edited draft sends the line ids it opened, and another tab\'s save is told in words with the form kept', async () => {
+    h.existing = { ...returned(), neededBy: '2099-11-25', lines: [{ id: 'l1', itemId: 'i1', quantity: 2, overPlanReason: null }] };
+    h.saveDraft.mutateAsync.mockRejectedValueOnce(Object.assign(new Error('SAV_CHANGED: this request changed since it was opened'), { code: 'SAV02' }));
+    render(<MemoryRouter initialEntries={['/material-requests/r1/edit']}><ToastProvider><Routes>
+      <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
+    </Routes></ToastProvider></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(h.saveDraft.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1', openedLineIds: ['l1'] })));
+    expect(await screen.findByText(/changed since you opened it/i)).toBeInTheDocument();
+  });
   it('keeps a saved reason without marking it required when the request is within plan', async () => {
     h.existing = { ...returned(), lines: [{ id: 'l1', itemId: 'i1', quantity: 2, overPlanReason: 'Kept for later' }] };
     render(<MemoryRouter initialEntries={['/material-requests/r1/edit']}><ToastProvider><Routes>

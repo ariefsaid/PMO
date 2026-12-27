@@ -7,7 +7,7 @@ import { wrap } from './repositoryErrors';
 
 export type { PlanSettings, PlanCategory, PlanCategoryInput, PlanLine, PlanLineInput, EquipmentPlan, PlanStatus, ApprovalStep,
   PlanRouteKind, PlanApprover, PlanApprovalRoute } from '@/src/lib/db/equipmentPlans';
-export { monthStart, monthEnd, planTotal } from '@/src/lib/db/equipmentPlans';
+export { monthStart, monthEnd, planTotal, openedPlanLines } from '@/src/lib/db/equipmentPlans';
 
 export const equipmentPlanRepository = {
   settings: () => wrap(() => dal.getPlanSettings()),

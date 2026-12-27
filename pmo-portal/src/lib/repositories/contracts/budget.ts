@@ -51,7 +51,7 @@ export interface BudgetRepository {
   getDistribution(versionId: string): Promise<BudgetDistributionPlan | null>;
   /** #1472 S6A: persists one snapshot atomically via `save_budget_distribution` (0577). Amounts are
    *  exact decimal strings; org scope is stamped server-side and is never a client argument. */
-  saveDistribution(versionId: string, plan: BudgetDistributionPlan): Promise<void>;
+  saveDistribution(versionId: string, plan: BudgetDistributionPlan, openedUpdatedAt?: string): Promise<void>;
   /** #1472 B2: atomically changes a Draft's mode after comparing its complete exact source witness. */
   switchDraftMode(
     versionId: string,

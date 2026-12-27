@@ -52,6 +52,13 @@ describe('BillingTermsModal', () => {
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
     expect(h.loadTemplate).toHaveBeenCalledWith('tpl-1');
   });
+  it('#3797 saves with the ids of the stages it opened, so the database refuses it when a colleague saved the stages since', async () => {
+    h.data = { ...(h.data as { terms: unknown }), stages: [{ id: 's1', name: 'Measure', clientSide: false, documents: [] }, { id: 's2', name: 'Approve', clientSide: true, documents: [] }] };
+    const { user } = renderIt();
+    await user.type(screen.getAllByRole('textbox', { name: 'Stage name' })[0], ' again');
+    await user.click(screen.getByRole('button', { name: 'Save billing terms' }));
+    expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ openedStageIds: ['s1', 's2'] }));
+  });
   it('blocks editing and saving until failed terms are retried successfully', async () => {
     const existing = h.data;
     h.data = null;

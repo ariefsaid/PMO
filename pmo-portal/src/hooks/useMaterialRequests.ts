@@ -132,8 +132,8 @@ export function useMaterialRequestMutations() {
   const opts = { onSuccess: refresh };
   return {
     saveDraft: useMutation({
-      mutationFn: (a: { id: string | null; header: MaterialRequestHeader; lines: MaterialRequestLineInput[]; clientRequestId?: string }) =>
-        repo.saveDraft(a.id, a.header, a.lines, a.clientRequestId), ...opts,
+      mutationFn: (a: { id: string | null; header: MaterialRequestHeader; lines: MaterialRequestLineInput[]; clientRequestId?: string; openedLineIds?: readonly string[] }) =>
+        repo.saveDraft(a.id, a.header, a.lines, a.clientRequestId, a.openedLineIds), ...opts,
     }),
     submit: useMutation({ mutationFn: (a: { id: string; clientRequestId?: string }) => repo.submit(a.id, a.clientRequestId), ...opts }),
     decide: useMutation({
@@ -152,7 +152,7 @@ export function useMaterialRequestMutations() {
     cancel: useMutation({ mutationFn: (a: { id: string; reason?: string | null }) => repo.cancel(a.id, a.reason), ...opts }),
     retryTransfer: useMutation({ mutationFn: (a: { id: string; sourceWarehouseId: string }) => repo.retryTransfer(a.id, a.sourceWarehouseId), ...opts }),
     setManifestNumber: useMutation({ mutationFn: (a: { id: string; manifest: string }) => repo.setManifestNumber(a.id, a.manifest), ...opts }),
-    setChain: useMutation({ mutationFn: (steps: ChainStepInput[]) => repo.setChain(steps), ...opts }),
+    setChain: useMutation({ mutationFn: ({ steps, openedStepIds }: { steps: ChainStepInput[]; openedStepIds?: readonly string[] }) => repo.setChain(steps, openedStepIds), ...opts }),
     setCutoff: useMutation({ mutationFn: (c: string | null) => repo.setCutoff(c), ...opts }),
     setMinLead: useMutation({ mutationFn: (d: number) => repo.setMinLead(d), ...opts }),
     setDeliveryNoteSettings: useMutation({

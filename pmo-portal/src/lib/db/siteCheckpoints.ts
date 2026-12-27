@@ -10,6 +10,8 @@ import { isRec as isObj, wireValidator } from '@/src/lib/wireDoc';
  * never sent. org_id is never sent. A jsonb read is validated field by field rather than defaulted.
  */
 export interface CheckpointTemplateItem {
+  /** A saved checkpoint's id, set by the read: the ids of the list a form opened are the version the database compares (#3797). Never sent. */
+  id?: string;
   name: string;
   marks_work_start: boolean;
   due_time: string; // HH:MM
@@ -43,24 +45,29 @@ const hhmm = (v: unknown): string => str(v, 'checkpoint time').slice(0, 5);
 
 export async function getCheckpointList(): Promise<CheckpointTemplateItem[]> {
   const { data, error } = await supabase.from('site_checkpoint_templates')
-    .select('position, name, marks_work_start, due_time, grace_minutes, photo_required').order('position', { ascending: true }).limit(12);
+    .select('id, position, name, marks_work_start, due_time, grace_minutes, photo_required').order('position', { ascending: true }).limit(12);
   if (error) fail(error);
   if (!Array.isArray(data)) return malformed('checkpoint list');
   return data.map((r: unknown) => {
     if (!isObj(r)) return malformed('checkpoint');
     return {
+      ...(r.id ? { id: str(r.id, 'checkpoint id') } : {}),
       name: str(r.name, 'checkpoint name'), marks_work_start: bool(r.marks_work_start, 'checkpoint flag'), due_time: hhmm(r.due_time),
       grace_minutes: num(r.grace_minutes, 'checkpoint grace'), photo_required: bool(r.photo_required, 'checkpoint photo flag'),
     };
   });
 }
 
-/** Replaces the whole list (Admin only, server-checked). An empty list switches the feature off. */
-export async function setCheckpointList(items: CheckpointTemplateItem[]): Promise<number> {
+/**
+ * Replaces the whole list (Admin only, server-checked). An empty list switches the feature off. `openedItemIds` = the checkpoint ids as the
+ * form started from them: the database refuses an older copy (SAV_CHANGED, #3797).
+ */
+export async function setCheckpointList(items: CheckpointTemplateItem[], openedItemIds?: readonly string[]): Promise<number> {
   const { data, error } = await supabase.rpc('set_site_checkpoint_list', {
     p_items: items.map((i) => ({
       name: i.name, marks_work_start: i.marks_work_start, due_time: i.due_time, grace_minutes: i.grace_minutes, photo_required: i.photo_required,
     })),
+    ...(openedItemIds ? { p_expected_item_ids: [...openedItemIds] } : {}),
   });
   if (error) fail(error);
   return num(data, 'saved count');

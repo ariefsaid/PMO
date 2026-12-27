@@ -39,6 +39,7 @@ import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
 import { isPositiveDecimal, isWholeQuantity, parseQuantity, readQuantity, unitCostFieldText } from '@/src/lib/stockFormat';
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
+import { useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 
@@ -65,6 +66,7 @@ const MaterialRequestNewPage: React.FC = () => {
   const navigate = useNavigate();
   const { requestId } = useParams();
   const refusal = useRefusalText();
+  const staleLine = useStaleSaveLine();
   const existing = useMaterialRequest(requestId);
   const [projectId, setProjectId] = useState('');
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
@@ -95,6 +97,8 @@ const MaterialRequestNewPage: React.FC = () => {
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<FormLine[]>([newLine()]);
   const [seeded, setSeeded] = useState(false);
+  // #3797: the line ids of the draft as this form opened it; the database refuses the save when another tab saved the draft since.
+  const [openedLineIds, setOpenedLineIds] = useState<string[] | undefined>(undefined);
   const [saved, setSaved] = useState(false);
   const [blockedLeave, setBlockedLeave] = useState<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +109,7 @@ const MaterialRequestNewPage: React.FC = () => {
   const req = existing.data;
   if (requestId && req && !seeded) {
     setSeeded(true);
+    setOpenedLineIds(req.lines.map((l) => l.id));
     setProjectId(req.projectId); setWorkOrderId(req.workOrderId); setSectionId(req.sectionId ?? ''); setNeededBy(req.neededBy); setNote(req.note ?? ''); setToWarehouseId(req.toWarehouseId ?? '');
     setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: unitCostFieldText(String(l.quantity)), reason: l.overPlanReason ?? '' })));
   }
@@ -253,6 +258,7 @@ const MaterialRequestNewPage: React.FC = () => {
         header: { workOrderId, sectionId: sectionId || null, neededBy, toWarehouseId: destination || null, note: note.trim() || null },
         lines: lines.map((l) => ({ itemId: l.itemId, quantity: quantityOf(l.quantity), overPlanReason: l.reason.trim() || null })),
         clientRequestId: requestId ? undefined : clientRequestId,
+        openedLineIds,
       });
       // The request now exists on the server: the device copy has done its job.
       if (draftScope) clearMaterialRequestDraft(draftScope);
@@ -265,7 +271,7 @@ const MaterialRequestNewPage: React.FC = () => {
       } else toast(t('form.saved', 'Draft saved'), undefined, 'success');
       setSaved(true);
       navigate(`/material-requests/${id}`);
-    } catch (err) { setError(refusal(err)); }
+    } catch (err) { setError(staleLine(err, refusal(err))); }
   };
 
   if (requestId && existing.isPending) return <ListState variant="loading" rows={4} />;

@@ -12,6 +12,7 @@ import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';
 import { usePermission } from '@/src/auth/usePermission';
 import { useRefusalText } from '@/src/lib/refusals';
 import { parseTargetDays } from '@/src/lib/checklistDue';
+import { useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
 import { useCloseoutTemplate, useSaveCloseoutTemplate } from '@/src/hooks/useCloseoutChecklist';
 
 /** At most this many items (the table's check). */
@@ -41,6 +42,9 @@ export default function WorkOrderCloseoutTemplate() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [dirty, setDirty] = useState(false);
   const [baseline, setBaseline] = useState<string>();
+  // #3797: the item ids the rows came from. The database refuses the save when a colleague saved the list since.
+  const [openedItemIds, setOpenedItemIds] = useState<string[] | undefined>(undefined);
+  const staleLine = useStaleSaveLine();
   const snapshot = JSON.stringify(query.data);
   const changed = dirty && !!query.data && baseline !== snapshot;
   const [missing, setMissing] = useState(false);
@@ -51,6 +55,7 @@ export default function WorkOrderCloseoutTemplate() {
   useEffect(() => {
     if (!query.data || query.isError || dirty || (rows !== null && baseline === snapshot)) return;
     setBaseline(snapshot);
+    setOpenedItemIds(query.data.every((i) => i.id) ? query.data.map((i) => i.id as string) : undefined);
     const loaded = query.data.map((i) => ({
       key: nextKey.current++, name: i.name, required: i.required, targetDays: i.targetDays === null ? '' : String(i.targetDays),
       ownerJobRole: i.ownerJobRole ?? '', dependsOnKey: null as number | null,
@@ -75,14 +80,14 @@ export default function WorkOrderCloseoutTemplate() {
     if (blank || invalid) return;
     try {
       const position = new Map(rows.map((r, index) => [r.key, index + 1]));
-      await save.mutateAsync(rows.map((r) => ({ name: r.name.trim(), required: r.required, targetDays: parseTargetDays(r.targetDays) ?? null,
+      await save.mutateAsync({ items: rows.map((r) => ({ name: r.name.trim(), required: r.required, targetDays: parseTargetDays(r.targetDays) ?? null,
         ...(r.ownerJobRole ? { ownerJobRole: r.ownerJobRole } : {}),
-        ...(r.dependsOnKey === null ? {} : { dependsOn: position.get(r.dependsOnKey) }) })));
+        ...(r.dependsOnKey === null ? {} : { dependsOn: position.get(r.dependsOnKey) }) })), openedItemIds });
       setDirty(false);
       if (!shared) toast(t('admin.saved', 'Close-out checklist saved'), t('admin.savedSub', 'Work orders issued from now on use this list.'), 'success');
     } catch (err) {
       const { headline, detail } = refusal(err);
-      if (shared) { setSaveError(detail || headline); throw err; }
+      if (shared) { setSaveError(staleLine(err, detail || headline)); throw err; }
       toast(headline, detail, 'warning');
     }
   };

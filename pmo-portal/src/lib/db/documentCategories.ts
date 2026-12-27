@@ -48,9 +48,15 @@ export async function renameCategory(id: string, name: string): Promise<void> {
   if (error) fail(error);
 }
 /** Replaces the whole set in one step; the database refuses a set without Admin. */
-/** Role access and hidden job roles in one Admin-only save (2049): both change or neither does. */
-export async function setCategoryAccess(id: string, roles: CategoryRole[], hiddenJobRoles: string[]): Promise<void> {
-  const { error } = await supabase.rpc('set_document_category_access', { p_id: id, p_roles: roles, p_hidden_job_roles: hiddenJobRoles });
+/**
+ * Role access and hidden job roles in one Admin-only save (2049): both change or neither does. `openedRoles` = the viewer roles as the
+ * editor started from them: the database refuses an older copy (SAV_CHANGED, #3797).
+ */
+export async function setCategoryAccess(id: string, roles: CategoryRole[], hiddenJobRoles: string[], openedRoles?: readonly CategoryRole[]): Promise<void> {
+  const { error } = await supabase.rpc('set_document_category_access', {
+    p_id: id, p_roles: roles, p_hidden_job_roles: hiddenJobRoles,
+    ...(openedRoles ? { p_expected_roles: [...openedRoles] } : {}),
+  });
   if (error) fail(error);
 }
 

@@ -37008,6 +37008,7 @@ export type Database = {
       mrq_save_draft: {
         Args: {
           p_client_request_id?: string
+          p_expected_line_ids?: string[]
           p_header: Json
           p_lines: Json
           p_request_id: string
@@ -37040,7 +37041,10 @@ export type Database = {
         Returns: number
       }
       mrq_set_approver_inbox: { Args: { p_on: boolean }; Returns: undefined }
-      mrq_set_chain: { Args: { p_steps: Json }; Returns: undefined }
+      mrq_set_chain: {
+        Args: { p_expected_step_ids?: string[]; p_steps: Json }
+        Returns: undefined
+      }
       mrq_set_cutoff: { Args: { p_cutoff: string }; Returns: undefined }
       mrq_set_min_lead: { Args: { p_days: number }; Returns: undefined }
       mrq_set_delivery_note_settings: {
@@ -38957,7 +38961,12 @@ export type Database = {
       }
       qcr_submit: { Args: { p_request_id: string }; Returns: undefined }
       qcr_update_draft: {
-        Args: { p_lines?: Json; p_note?: string; p_request_id: string }
+        Args: {
+          p_expected_line_ids?: string[]
+          p_lines?: Json
+          p_note?: string
+          p_request_id: string
+        }
         Returns: undefined
       }
       qcr_withdraw: {
@@ -39976,7 +39985,12 @@ export type Database = {
         }[]
       }
       save_billing_step_template: {
-        Args: { p_name: string; p_steps: Json; p_template: string }
+        Args: {
+          p_expected_step_ids?: string[]
+          p_name: string
+          p_steps: Json
+          p_template: string
+        }
         Returns: string
       }
       save_boq_line_from_catalogue: {
@@ -39994,6 +40008,7 @@ export type Database = {
         Args: {
           p_basis: Json
           p_category_overrides?: Json
+          p_expected_updated_at?: string
           p_inputs: Json
           p_method: string
           p_rows: Json
@@ -40006,6 +40021,7 @@ export type Database = {
       save_equipment_costing: { Args: { p_setting: Json }; Returns: Json }
       save_equipment_plan: {
         Args: {
+          p_expected_lines?: Json
           p_id: string
           p_lines: Json
           p_month: string
@@ -40317,7 +40333,11 @@ export type Database = {
         }
       }
       set_billing_stage_template: {
-        Args: { p_project: string; p_stages: Json }
+        Args: {
+          p_expected_stage_ids?: string[]
+          p_project: string
+          p_stages: Json
+        }
         Returns: number
       }
       set_billing_step_template_roles: {
@@ -40359,7 +40379,10 @@ export type Database = {
         }
         Returns: undefined
       }
-      set_closeout_checklist: { Args: { p_items: Json }; Returns: number }
+      set_closeout_checklist: {
+        Args: { p_expected_item_ids?: string[]; p_items: Json }
+        Returns: number
+      }
       set_contract_rate_assignee: {
         Args: {
           p_from: string
@@ -40394,6 +40417,7 @@ export type Database = {
       set_desk_journal: { Args: { p_journal_id: string }; Returns: undefined }
       set_document_category_access: {
         Args: {
+          p_expected_roles?: Database["public"]["Enums"]["user_role"][]
           p_hidden_job_roles: string[]
           p_id: string
           p_roles: Database["public"]["Enums"]["user_role"][]
@@ -40406,6 +40430,7 @@ export type Database = {
       }
       set_document_category_roles: {
         Args: {
+          p_expected_roles?: Database["public"]["Enums"]["user_role"][]
           p_id: string
           p_roles: Database["public"]["Enums"]["user_role"][]
         }
@@ -40639,6 +40664,7 @@ export type Database = {
       set_project_billing_terms: {
         Args: {
           p_day: number
+          p_expected_stage_ids?: string[]
           p_pct: number
           p_project: string
           p_stages: Json
@@ -40824,7 +40850,10 @@ export type Database = {
         Args: { p_expected_split?: Json; p_project_id: string; p_split: Json }
         Returns: number
       }
-      set_site_checkpoint_list: { Args: { p_items: Json }; Returns: number }
+      set_site_checkpoint_list: {
+        Args: { p_expected_item_ids?: string[]; p_items: Json }
+        Returns: number
+      }
       set_stand_in_covers_spending: {
         Args: { p_covers: boolean; p_id: string }
         Returns: undefined
