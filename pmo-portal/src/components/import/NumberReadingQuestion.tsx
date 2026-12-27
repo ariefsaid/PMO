@@ -19,12 +19,13 @@ export function NumberReadingQuestion({ state, describedById }: { state: NumberR
   return (
     <div className="flex flex-col gap-1.5 rounded-md border border-border p-3" data-testid="number-reading-question" id={describedById}>
       <p className="text-control text-muted-foreground">
-        {t('import:numberReading.count', { count: ambiguous.count, defaultValue_one: '{{count}} number in this file has a dot and three digits after it.', defaultValue_other: '{{count}} numbers in this file have a dot and three digits after them.' })}
+        {t('import:numberReading.count', { count: ambiguous.count, defaultValue_one: '{{count}} number in this file has a dot or comma and three digits after it.', defaultValue_other: '{{count}} numbers in this file have a dot or comma and three digits after them.' })}
       </p>
       <label htmlFor={id} className="text-control font-medium text-foreground">
         {t('import:numberReading.question', '{{example}} in this file means', { example })}
         <span className="ml-0.5 text-destructive">*</span>
       </label>
+      {ambiguous.mixed && <p className="text-control text-muted-foreground">{t('import:numberReading.mixedNote', 'The file has both dots and commas. Your choice reads all of them the same way.')}</p>}
       <SelectField
         id={id}
         label=""
@@ -34,8 +35,8 @@ export function NumberReadingQuestion({ state, describedById }: { state: NumberR
         onChange={(next) => setReading(next === '' ? null : (next as NumberReading))}
         options={[
           { value: '', label: t('import:numberReading.choose', '— Choose a reading —') },
-          { value: 'thousands', label: t('import:numberReading.thousands', '{{value}} (the dot groups thousands)', { value: formatNumberExact(both.thousands) }) },
-          { value: 'decimal', label: t('import:numberReading.decimal', '{{value}} (the dot is a decimal point)', { value: formatNumberExact(both.decimal) }) },
+          { value: 'thousands', label: t('import:numberReading.thousands', '{{value}} (the dot or comma groups thousands)', { value: formatNumberExact(both.thousands) }) },
+          { value: 'decimal', label: t('import:numberReading.decimal', '{{value}} (the dot or comma is a decimal point)', { value: formatNumberExact(both.decimal) }) },
         ]}
       />
     </div>

@@ -178,11 +178,11 @@ export function makeProjectImportDescriptor(
       }
       return { ...stageErrors, ...errors };
     },
-    // A project is the same project when its name matches, at any stage.
+    // A project is the same project when its name and its customer match, at any stage. Two customers may use one name.
     existingKeys: existingBy(
-      async () => (await repositories.project.listIdentity()).map((p) => keyText(p.name)),
-      (cells) => keyText(cells.name),
-      'A project with this name already exists.',
+      async () => (await repositories.project.listIdentity()).map((p) => `${keyText(p.name)}|${p.client_id ?? ''}`),
+      (cells) => `${keyText(cells.name)}|${refId(client, cells.client_id ?? '') ?? ''}`,
+      'A project with this name and customer already exists.',
     ),
     toInput: (cells) => {
       const base = {

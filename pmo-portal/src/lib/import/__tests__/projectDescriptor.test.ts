@@ -4,6 +4,7 @@ const { create, importHistory } = vi.hoisted(() => ({ create: vi.fn().mockResolv
 vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { create }, projectStage: { importHistory } } }));
 
 import { makeProjectImportDescriptor } from '../projectDescriptor';
+import { applyNumberReading } from '../numberReading';
 import { setOrgTerms } from '@/src/lib/i18n/orgTerms';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
@@ -158,6 +159,15 @@ describe('makeProjectImportDescriptor', () => {
           tax_amount: 530200,
         });
       }
+    });
+
+    it('a sheet cell "530,200" has two readings: it imports once the file means thousands', () => {
+      const [[settled]] = applyNumberReading([['530,200']], [[true]], [0], 'thousands');
+      expect(settled).toBe('530200');
+      expect(field('tax_amount').validate(settled)).toBeNull();
+      expect(d.toInput(row({ contract_value: '4,820,000', tax_amount: settled }))).toMatchObject({ tax_amount: 530200 });
+      // Before the choice, the descriptor itself refuses the raw two-reading form.
+      expect(field('tax_amount').validate('530,200')).not.toBeNull();
     });
   });
 

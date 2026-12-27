@@ -330,9 +330,9 @@ export async function listProjectIdentitiesByIds(ids: readonly string[], client:
  * the identity map short and make existing projects look unknown. Ordered by `id` so the
  * scan is total (the previous read had no order at all).
  */
-export async function listProjectIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name'>>> {
-  return fetchAllPages<Pick<ProjectRow, 'id' | 'name'>>((from, to) =>
-    supabase.from('projects').select('id,name').order('id', { ascending: true }).range(from, to),
+export async function listProjectIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name' | 'client_id'>>> {
+  return fetchAllPages<Pick<ProjectRow, 'id' | 'name' | 'client_id'>>((from, to) =>
+    supabase.from('projects').select('id,name,client_id').order('id', { ascending: true }).range(from, to),
   );
 }
 

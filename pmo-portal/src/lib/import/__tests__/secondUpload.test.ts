@@ -47,10 +47,20 @@ describe('a second upload of the same file is marked as existing (REQ-15)', () =
     ])).toEqual([true, false]);
   });
 
-  it('projects: the same name', async () => {
-    const d = makeProjectImportDescriptor([], []);
-    h.project.listIdentity.mockResolvedValue([{ id: 'p1', name: 'Apollo' }]);
-    expect(await alreadyThere(d, [{ name: ' APOLLO' }, { name: 'Borealis' }])).toEqual([true, false]);
+  it('projects: the same name and the same customer', async () => {
+    const d = makeProjectImportDescriptor([{ id: 'c1', name: 'Acme' }, { id: 'c2', name: 'Beta' }], []);
+    h.project.listIdentity.mockResolvedValue([{ id: 'p1', name: 'Apollo', client_id: 'c1' }, { id: 'p2', name: 'Solo', client_id: null }]);
+    expect(await alreadyThere(d, [
+      { name: ' APOLLO', client_id: 'acme' }, { name: 'Borealis', client_id: 'Acme' }, { name: 'Solo', client_id: '' },
+    ])).toEqual([true, false, true]);
+  });
+
+  it('projects: the same name for another customer stays importable', async () => {
+    const d = makeProjectImportDescriptor([{ id: 'c1', name: 'Acme' }, { id: 'c2', name: 'Beta' }], []);
+    h.project.listIdentity.mockResolvedValue([{ id: 'p1', name: 'Apollo', client_id: 'c1' }, { id: 'p2', name: 'Solo', client_id: null }]);
+    expect(await alreadyThere(d, [
+      { name: 'Apollo', client_id: 'Beta' }, { name: 'Apollo', client_id: '' }, { name: 'Solo', client_id: 'Acme' },
+    ])).toEqual([false, false, false]);
   });
 
   it('purchases: the same title, project and supplier', async () => {

@@ -192,7 +192,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
           }
           for (const field of descriptor.fields) {
             const col = mapping[field.key];
-            if (marked && field.numeric && col != null && marked.includes(col) && !errors[field.key]) {
+            if (marked && field.numeric && col != null && marked.includes(col)) {
               errors[field.key] = t('import:numberReading.rowMarked', '{{example}} can be read two ways. Choose a reading above.', { example: parsed.rows[v.index][col].trim() });
             }
           }

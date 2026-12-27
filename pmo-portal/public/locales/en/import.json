@@ -450,16 +450,17 @@
     }
   },
   "numberReading": {
-    "count_one": "{{count}} number in this file has a dot and three digits after it.",
-    "count_other": "{{count}} numbers in this file have a dot and three digits after them.",
+    "count_one": "{{count}} number in this file has a dot or comma and three digits after it.",
+    "count_other": "{{count}} numbers in this file have a dot or comma and three digits after them.",
     "question": "{{example}} in this file means",
     "choose": "— Choose a reading —",
-    "thousands": "{{value}} (the dot groups thousands)",
-    "decimal": "{{value}} (the dot is a decimal point)",
-    "blocked": "Choose how to read the numbers with a dot before importing.",
+    "thousands": "{{value}} (the dot or comma groups thousands)",
+    "decimal": "{{value}} (the dot or comma is a decimal point)",
+    "blocked": "Choose how to read the numbers with a dot or comma before importing.",
     "rowMarked": "{{example}} can be read two ways. Choose a reading above.",
     "problemComma": "\"{{value}}\" can be read two ways. Write {{whole}} for the whole number or {{decimal}} for the decimal, without a comma.",
     "problemZero": "\"{{value}}\" is written with a decimal comma. Write a decimal point instead: {{decimal}}.",
-    "problemMachine": "\"{{value}}\" is not an amount. Write the number in digits, like 1250.5."
+    "problemMachine": "\"{{value}}\" is not an amount. Write the number in digits, like 1250.5.",
+    "mixedNote": "The file has both dots and commas. Your choice reads all of them the same way."
   }
 }
