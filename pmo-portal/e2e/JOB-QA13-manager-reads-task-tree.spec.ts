@@ -31,6 +31,8 @@ test('JOB-QA13 a project manager reads the task tree in the project list and ope
   // Opening a row leaves the list's own columns as they were.
   const widths = () => page.locator('thead th[data-col-key]').evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().width)));
   await waitForFonts(page);
+  // The list drops the spent and progress columns when their figures arrive empty, so measure after that.
+  await expect(page.getByTestId('projects-table-container').getByLabel('Loading…')).toHaveCount(0, { timeout: 20_000 });
   const before = await widths();
   await show.click();
   const panel = page.getByRole('region', { name: `Tasks of ${name}` });
