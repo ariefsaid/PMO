@@ -13,6 +13,12 @@ import { findJournaledWrite } from './turnPersistence.ts';
 import type { HandlerDeps, HandlerSupabaseLike, PersistenceRuntime, JournaledWrite } from './handlerTypes.ts';
 import { CATALOG } from './catalog/catalog.generated.ts';
 
+/** The answer for a change whose call threw. It may be saved all the same, so nobody reads it as "not saved". */
+export const WRITE_WITHOUT_ANSWER = {
+  error: 'Write failed; database error. The change may still be saved: check the record before asking again.',
+  outcomeUnknown: true,
+} as const;
+
 // ── Dispatch helpers (A3/NFR-AW-SEC-001) ─────────────────────────────────────
 
 /**

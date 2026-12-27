@@ -118,7 +118,10 @@ export function findOffenders(file, src, { lists, keys } = { lists: new Set(), k
 const LIMIT_DIRS = ['pmo-portal/src/lib/db', 'pmo-portal/src/lib/repositories', 'pmo-portal/src/lib/routeQueries'];
 const REPORTS_CUT = /truncated|hasMore|has_more/;
 
-const BOUNDED_REASON = /\/\/\s*bounded:\s*\S/;
+// Three words at least: one character is not a reason. Above the line, only a comment on its own line counts, so the reason
+// of a neighbouring limit never covers the next one.
+const BOUNDED_REASON = /\/\/\s*bounded:\s*\S+\s+\S+\s+\S+/;
+const BOUNDED_LINE = /^\s*\/\/\s*bounded:\s*\S+\s+\S+\s+\S+/;
 
 /**
  * `.limit(n)` calls whose cut nobody reports: the key text of each, `limit n`. A limit is accepted when the call reads one
@@ -132,7 +135,7 @@ export function findUnreportedLimits(src) {
   for (const m of src.matchAll(/\.limit\(\s*([\w]+)(\s*\+\s*1)?\s*[,)]/g)) {
     if (m[2]) continue; // one row more than it shows: the caller can say that the list is cut
     const line = src.slice(0, m.index).split('\n').length - 1;
-    if (BOUNDED_REASON.test(lines[line] ?? '') || BOUNDED_REASON.test(lines[line - 1] ?? '')) continue;
+    if (BOUNDED_REASON.test(lines[line] ?? '') || BOUNDED_LINE.test(lines[line - 1] ?? '')) continue;
     const n = Number((/^\d/.test(m[1]) ? m[1] : constant(m[1]) ?? '0').replace(/_/g, ''));
     if (n < 2 || n > ROW_CAP) continue; // one row is a lookup; above the cap is the first class
     const before = src.slice(0, m.index);
@@ -440,6 +443,8 @@ function selfTest() {
     ['a limit with a reason on the line above', "export async function a() {\n  // bounded: the database allows 15 rows\n  return supabase.from('t').select('*').limit(15);\n}", ''],
     ['a limit with an empty reason', "export async function a() { return supabase.from('t').select('*').limit(10); // bounded:\n}", 'limit 10'],
     ['a limit with a reason two lines above', "export async function a() {\n  // bounded: the database allows 15 rows\n  const q = supabase.from('t').select('*');\n  return q.limit(15);\n}", 'limit 15'],
+    ['a limit with a one-word reason', "export async function a() { return supabase.from('t').select('*').limit(10); // bounded: ok\n}", 'limit 10'],
+    ['a limit below another limit that has a reason', "export async function a() {\n  await supabase.from('t').select('*').limit(10); // bounded: one row per stage key\n  return supabase.from('u').select('*').limit(20);\n}", 'limit 20'],
     ['a limit with a different comment', "export async function a() { return supabase.from('t').select('*').limit(10); // it is short\n}", 'limit 10'],
     ['two functions, only the second reports', "export async function a() { return supabase.from('t').select('*').limit(10); }\nexport async function b() { return { hasMore: true, rows: await supabase.from('t').select('*').limit(10) }; }", 'limit 10'],
   ];

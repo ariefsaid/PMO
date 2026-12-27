@@ -242,6 +242,8 @@ export interface WriteResolvedPayload {
   pendingId: string;
   /** False when the person approved but the change was refused, so nothing was saved. Absent on a change that was made. */
   done?: boolean;
+  /** With `done: false`: no answer came back, or only a part is saved, so the person must check the record. */
+  unsure?: boolean;
 }
 
 // ── ADR-0045: ask-user question / answer payload types ───────────────────────

@@ -175,6 +175,7 @@
   "writeApproved": "Write approved ✓",
   "writeDenied": "Write denied",
   "writeNotDone": "Approved, but the change was not made",
+  "writeUnsure": "Approved, but it is not certain what was saved. Check the record before you ask again.",
   "answerNeeded": "Answer needed",
   "youAnswered": "You answered: ",
   "yourAnswer": "Your answer",

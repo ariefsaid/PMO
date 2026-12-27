@@ -83,7 +83,6 @@ rolls the days up into monthly figures.
   shows as incomplete until a correction adds the missing results.
 - **"This day is already locked. Reload the page."** — someone else locked it; reload and use
   **Correct** if it must change.
-- **"Only the person who started this safety day can lock it."** — ask the day's author.
 - **The worked-hours figures say "no locked or approved attendance in this month"** — record
   and approve the crew's attendance first; see
   [Record daily attendance](../crews/record-daily-attendance.md).
@@ -183,8 +182,6 @@ angka bulanan.
   bisa dikunci, tetapi tampil belum lengkap sampai koreksi menambahkan hasilnya.
 - **"Hari ini sudah dikunci. Muat ulang halaman."** — orang lain menguncinya; muat ulang dan
   gunakan **Koreksi** bila harus berubah.
-- **"Hanya orang yang memulai hari keselamatan ini yang bisa mengunci."** — minta penulis
-  harinya.
 - **Angka jam kerja menyebut "belum ada kehadiran terkunci atau disetujui pada bulan ini"** —
   catat dan setujui dulu kehadiran regunya; lihat
   [Mencatat kehadiran harian](../crews/record-daily-attendance.md).

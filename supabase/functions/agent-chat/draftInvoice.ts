@@ -503,7 +503,7 @@ async function runNativeDraft(p: DraftInvoicePrepared, ctx: DeputyContext): Prom
   } catch (e) {
     // withTimeout only races: the RPC may still commit, so an unconfirmed outcome must not read as "not saved".
     return (e as Error)?.message === 'timeout'
-      ? { error: 'PMO did not answer in time. The draft may still appear — check Sales Invoices before asking again.', code: 'timeout' }
+      ? { error: 'PMO did not answer in time. The draft may still appear — check Sales Invoices before asking again.', code: 'timeout', outcomeUnknown: true }
       : failed;
   }
   if (out.error) {
@@ -552,7 +552,7 @@ export async function runDraftInvoice(input: unknown, ctx: DeputyContext): Promi
   try {
     out = await withTimeout(fns.functions.invoke('adapter-dispatch', { body }), DRAFT_INVOICE_DISPATCH_TIMEOUT_MS);
   } catch {
-    return { error: 'ERPNext did not answer in time. The draft may still appear — check Sales Invoices before asking again.', code: 'external-unreachable' };
+    return { error: 'ERPNext did not answer in time. The draft may still appear — check Sales Invoices before asking again.', code: 'external-unreachable', outcomeUnknown: true };
   }
   if (out.error) {
     const { message, code } = await readDispatchError(out.error);

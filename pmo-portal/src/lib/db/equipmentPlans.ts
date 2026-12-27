@@ -125,14 +125,14 @@ const toPlan = (r: PlanDbRow): EquipmentPlan => ({
 export async function listPlansForMonth(month: string): Promise<EquipmentPlan[]> {
   await waitForPriceVisibility(undefined, true);
   // While prices are hidden, do not request the rate column from the masked view (#2788).
-  const plans = supabase.from('equipment_plans');
   const lineColumns = arePricesHidden()
     ? 'id, work_order_id, category_id, description, quantity, vendor_id, date_from, date_to, procurement_id'
     : 'id, work_order_id, category_id, description, quantity, rate, vendor_id, date_from, date_to, procurement_id';
-  const query = isHidePricesActive()
-    ? plans.select(`id, project_id, plan_month, status, created_by, reject_reason, equipment_plan_lines:equipment_plan_lines_masked(${lineColumns})`)
-    : plans.select(`id, project_id, plan_month, status, created_by, reject_reason, equipment_plan_lines(${lineColumns})`);
-  const data = await fetchAllPages((from, to) => query.eq('plan_month', month).order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to));
+  // A query builder keeps what is added to it, so each page builds its own.
+  const build = () => isHidePricesActive()
+    ? supabase.from('equipment_plans').select(`id, project_id, plan_month, status, created_by, reject_reason, equipment_plan_lines:equipment_plan_lines_masked(${lineColumns})`)
+    : supabase.from('equipment_plans').select(`id, project_id, plan_month, status, created_by, reject_reason, equipment_plan_lines(${lineColumns})`);
+  const data = await fetchAllPages((from, to) => build().eq('plan_month', month).order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to));
   return (data as PlanDbRow[]).map(toPlan);
 }
 

@@ -128,6 +128,20 @@ describe('useAssistantPanel openThread (FR-AGP-021)', () => {
     expect(result.current.transcript[0].event.text).toBe('You have 3 active projects.');
   });
 
+  it('a decision made before a reload keeps its result, so nobody is asked to decide again', async () => {
+    const chip = (seq: number, pendingId: string) => makeRow({ seq, type: 'status', payload: { status: 'needs-approval', pendingId, actionName: 'act', humanSummary: pendingId, structuredArgs: {} } });
+    const done = (seq: number, pendingId: string, rest: Record<string, unknown>) => makeRow({ seq, type: 'system', payload: { event: 'write_resolved', actionName: 'act', pendingId, ...rest } });
+    h.listRunEvents.mockResolvedValue([
+      chip(0, 'made'), done(1, 'made', { decision: 'approved' }),
+      chip(2, 'refused'), done(3, 'refused', { decision: 'approved', done: false }),
+      chip(4, 'denied'), done(5, 'denied', { decision: 'rejected' }),
+      chip(6, 'open'),
+    ]);
+    const { result } = renderHook(() => useAssistantPanel(), { wrapper: makeWrapper({} as AgentRuntime) });
+    await act(async () => { await result.current.openThread('run-1'); });
+    expect(result.current.chipStateMap).toEqual({ made: 'approved', refused: 'refused', denied: 'denied' });
+  });
+
   it('openThread with an empty journal (fresh run) resolves to an empty transcript, no error', async () => {
     h.listRunEvents.mockResolvedValue([]);
     const runtime = makeFakeRuntime();

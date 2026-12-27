@@ -6,7 +6,7 @@
  */
 import { useState, useCallback, useRef } from 'react';
 import type { AgentEvent, RunStatusPayload, QuestionPayload } from '../lib/agent/runtime/port';
-import { changeNotDone } from '../lib/agent/runtime/changeNotDone';
+import { changeOutcome } from '../lib/agent/runtime/changeOutcome';
 import { useAgentRuntimeContext } from '../lib/agent/runtime/AgentRuntimeContext';
 import { useAgentContext } from '../lib/agent/context/useAgentContext';
 import { isFeatureEnabled } from '../lib/features';
@@ -59,6 +59,12 @@ export type ApprovalChipState = 'pending' | 'approving' | 'approved' | 'denied' 
  * Decisions note: docs/decisions.md "A3 chip state is keyed by pendingId."
  */
 export type ChipStateMap = Record<string, ApprovalChipState>;
+
+/** The person approved, but the database or the accounting system refused: the change is not made. */
+function resolvedChipState(payload: { decision?: string; done?: boolean }): ApprovalChipState {
+  if (payload.decision !== 'approved') return 'denied';
+  return payload.done === false ? 'refused' : 'approved';
+}
 export type ChipMessageMap = Record<string, string>;
 
 /**
@@ -428,7 +434,7 @@ export function useAssistantPanel(): UseAssistantPanel {
             const toolPayload = ev.payload as { pendingId?: string; result?: unknown } | undefined;
             if (toolPayload?.pendingId) {
               const pid = toolPayload.pendingId;
-              setChipStateMap((prev) => ({ ...prev, [pid]: changeNotDone(toolPayload.result) ? 'refused' : 'approved' }));
+              setChipStateMap((prev) => ({ ...prev, [pid]: changeOutcome(toolPayload.result) === 'made' ? 'approved' : 'refused' }));
             }
             // Persistent activity trail: mark the most recent not-yet-done step done, and attach
             // a short result summary ("4 found") when the tool carried a rowCount. The matching
@@ -455,9 +461,7 @@ export function useAssistantPanel(): UseAssistantPanel {
             const sysPayload = ev.payload as { event?: string; decision?: string; pendingId?: string; done?: boolean } | undefined;
             if (sysPayload?.event === 'write_resolved' && sysPayload.pendingId) {
               const pid = sysPayload.pendingId;
-              // The person approved, but the database or the accounting system refused: the change is not made.
-              const newState: ApprovalChipState = sysPayload.decision !== 'approved' ? 'denied' : sysPayload.done === false ? 'refused' : 'approved';
-              setChipStateMap((prev) => ({ ...prev, [pid]: newState }));
+              setChipStateMap((prev) => ({ ...prev, [pid]: resolvedChipState(sysPayload) }));
               safeTrack(() =>
                 trackAgentApprovalDecided(drainRunId, sysPayload.decision === 'approved' ? 'approved' : 'denied'),
               );
@@ -709,6 +713,13 @@ export function useAssistantPanel(): UseAssistantPanel {
       runIdRef.current = targetRunId;
       setRunId(targetRunId);
       setTranscript(nextTranscript);
+      // A decision made before the reload keeps its result; without this the chip would ask for it again.
+      const resolved: ChipStateMap = {};
+      for (const { event } of nextTranscript) {
+        const p = event.payload as { event?: string; decision?: string; pendingId?: string; done?: boolean } | undefined;
+        if (event.type === 'system' && p?.event === 'write_resolved' && p.pendingId) resolved[p.pendingId] = resolvedChipState(p);
+      }
+      setChipStateMap(resolved);
       setPhase('idle');
       setLastProgressAt(history.lastEventAt);
       safeTrack(() => trackAgentThreadResumed(threadId ?? null, targetRunId, rows.length));

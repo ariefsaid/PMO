@@ -113,7 +113,7 @@ export async function decideSecondRecord(input: DecideInput): Promise<void> {
 
 /** The two role settings. Everyone reads; only an Admin writes (the RPC is the authority, ADR-0016). */
 export async function getAttendanceTimeRoles(): Promise<AttendanceTimeRoles> {
-  const { data, error } = await supabase.from('organizations').select('attendance_second_record_roles, attendance_decider_roles').limit(2); // bounded: the read policy shows only the caller's own organisation (id = auth_org_id(), migration 0231), so there is one row
+  const { data, error } = await supabase.from('organizations').select('attendance_second_record_roles, attendance_decider_roles').limit(2); // bounded: the read policy shows only the caller's own organisation (id = auth_org_id(), migration 0187), so there is one row
   if (error) fail(error);
   const row = data?.[0];
   return { secondRecordRoles: row?.attendance_second_record_roles ?? [], deciderRoles: row?.attendance_decider_roles ?? [] };

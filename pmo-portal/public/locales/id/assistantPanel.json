@@ -174,6 +174,7 @@
   "writeApproved": "Penulisan disetujui ✓",
   "writeDenied": "Penulisan ditolak",
   "writeNotDone": "Disetujui, tetapi perubahan tidak dilakukan",
+  "writeUnsure": "Disetujui, tetapi belum pasti apa yang tersimpan. Periksa catatannya sebelum meminta lagi.",
   "answerNeeded": "Perlu jawaban",
   "youAnswered": "Jawaban Anda: ",
   "yourAnswer": "Jawaban Anda",

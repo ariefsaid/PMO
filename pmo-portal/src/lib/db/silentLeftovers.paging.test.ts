@@ -54,7 +54,7 @@ import { listIssueDepartmentGroups } from './issueClosingReport';
 import { getJournal } from './journals';
 import { listLabourClasses } from './labourCost';
 import { listLeaveTypes } from './leave';
-import { listInstalledUsageWarnings, listStandIns } from './materialRequests';
+import { getMaterialRequest, listInstalledUsageWarnings, listStandIns } from './materialRequests';
 import { listOrgRoleNames } from './orgRoleNames';
 import { listPurchaseLineCategories } from './procurementLinePlanning';
 import { listProjectClaims } from './progressBilling';
@@ -278,6 +278,19 @@ describe.each(cases)('reads every row: $name', (c) => {
     h.tables[c.table] = c.fill(3).slice(0, 3);
     expect(await c.run(3)).toBe(3);
     expect(h.calls.filter((x) => x.table === c.table)).toHaveLength(1);
+  });
+});
+
+describe('the history inside a material request', () => {
+  const event = (i: number): Row => ({ id: `e${i}`, action: 'x', created_at: '2026-01-01' });
+  it('is read page by page when the server cut it, and costs no request when it is short', async () => {
+    h.tables.material_request_events = rows(1005, event);
+    h.tables.material_requests = [{ id: 'r1', lines: [], steps: [], events: rows(1000, event) }];
+    expect((await getMaterialRequest('r1'))!.events).toHaveLength(1005);
+    h.calls.length = 0;
+    h.tables.material_requests = [{ id: 'r1', lines: [], steps: [], events: rows(3, event) }];
+    expect((await getMaterialRequest('r1'))!.events).toHaveLength(3);
+    expect(h.calls).toHaveLength(1);
   });
 });
 

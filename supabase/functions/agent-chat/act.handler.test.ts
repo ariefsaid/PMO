@@ -170,3 +170,30 @@ Deno.test('AC-ACG-030 database refusal reaches the final response without a succ
     assertEquals(events.filter((event) => event.type === 'assistant').at(-1)?.text, 'The change was refused.');
   } finally { BASE_ACTION_BY_NAME.delete('act'); CATALOG.actions.pop(); }
 });
+
+for (const [name, reply, expected] of [
+  ['a refused change is reported as not made', async () => ({ data: null, error: { message: 'Not allowed.', code: '42501' } }), { done: false }],
+  ['a change whose call throws is reported as unsure', async () => { throw new Error('connection lost'); }, { done: false, unsure: true }],
+  ['a change that was made is reported as made', async () => ({ data: 'saved', error: null }), {}],
+] as Array<[string, () => Promise<unknown>, Record<string, unknown>]>) {
+  Deno.test(`approval: ${name}`, async () => {
+    const action = { name: 'draft_test', args: [{ name: 'title', type: 'string', required: true }], fixed: {}, kind: 'rpc', target: 'save_test', summary: { en: 'Save {title}', id: 'Simpan {title}' } } as unknown as CatalogAction;
+    CATALOG.actions.push(action);
+    BASE_ACTION_BY_NAME.set('act', actAction);
+    const client = {
+      from: (table: string) => table === 'profiles' ? { select: () => ({ eq: () => ({ single: async () => ({ data: { org_id: 'org-1', role: 'Finance' }, error: null }) }) }) } : { select: () => ({ limit: async () => ({ data: [], error: null }) }), insert: async () => ({ error: null }) },
+      rpc: (fn: string) => fn === 'save_test' ? reply() : Promise.resolve({ data: [], error: null }),
+    };
+    const input = { name: 'draft_test', args: { title: 'Test' } };
+    const req = { runId: 'run-1', decision: { pendingId: 'pending-1', verdict: 'approve' as const }, messages: [{ role: 'user' as const, content: 'Save' }, { role: 'assistant' as const, content: [{ type: 'tool_use' as const, id: 'pending-1', name: 'act', input }] }] };
+    const create = async () => ({ finish_reason: 'stop', message: { role: 'assistant', content: 'OK.' }, usage: {}, model: 'test' });
+    const resolved = [];
+    try {
+      for await (const event of agentChatHandler(req, { modelClient: { create } as never, model: 'test', supabase: client as never, userId: 'user-1', verifyAnswer: false, can: () => true })) {
+        const payload = event.payload as Record<string, unknown> | undefined;
+        if (payload?.event === 'write_resolved') resolved.push(payload);
+      }
+    } finally { BASE_ACTION_BY_NAME.delete('act'); CATALOG.actions.pop(); }
+    assertEquals(resolved, [{ event: 'write_resolved', decision: 'approved', actionName: 'act', pendingId: 'pending-1', ...expected }]);
+  });
+}

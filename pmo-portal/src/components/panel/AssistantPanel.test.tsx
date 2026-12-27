@@ -1062,6 +1062,63 @@ describe('AssistantPanel', () => {
     expect(screen.queryByText(/approved ✓/i)).not.toBeInTheDocument();
   });
 
+  it('an approved change without an answer tells the person to check the record', async () => {
+    const user = userEvent.setup();
+    const runId = 'aw-run-unsure';
+
+    // First subscribe: needs-approval stream
+    // Second subscribe (after approve): tool event + completed
+    let callCount = 0;
+    const runtime = makeFakeRuntime([], runId);
+    runtime.createRunSpy.mockResolvedValue({ id: runId, title: 'test', status: 'running' } as AgentRun);
+    runtime.subscribeSpy.mockImplementation(() => {
+      callCount++;
+      if (callCount === 1) {
+        return makeAsyncIterable([
+          makeEvent('status', {
+            runId,
+            payload: {
+              status: 'needs-approval',
+              pendingId: 'p2',
+              actionName: 'create_activity',
+              humanSummary: 'Log a call activity on contact ABC',
+              structuredArgs: {},
+            },
+          }),
+        ]);
+      }
+      return makeAsyncIterable([
+        makeEvent('tool', { runId, payload: { name: 'create_activity', pendingId: 'p2', result: { error: 'No answer.', outcomeUnknown: true } } }),
+        makeEvent('system', { runId, payload: { event: 'write_resolved', decision: 'approved', actionName: 'create_activity', pendingId: 'p2', done: false, unsure: true } }),
+        makeEvent('assistant', { runId, text: "The call was not logged." }),
+        makeEvent('status', { runId, payload: { status: 'completed' } }),
+      ]);
+    });
+
+    renderPanel({ runtime });
+
+    const textarea = screen.getByRole('textbox', { name: /ask a question/i });
+    await user.type(textarea, 'log a call');
+    await user.keyboard('{Enter}');
+
+    // Wait for chip to appear
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /approve/i })).toBeInTheDocument();
+    });
+
+    // Click Approve
+    await user.click(screen.getByRole('button', { name: /approve/i }));
+
+    // runtime.control called with approve
+    await waitFor(() => {
+      expect(runtime.controlSpy).toHaveBeenCalledWith(runId, 'approve');
+    });
+
+    expect(await screen.findByText('Approved, but it is not certain what was saved. Check the record before you ask again.')).toBeInTheDocument();
+    expect(screen.getAllByText('The change could not be completed.').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/approved ✓/i)).not.toBeInTheDocument();
+  });
+
   it('AC-AW-015 clicking Deny calls runtime.control(runId, "reject"); chip shows Denied; composer re-enables', async () => {
     const user = userEvent.setup();
     const runId = 'aw-run-3';

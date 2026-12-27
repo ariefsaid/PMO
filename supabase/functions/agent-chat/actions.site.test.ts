@@ -31,11 +31,11 @@ Deno.test('AC-ACG-030 stock create is a draft and uses the caller RPC', async ()
   assertEquals(calls, [['create_stock_document', { p_header: { kind: 'receive', warehouse_id: 'wh' }, p_lines: [{ item_id: 'item', quantity: '2' }], p_post: false, p_client_request_id: 'req' }]]);
 });
 
-Deno.test('AC-ACG-030 expense draft reports a refused line insert', async () => {
+Deno.test('AC-ACG-030 expense draft says that the claim is saved when its lines are refused', async () => {
   const calls: string[] = [];
   const ctx = { supabase: { from: (table: string) => ({ insert: () => ({ select: () => table === 'expense_claims' ? { single: async () => { calls.push(table); return { data: { id: 'claim' }, error: null }; } } : Promise.resolve().then(() => { calls.push(table); return { data: null, error: { message: 'refused' } }; }) }) }) } } as unknown as DeputyContext;
   const result = await runExpenseClaim({ title: 'Claim', purpose: 'Materials', project: 'project', budgetCategory: 'category', lines: [{ date: '2026-01-01', type: 'travel', description: 'Trip', amount: 1 }] }, ctx);
-  assertEquals(result, { refused: true, message: 'refused' });
+  assertEquals(result, { partial: true, id: 'claim', link: '/expenses/:id', message: 'The claim was created without its lines (refused). Open the claim and add them there.' });
   assertEquals(calls, ['expense_claims', 'expense_claim_lines']);
 });
 

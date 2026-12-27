@@ -27,6 +27,14 @@ Deno.test('a tool error is stored as errored', async () => {
   assertEquals(await record({ error: 'Action unavailable.' }), { status: 'errored', repeatIsSkipped: false });
 });
 
+Deno.test('a change that saved a part is not repeated, because a repeat would save that part twice', async () => {
+  assertEquals(await record({ partial: true, id: 'claim' }), { status: 'completed', repeatIsSkipped: true });
+});
+
+Deno.test('a change without an answer can run again after the person checked', async () => {
+  assertEquals(await record({ error: 'No answer.', outcomeUnknown: true }), { status: 'errored', repeatIsSkipped: false });
+});
+
 Deno.test('a change that was made is stored as completed and is not repeated', async () => {
   assertEquals(await record({ id: 'saved', refused: false }), { status: 'completed', repeatIsSkipped: true });
 });
