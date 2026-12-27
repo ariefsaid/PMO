@@ -247,13 +247,13 @@ export interface CalendarTask {
 }
 
 /** The answer of `calendar_tasks_compact`: tasks as short arrays, and each project, person and phase name once. */
-interface CompactCalendar {
+type CompactCalendar = {
   tasks: [id: string, name: string, status: TaskStatus, project_id: string | null, start_date: string | null, end_date: string,
     assignee_id: string | null, created_by: string | null, phase_id: string | null][];
   projects: [id: string, name: string, short_name: string | null][];
   people: [id: string, full_name: string][];
   phases: [id: string, name: string][];
-}
+};
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -268,7 +268,7 @@ export async function listCalendarTasks(
   // One request for the whole window, with each name listed once (migration 3114): a busy month holds thousands of tasks.
   const { data, error } = await supabase.rpc('calendar_tasks_compact', { p_from: opts.from, p_to: opts.to, ...(opts.projectId ? { p_project_id: opts.projectId } : {}) });
   if (error) throw toAppError(error);
-  const { tasks, projects, people, phases } = data as unknown as CompactCalendar;
+  const { tasks, projects, people, phases } = data as CompactCalendar;
   const projectNames = new Map(projects.map(([id, name, short_name]) => [id, projectDisplayName({ name, short_name })]));
   const personNames = new Map(people);
   const phaseNames = new Map(phases);
