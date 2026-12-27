@@ -101,6 +101,18 @@ try {
     for (const r of runs.filter((r) => r.ms > 50).sort((a, b) => b.ms - a.ms).slice(0, 8)) console.log(`  ${r.ms.toFixed(0)}ms: ` + [...r.fns.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(' | '));
     console.log('top self-time functions:');
     for (const [k, v] of [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${v.toFixed(0).padStart(5)}ms  ${k}`);
+    // Time inside each app function with everything it calls: names the component or the calculation to look at first.
+    const parent = new Map(profile.nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.id])));
+    const inside = new Map();
+    profile.samples.forEach((id, i) => {
+      const seen = new Set();
+      for (let at = id; at !== undefined; at = parent.get(at)) {
+        const l = label(byId.get(at).callFrame);
+        if (/^(src|pages|components)\//.test(l) && !seen.has(l)) { seen.add(l); inside.set(l, (inside.get(l) || 0) + profile.timeDeltas[i] / 1000); }
+      }
+    });
+    console.log('time inside app functions, with what they call:');
+    for (const [k, v] of [...inside.entries()].sort((a, b) => b[1] - a[1]).slice(0, 45)) console.log(`  ${v.toFixed(0).padStart(5)}ms  ${k}`);
     // by package/source directory
     const pkg = new Map();
     for (const [k, v] of self) { const s = k.split(':')[0]; const p = s.startsWith('nm/') ? s.split('/').slice(0, s.split('/')[1]?.startsWith('@') ? 3 : 2).join('/') : s.split('/').slice(0, 2).join('/'); pkg.set(p, (pkg.get(p) || 0) + v); }
