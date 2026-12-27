@@ -38,6 +38,8 @@
   "ATT_UNDECIDED": "Laporan lapangan dan catatan kedua berbeda pada {{date}}. Putuskan jam mana yang berlaku sebelum minggu ini dikirim.",
   "ATT_WEEK": "Satu minggu dimulai pada hari Senin.",
   "ATT_WEEK_EMPTY": "Orang ini tidak punya hari hadir di minggu itu.",
+  "CLM_OVER_CONTRACT": "Baris klaim ini melebihi kuantitas kontrak",
+  "CLM_OVER_CONTRACT_detail": "Hanya {{headroom}} yang masih dapat diklaim pada baris kontrak ini. Kurangi kuantitas menjadi {{headroom}}, atau tambahkan dulu kelebihannya ke kontrak.",
   "CLM_OVER_CAP": "Baris klaim ini melebihi yang masih dapat ditagih",
   "CLM_OVER_CAP_detail": "Hanya {{headroom}} yang masih dapat ditagih pada baris perintah kerja ini. Turunkan kuantitas menjadi {{headroom}}, atau konfirmasi penerimaan (BAST) berikutnya dahulu.",
   "COST_ADVANCE": "Uang muka bukan biaya. Sebutkan $t(common:terms.clientWorkOrder) pada klaim yang menyelesaikannya.",

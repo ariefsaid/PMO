@@ -46,6 +46,9 @@ export type PackFactsInvoiced = Pick<Tables<'sales_invoice_work_billed'>, 'proje
   month: string;
   net: NonNullable<Tables<'sales_invoice_work_billed'>['net']>;
   invoice_count: number;
+  /** 3111: the Other billing inside `net` and `invoice_count`. It is revenue but does not use up the contract. Absent on an older server. */
+  other_net?: number;
+  other_count?: number;
 };
 
 /** The RPC groups pre-range facts by project and currency, like invoiced but without month. Reusing the derived

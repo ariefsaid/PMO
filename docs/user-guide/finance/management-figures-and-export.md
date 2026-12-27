@@ -28,7 +28,8 @@ month end, and the one that exports the figures to a spreadsheet.
    - **Invoiced in period** — invoice value dated inside the chosen months.
    - **Invoiced to date** — cumulative invoice value through the as-at month.
    - **Opening invoiced** — invoice value from before the first chosen month.
-   - **Left to bill** — signed contract value minus invoiced to date.
+   - **Left to bill** — signed contract value minus the contract billing invoiced to date. Invoices marked
+     **Other billing** count as revenue but do not use up the contract.
 
    Every figure has one short caption that names its basis. A figure that cannot be known yet shows
    **—** and **Unknown**. One line under the title names that figure, the reason and the link to fix it.
@@ -102,7 +103,8 @@ direktur keuangan pada akhir bulan, dan yang mengekspor angkanya ke lembar kerja
    - **Ditagih dalam periode** — nilai invoice bertanggal di dalam bulan yang dipilih.
    - **Ditagih sampai saat ini** — nilai invoice kumulatif sampai bulan acuan.
    - **Saldo awal ditagih** — nilai invoice dari sebelum bulan pertama yang dipilih.
-   - **Sisa yang harus ditagih** — nilai kontrak yang ditandatangani dikurangi yang sudah ditagih.
+   - **Sisa yang harus ditagih** — nilai kontrak yang ditandatangani dikurangi penagihan kontrak yang sudah
+     ditagih. Invoice bertanda **Penagihan lainnya** dihitung sebagai pendapatan tetapi tidak mengurangi kontrak.
 
    Setiap angka punya satu keterangan singkat tentang dasarnya. Angka yang belum dapat diketahui
    menampilkan **—** dan **Belum diketahui**. Satu baris di bawah judul menyebut angkanya, alasannya

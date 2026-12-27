@@ -7,6 +7,7 @@
   "budgetCategoryCount_one": "{{count}} kategori anggaran",
   "budgetCategoryCount_other": "{{count}} kategori anggaran",
   "invoice": {
+    "downPaymentRecovered": "Ada klaim yang sudah memotong uang muka ini. Tarik klaim tersebut, atau batalkan invoice-nya, terlebih dahulu.",
     "holder": {
       "none": "Tidak dipegang siapa pun.",
       "nextPayment": "tunggu pembayaran."
