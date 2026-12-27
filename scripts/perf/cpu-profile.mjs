@@ -25,14 +25,15 @@ const mapFor = (url) => {
 };
 // original "file:function" for a profile callFrame (0-based line/col -> 1-based line)
 function label(cf) {
-  const m = cf.url && mapFor(cf.url);
+  const m = /^https?:/.test(cf.url) && mapFor(cf.url);
   if (!m) return `${cf.url ? path.basename(cf.url) : '(native)'}:${cf.functionName || '(anon)'}`;
   const o = originalPositionFor(m, { line: cf.lineNumber + 1, column: cf.columnNumber });
   const src = (o.source || '').replace(/^.*?pmo-portal\/node_modules\//, 'nm/').replace(/^.*?pmo-portal\//, '').replace(/^(\.\.\/)+/, '');
   return `${src || path.basename(cf.url)}:${o.line ?? ""}:${o.name || cf.functionName || "(anon)"}`;
 }
 
-const browser = await puppeteer.launch({ executablePath: chromium.executablePath(), headless: true, protocolTimeout: 600000 });
+const browser = await puppeteer.launch({ executablePath: chromium.executablePath(), headless: true, protocolTimeout: 600000,
+  args: process.platform === 'linux' ? ['--no-sandbox'] : [] }); // the test box does not allow the browser sandbox; Playwright starts it the same way there
 const hook = () => { // counts React commits without touching product code (React calls the DevTools hook if present)
   window.__commits = 0;
   window.__lt = [];
@@ -48,6 +49,7 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1350, height: 940 });
   await page.goto(`${base}/login`);
+  await page.waitForSelector('input[type=email], input[name=email]');
   await page.type('input[type=email], input[name=email]', email);
   await page.type('input[type=password]', 'Passw0rd!dev');
   await page.keyboard.press('Enter');
@@ -99,6 +101,36 @@ try {
     for (const r of runs.filter((r) => r.ms > 50).sort((a, b) => b.ms - a.ms).slice(0, 8)) console.log(`  ${r.ms.toFixed(0)}ms: ` + [...r.fns.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(' | '));
     console.log('top self-time functions:');
     for (const [k, v] of [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${v.toFixed(0).padStart(5)}ms  ${k}`);
+    // Time inside each app function with everything it calls: names the component or the calculation to look at first.
+    const parent = new Map(profile.nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.id])));
+    const inside = new Map();
+    profile.samples.forEach((id, i) => {
+      const seen = new Set();
+      for (let at = id; at !== undefined; at = parent.get(at)) {
+        const l = label(byId.get(at).callFrame);
+        if (/^(src|pages|components)\//.test(l) && !seen.has(l)) { seen.add(l); inside.set(l, (inside.get(l) || 0) + profile.timeDeltas[i] / 1000); }
+      }
+    });
+    console.log('time inside app functions, with what they call:');
+    for (const [k, v] of [...inside.entries()].sort((a, b) => b[1] - a[1]).slice(0, 45)) console.log(`  ${v.toFixed(0).padStart(5)}ms  ${k}`);
+    if (process.env.PROFILE_STEPS) { // what the page does in each 100 ms: the three app functions with the most time
+      const steps = new Map();
+      let at = 0;
+      profile.samples.forEach((id, i) => {
+        at += profile.timeDeltas[i] / 1000;
+        const step = Math.floor(at / 100);
+        const seen = new Set();
+        for (let n = id; n !== undefined; n = parent.get(n)) {
+          const cf = byId.get(n).callFrame;
+          const l = cf.functionName === '(idle)' ? 'idle' : label(cf);
+          if (!/^(idle$|src|pages|components|nm\/react-dom)/.test(l) || seen.has(l)) continue;
+          seen.add(l);
+          const m = steps.get(step) ?? steps.set(step, new Map()).get(step);
+          m.set(l, (m.get(l) || 0) + profile.timeDeltas[i] / 1000);
+        }
+      });
+      for (const [step, m] of steps) console.log(`  ${step * 100}: ` + [...m.entries()].sort((x, y) => y[1] - x[1]).filter(([k]) => !k.startsWith('nm/')).slice(0, 5).map(([k, v]) => `${k.replace(/^.*\/([^/]+)$/, '$1')} ${v.toFixed(0)}`).join(' | '));
+    }
     // by package/source directory
     const pkg = new Map();
     for (const [k, v] of self) { const s = k.split(':')[0]; const p = s.startsWith('nm/') ? s.split('/').slice(0, s.split('/')[1]?.startsWith('@') ? 3 : 2).join('/') : s.split('/').slice(0, 2).join('/'); pkg.set(p, (pkg.get(p) || 0) + v); }

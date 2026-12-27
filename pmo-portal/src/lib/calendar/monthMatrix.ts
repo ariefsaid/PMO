@@ -34,7 +34,15 @@ export interface DayCell {
  * date-only ISO string as LOCAL midnight — byte-identical to `new Date(y, m-1, d)` (convention B:
  * a `YYYY-MM-DD` must render on its own calendar day in the user's local tz, e.g. xlsx cells).
  */
+const PLAIN_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 export function parseLocalDate(iso: string): Date {
+  // A plain day needs no general parser: a calendar month can hold thousands of tasks (#3785).
+  const [, y, m, d] = PLAIN_DAY.exec(iso) ?? [];
+  if (d) {
+    const day = new Date(Number(y), Number(m) - 1, Number(d));
+    if (day.getMonth() === Number(m) - 1 && day.getFullYear() === Number(y)) return day;
+  }
   return dfParseISO(iso);
 }
 
@@ -43,7 +51,9 @@ export function parseLocalDate(iso: string): Date {
  * LOCAL components — byte-identical to the prior manual `getFullYear/Month/Date` build (convention B).
  */
 export function toIso(d: Date): string {
-  return dfFormat(d, 'yyyy-MM-dd');
+  const year = d.getFullYear();
+  if (!(year >= 1000 && year <= 9999)) return dfFormat(d, 'yyyy-MM-dd'); // also refuses an invalid date
+  return `${year}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 /** Human month label, e.g. `June 2026` (en-US, locale-stable for the header). */

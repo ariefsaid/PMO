@@ -96,8 +96,8 @@ describe('the reads a project section needs start with the navigation', () => {
   });
   it('(P) Orders starts its table with the key of the page hook, with money only for the roles that may see it', () => {
     pricesKnown();
-    expect(keys('Admin', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Admin', true, true]]);
-    expect(keys('Engineer', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Engineer', false, false]]);
+    expect(keys('Admin', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Admin', true, true], ['milestones', 'o1', 'p1'], ['project-budget-positions', 'o1', 'p1']]);
+    expect(keys('Engineer', 'orders')).toEqual([['work-order-plan-vs-actual', 'o1', 'project-table', 'p1', 'u1', 'Engineer', false, false], ['milestones', 'o1', 'p1']]);
     const manager = projectAreaReads(new QueryClient(), identity('Project Manager'), 'p1', 'orders', new URLSearchParams());
     // On a project outside their scope the same table starts without the money figures.
     expect(manager.map((read) => [read.queryKey.slice(-2), Boolean(read.afterMoneyScope), Boolean(read.outsideMoneyScope)])).toEqual([
@@ -127,5 +127,17 @@ describe('the reads a project section needs start with the navigation', () => {
       expect(outside.map((read) => read.queryKey)).toEqual([['tasks', 'o1', 'p1'], ['milestones', 'o1', 'p1']]);
     }
     expect(keys('Admin', 'procurement').map((key) => key[0])).not.toContain('tasks');
+  });
+  // Outside the scope the server refuses the money summary, so asking for it first cost a failed read and a second one (#3785).
+  it('(P) the Overview of a Project Manager asks for money only after the scope answer', () => {
+    pricesKnown();
+    const reads = projectAreaReads(new QueryClient(), identity('Project Manager'), 'p1', 'overview', new URLSearchParams());
+    expect(reads.map((read) => [read.queryKey[0], Boolean(read.afterMoneyScope), Boolean(read.outsideMoneyScope)])).toEqual([
+      ['money-projects', false, false], ['tasks', false, false],
+      ['project-overview-read', true, false], ['salesInvoices', true, false], ['procurements', true, false],
+      ['project-overview-read', false, true],
+    ]);
+    // The page looks for the summary under one key, whatever its scope.
+    expect(reads.at(-1)?.queryKey).toEqual(reads[2].queryKey);
   });
 });

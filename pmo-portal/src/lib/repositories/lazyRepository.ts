@@ -3,6 +3,11 @@ export type RepositoryShape<T> = {
   [K in keyof T]: T[K] extends (...args: never[]) => unknown ? true : RepositoryShape<T[K]>;
 };
 
+const loaders = new WeakMap<object, () => Promise<unknown>>();
+
+/** Loads a repository's code before its first call, so that call starts its request at once (#3785). */
+export const preloadRepository = (repository: object): void => { void loaders.get(repository)?.().catch(() => undefined); };
+
 export function lazyRepository<T extends object>(load: () => Promise<T>, shape: RepositoryShape<T>): T {
   let pending: Promise<T> | undefined;
   const implementation = () => {
@@ -26,5 +31,7 @@ export function lazyRepository<T extends object>(load: () => Promise<T>, shape: 
       })
       : build(value as object, [...path, key])]),
   );
-  return build(shape, []) as T;
+  const repository = build(shape, []) as T;
+  loaders.set(repository, implementation);
+  return repository;
 }

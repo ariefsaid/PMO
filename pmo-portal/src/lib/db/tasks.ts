@@ -246,6 +246,17 @@ export interface CalendarTask {
   milestone_name?: string | null;
 }
 
+/** The answer of `calendar_tasks_compact`: tasks as short arrays, and each project, person and phase name once. */
+type CompactCalendar = {
+  tasks: [id: string, name: string, status: TaskStatus, project_id: string | null, start_date: string | null, end_date: string,
+    assignee_id: string | null, created_by: string | null, phase_id: string | null][];
+  projects: [id: string, name: string, short_name: string | null][];
+  people: [id: string, full_name: string][];
+  phases: [id: string, name: string][];
+};
+
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 /**
  * Live, unarchived tasks due in `[from, to)` (YYYY-MM-DD) for the calendar views. ONE query for the
  * whole org window (RLS scopes rows; org_id is never sent), or one project when `projectId` is given.
@@ -254,18 +265,21 @@ export interface CalendarTask {
 export async function listCalendarTasks(
   opts: { from: string; to: string; projectId?: string },
 ): Promise<CalendarTask[]> {
-  // One request for the whole window (migration 2890), not one per 1,000 rows. Same rows, columns and order as the table read.
-  const { data, error } = await supabase.rpc('calendar_tasks', { p_from: opts.from, p_to: opts.to, ...(opts.projectId ? { p_project_id: opts.projectId } : {}) });
+  // One request for the whole window, with each name listed once (migration 3117): a busy month holds thousands of tasks.
+  const { data, error } = await supabase.rpc('calendar_tasks_compact', { p_from: opts.from, p_to: opts.to, ...(opts.projectId ? { p_project_id: opts.projectId } : {}) });
   if (error) throw toAppError(error);
-  const rows = (data ?? []) as Array<Omit<CalendarTask, 'project_name' | 'assignee_name'> & {
-    assignee: { full_name: string } | null;
-    project: { name: string; short_name?: string | null } | null;
-  }>;
-  return rows.map(({ project, assignee, ...t }) => ({
-    ...t,
-    project_name: project ? projectDisplayName(project) : null,
-    assignee_name: assignee?.full_name ?? null,
-  }));
+  const { tasks, projects, people, phases } = data as CompactCalendar;
+  const projectNames = new Map(projects.map(([id, name, short_name]) => [id, projectDisplayName({ name, short_name })]));
+  const personNames = new Map(people);
+  const phaseNames = new Map(phases);
+  return tasks
+    .map(([id, name, status, project_id, start_date, end_date, assignee_id, created_by, phase_id]) => ({
+      id, name, status, project_id, start_date, end_date, assignee_id, created_by,
+      project_name: (project_id && projectNames.get(project_id)) || null,
+      assignee_name: (assignee_id && personNames.get(assignee_id)) || null,
+      milestone_name: (phase_id && phaseNames.get(phase_id)) || null,
+    }))
+    .sort((a, b) => compareText(a.end_date, b.end_date) || compareText(a.id, b.id));
 }
 
 /**

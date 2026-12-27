@@ -198,6 +198,14 @@ function resolveRule(
  * instants with the same duration. RECURRENCE-ID override replacement lives
  * in buildEventIndex, where the override event and its parent series meet.
  */
+// pmo: a busy month holds thousands of items on a few days, so the text of an instant is made once (#3785).
+let lastInstant = { ms: NaN, iso: "" }
+function isoOf(date: Date): string {
+  const ms = date.getTime()
+  if (ms !== lastInstant.ms) lastInstant = { ms, iso: date.toISOString() }
+  return lastInstant.iso
+}
+
 function expandRecurrence<TData>(
   event: CalendarEvent<TData>,
   range: EventCalendarDateRange,
@@ -217,7 +225,7 @@ function expandRecurrence<TData>(
     ) {
       return [
         {
-          key: `${event.id}::${event.start.toISOString()}`,
+          key: `${event.id}::${isoOf(event.start)}`,
           eventId: event.id,
           event,
           start: event.start,

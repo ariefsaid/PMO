@@ -133,15 +133,18 @@ Push the branch as `box/<name>`. Then run one command from your worktree:
 TEST_BOX_ALONE=1 scripts/test-box.sh box/<name> run scripts/perf/limited-server.sh check free 100
 ```
 
-The command resets the database of that slot, loads the two large seed files, sets the limits, sends the load of 100 people, prints the report and removes the limits. Use `pro` for the paid size. Use `default` for the free size with Supabase's own settings.
+The command resets the database of that slot, loads the two large seed files, sets the limits, sends the load of 100 people, prints the report and removes the limits. Use `free-low` for the free size on a bad day. Use `pro` for the paid size. Use `default` for the free size with Supabase's own settings.
 
 | Size | Memory | Settings |
 |---|---|---|
 | `free` | 320 MB | The `free` line of `scripts/server-size.mjs` |
+| `free-low` | 320 MB | The `free` line, with 1 processor and a slow disk |
 | `pro` | 850 MB | The `pro` line |
 | `default` | 320 MB | The `default` line, with a buffer of 224 MB |
 
-The memory is for the database, the API and the sign-in service together. Each size has 2 processors and 3,000 disk operations each second.
+The memory is for the database, the API and the sign-in service together. Each size except `free-low` has 2 processors and 3,000 disk operations each second.
+
+The hosted free server reaches 3,000 disk operations only for short peaks. Its guaranteed speed is 250 operations and 5 MB each second. `free-low` has only this speed.
 
 Read the first line of the report first. It counts the failed screens and the screens later than 3.5 seconds. The command ends with an error when they are more than 5% of all screens. One pause of about 4 seconds, when the server reads memory back from disk, is already 1% to 3% of a run of two minutes.
 

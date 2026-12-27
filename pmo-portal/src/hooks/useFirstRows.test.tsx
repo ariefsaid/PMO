@@ -1,7 +1,7 @@
 import React from 'react';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
-import { useFirstRows } from './useFirstRows';
+import { firstTableRows, useFirstRows } from './useFirstRows';
 import { LIST_ENTRY_SCROLL_STATE_KEY, LIST_SCROLL_RESTORE_STATE_KEY } from '@/src/lib/listReturnContext';
 import { rowReturn } from '@/src/lib/rowReturnPlace';
 
@@ -54,4 +54,10 @@ it('a list that a person goes back to is drawn whole at once, so its remembered 
   drawn.length = 0;
   render(<List />);
   expect(drawn).toEqual([16, 50]);
+});
+
+describe('firstTableRows', () => {
+  it('draws fewer first rows when the rows have a second line', () => {
+    expect(firstTableRows([{}, { secondaryCell: () => null }])).toBeLessThan(firstTableRows([{}]));
+  });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildMonthMatrix, parseLocalDate, monthLabel, addMonths, todayCursor } from './monthMatrix';
+import { parseISO } from 'date-fns/parseISO';
+import { buildMonthMatrix, parseLocalDate, toIso, monthLabel, addMonths, todayCursor } from './monthMatrix';
 
 describe('monthMatrix', () => {
   it('AC-CAL-008: returns 6×7 days with adjacent-month days flagged and the 1st on the right weekday', () => {
@@ -25,6 +26,16 @@ describe('monthMatrix', () => {
 
   it('parseLocalDate does not TZ-shift a YYYY-MM-DD string', () => {
     expect(parseLocalDate('2026-06-03').getDate()).toBe(3);
+  });
+
+  it('parseLocalDate and toIso agree with date-fns, also for a value that is no plain day', () => {
+    for (const iso of ['2026-02-28', '2024-02-29', '2026-12-31', '2026-03-29']) {
+      expect(parseLocalDate(iso)).toEqual(parseISO(iso));
+      expect(toIso(parseLocalDate(iso))).toBe(iso);
+    }
+    expect(parseLocalDate('2026-06-03T10:30:00')).toEqual(parseISO('2026-06-03T10:30:00'));
+    expect(parseLocalDate('2026-02-30').getTime()).toBeNaN();
+    expect(() => toIso(new Date(NaN))).toThrow(RangeError);
   });
 
   it('monthLabel + addMonths cross year boundaries', () => {
