@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { clientRequisitionRepository, type ClientRequisitionLineInput } from '@/src/lib/repositories/clientRequisitions';
 import { parseNeutralMoneyInputAtScale } from '@/src/lib/format';
 import type { ImportDescriptor } from './types';
-import { labelOf, makeField } from './importShared';
+import { labelOf, makeField, existingBy, keyText } from './importShared';
 
 type Cells = Record<string, string>;
 
@@ -13,6 +13,8 @@ export interface ClientTakeoffContext {
   workOrderId: string;
   /** Items whose tag is zero-cost (client-supplied), the only ones a requisition line may name. */
   items: readonly { id: string; code: string; name: string; wholeOnly: boolean }[];
+  /** The item codes already on a draft requisition of this work order, read when the preview opens: a second upload of the file marks them. */
+  existingItemCodes?: () => Promise<Iterable<string>>;
 }
 
 const norm = (s: string | undefined) => (s ?? '').trim().toLowerCase();
@@ -37,6 +39,8 @@ export function makeClientTakeoffImportDescriptor(ctx: ClientTakeoffContext, t?:
     makeField<ClientTakeoffLine>(key, L(`import:clientTakeoff.${key}`, en), required, validate, { aliases: [en, id], ...extra });
   const quantityError = L('import:clientTakeoff.error.quantity', 'Enter a quantity above 0 with at most 3 decimal places.');
   let draftId: string | null = null;
+  // One request id for the first draft: a retry of the same call returns that draft instead of making a second.
+  const requestId = crypto.randomUUID();
   const lines: ClientTakeoffLine[] = [];
   let chain: Promise<unknown> = Promise.resolve();
 
@@ -76,6 +80,11 @@ export function makeClientTakeoffImportDescriptor(ctx: ClientTakeoffContext, t?:
         return { itemCode: L('import:clientTakeoff.error.repeat', 'This item already appears in row {n}.').replace('{n}', String(at + 2)) } as never;
       });
     },
+    existingKeys: existingBy(
+      async () => [...((await ctx.existingItemCodes?.()) ?? [])].map(keyText),
+      (c: Cells) => keyText(c.itemCode),
+      L('import:clientTakeoff.alreadyThere', 'This item is already on a draft requisition of this work order.'),
+    ),
     toInput: (c: Cells): ClientTakeoffLine => {
       const requested = (c.requested ?? '').trim() === '' ? undefined : quantity(c.requested ?? '') ?? undefined;
       return { stockItemId: byCode.get(norm(c.itemCode))?.id ?? '', takeoffQuantity: quantity(c.takeoff ?? '') ?? '', requestedQuantity: requested };
@@ -84,7 +93,7 @@ export function makeClientTakeoffImportDescriptor(ctx: ClientTakeoffContext, t?:
       const run = async () => {
         lines.push(input);
         try {
-          if (draftId === null) draftId = await clientRequisitionRepository.create({ workOrderId: ctx.workOrderId, clientReference: null }, [...lines]);
+          if (draftId === null) draftId = await clientRequisitionRepository.create({ workOrderId: ctx.workOrderId, clientReference: null }, [...lines], requestId);
           else await clientRequisitionRepository.updateDraft(draftId, { clientReference: null }, [...lines]);
           return draftId;
         } catch (err) {

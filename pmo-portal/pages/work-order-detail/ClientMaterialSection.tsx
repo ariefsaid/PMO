@@ -1,5 +1,5 @@
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ImportButton, ImportWizard } from '@/src/components/import';
@@ -97,6 +97,8 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
 
   const title = t('clientMaterial.title', 'Client material');
   const data = q.data;
+  const latest = useRef(data);
+  latest.current = data;
   const openLines = useMemo(() => (data?.lines ?? []).filter((l) => l.requisitionStatus === 'open'), [data?.lines]);
   const sums = useMemo(() => rollupEvents(data?.events ?? [], data?.pickups ?? []), [data?.events, data?.pickups]);
   const rollup = useMemo(() => rollupClientRequisitions(openLines, sums), [openLines, sums]);
@@ -136,6 +138,8 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
 
   const takeoffDescriptor = useMemo(() => makeClientTakeoffImportDescriptor({
     workOrderId,
+    // The section's own read (no extra request): the item codes on the draft requisitions of this work order when the preview opens.
+    existingItemCodes: async () => (latest.current?.lines ?? []).filter((l) => l.requisitionStatus === 'draft').map((l) => l.itemCode),
     items: (items.data ?? []).filter((i) => i.tag_id && zeroCostTagSet.has(i.tag_id))
       .map((i) => ({ id: i.id, code: i.code, name: i.name, wholeOnly: (units.data ?? []).find((u) => u.id === i.unit_id)?.whole_only === true })),
   }, tAll), [workOrderId, items.data, units.data, zeroCostTagSet, tAll]);

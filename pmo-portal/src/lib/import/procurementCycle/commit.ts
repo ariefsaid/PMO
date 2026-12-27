@@ -311,6 +311,24 @@ async function commitCase(
       return { caseRef: group.caseRef, headerStatus: 'failed', headerError: `Multiple cases match: ${decision.ids.join(', ')}. Reconcile these cases before import.`, records: notAttemptedRows() };
     }
     if (decision.kind !== 'new') {
+      // A repeat of a file that now names another project would add its new documents to the old project. Report it instead.
+      if (projectId && skipLookup.getCaseProject) {
+        let existingProject: string | null;
+        try {
+          existingProject = await skipLookup.getCaseProject(decision.id);
+        } catch (err) {
+          const { headline, detail, classification } = classifyMutationError(err, undefined, { suppressCapture: true });
+          classificationCounts[classification] = (classificationCounts[classification] ?? 0) + 1;
+          return { caseRef: group.caseRef, headerStatus: 'failed', headerError: `${headline}: ${detail}`, records: notAttemptedRows() };
+        }
+        if (existingProject !== projectId) {
+          return {
+            caseRef: group.caseRef, headerStatus: 'failed',
+            headerError: 'This purchase was imported earlier under another project. Nothing was added. Change the project on the purchase first, or use a new case reference.',
+            records: notAttemptedRows(),
+          };
+        }
+      }
       procurementId = decision.id;
       headerStatus = 'skipped';
       headerSkipReason = decision.kind === 'same'

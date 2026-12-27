@@ -3,3 +3,4 @@ export { buildExportRows, type ExportTable, type CellValue } from './buildExport
 export { exportFilename } from './exportFilename';
 export { toWorkbookBuffer, type WorkbookInput } from './toWorkbookBuffer';
 export { toCsv } from './toCsv';
+export { readEveryWindow, readEveryCursorPage, type RowWindow } from './readEvery';

@@ -1022,7 +1022,9 @@
     "off": "Printing the purchase order is off. An Admin turns it on in Administration, Accounting, Purchase order printing.",
     "discipline": "Discipline",
     "priceMissing": "Price not recorded",
-    "totalUnavailable": "Total unavailable: some line amounts are missing"
+    "totalUnavailable": "Total unavailable: some line amounts are missing",
+    "linesNotSplit": "This purchase has {{count}} orders. Its lines are not split by order, so none is listed here. The total is the amount of this order.",
+    "orderAmountUnavailable": "Total unavailable: the amount of this order is not recorded"
   },
   "poSettings": {
     "heading": "Purchase order printing",

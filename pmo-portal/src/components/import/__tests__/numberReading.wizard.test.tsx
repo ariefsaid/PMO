@@ -71,3 +71,50 @@ describe('a dotted number in a text cell (#3698)', () => {
     await waitFor(() => expect(create).toHaveBeenCalledWith({ name: 'A', qty: 1250000 }));
   });
 });
+
+describe('a comma number in a text cell: the same question as the dot', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('asks, waits, marks the row and not the refusal sentence, and saves 2500 for thousands', async () => {
+    const user = await open([['A', '2,500'], ['B', '3']], [[true, true], [true, true]]);
+    const select = screen.getByLabelText(/2,500 in this file means/i);
+    expect(select).toHaveValue('');
+    expect(screen.getByRole('button', { name: /^import/i })).toBeDisabled();
+    expect(screen.getByText(/2,500 can be read two ways\. choose a reading above/i)).toBeInTheDocument();
+    await user.selectOptions(select, 'thousands');
+    await user.click(screen.getByRole('button', { name: /^import 2 /i }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ name: 'A', qty: 2500 }));
+  });
+
+  it('saves 2.5 when the comma is a decimal', async () => {
+    const user = await open([['A', '2,500']], [[true, true]]);
+    await user.selectOptions(screen.getByLabelText(/2,500 in this file means/i), 'decimal');
+    await user.click(screen.getByRole('button', { name: /^import 1 /i }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ name: 'A', qty: 2.5 }));
+  });
+
+  it('keeps refusing 0,250 and 0x10 with a sentence, and asks nothing', async () => {
+    await open([['A', '0,250']], [[true, true]]);
+    expect(screen.queryByTestId('number-reading-question')).toBeNull();
+    expect(screen.getByRole('button', { name: /^import/i })).toBeDisabled();
+  });
+
+  it('a file with dots and commas gets one question, and one choice reads both the same way', async () => {
+    const user = await open([['A', '1.250'], ['B', '2,500']], [[true, true], [true, true]]);
+    expect(screen.getAllByTestId('number-reading-question')).toHaveLength(1);
+    await user.selectOptions(screen.getByLabelText(/1\.250 in this file means/i), 'thousands');
+    await user.click(screen.getByRole('button', { name: /^import 2 /i }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    expect(create).toHaveBeenCalledWith({ name: 'A', qty: 1250 });
+    expect(create).toHaveBeenCalledWith({ name: 'B', qty: 2500 });
+  });
+
+  it('a mixed file read as decimal gives 1.25 and 2.5, never one of each', async () => {
+    const user = await open([['A', '1.250'], ['B', '2,500']], [[true, true], [true, true]]);
+    await user.selectOptions(screen.getByLabelText(/1\.250 in this file means/i), 'decimal');
+    await user.click(screen.getByRole('button', { name: /^import 2 /i }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    expect(create).toHaveBeenCalledWith({ name: 'A', qty: 1.25 });
+    expect(create).toHaveBeenCalledWith({ name: 'B', qty: 2.5 });
+  });
+});

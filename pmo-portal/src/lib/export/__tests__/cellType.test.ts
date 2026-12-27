@@ -32,3 +32,21 @@ describe('cellType', () => {
     expect(cellType(Infinity)).toBe('text');
   });
 });
+
+describe('cellType: a quantity or amount held as text (REQ-24)', () => {
+  it('a plain decimal string in a number column is a number', () => {
+    expect(cellType('12.500', 'number')).toBe('number');
+    expect(cellType('-5.25', 'number')).toBe('number');
+    expect(cellType('0', 'number')).toBe('number');
+  });
+  it('anything else in a number column stays text', () => {
+    expect(cellType('', 'number')).toBe('text');
+    expect(cellType('1,250', 'number')).toBe('text');
+    expect(cellType('=1+1', 'number')).toBe('text');
+    expect(cellType('12 kg', 'number')).toBe('text');
+  });
+  it('a text column keeps its digits as text', () => {
+    expect(cellType('007', 'text')).toBe('text');
+    expect(cellType('12.500')).toBe('text');
+  });
+});

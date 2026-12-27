@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { ImportDescriptor } from './types';
 import { labelOf, makeField, requiredText } from './importShared';
 
+// second-upload: the confirm is one transaction, and the database refuses a location that already has an opening balance (1901).
 /** One row of the opening-stock movement template, every cell as the file holds it (docs/specs/opening-stock-history.spec.md). */
 export interface StockMovementRow {
   date: string;

@@ -1022,7 +1022,9 @@
     "off": "Cetak pesanan pembelian belum aktif. Admin mengaktifkannya di Administrasi, Akuntansi, Cetak pesanan pembelian.",
     "discipline": "Disiplin",
     "priceMissing": "Harga belum dicatat",
-    "totalUnavailable": "Total belum tersedia: sebagian nilai baris belum dicatat"
+    "totalUnavailable": "Total belum tersedia: sebagian nilai baris belum dicatat",
+    "linesNotSplit": "Pembelian ini punya {{count}} pesanan. Barisnya tidak dibagi per pesanan, jadi tidak ada yang dicantumkan di sini. Totalnya adalah nilai pesanan ini.",
+    "orderAmountUnavailable": "Total belum tersedia: nilai pesanan ini belum dicatat"
   },
   "poSettings": {
     "heading": "Pencetakan pesanan pembelian",

@@ -39,7 +39,11 @@ sits in the bar at the bottom for most roles.
 
 ## What the result looks like
 
-- The decided item leaves the inbox and the counter drops.
+- The decided item leaves the inbox and the counter drops. This holds for every kind of item,
+  including site reports, quantity changes, certificates, stock transfers, order receiving and
+  equipment plans, without a reload.
+- If more than 200 expense claims wait for a decision, the inbox reads the whole list, so the
+  oldest claim can be reached.
 - A message confirms the decision (for a purchase, **Procurement approved** or **Procurement
   returned**; for a timesheet, **Timesheet approved**). An approved purchase moves to the ordering
   stage; a returned timesheet shows your reason in a banner on the person's Timesheets page.
@@ -108,7 +112,11 @@ Menu → **Persetujuan** (bagian atas menu, dengan hitungan saat ada yang menung
 
 ## Hasilnya seperti apa
 
-- Item yang diputuskan meninggalkan kotak masuk dan hitungannya turun.
+- Item yang diputuskan meninggalkan kotak masuk dan hitungannya turun. Ini berlaku untuk setiap
+  jenis item, termasuk laporan lapangan, perubahan kuantitas, sertifikat, transfer stok,
+  penerimaan pesanan, dan rencana peralatan, tanpa memuat ulang.
+- Bila lebih dari 200 klaim biaya menunggu keputusan, kotak masuk membaca seluruh daftar, sehingga
+  klaim yang paling lama dapat dijangkau.
 - Sebuah pesan mengonfirmasi keputusan (untuk pembelian, **Pengadaan disetujui** atau **Pengadaan
   dikembalikan**; untuk lembar waktu, **Lembar waktu disetujui**). Pembelian yang disetujui
   bergerak ke tahap pemesanan; lembar waktu yang dikembalikan menunjukkan alasan Anda dalam

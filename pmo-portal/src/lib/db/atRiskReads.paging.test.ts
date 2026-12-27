@@ -90,7 +90,7 @@ describe('#1774 at-risk list reads reach past the 1,000-row response cap', () =>
     expect(h.ranges.projects).toEqual([[0, 999], [1000, 1999]]);
   });
 
-  it('projects.ts listProjectIdentity returns every project id+name', async () => {
+  it('projects.ts listProjectIdentity returns every project id, name and customer', async () => {
     h.tables.projects = ids(1005).map((id) => ({ id, name: `Project ${id}` }));
     const rows = await listProjectIdentity();
     expect(rows).toHaveLength(1005);

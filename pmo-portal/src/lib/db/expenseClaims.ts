@@ -169,6 +169,19 @@ export async function countExpenseClaims(filters: ExpenseClaimFilters = {}): Pro
   return count ?? undefined;
 }
 
+/**
+ * Every claim of a filter, with the columns of `listExpenseClaims` (the approvals read needs the same rows). The newest-200 list stops
+ * there and the approver could not reach the oldest waiting claim (REQ-21, #3803); this one reads every page, then newest first.
+ */
+export async function listEveryExpenseClaim(filters: ExpenseClaimFilters = {}): Promise<ExpenseClaimWithRefs[]> {
+  const rows = (await fetchAllRowsByKeyset(async (afterId, limit) => {
+    let q = applyFilters(supabase.from('expense_claims').select(SELECT), filters).order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit);
+  })) as unknown as ExpenseClaimWithRefs[];
+  return rows.map(normalizeDecision).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+}
+
 /** Complete filtered list for Export; an id keyset prevents the REST cap or a concurrent insert from trimming it. */
 export async function listAllExpenseClaimRows(filters: ExpenseClaimFilters = {}): Promise<ExpenseClaimListRow[]> {
   const rows = await fetchAllRowsByKeyset<ExpenseClaimListRow>(async (afterId, limit) => {

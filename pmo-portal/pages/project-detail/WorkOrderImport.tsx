@@ -7,7 +7,7 @@ import { ImportWizard } from '@/src/components/import';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
-import { makeWorkOrderImportDescriptor, type ImportDescriptor, type WorkOrderImportInput } from '@/src/lib/import';
+import { makeWorkOrderImportDescriptor, workOrderUntaggedKey, type ImportDescriptor, type WorkOrderImportInput } from '@/src/lib/import';
 import { useWorkOrderLists } from '@/src/hooks/useWorkOrderLists';
 import { useSetupWorkflows } from '@/src/hooks/useSetupWorkflows';
 import { invalidateWorkOrderQueries } from '@/src/hooks/useWorkOrders';
@@ -52,6 +52,7 @@ export const WorkOrderImport: React.FC<Props> = ({ projectId, currency, projectM
         areas: lists.liveAreas.map((a) => ({ id: a.id, code: a.code, name: a.name })),
         boqLines: boq.map((b) => ({ id: b.id, itemCode: b.item_code, quantity: Number(b.quantity) })),
         existingReferences: async () => orders.flatMap((o) => (o.client_po_number ? [o.client_po_number] : [])),
+        existingUntagged: async () => orders.flatMap((o) => (o.client_po_number ? [] : [workOrderUntaggedKey({ title: o.title, startDate: o.start_date, endDate: o.end_date })])),
       }, t));
     } catch {
       setLoadFailed(true);

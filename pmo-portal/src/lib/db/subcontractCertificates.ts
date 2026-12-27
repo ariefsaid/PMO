@@ -255,12 +255,16 @@ export async function listOpenBackcharges({ vendorId, projectId, currency, workO
 
 /** The rate card (FR-SPC-001/003): RLS decides which vendors a role sees. */
 export async function listRateLines(vendorId?: string): Promise<RateLineRow[]> {
-  let query = supabase.from('subcontractor_rate_lines')
-    .select('id, vendor_company_id, boq_item_id, unit, rate, currency, effective_from, effective_to, version, boq_items(item_code, description)');
-  if (vendorId) query = query.eq('vendor_company_id', vendorId);
-  const { data, error } = await query.order('vendor_company_id').order('boq_item_id').order('version', { ascending: false }).limit(500);
-  if (error) throwRpc(error);
-  return (data ?? []) as unknown as RateLineRow[];
+  // Every page, then the card's own order (vendor, item, newest version first): a fixed limit hid the lines past it with no sign.
+  const rows = (await fetchAllRowsByKeyset((afterId, limit) => {
+    let query = supabase.from('subcontractor_rate_lines')
+      .select('id, vendor_company_id, boq_item_id, unit, rate, currency, effective_from, effective_to, version, boq_items(item_code, description)')
+      .order('id', { ascending: true });
+    if (vendorId) query = query.eq('vendor_company_id', vendorId);
+    if (afterId !== null) query = query.gt('id', afterId);
+    return query.limit(limit);
+  })) as unknown as RateLineRow[];
+  return rows.sort((a, b) => a.vendor_company_id.localeCompare(b.vendor_company_id) || a.boq_item_id.localeCompare(b.boq_item_id) || b.version - a.version);
 }
 
 export interface SetRateInput { vendorId: string; boqItemId: string; unit: string; rate: number; currency: string; effectiveFrom: string; effectiveTo?: string | null }

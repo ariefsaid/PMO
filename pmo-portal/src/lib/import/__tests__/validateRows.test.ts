@@ -56,3 +56,22 @@ describe('validateRows', () => {
     });
   });
 });
+
+describe('validateRows: a number that has two readings is not guessed', () => {
+  const amount = { key: 'amount', label: 'Amount', required: true, numeric: true, validate: (raw: string) => (raw.trim() === '' ? 'Amount is required.' : null) };
+  const check = (raw: string) => validateRows([[raw]], [amount] as never, { amount: 0 })[0];
+
+  it.each(['0,250', '2,500', '0x10'])('refuses "%s" with a sentence that shows how to write the number', (raw) => {
+    const row = check(raw);
+    expect(row.valid).toBe(false);
+    expect(row.errors.amount).toContain(raw);
+    expect(row.errors.amount).toMatch(/\d\.\d|decimal point|thousands/i);
+  });
+
+  it.each(['2500', '2.5', '1,250,000', '1,250.5'])('reads "%s"', (raw) => expect(check(raw).valid).toBe(true));
+
+  it('leaves a field that is not a figure alone', () => {
+    const text = { key: 'name', label: 'Name', required: true, validate: () => null };
+    expect(validateRows([['2,500']], [text] as never, { name: 0 })[0].valid).toBe(true);
+  });
+});

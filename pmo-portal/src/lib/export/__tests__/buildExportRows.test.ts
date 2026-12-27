@@ -55,3 +55,15 @@ describe('buildExportRows', () => {
     expect(types).toEqual(['text', 'number', 'date', 'text']);
   });
 });
+
+describe('buildExportRows: a right-aligned figure column exports as numbers (REQ-24)', () => {
+  type S = { qty: string; code: string };
+  const stock: Column<S>[] = [
+    { key: 'code', header: 'Code', cell: (r) => r.code, exportValue: (r) => r.code },
+    { key: 'qty', header: 'Qty', align: 'num', cell: (r) => r.qty, exportValue: (r) => r.qty },
+    { key: 'kept', header: 'Kept as text', align: 'num', exportType: 'text', cell: (r) => r.qty, exportValue: (r) => r.qty },
+  ];
+  it('marks the column number unless the column says otherwise', () => {
+    expect(buildExportRows<S>([], stock).types).toEqual(['text', 'number', 'text']);
+  });
+});
