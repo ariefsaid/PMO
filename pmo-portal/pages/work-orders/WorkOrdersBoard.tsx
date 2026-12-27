@@ -14,6 +14,7 @@ import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { cn } from '@/src/lib/ui/cn';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -59,7 +60,10 @@ import {
   type SortState,
 } from '@/src/components/templates/table';
 const WorkOrderProjectPanels = React.lazy(() => import('./WorkOrderProjectPanels').then((m) => ({ default: m.WorkOrderProjectPanels })));
-const ListFilterChips = React.lazy(() => import('../lists/ListFilterChips').then((m) => ({ default: m.ListFilterChips })));
+// The wide toolbar shows the filters at once, so their code comes with the page. Asked for only when drawn, they showed "Loading…" for
+// 0.45 s after the orders were ready (#3785). A phone opens them in a panel and loads them then.
+const ListFilterChips = lazyWithPreload(() => import('../lists/ListFilterChips').then((m) => ({ default: m.ListFilterChips })));
+if (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1280px)').matches) ListFilterChips.preload().catch(() => undefined);
 const WorkOrderImport = React.lazy(() => import('../project-detail/WorkOrderImport').then((m) => ({ default: m.WorkOrderImport })));
 const NewWorkOrderModal = React.lazy(() => import('./NewWorkOrderModal').then((m) => ({ default: m.NewWorkOrderModal })));
 const ADDED_HIDDEN_COLUMNS = ['budget'] as const;
