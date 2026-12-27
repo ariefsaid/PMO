@@ -256,10 +256,11 @@ async function loadOnce(role, route, throttled) {
     for (;;) {
       await sleep(150);
       if (Date.now() - t0 > SETTLE_CAP_MS) { capped = true; break; }
-      const s = await page.evaluate(() => { const S = window.__sw; return { now: performance.now(), inflight: S.inflight, lastApi: S.lastApi, lastMut: S.lastMut }; }).catch(() => null);
+      const s = await page.evaluate(() => { const S = window.__sw; return { now: performance.now(), inflight: S.inflight, lastApi: S.lastApi, lastMut: S.lastMut, drawn: S.firstViewport !== null || S.heading === null }; }).catch(() => null);
       if (!s) continue;
       const last = Math.max(s.lastApi, s.lastMut);
-      if (s.inflight === 0 && s.now - last >= QUIET && s.now > 600) break;
+      // A slow drawing holds the page still too: one that still says it is loading gets longer to show its content.
+      if (s.inflight === 0 && s.now - last >= (s.drawn ? QUIET : Math.max(QUIET, 4000)) && s.now > 600) break;
       if (Date.now() - t0 > SETTLE_CAP_MS) { capped = true; break; }
     }
     if (page.isClosed()) throw new Error('page closed');
