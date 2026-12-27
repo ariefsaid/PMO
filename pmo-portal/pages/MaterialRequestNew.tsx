@@ -222,7 +222,9 @@ const MaterialRequestNewPage: React.FC = () => {
   // A failed or loading section read is missing information, not an unplanned request: hold the send, keep the draft.
   const sectionPlanMissing = Boolean(sectionId) && (sectionPlans.isPending || sectionPlans.isError);
   const complete = !sectionPlanMissing && warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.keys(errors).length === 0;
-  const busy = m.saveDraft.isPending || m.submit.isPending;
+  // After a refused send the saved draft is read again; no save may start from the old line ids meanwhile.
+  const [rereading, setRereading] = useState(false);
+  const busy = m.saveDraft.isPending || m.submit.isPending || rereading;
   const planFailed = plans.isError || (Boolean(sectionId) && sectionPlans.isError);
   const planLoading = plans.isPending || (Boolean(sectionId) && sectionPlans.isPending);
 
@@ -267,8 +269,13 @@ const MaterialRequestNewPage: React.FC = () => {
         try { await m.submit.mutateAsync({ id, clientRequestId }); }
         catch (err) {
           // The draft was saved, so its lines have new ids: the form now holds that copy (#3797). A failed read leaves the next save unchecked.
-          if (requestId) setOpenedLineIds((await existing.refetch()).data?.lines.map((l) => l.id));
-          setSaved(true); setError(refusal(err)); navigate(`/material-requests/${id}/edit`, { replace: true }); return; }
+          // The reason shows first, so a slow read never hides it.
+          setError(refusal(err));
+          if (requestId) {
+            setRereading(true);
+            try { setOpenedLineIds((await existing.refetch()).data?.lines.map((l) => l.id)); } finally { setRereading(false); }
+          }
+          setSaved(true); navigate(`/material-requests/${id}/edit`, { replace: true }); return; }
         trackFormOutcome('material-request-form', 'material-requests', 'completed');
         toast(t('form.submitted', 'Request sent for approval'), undefined, 'success');
       } else toast(t('form.saved', 'Draft saved'), undefined, 'success');

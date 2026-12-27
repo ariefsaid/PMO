@@ -22,11 +22,12 @@ const h = vi.hoisted(() => ({
   warehouseQuery: { isPending: false, isError: false, refetch: vi.fn() },
   saveDraft: { mutateAsync: vi.fn().mockResolvedValue('r1'), isPending: false },
   submit: { mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false },
+  rereadGate: undefined as Promise<void> | undefined,
 }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequest: (id?: string) => ({
     data: id ? (h.existing ?? { projectId: 'p1', workOrderId: 'w1', neededBy: '2026-11-25', note: null, lines: [{ id: 'l1', itemId: 'i1', quantity: 2, overPlanReason: null }], events: [] }) : undefined,
-    isPending: false, isError: false, refetch: async () => ({ data: h.existing }),
+    isPending: false, isError: false, refetch: async () => { await h.rereadGate; return { data: h.existing }; },
   }),
   useMaterialRequestMutations: () => ({ saveDraft: h.saveDraft, submit: h.submit }),
   useMaterialRequestMinLead: () => ({ data: (h as { minLead?: number }).minLead ?? 0 }),
@@ -719,6 +720,9 @@ describe('a returned request opens with what was typed and why it came back (fix
     const draft = (lineId: string) => ({ ...returned(), neededBy: '2099-11-25', lines: [{ id: lineId, itemId: 'i1', quantity: 2, overPlanReason: null }] });
     h.existing = draft('l1');
     h.saveDraft.mutateAsync.mockImplementationOnce(async () => { h.existing = draft('l2'); return 'r1'; });
+    let reread: () => void = () => {};
+    h.rereadGate = new Promise((resolve) => { reread = resolve; });
+    onTestFinished(() => { h.rereadGate = undefined; });
     h.submit.mutateAsync.mockRejectedValueOnce(new Error('MRQ_CUTOFF: requests for tomorrow close at 12:00; the earliest date you can request is 2026-11-22'));
     render(<MemoryRouter initialEntries={['/material-requests/r1/edit']}><ToastProvider><Routes>
       <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
@@ -726,6 +730,10 @@ describe('a returned request opens with what was typed and why it came back (fix
     </Routes></ToastProvider></MemoryRouter>);
     await userEvent.click(await screen.findByRole('button', { name: 'Send for approval' }));
     expect(await screen.findByText(/closed at 12:00.*earliest date/)).toBeInTheDocument();
+    // the reason shows while the saved draft is still being read, and no save can start until it is
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    reread();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(h.saveDraft.mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'r1', openedLineIds: ['l2'] })));
   });
