@@ -141,13 +141,20 @@ export function nearestOutside(
   window: { from: string; to: string } | null,
 ): { name: string; date: string } | null {
   if (!window) return null;
-  const all = [
-    ...tasks.map((t) => ({ name: t.name, date: t.end_date })),
-    ...milestones.map((m) => ({ name: m.name, date: m.targetDate })),
-  ].filter((item) => item.date < window.from || item.date >= window.to);
-  if (all.length === 0) return null;
   const gap = (date: string) => (date < window.from ? differenceInCalendarDays(parseLocalDate(window.from), parseLocalDate(date)) : differenceInCalendarDays(parseLocalDate(date), parseLocalDate(window.to)) + 1);
-  return all.sort((a, b) => gap(a.date) - gap(b.date) || a.date.localeCompare(b.date))[0];
+  // One pass, and one day count per date: a busy month holds thousands of items on a few dates (#3785).
+  const gaps = new Map<string, number>();
+  let best: { name: string; date: string; gap: number } | null = null;
+  const consider = (name: string, date: string) => {
+    if (date >= window.from && date < window.to) return;
+    let days = gaps.get(date);
+    if (days === undefined) gaps.set(date, (days = gap(date)));
+    if (!best || days < best.gap || (days === best.gap && date < best.date)) best = { name, date, gap: days };
+  };
+  tasks.forEach((t) => consider(t.name, t.end_date));
+  milestones.forEach((m) => consider(m.name, m.targetDate));
+  const found = best as { name: string; date: string } | null;
+  return found && { name: found.name, date: found.date };
 }
 
 /**

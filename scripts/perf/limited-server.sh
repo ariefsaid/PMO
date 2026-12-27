@@ -3,6 +3,7 @@
 # Linux only, on the test box. The database, the API and the sign-in service share one limit, as they do on the hosted server.
 #
 #   scripts/perf/limited-server.sh free|pro|default   # limit the running stack ("default": free memory, Supabase's own settings)
+#   scripts/perf/limited-server.sh free-low           # "free" with only the guaranteed disk speed and one processor
 #   scripts/perf/limited-server.sh off                # put the stack back
 #   scripts/perf/limited-server.sh check free [users] # reset, seed, limit, load, report, put back. ERASES the local database.
 #
@@ -40,12 +41,19 @@ off() {
 }
 
 limit() {
-  local memory; case "$1" in free|default) memory=320M ;; pro) memory=850M ;; *) echo "limited-server: unknown size $1" >&2; exit 2 ;; esac
+  local memory cpu=200000 disk="riops=3000 wiops=3000"
+  case "$1" in
+    free|default) memory=320M ;;
+    # The disk speed that the free server keeps when its allowance for short peaks is used up (Supabase documentation: 250 operations and 5 MB each second).
+    free-low) memory=320M cpu=100000 disk="riops=250 wiops=250 rbps=5242880 wbps=5242880"; set -- free ;;
+    pro) memory=850M ;;
+    *) echo "limited-server: unknown size $1" >&2; exit 2 ;;
+  esac
   local pool buffer plans; pool="$(size "$1" connections)" buffer="$(size "$1" buffer)" plans="$(size "$1" keepPlans)"
   # The hosted server swaps, so the copy needs swap too.
   root "[ -n \"\$(swapon --show)\" ] || { fallocate -l 3G $swap; chmod 600 $swap; mkswap -q $swap; swapon $swap; }
-        mkdir -p $group; echo max > $group/memory.max; echo 2500M > $group/memory.swap.max; echo '200000 100000' > $group/cpu.max
-        disk=\$(lsblk -ndo MAJ:MIN,TYPE | awk '\$2 == \"disk\" { print \$1; exit }'); echo \"\$disk riops=3000 wiops=3000\" > $group/io.max"
+        mkdir -p $group; echo max > $group/memory.max; echo 2500M > $group/memory.swap.max; echo '$cpu 100000' > $group/cpu.max
+        disk=\$(lsblk -ndo MAJ:MIN,TYPE | awk '\$2 == \"disk\" { print \$1; exit }'); echo \"\$disk $disk\" > $group/io.max"
   for s in "shared_buffers=${buffer:-224MB}" "${SETTINGS[@]}"; do sql -c "alter system set ${s%%=*} = '${s#*=}'"; done
   if [ -n "$plans" ]; then sql -c "alter role authenticator set pgrst.db_prepared_statements = '$plans'"; else sql -c "alter role authenticator reset pgrst.db_prepared_statements"; fi
   # The number of API connections is a start option of the API, so a second API container takes the place of the first.
@@ -65,7 +73,7 @@ limit() {
 case "${1:-}" in
   off) off ;;
   check)
-    size="${2:?free, pro or default}" users="${3:-100}"
+    size="${2:?free, free-low, pro or default}" users="${3:-100}"
     trap off EXIT
     scripts/lib/net-lock.sh x supabase db reset 2>&1 | tail -1
     docker exec -i "$db" psql -U postgres -qX < <(cat scripts/perf/large-org-seed.sql scripts/perf/large-org-field-seed.sql) | tail -2
@@ -85,6 +93,6 @@ case "${1:-}" in
     memory "at the end"
     exit "${result:-0}"
     ;;
-  free|pro|default) limit "$1" ;;
-  *) sed -n '2,9p' "$0" >&2; exit 2 ;;
+  free|free-low|pro|default) limit "$1" ;;
+  *) sed -n '2,10p' "$0" >&2; exit 2 ;;
 esac
