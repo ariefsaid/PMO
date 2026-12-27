@@ -9,7 +9,7 @@ const h = vi.hoisted(() => {
   const calls: Array<[string, unknown[]]> = [];
   let result: { data: unknown; error: unknown } = { data: [], error: null };
   const chain: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'order', 'limit']) {
+  for (const m of ['select', 'eq', 'order', 'limit', 'range']) {
     chain[m] = (...args: unknown[]) => {
       calls.push([m, args]);
       return chain;
@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 describe('expense posting reads (AC-EXP-132)', () => {
-  it("AC-EXP-132 reads a claim's postings oldest first, bounded, and maps them", async () => {
+  it("AC-EXP-132 reads a claim's postings oldest first, page by page, and maps them", async () => {
     h.set({
       data: [{ id: 'm1', posting: 'approval', push_state: 'pushed', push_error: null, erp_name: 'ACC-JV-2026-00002',
         erp_cancelled_at: null, created_at: '2026-10-07T10:00:00Z' }],
@@ -48,7 +48,7 @@ describe('expense posting reads (AC-EXP-132)', () => {
     expect(h.calls).toContainEqual(['from', ['expense_posting_erp_mirror']]);
     expect(h.calls).toContainEqual(['eq', ['claim_id', 'claim-1']]);
     expect(h.calls).toContainEqual(['order', ['created_at', { ascending: true }]]);
-    expect(h.calls).toContainEqual(['limit', [50]]);
+    expect(h.calls).toContainEqual(['range', [0, 999]]);
   });
 
   it('AC-EXP-132 reads the account map in key order', async () => {

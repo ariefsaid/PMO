@@ -5,11 +5,11 @@ const upsert = vi.fn().mockResolvedValue({ error: null });
 const eq: ReturnType<typeof vi.fn> = vi.fn(() => Object.assign(Promise.resolve({ error: null }), { eq }));
 const del = vi.fn(() => ({ eq }));
 vi.mock('@/src/lib/supabase/client', () => ({
-  supabase: { from: () => ({ upsert: (...a: unknown[]) => upsert(...a), delete: () => del(), select: () => ({ limit: () => Promise.resolve({ data: [
+  supabase: { from: () => ({ upsert: (...a: unknown[]) => upsert(...a), delete: () => del(), select: () => ({ order: () => ({ order: () => ({ range: () => Promise.resolve({ data: [
     { role_key: 'buyer', locale: 'en', name: 'Purchaser' },
     { role_key: 'buyer', locale: 'fr', name: 'Acheteur' },
     { role_key: 'ghost', locale: 'en', name: 'X' },
-  ], error: null }) }) }) },
+  ], error: null }) }) }) }) }) },
 }));
 
 import { listOrgRoleNames, resetOrgRoleName, rowsToRoleNames, saveOrgRoleName, validateRoleName } from './orgRoleNames';

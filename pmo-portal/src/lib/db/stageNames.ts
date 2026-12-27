@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { AppError, toAppError } from '@/src/lib/appError';
 import type { ProjectStatus } from '@/src/lib/db/projectTransitions';
 import type { StageNameRow } from '@/src/lib/status/orgStageNames';
@@ -7,16 +8,12 @@ import type { StageNameRow } from '@/src/lib/status/orgStageNames';
  * #2906: the organisation's stage names, on pipeline_stage_config (one row per stage key). `org_id` is never
  * sent: RLS scopes the read to the caller's organisation and lets only an active Admin write.
  */
-const STAGE_COUNT = 12;
-
 export async function listStageNames(): Promise<StageNameRow[]> {
-  const { data, error } = await supabase
+  return (await fetchAllPages((from, to) => supabase
     .from('pipeline_stage_config')
     .select('status, label_en, label_id')
     .order('status')
-    .limit(STAGE_COUNT); // bounded: one row per stage key
-  if (error) throw toAppError(error);
-  return (data ?? []) as StageNameRow[];
+    .range(from, to))) as StageNameRow[];
 }
 
 /** `others` = the names the OTHER stages show in the same language; the caller passes the shipped wording

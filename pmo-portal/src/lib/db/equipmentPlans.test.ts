@@ -19,10 +19,10 @@ describe('equipment plan helpers (#2700)', () => {
 const h = vi.hoisted(() => {
   type Res = { data: unknown; error: unknown };
   const results: Res[] = [];
-  const calls: Record<string, unknown[]> = { from: [], rpc: [], select: [], eq: [], order: [], limit: [] };
+  const calls: Record<string, unknown[]> = { from: [], rpc: [], select: [], eq: [], order: [], limit: [], range: [] };
   const next = (): Res => (results.length ? (results.shift() as Res) : { data: null, error: null });
   const builder: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'order', 'limit'] as const) {
+  for (const m of ['select', 'eq', 'order', 'limit', 'range'] as const) {
     builder[m] = (...a: unknown[]) => { calls[m].push(a.length <= 1 ? a[0] : a); return builder; };
   }
   builder.then = (res: (v: Res) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(next()).then(res, rej);
@@ -114,7 +114,7 @@ describe('equipment plan IO (#2700)', () => {
     await expect(listPlanCategories()).resolves.toEqual([{ id: 'c1', name: 'Crane', nameId: 'n1', position: 2, active: true }]);
     expect(h.calls.from).toEqual(['equipment_plan_categories']);
     expect(h.calls.order).toContainEqual(['position', { ascending: true }]);
-    expect(h.calls.limit).toContainEqual(200);
+    expect(h.calls.range).toEqual([[0, 999]]);
     h.push({ data: null, error: null });
     await upsertPlanCategory({ id: null, name: 'Scaffolding', nameId: 'Scaffolding', position: 3 });
     expect(h.calls.rpc.at(-1)).toEqual(['upsert_equipment_plan_category', { p_id: null, p_name: 'Scaffolding', p_name_id: 'Scaffolding', p_position: 3 }]);
@@ -140,7 +140,7 @@ describe('equipment plan IO (#2700)', () => {
     expect(plans[0].lines.map((l) => l.id)).toEqual(['l1', 'l2']); // by date_from, then id
     expect(plans[0].lines[0]).toMatchObject({ quantity: 2, rate: 1000, dateFrom: '2026-03-01' });
     expect(h.calls.eq).toContainEqual(['plan_month', '2026-03-01']);
-    expect(h.calls.limit).toContainEqual(200);
+    expect(h.calls.range).toEqual([[0, 999]]);
   });
 
   it('save sends lines in the database argument shape with client-generated ids', async () => {

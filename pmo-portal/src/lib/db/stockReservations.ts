@@ -4,6 +4,7 @@
  * who may reserve, borrowing approval, consumption); this file only reads, writes and maps. Quantities stay decimal strings (NFR-STK-007).
  */
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { toAppError } from '@/src/lib/appError';
 import { nullableArg } from './nullableArg';
 import type { Enums } from '@/src/lib/supabase/database.types';
@@ -87,11 +88,10 @@ export async function releaseReservation(id: string, quantity: string | null, re
 
 /** The reservations a work order holds (its own, for its stock balance screen). */
 export async function listWorkOrderReservations(workOrderId: string): Promise<(ReservingWorkOrder & { itemId: string; warehouseId: string; status: string })[]> {
-  const { data, error } = await supabase.from('stock_reservations')
+  const data = await fetchAllPages((from, to) => supabase.from('stock_reservations')
     .select('id, work_order_id, item_id, warehouse_id, quantity, consumed_qty, released_qty, status, expires_on')
-    .eq('work_order_id', workOrderId).eq('status', 'active').order('created_at', { ascending: true }).limit(200);
-  if (error) throw toAppError(error);
-  return (data ?? []).map((r) => ({
+    .eq('work_order_id', workOrderId).eq('status', 'active').order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to));
+  return data.map((r) => ({
     reservationId: r.id, workOrderId: r.work_order_id, workOrderNumber: null, workOrderTitle: '', itemId: r.item_id, warehouseId: r.warehouse_id, status: r.status,
     remainingQty: String(Number(r.quantity) - Number(r.consumed_qty) - Number(r.released_qty)), expiresOn: r.expires_on ?? null,
   }));

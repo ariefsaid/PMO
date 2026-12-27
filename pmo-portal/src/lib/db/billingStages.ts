@@ -154,7 +154,7 @@ export async function setProjectBillingTerms(projectId: string, stages: StageTem
 export async function getBillingStageTemplate(projectId: string): Promise<StageTemplateInput[]> {
   const { data, error } = await supabase.from('billing_stage_templates')
     .select('id,position,name,client_side,target_days,optional,invoice_step,owner_role,documents:billing_stage_template_documents(position,name,required)')
-    .eq('project_id', projectId).order('position').limit(STAGE_LIMIT);
+    .eq('project_id', projectId).order('position').limit(STAGE_LIMIT); // bounded: position is 1 to 20 and unique per project (migration 1021)
   if (error) fail(error);
   return (data ?? []).map((s) => ({
     ...(s.id ? { id: s.id } : {}),
@@ -196,7 +196,7 @@ export async function getClaimBillingTrace(claimId: string, projectId: string): 
   const [stagesRes, retentionRes, projectRes] = await Promise.all([
     supabase.from('claim_billing_stages')
       .select('id,position,name,client_side,target_days,optional,invoice_step,owner_role,target_on,started_on,completed_on,skipped_on,skipped_reason,client_reference,note,documents:claim_billing_stage_documents(id,position,name,required,document_id)')
-      .eq('claim_id', claimId).order('position').limit(STAGE_LIMIT),
+      .eq('claim_id', claimId).order('position').limit(STAGE_LIMIT), // bounded: position is 1 to 20 and unique per claim (migration 1021)
     supabase.from('claim_retention').select('retention_pct,retention_amount,scheduled,released,held').eq('claim_id', claimId).maybeSingle(),
     supabase.from('projects').select('invoice_deadline_day,invoice_deadline_warn_days').eq('id', projectId).maybeSingle(),
   ]);

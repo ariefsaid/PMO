@@ -2,7 +2,7 @@ import { parseRoute } from './parseRoute';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { fetchAllPages, fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { invokeWithTimeout } from '@/src/lib/supabase/invokeWithTimeout';
 import { throwInvokeError } from '@/src/lib/repositories/repositoryErrors';
@@ -275,12 +275,10 @@ const FLOAT_EMBED = 'float:imprest_floats(custodian_id, currency, project:projec
 /** What waits on a decision, org-wide under RLS: Submitted plans and Requested/Approved replenishments (FR-IMP-073). */
 export async function listAwaitingImprest(): Promise<{ plans: AwaitingPlan[]; replenishments: AwaitingReplenishment[] }> {
   const [plans, reps] = await Promise.all([
-    supabase.from('imprest_plans').select(`*, ${FLOAT_EMBED}`).eq('status', 'Submitted').order('submitted_at').limit(LIST_LIMIT),
-    supabase.from('imprest_replenishments').select(`*, ${FLOAT_EMBED}`).in('status', ['Requested', 'Approved']).order('requested_at').limit(LIST_LIMIT),
+    fetchAllPages((from, to) => supabase.from('imprest_plans').select(`*, ${FLOAT_EMBED}`).eq('status', 'Submitted').order('submitted_at').order('id').range(from, to)),
+    fetchAllPages((from, to) => supabase.from('imprest_replenishments').select(`*, ${FLOAT_EMBED}`).in('status', ['Requested', 'Approved']).order('requested_at').order('id').range(from, to)),
   ]);
-  fail(plans.error);
-  fail(reps.error);
-  return { plans: (plans.data ?? []) as AwaitingPlan[], replenishments: (reps.data ?? []) as AwaitingReplenishment[] };
+  return { plans: plans as AwaitingPlan[], replenishments: reps as AwaitingReplenishment[] };
 }
 export async function createPlan(floatId: string, month: string): Promise<string> {
   const { data, error } = await supabase.from('imprest_plans').insert({ float_id: floatId, month } as TablesInsert<'imprest_plans'>).select('id').single();

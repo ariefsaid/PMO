@@ -106,8 +106,10 @@ export async function runRemindOverdue(input: unknown, ctx: DeputyContext): Prom
   );
   if (error || !data) return { error: 'The reminders could not be sent right now.', code: (error as { code?: string } | null)?.code };
   const result = data as RpcResult;
+  const anySent = result.items.some((i) => i.outcome === 'sent');
   return {
-    ok: true,
+    // Every task skipped: nothing was sent, so the approval is not shown as done.
+    ...(anySent ? { ok: true } : { refused: true, message: 'No reminder was sent.' }),
     sent: result.items.filter((i) => i.outcome === 'sent').map((i) => ({ to: i.recipient_name ?? 'a colleague', task: i.task_name ?? null })),
     skipped: result.items.filter((i) => i.outcome !== 'sent').map((i) => ({ task: i.task_name ?? null, reason: i.outcome })),
     remainingToday: result.remaining,

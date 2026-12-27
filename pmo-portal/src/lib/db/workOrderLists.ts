@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { fetchAllRowsByKeyset, fetchAllPages } from '@/src/lib/pagedRead';
 import { formatDecimal, parseDecimal } from '@/src/lib/exactDecimal';
 
 /**
@@ -79,9 +79,8 @@ export interface BoqAreaRate { areaId: string; rate: string }
 const asNumericRate = (rate: string) => rate as unknown as number;
 
 export async function listBoqItemAreaRates(boqItemId: string): Promise<BoqAreaRate[]> {
-  const { data, error } = await supabase.from('boq_item_area_rates').select('area_id, rate_text:rate::text').eq('boq_item_id', boqItemId).order('area_id').limit(500);
-  if (error) throw toAppError(error);
-  return (data ?? []).map((r) => {
+  const data = await fetchAllPages((from, to) => supabase.from('boq_item_area_rates').select('area_id, rate_text:rate::text').eq('boq_item_id', boqItemId).order('area_id').range(from, to));
+  return data.map((r) => {
     const units = parseDecimal(r.rate_text, 8);
     return { areaId: r.area_id, rate: units === null ? r.rate_text : formatDecimal(units, 8, { trim: true }) };
   });

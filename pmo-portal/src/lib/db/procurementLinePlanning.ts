@@ -6,6 +6,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { toAppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 
 export type PurchaseLineCategory = Tables<'purchase_line_categories'>;
 
@@ -31,11 +32,11 @@ export async function setPurchaseLinePlanning(enabled: boolean): Promise<boolean
 
 /** The organisation's categories (an Admin-curated short list, capped at 200), by position; `activeOnly` leaves retired ones out (for a picker). */
 export async function listPurchaseLineCategories(opts: { activeOnly?: boolean } = {}): Promise<PurchaseLineCategory[]> {
-  let query = supabase.from('purchase_line_categories').select('*').order('position', { ascending: true }).order('name', { ascending: true }).limit(200);
-  if (opts.activeOnly) query = query.is('archived_at', null);
-  const { data, error } = await query;
-  fail(error);
-  return (data ?? []) as PurchaseLineCategory[];
+  const data = await fetchAllPages((from, to) => {
+    const query = supabase.from('purchase_line_categories').select('*').order('position', { ascending: true }).order('name', { ascending: true }).order('id', { ascending: true });
+    return (opts.activeOnly ? query.is('archived_at', null) : query).range(from, to);
+  });
+  return data as PurchaseLineCategory[];
 }
 
 /** Add (id null) or rename / reorder a category. Admin-only. */

@@ -91,18 +91,16 @@ export interface InspectionInput {
 
 // Everything but the planning estimate: that column is not readable by the client (money roles read it through tpi_costs).
 const COLUMNS = 'id, org_id, work_order_id, project_id, title, test_kind, planned_date, vendor_id, note, required_for, section_id, status, result, procurement_id, purchase_raised_at, purchase_raised_by, invited_on, invited_who, invited_how, invited_by, executed_on, executed_by, reported_at, reported_by, waived_at, waived_by, waiver_reason, cancelled_at, cancelled_by, cancel_reason, overdue_notified_at, created_by, created_at, updated_at';
-const LIST_LIMIT = 200;
 
 /** The inspections of one work order, oldest first. RLS scopes rows to the caller's organisation. */
 export async function listWorkOrderInspections(workOrderId: string): Promise<InspectionListRow[]> {
-  const { data, error } = await supabase
+  return fetchAllPages((from, to) => supabase
     .from('third_party_inspections')
     .select(COLUMNS)
     .eq('work_order_id', workOrderId)
     .order('created_at', { ascending: true })
-    .limit(LIST_LIMIT);
-  if (error) throw toAppError(error);
-  return data ?? [];
+    .order('id', { ascending: true })
+    .range(from, to));
 }
 
 export async function getInspectionCosts(workOrderId: string): Promise<InspectionCostRow[]> {

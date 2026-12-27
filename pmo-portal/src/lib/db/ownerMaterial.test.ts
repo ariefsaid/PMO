@@ -65,6 +65,12 @@ describe('AC-008 owner material DAL', () => {
     expect(await listOrderNumbers(['w1'])).toEqual([{ workOrderId: 'w1', clientPoNumber: 'PO-77', woNumber: 'WO-1' }]);
     expect(h.from).toHaveBeenCalledWith('work_orders');
     expect(inFn).toHaveBeenCalledWith('id', ['w1']);
+    // 250 ids go in chunks of at most 100, and every work order comes back.
+    inFn.mockClear();
+    inFn.mockImplementation(((_c: string, ids: string[]) => ({ limit: vi.fn().mockResolvedValue({ data: ids.map((id) => ({ id, wo_number: id, client_po_number: null })), error: null }) })) as never);
+    const many = Array.from({ length: 250 }, (_, i) => `w${i}`);
+    expect((await listOrderNumbers(many)).map((x) => x.workOrderId)).toEqual(many);
+    expect(inFn).toHaveBeenCalledTimes(3);
     h.from.mockClear();
     expect(await listOrderNumbers([])).toEqual([]);
     expect(h.from).not.toHaveBeenCalled();

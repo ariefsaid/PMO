@@ -299,7 +299,7 @@ export async function listReopenableApprovedTimesheets(
     .neq('user_id', selfId)
     .gte('week_start_date', windowStart)
     .order('week_start_date', { ascending: false })
-    .limit(REOPENABLE_PAGE_LIMIT);
+    .limit(REOPENABLE_PAGE_LIMIT); // bounded: a deliberate newest-100 list; a full list shows a note on the Approvals section (ReopenableApprovedSection)
   if (viewerRole === 'Executive') query = query.or(`manager_id.eq.${selfId},manager_id.is.null`, { referencedTable: 'owner' });
   else if (viewerRole !== 'Admin') query = query.eq('owner.manager_id', selfId);
   const { data, error } = await query;

@@ -234,8 +234,8 @@ export async function approveConsumablePlan(workOrderId: string): Promise<void> 
 const MAX_INPUT_ROWS = 1000;
 export async function getPlanInputs(workOrderId: string): Promise<{ lines: PlanLineInput[]; standards: UsageStandard[] }> {
   const [lines, standards] = await Promise.all([
-    supabase.from('work_order_lines').select('boq_item_id, quantity::text, boq_items!inner(item_code, unit)').eq('work_order_id', workOrderId).limit(MAX_INPUT_ROWS),
-    supabase.from('consumable_usage_standards').select(COLUMNS).is('archived_at', null).order('id').limit(MAX_INPUT_ROWS),
+    supabase.from('work_order_lines').select('boq_item_id, quantity::text, boq_items!inner(item_code, unit)').eq('work_order_id', workOrderId).limit(MAX_INPUT_ROWS), // bounded: a full page is refused below with CUS_TOO_MANY, never previewed as a list
+    supabase.from('consumable_usage_standards').select(COLUMNS).is('archived_at', null).order('id').limit(MAX_INPUT_ROWS), // bounded: a full page is refused below with CUS_TOO_MANY, never previewed as a list
   ]);
   if (lines.error) throw toAppError(lines.error);
   if (standards.error) throw toAppError(standards.error);

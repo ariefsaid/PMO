@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { AppError, toAppError } from '@/src/lib/appError';
 
 /**
@@ -6,7 +7,6 @@ import { AppError, toAppError } from '@/src/lib/appError';
  * write is a SECURITY DEFINER RPC and org_id is never sent. A refusal arrives as `SVY_CODE: sentence`; the refusals catalogue
  * turns the code into the person's own words. Who took part is data: a typed name, an optional company and role, an optional account.
  */
-const RECORD_LIMIT = 500;
 
 export interface SurveyParticipantInput {
   name: string;
@@ -57,12 +57,11 @@ function fail(error: { message: string; code?: string }): never {
 
 /** The work order's live records (not discarded), newest first; superseded ones stay in the list as history. */
 export async function listSurveyRecords(workOrderId: string): Promise<SurveyRecord[]> {
-  const { data, error } = await supabase.from('survey_records')
+  const data = await fetchAllPages((from, to) => supabase.from('survey_records')
     .select('id,boq_item_id,survey_date,surveyed_quantity,quality_ready_quantity,note,status,recorded_by,confirm_basis,supersedes_id,superseded_at,recorder:profiles!survey_records_recorded_by_fkey(full_name),confirmer:profiles!survey_records_confirmed_by_fkey(full_name),participants:survey_participants(id,name,company,role_label),documents:survey_record_documents(document_id)')
     .eq('work_order_id', workOrderId).is('archived_at', null)
-    .order('survey_date', { ascending: false }).order('recorded_at', { ascending: false }).limit(RECORD_LIMIT);
-  if (error) fail(error);
-  return (data ?? []).map((r) => ({
+    .order('survey_date', { ascending: false }).order('recorded_at', { ascending: false }).order('id', { ascending: false }).range(from, to));
+  return data.map((r) => ({
     id: r.id,
     boqItemId: r.boq_item_id,
     surveyDate: r.survey_date,

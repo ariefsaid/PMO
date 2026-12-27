@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { BUILT_IN_ROLES, type RoleNameOverrides } from '@/src/auth/builtInRoles';
 
@@ -27,12 +28,13 @@ export function rowsToRoleNames(rows: RoleNameRow[]): RoleNameOverrides {
 }
 
 export async function listOrgRoleNames(): Promise<RoleNameOverrides> {
-  const { data, error } = await supabase
+  const data = await fetchAllPages((from, to) => supabase
     .from('org_role_names')
     .select('role_key, locale, name')
-    .limit(100); // bounded: 28 roles x 2 languages = 56
-  if (error) throw toAppError(error);
-  return rowsToRoleNames((data ?? []) as RoleNameRow[]);
+    .order('role_key')
+    .order('locale')
+    .range(from, to));
+  return rowsToRoleNames(data as RoleNameRow[]);
 }
 
 export interface RoleNameInput {

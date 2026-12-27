@@ -6,7 +6,7 @@ const h = vi.hoisted(() => {
   type Res = { data: unknown; error: unknown };
   const results: Res[] = [];
   const calls: Record<string, unknown[]> = {
-    from: [], rpc: [], select: [], insert: [], update: [], delete: [], eq: [], order: [], limit: [], single: [], maybeSingle: [],
+    from: [], rpc: [], select: [], insert: [], update: [], delete: [], eq: [], order: [], range: [], single: [], maybeSingle: [],
   };
   const next = (): Res => (results.length ? (results.shift() as Res) : { data: null, error: null });
   const builder: Record<string, unknown> = {};
@@ -14,7 +14,7 @@ const h = vi.hoisted(() => {
     calls[name].push(args.length <= 1 ? args[0] : args);
     return builder;
   };
-  for (const m of ['select', 'insert', 'update', 'delete', 'eq', 'order', 'limit'] as const) builder[m] = rec(m);
+  for (const m of ['select', 'insert', 'update', 'delete', 'eq', 'order', 'range'] as const) builder[m] = rec(m);
   builder.maybeSingle = () => { calls.maybeSingle.push(true); return Promise.resolve(next()); };
   builder.single = () => { calls.single.push(true); return Promise.resolve(next()); };
   builder.then = (res: (v: Res) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(next()).then(res, rej);
@@ -87,12 +87,12 @@ describe('issue closing report settings', () => {
 });
 
 describe('issue department groups', () => {
-  it('lists at most 200 groups ordered by name', async () => {
+  it('lists every group page by page, ordered by name', async () => {
     h.push({ data: [{ id: 'g2', name: 'B' }, { id: 'g1', name: 'A' }], error: null });
     await expect(listIssueDepartmentGroups()).resolves.toHaveLength(2);
     expect(h.calls.from).toEqual(['issue_department_groups']);
     expect(h.calls.order).toContainEqual(['name', { ascending: true }]);
-    expect(h.calls.limit).toContainEqual(200);
+    expect(h.calls.range).toContainEqual([0, 999]);
   });
 
   it('creates a group with a trimmed name and never sends org_id or an id', async () => {

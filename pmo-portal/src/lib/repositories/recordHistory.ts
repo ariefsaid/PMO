@@ -47,7 +47,7 @@ export const recordHistoryRepository: RecordHistoryRepository = {
     const versions: Awaited<ReturnType<RecordHistoryRepository['lookupBudgetVersions']>> = [];
     for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {
       const { data, error } = await supabase.from('budget_versions').select('id,name,version')
-        .eq('project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE);
+        .eq('project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE); // bounded: a chunk of distinct ids as long as the limit, one row per id
       if (error) throw toAppError(error);
       versions.push(...(data ?? []));
     }
@@ -57,7 +57,7 @@ export const recordHistoryRepository: RecordHistoryRepository = {
     const lines: Awaited<ReturnType<RecordHistoryRepository['lookupBudgetLines']>> = [];
     for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {
       const { data, error } = await supabase.from('budget_line_items').select('id,description,category,budget_versions!inner(project_id)')
-        .eq('budget_versions.project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE);
+        .eq('budget_versions.project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE); // bounded: a chunk of distinct ids as long as the limit, one row per id
       if (error) throw toAppError(error);
       lines.push(...(data ?? []).map(({ id, description, category }) => ({ id, description, category })));
     }
@@ -67,7 +67,7 @@ export const recordHistoryRepository: RecordHistoryRepository = {
     const purchases: Awaited<ReturnType<RecordHistoryRepository['lookupProcurements']>> = [];
     for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {
       const { data, error } = await supabase.from(priceSource('procurements') as 'procurements').select('id,code,title')
-        .eq('project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE);
+        .eq('project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE); // bounded: a chunk of distinct ids as long as the limit, one row per id
       if (error) throw toAppError(error);
       purchases.push(...(data ?? []));
     }
@@ -77,7 +77,7 @@ export const recordHistoryRepository: RecordHistoryRepository = {
     const orders: Awaited<ReturnType<RecordHistoryRepository['lookupWorkOrders']>> = [];
     for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {
       const { data, error } = await supabase.from('work_orders').select('id,wo_number,title')
-        .eq('project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE);
+        .eq('project_id', projectId).in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE); // bounded: a chunk of distinct ids as long as the limit, one row per id
       if (error) throw toAppError(error);
       orders.push(...(data ?? []));
     }
@@ -87,7 +87,7 @@ export const recordHistoryRepository: RecordHistoryRepository = {
     const milestones: Array<{ id: string; name: string }> = [];
     for (const batch of chunksOf(distinctIds(ids), NAME_LOOKUP_CHUNK_SIZE)) {
       const { data, error } = await supabase.rpc('get_project_milestones', { p_project_id: projectId })
-        .select('id,name').in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE);
+        .select('id,name').in('id', batch).limit(NAME_LOOKUP_CHUNK_SIZE); // bounded: a chunk of distinct ids as long as the limit, one row per id
       if (error) throw toAppError(error);
       milestones.push(...(data ?? []));
     }

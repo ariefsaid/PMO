@@ -7,10 +7,10 @@ import { AppError } from '@/src/lib/appError';
  */
 const h = vi.hoisted(() => {
   const result = { value: {} as { data: unknown; error: unknown } };
-  const calls = { from: [] as string[], rpc: [] as Array<[string, unknown]>, select: [] as unknown[], eq: [] as unknown[], order: [] as unknown[], gt: [] as unknown[], in: [] as unknown[], limit: [] as unknown[] };
+  const calls = { from: [] as string[], rpc: [] as Array<[string, unknown]>, select: [] as unknown[], eq: [] as unknown[], order: [] as unknown[], gt: [] as unknown[], in: [] as unknown[], limit: [] as unknown[], range: [] as unknown[] };
   const builder: Record<string, unknown> = {};
   const chain = (name: keyof typeof calls) => (...a: unknown[]) => { (calls[name] as unknown[]).push(a.length === 1 ? a[0] : a); return builder; };
-  for (const k of ['select', 'eq', 'in', 'order', 'gt', 'limit'] as const) builder[k] = chain(k);
+  for (const k of ['select', 'eq', 'in', 'order', 'gt', 'limit', 'range'] as const) builder[k] = chain(k);
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Promise.resolve(result.value); });

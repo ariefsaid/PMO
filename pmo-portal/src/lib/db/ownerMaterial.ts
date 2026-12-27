@@ -1,3 +1,4 @@
+import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
 
@@ -112,7 +113,12 @@ export async function listSectionStages(workOrderId: string): Promise<SectionSta
 /** Both order numbers of the work orders on a rollup page (one read; the rollup carries only one of them). */
 export async function listOrderNumbers(workOrderIds: string[]): Promise<OrderNumbers[]> {
   if (workOrderIds.length === 0) return [];
-  const { data, error } = await supabase.from('work_orders').select('id, wo_number, client_po_number').in('id', workOrderIds).limit(100); // one rollup page is at most 100 work orders
-  if (error) return fail(error);
-  return rows(data).map((x) => ({ workOrderId: str(x.id), clientPoNumber: strOrNull(x.client_po_number), woNumber: strOrNull(x.wo_number) }));
+  const ids = [...new Set(workOrderIds)];
+  const pages = await Promise.all(Array.from({ length: Math.ceil(ids.length / BY_IDS_CHUNK) }, async (_, i) => {
+    const { data, error } = await supabase.from('work_orders').select('id, wo_number, client_po_number')
+      .in('id', ids.slice(i * BY_IDS_CHUNK, (i + 1) * BY_IDS_CHUNK)).limit(BY_IDS_CHUNK); // bounded: a chunk of ids as long as the limit, one work order per id
+    if (error) return fail(error);
+    return rows(data);
+  }));
+  return pages.flat().map((x) => ({ workOrderId: str(x.id), clientPoNumber: strOrNull(x.client_po_number), woNumber: strOrNull(x.wo_number) }));
 }

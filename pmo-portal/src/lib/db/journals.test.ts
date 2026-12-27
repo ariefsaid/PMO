@@ -5,7 +5,7 @@ const h = vi.hoisted(() => {
   const results: Record<string, { data: unknown; error: unknown }> = {};
   const chain = (table: string) => {
     const c: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'in', 'order', 'limit']) {
+    for (const m of ['select', 'eq', 'in', 'order', 'limit', 'range']) {
       c[m] = (...a: unknown[]) => { calls.push([table, m, ...a]); return c; };
     }
     c.maybeSingle = () => { calls.push([table, 'maybeSingle']); return Promise.resolve(results[table]); };

@@ -2,7 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
-import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { fetchAllRowsByKeyset, fetchAllPages } from '@/src/lib/pagedRead';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
 
@@ -298,10 +298,9 @@ function mapSubcontractPoRows(data: unknown): SubcontractPoOption[] {
 
 /** Subcontract purchases that have an issued PO, for the "new certificate" picker. */
 export async function listSubcontractPos(): Promise<SubcontractPoOption[]> {
-  const { data, error } = await supabase.from(priceSource('purchase_orders') as 'purchase_orders')
+  const data = await fetchAllPages((from, to) => supabase.from(priceSource('purchase_orders') as 'purchase_orders')
     .select(maskSelection(SUBCONTRACT_PO_SELECT))
-    .eq('procurements.is_subcontract', true).order('created_at', { ascending: false }).limit(200);
-  if (error) throwRpc(error);
+    .eq('procurements.is_subcontract', true).order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to));
   return mapSubcontractPoRows(data);
 }
 

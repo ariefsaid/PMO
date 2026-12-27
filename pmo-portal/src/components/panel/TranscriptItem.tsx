@@ -223,7 +223,10 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
       const sysPayload = event.payload as WriteResolvedPayload | undefined;
       if (sysPayload?.event === 'write_resolved') {
         const label =
-          sysPayload.decision === 'approved' ? t('writeApproved', 'Write approved ✓') : t('writeDenied', 'Write denied');
+          sysPayload.decision !== 'approved' ? t('writeDenied', 'Write denied')
+            : sysPayload.unsure ? t('writeUnsure', 'Approved, but it is not certain what was saved. Check the record before you ask again.')
+            : sysPayload.done === false ? t('writeNotDone', 'Approved, but the change was not made')
+              : t('writeApproved', 'Write approved ✓');
         return (
           <div className="text-center text-panel text-muted-foreground">{label}</div>
         );

@@ -36,12 +36,12 @@ describe('saveStageName', () => {
 });
 
 describe('listStageNames', () => {
-  it('reads the twelve rows in a stable order', async () => {
-    const limit = vi.fn().mockResolvedValue({ data: [], error: null });
-    const order = vi.fn(() => ({ limit }));
+  it('reads every row in a stable order', async () => {
+    const range = vi.fn().mockResolvedValue({ data: [], error: null });
+    const order = vi.fn(() => ({ range }));
     mockFrom.mockReturnValue({ select: vi.fn(() => ({ order })) });
     await listStageNames();
     expect(order).toHaveBeenCalledWith('status');
-    expect(limit).toHaveBeenCalledWith(12);
+    expect(range).toHaveBeenCalledWith(0, 999);
   });
 });

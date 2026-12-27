@@ -26,6 +26,7 @@ import {
   auditAgentDenial,
   rederiveDeputyAuth,
   findValidatedJournal,
+  WRITE_WITHOUT_ANSWER,
 } from './confirmedAction.ts';
 import type { HandlerDeps, PersistenceRuntime } from './handlerTypes.ts';
 
@@ -604,13 +605,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
           try {
             toolResult = await timedSpan(deps, toolName, proposalArgs, () => dispatchActionForced(action, proposalArgs, executionContext));
           } catch {
-            messages.push({
-              role: 'tool',
-              tool_call_id: toolId,
-              name: toolName,
-              content: JSON.stringify({ error: 'Write failed; database error.' }),
-            });
-            continue;
+            toolResult = WRITE_WITHOUT_ANSWER;
           }
         }
 

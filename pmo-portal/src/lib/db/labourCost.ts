@@ -80,9 +80,8 @@ export async function setLabourCostEnabled(enabled: boolean): Promise<void> {
 }
 
 export async function listLabourClasses(): Promise<LabourClass[]> {
-  const { data, error } = await supabase.from('labour_cost_classes').select('id, code, name, archived_at').order('created_at', { ascending: true }).limit(200);
-  if (error) throw toAppError(error);
-  return (data ?? []).map((r) => ({ id: r.id, code: r.code, name: r.name, archivedAt: r.archived_at }));
+  const data = await fetchAllPages((from, to) => supabase.from('labour_cost_classes').select('id, code, name, archived_at').order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to));
+  return data.map((r) => ({ id: r.id, code: r.code, name: r.name, archivedAt: r.archived_at }));
 }
 
 export async function renameLabourClass(id: string, name: string): Promise<void> {

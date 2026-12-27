@@ -4,7 +4,7 @@ import { setHidePricesActive } from '@/src/lib/priceReadPath';
 const h = vi.hoisted(() => {
   const calls = { from: [] as string[], select: [] as string[] };
   const chain: Record<string, unknown> = {};
-  for (const method of ['select', 'eq', 'order', 'limit'] as const) {
+  for (const method of ['select', 'eq', 'order', 'limit', 'range'] as const) {
     chain[method] = vi.fn((...args: unknown[]) => {
       if (method === 'select') calls.select.push(String(args[0]));
       return chain;

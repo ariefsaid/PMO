@@ -966,6 +966,7 @@
       "search": "Cari nomor atau judul",
       "help": "Cari nomor atau judul surat dari daftar dokumen proyek. Hanya dokumen Diterbitkan atau Disetujui.",
       "empty": "Tidak ada dokumen cocok. Tulis rujukan di Catatan.",
+      "cut": "Menampilkan {{count}} dokumen pertama. Ketik lebih banyak nomor atau judul untuk menemukan yang lain.",
       "failed": "Daftar dokumen belum bisa dimuat. Transfer tetap bisa dikirim tanpa rujukan.",
       "detail": "Dokumen rujukan",
       "line": "Dokumen rujukan: {{document}}"
