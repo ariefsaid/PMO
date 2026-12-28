@@ -42,8 +42,10 @@ test('AC-NAV-FOLD-002: a click on a partly covered menu item opens its page, and
   // The saved views load when the end of the list shows. The menu must not go back to the current page then.
   await list.hover();
   await page.mouse.wheel(0, 5000);
-  await expect(nav.getByRole('link', { name: 'Delivery projects' })).toBeVisible();
-  await expect(more).toBeHidden();
+  await expect(nav.getByRole('link', { name: 'Delivery projects' })).toBeAttached();
+  // Two frames: a return to the current page would be drawn by then.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(nav.getByRole('link', { name: 'My Views', exact: true })).toBeInViewport();
 
   // Show the upper 12px of Leave above the button, then press and release the mouse there.
   const leave = nav.getByRole('link', { name: 'Leave', exact: true });
