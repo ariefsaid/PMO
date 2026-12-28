@@ -19,9 +19,10 @@ rolls the days up into monthly figures.
 
 ## Where to find it
 
-- On a **work order's page** (an issued work order): **Daily safety records** lists the last 30
-  days with their state, and **Record safety day** starts one for a chosen date. "Today's
-  safety record" sits under the work order's header.
+- On a **work order's page** (an issued work order), the **Documents and safety** tab: **Daily
+  safety records** lists the last 30 days with their state, and **Record safety day** starts one
+  for a chosen date. A **Safety today** link sits under the work order's header and opens today's
+  record.
 - **Safety summary** in the menu opens the monthly figures. Each safety day lives on its own
   page with the five parts in field order.
 
@@ -35,7 +36,8 @@ rolls the days up into monthly figures.
    check, the result (**Fit**, **Not fit**, **Not checked**) and, when not fit, a note. **Mark
    all crew members fit** fills the common case in one click.
 3. **Toolbox talk** — the **Topic**, the **Presenter**, the time it was **Held at**, and the
-   **attendance photo**. Attendees come from the roster; add a named visitor if needed.
+   **attendance photo**. Attendees come from the roster; add a named visitor if needed. At least one
+   attendee is required. Choose **Save toolbox talk**.
 4. **Pre-work checklist** — answer **Yes**, **No** or **Not applicable** for each item. A "No"
    answer needs a note.
 5. **Permit to work** — add each permit with its **Permit type**, **Permit number**, who it was
@@ -55,12 +57,14 @@ rolls the days up into monthly figures.
 ### Read the month
 
 1. Open **Safety summary**, pick the **Month** and a **Project** (or all projects).
-2. The figures for the month: **Worked hours** and **Safe hours** (from locked or approved
-   attendance), **Lost-time incidents**, **Recordable incidents**, **Near misses**,
+2. **Waits on you** shows the **Open incidents**. **Off track** shows **Lost-time incidents**,
+   **Recordable incidents** and **Near misses**, each only when it is above zero. Otherwise it says
+   **No incidents recorded this month.**
+3. **Position** shows **Worked hours** and **Safe hours** (from locked or approved attendance),
    **Toolbox talks held**, **Complete days**, and **Days worked without a safety record**.
-3. **Show the rows** under a figure opens the underlying days. **Print** produces the month for
-   the office or the client, and **Client view** shows the figures only — no names, no photos,
-   no project names.
+4. **Show the rows** under a figure opens the underlying days. **Client view** shows the figures
+   only — no names, no photos, no project names. On that view, **Print** produces the month for
+   the office or the client, and **Back to the full summary** returns.
 
 ## What the result looks like
 
@@ -86,8 +90,8 @@ rolls the days up into monthly figures.
 - **The worked-hours figures say "no locked or approved attendance in this month"** — record
   and approve the crew's attendance first; see
   [Record daily attendance](../crews/record-daily-attendance.md).
-- **The checklist is empty** — an Admin adds its items under **Safety records** in Project
-  setup.
+- **The checklist is empty** — an Admin adds its items under **Safety records** in **Administration →
+  Project setup → Daily site reports**, then chooses **Save changes**.
 
 ---
 
@@ -115,10 +119,10 @@ angka bulanan.
 
 ## Di mana menemukannya
 
-- Di **halaman perintah kerja** (perintah kerja yang sudah diterbitkan): **Catatan keselamatan
-  harian** memuat 30 hari terakhir beserta keadaannya, dan **Catat hari keselamatan**
-  memulainya untuk tanggal pilihan. "Catatan keselamatan hari ini" ada di bawah kepala halaman
-  perintah kerja.
+- Di **halaman perintah kerja** (perintah kerja yang sudah diterbitkan), tab **Dokumen dan
+  keselamatan**: **Catatan keselamatan harian** memuat 30 hari terakhir beserta keadaannya, dan
+  **Catat hari keselamatan** memulainya untuk tanggal pilihan. Tautan **Keselamatan hari ini** ada di
+  bawah kepala halaman perintah kerja dan membuka catatan hari ini.
 - **Ringkasan keselamatan** di menu membuka angka bulanannya. Setiap hari keselamatan punya
   halamannya sendiri dengan lima bagiannya dalam urutan lapangan.
 
@@ -134,6 +138,7 @@ angka bulanan.
    kasus umumnya sekali klik.
 3. **Pengarahan keselamatan** — **Topik**, **Penyampai**, **Dilaksanakan pukul**, dan
    **foto kehadiran**. Pesertanya diambil dari daftar tugas; tambahkan tamu bernama bila perlu.
+   Setidaknya satu peserta wajib ada. Pilih **Simpan pengarahan keselamatan**.
 4. **Daftar periksa sebelum kerja** — jawab **Ya**, **Tidak**, atau **Tidak berlaku** untuk
    setiap butir. Jawaban "Tidak" butuh catatan.
 5. **Izin kerja** — tambahkan setiap izin dengan **Jenis izin**, **Nomor izin**, siapa yang
@@ -153,13 +158,16 @@ angka bulanan.
 ### Baca bulannya
 
 1. Buka **Ringkasan keselamatan**, pilih **Bulan** dan **Proyek**-nya (atau semua proyek).
-2. Angka untuk bulan itu: **Jam kerja** dan **Jam aman** (dari kehadiran yang terkunci atau
-   disetujui), **Insiden kehilangan waktu kerja**, **Insiden tercatat**, **Nyaris celaka**,
-   **Pengarahan keselamatan**, **Hari lengkap**, dan **Hari bekerja tanpa catatan
+2. **Menunggu Anda** menampilkan **Insiden terbuka**. **Di luar jalur** menampilkan **Insiden
+   kehilangan waktu kerja**, **Insiden tercatat**, dan **Nyaris celaka**, masing-masing hanya bila di
+   atas nol. Bila tidak, tertulis **Tidak ada insiden tercatat bulan ini.**
+3. **Posisi** menampilkan **Jam kerja** dan **Jam aman** (dari kehadiran yang terkunci atau
+   disetujui), **Pengarahan keselamatan**, **Hari lengkap**, dan **Hari bekerja tanpa catatan
    keselamatan**.
-3. **Tampilkan barisnya** di bawah satu angka membuka hari-hari di belakangnya. **Cetak**
-   menghasilkan bulan itu untuk kantor atau klien, dan **Tampilan klien** menampilkan angkanya
-   saja — tanpa nama, tanpa foto, tanpa nama proyek.
+4. **Tampilkan barisnya** di bawah satu angka membuka hari-hari di belakangnya. **Tampilan klien**
+   menampilkan angkanya saja — tanpa nama, tanpa foto, tanpa nama proyek. Pada tampilan itu, **Cetak**
+   menghasilkan bulan itu untuk kantor atau klien, dan **Kembali ke ringkasan lengkap** mengembalikan
+   Anda.
 
 ## Hasilnya seperti apa
 
@@ -185,5 +193,5 @@ angka bulanan.
 - **Angka jam kerja menyebut "belum ada kehadiran terkunci atau disetujui pada bulan ini"** —
   catat dan setujui dulu kehadiran regunya; lihat
   [Mencatat kehadiran harian](../crews/record-daily-attendance.md).
-- **Daftar periksanya kosong** — Admin menambahkan butirnya di **Catatan keselamatan** dalam
-  Pengaturan proyek.
+- **Daftar periksanya kosong** — Admin menambahkan butirnya di **Catatan keselamatan** pada
+  **Administrasi → Pengaturan proyek → Laporan harian lapangan**, lalu memilih **Simpan perubahan**.

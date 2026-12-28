@@ -17,23 +17,23 @@ the issue to Investigating or Closed.
    and the **Severity** — Low, Medium, High or Critical. Add the **Location** and a description.
 3. Optionally link a **Project** and then a **Work order**, and name the **Person in charge** (who
    must fix it) with a **Fix by** time. Describe **What must be done** in one line.
-4. Add photos from your camera or gallery (up to 10, 15 MB each).
+4. Add photos or videos from your camera or gallery with **Add photo or video** (up to 10; photos 15 MB, videos 50 MB).
 5. Save. The issue appears in the register as **Open**.
 
 Then work it:
 
-- The person in charge — or a manager — chooses **Start investigating** to move it to
+- The person in charge — or a manager — chooses **Next action → Start investigating** to move it to
   **Investigating**, and adds photos or notes as the work happens. The same people choose
-  **Close incident** when the fix is done.
+  **Next action → Close incident** when the fix is done.
 - To close it, choose **Close incident** and write a **Close note** — what was done to fix it.
-  A High or Critical issue also needs at least one **Close photo**; lower severities can close
-  without one.
+  A High or Critical issue also needs at least one close photo or video (**Add close photo or
+  video**); lower severities can close without one.
 - Closed is the final state. If something new comes up, file a follow-up issue.
 
 ## What the result looks like
 
-- The register lists every issue with its severity, status, date, location and person in charge,
-  filterable by status and by **Overdue**.
+- The register lists every issue with its severity, status, date, location and person in charge.
+  Its view selector filters by status (**Open**, **Investigating**, **Closed**) and by **Overdue**.
 - An issue whose fix-by time has passed shows an **Overdue** badge. The app notifies the person in
   charge and the project's manager once the time passes; extending the fix-by time clears the
   escalation, and a later miss escalates again.
@@ -76,23 +76,25 @@ memindahkan isu ke Diselidiki atau Ditutup.
 3. Opsional: kaitkan **Proyek** lalu **Perintah kerja**, dan tunjuk **Penanggung jawab** (siapa
    yang harus memperbaikinya) beserta **Selesaikan sebelum** (tenggatnya). Tulis **Yang harus
    dikerjakan** dalam satu baris.
-4. Tambahkan foto dari kamera atau galeri (maksimal 10, masing-masing 15 MB).
+4. Tambahkan foto atau video dari kamera atau galeri dengan **Tambah foto atau video** (maksimal 10;
+   foto 15 MB, video 50 MB).
 5. Simpan. Isu muncul di daftar dengan status **Terbuka**.
 
 Lalu tangani:
 
-- Penanggung jawab — atau manajer — memilih **Mulai penyelidikan** untuk memindahkannya ke
-  **Diselidiki**, dan menambah foto atau catatan selama pengerjaan. Orang-orang yang sama memilih
-  **Tutup insiden** setelah perbaikan selesai.
+- Penanggung jawab — atau manajer — memilih **Langkah berikutnya → Mulai penyelidikan** untuk
+  memindahkannya ke **Diselidiki**, dan menambah foto atau catatan selama pengerjaan. Orang-orang
+  yang sama memilih **Langkah berikutnya → Tutup insiden** setelah perbaikan selesai.
 - Untuk menutupnya, pilih **Tutup insiden** dan tulis **Catatan penutupan** — apa yang dilakukan
-  untuk memperbaikinya. Isu Tinggi atau Kritis juga wajib memiliki minimal satu **foto penutupan**;
-  tingkat yang lebih rendah bisa ditutup tanpa foto.
+  untuk memperbaikinya. Isu Tinggi atau Kritis juga wajib memiliki minimal satu foto atau video
+  penutupan (**Tambah foto atau video penutupan**); tingkat yang lebih rendah bisa ditutup tanpa itu.
 - Ditutup adalah status akhir. Bila ada hal baru, laporkan insiden lanjutan.
 
 ## Hasilnya seperti apa
 
 - Daftar menampilkan setiap isu dengan tingkat, status, tanggal, lokasi, dan penanggung
-  jawabnya, bisa difilter menurut status dan **Terlambat**.
+  jawabnya. Pemilih tampilannya menyaring menurut status (**Terbuka**, **Diselidiki**, **Ditutup**)
+  dan **Terlambat**.
 - Isu yang melewati tenggatnya menampilkan tanda **Terlambat**. Aplikasi memberi tahu penanggung
   jawab dan manajer proyek sekali setelah tenggat lewat; memajukan tenggat menghapus eskalasi, dan
   tenggat yang terlewat lagi akan mengeskalasi lagi.

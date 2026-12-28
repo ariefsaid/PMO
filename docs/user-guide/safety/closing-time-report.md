@@ -12,7 +12,7 @@ of the validated site days.
 
 - **View** the report: every active member of the organisation, once an administrator turns it
   on.
-- **Set it up:** in **Administration → Projects**, under **Issue closing-time report**, choose
+- **Set it up:** in **Administration → Project setup → Issues**, under **Issue closing-time report**, choose
   the default grouping and map issue types to named department groups.
 
 ## Where to find it
@@ -76,7 +76,7 @@ terhenti, dan jam efektif dari hari-hari laporan yang tervalidasi.
 
 - **Melihat** laporannya: semua anggota organisasi yang aktif, setelah administrator
   mengaktifkannya.
-- **Menyiapkannya:** di **Administrasi → Proyek**, pada **Laporan waktu penyelesaian isu**,
+- **Menyiapkannya:** di **Administrasi → Pengaturan proyek → Masalah**, pada **Laporan waktu penyelesaian isu**,
   pilih pengelompokan bawaan dan petakan jenis isu ke nama grup departemen.
 
 ## Di mana menemukannya

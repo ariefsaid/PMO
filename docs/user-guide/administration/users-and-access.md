@@ -24,7 +24,7 @@ the only active Admin of an organisation cannot be disabled.
 ### Invite a person
 
 1. Open **Administration → Users** and choose **Invite user**.
-2. Enter the person's **Email**.
+2. Enter the person's **Full name** and **Email**.
 3. Choose the **Job role** — required when your organisation uses job roles, and it replaces the
    **Access level** choice. PMO has 28 ready-made job roles, in three tiers — **Managers**,
    **Officers** and **Field** — such as Storekeeper, Site Supervisor, HR Officer or Equipment Manager.
@@ -59,8 +59,8 @@ the only active Admin of an organisation cannot be disabled.
 ## What the result looks like
 
 - The list shows each person with their **User** name and email, **Access level** (with the job role
-  in front of the level it is built on), **Manager**, and **Status** once anyone in the list is
-  disabled.
+  in front of the level it is built on), **Manager** and **Status**. Use **Add filter** to
+  narrow the list by **Access level** or **Status**.
 - A disabled person shows **Disabled** and keeps all their history; re-enabling shows **Active**
   again.
 - The only active Admin carries the note *The only active Admin cannot be disabled*, so the
@@ -120,7 +120,7 @@ Admin aktif di sebuah organisasi tidak dapat dinonaktifkan.
 ### Mengundang orang
 
 1. Buka **Administrasi → Pengguna** dan pilih **Undang pengguna**.
-2. Isi **Email** orangnya.
+2. Isi **Nama lengkap** dan **Email** orangnya.
 3. Pilih **Jabatan** — wajib bila organisasi Anda memakai jabatan, dan menggantikan pilihan **Tingkat
    akses**. PMO punya 28 jabatan siap pakai dalam tiga tingkat — **Manajer**, **Petugas**, dan
    **Lapangan** — seperti Penjaga Gudang, Pengawas Lapangan, Petugas SDM, atau Manajer Peralatan.
@@ -157,8 +157,8 @@ Admin aktif di sebuah organisasi tidak dapat dinonaktifkan.
 ## Hasilnya seperti apa
 
 - Daftar menampilkan setiap orang dengan nama dan email **Pengguna**, **Tingkat akses** (dengan
-  jabatannya di depan tingkat yang menjadi dasarnya), **Manajer**, dan **Status** setelah ada orang
-  yang dinonaktifkan di daftar.
+  jabatannya di depan tingkat yang menjadi dasarnya), **Manajer** dan **Status**. Pakai **Tambah filter**
+  untuk mempersempit daftar menurut **Tingkat akses** atau **Status**.
 - Orang yang dinonaktifkan tampil **Nonaktif** dan seluruh riwayatnya tetap ada; mengaktifkan kembali
   menampilkan **Aktif** lagi.
 - Satu-satunya Admin aktif membawa catatan *Satu-satunya Admin aktif tidak dapat dinonaktifkan*,

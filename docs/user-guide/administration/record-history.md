@@ -11,12 +11,11 @@ read-only for everyone: nobody edits or deletes an entry.
 
 ## Where to find it
 
-- **Project → Activity** (the **Activity** tab) — the project's own changes and its comments in one
-  feed.
-- **Companies** or **Contacts** — open a company or contact and expand the **History** card at the
-  foot of the page.
+- **A project → History** (the link in the project header) — it opens the **Activity** drawer: the
+  project's own changes and its comments in one feed.
+- **Companies** or **Contacts** — open a company or contact and choose **History** in its header.
 - **A purchase** — open it and use **Full history**.
-- **A task** — open the task's drawer.
+- **A task** — open the task and choose **History**.
 - **Exchange rates** — **Set by** and **Last change** name the person and the day on each rate.
 
 Other records show the same facts in their own words: a material request's approval steps, a site
@@ -25,12 +24,13 @@ report's validation, a document's renewal each name who decided and when.
 ## Steps
 
 1. Open the record whose history you want.
-2. For a project, open the **Activity** tab. The view starts on **All**, which reads the recorded
+2. For a project, choose **History** in the project header. The **Activity** drawer opens on **All**, which reads the recorded
    changes and the comments together.
 3. Choose **Changes** to read only the recorded changes, or **Comments** to read only the
    conversation.
 4. Narrow the changes with the kind chips — **Project**, **Budget**, **Work orders**,
-   **Procurement**, **Tasks** — or keep **All**.
+   **Procurement**, **Tasks** — or keep **All**. The chips appear once the history holds more than one
+   kind of record.
 5. Read an entry: a one-line summary, then the person's name and role, and the day and time.
 6. Where the entry has more than the summary, choose **View details** to list each field that
    changed — for example *Status changed*, *Order value changed*, *Archived* or *Restored*.
@@ -50,7 +50,7 @@ report's validation, a document's renewal each name who decided and when.
 ## Common errors and what to do
 
 - **"No changes recorded yet"** — nothing has been edited on this record since history began.
-- **"Couldn't load history"** — the read failed. Use **Retry**; the rest of the record page keeps
+- **"History could not be loaded."** — the read failed. Use **Retry**; the rest of the record page keeps
   working.
 - **"Some record names could not be loaded."** — the names on some entries could not be read. The
   changes and their dates are still shown.
@@ -77,11 +77,11 @@ entrinya.
 
 ## Di mana menemukannya
 
-- **Proyek → Aktivitas** — perubahan proyek itu sendiri dan komentarnya dalam satu aliran.
-- **Perusahaan** atau **Kontak** — buka perusahaan atau kontaknya lalu bentangkan kartu **Riwayat** di
-  kaki halaman.
+- **Sebuah proyek → Riwayat** (tautan di header proyek) — membuka laci **Aktivitas**: perubahan proyek
+  itu sendiri dan komentarnya dalam satu aliran.
+- **Perusahaan** atau **Kontak** — buka perusahaan atau kontaknya lalu pilih **Riwayat** di headernya.
 - **Sebuah pembelian** — buka dan gunakan **Riwayat lengkap**.
-- **Sebuah tugas** — buka laci tugasnya.
+- **Sebuah tugas** — buka tugasnya lalu pilih **Riwayat**.
 - **Kurs** — **Diubah oleh** dan **Perubahan terakhir** menyebut orang dan harinya pada setiap kurs.
 
 Catatan lain menampilkan fakta yang sama dengan kata-katanya sendiri: langkah persetujuan permintaan
@@ -91,12 +91,13 @@ kapan.
 ## Langkah-langkah
 
 1. Buka catatan yang riwayatnya Anda cari.
-2. Untuk proyek, buka tab **Aktivitas**. Tampilannya mulai pada **Semua**, yang memuat perubahan
+2. Untuk proyek, pilih **Riwayat** di header proyek. Laci **Aktivitas** terbuka pada **Semua**, yang memuat perubahan
    tercatat dan komentar sekaligus.
 3. Pilih **Perubahan** untuk membaca hanya perubahan tercatat, atau **Komentar** untuk membaca hanya
    percakapannya.
 4. Persempit perubahan dengan chip jenisnya — **Proyek**, **Anggaran**, **Perintah kerja**,
-   **Pengadaan**, **Tugas** — atau tetap **Semua**.
+   **Pengadaan**, **Tugas** — atau tetap **Semua**. Chip muncul setelah riwayatnya memuat lebih dari
+   satu jenis catatan.
 5. Baca entrinya: ringkasan satu baris, lalu nama dan peran orangnya, serta hari dan jamnya.
 6. Bila entrinya punya lebih dari ringkasan, pilih **Lihat detail perubahan** untuk mencantumkan setiap kolom
    yang berubah — misalnya *Status diubah*, *Nilai pesanan diubah*, *Diarsipkan*, atau *Dipulihkan*.
@@ -117,7 +118,7 @@ kapan.
 ## Kesalahan umum dan cara mengatasinya
 
 - **"Belum ada perubahan tercatat"** — belum ada yang diubah pada catatan ini sejak riwayat dimulai.
-- **"Tidak dapat memuat riwayat"** — pembacaan gagal. Gunakan **Coba lagi**; bagian lain halaman
+- **"Riwayat tidak dapat dimuat."** — pembacaan gagal. Gunakan **Coba lagi**; bagian lain halaman
   catatan tetap berjalan.
 - **"Beberapa nama catatan tidak dapat dimuat."** — nama pada sebagian entri tidak dapat dibaca.
   Perubahan dan tanggalnya tetap ditampilkan.
