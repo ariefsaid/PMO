@@ -17,13 +17,15 @@ list but not add to it.
 Each list carries its own **Import** button:
 
 - **Projects** — **Import** for projects, **Import budgets** for budget lines.
-- **A project → Contract (Billing)** — **Import lines** for contract lines, the rate catalogue import
-  under **Rate catalogue**, and the work-order import.
-- **Stock → Setup** — **Import** on the **Items** and **Warehouses** tabs.
-- **Stock → Setup**, then the **Opening stock** link — a page of its own with its own template (see
+- **A project → Contract** — **Import lines** for contract lines, and the rate catalogue import
+  under **Rate catalogue**.
+- **A project → Work order** — **Import work orders**.
+- **Stock → Materials** — **Import items**.
+- **Stock → Setup**, **Warehouses** tab — **Import**.
+- **Stock → Setup**, then **Options** and **Opening stock** — a page of its own with its own template (see
   [Load opening stock](../stock/opening-stock.md)); it does not use the steps below.
-- **Equipment → Assets** — **Import**.
-- **Administration → People** — **Import people**; a person's own page imports their documents.
+- **Assets** (in the menu) — **Import**.
+- **People** (under **HR** in the menu) — **Import people**; a person's own page imports their documents.
 - **Crews** — **Import crews** and **Import crew members**.
 - **Companies** and **Contacts** — **Import**.
 
@@ -119,13 +121,15 @@ tidak terlihat, peran Anda boleh membaca daftar tetapi tidak boleh menambah.
 Setiap daftar membawa tombol **Impor**-nya sendiri:
 
 - **Proyek** — **Impor** untuk proyek, **Impor anggaran** untuk baris anggaran.
-- **Sebuah proyek → Kontrak (Penagihan)** — **Impor baris** untuk baris kontrak, impor katalog tarif
-  di bagian **Katalog tarif**, dan **Impor perintah kerja**.
-- **Stok → Pengaturan** — **Impor** pada tab **Barang** dan **Gudang**.
-- **Stok → Pengaturan**, lalu tautan **Stok awal** — halaman tersendiri dengan templatnya sendiri
+- **Sebuah proyek → Kontrak** — **Impor baris** untuk baris kontrak, dan impor katalog tarif
+  di bagian **Daftar tarif**.
+- **Sebuah proyek → Perintah kerja** — **Impor perintah kerja**.
+- **Stok → Bahan** — **Impor item**.
+- **Stok → Pengaturan**, tab **Gudang** — **Impor**.
+- **Stok → Pengaturan**, lalu **Opsi** dan **Stok awal** — halaman tersendiri dengan templatnya sendiri
   (lihat [Memuat stok awal](../stock/opening-stock.md)); halaman itu tidak memakai langkah di bawah.
-- **Peralatan → Aset** — **Impor**.
-- **Administrasi → Personel** — **Impor personel**; halaman orangnya sendiri mengimpor dokumennya.
+- **Aset** (di menu) — **Impor**.
+- **Personel** (di grup **SDM** pada menu) — **Impor personel**; halaman orangnya sendiri mengimpor dokumennya.
 - **Kru** — **Impor kru** dan **Impor anggota kru**.
 - **Perusahaan** dan **Kontak** — **Impor**.
 

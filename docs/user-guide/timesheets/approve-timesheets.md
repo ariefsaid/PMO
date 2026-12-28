@@ -9,28 +9,29 @@ review list of everyone's weeks. Finance does not use timesheets.
 
 ## Where to find it
 
-- Menu → **Approvals**, then the **Timesheets** tab (the tabs show when more than one kind of
+- Menu → **Approvals**, then the **Timesheets** chip (chips show when more than one kind of
   decision can wait for you). The same queue is also listed under **All pending**.
-- From the Timesheets page, **Team review** opens the same queue. It reads **Team review · N
-  awaiting** when weeks wait.
+- From the Timesheets page, the link beside **My time** opens the same queue. It reads
+  **Timesheet approvals · N awaiting** when weeks wait. For an Admin and for the HR Officer it
+  reads **Team review · N awaiting**.
 
 ## Steps
 
-1. Open **Approvals**. The **Timesheets** list shows the weeks waiting on your decision, with the
-   person's name and the week.
+1. Open **Approvals** and choose the **Timesheets** chip. The list shows the weeks waiting on your
+   decision, with the person's name and the week.
 2. Choose a week to preview it beside the list (below it on a phone): the person, the week, the
-   hours per project and day, the total, and the work order naming per project row.
+   hours per project and per day, and the totals. A project row that names a work order shows it.
 3. Check the hours against what you know of the person's week.
-4. To accept, choose **Approve**. A dialog asks "Approve [name]'s week?"; choose **Approve** again
-   to confirm.
-5. To send back, choose **Return**. A dialog asks for **Reason for returning**; the reason is
+4. To accept, choose **Approve** in the bar under the preview. A dialog asks "Approve [name]'s
+   week?"; choose **Approve** again to confirm.
+5. To send back, choose **Return**. A dialog asks for the **Reason for returning**. The reason is
    required ("Enter a reason."), and the person reads it. Choose **Return** to confirm. The week
    goes back to the person as **Returned**.
-6. Several clean weeks at once? Choose **Select timesheets**, then **Select all approvable weeks**
-   (or tick the weeks you want) and **Approve N**. A dialog asks "Approve N timesheets?"; confirm
-   it. Each week is approved on its own: if one fails, the others still go through and a message
-   such as **Partially approved** says how many failed. Failed weeks stay selected so you can try
-   again.
+6. Several clean weeks at once? Tick their rows, or tick **Select all eligible items** at the top
+   of the list. Then choose **Approve N items**. A dialog asks "Approve N timesheets?"; choose
+   **Approve N** to confirm. Each week is approved on its own: if one fails, the others still go
+   through and a message such as **Partially approved** says how many failed. Failed weeks stay
+   selected so you can try again.
 7. A week you already approved but that should not stand can be reopened from **Approved history
    and corrections** at the bottom of the page. It lists approved weeks from the last 90 days;
    choose **Re-open for correction** and the week goes back to **Draft** for the person to edit.
@@ -39,19 +40,20 @@ review list of everyone's weeks. Finance does not use timesheets.
 
 ## What the result looks like
 
-- A message says **Timesheet approved** ("[name]'s week approved"). The week shows **Approved** on
-  the person's Timesheets page and leaves your queue.
+- A banner says **Timesheet approved** ("[name]'s week approved") and the next week opens. The
+  week shows **Approved** on the person's Timesheets page and leaves your queue.
 - A returned week shows **Returned** to the person, with who returned it, when, and your reason in
   a banner above their week grid, and **Revise this week** to fix and resubmit. It leaves your
   queue until they send it again.
-- When nothing waits, the page says **Nothing is waiting on you.**.
+- When nothing waits, the page says **Nothing is waiting on you.**
 
 ## Review list (HR Officer, Admin)
 
 The HR Officer opens it from the Timesheets page with **Review timesheets**. The page,
-**Timesheet review**, is a read-only list of the organisation's weeks (Week, Projects, Hours,
-Status), with filters for **From**, **To**, **Project** and **Person** and **Clear filters**.
-Expanding a row (**Show entries for …**) shows its grid with **Daily total** and **Week total**.
+**Timesheet review**, is a read-only list of the organisation's weeks (**Person**, **Week**,
+**Projects**, **Hours**, **Status**). Use **Add filter** to narrow it by **From**, **To**,
+**Project** or **Person**, and **Clear all filters** to start again. Choose a row to open that
+week beside the list, with its hours per project and day, **Daily total** and the week's total.
 The list is for checking and answering questions — approving and returning happen only in
 **Approvals**.
 
@@ -85,28 +87,31 @@ lembar waktu.
 
 ## Di mana menemukannya
 
-- Menu → **Persetujuan**, lalu tab **Lembar waktu** (tab tampil bila lebih dari satu jenis
-  keputusan bisa menunggu Anda). Antrean yang sama juga ada di bawah **Semua yang menunggu**.
-- Dari halaman Lembar waktu, **Tinjauan tim** membuka antrean yang sama. Bunyinya **Tinjauan tim ·
-  N menunggu** bila ada pekan yang menunggu.
+- Menu → **Persetujuan**, lalu chip **Lembar waktu** (chip tampil bila lebih dari satu jenis
+  keputusan bisa menunggu Anda). Antrean yang sama juga ada di bawah **Semua**.
+- Dari halaman Lembar waktu, tautan di samping **Waktu saya** membuka antrean yang sama. Bunyinya
+  **Persetujuan lembar waktu · N menunggu** bila ada pekan yang menunggu. Bagi Admin dan Petugas
+  SDM bunyinya **Tinjauan tim · N menunggu**.
 
 ## Langkah-langkah
 
-1. Buka **Persetujuan**. Daftar **Lembar waktu** menampilkan pekan yang menunggu keputusan Anda,
-   dengan nama orangnya dan pekannya.
+1. Buka **Persetujuan** dan pilih chip **Lembar waktu**. Daftar menampilkan pekan yang menunggu
+   keputusan Anda, dengan nama orangnya dan pekannya.
 2. Pilih sebuah pekan untuk melihat pratinjaunya di samping daftar (di bawahnya di ponsel): orang,
-   pekan, jam per proyek dan hari, totalnya, serta penamaan perintah kerja per baris proyek.
+   pekan, jam per proyek dan per hari, serta totalnya. Baris proyek yang menyebut perintah kerja
+   menampilkannya.
 3. Periksa jamnya terhadap apa yang Anda ketahui tentang pekan orang itu.
-4. Untuk menerima, pilih **Setujui**. Sebuah dialog bertanya "Setujui minggu [nama]?"; pilih
-   **Setujui** lagi untuk mengonfirmasi.
-5. Untuk mengembalikan, pilih **Kembalikan**. Sebuah dialog meminta **Alasan pengembalian**; alasan
-   wajib diisi ("Berikan alasan."), dan orang itu membacanya. Pilih **Kembalikan** untuk
+4. Untuk menerima, pilih **Setujui** di bilah di bawah pratinjau. Sebuah dialog bertanya "Setujui
+   minggu [nama]?"; pilih **Setujui** lagi untuk mengonfirmasi.
+5. Untuk mengembalikan, pilih **Kembalikan**. Sebuah dialog meminta **Alasan pengembalian**.
+   Alasan wajib diisi ("Isi alasan."), dan orang itu membacanya. Pilih **Kembalikan** untuk
    mengonfirmasi. Pekan kembali ke orang itu dengan status **Dikembalikan**.
-6. Beberapa pekan yang sudah bersih sekaligus? Pilih **Pilih timesheet**, lalu **Pilih semua minggu
-   yang dapat disetujui** (atau centang pekan yang Anda mau) dan **Setujui N**. Sebuah dialog
-   bertanya "Setujui N timesheet?"; konfirmasikan. Setiap pekan disetujui sendiri-sendiri: bila
-   satu gagal, yang lain tetap berjalan dan sebuah pesan seperti **Disetujui sebagian** menyebut
-   berapa yang gagal. Pekan yang gagal tetap terpilih agar Anda bisa mencoba lagi.
+6. Beberapa pekan yang sudah bersih sekaligus? Centang barisnya, atau centang **Pilih semua item
+   yang dapat disetujui** di atas daftar. Lalu pilih **Setujui N item**. Sebuah dialog bertanya
+   "Setujui N Lembar waktu?"; pilih **Setujui N** untuk mengonfirmasi. Setiap pekan disetujui
+   sendiri-sendiri: bila satu gagal, yang lain tetap berjalan dan sebuah pesan seperti **Disetujui
+   sebagian** menyebut berapa yang gagal. Pekan yang gagal tetap terpilih agar Anda bisa mencoba
+   lagi.
 7. Pekan yang sudah Anda setujui tetapi tidak seharusnya berlaku bisa dibuka kembali dari
    **Riwayat persetujuan dan koreksi** di bagian bawah halaman. Daftar itu memuat pekan yang
    disetujui dalam 90 hari terakhir; pilih **Buka kembali untuk koreksi** dan pekan kembali ke
@@ -115,21 +120,23 @@ lembar waktu.
 
 ## Hasilnya seperti apa
 
-- Sebuah pesan berbunyi **Lembar waktu disetujui** ("Minggu [nama] disetujui"). Pekan berstatus
-  **Disetujui** di halaman Lembar waktu orang itu dan keluar dari antrean Anda.
+- Sebuah spanduk berbunyi **Lembar waktu disetujui** ("Minggu [nama] disetujui") dan pekan
+  berikutnya terbuka. Pekan berstatus **Disetujui** di halaman Lembar waktu orang itu dan keluar
+  dari antrean Anda.
 - Pekan yang dikembalikan berstatus **Dikembalikan** bagi orang itu, dengan siapa yang
   mengembalikan, kapan, dan alasan Anda dalam spanduk di atas kisi pekannya, serta **Revisi minggu
   ini** untuk memperbaiki dan mengajukan ulang. Pekan itu keluar dari antrean Anda sampai mereka
   mengirimnya lagi.
-- Bila tidak ada yang menunggu, halaman berbunyi **Semua sudah beres**.
+- Bila tidak ada yang menunggu, halaman berbunyi **Tidak ada yang menunggu Anda.**
 
 ## Daftar tinjauan (Petugas SDM, Admin)
 
 Petugas SDM membukanya dari halaman Lembar waktu dengan **Tinjau lembar waktu**. Halamannya,
-**Tinjauan lembar waktu**, adalah daftar hanya-baca pekan organisasi (Minggu, Proyek, Jam,
-Status), dengan filter **Dari**, **Sampai**, **Proyek**, dan **Orang** serta **Hapus filter**.
-Membuka sebuah baris (**Tampilkan rincian untuk …**) menampilkan kisinya dengan **Total harian**
-dan **Total minggu**. Daftar ini untuk memeriksa dan menjawab pertanyaan — menyetujui dan
+**Tinjauan lembar waktu**, adalah daftar hanya-baca pekan organisasi (**Orang**, **Minggu**,
+**Proyek**, **Jam**, **Status**). Pakai **Tambah filter** untuk mempersempitnya menurut **Dari**,
+**Sampai**, **Proyek**, atau **Orang**, dan **Hapus semua filter** untuk mulai lagi. Pilih sebuah
+baris untuk membuka pekan itu di samping daftar, dengan jam per proyek dan hari, **Total harian**,
+dan total pekannya. Daftar ini untuk memeriksa dan menjawab pertanyaan — menyetujui dan
 mengembalikan hanya terjadi di **Persetujuan**.
 
 ## Kesalahan umum dan cara mengatasinya

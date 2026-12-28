@@ -19,9 +19,12 @@ tells the person in charge and the project manager when the fix time passes.
 ## Where to find it
 
 Open **Incidents** from the menu. The register lists every incident with its type, severity,
-status, date, location and person in charge; filter by status (**Filter by status**) or by due time (**Filter by due time**, then
-**Overdue**), and search by word. Use the tabs to switch between **Project incidents** and
-**All incidents**; **Register** and **Closing-time report** switch the view.
+status, date, location and person in charge. Use the view selector (**All incidents**, **Open**,
+**Investigating**, **Closed** or **Overdue**) to filter by status or by due time, **Search incidents**
+to search by word, and **Add filter** to filter by project. **Group by** and **Columns** change how the
+list reads. Where the closing-time report is on, the **Closing-time report** button in the page header
+opens it (see [The issue closing-time report](closing-time-report.md)). Inside a project, the list
+is titled **Project incidents**.
 
 ## Steps
 
@@ -36,7 +39,8 @@ status, date, location and person in charge; filter by status (**Filter by statu
    immediate action taken.
 5. Name the **Person in charge** (who must fix it) if you know them, set **Fix by** (the due
    time), and write **What must be done** (for example "Replace the damaged guard rail").
-6. Add photos with **Add photo** — up to 10, 15 MB each — and choose **Save incident**. The
+6. Add photos with **Add photo or video** — up to 10 photos or videos; photos 15 MB, videos 50 MB —
+   and choose **Save incident**. The
    incident is filed with you recorded as the reporter.
 
 ### Work the incident
@@ -50,7 +54,7 @@ status, date, location and person in charge; filter by status (**Filter by statu
 4. The person in charge and the project manager are told when the issue passes its due time;
    the incident then shows **Overdue** and an **Escalated** note.
 5. To close it, use **Next action → Close incident** and write the **Close note** (what was
-   done to fix it). A close photo (**Add close photo**) is required for a **High** or
+   done to fix it). A close photo (**Add close photo or video**) is required for a **High** or
    **Critical** issue; it is optional for Low and Medium. The photos you filed stay as "At raise", the closing photo as
    "Close proof".
 6. **Closed** is the final state. If new information emerges, file a follow-up incident.
@@ -69,7 +73,7 @@ status, date, location and person in charge; filter by status (**Filter by statu
 ## Common errors and what to do
 
 - **"Incident type is required."** — choose a type; if the list is empty ("No issue types yet"),
-  an Admin adds types in Administration.
+  an Admin adds types in **Administration → Project setup → Issues**.
 - **"Incident date is required."** — fill in the date it happened.
 - **"The issue was saved, but a photo could not be uploaded."** — your text is kept; use
   **Retry photo upload** to send the photos again.
@@ -105,10 +109,13 @@ memberi tahu penanggung jawab serta manajer proyek bila waktu perbaikannya lewat
 ## Di mana menemukannya
 
 Buka **Insiden** dari menu. Daftarnya memuat setiap insiden dengan jenis, tingkat keparahan,
-status, tanggal, lokasi, dan penanggung jawabnya; saring menurut status (**Filter status**) atau tenggat (**Filter berdasarkan tenggat**, lalu
-**Terlambat**), dan cari dengan kata kunci. Gunakan tab untuk berpindah
-antara **Insiden proyek** dan **Semua insiden**; **Daftar** dan **Laporan waktu penyelesaian**
-mengganti tampilannya.
+status, tanggal, lokasi, dan penanggung jawabnya. Gunakan pemilih tampilan (**Semua insiden**, **Terbuka**,
+**Diselidiki**, **Ditutup**, atau **Terlambat**) untuk menyaring menurut status atau tenggat, **Cari
+insiden** untuk mencari dengan kata kunci, dan **Tambah filter** untuk menyaring menurut proyek.
+**Kelompokkan menurut** dan **Kolom** mengubah cara daftar dibaca. Bila laporan waktu penyelesaian
+menyala, tombol **Laporan waktu penyelesaian** di header halaman membukanya (lihat [Laporan waktu
+penyelesaian isu](closing-time-report.md)). Di dalam sebuah proyek, daftarnya berjudul **Insiden
+proyek**.
 
 ## Langkah-langkah
 
@@ -124,8 +131,8 @@ mengganti tampilannya.
 5. Sebutkan **Penanggung jawab**nya (yang harus memperbaiki) bila Anda kenal, tetapkan
    **Selesaikan sebelum** (waktu tenggatnya), dan tulis **Yang harus dikerjakan** (misalnya
    "Ganti pagar pengaman yang rusak").
-6. Tambahkan foto dengan **Tambah foto** — hingga 10, masing-masing 15 MB — lalu pilih
-   **Simpan insiden**. Insiden tercatat dengan Anda
+6. Tambahkan foto dengan **Tambah foto atau video** — hingga 10 foto atau video; foto 15 MB, video
+   50 MB — lalu pilih **Simpan insiden**. Insiden tercatat dengan Anda
    sebagai pelapornya.
 
 ### Kerjakan insidennya
@@ -139,8 +146,8 @@ mengganti tampilannya.
 4. Penanggung jawab dan manajer proyek diberi tahu bila isu melewati waktu tenggatnya; insiden
    lalu menampilkan **Terlambat** dan keterangan **Dieskalasi**.
 5. Untuk menutupnya, gunakan **Langkah berikutnya → Tutup insiden** dan tulis **Catatan
-   penutupan** (apa yang dilakukan untuk memperbaikinya). Foto penutupan (**Tambah foto
-   penutupan**) wajib untuk isu **Tinggi** atau **Kritis**; opsional untuk Rendah dan Sedang. Foto yang Anda laporkan tetap
+   penutupan** (apa yang dilakukan untuk memperbaikinya). Foto penutupan (**Tambah foto atau
+   video penutupan**) wajib untuk isu **Tinggi** atau **Kritis**; opsional untuk Rendah dan Sedang. Foto yang Anda laporkan tetap
    tersimpan sebagai "Saat dilaporkan", foto penutupan sebagai "Bukti penutupan".
 6. **Ditutup** adalah status akhir. Bila muncul informasi baru, laporkan insiden lanjutan.
 
@@ -158,7 +165,7 @@ mengganti tampilannya.
 ## Kesalahan umum dan cara mengatasinya
 
 - **"Jenis insiden wajib diisi."** — pilih jenisnya; bila daftarnya kosong ("Belum ada jenis
-  isu"), Admin menambahkan jenisnya di Administrasi.
+  isu"), Admin menambahkan jenisnya di **Administrasi → Pengaturan proyek → Masalah**.
 - **"Tanggal insiden wajib diisi."** — isi tanggal kejadiannya.
 - **"Isu sudah disimpan, tetapi sebuah foto gagal diunggah."** — tulisan Anda tetap ada;
   gunakan **Coba unggah foto lagi** untuk mengirim fotonya lagi.

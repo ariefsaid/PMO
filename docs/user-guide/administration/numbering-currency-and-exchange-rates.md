@@ -17,31 +17,32 @@ rate is done by an Admin.
 whether it is on, names the roles that may change it, and links to the screen it is changed on. Use
 it as the index. The three screens this page covers:
 
-- **Administration → Project setup** — **Numbering and project lists**.
-- **Administration → Accounting setup** — **Tax and fiscal year**.
-- **Administration → Exchange rates**. It appears only when your plan includes multi-currency.
+- **Administration → Project setup → Numbering and project lists** (under **Projects and sites**).
+- **Administration → Tax and fiscal year** (under **Finance**).
+- **Administration → Exchange rates** (under **Finance**). It appears for Finance and Admin.
 
 ## Steps
 
 ### Number projects your way
 
-1. Open **Administration → Project setup** and find **Project number pattern**.
+1. Open **Administration → Project setup → Numbering and project lists** and find **Project number pattern**.
 2. Read the format: PMO-assigned project numbers use `{CLIENT}`, `{YY}` and `{SEQ4}`, once each. The
    default is `PRJ-{YY}-{SEQ4}`.
 3. Type your pattern. The page tells you at once if a token is unknown, repeated or missing.
-4. Choose **Save pattern**. **New project numbers will use this pattern. Existing project numbers are
-   unchanged.**
+4. Choose **Save changes** in the bar at the bottom of the page. **New project numbers will use this
+   pattern. Existing project numbers are unchanged.**
 
 ### Set the fiscal year and default tax treatment
 
-1. Open **Administration → Accounting setup** and the **Tax and fiscal year** group.
-2. Choose the month the **Fiscal year starts in**, then choose **Save fiscal year**. PMO places each payment in a fiscal year
+1. Open **Administration → Tax and fiscal year**.
+2. Choose the month the **Fiscal year starts in**. PMO places each payment in a fiscal year
    by its date, and the Budget tab shows spending per year; changing the month re-sorts past
    payments.
 3. Choose the **Default tax treatment** — **Inclusive: the amount already includes tax** or
-   **Exclusive: tax is on top of the amount**. It saves as soon as you choose, with a message *Default
-   tax treatment updated*: new contracts, work orders and invoices start on this basis, and existing
-   records keep theirs.
+   **Exclusive: tax is on top of the amount**. New contracts, work orders and invoices start on this
+   basis, and existing records keep theirs.
+4. Choose **Save changes** in the bar at the bottom of the page. The bar shows the number of unsaved
+   changes, with **Reset** to undo them.
 
 ### Keep exchange rates
 
@@ -50,10 +51,12 @@ it as the index. The three screens this page covers:
 2. **Upload file** takes a Bank Indonesia workbook or a `date,rate` CSV of up to 500 rows. You see a
    preview of how many rates are new, changed and unchanged before anything is saved, and rows it
    cannot read are listed with the row and the reason.
-3. **Add one rate** records a single day: the **Publication date**, the **IDR per USD** rate and the
-   **Source**.
+3. **Add one rate** records a single day: the **Publication date** and the **IDR per USD** rate. Choose
+   **Save rate**. To change a rate, open the row menu and choose **Edit rate**. Only an Admin sees
+   **Add one rate** and **Edit rate**.
 4. If a rate already exists for that date with a different value, PMO asks **Replace the rate for …?**
-   and shows the old and new value. Confirm only if the new figure is the right one.
+   and shows the old and new value. Confirm with **Save rates** only if the new figure is the right one.
+   Exchange rates save at once. They do not use the **Save changes** bar.
 5. Use **Previous** and **Next** to page through older rates.
 
 ## What the result looks like
@@ -108,32 +111,33 @@ kurs dilakukan Admin.
 dilayaninya, menunjukkan apakah aktif, menyebut peran yang boleh mengubahnya, dan menautkan ke layar
 tempat mengubahnya. Gunakan sebagai daftar isi. Tiga layar yang dibahas halaman ini:
 
-- **Administrasi → Pengaturan proyek** — **Penomoran dan daftar proyek**.
-- **Administrasi → Pengaturan akuntansi** — **Pajak dan tahun buku**.
-- **Administrasi → Kurs mata uang**. Menu ini muncul hanya bila paket Anda mencakup multi-mata uang.
+- **Administrasi → Pengaturan proyek → Penomoran dan daftar proyek** (di grup **Proyek dan lokasi**).
+- **Administrasi → Pajak dan tahun buku** (di grup **Keuangan**).
+- **Administrasi → Kurs mata uang** (di grup **Keuangan**). Menu ini muncul bagi Keuangan dan Admin.
 
 ## Langkah-langkah
 
 ### Menomori proyek sesuai cara Anda
 
-1. Buka **Administrasi → Pengaturan proyek** dan cari **Pola nomor proyek**.
+1. Buka **Administrasi → Pengaturan proyek → Penomoran dan daftar proyek** dan cari **Pola nomor proyek**.
 2. Baca formatnya: nomor proyek yang dibuat PMO memakai `{CLIENT}`, `{YY}`, dan `{SEQ4}`, masing-masing
    sekali. Bawaannya `PRJ-{YY}-{SEQ4}`.
 3. Ketik pola Anda. Halaman langsung memberi tahu bila ada token yang tidak dikenal, berulang, atau
    hilang.
-4. Pilih **Simpan pola**. **Nomor proyek baru akan menggunakan pola ini. Nomor proyek yang sudah ada
-   tidak berubah.**
+4. Pilih **Simpan perubahan** di bilah bagian bawah halaman. **Nomor proyek baru akan menggunakan pola
+   ini. Nomor proyek yang sudah ada tidak berubah.**
 
 ### Menetapkan tahun buku dan perlakuan pajak bawaan
 
-1. Buka **Administrasi → Pengaturan akuntansi** dan grup **Pajak dan tahun buku**.
-2. Pilih bulan **Tahun fiskal dimulai pada**, lalu pilih **Simpan tahun fiskal**. PMO menempatkan setiap pembayaran dalam tahun
+1. Buka **Administrasi → Pajak dan tahun buku**.
+2. Pilih bulan **Tahun fiskal dimulai pada**. PMO menempatkan setiap pembayaran dalam tahun
    buku menurut tanggalnya, dan tab Anggaran menampilkan belanja per tahun; mengganti bulannya
    menyusun ulang pembayaran lampau.
 3. Pilih **Perlakuan pajak default** — **Inklusif: nilai sudah termasuk pajak** atau **Eksklusif:
-   pajak ditambahkan di atas nilai**. Pilihan tersimpan begitu dipilih, dengan pesan *Perlakuan pajak
-   default diperbarui*: kontrak, perintah kerja, dan invoice baru memakai dasar ini, sedangkan catatan
-   lama tidak berubah.
+   pajak ditambahkan di atas nilai**. Kontrak, perintah kerja, dan invoice baru memakai dasar ini,
+   sedangkan catatan lama tidak berubah.
+4. Pilih **Simpan perubahan** di bilah bagian bawah halaman. Bilah itu menampilkan jumlah perubahan
+   yang belum disimpan, dengan **Setel ulang** untuk membatalkannya.
 
 ### Menjaga kurs
 
@@ -142,10 +146,12 @@ tempat mengubahnya. Gunakan sebagai daftar isi. Tiga layar yang dibahas halaman 
 2. **Unggah berkas** menerima buku kerja Bank Indonesia atau CSV `tanggal,kurs` maksimal 500 baris.
    Anda melihat pratinjau berapa kurs baru, berubah, dan tidak berubah sebelum apa pun disimpan, dan
    baris yang tidak terbaca didaftar beserta baris dan alasannya.
-3. **Tambah satu kurs** mencatat satu hari: **Tanggal publikasi**, kurs **IDR per USD**, dan
-   **Sumber**.
+3. **Tambah satu kurs** mencatat satu hari: **Tanggal publikasi** dan kurs **IDR per USD**. Pilih
+   **Simpan kurs**. Untuk mengubah kurs, buka menu baris dan pilih **Ubah kurs**. Hanya Admin yang
+   melihat **Tambah satu kurs** dan **Ubah kurs**.
 4. Bila sudah ada kurs lain untuk tanggal itu, PMO menanyakan **Ganti kurs untuk …?** dan menampilkan
-   nilai lama dan baru. Konfirmasi hanya bila angka barunya yang benar.
+   nilai lama dan baru. Konfirmasi dengan **Simpan kurs** hanya bila angka barunya yang benar. Kurs
+   langsung tersimpan. Kurs tidak memakai bilah **Simpan perubahan**.
 5. Gunakan **Sebelumnya** dan **Berikutnya** untuk menelusuri kurs lama.
 
 ## Hasilnya seperti apa
@@ -164,7 +170,7 @@ tempat mengubahnya. Gunakan sebagai daftar isi. Tiga layar yang dibahas halaman 
   salah ketik.
 - **"Pakai … tepat satu kali." / "Sertakan … tepat satu kali."** — ada token yang berulang atau hilang;
   masing-masing dari ketiganya muncul sekali.
-- **"Kurs tersedia bagi Finance dan Admin."** — peran Anda tidak dapat membaca atau mengubah kurs.
+- **"Kurs tersedia bagi Keuangan dan Admin."** — peran Anda tidak dapat membaca atau mengubah kurs.
   Minta Keuangan atau Admin.
 - **"Tanggal publikasi tidak boleh di masa depan."** — pilih hari ini atau hari sebelumnya.
 - **"Masukkan kurs 1.000–100.000 dengan maksimal enam angka desimal; periksa pemisah angka."** —

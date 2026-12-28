@@ -23,10 +23,12 @@ Two things are never renamed: values people typed (a project actually named "Pro
 ## Steps
 
 1. Find the term's card (each card shows the default wording for reference).
-2. Under the language you want — **English** or **Bahasa Indonesia** — fill in the
-   **Singular** and **Plural** wording. Leave the plural empty to use the singular.
-3. **Save**. The app re-renders with the new wording immediately.
-4. Changed your mind? **Reset** puts that row back to the default wording.
+2. Under **What to rename**, choose **Terms**, or **Role names** to rename roles.
+3. For each language — English and Indonesian — fill in the **Singular** and **Plural** wording.
+   Leave the plural empty to use the singular. Each card says where the term shows, for example
+   *Shown in work order screens.*
+4. **Save**. The app re-renders with the new wording immediately.
+5. Changed your mind? **Reset** puts that row back to the default wording.
 
 ## What the result looks like
 
@@ -75,10 +77,13 @@ bernama "Proyek X" tetap "Proyek X"), dan istilah di luar daftar di atas.
 ## Langkah-langkah
 
 1. Temukan kartu istilahnya (tiap kartu menampilkan kata bawaan sebagai rujukan).
-2. Pada bahasa yang Anda mau — **English** atau **Bahasa Indonesia** — isi kata **Tunggal**
-   dan **Jamak**-nya. Biarkan jamak kosong untuk memakai bentuk tunggal.
-3. **Simpan**. Aplikasi langsung menampilkan ulang dengan kata baru.
-4. Berubah pikiran? **Atur ulang** mengembalikan baris itu ke kata bawaan.
+2. Di bawah **Nama yang diubah**, pilih **Istilah**, atau **Nama peran** untuk mengganti nama
+   peran.
+3. Untuk tiap bahasa — Inggris dan Indonesia — isi kata **Tunggal** dan **Jamak**-nya. Biarkan
+   jamak kosong untuk memakai bentuk tunggal. Tiap kartu menyebut di mana istilahnya tampil,
+   misalnya *Ditampilkan di layar perintah kerja.*
+4. **Simpan**. Aplikasi langsung menampilkan ulang dengan kata baru.
+5. Berubah pikiran? **Atur ulang** mengembalikan baris itu ke kata bawaan.
 
 ## Bagaimana hasilnya
 
@@ -97,7 +102,7 @@ bernama "Proyek X" tetap "Proyek X"), dan istilah di luar daftar di atas.
 | Yang Anda lihat | Yang perlu dilakukan |
 |---|---|
 | *Simpan* tidak aktif | Kata tunggal tidak boleh kosong, atau katanya tidak sah untuk istilah itu. Periksa kolomnya. |
-| *Only an Admin can change this.* | Anda dapat melihat pengaturannya; Admin yang menyimpan. |
+| *Hanya Admin yang dapat mengubah ini.* | Anda dapat melihat pengaturannya; Admin yang menyimpan. |
 | Penggantian muncul di tempat yang tidak Anda mau | Istilah itu adalah kata utuh di dalam frasa lain. Atur ulang barisnya, atau pilih kata yang lebih khas. |
 | Nama hasil ketikan ikut berubah | Itu seharusnya tidak terjadi — nilai ketikan tidak pernah diganti. Bila Anda melihatnya, kabari Admin Anda. |
 | Kata baru tidak muncul di semua tempat | Muat ulang halaman; penggantian dimuat sekali per sesi. Ekspor dan notifikasi yang dibuat setelah penyimpanan memakai kata baru. |

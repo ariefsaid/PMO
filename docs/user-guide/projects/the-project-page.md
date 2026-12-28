@@ -24,50 +24,62 @@ deal opens the same page.
 
 ## Steps
 
-The page is one header plus these tabs:
+The page is one header and a row of tabs. On a phone the row is one control under the header
+that shows the open tab (for example **Overview**, "1 of 9"). Choose it to pick another tab.
+The tabs are:
 
-1. **Overview** — the key facts and the **Money position**: contract, in work orders,
-   delivered, invoiced, paid, received, spent, committed and left. "Needs attention" rows and
-   the **Activity** record of changes open from here.
-2. **Tasks** — the phase plan and the task list. See [Phases and tasks](phases-and-tasks.md).
+1. **Overview** — the panels **Needs attention**, **Money position**, **Phase timeline** and
+   **Budget**.
+2. **Tasks** — the task list and the phase plan. See [Phases and tasks](phases-and-tasks.md).
 3. **Work order** — the client's orders under this project, with their progress and billing.
-   See [Work orders](../office/work-orders.md).
+   The tab uses your organisation's own term. See [Work orders](../office/work-orders.md).
 4. **Procurement** — this project's purchase requests, orders, receipts and supplier bills.
 5. **Budget** — the planned budget beside what is spent and committed, per category. See
    [Budget and budget changes](budget-and-budget-changes.md).
-6. **Contract** — the bill of quantities, progress, billing claims and the customer's orders
-   with their acceptances. Record progress here; see
+6. **Issues** — the incidents raised on this project.
+7. **Contract** — the contract value, **Contract lines**, **Claims & down payment** and
+   **Billing reconciliation**. Record progress here; see
    [Record progress](record-progress.md).
-7. **Materials** — planned and used material for this project.
-8. **Documents** — the files, meeting minutes and photos that belong to the project.
+8. **Materials** — material used on this project, by **Consumption** and **Movements**.
+9. **Documents** — the **Document register**: files, meeting minutes and photos that belong to
+   the project.
 
-To change the header facts, use **Edit**. To change the contract value, use **Edit** beside the
-**Contract** figure (on a phone, **Change contract value** in the menu), then **Save**. Once the
+On every tab, the **Activity** panel shows notes and changes on the project. The **History**
+button in the header opens the same record.
+
+To change the header facts, choose **Edit**. It is in the **Project actions** menu (the "⋯"
+button). On a computer, it is the main button for a project that is not yet won.
+
+To change the contract value, choose **Change value** beside the **Contract** figure, then
+**Save**. On a phone, choose **Change contract value** in the **Project actions** menu. Once the
 project is won, PMO asks you to confirm the change and records it.
 
 ## What the result looks like
 
-- The header shows the status pill (for example **Ongoing**, **On hold**, **Close-out**), the
-  customer, the manager, the start and target end dates, and **Progress**.
-- Under it, a strip of figures: **Contract**, **PMO purchase orders**, **Actual**,
-  **Contract remaining after cost** and **Budget used**.
+- The header shows the project name, the status pill (for example **Ongoing**, **On hold**,
+  **Close-out**), the customer and the project number.
+- The line "Held by" names the project manager.
+- Under it are **Dates** (with the days past the end date, when late), **Progress** (once the
+  project has phases) and the **Contract** figure.
 - On the **Overview** tab, the **Money position** panel reads left to right like the project's
-  life: **Contract**, **In work orders**, **Delivered**, **Invoiced**, **Paid** and **Spent**.
-  See [The project's money position](project-money-position.md).
+  life: **In work orders**, **Delivered**, **Invoiced** and **Paid**, with **Received** beside
+  **Paid**. See [The project's money position](project-money-position.md).
 - A figure that cannot be computed yet shows its reason (for example "The contract value hasn't
   been entered.") instead of a zero.
 
 ## Common errors and what to do
 
-- **"Couldn't load …" on one tab** — use that tab's **Retry**. Other tabs keep working.
+- **A tab says it could not be loaded** (for example "Tasks could not be loaded.") — use that
+  tab's **Retry**. Other tabs keep working.
 - **A money figure shows a reason, not a number** — the reason says what is missing (no
   contract value, invoices in another currency, receipts not matched). Follow the reason, or
   ask Finance.
-- **The contract value has a lock icon** — your role cannot change it once the project is won;
-  the icon explains why. Ask Admin, Executive or Finance.
+- **There is no Change value button beside Contract** — your role cannot change the value once
+  the project is won. In the **Project actions** menu, **Project details** explains why. Ask
+  Admin, Executive or Finance.
 - **You expected a tab and it is not there** — tabs depend on the project's stage and your
-  role: a deal not yet won has no Work order, Contract, Procurement or Materials tab, and
-  **Contract** and **Procurement** need access to the project's money.
+  role: a deal not yet won has only **Overview**, **Tasks**, **Budget** and **Documents**.
+  **Budget**, **Contract** and **Procurement** need access to the project's money.
 
 ---
 
@@ -99,49 +111,60 @@ membuka halaman yang sama.
 
 ## Langkah-langkah
 
-Halaman berisi satu kepala halaman dan tab-tab ini:
+Halaman berisi satu kepala halaman dan satu baris tab. Di ponsel, baris itu menjadi satu
+kontrol di bawah kepala halaman yang menampilkan tab yang terbuka (misalnya **Ringkasan**, "1
+dari 9"). Pilih kontrol itu untuk memilih tab lain. Tab-tabnya:
 
-1. **Ringkasan** — fakta kunci dan **Posisi keuangan**: kontrak, dalam perintah kerja,
-   terkirim, ditagih, dibayar, diterima, terpakai, terikat, dan sisa. Baris "Perlu perhatian"
-   dan catatan **Aktivitas** perubahan dibuka dari sini.
-2. **Perintah kerja** — pesanan klien di bawah proyek ini, dengan kemajuan dan penagihannya.
-   Lihat [Perintah kerja](../office/work-orders.md).
-3. **Anggaran** — anggaran rencana di samping yang terpakai dan terikat, per kategori. Lihat
-   [Anggaran dan perubahan anggaran](budget-and-budget-changes.md).
+1. **Ringkasan** — panel **Perlu perhatian**, **Keuangan**, **Kemajuan**, dan **Anggaran**.
+2. **Tugas** — daftar tugas dan rencana fase. Lihat [Fase dan tugas](phases-and-tasks.md).
+3. **Perintah kerja** — pesanan klien di bawah proyek ini, dengan kemajuan dan penagihannya.
+   Nama tab memakai istilah organisasi Anda sendiri. Lihat
+   [Perintah kerja](../office/work-orders.md).
 4. **Pengadaan** — permintaan pembelian, pesanan, penerimaan, dan tagihan supplier proyek ini.
-5. **Tugas** — rencana fase dan daftar tugas. Lihat [Fase dan tugas](phases-and-tasks.md).
-6. **Kontrak** — daftar kuantitas, progres, klaim penagihan, dan pesanan pelanggan beserta
-   berita acaranya. Catat progres di sini; lihat [Mencatat progres](record-progress.md).
-7. **Material** — material yang direncanakan dan terpakai untuk proyek ini.
-8. **Dokumen** — berkas, notulen rapat, dan foto milik proyek ini.
+5. **Anggaran** — anggaran rencana di samping yang terpakai dan terikat, per kategori. Lihat
+   [Anggaran dan perubahan anggaran](budget-and-budget-changes.md).
+6. **Isu** — insiden yang dilaporkan pada proyek ini.
+7. **Kontrak** — nilai kontrak, **Baris kontrak**, **Tagihan & uang muka**, dan
+   **Rekonsiliasi penagihan**. Catat progres di sini; lihat
+   [Mencatat progres](record-progress.md).
+8. **Material** — material yang dipakai pada proyek ini, menurut **Pemakaian** dan
+   **Pergerakan**.
+9. **Dokumen** — **Register dokumen**: berkas, notulen rapat, dan foto milik proyek ini.
 
-Untuk mengubah fakta kepala halaman, gunakan **Ubah**. Untuk mengubah nilai kontrak, gunakan
-**Ubah** di samping angka **Kontrak** (di ponsel, **Ubah nilai kontrak** di menu), lalu
-**Simpan**. Setelah proyek dimenangkan, PMO meminta Anda mengonfirmasi perubahan itu dan
-mencatatnya.
+Di setiap tab, panel **Aktivitas** menampilkan catatan dan perubahan pada proyek. Tombol
+**Riwayat** di kepala halaman membuka catatan yang sama.
+
+Untuk mengubah fakta kepala halaman, pilih **Ubah**. Tombol itu ada di menu **Tindakan proyek**
+(tombol "⋯"). Di komputer, tombol itu menjadi tombol utama untuk proyek yang belum dimenangkan.
+
+Untuk mengubah nilai kontrak, pilih **Ubah nilai** di samping angka **Kontrak**, lalu
+**Simpan**. Di ponsel, pilih **Ubah nilai kontrak** di menu **Tindakan proyek**. Setelah proyek
+dimenangkan, PMO meminta Anda mengonfirmasi perubahan itu dan mencatatnya.
 
 ## Hasilnya seperti apa
 
-- Kepala halaman menampilkan pil status (misalnya **Berjalan**, **Ditunda**, **Penutupan**),
-  pelanggan, manajer, tanggal mulai dan target selesai, serta **Progres**.
-- Di bawahnya ada strip angka: **Kontrak**, **Pesanan pembelian PMO**, **Aktual**, **Sisa kontrak
-  setelah biaya**, dan **Anggaran terpakai**.
-- Di tab **Ringkasan**, panel **Posisi keuangan** dibaca dari kiri ke kanan seperti hidupnya
-  proyek: **Kontrak**, **Dalam perintah kerja**, **Terkirim**, **Ditagih**, **Dibayar**, dan
-  **Terpakai**. Lihat [Posisi keuangan proyek](project-money-position.md).
+- Kepala halaman menampilkan nama proyek, pil status (misalnya **Berjalan**, **Ditunda**,
+  **Penutupan**), pelanggan, dan nomor proyek.
+- Baris "Dipegang oleh" menyebut manajer proyek.
+- Di bawahnya ada **Tanggal** (dengan jumlah hari lewat tenggat, bila terlambat), **Progres**
+  (setelah proyek punya fase), dan angka **Kontrak**.
+- Di tab **Ringkasan**, panel **Keuangan** dibaca dari kiri ke kanan seperti hidupnya proyek:
+  **Dalam Perintah kerja**, **Terkirim**, **Ditagih**, dan **Dibayar**, dengan **Diterima** di
+  samping **Dibayar**. Lihat [Posisi keuangan proyek](project-money-position.md).
 - Angka yang belum bisa dihitung menampilkan alasannya (misalnya "Nilai kontrak belum
   diisi.") alih-alih nol.
 
 ## Kesalahan umum dan cara mengatasinya
 
-- **"… tidak dapat dimuat" pada satu tab** — gunakan **Coba lagi** di tab itu. Tab lain tetap
-  berjalan.
+- **Sebuah tab menyatakan tidak dapat dimuat** (misalnya "Tugas tidak dapat dimuat.") — gunakan
+  **Coba lagi** di tab itu. Tab lain tetap berjalan.
 - **Angka keuangan menampilkan alasan, bukan angka** — alasannya menjelaskan apa yang kurang
   (nilai kontrak belum ada, invoice dalam mata uang lain, bukti kas belum dicocokkan). Ikuti
   alasannya, atau tanya Keuangan.
-- **Nilai kontrak bergambar kunci** — peran Anda tidak bisa mengubahnya setelah proyek
-  dimenangkan; gambar itu menjelaskan sebabnya. Minta Admin, Eksekutif, atau Keuangan.
+- **Tidak ada tombol Ubah nilai di samping Kontrak** — peran Anda tidak bisa mengubah nilai
+  setelah proyek dimenangkan. Di menu **Tindakan proyek**, **Detail proyek** menjelaskan
+  sebabnya. Minta Admin, Eksekutif, atau Keuangan.
 - **Ada tab yang Anda harapkan tetapi tidak muncul** — tab bergantung pada tahap proyek dan
-  peran Anda: kesempatan yang belum dimenangkan belum punya tab Perintah kerja, Kontrak,
-  Pengadaan, atau Material, dan tab **Kontrak** dan **Pengadaan** perlu akses ke keuangan
-  proyek.
+  peran Anda: kesempatan yang belum dimenangkan hanya punya tab **Ringkasan**, **Tugas**,
+  **Anggaran**, dan **Dokumen**. Tab **Anggaran**, **Kontrak**, dan **Pengadaan** perlu akses ke
+  keuangan proyek.

@@ -63,8 +63,9 @@ is told; the card shows what you reported and lets you change it.
 
 ## Deciding a clock-in request (supervisor)
 
-Open **Crews**. When clock-ins wait for you, **Check-ins waiting for you** shows the queue: who, why it
-waits and the time. Choose a request to see the photo beside the distance, the limit and whether the
+Open **Crews** (in the **HR** group of the menu). When clock-ins wait for you, **Check-ins waiting
+for you** shows the queue: who, why it waits and the time. The same requests count in **Approvals**
+as **Clock-ins to decide**, which opens Crews. Choose a request to see the photo beside the distance, the limit and whether the
 person is on today's roster. **Approve** records the person as present. **Reject** asks for a reason,
 which the person reads on their home. The next request opens after each decision. A request with no
 photo says so. There is no hours column: working hours stay with the daily report, and the crew
@@ -160,8 +161,9 @@ Anda diberi tahu; kartunya menunjukkan apa yang Anda laporkan dan membiarkan And
 
 ## Memutuskan permintaan absen (pengawas)
 
-Buka **Regu**. Bila ada absen yang menunggu Anda, **Absen menunggu Anda** menampilkan antrean: siapa,
-alasan menunggu, dan pukul berapa. Pilih satu permintaan untuk melihat foto di samping jarak, batas, dan
+Buka **Kru** (di kelompok **SDM** pada menu). Bila ada absen yang menunggu Anda, **Absen menunggu
+Anda** menampilkan antrean: siapa, alasan menunggu, dan pukul berapa. Permintaan yang sama
+dihitung di **Persetujuan** sebagai **Absen masuk yang harus diputuskan**, yang membuka Kru. Pilih satu permintaan untuk melihat foto di samping jarak, batas, dan
 apakah orang itu ada di daftar hari ini. **Setujui** mencatat orang itu hadir. **Tolak** meminta alasan,
 yang dibaca orang itu di berandanya. Permintaan berikutnya terbuka setelah setiap keputusan. Permintaan
 tanpa foto menyebutnya. Tidak ada kolom jam: jam kerja tetap dari laporan harian, dan pemimpin regu

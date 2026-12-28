@@ -27,15 +27,19 @@ what has been waiting too long.
    - **Oldest invoice age** — how many days the oldest unpaid invoice has been waiting.
 2. Read **Invoice age**: **0–30 days**, **31–60 days**, **61–90 days** and **Over 90 days**. The age
    counts calendar days since the supplier's invoice date, not days past a due date.
-3. Read the table. Each row is a supplier invoice waiting to be paid, with its **Supplier**,
-   **Procurement**, the **Project** (and that project's manager), its **Invoice age**, and its
-   **Amount**. Where your organisation uses payment channels, a **Payment channel** column is added.
+3. Read the table. Each row is a supplier invoice waiting to be paid, with its **Supplier** (and
+   the project and its manager under the name), **Procurement**, **Status** (**Held**,
+   **Scheduled** or **Awaiting payment**), **Invoice age** and **Amount**. The **Next step** button
+   at the end of the row opens the purchase. Where your organisation uses payment channels, a
+   **Payment channel** column is added. **Columns** adds a **Project** column.
 4. Choose **Overdue only** to narrow the list to supplier invoices more than 90 days old, oldest
    first. The button carries its own count.
-5. Use **Search payables** to narrow the list.
-6. Choose **Export** for the list as a spreadsheet, or select rows and choose **Export selected**.
-7. To pay one, click the row (or use **Open procurement** in its menu), then record the payment on
-   the purchase.
+5. Use **Search payables** to narrow the list. **Add filter** filters by **Status**, **Supplier** or
+   **Project**, and **Group by** groups by **Next step**, **None**, **Supplier** or **Project**.
+6. Choose **Export & import** → **Export** for the list as a spreadsheet, or select rows and choose
+   **Export selected**.
+7. To pay one, click the row (or use **Open procurement** in its **⋯** menu), then record the
+   payment on the purchase.
 
 The list carries no supplier due date, so the **Invoice age** is how you judge what goes into this
 week's run: the older the invoice, the longer the supplier has waited.
@@ -48,7 +52,7 @@ week's run: the older the invoice, the longer the supplier has waited.
   a note under the table says how many.
 - After you record a payment, the invoice leaves the list, and the **To pay suppliers** figure falls
   by the amount paid.
-- **Open bills and match** in a row's menu opens the purchase's documents, for a
+- **Open bills and match** in a row's **⋯** menu opens the purchase's documents, for a
   bill held against its order or receipt (see [Three-way match](../office/three-way-match.md)).
 
 ## Common errors and what to do
@@ -59,11 +63,11 @@ week's run: the older the invoice, the longer the supplier has waited.
   current search. Clear it to see the whole list.
 - **A note says an invoice has no amount and is left out of the total** — the supplier invoice
   carries no amount.
-- **"Couldn't load supplier invoices"** — use the retry on the message.
+- **"Supplier invoices could not be loaded."** — use the retry on the message.
 - **A payment is refused with a message about the three-way match** — the bill does not match its
   order and receipts. Review the match on the purchase, or ask an Admin or Finance user who did not
   record the bill to approve the exception.
-- **Record payment is unavailable on the purchase** — if a line says the approver cannot pay their
+- **Add payment record is unavailable on the purchase** — if a line says the approver cannot pay their
   own purchase, ask another Admin or Finance user to record the payment.
 
 ---
@@ -100,15 +104,19 @@ ini dan melihat tagihan mana yang sudah terlalu lama menunggu.
 2. Baca **Umur invoice**: **0–30 hari**, **31–60 hari**, **61–90 hari**, dan **Lebih dari 90 hari**.
    Umurnya dihitung dalam hari kalender sejak tanggal invoice supplier, bukan sejak tanggal jatuh
    tempo.
-3. Baca tabelnya. Tiap baris adalah invoice supplier yang menunggu pembayaran, dengan **Supplier**,
-   **Pengadaan**, **Proyek** (dan manajer proyeknya), **Umur invoice**, dan **Jumlah**-nya. Bila
-   organisasi Anda memakai kanal pembayaran, kolom **Kanal pembayaran** ditambahkan.
+3. Baca tabelnya. Tiap baris adalah invoice supplier yang menunggu pembayaran, dengan **Supplier**
+   (serta proyek dan manajernya di bawah nama), **Pengadaan**, **Status** (**Ditahan**,
+   **Terjadwal** atau **Menunggu pembayaran**), **Umur invoice**, dan **Jumlah**-nya. Tombol
+   **Langkah berikutnya** di ujung baris membuka pengadaannya. Bila organisasi Anda memakai kanal
+   pembayaran, kolom **Kanal pembayaran** ditambahkan. **Kolom** menambahkan kolom **Proyek**.
 4. Pilih **Hanya yang terlambat** untuk menyaring invoice supplier yang berumur lebih dari 90 hari, dari yang
    tertua. Tombolnya mencantumkan jumlahnya.
-5. Gunakan **Cari utang** untuk mempersempit daftar.
-6. Pilih **Ekspor** untuk mengunduh daftarnya sebagai lembar kerja, atau pilih baris lalu
-   **Ekspor yang dipilih**.
-7. Untuk membayar satu tagihan, klik barisnya (atau **Buka pengadaan** pada menunya), lalu catat
+5. Gunakan **Cari utang** untuk mempersempit daftar. **Tambah filter** menyaring menurut **Status**,
+   **Supplier** atau **Proyek**, dan **Kelompokkan menurut** mengelompokkan menurut
+   **Langkah berikutnya**, **Tidak ada**, **Supplier** atau **Proyek**.
+6. Pilih **Ekspor & impor** → **Ekspor** untuk mengunduh daftarnya sebagai lembar kerja, atau pilih
+   baris lalu **Ekspor pilihan**.
+7. Untuk membayar satu tagihan, klik barisnya (atau **Buka pengadaan** pada menu **⋯**-nya), lalu catat
    pembayarannya pada pengadaan itu.
 
 Daftar ini tidak memuat tanggal jatuh tempo dari supplier, jadi **Umur invoice** adalah dasar menilai
@@ -122,7 +130,7 @@ apa yang masuk pembayaran minggu ini: makin tua invoice-nya, makin lama supplier
   dan catatan di bawah tabel menyebut jumlahnya.
 - Setelah Anda mencatat pembayaran, invoice keluar dari daftar, dan angka
   **Yang harus dibayar kepada supplier** turun sebesar yang dibayarkan.
-- **Buka tagihan dan pencocokan** pada menu baris membuka dokumen pengadaan, untuk
+- **Buka tagihan dan pencocokan** pada menu **⋯** baris membuka dokumen pengadaan, untuk
   tagihan yang ditahan terhadap pesanan atau penerimaannya (lihat
   [Pencocokan tiga arah](../office/three-way-match.md)).
 
@@ -134,10 +142,10 @@ apa yang masuk pembayaran minggu ini: makin tua invoice-nya, makin lama supplier
   dengan pencarian saat ini. Kosongkan pencarian untuk melihat seluruh daftar.
 - **Sebuah catatan menyebut invoice tanpa jumlah dan tidak masuk total** — invoice supplier-nya
   belum punya nilai.
-- **"Invoice supplier tidak dapat dimuat"** — gunakan coba lagi pada pesannya.
+- **"Invoice supplier tidak dapat dimuat."** — gunakan coba lagi pada pesannya.
 - **Pembayaran ditolak dengan pesan tentang pencocokan tiga arah** — tagihannya tidak cocok dengan
   pesanan dan penerimaannya. Tinjau pencocokannya pada pengadaan, atau minta Admin atau pengguna
   Keuangan yang tidak mencatat tagihan itu menyetujui pengecualiannya.
-- **Catat pembayaran tidak tersedia pada pengadaan** — bila sebuah baris menyebut penyetuju tidak
+- **Tambah catatan pembayaran tidak tersedia pada pengadaan** — bila sebuah baris menyebut penyetuju tidak
   dapat membayar pengadaan yang disetujuinya sendiri, minta Admin atau pengguna Keuangan lain
   mencatat pembayarannya.

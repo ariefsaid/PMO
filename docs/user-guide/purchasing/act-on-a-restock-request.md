@@ -17,9 +17,9 @@ The other side of the same job is purchasing's: see the request, and buy.
 
 ## Where to find it
 
-- **Stock** in the menu (in the **Delivery** section), then the **On hand** tab. Tick **Below
-  reorder level** to show only the items at or under their level, then use **Request purchase** on
-  the row.
+- **Stock** in the menu (in the **Delivery** section), then the **On hand** tab. Choose **Below
+  reorder level** in the view select to show only the items at or under their level, then use
+  **Request purchase** on the row.
 - **Stock**, then the **Reorder** tab lists the same items under **Below reorder level**, with
   **Request purchase** on each row.
 
@@ -27,8 +27,8 @@ The other side of the same job is purchasing's: see the request, and buy.
 
 ### Ask for more of an item
 
-1. Open **Stock** and the **On hand** tab, then tick **Below reorder level** (or open the
-   **Reorder** tab).
+1. Open **Stock** and the **On hand** tab, then choose **Below reorder level** in the view select (or
+   open the **Reorder** tab).
 2. Find the item and the warehouse that is low. The **Reorder** tab shows **On hand** beside the
    **Reorder level** and the **Order quantity** for each row.
 3. Choose **Request purchase** on that row.
@@ -53,8 +53,8 @@ The other side of the same job is purchasing's: see the request, and buy.
 ## What the result looks like
 
 - Once you save it, a purchase request exists, raised by you, on that project, naming the item and the
-  quantity. It is listed in **Procurement** under **All**; once it is submitted, approvers also find it
-  under **Needs you**, like any other request.
+  quantity. It is listed in **Procurement** under **All** in the view select; once it is submitted,
+  approvers also find it under **Needs you**, like any other request.
 - The item stays on the **Below reorder level** list until stock is back above its level; the request
   alone does not change stock.
 - Stock on hand rises when the goods are counted in on the stock receiving screen, after the request is
@@ -98,8 +98,8 @@ Sisi lain pekerjaan yang sama adalah milik bagian pembelian: melihat permintaan 
 
 ## Di mana menemukannya
 
-- **Stok** di menu (bagian **Pelaksanaan**), lalu tab **Persediaan**. Centang
-  **Di bawah level pemesanan ulang** untuk menampilkan hanya barang yang berada pada atau di bawah
+- **Stok** di menu (bagian **Pelaksanaan**), lalu tab **Persediaan**. Pilih
+  **Di bawah level pemesanan ulang** di pilihan tampilan untuk menampilkan hanya barang yang berada pada atau di bawah
   levelnya, lalu gunakan **Ajukan pembelian** pada barisnya.
 - **Stok**, lalu tab **Pemesanan ulang** menampilkan barang yang sama di bawah **Di bawah level
   pemesanan ulang**, dengan **Ajukan pembelian** pada setiap baris.
@@ -108,8 +108,8 @@ Sisi lain pekerjaan yang sama adalah milik bagian pembelian: melihat permintaan 
 
 ### Meminta tambahan barang
 
-1. Buka **Stok** dan tab **Persediaan**, lalu centang **Di bawah level pemesanan ulang** (atau buka
-   tab **Pemesanan ulang**).
+1. Buka **Stok** dan tab **Persediaan**, lalu pilih **Di bawah level pemesanan ulang** di pilihan tampilan (atau
+   buka tab **Pemesanan ulang**).
 2. Temukan barang dan gudang yang menipis. Tab **Pemesanan ulang** menampilkan **Sisa** di samping **Level
    pemesanan ulang** dan **Jumlah pesanan** untuk setiap baris.
 3. Pilih **Ajukan pembelian** pada baris itu.
@@ -135,7 +135,7 @@ Sisi lain pekerjaan yang sama adalah milik bagian pembelian: melihat permintaan 
 ## Hasilnya seperti apa
 
 - Setelah Anda menyimpannya, terbentuk permintaan pembelian yang Anda ajukan, pada proyek itu, menyebut
-  barang dan jumlahnya. Permintaan itu terdaftar di **Pengadaan** pada **Semua**; setelah diajukan,
+  barang dan jumlahnya. Permintaan itu terdaftar di **Pengadaan** pada **Semua** di pilihan tampilan; setelah diajukan,
   penyetuju juga menemukannya pada **Perlu Anda tindaklanjuti**, seperti permintaan lain.
 - Barang tetap ada di daftar **Di bawah level pemesanan ulang** sampai stoknya kembali di atas level;
   permintaan saja tidak mengubah stok.

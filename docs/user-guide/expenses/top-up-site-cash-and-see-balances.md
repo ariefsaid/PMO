@@ -18,8 +18,9 @@ does each site hold?".
 ## Where to find it
 
 - **Site cash** in the menu (in the **My work** section) lists every site cash with its figures.
-- Open one row for the **Position**, **Receipts**, **Top-ups** and **Cash counts**.
-- Site cash waiting for a decision also appears in **Approvals**, under **Site cash awaiting you**.
+- Open one row. The top shows **Cash in hand**, **Limit**, **Advances given** and **Receipts
+  waiting**. Below are **Position**, **Receipts**, **Top-ups** and **Cash counts**.
+- Site cash waiting for a decision also appears in **Approvals**, under the **Site cash** chip.
 
 ## Steps
 
@@ -27,8 +28,9 @@ does each site hold?".
 
 1. Open the site cash. Check **Receipts waiting** — it is the money you have paid out that waits to
    be put back.
-2. Choose **Request top-up**. The confirmation names the amount of receipts waiting; confirm with
-   **Request top-up**.
+2. Choose **Request top-up** (the main button at the top, or in the **More actions** menu). The
+   confirmation **Request a top-up?** names the amount of receipts waiting. Confirm with **Request
+   top-up**.
 3. The request appears in **Top-ups** as **Requested**, and **Top-up on its way** shows the amount
    while it is open.
 4. When the cash is low because the float is new or was enlarged, use **Request funding** instead —
@@ -36,7 +38,7 @@ does each site hold?".
 
 ### Approve and pay a top-up (Finance)
 
-1. Open the site cash, or **Approvals → Site cash awaiting you**.
+1. Open the site cash, or open **Approvals** and choose the **Site cash** chip.
 2. In **Top-ups**, find the request and choose **Approve**, or **Reject** with a reason.
 3. A second Finance or Admin user chooses **Pay** on the approved row and may add a **Payment
    reference (optional)**. Confirm the action shown with its number and amount.
@@ -45,21 +47,21 @@ does each site hold?".
 ### Record a cash count (custodian, Finance or Admin)
 
 1. On the site cash, choose **Record count**.
-2. The dialog shows the **Expected cash in hand**. Enter the **Counted cash**.
-3. When the count differs from the books, a **Note** is required. Add it, then choose **Record
-   count**.
+2. The dialog shows *Expected cash in hand: ⟨amount⟩*. Enter the **Counted cash**.
+3. When the count differs from the books, the note field reads **Note (required: the count differs
+   from the books)**. Add the note, then choose **Record count**.
 4. The count appears in **Cash counts** with **Counted**, **Expected** and **Difference**.
 
 ## What the result looks like
 
-The list answers the question per site at a glance: **Project** (with its custodian and last count —
-**Matched**, or **Count differs** with the amount), **Limit**, **Cash in hand**, **Advances given**,
-**Receipts waiting**, and **Still needed** — where a positive figure reads **Top-up due ⟨amount⟩**,
-and a new float reads **Not funded yet**.
+The list answers the question per site at a glance. Its columns are **Project**, **Custodian**,
+**Last count** (**Matched**, or **Count differs** with the amount), **Limit**, **Cash in hand**,
+**Advances given**, **Receipts waiting** and **Still needed**. A positive **Still needed** reads
+**Top-up due ⟨amount⟩**, and a new float reads **Not funded yet**.
 
-On the site cash itself, the **Position** shows **Cash in hand**, **Limit**, **Advances given**,
-**Receipts waiting**, **Top-up on its way** and **Still needed**, plus the last count and its
-difference.
+On the site cash itself, the top shows **Cash in hand**, **Limit**, **Advances given** and
+**Receipts waiting**. The **Position** section shows **Top-up on its way** and **Still needed**, plus
+*Last count ⟨date⟩: difference ⟨amount⟩*.
 
 Each receipt in **Receipts** moves through **Paid, waiting for top-up** → **Paid, in a top-up
 request ⟨number⟩** → **Paid, topped up**, so you can see which paid claims are still waiting for
@@ -111,9 +113,10 @@ siklus tersebut, hitung kas, dan daftar yang menjawab "berapa yang dipegang tiap
 
 - **Kas lapangan** di menu (bagian **Pekerjaan saya**) mendaftar setiap kas lapangan beserta
   angkanya.
-- Buka satu baris untuk **Posisi**, **Bukti**, **Tambahan dana**, dan **Hitung kas**.
-- Kas lapangan yang menunggu keputusan juga muncul di **Persetujuan**, pada **Kas lapangan menunggu
-  Anda**.
+- Buka satu baris. Bagian atas menampilkan **Kas di tangan**, **Batas kas**, **Uang muka diberikan**,
+  dan **Bukti menunggu**. Di bawahnya ada **Posisi**, **Bukti**, **Tambahan dana**, dan **Hitung
+  kas**.
+- Kas lapangan yang menunggu keputusan juga muncul di **Persetujuan**, pada chip **Kas lapangan**.
 
 ## Langkah-langkah
 
@@ -121,8 +124,9 @@ siklus tersebut, hitung kas, dan daftar yang menjawab "berapa yang dipegang tiap
 
 1. Buka kas lapangannya. Periksa **Bukti menunggu** — itu uang yang sudah Anda bayarkan dan menunggu
    dikembalikan.
-2. Pilih **Minta tambahan dana**. Konfirmasi menyebutkan jumlah bukti yang menunggu; konfirmasi
-   dengan **Minta tambahan dana**.
+2. Pilih **Minta tambahan dana** (tombol utama di atas, atau di menu **Tindakan lainnya**).
+   Konfirmasi **Minta tambahan dana?** menyebutkan jumlah bukti yang menunggu. Konfirmasi dengan
+   **Minta tambahan dana**.
 3. Permintaan muncul di **Tambahan dana** sebagai **Diminta**, dan **Tambahan diproses** menampilkan
    jumlahnya selama masih terbuka.
 4. Bila kasnya rendah karena batasnya baru atau baru diperbesar, gunakan **Minta pendanaan** —
@@ -130,7 +134,7 @@ siklus tersebut, hitung kas, dan daftar yang menjawab "berapa yang dipegang tiap
 
 ### Menyetujui dan membayar tambahan dana (Keuangan)
 
-1. Buka kas lapangannya, atau **Persetujuan → Kas lapangan menunggu Anda**.
+1. Buka kas lapangannya, atau buka **Persetujuan** dan pilih chip **Kas lapangan**.
 2. Di **Tambahan dana**, temukan permintaannya dan pilih **Setujui**, atau **Tolak** dengan alasan.
 3. Pengguna Keuangan atau Admin yang lain memilih **Bayar** pada baris yang disetujui dan dapat
    menambahkan **Referensi pembayaran (opsional)**. Konfirmasi tindakan yang ditampilkan beserta
@@ -140,21 +144,21 @@ siklus tersebut, hitung kas, dan daftar yang menjawab "berapa yang dipegang tiap
 ### Mencatat hitung kas (pemegang kas, Keuangan, atau Admin)
 
 1. Pada kas lapangan, pilih **Catat hitung kas**.
-2. Dialog menampilkan **Kas di tangan seharusnya**. Isi **Kas yang dihitung**.
-3. Bila hitungan berbeda dari pembukuan, **Catatan** wajib diisi. Isi, lalu pilih **Catat hitung
-   kas**.
+2. Dialog menampilkan *Kas di tangan seharusnya: ⟨jumlah⟩*. Isi **Kas yang dihitung**.
+3. Bila hitungan berbeda dari pembukuan, isian catatan berbunyi **Catatan (wajib: hasil hitung
+   berbeda dari pembukuan)**. Isi catatannya, lalu pilih **Catat hitung kas**.
 4. Hitungan muncul di **Hitung kas** dengan **Dihitung**, **Seharusnya**, dan **Selisih**.
 
 ## Hasilnya seperti apa
 
-Daftar menjawab pertanyaan per lokasi secara sekilas: **Proyek** (beserta pemegang kas dan hitung
-terakhir — **Sesuai**, atau **Hitungan berbeda** beserta jumlahnya), **Batas kas**, **Kas di
-tangan**, **Uang muka diberikan**, **Bukti menunggu**, dan **Masih kurang** — bila positif terbaca
-**Tambahan dana ⟨jumlah⟩**, dan kas lapangan baru terbaca **Belum didanai**.
+Daftar menjawab pertanyaan per lokasi secara sekilas. Kolomnya **Proyek**, **Pemegang kas**,
+**Hitung terakhir** (**Sesuai**, atau **Hitungan berbeda** beserta jumlahnya), **Batas kas**, **Kas
+di tangan**, **Uang muka diberikan**, **Bukti menunggu**, dan **Masih kurang**. **Masih kurang**
+yang positif terbaca **Tambahan dana ⟨jumlah⟩**, dan kas lapangan baru terbaca **Belum didanai**.
 
-Pada kas lapangannya, **Posisi** menampilkan **Kas di tangan**, **Batas kas**, **Uang muka
-diberikan**, **Bukti menunggu**, **Tambahan diproses**, dan **Masih kurang**, beserta hitung terakhir
-dan selisihnya.
+Pada kas lapangannya, bagian atas menampilkan **Kas di tangan**, **Batas kas**, **Uang muka
+diberikan**, dan **Bukti menunggu**. Bagian **Posisi** menampilkan **Tambahan diproses** dan **Masih
+kurang**, beserta *Hitung terakhir ⟨tanggal⟩: selisih ⟨jumlah⟩*.
 
 Setiap bukti di **Bukti** bergerak **Dibayar, menunggu tambahan dana** → **Dibayar, dalam permintaan
 tambahan dana ⟨nomor⟩** → **Dibayar, sudah diganti**, sehingga Anda dapat melihat klaim mana yang

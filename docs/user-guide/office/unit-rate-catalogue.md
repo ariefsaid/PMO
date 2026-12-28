@@ -17,7 +17,7 @@ the location and a pricing date, and PMO copies the rate in force on that date i
 
 ## Where to find it
 
-Open a project → **Contract** tab → **Contract tools** → **Rate catalogue**. It opens as a
+Open a project → **Contract** tab → **Rate catalogue** (beside **Edit lines**). It opens as a
 panel listing items, location rates and effective dates.
 
 ## Steps
@@ -87,7 +87,7 @@ dan tanggal tarif, lalu PMO menyalin tarif yang berlaku pada tanggal itu ke dala
 
 ## Di mana menemukannya
 
-Buka proyek → tab **Kontrak** → peralatan kontrak → **Daftar tarif**. Terbuka sebagai panel
+Buka proyek → tab **Kontrak** → **Daftar tarif** (di samping **Edit baris**). Terbuka sebagai panel
 berisi item, tarif per lokasi, dan tanggal berlaku.
 
 ## Langkah-langkah

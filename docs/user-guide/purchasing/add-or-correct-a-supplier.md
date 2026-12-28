@@ -14,11 +14,11 @@ right tax treatment pre-filled on every bill — so nobody retypes it, and tax i
 
 ## Where to find it
 
-- **Companies** in the menu (in the **Sales** section), then choose **Supplier** in the type
-  filter; the page title becomes **Suppliers**. Where your organisation has the sales side switched
+- **Companies** in the menu (in the **Sales** section), then choose **Supplier** in the row of
+  types above the list; the page title becomes **Suppliers**. Where your organisation has the sales side switched
   off, **Suppliers** is in the **Delivery** section instead, for Project Managers, Finance and Admin.
-- Open a supplier row to see its page, with **Edit** at the top and **Supplier tax defaults** below
-  the header. **Archive** is in the menu on the page header.
+- Open a supplier row to see its page, with **Edit** at the top right and **Supplier tax defaults** below
+  the header. **Archive** is in the ⋯ menu on the page header.
 
 ## Steps
 
@@ -101,11 +101,11 @@ yang mengetik ulang, dan pajak tidak hilang.
 
 ## Di mana menemukannya
 
-- **Perusahaan** di menu (bagian **Penjualan**), lalu pilih **Supplier** pada filter tipe; judul
-  halaman menjadi **Supplier**. Bila organisasi Anda mematikan sisi penjualan, **Supplier** ada di bagian
+- **Perusahaan** di menu (bagian **Penjualan**), lalu pilih **Supplier** pada deretan tipe di atas
+  daftar; judul halaman menjadi **Supplier**. Bila organisasi Anda mematikan sisi penjualan, **Supplier** ada di bagian
   **Pelaksanaan**, untuk Manajer Proyek, Keuangan, dan Admin.
-- Buka baris supplier untuk melihat halamannya, dengan **Ubah** di atas dan **Default pajak
-  supplier** di bawah kepala halaman. **Arsipkan** ada di menu pada kepala halaman.
+- Buka baris supplier untuk melihat halamannya, dengan **Ubah** di kanan atas dan **Default pajak
+  supplier** di bawah kepala halaman. **Arsipkan** ada di menu ⋯ pada kepala halaman.
 
 ## Langkah-langkah
 

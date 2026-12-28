@@ -14,13 +14,16 @@ approve hours you recorded yourself.
 2. Choose a **Work order** ("Choose a work order to record its crew's day"). For the chosen date
    the page lists each crew serving that work order that day, with its members.
 3. Type the **Hours for the crew** — this fills everyone's hours at once — and adjust the hours per
-   person if someone worked differently. Hours only apply to a present person.
+   person if someone worked differently. Add **Overtime** per person if needed. Hours only apply to a
+   present person. A person with no status yet reads **Not yet present**.
    A person who clocked in on their phone already reads **Present** with the note **Clocked in, hours
    not entered**. A phone clock-in sets no hours, so leave their hours blank to use the crew hours, or type
    theirs, then **Save attendance**. The week cannot be sent while such a day has no hours.
 4. For each person set the status: **Present**, **Absent**, **Leave** or **Off rotation**. A person
    who is off rotation that day can only be marked present with a **Reason** in their row.
-5. Optionally attach a **Group photo** of the crew as evidence.
+5. To add someone who joined this crew today from another crew, choose **Add someone from another
+   crew**. Their hours are recorded here. **Undo follow** withdraws them while the hours are not yet
+   sent or approved. Optionally attach a **Group photo** of the crew as evidence.
 6. Choose **Save attendance**.
 7. At the end of the week choose **Send the week for approval**. The week then waits for a manager;
    they **Approve** it (the approved days lock) or **Return** it for correction.
@@ -82,14 +85,17 @@ Anda tidak bisa menyetujui jam yang Anda catat sendiri.
    tanggal yang dipilih, halaman menampilkan setiap kru yang melayani perintah kerja itu hari itu,
    beserta anggotanya.
 3. Isi **Jam untuk kru** — ini mengisi jam semua orang sekaligus — lalu sesuaikan jam per orang
-   bila ada yang bekerja berbeda. Jam hanya berlaku bagi yang berstatus hadir.
+   bila ada yang bekerja berbeda. Tambahkan **Lembur** per orang bila perlu. Jam hanya berlaku bagi yang berstatus hadir.
+   Orang yang belum punya status terbaca **Belum hadir**.
    Orang yang absen masuk dari ponselnya sudah terbaca **Hadir** dengan catatan **Sudah absen masuk, jam
    belum diisi**. Absen masuk di ponsel tidak mengisi jam, jadi biarkan jamnya kosong untuk memakai jam
    kru, atau ketik jamnya, lalu **Simpan kehadiran**. Minggu tidak bisa dikirim selama hari itu belum
    punya jam.
 4. Untuk setiap orang atur statusnya: **Hadir**, **Absen**, **Cuti**, atau **Libur rotasi**. Orang
    yang libur rotasi hari itu hanya bisa ditandai hadir dengan sebuah **Alasan** di barisnya.
-5. Opsional: lampirkan **Foto kelompok** kru sebagai bukti.
+5. Untuk menambah orang dari kru lain yang bergabung dengan kru ini hari ini, pilih **Tambah orang
+   dari kru lain**. Jam mereka dicatat di sini. **Batalkan ikut kru** menariknya selama jam belum
+   dikirim atau disetujui. Opsional: lampirkan **Foto kelompok** kru sebagai bukti.
 6. Pilih **Simpan kehadiran**.
 7. Di akhir minggu pilih **Kirim minggu ini untuk persetujuan**. Minggunya lalu menunggu manajer;
    mereka **Setujui** (hari yang disetujui terkunci) atau **Kembalikan** untuk dikoreksi.

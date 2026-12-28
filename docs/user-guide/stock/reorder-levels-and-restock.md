@@ -20,7 +20,7 @@ restocks an item.
 ### Set a level
 
 1. Open **Stock → Reorder**.
-2. In **Set a reorder level**, choose the **Item** and the **Warehouse**.
+2. Below the list, in **Set a reorder level**, choose the **Item** and the **Warehouse**.
 3. If PMO knows enough history, it shows a **Suggested level** and a **Suggested order quantity**,
    with the working behind them — usage over the history window, the lead time, the safety days and
    the order cycle.
@@ -42,7 +42,7 @@ restocks an item.
 ## What the result looks like
 
 - The row leaves the **Below reorder level** list once stock is above its level again.
-- The purchase request you raised from the list appears under **Purchases** with your project and
+- The purchase request you raised from the list appears under **Procurement** with your project and
   item, and follows the usual approval route. When the goods are received into that warehouse, on
   hand rises and the row leaves the list.
 - A saved level shows in the panel as *Reorder level: …* and, if you set one, *Order quantity: …*.
@@ -55,8 +55,8 @@ restocks an item.
 - **"Not enough history for a suggestion."** — PMO needs a minimum span of history and a minimum
   number of usage movements before it will suggest. Set the level yourself with **Set a level**;
   a suggestion will appear once the item has been used enough.
-- **"Couldn't load the reorder suggestion"** — the suggestion could not be read. Use its **Try
-  again**; the list above keeps working.
+- **"The reorder suggestion could not be loaded."** — the suggestion could not be read. Use **Retry**;
+  the list above keeps working.
 - **"Enter a level of 0 or more, with at most 3 decimals."** — correct the number. A level of 0
   means the item is watched only when it has run out.
 - **"Enter a quantity above 0, with at most 3 decimals, or leave it empty."** — the order quantity
@@ -88,7 +88,7 @@ boleh mengajukan permintaan pembelian untuk mengisi ulang barang.
 ### Menetapkan level
 
 1. Buka **Stok → Pemesanan ulang**.
-2. Di **Atur level pemesanan ulang**, pilih **Barang** dan **Gudang**.
+2. Di bawah daftar, di **Atur level pemesanan ulang**, pilih **Barang** dan **Gudang**.
 3. Bila riwayatnya cukup, PMO menampilkan **Saran level** dan **Saran jumlah pesanan**, beserta
    dasar hitungnya — pemakaian selama rentang riwayat, waktu tunggu, hari cadangan, dan siklus
    pesanan.
@@ -111,7 +111,7 @@ boleh mengajukan permintaan pembelian untuk mengisi ulang barang.
 ## Hasilnya seperti apa
 
 - Baris keluar dari daftar **Di bawah level pemesanan ulang** setelah stok naik melewati levelnya.
-- Permintaan pembelian yang Anda ajukan dari daftar muncul di **Pembelian** dengan proyek dan
+- Permintaan pembelian yang Anda ajukan dari daftar muncul di **Pengadaan** dengan proyek dan
   barangnya, dan mengikuti jalur persetujuan biasa. Saat barangnya diterima di gudang itu, sisa
   stok naik dan baris keluar dari daftar.
 - Level yang tersimpan tampil di panel sebagai *Level pemesanan ulang: …* dan, bila diisi,
@@ -125,7 +125,7 @@ boleh mengajukan permintaan pembelian untuk mengisi ulang barang.
 - **"Riwayat belum cukup untuk memberi saran."** — PMO perlu rentang riwayat dan jumlah pergerakan
   pemakaian minimum sebelum memberi saran. Tetapkan levelnya sendiri dengan **Atur level**; saran
   akan muncul setelah barang cukup sering dipakai.
-- **"Gagal memuat saran pemesanan ulang"** — saran tidak dapat dibaca. Gunakan **Coba lagi**; daftar
+- **"Saran pemesanan ulang tidak dapat dimuat."** — saran tidak dapat dibaca. Gunakan **Coba lagi**; daftar
   di atasnya tetap berjalan.
 - **"Masukkan level 0 atau lebih, maksimal 3 desimal."** — betulkan angkanya. Level 0 berarti barang
   hanya dipantau saat sudah habis.

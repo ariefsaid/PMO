@@ -18,8 +18,8 @@ tax on the invoice is recorded here too, because it cannot be worked out later.
 
 - **Procurement** in the menu, then open the purchase. While it is at **Goods receipt**, the filled
   button is **Record supplier invoice**.
-- The invoice can also be entered with **Record another document → Supplier invoice** on the
-  purchase.
+- The invoice can also be entered with **Supplier invoice** in the ⋯ menu (**More procurement
+  actions**) on the purchase.
 
 ## Steps
 
@@ -38,18 +38,17 @@ tax on the invoice is recorded here too, because it cannot be worked out later.
      your accounting system owns the tax.
    - **Tax withheld** — **None**, **PPh 23** or **PPh 4(2)**, and its **PPh amount**, when tax is
      withheld from this supplier. The supplier's saved defaults pre-fill these.
-4. Choose **Confirm & mark invoiced** (or **Save supplier invoice** if you used **Record another
-   document**). The confirmation **Record this supplier invoice?** names the case; confirm with
+4. Choose **Confirm & mark invoiced** (or **Save supplier invoice** if you used the ⋯ menu). The confirmation **Record this supplier invoice?** names the case; confirm with
    **Save supplier invoice**.
 5. Finance records the payment on the same page with **Record payment**, or **Mark as Paid** where
    the page offers it. A purchase cannot be paid by the person who approved it.
 
 ## What the result looks like
 
-- The purchase moves to **Supplier invoice**. **Money** shows **Invoiced**, and what is still
+- The purchase moves to **Supplier invoice**. The **Money** card shows **Invoiced**, and what is still
   **Unpaid**.
-- The **Timeline** lists the invoice with its number, date, amount and tax, and the **Files** tab
-  holds it as a record you can attach the scanned invoice to.
+- The **Timeline** panel lists the invoice with its number, date, amount and tax, and **Case
+  documents** on the **Files** tab holds it as a record you can attach the scanned invoice to.
 - The purchase waits for payment: **Record payment** for Finance. After payment it reads **Paid**
   and the project's spending includes it once.
 - If your organisation switched on the three-way match, the bill is checked against the order and
@@ -100,7 +99,8 @@ belakangan.
 
 - **Pengadaan** di menu, lalu buka pembelian. Selama berstatus **Penerimaan barang**, tombol penuh
   adalah **Catat invoice supplier**.
-- Tagihan juga dapat dimasukkan dengan **Catat dokumen lain → Invoice supplier** pada pembelian.
+- Tagihan juga dapat dimasukkan dengan **Invoice supplier** di menu ⋯ (**Tindakan pengadaan lainnya**)
+  pada pembelian.
 
 ## Langkah-langkah
 
@@ -121,8 +121,8 @@ belakangan.
    - **Pemotongan pajak** — **Tidak ada**, **PPh 23**, atau **PPh 4(2)**, beserta **Jumlah PPh**,
      bila ada pajak yang dipotong dari supplier ini. Bawaan supplier yang tersimpan mengisi kolom
      ini lebih dulu.
-4. Pilih **Konfirmasi & tandai ditagih** (atau **Simpan invoice supplier** bila Anda memakai **Catat
-   dokumen lain**). Konfirmasi **Catat invoice supplier ini?** menyebut kasusnya; konfirmasi dengan
+4. Pilih **Konfirmasi & tandai ditagih** (atau **Simpan invoice supplier** bila Anda memakai menu
+   ⋯). Konfirmasi **Catat invoice supplier ini?** menyebut kasusnya; konfirmasi dengan
    **Simpan invoice supplier**.
 5. Keuangan mencatat pembayaran di halaman yang sama dengan **Catat pembayaran** (atau
    **Tandai Lunas** setelah jumlahnya ada). Pembelian tidak dapat dibayar oleh orang yang
@@ -130,10 +130,10 @@ belakangan.
 
 ## Hasilnya seperti apa
 
-- Pembelian berpindah ke **Invoice supplier**. **Nilai** menampilkan **Ditagih** dan sisanya yang
+- Pembelian berpindah ke **Invoice supplier**. Kartu **Nilai** menampilkan **Ditagih** dan sisanya yang
   **Belum dibayar**.
-- **Linimasa** memuat tagihan beserta nomor, tanggal, jumlah, dan pajaknya, dan tab **Berkas**
-  menyimpannya sebagai catatan tempat Anda dapat melampirkan hasil pindai tagihan.
+- Panel **Linimasa** memuat tagihan beserta nomor, tanggal, jumlah, dan pajaknya, dan **Dokumen kasus**
+  di tab **Berkas** menyimpannya sebagai catatan tempat Anda dapat melampirkan hasil pindai tagihan.
 - Pembelian menunggu pembayaran: **Catat pembayaran** untuk Keuangan. Setelah dibayar, statusnya
   **Dibayar** dan pengeluaran proyek memuatnya satu kali.
 - Bila organisasi Anda mengaktifkan pencocokan tiga arah, tagihan dicocokkan dengan pesanan dan

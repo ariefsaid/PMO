@@ -8,7 +8,7 @@ who can do that job.
 
 ## Where to find it
 
-Your own role is shown at the top right, under your name, in the account menu. Admins manage
+Your own role is shown under your name at the bottom of the menu, and in the account menu. Admins manage
 roles under **Administration** → **Users**.
 
 ## The five roles
@@ -73,7 +73,7 @@ mengubah peran seseorang.
 
 ## Di mana menemukannya
 
-Peran Anda sendiri terlihat di kanan atas, di bawah nama Anda, di menu akun. Admin mengelola
+Peran Anda sendiri terlihat di bawah nama Anda di bagian bawah menu, dan di menu akun. Admin mengelola
 peran di **Administrasi** → **Pengguna**.
 
 ## Lima peran

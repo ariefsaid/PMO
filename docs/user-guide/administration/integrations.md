@@ -18,10 +18,11 @@ connects their own Microsoft 365 account under **My integrations**.
 
 ## Where to find it
 
-- **Administration → Organization integrations** (the Administration section; the **Organization
-  settings** view on the same page holds email notifications).
-- **My integrations** — your personal Microsoft 365 connection. Open it from your account menu (top
-  bar). It is listed only when your organisation's plan includes the Microsoft 365 integration.
+- **Administration → Organization integrations** (under **Connections**; the **Organization
+  settings** view on the same page holds scheduled reports).
+- **My integrations** — your personal Microsoft 365 connection. Open it from your account menu: at the
+  bottom of the left menu on a computer, or the round initials button in the top bar on a phone. It is
+  listed only when your organisation's plan includes the Microsoft 365 integration.
 
 ## Steps
 
@@ -109,9 +110,10 @@ orang menghubungkan akun Microsoft 365-nya sendiri di **Integrasi saya**.
 
 ## Di mana menemukannya
 
-- **Administrasi → Integrasi organisasi** (bagian Administrasi; tampilan **Pengaturan organisasi** di
-  halaman yang sama memuat notifikasi email).
-- **Integrasi saya** — koneksi Microsoft 365 pribadi Anda. Buka dari menu akun Anda (bilah atas).
+- **Administrasi → Integrasi organisasi** (di grup **Koneksi**; tampilan **Pengaturan organisasi** di
+  halaman yang sama memuat laporan terjadwal).
+- **Integrasi saya** — koneksi Microsoft 365 pribadi Anda. Buka dari menu akun Anda: di bagian bawah
+  menu kiri pada komputer, atau tombol inisial bulat di bilah atas pada ponsel.
   Menu ini muncul hanya bila paket organisasi Anda mencakup integrasi Microsoft 365.
 
 ## Langkah-langkah

@@ -14,26 +14,37 @@ Menu → **My work** → **Timesheets**. The page opens on the current week. Use
 
 ## Steps
 
-1. Check the week shown at the top of the page. The week runs Monday to Sunday.
-2. Choose **Add project** and pick a project from the list (**Select a project…**). A row appears
-   with the project's name and day cells.
-3. Type your hours in the day cells. Each cell takes 0 to 24 hours.
-4. Under the grid, the section **Work order and discipline per project** lets you name, for each
-   project row, the **Work order** the hours belong to and a **Discipline**. Leaving **Project
-   level** keeps the hours on the project itself. This is saved together with the hours.
-5. To explain a row, add a note to it: each project row has an **Add a note** field.
-6. Similar week to last week? Choose **Copy last week**: it adds last week's project rows that
+1. Check the week shown at the top of the page: its dates, its number and its status (**Draft** for
+   a new week). The week runs Monday to Sunday.
+2. Choose **Add row**. A new row opens in the grid. Pick a project from the list (**Select a
+   project…**). Then give the row's work order and discipline:
+   - The work order, under the project. If the project uses work orders, you must choose one
+     (**Choose a work order**). Otherwise leave **Project level** to keep the hours on the
+     project itself.
+   - The discipline, in its own column. It is optional and reads **No discipline** until you pick
+     one.
+3. Choose the check button (**Add this row**) to keep the row, or **Cancel** to drop it. The row
+   shows its project, work order and discipline in the columns **Work order and project** and
+   **Discipline**.
+4. Type your hours in the day cells. Each cell takes 0 to 24 hours. **Total (hours)** at the end
+   of each row and **Daily total (hours)** under the grid add them up. On a phone, choose a day
+   in **Select a day** and fill that day's cells.
+5. To change a row's work order or discipline, choose **Edit** on the row, change them, then
+   choose **Done**.
+6. To explain a row, choose **Note** on it and type in the **Add a note** field.
+7. Similar week to last week? Choose **Copy last week**: it adds last week's project rows that
    are not in this week yet, with their hours and notes. You see "Rows copied from last week —
    Review the copied hours, then save the week." Check the copied cells, then adjust.
-7. Choose **Save draft** while you work. The page tells you where it stands: **Saving…**,
-   **All changes saved**, or **Unsaved changes**.
-8. When the week is complete, choose **Submit week**. A confirmation, **Submit this week for
-   approval?**, shows who will receive it — for example "This sends 42.5 hours for [the week] to
-   [your approver's name] for approval. You can't edit the week again until it's returned." Choose
-   **Submit week** again to send it.
+8. Choose **Save draft** while you work. The line beside the buttons tells you where it stands:
+   **Saving…**, **All changes saved**, or **Unsaved changes**.
+9. When the week is complete, choose **Submit week N** (it reads **Submit 42.5 hours for week N**
+   once there are hours). A confirmation, **Submit this week for approval?**, shows who will
+   receive it — for example "This sends 42.5 hours for [the week] to [your approver's name] for
+   approval. You can't edit the week again until it's returned." Choose **Submit week** again to
+   send it.
 
-Tip: a cell marked red cannot be saved. The line under the grid says **Fix the hours marked in red
-to save**; correct the red cells and save again. A red cell reads **0–24 only**.
+Tip: a cell marked red cannot be saved. The line beside the buttons says **Fix the hours marked in
+red to save**; correct the red cells and save again. A red cell reads **0–24 only**.
 
 ## What the result looks like
 
@@ -56,8 +67,8 @@ to save**; correct the red cells and save again. A red cell reads **0–24 only*
 
 - **"Fix the hours marked in red to save"** — a cell holds something that is not 0 to 24 hours.
   Correct the red cells.
-- **"Save failed. Your hours are kept: try again."** — check your connection and choose **Save
-  draft** again; nothing you typed is lost.
+- **"Save failed. Your hours are kept."** — check your connection and choose **Retry save**;
+  nothing you typed is lost.
 - **"This week is no longer a draft"** next to **Copy last week** — the week was already
   submitted; copying only works while it is a draft.
 - **"Nothing to copy — no time was logged last week"** — last week has no hours to copy from.
@@ -96,29 +107,39 @@ sebelumnya** dan **Minggu berikutnya** untuk berpindah antar pekan.
 
 ## Langkah-langkah
 
-1. Periksa pekan yang tampil di bagian atas halaman. Pekan berjalan dari Senin sampai Minggu.
-2. Pilih **Tambah proyek** lalu pilih proyek dari daftar (**Pilih proyek…**). Sebuah baris muncul
-   dengan nama proyek dan sel-sel harinya.
-3. Ketik jam Anda di sel-sel hari. Setiap sel menerima 0 sampai 24 jam.
-4. Di bawah kisi, bagian **Perintah kerja dan disiplin per proyek** memungkinkan Anda menyebut,
-   untuk setiap baris proyek, **Perintah kerja** tempat jam itu berada dan sebuah **Disiplin**.
-   Bila dibiarkan **Tingkat proyek**, jam tetap pada proyeknya sendiri. Ini disimpan bersama jam.
-5. Untuk menjelaskan sebuah baris, tambahkan catatan: setiap baris proyek punya kolom
-   **Tambahkan catatan**.
-6. Pekannya mirip pekan lalu? Pilih **Salin pekan lalu**: ini menambahkan baris proyek pekan lalu
-   yang belum ada di pekan ini, beserta jam dan catatannya. Anda melihat "Baris disalin dari pekan
-   lalu — Periksa jam yang disalin, lalu simpan pekan ini." Periksa sel yang disalin, lalu
-   sesuaikan.
-7. Pilih **Simpan draf** selagi bekerja. Halaman memberi tahu posisinya: **Menyimpan…**, **Semua
-   perubahan tersimpan**, atau **Perubahan belum disimpan**.
-8. Bila pekan sudah lengkap, pilih **Ajukan minggu ini**. Konfirmasi, **Ajukan minggu ini untuk
-   persetujuan?**, menunjukkan siapa yang akan menerimanya — misalnya "Ini mengirim 42,5 jam untuk
-   [pekannya] kepada [nama penyetuju Anda] untuk disetujui. Anda tidak dapat mengubah minggu ini
-   lagi sampai dikembalikan." Pilih **Ajukan minggu ini** lagi untuk mengirim.
+1. Periksa pekan yang tampil di bagian atas halaman: tanggalnya, nomornya, dan statusnya
+   (**Draf** untuk pekan baru). Pekan berjalan dari Senin sampai Minggu.
+2. Pilih **Tambah baris**. Sebuah baris baru terbuka di kisi. Pilih proyek dari daftar (**Pilih
+   proyek…**). Lalu isi SPK dan disiplin baris itu:
+   - SPK, di bawah proyek. Bila proyek memakai SPK, Anda wajib memilih satu (**Pilih SPK**). Bila
+     tidak, biarkan **Tingkat proyek** agar jam tetap pada proyeknya sendiri.
+   - Disiplin, di kolomnya sendiri. Boleh dikosongkan dan bunyinya **Tanpa disiplin** sampai Anda
+     memilih satu.
+3. Pilih tombol centang (**Tambahkan baris**) untuk menyimpan baris, atau **Batal** untuk
+   membuangnya. Baris menampilkan proyek, SPK, dan disiplinnya di kolom **SPK dan proyek** dan
+   **Disiplin**.
+4. Ketik jam Anda di sel-sel hari. Setiap sel menerima 0 sampai 24 jam. **Total (jam)** di ujung
+   setiap baris dan **Total harian (jam)** di bawah kisi menjumlahkannya. Di ponsel, pilih hari
+   di **Pilih hari** lalu isi sel hari itu.
+5. Untuk mengubah SPK atau disiplin sebuah baris, pilih **Ubah** pada baris itu, ubah, lalu pilih
+   **Selesai**.
+6. Untuk menjelaskan sebuah baris, pilih **Catatan** padanya dan ketik di kolom **Tambahkan
+   catatan**.
+7. Pekannya mirip pekan lalu? Pilih **Salin minggu lalu**: ini menambahkan baris proyek minggu lalu
+   yang belum ada di minggu ini, beserta jam dan catatannya. Anda melihat "Baris disalin dari
+   minggu lalu — Periksa jam yang disalin, lalu simpan minggu ini." Periksa sel yang disalin,
+   lalu sesuaikan.
+8. Pilih **Simpan draf** selagi bekerja. Baris di samping tombol memberi tahu posisinya:
+   **Menyimpan…**, **Semua perubahan tersimpan**, atau **Perubahan belum disimpan**.
+9. Bila pekan sudah lengkap, pilih **Kirim minggu N** (bunyinya **Kirim 42,5 jam minggu N** setelah
+   ada jam). Konfirmasi, **Ajukan minggu ini untuk persetujuan?**, menunjukkan siapa yang akan
+   menerimanya — misalnya "Ini mengirim 42,5 jam untuk [pekannya] kepada [nama penyetuju Anda]
+   untuk disetujui. Anda tidak dapat mengubah minggu ini lagi sampai dikembalikan." Pilih **Ajukan
+   minggu ini** lagi untuk mengirim.
 
-Tips: sel yang ditandai merah tidak bisa disimpan. Baris di bawah kisi berbunyi **Perbaiki jam yang
-ditandai merah agar bisa disimpan**; perbaiki sel merah lalu simpan lagi. Sel merah berbunyi
-**Hanya 0–24 jam**.
+Tips: sel yang ditandai merah tidak bisa disimpan. Baris di samping tombol berbunyi **Perbaiki jam
+yang ditandai merah agar bisa disimpan**; perbaiki sel merah lalu simpan lagi. Sel merah berbunyi
+**0-24 saja**.
 
 ## Hasilnya seperti apa
 
@@ -141,13 +162,13 @@ ditandai merah agar bisa disimpan**; perbaiki sel merah lalu simpan lagi. Sel me
 
 - **"Perbaiki jam yang ditandai merah agar bisa disimpan"** — sebuah sel berisi sesuatu yang bukan
   0 sampai 24 jam. Perbaiki sel merah.
-- **"Gagal menyimpan. Jam Anda tetap ada: coba lagi."** — periksa koneksi lalu pilih **Simpan
-  draf** lagi; tidak ada yang Anda ketik yang hilang.
-- **"Pekan ini bukan lagi draf"** di samping **Salin pekan lalu** — pekan sudah diajukan;
+- **"Gagal menyimpan. Jam Anda tetap ada."** — periksa koneksi lalu pilih **Coba simpan lagi**;
+  tidak ada yang Anda ketik yang hilang.
+- **"Minggu ini bukan lagi draf"** di samping **Salin minggu lalu** — pekan sudah diajukan;
   menyalin hanya bisa selagi masih draf.
-- **"Tidak ada yang bisa disalin — tidak ada jam tercatat pekan lalu"** — pekan lalu tidak punya
+- **"Tidak ada yang bisa disalin — tidak ada jam tercatat minggu lalu"** — minggu lalu tidak punya
   jam untuk disalin.
-- **"Proyek pekan lalu sudah ada di pekan ini"** — setiap proyek pekan lalu sudah punya baris di
+- **"Proyek minggu lalu sudah ada di minggu ini"** — setiap proyek minggu lalu sudah punya baris di
   sini; tidak ada yang bisa ditambahkan salinan.
 - **"Buang perubahan yang belum disimpan?"** saat berpindah pekan — ada jam yang belum Anda
   simpan. Pilih **Buang perubahan** untuk membuangnya, atau **Batal** untuk tetap di sini dan

@@ -15,8 +15,9 @@ have not yet matched to an invoice stays on the payment as **Not yet applied** u
 
 - **Finance** → **Receivables** → the **Payments received** tab. **Receive payment** is at the top of
   the page.
-- An invoice's own page offers **Record payment** as its main button while money is still
-  outstanding.
+- An invoice's own page offers **Record payment** as its main button once its delivery date is
+  recorded and money is still outstanding. The invoice's row in **Receivables** offers the same
+  button at its end.
 - **Finance** → **Receivables** → **Payments received** lists every receipt; click a row to open it.
 
 ## Steps
@@ -53,9 +54,9 @@ to **Not yet applied** on the payment, and the invoice owes it again.
 
 ## What the result looks like
 
-- The payment appears in **Payments received** with its number, its invoice (or the first invoice and
-  *+n more*), the customer, **Status**, **Amount** and **Date**. A live receipt reads **Received**.
-- The payment's own page (**Payment record**) shows the **Payment total**, **Cash received**, **Tax
+- The payment appears in **Payments received** with its client, its invoice (or the first invoice and
+  *+n more*), its number, **Status**, **Amount** and **Date**. A live receipt reads **Received**.
+- The payment's own page (**Incoming payment ⟨number⟩**) shows the **Payment total**, **Cash received**, **Tax
   withheld**, the **Withholding article** where one is recorded, and **Invoices this payment
   settled** with the amount applied to each.
 - Each settled invoice's page lists the payment under **Applied receipts** and its **Outstanding**
@@ -105,19 +106,20 @@ menerapkannya.
 
 ## Di mana menemukannya
 
-- **Keuangan** → **Piutang** → tab **Pembayaran diterima**. Tombol **Terima pembayaran** ada di atas
+- **Keuangan** → **Piutang** → tab **Pembayaran**. Tombol **Catat pembayaran** ada di atas
   halaman.
-- Halaman invoice sendiri menawarkan **Catat pembayaran** sebagai tombol utamanya selama masih ada
-  sisa tagihan.
-- **Keuangan** → **Piutang** → **Pembayaran diterima** memuat semua kuitansi; klik barisnya untuk
+- Halaman invoice sendiri menawarkan **Catat pembayaran** sebagai tombol utamanya setelah tanggal
+  pengirimannya dicatat dan masih ada sisa tagihan. Baris invoice di **Piutang** menawarkan tombol
+  yang sama di ujungnya.
+- **Keuangan** → **Piutang** → **Pembayaran** memuat semua kuitansi; klik barisnya untuk
   membukanya.
 
 ## Langkah-langkah
 
 ### Mencatat uangnya
 
-1. Buka **Piutang** dan pilih **Terima pembayaran**. Formulirnya berjudul **Terima pembayaran**.
-2. Pilih **Pelanggan**.
+1. Buka **Piutang** dan pilih **Catat pembayaran**. Formulirnya berjudul **Catat pembayaran**.
+2. Pilih **Klien**.
 3. Pilih invoice pada **Invoice Penjualan (opsional)**.
    - Dengan invoice, jumlahnya mulai dari sisa tagihan invoice itu. Isi jumlah lebih kecil untuk
      pembayaran sebagian, atau lebih besar bila klien membayar lebih.
@@ -132,7 +134,7 @@ menerapkannya.
 
 ### Menerapkan uangnya ke invoice
 
-1. Di **Pembayaran diterima**, klik baris pembayaran untuk membuka panelnya.
+1. Di **Pembayaran**, klik baris pembayaran untuk membuka panelnya.
 2. Panel menampilkan **Kas diterima**, **Pajak dipotong**, **Belum dialokasikan**, dan
    **Bukti potong**, dengan **Invoice yang dilunasi** di bawahnya.
 3. Selama **Belum dialokasikan** masih di atas nol, pilih **Terapkan ke invoice**.
@@ -147,14 +149,14 @@ memiliki sisa tagihan sebesar itu.
 
 ## Bagaimana hasilnya
 
-- Pembayaran muncul di **Pembayaran diterima** dengan nomornya, invoice-nya (atau invoice pertama
-  dan *+n lainnya*), pelanggan, **Status**, **Jumlah**, dan **Tanggal**. Kuitansi aktif bertanda
+- Pembayaran muncul di **Pembayaran** dengan klien, invoice-nya (atau invoice pertama
+  dan *+n lainnya*), nomornya, **Status**, **Jumlah**, dan **Tanggal**. Kuitansi aktif bertanda
   **Diterima**.
-- Halaman pembayaran sendiri (**Detail pembayaran**) menampilkan **Total pembayaran**, **Kas diterima**,
+- Halaman pembayaran sendiri (**Pembayaran ⟨nomor⟩**) menampilkan **Total pembayaran**, **Kas diterima**,
   **Pajak dipotong**, **Pasal pemotongan** bila tercatat, dan **Invoice yang dilunasi pembayaran
   ini** beserta jumlah yang diterapkan pada masing-masing.
 - Halaman tiap invoice yang dilunasi mencantumkan pembayarannya di bawah **Penerimaan yang dialokasikan**, dan
-  **Belum dibayar**-nya turun sebesar yang diterapkan. Invoice yang lunas bertanda **Lunas**; pembayaran
+  **Saldo**-nya turun sebesar yang diterapkan. Invoice yang lunas bertanda **Lunas**; pembayaran
   sebagian bertanda **Dibayar sebagian**.
 - **Diterima bulan ini** di halaman Piutang bergerak sebesar kas yang diterima.
 
@@ -166,7 +168,7 @@ memiliki sisa tagihan sebesar itu.
   **Pajak dipotong**: jumlah yang dipotong memerlukan nomor bukti potong di sana.
 - **"Tanggal pembayaran tidak boleh di masa depan."** / **"Tanggal pembayaran tidak boleh sebelum
   tanggal invoice."** — perbaiki **Tanggal pembayaran**.
-- **"Tidak ada invoice terbuka untuk pelanggan ini."** — pelanggan ini tidak punya tagihan terbuka, atau
+- **"Tidak ada invoice terbuka untuk klien ini."** — klien ini tidak punya tagihan terbuka, atau
   invoice-nya masih draf. Setujui invoice dulu, lalu catat pembayarannya.
 - **"Invoice ini menunggu persetujuan. Setujui sebelum menerapkan kuitansi."** — setujui
   invoice, lalu terapkan pembayarannya.

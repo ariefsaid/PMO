@@ -15,7 +15,7 @@ accounting system.
 
 ## Where to find it
 
-**Administration → Cost attribution** (in the **Setup** group of the Administration side navigation).
+**Administration → Cost attribution** (in the **Finance** group of the Administration side menu).
 
 ## Steps
 
@@ -31,9 +31,10 @@ accounting system.
    percentages must total 100.
 7. Choose **Preview effect** to see how much of the untagged cost the rule would place on each
    project and month, before you save.
-8. Choose **Save rule**.
-9. To stop a rule, use **End** on its row and confirm. It stops applying to cost posted after today;
-   cost already attributed stays attributed.
+8. Choose **Apply rule**. The rule waits under the list, with **Edit** and **Undo**.
+9. Choose **Save changes** at the bottom of the page. The rule is saved only then.
+10. To stop a rule, use **End** on its row, confirm **End rule**, and choose **Save changes**. It stops
+    applying to cost posted after today; cost already attributed stays attributed.
 
 ## What the result looks like
 
@@ -63,7 +64,7 @@ accounting system.
 - **Preview shows "No untagged ledger lines match this rule"** — nothing in that window fits the
   match. Widen the dates or check the account and narrowing.
 - **Some cost is “Not mapped”** — map that account to a budget category in the **Budget account map**
-  (**Administration → Accounting setup**, under **Costs and account mapping**), or the cost will not
+  (**Administration → Costs and account mapping**, in the **Finance** group), or the cost will not
   show in project actuals.
 
 ---
@@ -87,7 +88,7 @@ Peran lain yang dapat membuka **Administrasi** membaca daftarnya.
 
 ## Di mana menemukannya
 
-**Administrasi → Alokasi biaya** (di grup **Penyiapan** pada navigasi samping Administrasi).
+**Administrasi → Alokasi biaya** (di grup **Keuangan** pada menu samping Administrasi).
 
 ## Langkah-langkah
 
@@ -103,9 +104,11 @@ Peran lain yang dapat membuka **Administrasi** membaca daftarnya.
    Persentasenya harus berjumlah 100.
 7. Pilih **Pratinjau dampak** untuk melihat berapa biaya tanpa proyek yang akan ditempatkan aturan itu ke
    tiap proyek dan bulan, sebelum disimpan.
-8. Pilih **Simpan aturan**.
-9. Untuk menghentikan aturan, gunakan **Akhiri** pada barisnya lalu konfirmasi. Aturan berhenti berlaku
-   untuk biaya yang diposting setelah hari ini; biaya yang sudah dialokasikan tetap dialokasikan.
+8. Pilih **Terapkan aturan**. Aturan menunggu di bawah daftar, dengan **Ubah** dan **Urungkan**.
+9. Pilih **Simpan perubahan** di bagian bawah halaman. Aturan baru tersimpan saat itu.
+10. Untuk menghentikan aturan, gunakan **Akhiri** pada barisnya, konfirmasi **Akhiri aturan**, lalu pilih
+    **Simpan perubahan**. Aturan berhenti berlaku untuk biaya yang diposting setelah hari ini; biaya
+    yang sudah dialokasikan tetap dialokasikan.
 
 ## Hasilnya seperti apa
 
@@ -130,14 +133,14 @@ Peran lain yang dapat membuka **Administrasi** membaca daftarnya.
 - **"Aturan ini tumpang tindih dengan aturan lain"** — aturan lain dengan kekhususan yang sama
   mencakup biaya yang sama. Persempit salah satunya menurut pusat biaya atau pihak, atau ubah
   tanggalnya.
-- **"Aturan ini berubah sejak Anda membukanya"** — seseorang menyimpan versi yang lebih baru. Daftar
+- **"Aturan ini telah berubah sejak Anda membukanya"** — seseorang menyimpan versi yang lebih baru. Daftar
   dimuat ulang; buka lagi aturannya untuk mengubah versi terbaru.
 - **"Tidak boleh lebih awal dari sehari sebelum tanggal mulai."** — tanggal akhirnya sebelum tanggal
   mulai.
-- **"Isi pihaknya, atau kosongkan jenis pihaknya."** — jenis pihak tanpa pihak tidak dapat mencocokkan
+- **"Isi pihak, atau kosongkan jenis pihak."** — jenis pihak tanpa pihak tidak dapat mencocokkan
   apa pun.
 - **Pratinjau menampilkan "Tidak ada baris buku besar tanpa proyek yang cocok dengan aturan ini pada
   periodenya."** — tidak ada yang cocok dalam rentang itu. Lebarkan tanggalnya atau periksa akun dan persempitannya.
 - **Sebagian biaya “Belum dipetakan”** — petakan akun itu ke kategori anggaran di **Peta akun
-  anggaran** (**Administrasi → Pengaturan akuntansi**, di bagian **Biaya dan pemetaan akun**), atau
+  anggaran** (**Administrasi → Biaya dan pemetaan akun**, di grup **Keuangan**), atau
   biayanya tidak akan muncul di aktual proyek.

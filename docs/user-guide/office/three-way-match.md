@@ -69,8 +69,14 @@ lines freeze afterwards.
   confirms. Someone who recorded the bill or its lines is refused with the reason.
 - A payment refused for the hold reads *Payment held by the three-way match*.
 
-Switching the match on and recording receipt lines and bill match lines still have no screen in
-this build; an Admin sets them up through the database functions.
+To switch the match on, an Admin opens **Administration → Spend approvals** and finds **Three-way
+match**. Turn on **Check vendor bills against the order and receipts before payment**, set the
+**Quantity tolerance (%)** and **Amount tolerance (%)**, then save.
+
+To record lines, open the purchase. In the records list, use the "⋯" menu on a goods receipt
+(**Record received quantities**) or on a bill (**Edit bill lines**), enter the quantity and rate
+for each ordered item, and choose **Save lines**. A held bill shows the same buttons beside
+**Review match**.
 
 ## Common problems
 
@@ -159,8 +165,14 @@ bersifat permanen dan hanya dapat disetujui sekali; baris tagihan membeku setela
 - Pembayaran yang ditolak karena penahanan bertuliskan *Pembayaran ditahan oleh pencocokan tiga
   arah*.
 
-Menyalakan pencocokan serta mencatat baris penerimaan dan baris pencocokan tagihan belum memiliki
-layar pada versi ini; Admin menyiapkannya melalui fungsi basis data.
+Untuk menyalakan pencocokan, Admin membuka **Administrasi → Persetujuan pengeluaran** dan mencari
+**Pencocokan tiga arah**. Nyalakan **Periksa tagihan vendor terhadap pesanan dan penerimaan
+sebelum pembayaran**, atur **Toleransi kuantitas (%)** dan **Toleransi jumlah (%)**, lalu simpan.
+
+Untuk mencatat baris, buka pembelian. Di daftar catatan, gunakan menu "⋯" pada penerimaan barang
+(**Catat kuantitas diterima**) atau pada tagihan (**Ubah baris tagihan**), isi kuantitas dan tarif
+tiap item yang dipesan, lalu pilih **Simpan baris**. Tagihan yang ditahan menampilkan tombol yang
+sama di samping **Tinjau pencocokan**.
 
 ## Masalah umum
 

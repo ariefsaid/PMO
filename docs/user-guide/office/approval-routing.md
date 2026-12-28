@@ -30,7 +30,7 @@ cannot be steered after the fact.
 
 ## Where to find it
 
-**Administration → Accounting setup → Spend approvers.** The screen shows two lists:
+**Administration → Spend approvals**, then the **Spend approvers** setting. It shows two lists:
 
 - **Overhead and over-budget approvers** — the senior set for overhead and over-budget spend.
 - **Project approvers** — grouped by project; each project can have its own approver list.
@@ -40,9 +40,14 @@ cannot be steered after the fact.
 1. Choose **Add overhead approver** or **Add project approver**.
 2. Pick the **Person**. The picker lists only people who can actually approve: active members
    with approval rank. For a project approver, also pick the **Project**.
-3. Confirm with **Add**.
-4. To remove someone, choose **Remove ⟨name⟩** on their row and confirm. Cases already decided
-   are unchanged.
+3. Confirm with **Add**. The row shows **Add on save**. **Undo** takes it back.
+4. To remove someone, choose **Remove ⟨name⟩** on their row and confirm. The row shows **Remove
+   on save**. Cases already decided are unchanged.
+5. Choose **Save changes** on the page. Nothing changes before you save.
+
+To send a request to the approver by its amount, turn on **Choose the approver by amount**.
+Each approver then has a **From amount (optional)**. A request goes to the highest tier at or
+below its amount. An approver with no amount is in the **Base tier**.
 
 ## What the result looks like
 
@@ -101,22 +106,29 @@ rute tidak bisa diarahkan setelah kejadian.
 
 ## Di mana menemukannya
 
-**Administrasi → Accounting setup → Spend approvers.** Layar menampilkan dua daftar:
+**Administrasi → Persetujuan pengeluaran**, lalu pengaturan **Penyetuju pengeluaran**. Pengaturan itu menampilkan dua daftar:
 
-- **Overhead and over-budget approvers** — kelompok senior untuk pengeluaran overhead dan
+- **Penyetuju overhead dan lebih anggaran** — kelompok senior untuk pengeluaran overhead dan
   over-budget.
-- **Project approvers** — dikelompokkan per proyek; tiap proyek dapat punya daftar penyetuju
+- **Penyetuju proyek** — dikelompokkan per proyek; tiap proyek dapat punya daftar penyetuju
   sendiri.
 
 ## Langkah-langkah (Admin)
 
-1. Pilih **Add overhead approver** atau **Add project approver**.
-2. Pilih **Person**. Pemilih hanya menampilkan orang yang benar-benar dapat menyetujui:
+1. Pilih **Tambah penyetuju overhead** atau **Tambah penyetuju proyek**.
+2. Pilih **Orang**. Pemilih hanya menampilkan orang yang benar-benar dapat menyetujui:
    anggota aktif dengan wewenang persetujuan. Untuk penyetuju proyek, pilih juga
-   **Project**-nya.
-3. Konfirmasi dengan **Add**.
-4. Untuk menghapus seseorang, pilih **Remove ⟨nama⟩** pada barisnya dan konfirmasi. Kasus yang
-   sudah diputuskan tidak berubah.
+   **Proyek**-nya.
+3. Konfirmasi dengan **Tambah**. Barisnya menampilkan **Tambahkan saat disimpan**. **Urungkan**
+   membatalkannya.
+4. Untuk menghapus seseorang, pilih **Hapus ⟨nama⟩** pada barisnya dan konfirmasi. Barisnya
+   menampilkan **Hapus saat disimpan**. Kasus yang sudah diputuskan tidak berubah.
+5. Pilih **Simpan perubahan** di halaman. Tidak ada yang berubah sebelum Anda menyimpan.
+
+Untuk mengarahkan permintaan ke penyetuju menurut jumlahnya, aktifkan **Pilih penyetuju
+berdasarkan jumlah**. Tiap penyetuju lalu punya **Mulai dari jumlah (opsional)**. Permintaan
+diteruskan ke tingkat tertinggi yang jumlahnya tidak melebihi jumlah permintaan. Penyetuju
+tanpa jumlah berada di **Tingkat dasar**.
 
 ## Bagaimana hasilnya
 
@@ -134,8 +146,8 @@ rute tidak bisa diarahkan setelah kejadian.
 
 | Yang Anda lihat | Yang perlu dilakukan |
 |---|---|
-| *Nobody listed can approve right now. The overhead approvers decide.* | Tidak ada yang di daftar proyek dapat bertindak. Tambahkan penyetuju proyek lain, atau biarkan kelompok overhead memutuskan. |
-| *Nobody listed can approve right now. Only an Admin can decide.* | Kedua kelompok buntu. Admin yang memutuskan (keputusan tercatat sebagai tindakan darurat). |
-| *Only an Admin can change this.* | Anda dapat membaca daftarnya tetapi tidak dapat mengubahnya. Tanyakan ke Admin. |
+| *Tidak ada yang terdaftar dapat menyetujui saat ini. Penyetuju overhead yang memutuskan.* | Tidak ada yang di daftar proyek dapat bertindak. Tambahkan penyetuju proyek lain, atau biarkan kelompok overhead memutuskan. |
+| *Tidak ada yang terdaftar dapat menyetujui saat ini. Hanya Admin yang dapat memutuskan.* | Kedua kelompok buntu. Admin yang memutuskan (keputusan tercatat sebagai tindakan darurat). |
+| *Hanya Admin yang dapat mengubah ini.* | Anda dapat membaca daftarnya tetapi tidak dapat mengubahnya. Tanyakan ke Admin. |
 | Pemilih tidak menampilkan seseorang | Orang itu tidak aktif, atau perannya di bawah Manajer Proyek — ia tidak dapat memegang wewenang persetujuan. |
 | Permintaan dirutekan ke kelompok senior padahal tidak disangka | Jumlahnya melebihi baris anggaran proyek, tanpa kategori anggaran atau anggaran aktif, mata uangnya tercampur, atau jumlahnya tidak dapat dibaca. Perutean selalu naik, tidak pernah turun. |

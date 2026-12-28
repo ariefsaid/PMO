@@ -13,13 +13,13 @@ organisation and sets its approval step and categories.
 
 ## Where to find it
 
-**Equipment**, then the **Monthly equipment plan** button at the top of the Equipment screen. It
+**Equipment**, then the **Monthly equipment plan** tab in the strip of Equipment pages. It
 appears only when your plan includes procurement. If the plan is not yet on, an Admin sees **Turn on
 the monthly equipment plan** in its place.
 
 ## Steps
 
-1. Open **Equipment**, then choose **Monthly equipment plan**.
+1. Open **Equipment**, then choose the **Monthly equipment plan** tab.
 2. Choose the **Project** and the **Month**.
 3. If there is no plan yet, add the first line with **Add line**. For each line, fill in:
    - **What is needed** — plain words, for example "Crane 25 ton, 2 weeks".
@@ -32,19 +32,19 @@ the monthly equipment plan** in its place.
 4. Choose **Done** on the line, then **Save draft** while you are still adding.
 5. When the plan is complete, choose **Submit for approval**. The plan becomes **Waiting for
    approval** and the page says who it waits for.
-6. The approver opens the same plan and chooses **Approve and create orders**.
+6. The approver opens the same plan and chooses **Approve and create orders**, then confirms. To send the plan back, the approver chooses **Reject** and gives a reason.
 
 ### Set the plan up (Admin)
 
-1. Choose **Plan settings**.
-2. Turn on **Use the monthly plan**. It needs purchase types on, with a rental type; the plan settings
+1. On the plan page choose **Set up in Administration**. You can also open **Administration**, **Equipment**, **Monthly equipment plan**.
+2. Turn on **The monthly plan is on**, under **Use the monthly plan**. It needs purchase types on, with a rental type; the plan settings
    page says so.
 3. Choose the **Approval step** — the project's spend approvers (then senior approvers, then an
    Admin), or anyone whose role can approve spend — and whether the author may approve their own
    plan.
-4. Choose **Save**.
+4. Choose **Save changes**.
 5. Keep the **Plan categories** list: add a **Name** and a **Name in Bahasa Indonesia**, choose **Add
-   category**, and **Retire** one you no longer use (**Restore** brings it back).
+   category**, and **Retire** one you no longer use (**Restore** brings it back). Changes to a name are saved with **Save changes**.
 
 ## What the result looks like
 
@@ -57,10 +57,10 @@ the monthly equipment plan** in its place.
 
 ## Common errors and what to do
 
-- **"The monthly plan is not turned on for your organisation."** — an Admin turns it on in **Plan
-  settings**. It also needs purchase types on, with a rental type.
+- **"The monthly plan is not turned on for your organisation."** — an Admin turns it on in the plan settings
+  (**Turn it on in the plan settings.**). It also needs purchase types on, with a rental type.
 - **"No one can approve this plan yet."** — the approval step finds no approver for this project.
-  An Admin sets the step in **Plan settings**, or names a spend approver on the project.
+  An Admin sets the **Approval step** in the plan settings, or names a spend approver on the project.
 - **"Say what is needed."** — every line needs a description.
 - **"Choose a vendor."** — a line needs the vendor it is hired from.
 - **"Enter a quantity above 0." / "Enter a rate of 0 or more."** — correct the numbers; the rate may
@@ -68,9 +68,9 @@ the monthly equipment plan** in its place.
 - **"The dates must be inside the month."** — a plan line belongs to its month. Move the days inside
   it, or plan the hire in the month it starts.
 - **"The end cannot be before the start."** — fix the two dates.
-- **The plan is not editable** — only its author can change a **Draft**, and a submitted or approved
+- **A plan has no editing buttons** — only its author can change a **Draft**, and a submitted or approved
   plan cannot be edited. Reopen a rejected plan, or raise the change with its approver.
-- **"Couldn't load the plans"** — the read failed. Reload the page or choose the project again.
+- **"The plans could not be loaded."** — the read failed. Reload the page or choose the project again.
 
 ---
 
@@ -92,17 +92,17 @@ persetujuan dan kategorinya.
 
 ## Di mana menemukannya
 
-**Peralatan**, lalu tombol **Rencana peralatan bulanan** di bagian atas layar Peralatan. Tombol ini
+**Peralatan**, lalu tab **Rencana peralatan bulanan** di deretan halaman Peralatan. Tab ini
 muncul hanya bila paket Anda mencakup pengadaan. Bila rencananya belum aktif, Admin melihat
 **Aktifkan rencana peralatan bulanan** di tempatnya.
 
 ## Langkah-langkah
 
-1. Buka **Peralatan**, lalu pilih **Rencana peralatan bulanan**.
+1. Buka **Peralatan**, lalu pilih tab **Rencana peralatan bulanan**.
 2. Pilih **Proyek** dan **Bulan**.
 3. Bila belum ada rencana, tambahkan baris pertama dengan **Tambah baris**. Untuk setiap baris, isi:
    - **Yang dibutuhkan** — kata sederhana, misalnya "Crane 25 ton, 2 minggu".
-   - **Pemasok** — dari siapa alat disewa.
+   - **Supplier** — dari siapa alat disewa.
    - **Perintah kerja** — opsional; perintah kerja mana yang menanggung biayanya.
    - **Kategori** — opsional; daftar milik organisasi Anda.
    - **Jumlah** dan **Tarif** — banyaknya dan harganya; **Jumlah** baris dihitung otomatis.
@@ -110,18 +110,18 @@ muncul hanya bila paket Anda mencakup pengadaan. Bila rencananya belum aktif, Ad
 4. Pilih **Selesai** pada baris, lalu **Simpan draf** selagi masih menambah.
 5. Setelah rencana lengkap, pilih **Ajukan untuk persetujuan**. Rencana menjadi **Menunggu
    persetujuan** dan halaman menyebut siapa yang ditunggu.
-6. Penyetuju membuka rencana yang sama dan memilih **Setujui dan buat pesanan**.
+6. Penyetuju membuka rencana yang sama dan memilih **Setujui dan buat pesanan**, lalu mengonfirmasi. Untuk mengembalikan rencana, penyetuju memilih **Tolak** dan memberi alasan.
 
 ### Menyiapkan rencananya (Admin)
 
-1. Pilih **Pengaturan rencana**.
-2. Aktifkan **Gunakan rencana bulanan**. Perlu jenis pembelian aktif dengan jenis sewa.
+1. Di halaman rencana pilih **Atur di Administrasi**. Bisa juga buka **Administrasi**, **Peralatan**, **Rencana peralatan bulanan**.
+2. Aktifkan **Rencana bulanan aktif**, di bawah **Gunakan rencana bulanan**. Perlu jenis pembelian aktif dengan jenis sewa.
 3. Pilih **Langkah persetujuan** — penyetuju pengeluaran proyek (lalu penyetuju senior, lalu Admin),
    atau siapa pun yang perannya dapat menyetujui pengeluaran — dan apakah penyusun boleh menyetujui
    rencananya sendiri.
-4. Pilih **Simpan**.
+4. Pilih **Simpan perubahan**.
 5. Kelola daftar **Kategori rencana**: tambahkan **Nama** dan **Nama dalam Bahasa Indonesia**, pilih
-   **Tambah kategori**, dan **Nonaktifkan** yang tidak dipakai lagi (**Aktifkan lagi** mengembalikannya).
+   **Tambah kategori**, dan **Nonaktifkan** yang tidak dipakai lagi (**Aktifkan lagi** mengembalikannya). Perubahan nama disimpan dengan **Simpan perubahan**.
 
 ## Hasilnya seperti apa
 
@@ -136,9 +136,9 @@ muncul hanya bila paket Anda mencakup pengadaan. Bila rencananya belum aktif, Ad
 ## Kesalahan umum dan cara mengatasinya
 
 - **"Rencana bulanan belum diaktifkan untuk organisasi Anda."** — Admin mengaktifkannya di
-  **Pengaturan rencana**. Perlu juga jenis pembelian aktif dengan jenis sewa.
+  pengaturan rencana (**Aktifkan di pengaturan rencana.**). Perlu juga jenis pembelian aktif dengan jenis sewa.
 - **"Belum ada yang bisa menyetujui rencana ini."** — langkah persetujuan tidak menemukan penyetuju
-  untuk proyek ini. Admin menetapkan langkahnya di **Pengaturan rencana**, atau menunjuk penyetuju
+  untuk proyek ini. Admin menetapkan **Langkah persetujuan** di pengaturan rencana, atau menunjuk penyetuju
   pengeluaran di proyek.
 - **"Tulis apa yang dibutuhkan."** — setiap baris perlu keterangan.
 - **"Pilih vendor."** — baris perlu pemasok tempat alat disewa.
@@ -147,7 +147,7 @@ muncul hanya bila paket Anda mencakup pengadaan. Bila rencananya belum aktif, Ad
 - **"Tanggal harus berada dalam bulan rencana."** — baris rencana milik bulannya. Pindahkan
   tanggalnya ke dalam bulan itu, atau rencanakan sewanya pada bulan mulai.
 - **"Tanggal akhir tidak boleh sebelum tanggal mulai."** — betulkan kedua tanggalnya.
-- **Rencana tidak dapat diubah** — hanya penyusunnya yang dapat mengubah **Draf**, dan rencana yang
+- **Rencana tanpa tombol ubah** — hanya penyusunnya yang dapat mengubah **Draf**, dan rencana yang
   sudah diajukan atau disetujui tidak dapat diubah. Buka kembali rencana yang ditolak, atau ajukan
   perubahannya ke penyetujunya.
-- **"Rencana tidak dapat dimuat"** — pembacaan gagal. Muat ulang halaman atau pilih proyeknya lagi.
+- **"Rencana tidak dapat dimuat."** — pembacaan gagal. Muat ulang halaman atau pilih proyeknya lagi.

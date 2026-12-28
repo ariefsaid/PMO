@@ -21,28 +21,29 @@ request.
 ## Where to find it
 
 - On a **work order's page**, the **Quantity changes** section lists the requests for that
-  order, with **Request a quantity change** to raise one.
+  order, with **Request change** to raise one. The link **All quantity change requests and
+  over-contract lines** opens the register for that project.
 - The register itself is **Quantity change requests**; the page opens from links in
   notifications and from the work-order section. It has two more panels: **Over contract**
   (every contract line over its quantity) and **Requests** (the list).
 
 ## Steps
 
-1. Choose **New request** (or **Request a quantity change** on the work order).
+1. Choose **New request** (or **Request change** on the work order).
 2. Choose the **Project** and the **Work order**. The form lists the allocated contract lines
    that are over their contract quantity, with the reported progress or forecast behind them.
 3. For each line, enter the **Requested total quantity** — it must be above the contract
    quantity. The form shows the **Value change** each line adds.
 4. Give the **Reason** and an optional **Note for the approver**, then choose **Create draft**.
 5. On the request's page, choose **Submit for approval**. The request shows **Waiting for
-   approval**.
+   approval**. The next step is always the main button in the header. The other actions are in
+   the **Request actions** menu.
 6. An eligible approver chooses **Approve** (or **Return** with a reason). Whoever raised,
    edited or submitted it cannot approve it — the page says so when it blocks you.
 7. Once approved, send the request to the client. Choose **Record sent to client** and attach
    the letter or form you sent; the request shows **With the client**.
-8. When the client answers, choose the action under **Client**: record the decision with its
-   **Decision date** — **Client accepted** (attach the client's acceptance) or **Client
-   declined**.
+8. When the client answers, record the decision with its **Decision date** — **Client
+   accepted** (attach the client's acceptance under **Files**) or **Client declined**.
 9. If it will not proceed at all, **Withdraw** with a reason.
 
 When work has grown but no request is wanted yet, the project's manager or Finance can
@@ -57,7 +58,7 @@ visible before anything is requested.
 - When the client accepts, the contract quantities and the work order's allocations hold the
   new figures, and the value change is added. On an issued work order, whose value is fixed,
   the extra quantity is billed only after the order is cancelled and re-issued with the new
-  value — the page explains this on the **Billing** section.
+  value — the request's page explains this in a note.
 - Every step is recorded in the request's **History**: raised, edited, submitted, approved,
   sent, decided.
 - The **Over contract** panel keeps showing any line still past its quantity, with the request
@@ -68,12 +69,12 @@ visible before anything is requested.
 - **"Must be above the contract quantity of …"** — the requested total must exceed the
   contract quantity; that is what makes it a change.
 - **"This work order has reached its request limit"** — the organisation caps how many
-  requests one work order may raise; an Admin can change **Limit per work order** on the
-  register.
+  requests one work order may raise; an Admin can change **Limit per work order** with
+  **Request limit** at the top of the register.
 - **"You raised this request, so someone else must approve it."** (and the editor/submitter
   versions) — approval needs a different person.
 - **"Your role cannot approve quantity change requests. Ask an Admin to add your role to the
-  reviewer list."** — the organisation lists extra reviewer roles; ask an Admin to tick yours.
+  reviewer list."** — the organisation lists extra reviewer roles; ask an Admin to tick yours under **Reviewer settings** on the register.
 - **"Nobody else can approve this request: it waits until another approver exists."** — no
   eligible approver is available; wait or add a reviewer.
 - **"Attach the letter or form sent to the client before recording the send"** — the send is
@@ -110,14 +111,16 @@ kuantitasnya — dengan atau tanpa permintaan.
 ## Di mana menemukannya
 
 - Di **halaman perintah kerja**, bagian **Perubahan kuantitas** memuat permintaan untuk
-  perintah kerja itu, dengan **Minta perubahan kuantitas** untuk membuat yang baru.
+  perintah kerja itu, dengan **Minta perubahan** untuk membuat yang baru. Tautan **Semua
+  permintaan perubahan kuantitas dan baris kontrak yang melebihi kuantitas** membuka daftar
+  untuk proyek itu.
 - Daftarnya sendiri adalah **Permintaan perubahan kuantitas**; halamannya terbuka dari tautan
   di notifikasi dan dari bagian perintah kerja. Panel lainnya: **Melebihi kontrak** (setiap
   baris kontrak yang melewati kuantitasnya) dan **Permintaan** (daftarnya).
 
 ## Langkah-langkah
 
-1. Pilih **Permintaan baru** (atau **Minta perubahan kuantitas** di perintah kerja).
+1. Pilih **Permintaan baru** (atau **Minta perubahan** di perintah kerja).
 2. Pilih **Proyek** dan **Perintah kerja**. Formulirnya memuat baris kontrak yang dialokasikan
    dan melewati kuantitas kontraknya, beserta progres terlapor atau perkiraan di belakangnya.
 3. Untuk setiap baris, isi **Total kuantitas yang diminta** — harus di atas kuantitas kontrak.
@@ -125,14 +128,15 @@ kuantitasnya — dengan atau tanpa permintaan.
 4. Beri **Alasan** dan **Catatan untuk penyetuju** (opsional), lalu pilih **Buat
    draf**.
 5. Di halaman permintaan, pilih **Kirim untuk persetujuan**. Permintaan menjadi **Menunggu
-   persetujuan**.
+   persetujuan**. Langkah berikutnya selalu menjadi tombol utama di kepala halaman. Tindakan
+   lainnya ada di menu **Tindakan permintaan**.
 6. Pemberi persetujuan yang berwenang memilih **Setujui** (atau **Kembalikan** dengan alasan).
    Yang mengajukan, mengedit, atau mengirim permintaan itu tidak bisa menyetujuinya —
    halamannya menyebutkannya bila menghambat Anda.
 7. Setelah disetujui, kirim permintaan itu ke klien. Pilih **Catat terkirim ke klien** dan
    lampirkan surat atau formulir yang Anda kirim; permintaan menjadi **Di klien**.
-8. Bila klien menjawab, pilih tindakan di bagian **Klien**: catat keputusannya dengan **Tanggal
-   keputusan** — **Klien menyetujui** (lampirkan persetujuan klien) atau **Klien menolak**.
+8. Bila klien menjawab, catat keputusannya dengan **Tanggal keputusan** — **Klien menyetujui**
+   (lampirkan persetujuan klien di **Berkas**) atau **Klien menolak**.
 9. Bila permintaan tidak akan jalan sama sekali, **Tarik** dengan alasan.
 
 Bila pekerjaan sudah tumbuh tetapi permintaannya belum diinginkan, manajer proyek atau
@@ -147,7 +151,7 @@ diharapkan — agar paparannya terlihat sebelum ada yang diajukan.
 - Bila klien menyetujui, kuantitas kontrak dan alokasi perintah kerja memegang angka yang baru,
   dan perubahan nilainya ditambahkan. Pada perintah kerja yang sudah diterbitkan — nilainya
   tetap — kuantitas tambahan ditagih hanya setelah perintah kerja dibatalkan dan diterbitkan
-  lagi dengan nilai yang baru; halamannya menjelaskan ini di bagian **Penagihan**.
+  lagi dengan nilai yang baru; halaman permintaan menjelaskan ini dalam sebuah catatan.
 - Setiap langkah tercatat di **Riwayat** permintaan: diajukan, diedit, dikirim, disetujui,
   terkirim, diputuskan.
 - Panel **Melebihi kontrak** terus menampilkan baris mana pun yang masih melewati
@@ -158,13 +162,13 @@ diharapkan — agar paparannya terlihat sebelum ada yang diajukan.
 - **"Harus di atas kuantitas kontrak …"** — total yang diminta harus melebihi kuantitas
   kontrak; itulah yang menjadikannya perubahan.
 - **"Perintah kerja ini telah mencapai batas permintaan"** — organisasi membatasi jumlah
-  permintaan satu perintah kerja; Admin bisa mengubah **Batas per Perintah kerja** di
-  daftarnya.
+  permintaan satu perintah kerja; Admin bisa mengubah **Batas per Perintah kerja** dengan
+  **Batas permintaan** di bagian atas daftarnya.
 - **"Anda mengajukan permintaan ini, jadi orang lain harus menyetujuinya."** (dan versi
   penyunting/pengirimnya) — persetujuan butuh orang yang berbeda.
 - **"Peran Anda tidak dapat menyetujui permintaan perubahan kuantitas. Minta Admin menambahkan
   peran Anda ke daftar peninjau."** — organisasi mendaftarkan peran peninjau tambahan; minta
-  Admin mencentang peran Anda.
+  Admin mencentang peran Anda di **Pengaturan peninjau** pada daftarnya.
 - **"Tidak ada orang lain yang dapat menyetujui permintaan ini: permintaan menunggu sampai ada
   penyetuju lain."** — tidak ada pemberi persetujuan yang berwenang; tunggu atau tambahkan
   peran peninjau.

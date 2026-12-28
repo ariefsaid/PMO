@@ -14,11 +14,11 @@ number, note or attachment — and only an Admin can read them.
 - **Add, edit and archive documents**: Admin for any document; Project Manager for equipment
   documents. A person's manager can read their reports' non-medical documents.
 - **Read the expiry list**: everyone, each row honouring their read rights.
-- **Set the warning days**: Admin only.
+- **Set the warning days**: Admin only, in **Administration → Document types**.
 
 ## Where to find it
 
-- **Equipment → Expiring documents** — the list of everything expiring.
+- **HR → Expiring documents** in the left menu — the list of everything expiring.
 - Each person's record and each equipment asset's record has a **Documents** card; rows of the
   expiry list link to the record they belong to.
 
@@ -37,13 +37,14 @@ number, note or attachment — and only an Admin can read them.
 
 ### Renew a document
 
-Edit the document and change the **Expiry date** — that is the renewal. The warning sequence
-restarts from the new date. Archived documents are hidden, not deleted; archiving stops their
+Choose **Renew** on the document's card, or **Record renewal** on its row in the expiry list,
+and enter the **New expiry date**. It must be after the current date. The person is told. The
+warning sequence restarts from the new date. **Edit** also lets you change the **Expiry date**. Archived documents are hidden, not deleted; archiving stops their
 warnings.
 
 ### Watch the warnings
 
-- Within each warning threshold (default 30, 14 and 7 days before expiry), the app notifies
+- Within each warning threshold (default 30, 14 and 7 days before expiry; an Admin sets them under **Warn this many days before expiry** in **Administration → Document types**), the app notifies
   the person's manager and the roles configured for that document type, once per document,
   expiry date, threshold and recipient.
 - Expired documents are not warned again — they stay visible on the expiry list.
@@ -86,11 +87,11 @@ Jenis dokumen **medis** bersifat khusus: hanya memuat status (layak / tidak laya
 - **Menambah, mengubah, dan mengarsipkan dokumen**: Admin untuk semua dokumen; Manajer Proyek
   untuk dokumen peralatan. Manajer seseorang dapat membaca dokumen non-medis bawahannya.
 - **Membaca daftar kedaluwarsa**: semua orang, tiap baris mengikuti hak baca masing-masing.
-- **Menetapkan hari peringatan**: hanya Admin.
+- **Menetapkan hari peringatan**: hanya Admin, di **Administrasi → Jenis dokumen**.
 
 ## Di mana menemukannya
 
-- **Peralatan → Dokumen akan kedaluwarsa** — daftar semua yang akan kedaluwarsa.
+- **SDM → Dokumen akan kedaluwarsa** di menu kiri — daftar semua yang akan kedaluwarsa.
 - Catatan setiap orang dan setiap aset peralatan punya kartu **Dokumen**; baris daftar
   kedaluwarsa menaut ke catatan tempat dokumen itu melekat.
 
@@ -107,13 +108,15 @@ Jenis dokumen **medis** bersifat khusus: hanya memuat status (layak / tidak laya
 
 ### Memperbarui dokumen
 
-Ubah dokumen dan ganti **Tanggal kedaluwarsa** — itulah pembaruannya. Rangkaian peringatan
-mulai lagi dari tanggal baru. Dokumen yang diarsipkan disembunyikan, tidak dihapus;
+Pilih **Perpanjang** pada kartu dokumen, atau **Catat perpanjangan** pada barisnya di daftar
+kedaluwarsa, lalu isi **Tanggal kedaluwarsa baru**. Tanggalnya harus setelah tanggal yang
+sekarang. Orangnya diberi tahu. Rangkaian peringatan mulai lagi dari tanggal baru. **Ubah**
+juga memungkinkan Anda mengganti **Tanggal kedaluwarsa**. Dokumen yang diarsipkan disembunyikan, tidak dihapus;
 mengarsipkan menghentikan peringatannya.
 
 ### Memantau peringatan
 
-- Dalam tiap ambang peringatan (bawaan 30, 14, dan 7 hari sebelum kedaluwarsa), aplikasi
+- Dalam tiap ambang peringatan (bawaan 30, 14, dan 7 hari sebelum kedaluwarsa; Admin mengaturnya di **Ingatkan sekian hari sebelum kedaluwarsa** pada **Administrasi → Jenis dokumen**), aplikasi
   memberi tahu manajer orang tersebut dan peran yang diatur untuk jenis dokumen itu, sekali
   per dokumen, tanggal kedaluwarsa, ambang, dan penerima.
 - Dokumen yang sudah kedaluwarsa tidak diperingatkan lagi — tetap terlihat pada daftar

@@ -20,8 +20,11 @@ and whether it has passed its target. Use it to see what is stuck and who has to
 
 ## Steps
 
-1. Open **Billing board**. Each column is one billing step, and the last column is **All steps done**.
-2. Filter to one project with the **Project** picker, or leave it at **All projects**.
+1. Open **Billing board**. The **Claims** figure counts the open claims. With **Group by** on
+   **Group: Step**, each column is one billing step, and the last column is **All steps done**.
+   **Group: Project** and **Group: Waiting on** group the cards by project or by the role they wait on.
+2. Narrow the board with **Search claims…**, or use **Add filter** to filter by **Project**,
+   **Waiting on** or **Past target** (**Past target only**).
 3. Read a card: the project, the **Work order** number where the claim has one, **⟨done⟩ of ⟨total⟩
    steps**, **Waiting on ⟨role⟩**, and **⟨n⟩ days on this step**. A red pill reads
    **⟨n⟩ days past target**.
@@ -83,9 +86,12 @@ halaman ini untuk melihat apa yang tertahan dan siapa yang harus bertindak.
 
 ## Langkah-langkah
 
-1. Buka **Papan penagihan**. Tiap kolom adalah satu langkah penagihan, dan kolom terakhir adalah
-   **Semua langkah selesai**.
-2. Saring ke satu proyek dengan pemilih **Proyek**, atau biarkan **Semua proyek**.
+1. Buka **Papan penagihan**. Angka **Klaim** menghitung klaim yang terbuka. Dengan **Kelompokkan
+   menurut** pada **Kelompokkan menurut: Langkah**, tiap kolom adalah satu langkah penagihan, dan
+   kolom terakhir adalah **Semua langkah selesai**. **Kelompokkan menurut: Proyek** dan
+   **Kelompokkan menurut: Menunggu** mengelompokkan kartu menurut proyek atau peran yang ditunggu.
+2. Persempit papan dengan **Cari klaim…**, atau gunakan **Tambah filter** untuk menyaring menurut
+   **Proyek**, **Menunggu** atau **Lewat target** (**Past target only**).
 3. Baca kartunya: proyek, nomor **Perintah kerja** bila klaim memilikinya, **⟨done⟩ dari ⟨total⟩
    langkah**, **Menunggu ⟨peran⟩**, dan **⟨n⟩ hari di langkah ini**. Pil merah berbunyi
    **⟨n⟩ hari lewat target**.
