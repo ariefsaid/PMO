@@ -951,7 +951,7 @@ const ProcurementDetails: React.FC = () => {
         menuItems={[...moreMenuItems.filter((item) => !item.danger), ...(followUp ? [{ key: 'follow-up', ...followUp }] : []), ...moreMenuItems.filter((item) => item.danger)]}
         menuLabel={t('procurementRecord:moreActions', 'More procurement actions')}
       >
-        {primaryPo && !poPrintEnabled && <p data-testid="procurement-po-print"><span data-testid="po-print-off">{t('procurement:purchaseOrderPrint.off', 'Printing the purchase order is off. An Admin turns it on in Administration, Accounting, Purchase order printing.')}</span></p>}
+        {primaryPo && !poPrintEnabled && <p data-testid="procurement-po-print"><span data-testid="po-print-off">{t('procurement:purchaseOrderPrint.off', 'Printing the purchase order is off. An Admin turns it on in Administration, Purchasing rules, Purchase order printing.')}</span></p>}
       </RecordHeader>}
     />
   );

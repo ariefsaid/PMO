@@ -2399,7 +2399,7 @@ describe('Procurement detail restructure fixes', () => {
       detailState.data = { ...baseProcurement, purchase_orders: [{ id: 'po-101', po_number: 'PO-101' } as never] };
       renderPage('proc-001');
       expect(screen.queryByTestId('print-purchase-order-inline')).toBeNull();
-      expect(screen.getByTestId('po-print-off')).toHaveTextContent(/An Admin turns it on in Administration, Accounting, Purchase order printing/);
+      expect(screen.getByTestId('po-print-off')).toHaveTextContent(/An Admin turns it on in Administration, Purchasing rules, Purchase order printing/);
     });
   });
 

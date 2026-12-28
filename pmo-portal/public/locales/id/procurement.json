@@ -1019,7 +1019,7 @@
     "signature": "Tanda tangan",
     "signatureDate": "Tanggal",
     "section": "Pesanan pembelian",
-    "off": "Cetak pesanan pembelian belum aktif. Admin mengaktifkannya di Administrasi, Akuntansi, Cetak pesanan pembelian.",
+    "off": "Cetak pesanan pembelian belum aktif. Admin mengaktifkannya di Administrasi, Aturan pembelian, Pencetakan pesanan pembelian.",
     "discipline": "Disiplin",
     "priceMissing": "Harga belum dicatat",
     "totalUnavailable": "Total belum tersedia: sebagian nilai baris belum dicatat",
@@ -1125,7 +1125,7 @@
   "billHold": {
     "rule": {
       "title": "Tagihan ini tertahan oleh aturan pembelian.",
-      "body": "Organisasi Anda mewajibkan penerimaan barang sebelum invoice supplier. Catat penerimaan barang dulu. Admin dapat mengubah aturan ini di Administrasi, Akuntansi, Aturan pembelian."
+      "body": "Organisasi Anda mewajibkan penerimaan barang sebelum invoice supplier. Catat penerimaan barang dulu. Admin dapat mengubah aturan ini di Administrasi, Persetujuan pengeluaran, Aturan pembelian."
     },
     "match": {
       "title": "Pembayaran tertahan sampai tagihan ini cocok.",

@@ -32,7 +32,7 @@ test('JOB-PU20 Finance is told where the Admin sets the site cash limit, the Adm
     await pickComboboxOption(dialog, page, /Custodian/, 'first');
     await dialog.getByLabel(/^Limit/).fill('5000000');
     await dialog.getByRole('button', { name: 'Set up site cash' }).click();
-    await expect(dialog).toContainText(/Administration, Accounting, Purchase rules/, { timeout: 15_000 });
+    await expect(dialog).toContainText(/Administration, Spend approvals, Purchase rules/, { timeout: 15_000 });
     await expect(dialog).toContainText(/An Admin sets it/);
     await expect(dialog).not.toContainText(/procurement limit/i);
 
