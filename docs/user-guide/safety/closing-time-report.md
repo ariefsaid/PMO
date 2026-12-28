@@ -10,15 +10,13 @@ of the validated site days.
 
 ## Who can do this
 
-- **View** the report: every active member of the organisation, once an administrator turns it
-  on.
+- **View** the report: every active member of the organisation.
 - **Set it up:** in **Administration → Project setup → Issues**, under **Issue closing-time report**, choose
   the default grouping and map issue types to named department groups.
 
 ## Where to find it
 
-Open **Incidents** from the menu and choose **Closing-time report**. (While the report is off,
-the button does not appear; the register remains.)
+Open **Incidents** from the menu and choose **Closing-time report**.
 
 ## Steps
 
@@ -47,8 +45,6 @@ the button does not appear; the register remains.)
 
 ## Common errors and what to do
 
-- **"The closing-time report is not enabled for this organisation. An administrator can enable
-  it in Administration."** — ask an administrator to turn it on.
 - **"The report cannot be shown"** ("Your role cannot view this report. Ask an administrator
   for access.") — ask an administrator for access.
 - **"No issue data in this period"** — widen the date range or switch the grouping.
@@ -74,15 +70,13 @@ terhenti, dan jam efektif dari hari-hari laporan yang tervalidasi.
 
 ## Siapa yang dapat melakukannya
 
-- **Melihat** laporannya: semua anggota organisasi yang aktif, setelah administrator
-  mengaktifkannya.
+- **Melihat** laporannya: semua anggota organisasi yang aktif.
 - **Menyiapkannya:** di **Administrasi → Pengaturan proyek → Masalah**, pada **Laporan waktu penyelesaian isu**,
   pilih pengelompokan bawaan dan petakan jenis isu ke nama grup departemen.
 
 ## Di mana menemukannya
 
-Buka **Insiden** dari menu dan pilih **Laporan waktu penyelesaian**. (Selama laporannya
-dimatikan, tombolnya tidak muncul; daftarnya tetap ada.)
+Buka **Insiden** dari menu dan pilih **Laporan waktu penyelesaian**.
 
 ## Langkah-langkah
 
@@ -112,8 +106,6 @@ dimatikan, tombolnya tidak muncul; daftarnya tetap ada.)
 
 ## Kesalahan umum dan cara mengatasinya
 
-- **"Laporan waktu penyelesaian tidak diaktifkan untuk organisasi ini. Administrator dapat
-  mengaktifkannya di menu Administrasi."** — minta administrator mengaktifkannya.
 - **"Laporan tidak dapat ditampilkan"** ("Peran Anda tidak dapat melihat laporan ini. Minta
   akses ke administrator.") — minta akses ke administrator.
 - **"Tidak ada data isu pada periode ini"** — perlebar rentang tanggalnya atau ganti

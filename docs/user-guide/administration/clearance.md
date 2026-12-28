@@ -16,8 +16,7 @@ Project Manager and HR Officer can read the checklist and see who is cleared.
 
 ## Where to find it
 
-There are two places. Both appear only while the **People and crews** module is on and the clearance
-checklist is turned on.
+There are two places. Both appear only while the **People and crews** module is on.
 
 - **Clearance** (under **HR** in the menu) shows the checklist items and **Who is cleared**. Each
   person's checklist opens from **Who is cleared**, or from the person's record (open the person from
@@ -120,8 +119,7 @@ lolos.
 
 ## Di mana menemukannya
 
-Ada dua tempat. Keduanya muncul hanya selama modul **Orang dan kru** menyala dan daftar periksa izin
-ke lokasi diaktifkan.
+Ada dua tempat. Keduanya muncul hanya selama modul **Orang dan kru** menyala.
 
 - **Izin ke lokasi** (di grup **SDM** pada menu) menampilkan butir daftar periksa dan **Siapa yang
   lolos**. Daftar periksa setiap orang dibuka dari **Siapa yang lolos**, atau dari catatan orangnya
