@@ -53,7 +53,7 @@ const renderRail = (entry = '/', drawer = false) =>
     </MemoryRouter></AuthContext.Provider>,
   );
 
-beforeEach(() => { roleState.role = 'Executive'; localStorage.clear(); });
+beforeEach(() => { roleState.role = 'Executive'; localStorage.clear(); sessionStorage.clear(); });
 
 const geometry = { scrollHeight: 1200, clientHeight: 500 };
 let scrollBy: ReturnType<typeof vi.fn>;
@@ -153,6 +153,16 @@ describe('Rail "More below" button', () => {
     fireEvent.scroll(region());
     expect(more()).toBeNull();
     expect(document.activeElement?.tagName).toBe('A');
+  });
+
+  it('hands focus to a visible destination when the last group is closed', () => {
+    localStorage.setItem('shell.navigation.collapsedGroups', '["HR"]');
+    renderRail();
+    more()!.focus();
+    region().scrollTop = 700;
+    fireEvent.scroll(region());
+    expect(document.activeElement?.tagName).toBe('A');
+    expect(document.activeElement?.closest('[hidden]')).toBeNull();
   });
 
   it('adds no clipping: links stay clickable and unhidden', () => {

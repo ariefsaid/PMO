@@ -56,7 +56,7 @@ const renderRail = (entry = '/', drawer = false) =>
 beforeEach(() => { roleState.role = 'Executive'; });
 
 describe('Rail navigation groups', () => {
-  beforeEach(() => localStorage.removeItem('shell.navigation.collapsedGroups'));
+  beforeEach(() => { localStorage.removeItem('shell.navigation.collapsedGroups'); sessionStorage.clear(); });
 
   it.each([
     ['Executive', ['/approvals', '/', '/finance', '/finance/billing-board', '/finance/receivables', '/finance/payables', '/finance/reports', '/finance/statements', '/journals', '/imprest', '/sales', '/companies', '/contacts', '/projects', '/work-orders', '/procurement', '/stock', '/equipment', '/equipment/assets', '/site-reports', '/incidents', '/meetings', '/calendar', '/timesheets', '/expenses', '/material-requests', '/people', '/crews', '/expiring-documents']],
@@ -210,6 +210,43 @@ describe('Rail navigation groups', () => {
     expect(delivery).toHaveAttribute('aria-expanded', 'true');
     expect(delivery).not.toHaveAccessibleDescription('Contains the current page');
     expect(delivery.className).not.toEqual(expect.stringContaining('bg-accent'));
+  });
+
+  it('keeps the current page\'s group closed when the drawer is opened again', async () => {
+    const first = renderRail('/projects', true);
+    await userEvent.click(screen.getByRole('button', { name: 'Delivery' }));
+    first.unmount();
+    renderRail('/projects', true);
+    expect(screen.getByRole('button', { name: 'Delivery' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens the group again when the person leaves it and comes back', async () => {
+    const first = renderRail('/projects');
+    await userEvent.click(screen.getByRole('button', { name: 'Delivery' }));
+    first.unmount();
+    renderRail('/').unmount();
+    renderRail('/projects');
+    expect(screen.getByRole('button', { name: 'Delivery' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('still folds when the browser blocks storage', async () => {
+    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+    try {
+      renderRail('/projects');
+      await userEvent.click(screen.getByRole('button', { name: 'Finance' }));
+      expect(screen.getByRole('button', { name: 'Finance' })).toHaveAttribute('aria-expanded', 'false');
+    } finally { get.mockRestore(); set.mockRestore(); }
+  });
+
+  it('opens the landing group in the rail and the drawer together without a React warning', () => {
+    localStorage.setItem('shell.navigation.collapsedGroups', '["Delivery"]');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(<MemoryRouter initialEntries={['/projects']}><Rail /><RailDrawerContext.Provider value><Rail /></RailDrawerContext.Provider></MemoryRouter>);
+      for (const heading of screen.getAllByRole('button', { name: 'Delivery' })) expect(heading).toHaveAttribute('aria-expanded', 'true');
+      expect(error).not.toHaveBeenCalled();
+    } finally { error.mockRestore(); }
   });
 
   it('keeps the full ordered groups available to an Engineer', () => {

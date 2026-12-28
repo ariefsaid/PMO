@@ -87,9 +87,23 @@ function saveCollapsedGroups(groups: Set<NavigationGroup>): void {
   try {
     window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify([...groups]));
   } catch {
-    // The in-memory state still applies when storage is unavailable.
+    // Storage is blocked or full: the event below still carries the choice to every mounted rail.
   }
-  window.dispatchEvent(new Event(NAV_GROUPS_CHANGED_EVENT));
+  window.dispatchEvent(new CustomEvent(NAV_GROUPS_CHANGED_EVENT, { detail: groups }));
+}
+
+/** The group the person last landed in, kept for this browser tab: the drawer mounts a new rail each time it opens. */
+const LANDED_GROUP_STORAGE_KEY = 'shell.navigation.landedGroup';
+
+/** Records the landing and says whether it is a new one. */
+function landedInNewGroup(group: NavigationGroup | undefined): boolean {
+  try {
+    if (window.sessionStorage.getItem(LANDED_GROUP_STORAGE_KEY) === (group ?? '')) return false;
+    window.sessionStorage.setItem(LANDED_GROUP_STORAGE_KEY, group ?? '');
+  } catch {
+    // Storage is blocked: each mounted rail opens the current group once.
+  }
+  return true;
 }
 
 /** Height the "More below" button can cover at the foot of the list (44px on touch screens). The list's `scroll-pb-11` is the same length. */
@@ -222,7 +236,6 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const mayOrderPurchases = useMayOrderPurchases(afterFirstData);
   const railId = useId().replaceAll(':', '');
   const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
-  const [openedForGroup, setOpenedForGroup] = useState<NavigationGroup | undefined>(undefined);
   const scrollRegionRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -249,11 +262,16 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     scrollRegionRef.current?.closest('nav')?.querySelector<HTMLElement>('a[href]:not([aria-disabled="true"])')?.focus();
   }, [inDrawer, listExists]);
   useEffect(() => {
-    const onChange = () => setCollapsedGroups(readCollapsedGroups());
+    const onChange = (event: Event) => setCollapsedGroups((event as CustomEvent<Set<NavigationGroup>>).detail);
     const onStorage = (event: StorageEvent) => {
-      if (event.key === NAV_GROUPS_STORAGE_KEY) onChange();
+      if (event.key === NAV_GROUPS_STORAGE_KEY) setCollapsedGroups(readCollapsedGroups());
     };
     window.addEventListener(NAV_GROUPS_CHANGED_EVENT, onChange);
+    // Another rail can open the landing group before this one listens: take the saved choice once on mount.
+    setCollapsedGroups((shown) => {
+      const saved = readCollapsedGroups();
+      return saved.size === shown.size && [...saved].every((group) => shown.has(group)) ? shown : saved;
+    });
     window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener(NAV_GROUPS_CHANGED_EVENT, onChange);
@@ -262,6 +280,19 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   }, []);
 
   const items = role ? visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may }) : [];
+  // An item can arrive after its entitlement read, so a page's group falls back to the full list: a late item is not a new landing.
+  const holdsPage = (item: NavItem) =>
+    item.group && (pathInItem(location.pathname, item.to) || railParentForPath(location.pathname) === item.to);
+  const currentGroup = (items.find(holdsPage) ?? ALL_ITEMS.find(holdsPage))?.group;
+  // Landing on a page inside a closed group opens that group once. After that every heading toggles,
+  // the current page's group included, so the arrow always does what it shows.
+  useLayoutEffect(() => {
+    if (!landedInNewGroup(currentGroup) || !currentGroup) return;
+    const stored = readCollapsedGroups();
+    if (!stored.delete(currentGroup)) return;
+    setCollapsedGroups(stored);
+    saveCollapsedGroups(stored);
+  }, [currentGroup]);
   const itemKey = JSON.stringify([items.map((item) => item.to), (userViews ?? []).slice(0, MAX_NAV_VIEWS).map((view) => view.id), [...collapsedGroups].sort(), functionKey, isOperator, holdsPersonDocuments]);
   useLayoutEffect(() => {
     const region = scrollRegionRef.current;
@@ -293,7 +324,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       const more = region.scrollHeight - region.scrollTop - region.clientHeight > 1;
       // The button disappears at the end of the list: keyboard focus moves to the last destination, not to the page.
       if (!more && moreRef.current && document.activeElement === moreRef.current) {
-        const links = region.querySelectorAll<HTMLElement>('a[href]');
+        const links = [...region.querySelectorAll<HTMLElement>('a[href]')].filter((link) => !link.closest('[hidden]'));
         links[links.length - 1]?.focus({ preventScroll: true });
       }
       setHasMoreBelow(more);
@@ -312,20 +343,6 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   }, [itemKey]);
   if (!role) return null;
 
-  const currentGroup = items.find((item) =>
-    item.group && (pathInItem(location.pathname, item.to) || railParentForPath(location.pathname) === item.to),
-  )?.group;
-  // Landing on a page inside a closed group opens that group once. After that every heading toggles,
-  // the current page's group included, so the arrow always does what it shows.
-  if (currentGroup !== openedForGroup) {
-    setOpenedForGroup(currentGroup);
-    if (currentGroup && collapsedGroups.has(currentGroup)) {
-      const next = new Set(collapsedGroups);
-      next.delete(currentGroup);
-      setCollapsedGroups(next);
-      saveCollapsedGroups(next);
-    }
-  }
   const toggleGroup = (group: NavigationGroup) => {
     const next = new Set(collapsedGroups);
     if (next.has(group)) next.delete(group);
