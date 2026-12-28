@@ -147,13 +147,12 @@ describe('Rail "More below" button', () => {
 
   it('keeps keyboard focus on a link clear of the button, and hands focus on when the button goes away', () => {
     renderRail();
-    expect(region().className).toEqual(expect.stringContaining('scroll-pb-8'));
+    expect(region().className).toEqual(expect.stringContaining('scroll-pb-11'));
     more()!.focus();
     region().scrollTop = 700;
     fireEvent.scroll(region());
     expect(more()).toBeNull();
     expect(document.activeElement?.tagName).toBe('A');
-    expect(region().className).not.toEqual(expect.stringContaining('scroll-pb-8'));
   });
 
   it('adds no clipping: links stay clickable and unhidden', () => {
@@ -161,6 +160,25 @@ describe('Rail "More below" button', () => {
     for (const link of screen.getAllByRole('link')) {
       expect(link.style.opacity).toBe('');
       expect(link.style.pointerEvents).toBe('');
+    }
+  });
+
+  it('brings the current page clear of the button when the button would cover it', async () => {
+    const scrollIntoView = vi.fn();
+    const originalScroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    // The list ends at 500 and the button covers 468 to 500: a link at 466 to 498 is inside the list and still hidden.
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.hasAttribute('data-rail-scroll-region')) return new DOMRect(0, 0, 250, 500);
+      if (this.getAttribute('aria-current') === 'page') return new DOMRect(0, 466, 250, 32);
+      return new DOMRect(0, 0, 0, 0);
+    });
+    try {
+      renderRail('/stock');
+      await vi.waitFor(() => expect(scrollIntoView.mock.contexts).toContain(screen.getByRole('link', { name: 'Stock' })));
+    } finally {
+      rect.mockRestore();
+      Element.prototype.scrollIntoView = originalScroll;
     }
   });
 });

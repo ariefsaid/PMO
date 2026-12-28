@@ -92,6 +92,9 @@ function saveCollapsedGroups(groups: Set<NavigationGroup>): void {
   window.dispatchEvent(new Event(NAV_GROUPS_CHANGED_EVENT));
 }
 
+/** Height the "More below" button can cover at the foot of the list (44px on touch screens). The list's `scroll-pb-11` is the same length. */
+const MORE_BELOW_CLEARANCE = 44;
+
 /** The two items that get stage-aware active-state overrides on `/projects/:id`. */
 const STAGE_AWARE_PATHS = new Set(['/projects', '/sales']);
 
@@ -275,7 +278,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       // fall through to the reveal rather than treating the empty rect as "already visible".
       const link = active.getBoundingClientRect();
       const box = region.getBoundingClientRect();
-      if ((link.width > 0 || link.height > 0) && link.top >= box.top && link.bottom <= box.bottom) return;
+      if ((link.width > 0 || link.height > 0) && link.top >= box.top && link.bottom <= box.bottom - MORE_BELOW_CLEARANCE) return;
       active.scrollIntoView?.({ block: 'nearest' });
     };
     // After paint, so the scroll (which forces layout) never sits between navigation and the
@@ -591,8 +594,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
             ref={scrollRegionRef}
             data-rail-scroll-region
             onFocusCapture={event => event.target.scrollIntoView?.({ block: "nearest" })}
-            // The "More below" button covers the foot: a focused link scrolls clear of it.
-            className={cn('min-h-0 h-full overflow-y-auto px-2 pb-2 pt-1', hasMoreBelow && 'scroll-pb-8')}
+            // The "More below" button covers the foot: a focused or current link scrolls clear of it.
+            className="min-h-0 h-full overflow-y-auto scroll-pb-11 px-2 pb-2 pt-1"
           >
           <div ref={contentRef}>
             {items.filter((item) => item.to === '/').map(renderItem)}
@@ -625,7 +628,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
                     <span>{groupLabels[group]}</span>
                     <Icon
                       name="chev"
-                      className={cn('ml-auto !size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', expanded && 'rotate-90')}
+                      className={cn('ml-auto !size-4 shrink-0 text-foreground transition-transform motion-reduce:transition-none', expanded && 'rotate-90')}
                     />
                   </button>
                   {holdsCurrent && (
@@ -670,7 +673,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
               ref={moreRef}
               type="button"
               onClick={scrollDown}
-              className="touch-target absolute inset-x-0 bottom-0 flex h-8 items-center justify-center gap-1.5 border-t border-border bg-surface-panel text-control font-medium text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="touch-target absolute inset-x-0 bottom-0 flex h-8 items-center justify-center gap-1.5 border-t border-border bg-surface-panel text-control font-medium text-foreground hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
               <span>{t('shell.rail.moreBelow', 'More below')}</span>
               <Icon name="chev" className="!size-4 rotate-90" />

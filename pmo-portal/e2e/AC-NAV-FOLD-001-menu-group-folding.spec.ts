@@ -23,7 +23,7 @@ test('AC-NAV-FOLD-001: an Executive folds Finance by its row, the choice survive
   await expect(nav.getByRole('button', { name: 'Finance', exact: true })).toHaveAttribute('aria-expanded', 'false');
   await expect(nav.getByRole('link', { name: 'Receivables' })).toBeHidden();
 
-  await nav.getByText('Finance', { exact: true }).click();
+  await nav.getByRole('button', { name: 'Finance', exact: true }).getByText('Finance').click();
   await expect(nav.getByRole('button', { name: 'Finance', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await nav.getByRole('link', { name: 'Receivables' }).click();
   await expect(page).toHaveURL(/\/finance\/receivables/);
