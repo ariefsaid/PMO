@@ -22,6 +22,9 @@ export interface LedgerProvenanceProps {
 const FRESHNESS: Record<OdooLedgerState, StatusVariant> = { fresh: 'won', stale: 'warn', 'catching-up': 'progress', unavailable: 'lost' };
 
 /** Debits and credits side by side: income credits must not net against costs into one signed figure. */
+/** `get_odoo_ledger_health` names at most this many accounts. The amounts and the line count cover all of them. */
+const NAMED_ACCOUNT_LIMIT = 20;
+
 function Remainder({ group, text }: { group: OdooAmountGroup | null | undefined; text: (debit: string, credit: string, count: number) => string }) {
   if (!group || group.count === 0) return null;
   return <li>{text(formatLedgerAmount(group.debit), formatLedgerAmount(group.credit), group.count)}</li>;
@@ -42,6 +45,8 @@ export function LedgerProvenance({ state, asOf, check, unmapped, unattributed, u
     else if (check.status === 'matches') reconciliation = { variant: 'won', label: t('odooLedger.check.matches', 'Matches Odoo') };
     else reconciliation = { variant: 'lost', label: t('odooLedger.check.differs', 'Differs from Odoo') };
   }
+  const names = (unmapped?.accounts ?? []).join(', ') || '—';
+  const accountNames = (unmapped?.accounts ?? []).length >= NAMED_ACCOUNT_LIMIT ? t('odooLedger.remainder.firstAccounts', 'first {{n}}: {{accounts}}', { n: NAMED_ACCOUNT_LIMIT, accounts: names }) : names;
   const hasRemainder = Boolean((unmapped && unmapped.count > 0) || (unattributed && unattributed.count > 0) || (unlinked && unlinked.count > 0));
   return (
     <section className={className} aria-label={t('odooLedger.provenance.aria', 'Where these figures come from')} data-testid="ledger-provenance">
@@ -73,7 +78,7 @@ export function LedgerProvenance({ state, asOf, check, unmapped, unattributed, u
       )}
       {hasRemainder && (
         <ul className="mt-2 space-y-0.5 text-sm text-muted-foreground" aria-label={t('odooLedger.remainder.aria', 'Amounts not counted in a category or project')}>
-          <Remainder group={unmapped} text={(debit, credit, count) => t('odooLedger.remainder.unmapped', 'Accounts without a budget category ({{accounts}}): debits {{debit}}, credits {{credit}} ({{count}} lines). Not counted in any category.', { debit, credit, count, accounts: (unmapped?.accounts ?? []).join(', ') || '—' })} />
+          <Remainder group={unmapped} text={(debit, credit, count) => t('odooLedger.remainder.unmapped', 'Accounts without a budget category ({{accounts}}): debits {{debit}}, credits {{credit}} ({{count}} lines). Not counted in any category.', { debit, credit, count, accounts: accountNames })} />
           <Remainder group={unattributed} text={(debit, credit, count) => t('odooLedger.remainder.unattributed', 'Belong to no project: debits {{debit}}, credits {{credit}} ({{count}} lines).', { debit, credit, count })} />
           <Remainder group={unlinked} text={(debit, credit, count) => t('odooLedger.remainder.unlinked', 'In cost accounts no project is linked to: debits {{debit}}, credits {{credit}} ({{count}} lines).', { debit, credit, count })} />
         </ul>

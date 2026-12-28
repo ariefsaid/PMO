@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
+import { refuseCutList } from '@/src/lib/pagedRead';
 import { toStorageAppError } from '@/src/lib/storageError';
 
 /**
@@ -86,7 +87,7 @@ export async function listCheckInRequests(): Promise<CheckInRequest[]> {
   if (error) throw toAppError(error);
   // `returns table` states no nullability, so the generated row marks every column NOT NULL; the crew, its name, the
   // distance, the accuracy and the area are genuinely absent without a position, and the outcome is bounded by the database's own case.
-  return (data ?? []).map((row) => ({
+  return refuseCutList(data).map((row) => ({
     id: row.id, work_order_id: row.work_order_id, work_order_title: row.work_order_title, worker_name: row.worker_name,
     crew_id: row.crew_id ?? null, crew_name: row.crew_name ?? null, work_date: row.work_date, hours: row.hours,
     outcome: row.outcome as CheckInOutcome, distance_m: row.distance_m ?? null, accuracy_m: row.accuracy_m ?? null,

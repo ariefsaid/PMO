@@ -128,7 +128,7 @@ function applyFilters<Q extends { eq: (column: string, value: string) => Q; or: 
   return out;
 }
 
-/** The non-paged list (inbox, Engineer home, New claim): the newest 200 with a truncation flag. */
+/** The non-paged list (inbox, Engineer home): the newest 200 with a truncation flag. */
 export async function listExpenseClaims(
   filters: ExpenseClaimFilters = {},
 ): Promise<{ rows: ExpenseClaimWithRefs[]; truncated: boolean }> {

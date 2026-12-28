@@ -88,7 +88,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const zeroCostTagSet = useMemo(() => new Set(zeroCostTagIds), [zeroCostTagIds]);
   const itemsEnabled = needsChoices && zeroCostTagIds.length > 0;
   const items = useStockItems(
-    { tagIds: zeroCostTagIds, limit: 1000 },
+    { tagIds: zeroCostTagIds },
     { enabled: itemsEnabled },
   );
   const units = useStockUnits(false, { enabled: needsChoices });

@@ -631,6 +631,28 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     expect(mockIntegrationsRepo.searchConnectStaged).toHaveBeenCalledWith('erpnext', 'party', 'Mutiara');
   });
 
+  it('a search that returns its limit of 20 records says that more can exist; a shorter result does not', async () => {
+    mockIntegrationsRepo.getConnectStatus.mockResolvedValue(readyStatus([
+      { kind: 'party', pmo_count: 1, erp_count: 2, linked_count: 0, inactive_erp_count: 0, scenario: 'S-D', accepted_at: null },
+    ]));
+    mockIntegrationsRepo.listConnectProposals.mockResolvedValue({ proposals: [
+      { id: 'cut-search', kind: 'party', outcome: 'review', reason: 'ambiguous', pmo_ids: ['pmo-1'], external_ids: ['candidate-1', 'candidate-2'], reason_text: null, snapshot: {}, state: 'open' },
+    ], nextAfterId: null });
+    mockIntegrationsRepo.searchConnectStaged.mockImplementation((_tier, _kind, query) => Promise.resolve(
+      Array.from({ length: query === 'Supplier' ? 20 : 1 }, (_, k) => ({ external_id: `s-${k}`, name: `Supplier ${k}`, code: `S-${k}` })),
+    ));
+    renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
+    fireEvent.click(within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: 'Review list' }));
+    const row = await screen.findByTestId('connect-review-list-row-cut-search');
+    fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
+    fireEvent.click(within(row).getByRole('combobox', { name: 'Search records' }));
+    fireEvent.change(await pickerSearch(), { target: { value: 'Supplier' } });
+    const notice = 'Showing the first 20 records. Type more of the name or code to find another.';
+    expect(await within(row).findByText(notice)).toBeInTheDocument();
+    fireEvent.change(await pickerSearch(), { target: { value: 'Supplier 0' } });
+    await waitFor(() => expect(within(row).queryByText(notice)).toBeNull());
+  });
+
   it('FR-ECA-018 typed search replaces old results immediately and ignores late responses', async () => {
     let resolveMutiara: ((rows: Array<{ external_id: string; name: string; code: string }>) => void) | undefined;
     let resolveLatest: ((rows: Array<{ external_id: string; name: string; code: string }>) => void) | undefined;

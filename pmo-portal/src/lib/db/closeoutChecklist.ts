@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError } from '@/src/lib/appError';
-import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { fetchAllRowsByKeyset, refuseCutList } from '@/src/lib/pagedRead';
 
 /**
  * Work-order close-out checklist DAL (#2593; migrations 1400–1402). Every write is a SECURITY DEFINER RPC (no client write
@@ -149,7 +149,7 @@ export async function listOpenCloseoutDue(): Promise<OpenCloseoutDueRow[]> {
 export async function getWaitingCloseoutItems(): Promise<WaitingCloseoutItem[]> {
   const { data, error } = await supabase.rpc('my_waiting_closeout_items');
   if (error) fail(error);
-  return (data ?? []).map((r) => ({
+  return refuseCutList(data).map((r) => ({
     itemId: r.item_id, workOrderId: r.work_order_id, projectId: r.project_id, projectName: r.project_name,
     workOrderLabel: r.work_order_label, itemName: r.item_name, dueOn: r.due_on ?? null,
   }));

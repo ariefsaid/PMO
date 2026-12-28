@@ -470,6 +470,7 @@
       "change": "Change",
       "searchRecords": "Search records",
       "searchNameOrCode": "Search by name or code",
+      "searchCut": "Showing the first {{count}} records. Type more of the name or code to find another.",
       "recordNoun": "record",
       "addStagedAsNew": "Add {{name}} as new",
       "addAsNew": "Add as new in PMO",

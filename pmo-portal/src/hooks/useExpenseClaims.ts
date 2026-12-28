@@ -26,8 +26,11 @@ export interface ExpenseClaimAwaiting {
   route: ExpenseClaimRoute | null;
 }
 
-export function useExpenseClaims(filters: ExpenseClaimFilters = {}) {
-  return useOrgQuery(['expense-claims', filters], () => repositories.expenseClaim.list(filters));
+/** The newest 200 claims of a filter, with `truncated`. `every` reads all of them instead, for a caller that needs the older ones. */
+export function useExpenseClaims(filters: ExpenseClaimFilters = {}, { every = false }: { every?: boolean } = {}) {
+  return useOrgQuery(every ? ['expense-claims', filters, 'every'] : ['expense-claims', filters], async () => (
+    every ? { rows: await repositories.expenseClaim.listEvery(filters), truncated: false } : repositories.expenseClaim.list(filters)
+  ));
 }
 
 /**

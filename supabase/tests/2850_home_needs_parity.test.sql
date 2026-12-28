@@ -1,7 +1,7 @@
 -- 2846_waiting_for_you_count.test.sql
 -- The badge's ONE count read (#3043): per role, my_waiting_for_you_count() sums exactly the population
 -- the Approvals inbox builds from its list reads — every arm's SoD, rank and routing rule holds, the
--- 200-row list caps hold, another organisation's rows never count, and a light or inactive account
+-- count has no row limit (3118), another organisation's rows never count, and a light or inactive account
 -- fails the read (never a quiet 0). Arms that ARE existing database reads (leave, BAST, mrq, the
 -- eleven kinds) are counted through those functions, so their rules stay proven by their own tests;
 -- here their wiring into the sum is proven, and the client-mirrored arms (timesheets, expense,
@@ -12,7 +12,7 @@ select no_plan();
 -- Independent oracle: replay the old hook selections under the SAME caller/RLS, then apply the
 -- client selectors procedurally. Never derive this population from my_home_needs or its counts.
 -- The final projection contains the row fields approvalItem actually reads; unused old embeds
--- remain in these input selections so membership, nullable joins and list caps match the client.
+-- remain in these input selections so membership and nullable joins match the client, which reads every row (3118).
 create function pg_temp.old_client_composition() returns setof jsonb
 language plpgsql security invoker set search_path = public, pg_temp as $$
 declare
@@ -47,19 +47,16 @@ begin
   end loop;
 
   if access_level in ('Admin', 'Executive', 'Finance', 'Project Manager') then
-    -- expenseClaim.list reads LIMIT+1 to discover truncation, then retains the first 200 BEFORE
-    -- claimsAwaitingViewer excludes the claimant and applies the independently fetched hints.
+    -- The page reads every Submitted claim, then claimsAwaitingViewer excludes the claimant and applies the independently fetched hints.
     select coalesce(jsonb_agg(to_jsonb(e) || jsonb_build_object('claimant', to_jsonb(c),
       'rejecter', to_jsonb(rejecter), 'project', to_jsonb(p), 'float', to_jsonb(f))
       order by e.created_at desc, e.id desc), '[]') into claim_rows
     from (select * from public.expense_claims where status = 'Submitted'
-          order by created_at desc, id desc limit 201) e
+          order by created_at desc, id desc) e
     left join public.profiles c on c.id = e.claimant_id
     left join public.profiles rejecter on rejecter.id = e.rejected_by
     left join public.projects p on p.id = e.project_id
     left join public.imprest_floats f on f.id = e.imprest_float_id;
-    select coalesce(jsonb_agg(x.value order by x.n), '[]') into claim_rows
-    from jsonb_array_elements(claim_rows) with ordinality x(value, n) where x.n <= 200;
     begin
       select coalesce(jsonb_agg(to_jsonb(r)), '[]') into hint_rows from public.get_expense_claim_approval_routes(
         array(select (c->>'id')::uuid from jsonb_array_elements(claim_rows) c)) r;
@@ -78,11 +75,11 @@ begin
       end if;
     end loop;
 
-    -- listAwaitingImprest + availablePlanActions: cap the old left-embedded list first.
+    -- listAwaitingImprest + availablePlanActions, over every Submitted plan.
     for row_record in
       select p.*, to_jsonb(f) as float from public.imprest_plans p
       left join public.imprest_floats f on f.id = p.float_id
-      where p.status = 'Submitted' order by p.submitted_at limit 200
+      where p.status = 'Submitted' order by p.submitted_at
     loop
       if row_record.float is null or row_record.float = 'null'::jsonb then continue; end if;
       if row_record.author_id = viewer or row_record.float->>'custodian_id' = viewer::text then continue; end if;
@@ -90,11 +87,11 @@ begin
         'createdAt', coalesce(row_record.submitted_at::text, ''), 'row', to_jsonb(row_record));
     end loop;
     -- availableReplenishmentActions: Requested can be approved; Approved can be paid only by
-    -- someone other than its approver, requester and custodian. The old list cap is still first.
+    -- someone other than its approver, requester and custodian.
     for row_record in
       select r.*, to_jsonb(f) as float from public.imprest_replenishments r
       left join public.imprest_floats f on f.id = r.float_id
-      where r.status in ('Requested', 'Approved') order by r.requested_at limit 200
+      where r.status in ('Requested', 'Approved') order by r.requested_at
     loop
       if access_level not in ('Admin', 'Finance') then continue; end if;
       if row_record.float is null or row_record.float = 'null'::jsonb then continue; end if;
@@ -257,11 +254,9 @@ insert into work_orders (id, org_id, project_id, title, status, tax_treatment, t
 insert into work_order_acceptances (id, org_id, project_id, work_order_id, acceptance_date, status, prepared_by) values
   ('28500000-0000-0000-0000-000000000dc1','28500000-0000-0000-0000-00000000000a','28500000-0000-0000-0000-00000000000c','28500000-0000-0000-0000-0000000000db','2026-11-27','Draft','28500000-0000-0000-0000-0000000000a5');
 
--- ── org B seeds: the 200-cap, the cap/self order, and Odoo-owned revenue ─────────────
--- 201 Submitted claims by b2 (oldest first) PLUS the Admin's own claim as the NEWEST row: the
--- inbox caps the claimant-agnostic list at 200 FIRST, so the Admin's own claim sits INSIDE the cap
--- and one of b2's claims falls out; the self-SoD applies only after. 199 others for the Admin —
--- never 200.
+-- ── org B seeds: more than 200 claims, the caller's own claim, and Odoo-owned revenue ─────────────
+-- 201 Submitted claims by b2 plus the Admin's own claim as the newest row. The count used to stop at 200
+-- rows (3118 removed that limit). The Admin sees all 201 claims of b2 and never their own claim.
 insert into expense_claims (id, org_id, title, claimant_id, status, created_at)
 select ('28500000-0000-0000-0000-0000000b' || lpad(g::text, 4, '0'))::uuid, '28500000-0000-0000-0000-00000000000b', 'cap ' || g,
        '28500000-0000-0000-0000-0000000000b2', 'Submitted', '2026-01-01 00:00Z'::timestamptz + (g || ' minutes')::interval
@@ -332,12 +327,12 @@ select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bi
   (select count(*) from public.leave_requests_visible() where can_decide),
   'Engineer: own requests, claims and sheets never count; rank keeps the rest away');
 
--- Org B: the 200-row expense cap holds and the ERP tier owns the invoice arm.
+-- Org B: every expense claim counts and the ERP tier owns the invoice arm.
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bigint, (199 + 1)::bigint, 'Org B Admin: cap FIRST (claimant-agnostic 200 newest), own newest claim dropped after — 199 of 201 others + the Odoo draft, never the PMO copy');
+select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bigint, (201 + 1)::bigint, 'Org B Admin: all 201 claims of others + the Odoo draft, never the PMO copy and never their own claim');
 
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b3","role":"authenticated"}';
-select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bigint, 200::bigint, 'Org B PM: the cap includes the Admin''s own claim (claimant-agnostic), no invoice role');
+select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bigint, 202::bigint, 'Org B PM: every claim, the Admin''s own claim included, no invoice role');
 
 -- Org C: the procurement mirror. For each caller, the arm equals the route read's own predicate —
 -- the rank gate, the requester SoD and the route kinds — with the route read called under the same
@@ -375,7 +370,7 @@ select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bi
 
 -- Isolation: org A's rows never reach org B or C.
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bigint, 200::bigint, 'Org B Admin: exactly org B''s 199 capped claims + 1 ERP draft — no org A kind leaks in');
+select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bigint, 202::bigint, 'Org B Admin: exactly org B''s 201 claims + 1 ERP draft — no org A kind leaks in');
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c1","role":"authenticated"}';
 select is_empty($sql$
   select e from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
@@ -530,19 +525,19 @@ set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b1","r
 select results_eq(
   $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='timesheets' order by e->>'key'$actual$,
   $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='timesheets' order by e->>'key'$legacy$,
-  'AC-S21-DIFF Other-org Admin (capped claims and Odoo) timesheets: rows match old client SELECTs and selectors');
+  'AC-S21-DIFF Other-org Admin (more than 200 claims and Odoo) timesheets: rows match old client SELECTs and selectors');
 select results_eq(
   $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='expense' order by e->>'key'$actual$,
   $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='expense' order by e->>'key'$legacy$,
-  'AC-S21-DIFF Other-org Admin (capped claims and Odoo) expense: rows match old client SELECTs and selectors');
+  'AC-S21-DIFF Other-org Admin (more than 200 claims and Odoo) expense: rows match old client SELECTs and selectors');
 select results_eq(
   $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='imprest' order by e->>'key'$actual$,
   $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='imprest' order by e->>'key'$legacy$,
-  'AC-S21-DIFF Other-org Admin (capped claims and Odoo) imprest: rows match old client SELECTs and selectors');
+  'AC-S21-DIFF Other-org Admin (more than 200 claims and Odoo) imprest: rows match old client SELECTs and selectors');
 select results_eq(
   $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='invoice' order by e->>'key'$actual$,
   $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='invoice' order by e->>'key'$legacy$,
-  'AC-S21-DIFF Other-org Admin (capped claims and Odoo) invoice: rows match old client SELECTs and selectors');
+  'AC-S21-DIFF Other-org Admin (more than 200 claims and Odoo) invoice: rows match old client SELECTs and selectors');
 
 -- Compare the queue for two callers with the same presentation settings.
 reset role;
@@ -678,7 +673,7 @@ select is_empty($sql$select * from pg_temp.non_null_money_paths(public.my_home_n
   'AC-S21-PRICE queue-only snapshot has no non-null amount/total/value key at any object or array depth');
 select throws_ok($sql$select public.my_home_needs('Finance')$sql$, '42501', 'Home role is unavailable', 'presentation parameter cannot select a higher access home');
 
--- The two site-cash caps precede self-exclusion, exactly as the old client list.
+-- More than 200 site-cash plans and replenishments: every one counts except the caller's own (3118).
 reset role;
 insert into imprest_plans (org_id, float_id, month, status, author_id, submitted_at)
 select '28500000-0000-0000-0000-00000000000a', '28500000-0000-0000-0000-0000000000f1',
@@ -694,8 +689,8 @@ select '28500000-0000-0000-0000-00000000000a', '28500000-0000-0000-0000-00000000
   from generate_series(0, 201) g;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select is((select count(*) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' like 'imprest:plan:%'), 199::bigint, 'plan cap precedes author exclusion');
-select is((select count(*) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' like 'imprest:rep:%'), 199::bigint, 'replenishment cap precedes requester exclusion');
+select is((select count(*) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' like 'imprest:plan:%'), 202::bigint, 'every plan of another author counts');
+select is((select count(*) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' like 'imprest:rep:%'), 203::bigint, 'every replenishment that another person requested counts');
 
 -- AC-S21-004: preserve the sole-member exception; adding a second active member removes it.
 reset role;
@@ -736,7 +731,7 @@ set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c1","r
 select is((public.my_home_needs()->'counts'->>'procurement')::int, 5, 'unavailable procurement hints preserve the legacy unrouted population');
 select is((public.my_home_needs()->'failed') ? 'procurement', false, 'an optional route hint failure is not a failed procurement list');
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is((public.my_home_needs()->'counts'->>'expense')::int, 199, 'unavailable expense hints preserve the same capped claimant-excluded population');
+select is((public.my_home_needs()->'counts'->>'expense')::int, 201, 'unavailable expense hints preserve the same claimant-excluded population');
 select is((public.my_home_needs()->'failed') ? 'expense', false, 'an optional route hint failure is not a failed expense list');
 select * from finish();
 rollback;

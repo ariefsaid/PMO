@@ -31,4 +31,17 @@ describe('Loss block heading', () => {
     expect(headingIn({ data: clientsOnly })).toBe(loading);
     expect(headingIn({ data: withReasons })).toBe(loading);
   });
+
+  it('says that the client list holds only the clients with the most decided deals when the read is full', () => {
+    const clients = (count: number) => Array.from({ length: count }, (_, index) => ({ client_id: `c${index}`, client_name: `Client ${index}`, wins_count: 1, losses_count: 1 }));
+    const show = (count: number) => {
+      state.current = { data: { by_reason: [], by_client: clients(count) }, isPending: false, isError: false, refetch: vi.fn() };
+      return render(<MemoryRouter><LossReasonsCard embedded range={range} /></MemoryRouter>);
+    };
+    const { unmount } = show(9);
+    expect(screen.queryByText(/clients with the most won and lost deals/)).not.toBeInTheDocument();
+    unmount();
+    show(10);
+    expect(screen.getByText('Only the 10 clients with the most won and lost deals are listed.')).toBeInTheDocument();
+  });
 });
