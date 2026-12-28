@@ -18,44 +18,47 @@ Menu → **Delivery** → **Meetings**.
 1. Choose **New meeting**.
 2. Fill in **Title** (required), **When** (the date) and **Time**, **Location** and, when the
    meeting belongs to one, its **Project** (otherwise leave **No project**).
-3. Add the people who attended: choose **Add attendee** and pick members of your organisation;
-   outside people go in as **External guest** with a name, then **Add**. Attendees can read the
-   minutes.
-4. Choose **Save**. The meeting's page opens.
+3. Add the people who attended: under **Attendees**, choose **Add attendee** and pick members of
+   your organisation; outside people go in as **External guest** with a name, then **Add**.
+   Attendees can read the minutes.
+4. If you want, write the **Minutes** on the same page.
+5. Choose **Save meeting**. A message says **Meeting created** and the meeting's page opens.
 
 ### Write the minutes
 
-1. On the meeting's page, the **Minutes** editor is ready to type into.
+1. On the meeting's page, open the **Minutes** tab. Its editor is ready to type into. The
+   **Attendees** list sits under it.
 2. Write the discussion. To turn a line into a task, type `/` and pick **Action item** ("Create a
    task from this line") from the menu, then write the action on that line.
 3. Choose **Save minutes**. A message says **Minutes saved**.
 
 ### Create the action items
 
-1. Choose **Add action item** under the **Action items** list — or create one straight from a
+1. Open the **Action items** tab and choose **Add action item** — or create one straight from a
    minutes line as above.
-2. In the dialog, fill in **Task name**, **Owner** (who owes the action) and **Due date**. The
-   project is fixed to the meeting's project.
-3. Choose **Create task**. The action appears in the meeting's **Action items** table with its
-   status, owner and due date, and in the owner's **My Tasks** list.
+2. In the **New action item** dialog, fill in **Task name**, **Owner** (who owes the action) and
+   **Due date**. The project is fixed to the meeting's project.
+3. Choose **Create task**. A message says **Action item created**. The action appears in the
+   meeting's **Action items** list with its status, owner and due date, and in the owner's
+   **My Tasks** list.
 
 ### Find your own actions
 
 Open **My Tasks** (see [My Tasks](my-tasks.md)); actions from meetings sit in the list. A task
 from a meeting that has no project opens that meeting when you choose its name. To re-read a meeting's minutes, open **Meetings**, use
-the project filter or "Search notes and titles…", and open the meeting.
+**Add filter** (for the project) or "Search notes and titles…", and open the meeting.
 
 ### When a meeting is over
 
-Use **Archive** to move a finished meeting out of the default list ("Show archived" brings it
-back, and **Restore** returns it). Archiving keeps the minutes, attendees and action items
+Use **Archive**, on the meeting's page or in the "⋯" menu of its row, to move a finished meeting
+out of the **All meetings** list. The **Archived** tab shows it again, and **Restore** returns it. Archiving keeps the minutes, attendees and action items
 untouched. Deleting is permanent and refused while any of the meeting's action items still lives
 as an open task.
 
 ## What the result looks like
 
-The meeting's page holds everything in one place: the details, the minutes, the **Action items**
-table (item, status, owner, due date) and the attendee list. Each action lives on as a task that
+The meeting's page holds everything in one place: the details, the **Minutes** tab with the
+attendee list, and the **Action items** tab (item, status, owner, due date). Each action lives on as a task that
 shows its progress — **To do**, **In progress**, **Done**, **Blocked** — on the project's tasks
 board and in the owner's **My Tasks**.
 
@@ -98,44 +101,49 @@ Menu → **Pelaksanaan** → **Rapat**.
 1. Pilih **Rapat baru**.
 2. Isi **Judul** (wajib), **Waktu** (tanggalnya) dan **Jam**, **Lokasi**, dan bila rapatnya milik
    sebuah proyek, **Proyek**-nya (jika tidak, biarkan **Tanpa proyek**).
-3. Tambahkan orang yang hadir: pilih **Tambah peserta** dan pilih anggota organisasi Anda; orang
-   luar dimasukkan sebagai **Tamu eksternal** dengan namanya, lalu **Tambah**. Peserta bisa
-   membaca notulen.
-4. Pilih **Simpan**. Halaman rapatnya terbuka.
+3. Tambahkan orang yang hadir: di bawah **Peserta**, pilih **Tambah peserta** dan pilih anggota
+   organisasi Anda; orang luar dimasukkan sebagai **Tamu eksternal** dengan namanya, lalu
+   **Tambah**. Peserta bisa membaca notulen.
+4. Bila mau, tulis **Notulen** di halaman yang sama.
+5. Pilih **Simpan rapat**. Sebuah pesan berbunyi **Rapat dibuat** dan halaman rapatnya terbuka.
 
 ### Menulis notulen
 
-1. Di halaman rapat, editor **Notulen** siap untuk diketik.
+1. Di halaman rapat, buka tab **Notulen**. Editornya siap untuk diketik. Daftar **Peserta** ada
+   di bawahnya.
 2. Tulis pembahasannya. Untuk mengubah satu baris menjadi tugas, ketik `/` dan pilih **Action
    item** ("Buat tugas dari baris ini") dari menu, lalu tulis actionnya di baris itu.
 3. Pilih **Simpan notulen**. Sebuah pesan berbunyi **Notulen disimpan**.
 
 ### Membuat action item
 
-1. Pilih **Tambah action item** di bawah daftar **Action item** — atau buat langsung dari baris
+1. Buka tab **Action item** dan pilih **Tambah action item** — atau buat langsung dari baris
    notulen seperti di atas.
-2. Di jendela yang muncul, isi **Nama tugas**, **Penanggung jawab** (siapa yang berutang
+2. Di jendela **Action item baru**, isi **Nama tugas**, **Penanggung jawab** (siapa yang berutang
    actionnya) dan **Tenggat**. Proyeknya terkunci ke proyek rapat ini.
-3. Pilih **Buat tugas**. Actionnya muncul di tabel **Action item** rapat dengan status,
-   penanggung jawab, dan tenggatnya, serta di daftar **Tugas Saya** penanggung jawabnya.
+3. Pilih **Buat tugas**. Sebuah pesan berbunyi **Action item dibuat**. Actionnya muncul di daftar
+   **Action item** rapat dengan status, penanggung jawab, dan tenggatnya, serta di daftar
+   **Tugas Saya** penanggung jawabnya.
 
 ### Menemukan action Anda sendiri
 
 Buka **Tugas Saya** (lihat [Tugas Saya](my-tasks.md)); action dari rapat ada di daftar itu. Tugas
 dari rapat yang tidak punya proyek membuka rapat itu saat Anda memilih namanya. Untuk membaca ulang notulen sebuah rapat, buka
-**Rapat**, pakai filter proyek atau "Cari notulen dan judul…", dan buka rapatnya.
+**Rapat**, pakai **Tambah filter** (untuk proyek) atau "Cari notulen dan judul…", dan buka
+rapatnya.
 
 ### Setelah rapat selesai
 
-Gunakan **Arsipkan** untuk memindahkan rapat yang selesai keluar dari daftar default ("Tampilkan
-yang diarsipkan" mengembalikannya ke layar, dan **Pulihkan** mengembalikannya semula).
+Gunakan **Arsipkan**, di halaman rapat atau di menu "⋯" pada barisnya, untuk memindahkan rapat
+yang selesai keluar dari daftar **Semua rapat**. Tab **Diarsipkan** menampilkannya lagi, dan
+**Pulihkan** mengembalikannya.
 Pengarsipan menjaga notulen, peserta, dan action item tetap utuh. Penghapusan permanen dan
 ditolak selama salah satu action item rapat masih hidup sebagai tugas terbuka.
 
 ## Hasilnya seperti apa
 
-Halaman rapat memuat semuanya di satu tempat: detail, notulen, tabel **Action item** (item,
-status, penanggung jawab, tenggat), dan daftar peserta. Setiap action hidup sebagai tugas yang
+Halaman rapat memuat semuanya di satu tempat: detail, tab **Notulen** dengan daftar peserta, dan
+tab **Action item** (item, status, penanggung jawab, tenggat). Setiap action hidup sebagai tugas yang
 menunjukkan kemajuannya — **Akan dikerjakan**, **Sedang dikerjakan**, **Selesai**, **Terhambat**
 — di papan tugas proyek dan di **Tugas Saya** pemegangnya.
 

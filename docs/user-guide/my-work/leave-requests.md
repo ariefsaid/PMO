@@ -11,7 +11,7 @@ so.
 
 ## Where to find it
 
-Menu → **Delivery** → **Leave** (the entry appears once an Admin has switched Leave on). Leave
+Menu → **HR** → **Leave** (the entry appears once an Admin has switched Leave on). Leave
 that waits for a decision also appears in the approvals inbox, under **Leave requests**.
 
 ## Steps
@@ -20,7 +20,9 @@ that waits for a decision also appears in the approvals inbox, under **Leave req
 2. In the dialog "Request leave or report sickness":
    - **Person** — yourself, or a person you manage.
    - **Type** — the leave type your organisation uses (annual leave, sick leave, …). If the list
-     is empty, an Admin adds the types under **Leave settings**.
+     is empty, an Admin adds the types under **Administration** → **Leave and phone check-in**. An
+     Admin also sees **Set up in Administration** at the top of the **Leave** page, which opens
+     that place.
    - **From** — the first day away (required).
    - **Last day** — the final day; leave it empty for a single day.
    - **Reason (optional)** — a note for the decider.
@@ -51,7 +53,7 @@ stands.
 - **"Leave requests are turned off for your organisation. An Admin can turn them on under
   Modules."** — your organisation has not switched Leave on. Ask your Admin.
 - **"No leave types yet. Add the types your organisation uses."** — an Admin must create the
-  types first, under **Leave settings**.
+  types first, under **Administration** → **Leave and phone check-in**.
 - **"You can file leave only for yourself and the people you manage. Ask your line manager or an
   Admin to file it."** — the person is outside your line. Ask their manager or an Admin.
 - **The request waits longer than expected** — the page shows who it is waiting for ("Waiting
@@ -76,7 +78,7 @@ saat itu halaman berkata demikian.
 
 ## Di mana menemukannya
 
-Menu → **Pelaksanaan** → **Cuti** (entrinya muncul setelah Admin menyalakan Cuti). Cuti yang
+Menu → **SDM** → **Cuti** (entrinya muncul setelah Admin menyalakan Cuti). Cuti yang
 menunggu keputusan juga muncul di kotak masuk persetujuan, di bawah **Permohonan cuti**.
 
 ## Langkah-langkah
@@ -85,7 +87,9 @@ menunggu keputusan juga muncul di kotak masuk persetujuan, di bawah **Permohonan
 2. Di jendela "Ajukan cuti atau laporkan sakit":
    - **Orang** — diri Anda sendiri, atau orang yang Anda kelola.
    - **Jenis** — jenis cuti yang dipakai organisasi Anda (cuti tahunan, cuti sakit, …). Bila
-     daftarnya kosong, Admin menambahkan jenisnya di **Pengaturan cuti**.
+     daftarnya kosong, Admin menambahkan jenisnya di **Administrasi** → **Cuti dan check-in
+     telepon**. Admin juga melihat **Atur di Administrasi** di bagian atas halaman **Cuti**, yang
+     membuka tempat itu.
    - **Dari** — hari pertama tidak masuk (wajib).
    - **Hari terakhir** — hari terakhir; kosongkan untuk satu hari.
    - **Alasan (opsional)** — catatan untuk pemutusnya.
@@ -117,7 +121,7 @@ Permintaan yang sudah diputuskan berlaku.
 - **"Permintaan cuti dimatikan untuk organisasi Anda. Admin dapat mengaktifkannya di Modul."** —
   organisasi Anda belum menyalakan Cuti. Tanya Admin Anda.
 - **"Belum ada jenis cuti. Tambahkan jenis yang dipakai organisasi Anda."** — Admin harus membuat
-  jenisnya lebih dulu, di **Pengaturan cuti**.
+  jenisnya lebih dulu, di **Administrasi** → **Cuti dan check-in telepon**.
 - **"Anda hanya dapat mengajukan cuti untuk diri sendiri dan orang yang Anda kelola. Minta atasan
   langsung atau Admin yang mengajukannya."** — orang itu di luar garis Anda. Minta manajernya atau
   Admin.

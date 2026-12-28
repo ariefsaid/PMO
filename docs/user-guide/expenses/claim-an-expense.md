@@ -46,28 +46,34 @@ and send the claim to your approver. When it is approved, Finance pays it.
 
 ## What the result looks like
 
-- **Draft** shows *Not sent yet · ⟨n⟩ lines*. The lines stay editable.
-- **Submitted** shows *With ⟨approver⟩ since ⟨date⟩ · lines locked*. You can no longer change the
-  lines; the approver decides.
-- **Approved** shows *Approved ⟨date⟩ · waiting for payment*, and Finance pays it.
-- **Paid** shows *Paid ⟨date⟩*, with the payment reference when one was recorded.
+- **Draft** shows *Held by ⟨you⟩. Next: send it for approval. ⟨n⟩ lines so far.* The lines stay
+  editable. A returned claim shows *Next: edit it and send it again.*
+- **Submitted** shows *Held by ⟨approver⟩. Next: decide it. Waiting since ⟨date⟩, lines locked.* You
+  can no longer change the lines. The approver decides.
+- **Approved** shows *Held by Finance or Admin. Next: mark it paid.* A claim charged to site cash
+  names the site cash custodian instead.
+- **Paid** shows *Paid ⟨date⟩. No next step.* The **Payment reference** appears when one was
+  recorded.
 - **Receipts** on the claim holds every attached file, and **Lines** the detail; an approver reads
   both before deciding.
 - A claim above this month's plan is marked **Out of plan** and goes to a senior approver.
+- **Submit claim** stays off until the form is complete. The reason shows beside it, for example
+  *Enter a title first.* or *Choose a date on every line.*
 
 ## Common errors and what to do
 
-- **"Enter a title and complete any expense line you start."** — a started line needs a date, a
-  type, a description and an amount, and the claim needs a title.
+- **"Enter a title first."**, **"Choose a date on every line."**, **"Choose a type on every
+  line."**, **"Enter a description on every line."**, **"Enter an amount on every line."** — these
+  show beside **Submit claim**. Fill the missing field. A started line needs all four fields.
 - **"Enter an amount greater than zero."** — the amount must be more than zero.
-- **"Add a line first"** — on a saved claim, **Submit for approval** stays off until the claim has at
-  least one line. Add one, then send.
+- **"Add a line first"** — **Submit claim** (and, on a saved claim, **Submit for approval**) stays off
+  until the claim has at least one line. Add one, then send.
 - **"Saved as a draft, not submitted"** — the claim was saved but could not be sent. Open it and
   choose **Submit for approval** again; the reason is shown.
-- **"This is above this month's plan…"** — it is still allowed; it goes to a senior approver as an
+- **"This is above this month's plan: it goes to a senior approver as an out-of-plan item."** — it is still allowed; it goes to a senior approver as an
   out-of-plan item. Lower the amount or leave it as it is.
-- **"Above the procurement limit"** — site cash will refuse it. Raise it as a purchase request
-  instead of a cash expense.
+- **"Above the procurement limit (…): site cash will refuse this. Raise it as a procurement
+  request."** — raise it as a procurement request instead of a cash expense.
 - **The claim was returned** — open it and read the reason, choose **Edit and resubmit** (it goes back
   to **Draft**), correct it, then choose **Submit for approval**.
 - **A wrong claim was sent** — you cannot edit lines after sending. Ask the approver to return it, or
@@ -100,7 +106,7 @@ membayarnya.
 ## Di mana menemukannya
 
 - **Biaya** di menu (bagian **Pekerjaan saya**).
-- Pilih **Klaim baru** untuk pengeluaran yang sudah Anda bayar, atau **Ajukan uang muka** untuk uang
+- Pilih **Klaim baru** untuk pengeluaran yang sudah Anda bayar, atau **Ajukan uang muka karyawan** untuk uang
   yang Anda butuhkan sebelum berbelanja.
 
 ## Langkah-langkah
@@ -131,28 +137,36 @@ membayarnya.
 
 ## Hasilnya seperti apa
 
-- **Draf** menampilkan *Belum dikirim · ⟨n⟩ rincian*. Rinciannya tetap dapat diubah.
-- **Diajukan** menampilkan *Menunggu ⟨penyetuju⟩ sejak ⟨tanggal⟩ · rincian terkunci*. Rincian tidak
-  dapat diubah lagi; penyetuju yang memutuskan.
-- **Disetujui** menampilkan *Disetujui ⟨tanggal⟩ · menunggu pembayaran*, dan Keuangan membayarnya.
-- **Dibayar** menampilkan *Dibayar ⟨tanggal⟩*, beserta referensi pembayaran bila dicatat.
+- **Draf** menampilkan *Dipegang oleh ⟨Anda⟩. Berikutnya: kirim untuk persetujuan. Baru ⟨n⟩ rincian.*
+  Rinciannya tetap dapat diubah. Klaim yang dikembalikan menampilkan *Berikutnya: ubah lalu kirim
+  lagi.*
+- **Diajukan** menampilkan *Dipegang oleh ⟨penyetuju⟩. Berikutnya: putuskan. Menunggu sejak
+  ⟨tanggal⟩, rincian terkunci.* Rincian tidak dapat diubah lagi. Penyetuju yang memutuskan.
+- **Disetujui** menampilkan *Dipegang oleh Keuangan atau Admin. Berikutnya: tandai sudah dibayar.*
+  Klaim yang dibebankan ke kas lapangan menyebut pemegang kas lapangan.
+- **Dibayar** menampilkan *Dibayar ⟨tanggal⟩. Tidak ada langkah berikutnya.* **Referensi
+  pembayaran** muncul bila dicatat.
 - **Bukti** pada klaim memuat setiap berkas terlampir, dan **Rincian** memuat detailnya; penyetuju
   membaca keduanya sebelum memutuskan.
 - Klaim di atas rencana bulan ini ditandai **Di luar rencana** dan diteruskan ke penyetuju senior.
+- **Ajukan klaim** tetap nonaktif sampai formulir lengkap. Alasannya tampil di sebelahnya, misalnya
+  *Isi judul dulu.* atau *Pilih tanggal di setiap rincian.*
 
 ## Kesalahan umum dan cara mengatasinya
 
-- **"Isi judul dan lengkapi setiap rincian pengeluaran yang mulai Anda isi."** — rincian yang sudah
-  dimulai memerlukan tanggal, jenis, keterangan, dan jumlah, dan klaim memerlukan judul.
+- **"Isi judul dulu."**, **"Pilih tanggal di setiap rincian."**, **"Pilih jenis di setiap
+  rincian."**, **"Isi keterangan di setiap rincian."**, **"Isi jumlah di setiap rincian."** — ini
+  tampil di sebelah **Ajukan klaim**. Lengkapi isian yang kurang. Rincian yang dimulai memerlukan
+  keempat isian.
 - **"Masukkan jumlah yang lebih besar dari nol."** — jumlahnya harus lebih dari nol.
-- **"Tambahkan rincian dulu"** — pada klaim yang sudah tersimpan, **Ajukan persetujuan** tetap nonaktif
-  sampai klaim punya setidaknya satu rincian. Tambahkan satu, lalu kirim.
+- **"Tambahkan rincian dulu"** — **Ajukan klaim** (dan, pada klaim tersimpan, **Ajukan persetujuan**)
+  tetap nonaktif sampai klaim punya setidaknya satu rincian. Tambahkan satu, lalu kirim.
 - **"Tersimpan sebagai draf, belum diajukan"** — klaim tersimpan tetapi tidak dapat dikirim. Buka
   dan pilih **Ajukan persetujuan** lagi; alasannya ditampilkan.
-- **"Ini melebihi rencana bulan ini…"** — masih diperbolehkan; diteruskan ke penyetuju senior
+- **"Ini melebihi rencana bulan ini: diteruskan ke penyetuju senior sebagai item di luar rencana."** — masih diperbolehkan; diteruskan ke penyetuju senior
   sebagai item di luar rencana. Turunkan jumlahnya atau biarkan apa adanya.
-- **"Di atas batas pengadaan"** — kas lapangan akan menolaknya. Ajukan sebagai permintaan pembelian,
-  bukan pengeluaran tunai.
+- **"Di atas batas pengadaan (…): kas lapangan akan menolak ini. Ajukan sebagai permintaan
+  pengadaan."** — ajukan sebagai permintaan pengadaan, bukan pengeluaran tunai.
 - **Klaim dikembalikan** — buka dan baca alasannya, pilih **Ubah dan ajukan ulang** (klaim kembali ke
   **Draf**), perbaiki, lalu pilih **Ajukan persetujuan**.
 - **Klaim salah terkirim** — rincian tidak dapat diubah setelah dikirim. Minta penyetuju

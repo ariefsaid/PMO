@@ -76,7 +76,8 @@ Recovery of the down payment is covered in
   **Contract not yet billed**, **Assessed to date** (or **Earned to date**) and **Claims raised, not
   yet submitted**.
 - Where invoices are written in PMO, the new invoice appears in
-  [Receivables](who-owes-what-and-ageing.md) as **Draft · needs a second approver**. Once it is
+  [Receivables](who-owes-what-and-ageing.md) as a **Draft** with the line **Needs a second
+  approver** under it. Once it is
   approved it gets its number and becomes **Unpaid**, and it can receive payments.
 
 ## Common errors and what to do
@@ -189,7 +190,7 @@ Pemulihan uang muka dijelaskan di [Uang muka dan pemulihannya](down-payments-and
   ini**, **Nilai kontrak**, **Kontrak belum ditagih**, **Dinilai s.d. saat ini** (atau **Diperoleh
   s.d. saat ini**), dan **Klaim diterbitkan, belum dikirim**.
 - Bila invoice ditulis di PMO, invoice baru muncul di [Piutang](who-owes-what-and-ageing.md)
-  sebagai **Draf · perlu penyetuju kedua**. Setelah disetujui, invoice mendapat nomornya dan menjadi
+  sebagai **Draf** dengan baris **Perlu penyetuju kedua** di bawahnya. Setelah disetujui, invoice mendapat nomornya dan menjadi
   **Belum dibayar**, dan dapat menerima pembayaran.
 
 ## Kesalahan umum dan cara mengatasinya

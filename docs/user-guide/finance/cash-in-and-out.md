@@ -13,7 +13,7 @@ on real invoices, not a forecast — so every figure can be opened to the docume
 
 ## Where to find it
 
-- Money coming in: **Finance** → **Receivables** — the **Due in next 30 days** figure and the **Due Date**
+- Money coming in: **Finance** → **Receivables** — the **Due in next 30 days** figure and the **Due date**
   column of the invoice list.
 - Money going out: **Finance** → **Payables** — **To pay suppliers**, **Oldest invoice age** and the
   **Invoice age** of each supplier invoice.
@@ -25,9 +25,9 @@ on real invoices, not a forecast — so every figure can be opened to the docume
 1. Open **Receivables**.
 2. Read **Due in next 30 days**: the total of open invoices with a due date from today to 30 days
    from today, and *next due ⟨date⟩* for the nearest one.
-3. Open the **Invoices** list and read the **Due Date** column. **Overdue only** shows what is
+3. Open the **Invoices** list and read the **Due date** column. **Overdue only** shows what is
    already late, oldest first.
-4. Read **Owed to you** for the whole outstanding balance, and the **Client balances by age** strip
+4. Read **Client balance** for the whole outstanding balance, and the **Client balances by age** strip
    (**Not yet due**, **No due date**, **1–30 days**, **31–60 days**, **61–90 days**, **Over 90
    days**) to see how much of it is already late.
 5. Click a row to open the invoice and check its customer, amount and due date before you rely on it.
@@ -88,7 +88,7 @@ dokumen di baliknya.
 ## Di mana menemukannya
 
 - Uang masuk: **Keuangan** → **Piutang** — angka **Jatuh tempo dalam 30 hari** dan kolom
-  **Tanggal jatuh tempo** pada daftar invoice.
+  **Jatuh tempo** pada daftar invoice.
 - Uang keluar: **Keuangan** → **Utang** — **Yang harus dibayar kepada supplier**,
   **Umur invoice terlama**, dan **Umur invoice** tiap invoice supplier.
 
@@ -99,9 +99,9 @@ dokumen di baliknya.
 1. Buka **Piutang**.
 2. Baca **Jatuh tempo dalam 30 hari**: total invoice terbuka dengan tanggal jatuh tempo hari ini
    sampai 30 hari ke depan, serta *jatuh tempo berikutnya ⟨tanggal⟩* untuk yang terdekat.
-3. Buka daftar **Invoice** dan baca kolom **Tanggal jatuh tempo**. **Hanya yang terlambat**
+3. Buka daftar **Invoice** dan baca kolom **Jatuh tempo**. **Hanya yang terlambat**
    menampilkan yang sudah terlambat, dari yang tertua.
-4. Baca **Piutang kepada Anda** untuk seluruh saldo terutang, dan strip **Saldo klien menurut umur**
+4. Baca **Saldo klien** untuk seluruh saldo terutang, dan strip **Saldo klien menurut umur**
    (**Belum jatuh tempo**, **Tanpa tanggal jatuh tempo**, **1–30 hari**, **31–60 hari**, **61–90
    hari**, **Lebih dari 90 hari**) untuk melihat berapa banyak yang sudah terlambat.
 5. Klik barisnya untuk membuka invoice dan memeriksa pelanggan, jumlah, serta tanggal jatuh

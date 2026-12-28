@@ -34,14 +34,15 @@ month end, and the one that exports the figures to a spreadsheet.
    Every figure has one short caption that names its basis. A figure that cannot be known yet shows
    **—** and **Unknown**. One line under the title names that figure, the reason and the link to fix it.
 4. Read the table, **Projects as at ⟨month⟩**, marked *excl. tax*. Each row shows the project (and its
-   manager), **Progress**, **Contract**, **Recognised revenue**, **Invoiced**, the number of **Invoices**,
-   **Done, not yet billed** and **Left to bill**. The foot of the table totals each
-   currency separately.
+   manager), **Contract**, **Recognised revenue**, **Invoiced**, **Done, not yet billed**,
+   **Left to bill** and the number of **Invoices**. A **Progress** column is added when a project
+   has a progress assessment. The foot of the table totals each currency separately.
 5. Use **Search projects** to narrow the table to a project, client or manager.
 6. Choose a row's **⋯** menu for **Open project**, **View invoices**, **Record progress** or
    **Export current line**.
-7. Choose **Export** to download the figures. **Show monthly totals** adds a month-by-
-   month table under the project list.
+7. Choose **Export** (or **Board pack** at the top of the page) to download the figures. Choose
+   **Projects and monthly totals** above the table to add a month-by-month table under the project
+   list.
 8. Below the table, the charts **Earned against contract** and **Earned and invoiced to date** show
    the same figures.
 
@@ -66,7 +67,7 @@ month end, and the one that exports the figures to a spreadsheet.
 - **"1 contract with no value, not in the total"** — record the contract value on that project.
 - **"Some invoices lack project assignments."** — assign the invoices to their projects so their
   value lands in the right row.
-- **"Couldn't load Reports"** — check the connection and use **Retry**.
+- **"Reports could not be loaded."** — check the connection and use **Retry**.
 - **"You don't have access to Reports"** — Reports is for Finance, Executive and Admin.
 
 ---
@@ -110,14 +111,14 @@ direktur keuangan pada akhir bulan, dan yang mengekspor angkanya ke lembar kerja
    menampilkan **—** dan **Belum diketahui**. Satu baris di bawah judul menyebut angkanya, alasannya
    dan tautan untuk memperbaikinya.
 4. Baca tabelnya, **Proyek per ⟨bulan⟩**, bertanda *tanpa pajak*. Tiap baris menampilkan proyeknya (dan
-   manajernya), **Progres**, **Kontrak**, **Diakui**, **Ditagih**, jumlah **Invoice**,
-   **Selesai, belum ditagih**, dan **Sisa yang harus ditagih**. Kaki tabel menjumlahkan tiap mata
-   uang secara terpisah.
+   manajernya), **Kontrak**, **Pendapatan diakui**, **Ditagih**, **Selesai, belum ditagih**,
+   **Sisa yang harus ditagih**, dan jumlah **Invoice**. Kolom **Progres** ditambahkan bila sebuah
+   proyek punya penilaian progres. Kaki tabel menjumlahkan tiap mata uang secara terpisah.
 5. Gunakan **Cari proyek** untuk menyempitkan tabel ke satu proyek, klien, atau manajer.
 6. Pilih menu **⋯** pada baris untuk **Buka proyek**, **Lihat invoice**, **Catat progres**, atau
    **Ekspor baris ini**.
-7. Pilih **Ekspor** untuk mengunduh angkanya. **Tampilkan total bulanan** menambah
-   tabel bulanan di bawah daftar proyek.
+7. Pilih **Ekspor** (atau **Paket dewan** di bagian atas halaman) untuk mengunduh angkanya. Pilih
+   **Proyek dan total bulanan** di atas tabel untuk menambah tabel bulanan di bawah daftar proyek.
 8. Di bawah tabel, grafik **Pendapatan terhadap kontrak** dan **Pendapatan dan tagihan sampai saat ini**
    menampilkan angka yang sama.
 
@@ -142,5 +143,5 @@ direktur keuangan pada akhir bulan, dan yang mengekspor angkanya ke lembar kerja
 - **"{n} kontrak tanpa nilai, tidak termasuk total"** — catat nilai kontrak pada proyek itu.
 - **"Beberapa invoice belum ditetapkan ke proyek."** — tetapkan invoice ke proyeknya agar nilainya masuk
   ke baris yang benar.
-- **"Laporan gagal dimuat"** — periksa koneksi dan gunakan **Coba lagi**.
+- **"Laporan tidak dapat dimuat."** — periksa koneksi dan gunakan **Coba lagi**.
 - **"Anda tidak memiliki akses ke laporan"** — Laporan untuk peran Finance, Executive, dan Admin.

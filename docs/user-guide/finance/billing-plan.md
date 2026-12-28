@@ -17,8 +17,9 @@ Ticks are a scratchpad: they are not saved, and nothing on this page raises a cl
 
 ## Where to find it
 
-- **Finance** → **Billing and work** → **Billing plan**, or the **Billing plan** link on
-  **Receivables** and on the **Billing board**.
+- **Finance** home → **Links** → **Billing plan**, or the **Billing plan** link on
+  **Receivables** and on the **Billing board**. The link appears once the organisation has set a
+  plan or has candidates.
 
 ## Steps
 
@@ -49,14 +50,15 @@ Ticks are a scratchpad: they are not saved, and nothing on this page raises a cl
 ## Common errors and what to do
 
 - **"No candidates to show"** — *No measured progress is waiting for acceptance or ready to claim.*
-- **"The billing plan could not be loaded"** — use the retry on the message.
+- **"Billing plan could not be loaded."** — use the retry on the message.
 - **"No target set"** — choose **Plan settings** and set a default monthly target, or a target for
   this month.
-- **"A target needs a three-letter currency."** — fill the **Currency** beside the target.
+- **"The currency is not loaded yet. Wait for it, then save."** — wait for the **Currency** beside
+  the target to load, then save.
 - **"Enter an amount of zero or more."** — correct the target amount.
 - **"Enter a whole number of days from 1 to 3650."** — correct **Flag after (days)**.
 - **Your ticks disappeared** — picks are not saved; they reset when you leave the page.
-- **"Unaccepted progress could not be loaded"** — that lower section failed; the pick list above
+- **"Progress not yet accepted by the client could not be loaded."** — that lower section failed; the pick list above
   still works. Reload the page.
 
 ---
@@ -83,8 +85,9 @@ atau invoice.
 
 ## Di mana menemukannya
 
-- **Keuangan** → **Penagihan dan pekerjaan** → **Rencana penagihan**, atau tautan
-  **Rencana penagihan** di **Piutang** dan di **Papan penagihan**.
+- Halaman utama **Keuangan** → **Tautan** → **Rencana penagihan**, atau tautan
+  **Rencana penagihan** di **Piutang** dan di **Papan penagihan**. Tautannya muncul setelah
+  organisasi menetapkan rencana atau punya kandidat.
 
 ## Langkah-langkah
 
@@ -117,12 +120,13 @@ atau invoice.
 ## Kesalahan umum dan cara mengatasinya
 
 - **"Tidak ada kandidat untuk ditampilkan"** — *Tidak ada progres terukur yang menunggu penerimaan atau siap diklaim.*
-- **"Rencana penagihan tidak dapat dimuat"** — gunakan coba lagi pada pesannya.
+- **"Rencana penagihan tidak dapat dimuat."** — gunakan coba lagi pada pesannya.
 - **"Target belum ditetapkan"** — pilih **Pengaturan rencana** dan isi target bulanan bawaan, atau target untuk
   bulan ini.
-- **"Target memerlukan mata uang tiga huruf."** — isi **Mata uang** di samping targetnya.
+- **"Mata uang belum dimuat. Tunggu, lalu simpan."** — tunggu **Mata uang** di samping targetnya
+  termuat, lalu simpan.
 - **"Masukkan jumlah nol atau lebih."** — perbaiki nilai targetnya.
 - **"Masukkan bilangan bulat hari dari 1 sampai 3650."** — perbaiki **Tandai setelah (hari)**.
 - **Centang Anda hilang** — pilihan tidak disimpan; pilihan hilang saat Anda meninggalkan halaman.
-- **"Progres yang belum diterima tidak dapat dimuat"** — bagian bawah itu gagal; daftar pilihan di atasnya
+- **"Progres belum diterima klien tidak dapat dimuat."** — bagian bawah itu gagal; daftar pilihan di atasnya
   tetap berjalan. Muat ulang halamannya.

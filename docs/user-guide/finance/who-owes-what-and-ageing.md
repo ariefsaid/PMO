@@ -22,7 +22,7 @@ figures.
 ## Steps
 
 1. Open **Receivables**. Read the four figures at the top:
-   - **Owed to you** — known outstanding balances on submitted and unpaid invoices, **tax included**.
+   - **Client balance** — known outstanding balances on submitted and unpaid invoices, **tax included**.
    - **Overdue** — the known part of that which is past its due date, with its share of the total
      (*⟨n⟩% of owed*).
    - **Due in next 30 days** — invoices with a due date from today to 30 days out;
@@ -34,24 +34,32 @@ figures.
 3. If your organisation holds retention, the line **Retention held, not due until released** shows
    the amount. (See [Billing stages and retention](../office/billing-stages-and-retention.md).)
 4. Use the **Invoices** list to find the invoice behind any figure:
+   - The tabs above the list filter by status: **All**, **Draft**, **Unpaid**, **Partly paid**,
+     **Paid** and **Cancelled**.
    - **Overdue only** narrows the list to overdue invoices and sorts the oldest first.
-   - **Group by** **Client** or **Project** shows an **Open balance** per group.
+   - **Group by** offers **Next step**, **None**, **Client** and **Project**. **Client** and
+     **Project** show an **Open balance** per group.
    - The search box (**Search invoices…**) finds an invoice by its number, the customer reference,
      the client's name or the project.
-   - The status filter offers **Draft**, **Unpaid**, **Partly paid**, **Paid** and **Cancelled**.
-5. Click a row to open the invoice's panel, or **View invoice** in its menu to open its own page.
-6. **Export** downloads the list as a spreadsheet; selecting rows first offers **Export selected**.
+   - **Add filter** adds more filters, and **Columns** chooses the columns.
+5. Click a row to open the invoice's panel, or choose **View invoice** in the **⋯** menu to open its
+   own page. The button at the end of the row is the invoice's next step: **Approve**,
+   **Record delivery**, **Record payment** or **Review invoice**.
+6. **Export & import** → **Export** downloads the list as a spreadsheet. Selecting rows first
+   offers **Export selected**.
 
 ## What the result looks like
 
-- Each invoice row shows its number, client, status, **Due Date**, amount, **Outstanding** and
-  a **Delivery** column that says *Delivered ⟨date⟩*, *Not delivered yet* or
-  *Draft by ⟨name⟩*.
+- Each invoice row shows the client, the invoice number, the status, the **Due date**, the
+  **Amount**, the **Outstanding** balance and a **Delivery** column that says
+  *Delivered ⟨date⟩*, *Not delivered yet* or *Draft by ⟨name⟩*.
+- With **Group by** on **Next step**, the rows sit under **Needs you**, **Waiting** and **Closed**.
 - A balance the accounting system has not reported is counted and named
   (*⟨n⟩ balances unknown*) rather than added as zero.
-- An invoice's own page shows its key facts, the lines, subtotal, tax and total, the payments
-  received, and the status steps **Draft** → **Submitted** → **Delivered to client** → **Paid**.
-- **Payments received** lists each receipt with the invoice it settled, the customer, its status,
+- An invoice's own page shows its key facts, the lines, subtotal, tax and total, the
+  **Applied receipts**, and the status steps **Draft** → **Submitted** → **Delivered to client** →
+  **Paid**.
+- **Payments received** lists each receipt with its client, the invoice it settled, its status,
   amount and date.
 
 ## Common errors and what to do
@@ -61,10 +69,10 @@ figures.
   zero.
 - **"Overdue results are unavailable"** — the business day could not be read, so overdue ages cannot
   be calculated. Use **Retry business day**.
-- **"Couldn't load finance activity"** — use that section's retry; the other sections keep working.
+- **"Finance activity could not be loaded."** — use that section's retry; the other sections keep working.
 - **An invoice you expect is missing** — check the status filter and **Overdue only**, and clear the
   search. A cancelled invoice stays in the list under **Cancelled** but is left out of the balances.
-- **"No invoices match your filters"** — *Try a different status or clear the search.*
+- **"No invoices match these filters."** — use **Clear all filters**.
 - **The total looks lower than you expect** — a partly paid invoice counts only what is still owed.
 
 ---
@@ -90,12 +98,12 @@ setiap invoice terbuka di balik angka-angka itu.
 
 - **Keuangan** → **Piutang**. Halaman utama Keuangan memiliki ubin **Piutang** yang membukanya.
 - Daftar invoice dan daftar pembayaran berbagi halaman yang sama, berganti lewat **Invoice** dan
-  **Pembayaran diterima**.
+  **Pembayaran**.
 
 ## Langkah-langkah
 
 1. Buka **Piutang**. Baca empat angka di bagian atas:
-   - **Piutang kepada Anda** — saldo terutang yang diketahui pada invoice yang sudah diajukan dan
+   - **Saldo klien** — saldo terutang yang diketahui pada invoice yang sudah diajukan dan
      belum dibayar, **termasuk pajak**.
    - **Terlambat** — bagian dari itu yang sudah lewat tanggal jatuh temponya, beserta porsinya
      terhadap total (*⟨n⟩% dari piutang*).
@@ -109,29 +117,34 @@ setiap invoice terbuka di balik angka-angka itu.
 3. Bila organisasi Anda menahan retensi, baris **Retensi ditahan, belum jatuh tempo sampai dilepas**
    menampilkan jumlahnya. (Lihat [Tahap penagihan dan retensi](../office/billing-stages-and-retention.md).)
 4. Gunakan daftar **Invoice** untuk menemukan invoice di balik angka apa pun:
+   - Tab di atas daftar menyaring menurut status: **Semua**, **Draf**, **Belum dibayar**,
+     **Dibayar sebagian**, **Lunas**, dan **Dibatalkan**.
    - **Hanya yang terlambat** mempersempit daftar ke invoice yang terlambat dan mengurutkan yang
      tertua lebih dulu.
-   - **Kelompokkan menurut** **Klien** atau **Proyek** menampilkan **Saldo terbuka** per kelompok.
+   - **Kelompokkan menurut** menawarkan **Langkah berikutnya**, **Tidak ada**, **Klien** dan
+     **Proyek**. **Klien** dan **Proyek** menampilkan **Saldo terbuka** per kelompok.
    - Kotak pencarian (**Cari invoice…**) menemukan invoice dari nomornya, referensi pelanggan, nama
      klien, atau proyeknya.
-   - Filter status menawarkan **Draf**, **Belum dibayar**, **Dibayar sebagian**, **Lunas**, dan
-     **Dibatalkan**.
-5. Klik sebuah baris untuk membuka panel invoice, atau **Lihat invoice** di menunya untuk membuka
-   halamannya sendiri.
-6. **Ekspor** mengunduh daftar sebagai spreadsheet; memilih baris lebih dulu menawarkan
-   **Ekspor yang dipilih**.
+   - **Tambah filter** menambah filter lain, dan **Kolom** memilih kolom.
+5. Klik sebuah baris untuk membuka panel invoice, atau pilih **Lihat invoice** di menu **⋯** untuk
+   membuka halamannya sendiri. Tombol di ujung baris adalah langkah berikutnya invoice itu:
+   **Setujui**, **Catat pengiriman**, **Catat pembayaran**, atau **Tinjau invoice**.
+6. **Ekspor & impor** → **Ekspor** mengunduh daftar sebagai spreadsheet. Memilih baris lebih dulu
+   menawarkan **Ekspor yang dipilih**.
 
 ## Bagaimana hasilnya
 
-- Setiap baris invoice menampilkan nomor, klien, status, **Tanggal jatuh tempo**, jumlah, kolom
-  terutang (**Belum dibayar**), serta kolom **Pengiriman** yang berbunyi
+- Setiap baris invoice menampilkan klien, nomor invoice, status, **Jatuh tempo**, **Jumlah**,
+  **Saldo**, serta kolom **Pengiriman** yang berbunyi
   *Terkirim ⟨tanggal⟩*, *Belum dikirim*, atau *Draf oleh ⟨nama⟩*.
+- Bila **Kelompokkan menurut** memakai **Langkah berikutnya**, baris berada di bawah **Perlu Anda**,
+  **Menunggu**, dan **Selesai**.
 - Saldo yang belum dilaporkan sistem akuntansi dihitung dan disebutkan
   (*⟨n⟩ saldo tidak diketahui*), bukan dijumlahkan sebagai nol.
 - Halaman invoice menampilkan fakta utama, baris, subtotal, pajak, dan total, pembayaran yang
   diterima, serta langkah status **Draf** → **Diajukan** → **Terkirim ke klien** → **Dibayar**.
-- **Pembayaran diterima** mencantumkan setiap penerimaan beserta invoice yang dilunasinya,
-  pelanggan, status, jumlah, dan tanggalnya.
+- **Pembayaran** mencantumkan setiap penerimaan beserta klien, invoice yang dilunasinya, status,
+  jumlah, dan tanggalnya.
 
 ## Kesalahan umum dan cara mengatasinya
 
@@ -140,11 +153,11 @@ setiap invoice terbuka di balik angka-angka itu.
   sebagai nol.
 - **"Hasil jatuh tempo tidak tersedia"** — hari kerja tidak dapat dibaca, sehingga umur keterlambatan
   tidak dapat dihitung. Gunakan **Coba lagi hari kerja**.
-- **"Tidak dapat memuat aktivitas keuangan"** — gunakan coba lagi pada bagian itu; bagian lain tetap
+- **"Aktivitas keuangan tidak dapat dimuat."** — gunakan coba lagi pada bagian itu; bagian lain tetap
   berjalan.
 - **Invoice yang Anda cari tidak ada** — periksa filter status dan **Hanya yang terlambat**, lalu
   kosongkan pencarian. Invoice yang dibatalkan tetap ada di daftar dengan status **Dibatalkan**
   tetapi tidak masuk ke saldo.
-- **"Tidak ada invoice yang cocok dengan filter"** — *Coba status lain atau hapus pencarian.*
+- **"Tidak ada invoice yang cocok dengan filter ini."** — gunakan **Hapus semua filter**.
 - **Totalnya lebih rendah dari perkiraan** — invoice yang dibayar sebagian hanya dihitung sisa
   yang masih terutang.

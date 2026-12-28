@@ -19,29 +19,33 @@ against one.
 
 ## Where to find it
 
-- **Approvals** in the menu: **Expense claims awaiting you** lists them.
+- **Approvals** at the top of the menu. The **Expense claims** chip lists them. Select a claim, then
+  use the decision bar.
 - Or **Expenses** in the menu (in the **My work** section), then open the claim.
-- On the claim, the buttons sit at the top: **Approve**, **Reject**, and later **Mark paid**.
+- On the claim, the main button sits at the top: **Approve**, then later **Mark paid**. Other actions,
+  such as **Reject** and **Cancel claim**, are in the **More actions** (⋯) menu.
 
 ## Steps
 
 ### Decide the claim
 
-1. Open **Approvals** and find **Expense claims awaiting you**, or open the claim from **Expenses**.
+1. Open **Approvals** and choose the **Expense claims** chip, or open the claim from **Expenses**.
+   The inbox preview has **Open claim** to go to the claim page.
 2. Open the claim and read it:
    - **Amount** at the top, then the claimant, the project, the category and the purpose.
    - **Lines** — each expense with its date, type, description and amount.
    - **Receipts** — the attached photos or files. Open any you want to check.
    - **Out of plan** — shown when the claim is above the site cash plan; a senior approver decides
      it.
-3. Note the status line: *With ⟨approver name⟩ since ⟨date⟩ · lines locked*. The claimant cannot
-   change the lines while you decide.
+3. Note the status line: *Held by ⟨approver name⟩. Next: decide it. Waiting since ⟨date⟩, lines
+   locked.* The claimant cannot change the lines while you decide.
 4. Choose **Approve** and confirm **Approve ⟨number⟩ for ⟨amount⟩?**, with an optional **Note to the
-   claimant**; or choose **Reject**, give the reason, and confirm.
+   claimant (optional)**. Or choose **Reject**, give the reason, and confirm.
 
 ### Pay the claim
 
-1. Open the approved claim. The status reads *Approved ⟨date⟩ · waiting for payment*.
+1. Open the approved claim. The status line reads *Held by Finance or Admin. Next: mark it paid.* For a claim charged to site
+   cash, it names the site cash custodian.
 2. Choose **Mark paid**.
 3. Check the confirmation:
    - **Advance applied** and **Cash to pay** appear when the claim settles a cash advance: the
@@ -54,9 +58,9 @@ against one.
 - **Approve**: the claim waits for payment.
 - **Reject**: the claim is **Returned** to the claimant with your reason; they can correct it and
   choose **Edit and resubmit**.
-- **Paid**: the claim reads *Paid ⟨date⟩*, and its figures show **Amount**, plus **Advance applied**
+- **Paid**: the claim reads *Paid ⟨date⟩. No next step.* and its figures show **Amount**, plus **Advance applied**
   and **Cash paid** when an advance was settled, and the payment reference.
-- The claim leaves **Expense claims awaiting you** once decided.
+- The claim leaves the **Expense claims** chip once decided.
 - On the site cash's page, **Receipts** lists the claims charged to it. A paid one reads *Paid,
   waiting for top-up*, then *Paid, in a top-up request*, then *Paid, topped up*. See [Top up site cash and see balances](top-up-site-cash-and-see-balances.md).
 
@@ -95,29 +99,33 @@ dulu bila klaimnya memakai uang muka.
 
 ## Di mana menemukannya
 
-- **Persetujuan** di menu: **Klaim biaya menunggu Anda** memuatnya.
+- **Persetujuan** di bagian atas menu. Chip **Klaim biaya** memuatnya. Pilih klaim, lalu pakai bilah
+  keputusan.
 - Atau **Biaya** di menu (bagian **Pekerjaan saya**), lalu buka klaimnya.
-- Pada klaim, tombolnya berada di atas: **Setujui**, **Tolak**, dan nanti **Tandai dibayar**.
+- Pada klaim, tombol utama berada di atas: **Setujui**, lalu nanti **Tandai dibayar**. Tindakan
+  lain, seperti **Tolak** dan **Batalkan klaim**, ada di menu **Tindakan lainnya** (⋯).
 
 ## Langkah-langkah
 
 ### Memutuskan klaim
 
-1. Buka **Persetujuan** dan cari **Klaim biaya menunggu Anda**, atau buka klaimnya dari **Biaya**.
+1. Buka **Persetujuan** dan pilih chip **Klaim biaya**, atau buka klaimnya dari **Biaya**. Pratinjau
+   di kotak masuk punya **Buka klaim** untuk ke halaman klaim.
 2. Buka klaim dan baca:
    - **Jumlah** di atas, lalu pengaju, proyek, kategori, dan keperluannya.
    - **Rincian** — setiap pengeluaran beserta tanggal, jenis, keterangan, dan jumlahnya.
    - **Bukti** — foto atau berkas terlampir. Buka yang ingin Anda periksa.
    - **Di luar rencana** — tampil bila klaim di atas rencana kas lapangan; penyetuju senior yang
      memutuskannya.
-3. Perhatikan baris status: *Menunggu ⟨nama penyetuju⟩ sejak ⟨tanggal⟩ · rincian terkunci*. Pengaju tidak dapat
-   mengubah rinciannya selama Anda memutuskan.
+3. Perhatikan baris status: *Dipegang oleh ⟨nama penyetuju⟩. Berikutnya: putuskan. Menunggu sejak
+   ⟨tanggal⟩, rincian terkunci.* Pengaju tidak dapat mengubah rinciannya selama Anda memutuskan.
 4. Pilih **Setujui** dan konfirmasi **Setujui ⟨nomor⟩ sebesar ⟨jumlah⟩?**, dengan **Catatan untuk
-   pengaju** bila perlu; atau pilih **Tolak**, berikan alasannya, lalu konfirmasi.
+   pengaju (opsional)**; atau pilih **Tolak**, berikan alasannya, lalu konfirmasi.
 
 ### Membayar klaim
 
-1. Buka klaim yang sudah disetujui. Statusnya *Disetujui ⟨tanggal⟩ · menunggu pembayaran*.
+1. Buka klaim yang sudah disetujui. Baris statusnya *Dipegang oleh Keuangan atau Admin. Berikutnya: tandai sudah dibayar.* Untuk klaim
+   yang dibebankan ke kas lapangan, baris itu menyebut pemegang kas lapangan.
 2. Pilih **Tandai dibayar**.
 3. Periksa konfirmasinya:
    - **Uang muka dipakai** dan **Kas yang dibayar** muncul bila klaim menyelesaikan uang muka: uang
@@ -130,10 +138,10 @@ dulu bila klaimnya memakai uang muka.
 - **Setujui**: klaim menunggu pembayaran.
 - **Tolak**: klaim menjadi **Dikembalikan** kepada pengaju dengan alasan Anda; ia dapat
   memperbaikinya dan memilih **Ubah dan ajukan ulang**.
-- **Dibayar**: klaim menampilkan *Dibayar ⟨tanggal⟩*, dan angkanya menunjukkan **Jumlah**, ditambah
+- **Dibayar**: klaim menampilkan *Dibayar ⟨tanggal⟩. Tidak ada langkah berikutnya.* dan angkanya menunjukkan **Jumlah**, ditambah
   **Uang muka dipakai** dan **Kas dibayar** bila uang muka diselesaikan, serta referensi
   pembayaran.
-- Klaim keluar dari **Klaim biaya menunggu Anda** setelah diputuskan.
+- Klaim keluar dari chip **Klaim biaya** setelah diputuskan.
 - Di halaman kas lapangan, **Bukti** memuat klaim yang dibebankan ke sana. Klaim yang sudah dibayar
   tertulis *Dibayar, menunggu tambahan dana*, lalu *Dibayar, dalam permintaan tambahan dana*, lalu
   *Dibayar, sudah diganti*. Lihat

@@ -20,8 +20,8 @@ it is flagged as out of plan, and the custodian can ask for the cash to be toppe
 ## Where to find it
 
 - **Site cash** in the menu (in the **My work** section), then open the project's site cash.
-- The page holds the **Position**, the **Plans** section, the **Limit** history, receipts, top-ups
-  and cash counts.
+- The page shows the figures at the top, then **Position**, **Open purchase requests**, **Plans**,
+  **Limit**, **Receipts**, **Top-ups** and **Cash counts**.
 
 ## Steps
 
@@ -46,7 +46,7 @@ it is flagged as out of plan, and the custodian can ask for the cash to be toppe
 ### Approve the plan
 
 1. Open the site cash. A submitted plan shows its total and its status on its row in **Plans**;
-   site cash waiting for you also appears in **Approvals**.
+   site cash waiting for you also appears in **Approvals** under the **Site cash** chip.
 2. Choose **Approve**, and confirm **Approve the ⟨month⟩ plan?** — or choose **Reject**, write a
    **Note to the author**, and confirm.
 3. A rejected plan shows your note; its author can correct it and submit it again.
@@ -112,8 +112,8 @@ dapat meminta kas ditambah.
 ## Di mana menemukannya
 
 - **Kas lapangan** di menu (bagian **Pekerjaan saya**), lalu buka kas lapangan proyeknya.
-- Halamannya memuat **Posisi**, bagian **Rencana**, riwayat **Batas kas**, bukti, tambahan dana, dan
-  hitung kas.
+- Halaman menampilkan angka di bagian atas, lalu **Posisi**, **Permintaan pembelian terbuka**,
+  **Rencana**, **Batas kas**, **Bukti**, **Tambahan dana**, dan **Hitung kas**.
 
 ## Langkah-langkah
 
@@ -139,7 +139,7 @@ dapat meminta kas ditambah.
 ### Menyetujui rencana
 
 1. Buka kas lapangannya. Rencana yang sudah diajukan menampilkan total dan statusnya pada barisnya di
-   **Rencana**; kas lapangan yang menunggu Anda juga muncul di **Persetujuan**.
+   **Rencana**; kas lapangan yang menunggu Anda juga muncul di **Persetujuan** pada chip **Kas lapangan**.
 2. Pilih **Setujui**, lalu konfirmasi **Setujui rencana ⟨bulan⟩?** — atau pilih **Tolak**, tulis
    **Catatan untuk penyusun**, lalu konfirmasi.
 3. Rencana yang ditolak menampilkan catatan Anda; penyusunnya dapat memperbaiki dan mengajukannya lagi.

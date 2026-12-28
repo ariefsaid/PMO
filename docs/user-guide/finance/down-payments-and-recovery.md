@@ -143,8 +143,8 @@ PMO menampilkan pemulihan pada setiap tagihan, dan jumlah yang masih **tertahan*
 1. Baca **Uang muka tertahan** pada kartu **Tagihan & uang muka**: uang muka yang sudah ditagih
    dikurangi yang sudah dipulihkan.
 2. Tabel pada kartu menampilkan **Bruto**, **Uang muka dipulihkan**, dan **Neto** tiap tagihan.
-3. Pada invoice, uang muka dan pemulihannya muncul sebagai baris tersendiri — **Uang muka** dan
-   **Pemulihan uang muka**.
+3. Pada invoice, uang muka dan pemulihannya muncul sebagai baris tersendiri — **Uang muka klien** dan
+   **Pemulihan uang muka klien**.
 
 ## Bagaimana hasilnya
 

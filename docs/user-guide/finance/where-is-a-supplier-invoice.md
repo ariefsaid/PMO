@@ -23,17 +23,18 @@ attach the supplier's own copy of it.
 ## Steps
 
 1. Open **Payables** and type the supplier's name in **Search payables**.
-2. Read the row: the **Supplier**, the **Procurement** and its code, the **Project**, the
-   **Invoice age** and the **Amount**. A row here means the bill is recorded and still unpaid.
-3. Open the row. Choose **Open procurement** in its menu to see the whole purchase.
+2. Read the row: the **Supplier** (with its project under the name), the **Procurement** and its
+   code, the **Status**, the **Invoice age** and the **Amount**. A row here means the bill is
+   recorded and still unpaid.
+3. Open the row. Choose **Open procurement** in its **⋯** menu to see the whole purchase.
 4. On the purchase, open the **Files** tab. In **Case documents**, find the **Supplier invoice** row.
    It carries:
    - the **Date**, the **System #** and the **External ref** (the supplier's own reference),
    - the **e-Faktur** number and date, where recorded,
    - the **Amount**, the **Withholding** and the bill's **Status**,
    - the **File** column, for the supplier's document.
-5. Answer the supplier from those facts. The purchase's money figures show **Invoiced**, **Paid**
-   and **Unpaid**, so you can say whether it has been paid and how much is still open.
+5. Answer the supplier from those facts. The purchase's money figures show **Invoiced** and **Paid**,
+   with an **Unpaid** line, so you can say whether it has been paid and how much is still open.
 6. If the supplier needs their own copy, attach it: use the **File** column's **Attach file** on the
    invoice row.
 7. If the bill is not there at all, record it: in the capture row, choose
@@ -48,7 +49,7 @@ If you do not know which purchase the invoice belongs to, open the supplier from
   amount and status; the purchase's **Status** and **Progression** follow the documents recorded.
 - A paid bill's payment sits as its own **Payment** row under the invoice.
 - Where a bill is waiting for its match against the order and receipts, **Open bills and match** in
-  the row's menu opens the match (see [Three-way match](../office/three-way-match.md)).
+  the row's **⋯** menu opens the match (see [Three-way match](../office/three-way-match.md)).
 
 ## Common errors and what to do
 
@@ -93,17 +94,18 @@ ada — lalu tempat melampirkan salinan dari supplier.
 ## Langkah-langkah
 
 1. Buka **Utang** dan tuliskan nama supplier pada **Cari utang**.
-2. Baca barisnya: **Supplier**, **Pengadaan** beserta kodenya, **Proyek**, **Umur invoice**, dan
-   **Jumlah**-nya. Baris di sini berarti tagihannya tercatat dan belum dibayar.
-3. Buka barisnya. Pilih **Buka pengadaan** pada menunya untuk melihat seluruh pengadaannya.
+2. Baca barisnya: **Supplier** (dengan proyeknya di bawah nama), **Pengadaan** beserta kodenya,
+   **Status**, **Umur invoice**, dan **Jumlah**-nya. Baris di sini berarti tagihannya tercatat dan
+   belum dibayar.
+3. Buka barisnya. Pilih **Buka pengadaan** pada menu **⋯**-nya untuk melihat seluruh pengadaannya.
 4. Pada pengadaannya, buka tab **Berkas**. Di **Dokumen kasus**, temukan baris
    invoice supplier. Baris itu memuat:
    - **Tanggal**, **Nomor sistem**, dan **Ref eksternal** (referensi milik supplier),
    - nomor dan tanggal **e-Faktur**, bila tercatat,
    - **Jumlah**, **Pemotongan pajak**, dan **Status** tagihannya,
    - kolom **Berkas**, untuk dokumen dari supplier.
-5. Jawab supplier dari keterangan itu. Angka uang pengadaannya menampilkan jumlah yang sudah ditagih, dibayar, dan
-   belum dibayar, sehingga Anda dapat mengatakan sudah dibayar atau belum dan berapa sisa tagihannya.
+5. Jawab supplier dari keterangan itu. Angka uang pengadaannya menampilkan **Ditagih** dan **Dibayar**, serta baris
+   **Belum dibayar**, sehingga Anda dapat mengatakan sudah dibayar atau belum dan berapa sisa tagihannya.
 6. Bila supplier memerlukan salinannya, lampirkan: gunakan **Lampirkan berkas** pada kolom **Berkas** di
    baris invoice itu.
 7. Bila tagihannya sama sekali tidak ada, catat: pada baris pencatatan, pilih
@@ -118,7 +120,7 @@ kartu **Pengadaan**-nya — setiap pengadaan yang menyebut supplier itu terdafta
   referensi, jumlah, dan statusnya.
 - Pembayaran atas tagihan yang lunas tampil sebagai baris **Pembayaran** tersendiri.
 - Untuk tagihan yang ditahan pencocokan tiga arah, **Buka tagihan dan pencocokan** pada
-  menu baris di **Utang** membuka dokumennya (lihat [Pencocokan tiga arah](../office/three-way-match.md)).
+  menu **⋯** baris di **Utang** membuka dokumennya (lihat [Pencocokan tiga arah](../office/three-way-match.md)).
 
 ## Kesalahan umum dan cara mengatasinya
 

@@ -1,27 +1,42 @@
 # Set up material approvals
 
 Before anyone can send a material request, an administrator configures how requests are approved:
-the ordered approval chain, an optional daily cut-off, and stand-ins for people who are away.
+the ordered approval chain, an optional daily cut-off, the earliest request day, and stand-ins for
+people who are away.
 
 **Who can do this:** Admin. Every role can read the settings; only an administrator can change
-them.
+them. A person who is away can add their own stand-in.
 
 ## Steps
 
-1. Open **Material requests** and choose **Approval settings**.
-2. Build the **Approval chain**. Add steps with **Add step**; each step names a **Role** and
-   **What this step checks** (a purpose label the approvers see, for example "plan vs requested").
-   Reorder steps with **Move up**/**Move down**; a step may also be marked **Only when a line is
-   over plan** so it only wakes up when a line exceeds its plan.
-   - A common chain: engineer (over-plan only) → construction manager (always) → material
-     coordinator (always).
-   - Choose **Save chain**. Requests already sent keep the steps they were sent with; changes apply
-     to new requests only. Requests cannot be sent until a chain exists.
-3. Set the **Daily cut-off** (optional): requests needed by tomorrow must be sent before this time
-   of day. Leave it empty for no cut-off, and **Save cut-off**.
-4. Add **Stand-ins**: a person who is away picks a colleague and a **From**/**To** date range; an
-   Admin can set one for anyone. The stand-in can decide steps of the away person's role in that
-   range. A stand-in cannot hand the role on to a third person (one hop only).
+1. Open **Material requests** and choose **Material request settings**. You can also open
+   **Administration** and choose **Material requests**. The page lists its sections under **On this
+   page**.
+2. Build the **Approval chain**. Add steps with **Add step**. Each step is **Step N** with:
+   - **Built-in role that decides** — pick a built-in role, or **Access level only**. When a built-in role is set,
+     **Role** reads "Set by the built-in role."
+   - **Role** — the access level that decides the step.
+   - **What this step checks** — a purpose label the approvers see, for example "plan vs requested".
+   - **Only when a line is over plan** — the step only wakes up when a line exceeds its plan.
+   - **Move up**, **Move down** and **Remove step** to change the order.
+   A common chain: engineer (over-plan only) → construction manager (always) → material coordinator
+   (always). Requests already sent keep the steps they were sent with. Changes apply to new requests
+   only. Requests cannot be sent until a chain exists.
+3. Set the **Daily cut-off** (optional): requests needed by tomorrow must be sent before this
+   **Time**. Leave it empty for no cut-off.
+4. Set the **Earliest request day**: **Days ahead** is how many days ahead a request must be needed.
+   0 allows a request for today.
+5. Add **Stand-ins**: choose the **Person who is away** (Admin only; others add their own), the
+   **Stand-in**, and a **From**/**To** date range. The stand-in can decide steps of the away
+   person's role in that range. A stand-in cannot hand the role on to a third person (one hop
+   only). Choose **End** next to a **Current stand-ins** row to end one.
+6. Save with **Save** in the bar at the bottom of the page. It shows how many changes are unsaved.
+   **Reset** discards them.
+
+An Admin also sees **Printable delivery note** (**Signature blocks**, **Add signature block**),
+**Usage warnings** (**First warning (% of plan)**, **Second warning (% of plan)**) and **What counts
+as installed**. They are saved the same way. **Printable delivery note** appears only when
+that feature is on for your organisation.
 
 ## What the result looks like
 
@@ -32,14 +47,15 @@ them.
 ## Common errors and what to do
 
 - **"No steps yet. Requests cannot be sent until a chain exists."** — add at least one step and
-  save the chain.
+  save.
 - **A step never gets answered** — nobody holds that step's role. Grant the role to someone, or
   add a stand-in for the current period. Steps with no eligible approver show "No approver is
   available for the open step" to the requester.
-- **"That stand-in is not allowed: choose an active colleague and a valid date range."** — pick an
+- **"This stand-in is not allowed: choose an active colleague and a valid date range."** — pick an
   active member of your organisation and a range whose start is not after its end.
-- **The cut-off control is missing** — you are not an administrator; only Admin sees and saves the
-  daily cut-off.
+- **The cut-off control is missing** — you are not an administrator. Only Admin sees and saves the
+  daily cut-off and the earliest request day.
+- **"Only an Admin can change this."** — you can read the settings but not change the chain.
 
 ---
 
@@ -56,22 +72,38 @@ administrator yang bisa mengubahnya.
 
 ## Langkah-langkah
 
-1. Buka **Permintaan material** dan pilih **Pengaturan persetujuan**.
-2. Susun **Rantai persetujuan**. Tambahkan langkah dengan **Tambah langkah**; setiap langkah
-   menunjuk sebuah **Peran** dan **Yang diperiksa langkah ini** (label tujuan yang dilihat
-   penyetuju, misalnya "rencana vs yang diminta"). Susun urutannya dengan **Naikkan**/**Turunkan**;
-   sebuah langkah juga bisa ditandai **Hanya bila ada barang melebihi rencana** sehingga hanya
-   aktif saat sebuah baris melebihi rencananya.
-   - Rantai yang umum: insinyur (hanya melebihi rencana) → pengelola konstruksi (selalu) →
-     koordinator material (selalu).
-   - Pilih **Simpan rantai**. Permintaan yang sudah dikirim tetap memakai langkahnya; perubahan
-     hanya berlaku untuk permintaan baru. Permintaan tidak bisa dikirim sebelum rantai ada.
+1. Buka **Permintaan material** dan pilih **Pengaturan permintaan material**. Anda juga bisa
+   membuka **Administrasi** dan memilih **Permintaan material**. Halaman mendaftar bagiannya di
+   **Di halaman ini**.
+2. Susun **Rantai persetujuan**. Tambahkan langkah dengan **Tambah langkah**. Setiap langkah
+   berupa **Langkah N** dengan:
+   - **Peran bawaan yang memutuskan** — pilih peran bawaan, atau **Tingkat akses saja**. Bila peran
+     bawaan dipilih, **Peran** berbunyi "Ditentukan oleh peran bawaan."
+   - **Peran** — tingkat akses yang memutuskan langkah.
+   - **Yang diperiksa langkah ini** — label tujuan yang dilihat penyetuju, misalnya "rencana vs yang
+     diminta".
+   - **Hanya bila ada barang melebihi rencana** — langkah hanya aktif saat sebuah baris melebihi
+     rencananya.
+   - **Naikkan**, **Turunkan**, dan **Hapus langkah** untuk mengubah urutan.
+   Rantai yang umum: insinyur (hanya melebihi rencana) → pengelola konstruksi (selalu) → koordinator
+   material (selalu). Permintaan yang sudah dikirim tetap memakai langkahnya. Perubahan hanya
+   berlaku untuk permintaan baru. Permintaan tidak bisa dikirim sebelum rantai ada.
 3. Atur **Batas waktu harian** (opsional): permintaan yang dibutuhkan besok harus dikirim sebelum
-   jam ini. Kosongkan bila tanpa batas waktu, lalu **Simpan batas waktu**.
-4. Tambahkan **Pengganti**: orang yang berhalangan memilih rekan dan rentang tanggal
-   **Dari**/**Sampai**; Admin dapat mengaturnya untuk siapa saja. Pengganti dapat memutuskan
-   langkah milik peran orang yang berhalangan dalam rentang itu. Pengganti tidak bisa meneruskan
-   peran itu kepada orang ketiga (satu tingkat saja).
+   **Jam** ini. Kosongkan bila tanpa batas waktu.
+4. Atur **Hari permintaan paling awal**: **Hari ke depan** adalah berapa hari ke depan permintaan
+   harus dibutuhkan. 0 mengizinkan permintaan untuk hari ini.
+5. Tambahkan **Pengganti**: pilih **Orang yang berhalangan** (hanya Admin; yang lain menambah
+   penggantinya sendiri), **Pengganti**, dan rentang tanggal **Dari**/**Sampai**. Pengganti dapat
+   memutuskan langkah milik peran orang yang berhalangan dalam rentang itu. Pengganti tidak bisa
+   meneruskan peran itu kepada orang ketiga (satu tingkat saja). Pilih **Akhiri** di samping baris
+   **Pengganti saat ini** untuk mengakhirinya.
+6. Simpan dengan **Simpan** di bilah bawah halaman. Bilah itu menunjukkan jumlah perubahan yang
+   belum disimpan. **Setel ulang** membuang perubahan itu.
+
+Admin juga melihat **Surat jalan siap cetak** (**Kolom tanda tangan**, **Tambah kolom tanda
+tangan**), **Peringatan pemakaian** (**Peringatan pertama (% dari rencana)**, **Peringatan kedua (%
+dari rencana)**), dan **Yang dihitung terpasang**. Semuanya disimpan dengan cara yang sama. **Surat
+jalan siap cetak** hanya muncul bila fitur itu aktif untuk organisasi Anda.
 
 ## Hasilnya seperti apa
 
@@ -90,5 +122,7 @@ administrator yang bisa mengubahnya.
   penyetuju menampilkan "Tidak ada penyetuju untuk langkah yang terbuka" kepada pemohon.
 - **"Pengganti ini tidak diizinkan: pilih rekan aktif dan rentang tanggal yang valid."** — pilih
   anggota aktif organisasi Anda dan rentang yang awalnya tidak setelah akhirnya.
-- **Kontrol batas waktu tidak muncul** — Anda bukan administrator; hanya Admin yang melihat dan
-  menyimpan batas waktu harian.
+- **Kontrol batas waktu tidak muncul** — Anda bukan administrator. Hanya Admin yang melihat dan
+  menyimpan batas waktu harian dan hari permintaan paling awal.
+- **"Hanya Admin yang dapat mengubah ini."** — Anda dapat melihat pengaturan tetapi tidak dapat
+  mengubah rantainya.

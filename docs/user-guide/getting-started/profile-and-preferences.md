@@ -8,38 +8,45 @@ you.
 
 ## Where to find it
 
-Choose your name at the top right, then **Profile & preferences**.
+On a computer, choose your name at the bottom of the menu, then **Profile & preferences**. On a
+phone, choose the round button with your initials in the top bar, then **Profile & preferences**.
+
+The page has two sections, **Language and format** and **On this device**, which you switch in the
+list **On this page**. **Email notifications** sits below them.
 
 ## Steps
 
-### Language
+### Language and format
 
-1. Under **Interface language**, pick:
+1. In **Language and format**, under **Interface language**, pick:
    - **Organization default: …** to follow what your organisation chose, or
    - **Bahasa Indonesia**, or
    - **English**.
-2. Under **Saved preferences** (a section you can open on the page), the line **Effective language: …** shows what the app is using.
+2. Open **Saved preferences** at the top of the section. The line **Effective language: …** shows what the app is using.
 
 ### Number format
 
-1. Under **Number format**, pick **Organization default**, **Indonesian (1.234.567,89)** or
+1. Under **Number format**, pick **Organization default: …**, **Indonesian (1.234.567,89)** or
    **English (1,234,567.89)**. A preview line shows the number as it will be written.
-2. Under **Saved preferences**, the line **Effective number format: …** shows what is in use.
+2. In **Saved preferences**, the line **Effective number format: …** shows what is in use.
 
 ### Timezone
 
-1. Under **Timezone**, search for and pick your timezone, or keep **Organization default**.
-2. Under **Saved preferences**, the line **Effective timezone: …** shows the timezone PMO uses for your dates.
+1. Under **Timezone**, search for and pick your timezone, or keep **Organization default: …**.
+2. In **Saved preferences**, the line **Effective timezone: …** shows the timezone PMO uses for your dates.
 
 ### Text size
 
-1. Under **Text size**, pick **Default**, **Large** or **Larger**. It is saved on this device when you choose **Save**.
+1. In **On this device**, under **Text size**, pick **Default**, **Large** or **Larger**. It is saved
+   on this device when you choose **Save**.
 
-You can also change text size any time from the menu at the top right. That change applies at once.
+You can also change text size any time from the account menu, under **Text size**. That change
+applies at once.
 
 ### Home layout
 
-1. Under **Home layout**, pick **Overview** or **Focused**. It is applied when you choose **Save**.
+1. In **On this device**, under **Home layout**, pick **Overview** or **Focused**. It is applied
+   when you choose **Save**.
 
 ### Email notifications
 
@@ -49,9 +56,9 @@ You can also change text size any time from the menu at the top right. That chan
 
 ### Save
 
-Choose **Save** at the top of the page to store all your choices: language, number format,
-timezone, text size, home layout and email. If you leave the page with unsaved changes, PMO
-asks whether to stay and save first.
+Choose **Save** under the settings to store all your choices: language, number format, timezone,
+text size, home layout and email. **Reset** puts back what was saved. If you leave the page with
+unsaved changes, PMO asks whether to stay and save first.
 
 ## What the result looks like
 
@@ -83,39 +90,45 @@ email kepada Anda.
 
 ## Di mana menemukannya
 
-Pilih nama Anda di kanan atas, lalu **Profil & preferensi**.
+Di komputer, pilih nama Anda di bagian bawah menu, lalu **Profil & preferensi**. Di ponsel, pilih
+tombol bulat berisi inisial Anda di bilah atas, lalu **Profil & preferensi**.
+
+Halaman ini punya dua bagian, **Bahasa dan format** dan **Di perangkat ini**, yang Anda pindahkan
+di daftar **Di halaman ini**. **Notifikasi email** ada di bawahnya.
 
 ## Langkah-langkah
 
 ### Bahasa
 
-1. Di bawah **Bahasa antarmuka**, pilih:
+1. Di bagian **Bahasa dan format**, di bawah **Bahasa antarmuka**, pilih:
    - **Bawaan organisasi: …** untuk mengikuti pilihan organisasi Anda, atau
    - **Bahasa Indonesia**, atau
    - **Inggris**.
-2. Di bagian **Preferensi tersimpan** (bisa dibuka di halaman), baris **Bahasa aktif: …** menunjukkan bahasa yang dipakai aplikasi.
+2. Buka **Preferensi tersimpan** di bagian atas. Baris **Bahasa aktif: …** menunjukkan bahasa yang dipakai aplikasi.
 
 ### Format angka
 
-1. Di bawah **Format angka**, pilih **Bawaan organisasi**, **Indonesia (1.234.567,89)** atau
+1. Di bawah **Format angka**, pilih **Bawaan organisasi: …**, **Indonesia (1.234.567,89)** atau
    **Inggris (1,234,567.89)**. Baris pratinjau menunjukkan angka sebagaimana akan ditulis.
-2. Di bagian **Preferensi tersimpan**, baris **Format angka aktif: …** menunjukkan yang sedang dipakai.
+2. Di **Preferensi tersimpan**, baris **Format angka aktif: …** menunjukkan yang sedang dipakai.
 
 ### Zona waktu
 
-1. Di bawah **Zona waktu**, cari dan pilih zona waktu Anda, atau biarkan **Bawaan organisasi**.
-2. Di bagian **Preferensi tersimpan**, baris **Zona waktu aktif: …** menunjukkan zona waktu yang dipakai PMO untuk tanggal Anda.
+1. Di bawah **Zona waktu**, cari dan pilih zona waktu Anda, atau biarkan **Bawaan organisasi: …**.
+2. Di **Preferensi tersimpan**, baris **Zona waktu aktif: …** menunjukkan zona waktu yang dipakai PMO untuk tanggal Anda.
 
 ### Ukuran teks
 
-1. Di bawah **Ukuran teks**, pilih **Bawaan**, **Besar** atau **Lebih besar**. Pilihan ini disimpan
-   di perangkat ini saat Anda memilih **Simpan**.
+1. Di bagian **Di perangkat ini**, di bawah **Ukuran teks**, pilih **Bawaan**, **Besar** atau **Lebih
+   besar**. Pilihan ini disimpan di perangkat ini saat Anda memilih **Simpan**.
 
-Anda juga bisa mengubah ukuran teks kapan saja dari menu di kanan atas. Perubahan itu langsung berlaku.
+Anda juga bisa mengubah ukuran teks kapan saja dari menu akun, di bawah **Ukuran teks**.
+Perubahan itu langsung berlaku.
 
 ### Tata letak beranda
 
-1. Di bawah **Tata letak beranda**, pilih **Ringkasan** atau **Fokus**. Ini berlaku saat Anda memilih **Simpan**.
+1. Di bagian **Di perangkat ini**, di bawah **Tata letak beranda**, pilih **Ringkasan** atau **Fokus**.
+   Ini berlaku saat Anda memilih **Simpan**.
 
 ### Notifikasi email
 
@@ -125,10 +138,10 @@ Anda juga bisa mengubah ukuran teks kapan saja dari menu di kanan atas. Perubaha
 
 ### Simpan
 
-Pilih **Simpan** di bagian atas halaman untuk menyimpan semua pilihan Anda: bahasa, format angka,
-zona waktu, ukuran teks, tata letak beranda, dan email. Bila Anda meninggalkan
-halaman dengan perubahan yang belum disimpan, PMO menanyakan apakah ingin tinggal dan menyimpan
-lebih dahulu.
+Pilih **Simpan** di bawah pengaturan untuk menyimpan semua pilihan Anda: bahasa, format angka,
+zona waktu, ukuran teks, tata letak beranda, dan email. **Setel ulang** mengembalikan apa yang
+tersimpan. Bila Anda meninggalkan halaman dengan perubahan yang belum disimpan, PMO menanyakan
+apakah ingin tinggal dan menyimpan lebih dahulu.
 
 ## Hasilnya seperti apa
 

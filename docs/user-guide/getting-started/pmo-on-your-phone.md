@@ -36,7 +36,8 @@ signed in as usual.
 - Forms and lists use full-width buttons sized for fingers.
 - The Timesheets week grid, My Tasks, the Approvals inbox, material requests and daily site
   reports all work on the phone.
-- You can make the text larger from the account menu at the top right — see
+- You can make the text larger from the account menu, the round button with your initials in the
+  top bar — see
   [Profile and preferences](profile-and-preferences.md). Text size is kept per device.
 
 ## What the result looks like
@@ -97,7 +98,7 @@ Anda tetap masuk seperti biasa.
 - Formulir dan daftar memakai tombol selebar layar yang berukuran untuk jari.
 - Kisi pekan Lembar waktu, Tugas Saya, kotak masuk Persetujuan, permintaan material, dan laporan
   harian lokasi semuanya bekerja di ponsel.
-- Anda bisa memperbesar teks dari menu akun di kanan atas — lihat
+- Anda bisa memperbesar teks dari menu akun, tombol bulat berisi inisial Anda di bilah atas — lihat
   [Profil dan preferensi](profile-and-preferences.md). Ukuran teks disimpan per perangkat.
 
 ## Hasilnya seperti apa

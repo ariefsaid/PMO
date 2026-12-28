@@ -55,7 +55,8 @@ in as usual.
 ## What the result looks like
 
 You land on the home page. The menu on the left shows the places your role can open. Your name
-and role are at the top right. Next time you open PMO on the same device you usually
+and role are at the bottom of the menu (on a phone, the round button with your initials is in the
+top bar). Next time you open PMO on the same device you usually
 stay signed in.
 
 ## Common errors and what to do
@@ -75,7 +76,9 @@ stay signed in.
 
 ## Signing out
 
-Choose your name at the top right, then **Sign out**. Do this when you use a shared device.
+On a computer, choose your name at the bottom of the menu, then **Sign out**. On a phone, choose
+the round button with your initials in the top bar, then **Sign out**. Do this when you use a
+shared device.
 
 ---
 
@@ -138,7 +141,8 @@ masuk seperti biasa.
 ## Hasilnya seperti apa
 
 Anda tiba di halaman beranda. Menu di kiri menampilkan tempat-tempat yang bisa dibuka peran Anda.
-Nama dan peran Anda ada di kanan atas. Lain kali Anda membuka PMO di perangkat yang sama,
+Nama dan peran Anda ada di bagian bawah menu (di ponsel, tombol bulat berisi inisial Anda ada di
+bilah atas). Lain kali Anda membuka PMO di perangkat yang sama,
 Anda biasanya tetap masuk.
 
 ## Kesalahan umum dan cara mengatasinya
@@ -156,4 +160,6 @@ Anda biasanya tetap masuk.
 
 ## Keluar
 
-Pilih nama Anda di kanan atas, lalu **Keluar**. Lakukan ini saat Anda memakai perangkat bersama.
+Di komputer, pilih nama Anda di bagian bawah menu, lalu **Keluar**. Di ponsel, pilih tombol bulat
+berisi inisial Anda di bilah atas, lalu **Keluar**. Lakukan ini saat Anda memakai perangkat
+bersama.
