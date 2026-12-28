@@ -701,7 +701,8 @@ insert into public.budget_year_distributions (id, org_id, budget_version_id, cat
 insert into public.progress_claims (id, org_id, project_id, kind, currency, gross_amount, created_by)
   values ('a6120000-0000-4000-8000-0000000046dd', :a, pg_temp.first_id('projects'), 'progress', 'IDR', 1, pg_temp.first_id('profiles')) on conflict do nothing;
 insert into public.claim_billing_stages (id, org_id, claim_id, project_id, position, name, client_side)
-  values ('a6120000-0000-4000-8000-0000000040dd', :a, pg_temp.first_id('progress_claims'), pg_temp.first_id('projects'), 1, 'iso', false) on conflict do nothing;
+  select 'a6120000-0000-4000-8000-0000000040dd', :a, pg_temp.first_id('progress_claims'), pg_temp.first_id('projects'), 1, 'iso', false
+  where not exists (select 1 from public.claim_billing_stages where org_id = :a);
 insert into public.claim_billing_stage_documents (id, org_id, stage_id, claim_id, position, name, required)
   values ('a6120000-0000-4000-8000-0000000040cd', :a, pg_temp.first_id('claim_billing_stages'), pg_temp.first_id('progress_claims'), 1, 'iso', false) on conflict do nothing;
 insert into public.contract_rate_assignees (id, org_id, project_id, line_key, user_id, effective_from, created_by)
@@ -847,7 +848,7 @@ insert into public.odoo_stock_cost_census_seen (org_id, run_at, line_id)
 insert into public.odoo_stock_cost_checks (id, org_id, cutoff, status)
   values ('a6120000-0000-4000-8000-00000000457d', :a, timestamptz '2026-12-01 00:00+00', 'matches') on conflict do nothing;
 insert into public.stock_document_lines (id, org_id, document_id, line_no, item_id, quantity)
-  values ('a6120000-0000-4000-8000-0000000047bd', :a, pg_temp.first_id('stock_documents'), 1, (select item_id from public.work_order_section_material_plan where id = 'a6120000-0000-4000-8000-00000000021c'), 1) on conflict do nothing;
+  values ('a6120000-0000-4000-8000-0000000047bd', :a, pg_temp.first_id('stock_documents'), 9001, (select item_id from public.work_order_section_material_plan where id = 'a6120000-0000-4000-8000-00000000021c'), 1) on conflict do nothing;
 insert into public.odoo_stock_cost_lines (id, org_id, analytic_line_id, company_id, odoo_product_id, unit_amount, posting_date, source_write_date, tie_state)
   values ('a6120000-0000-4000-8000-00000000458d', :a, 1, 1, 1, 1, date '2026-12-01', '2026-12-01 00:00:00', 'no-document') on conflict do nothing;
 insert into public.opening_balances (id, org_id, kind, as_of, work_order_id, currency, loaded_by)
@@ -869,7 +870,7 @@ insert into public.org_features (org_id, feature_key, enabled)
 insert into public.org_m365_document_settings (org_id, updated_by)
   values (:a, pg_temp.first_id('profiles')) on conflict do nothing;
 insert into public.owner_material_movement_links (org_id, document_id, stock_line_id, section_material_plan_id, item_id, stage)
-  values (:a, (select document_id from public.stock_document_lines where org_id = :a order by document_id limit 1), pg_temp.first_id('stock_document_lines'), 'a6120000-0000-4000-8000-00000000021c', (select item_id from public.stock_document_lines where org_id = :a order by item_id limit 1), 'received') on conflict do nothing;
+  select :a, document_id, id, 'a6120000-0000-4000-8000-00000000021c', item_id, 'received' from public.stock_document_lines where id = 'a6120000-0000-4000-8000-0000000047bd' on conflict do nothing;
 insert into public.payment_files (id, org_id, payment_id)
   values ('a6120000-0000-4000-8000-00000000463d', :a, pg_temp.first_id('payments')) on conflict do nothing;
 insert into public.po_variations (id, org_id, po_id, procurement_id, project_id, number, origin, reason, amount, requested_by)
