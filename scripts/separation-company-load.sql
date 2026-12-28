@@ -14,6 +14,8 @@ begin
              and exists (select 1 from pg_attribute x where x.attrelid = c.oid and x.attname = 'org_id' and not x.attisdropped) loop
     execute format('delete from public.%I where org_id = %L', t.relname, a);
   end loop;
+  perform set_config('storage.allow_delete_query', 'true', true);
+  delete from storage.objects where name like a::text || '/%';
   delete from public.organizations where id = a;
   delete from auth.users u using _old_people o where u.id = o.id and u.email like '%@example.invalid';
 end $$;

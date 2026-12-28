@@ -37,6 +37,7 @@ begin
       from unnest(k.conkey, k.confkey) u(ck, fk)
       join pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.ck join pg_attribute fa on fa.attrelid = k.confrelid and fa.attnum = u.fk;
     j := j || case when k.pschema = 'auth' and k.pname = 'users' then format(' and f.id in (select id from public.profiles where org_id = %L)', 'a6120000-0000-4000-8000-00000000000a')
+                   when k.pschema = 'storage' and k.pname = 'objects' then format(' and f.name like %L', 'a6120000-0000-4000-8000-00000000000a/%')
                    when k.pschema <> 'public' then ' and false'
                    when k.owned then format(' and (f.org_id is null or f.org_id = %L)', 'a6120000-0000-4000-8000-00000000000a') else '' end;
     q := format('from public.%I x where x.org_id = %L and %s and not exists (select 1 from %s f where %s)', k.relname, 'a6120000-0000-4000-8000-00000000000a', nn, k.target, j);
@@ -55,6 +56,10 @@ create temp table out_sql (n serial, line text) on commit drop;
 insert into out_sql (line)
   select format('insert into auth.users (instance_id, id, aud, role, email, banned_until, created_at, updated_at, confirmation_token, recovery_token, email_change, email_change_token_new) values (%L, %L, %L, %L, %L, %L, now(), now(), '''', '''', '''', '''');',
     '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', email, '2999-01-01') from public.profiles where org_id = :a order by id;
+-- The records of its files. No file is stored behind them.
+insert into out_sql (line)
+  select format('insert into storage.objects (id, bucket_id, name) values (%L, %L, %L);', id, bucket_id, name)
+    from storage.objects where name like 'a6120000-0000-4000-8000-00000000000a/%' order by id;
 do $$
 declare t record; cols text; j jsonb;
 begin
@@ -62,11 +67,13 @@ begin
              and (c.relname = 'organizations' or exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'org_id' and not a.attisdropped))
             order by c.relname <> 'organizations', c.relname loop
     select string_agg(format('%I', attname), ',' order by attnum) into cols from pg_attribute
-     where attrelid = t.oid and attnum > 0 and not attisdropped and attgenerated = '' and attidentity <> 'a';
+     where attrelid = t.oid and attnum > 0 and not attisdropped and attgenerated = ''
+       -- A number key keeps its fixed value, so that rows.json names the same record in every database.
+       and (attidentity <> 'a' or exists (select 1 from pg_index i where i.indrelid = t.oid and i.indisprimary and i.indkey::text = attnum::text));
     execute format('select jsonb_agg(to_jsonb(x)) from public.%I x where %I = %L', t.relname, case when t.relname = 'organizations' then 'id' else 'org_id' end,
                    'a6120000-0000-4000-8000-00000000000a') into j;
     if j is not null then
-      insert into out_sql (line) values (format('insert into public.%I (%s) select %s from jsonb_populate_recordset(null::public.%I, %L::jsonb);', t.relname, cols, cols, t.relname, j));
+      insert into out_sql (line) values (format('insert into public.%I (%s) overriding system value select %s from jsonb_populate_recordset(null::public.%I, %L::jsonb);', t.relname, cols, cols, t.relname, j));
     end if;
   end loop;
 end $$;

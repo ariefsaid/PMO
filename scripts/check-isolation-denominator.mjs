@@ -274,10 +274,10 @@ export function readDenominator(filePath) {
 
 // Tables whose primary key is an integer rather than a uuid (#2636). The probe's A-row id must
 // match the table's REAL pk type: a positive integer for these, a uuid everywhere else. Keep in
-// step with the denominator — today only stock_ledger (seq bigint identity, 0413_stock_posting_engine.sql).
+// step with the denominator — stock_ledger (seq) and equipment_status_history (id), both bigint identities.
 // Exported: fixture generators (and the probe driver) must derive id shapes from this map, not
 // assume uuid.
-export const INTEGER_PK_TABLES = new Set(['stock_ledger']);
+export const INTEGER_PK_TABLES = new Set(['stock_ledger', 'equipment_status_history']);
 
 export function validateProbeInputs(env = process.env) {
   const d = readDenominator(DENOMINATOR_PATH);
