@@ -10,9 +10,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 A=a6120000-0000-4000-8000-00000000000a
-# A skip is a kind of record the made-up company does not hold yet. The number may only fall: add a row to
-# isolation-fixtures.sql for a new table, never raise it.
-MAX_SKIPS=291 MIN_CHECKS=1386 MAX_EMPTY_TABLES=140
+# The made-up company holds a record of every kind, so nothing may skip. Add a row to isolation-fixtures.sql for a new
+# table, never raise a number.
+MAX_SKIPS=0 MIN_CHECKS=1677 MAX_EMPTY_TABLES=0
 usage(){ sed -n '4,8p' "$0" >&2; exit 2; }
 cmd="${1:-}"; dir="${2:-}"
 local_psql(){ docker exec -i "${SUPABASE_DB_CONTAINER:-supabase_db_pmo-portal}" psql -U postgres -d postgres -XqAt -v ON_ERROR_STOP=1 "$@"; }
@@ -47,7 +47,12 @@ for line in open(f'{d}/rows.sql'):
         if ", E'" in line: body = body.replace('\\\\', '\\')
         rows[m[1]] = json.loads(body)
 tables = [t for t in json.load(open(f'{d}/denominator.json'))['tables'] if t['has_org'] and t['by_id'] == 'applicable']
-out = [{'table': t['table'], 'pk': t['pk'], 'id': str(rows[t['table']][0][t['pk']])} for t in tables if t['table'] in rows]
+out = [{'table': t['table'], 'pk': t['pk'], 'id': rows[t['table']][0][t['pk']]} for t in tables if t['table'] in rows]
+# The acceptance check needs the work order and one line of the record it aims at.
+for r in out:
+    if r['table'] == 'work_order_acceptances':
+        r['work_order_id'] = rows[r['table']][0]['work_order_id']
+        r['lines'] = [{'boq_item_id': rows['boq_items'][0]['id'], 'quantity': 1}]
 json.dump(out, open(f'{d}/rows.json', 'w'))
 print(f"separation company: {sum(map(len, rows.values()))} records, a row for {len(out)} of {len(tables)} tables")
 if len(tables) - len(out) > int(sys.argv[2]):
