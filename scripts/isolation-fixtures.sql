@@ -939,6 +939,13 @@ insert into public.vendor_withholding_slips (id, org_id, vendor_id, slip_number,
   values ('a6120000-0000-4000-8000-0000000048bd', :a, pg_temp.first_id('companies'), 'iso', date '2026-12-01', date '2026-12-01', 'pph23', 'IDR', 1, 1, 1, pg_temp.first_id('profiles'), '{}') on conflict do nothing;
 insert into public.vendor_withholding_slip_bills (id, org_id, slip_id, invoice_id, procurement_id, withheld_at_record, type_source, currency)
   values ('a6120000-0000-4000-8000-0000000048ad', :a, pg_temp.first_id('vendor_withholding_slips'), pg_temp.first_id('procurement_invoices'), pg_temp.first_id('procurements'), 1, 'declared', 'IDR') on conflict do nothing;
+insert into public.org_setup_workflow_settings (org_id, enabled) values (:a, false) on conflict do nothing;
+insert into public.budget_version_editors (org_id, budget_version_id, user_id)
+  values (:a, pg_temp.first_id('budget_versions'), pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.procurement_create_intents (procurement_id, org_id, actor_id, header, items)
+  values (pg_temp.first_id('procurements'), :a, pg_temp.first_id('profiles'), '{}', '[]') on conflict do nothing;
+insert into public.stock_tags (id, org_id, name)
+  values ('a6120000-0000-4000-8000-0000000048cd', :a, 'Isolation tag') on conflict do nothing;
 select 'ISO-COPY-SKIPPED ' || tbl || ': ' || why from _iso_skipped order by tbl;
 \endif
 
