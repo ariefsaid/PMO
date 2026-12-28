@@ -754,6 +754,8 @@ of `scripts/isolation-fixtures.sql` and refreshes it in production on every rele
 Never aim at a client or demo company: write probes change tenant A if a leak exists. Nobody can sign in to the
 company, its connections are marked as disconnected, and its emails, reports and automations are off.
 Set `PROBE_A_DISPOSABLE=1` only for that company, and judge the run with `scripts/separation-company.sh judge <log>`.
+Point `BASE` at `scripts/keep-open-proxy.mjs` for a hosted run: one open connection serves all checks, so the run ends
+before the one-hour sign-in does.
 The judge fails on a leak, on a check that could not run, on a missing company, and on more skips than the recorded
 number. The skips left are kinds of record that the made-up data does not hold yet. Supply all inputs
 through the invoking shell (or caller-owned mode-600 files exported into that shell), exactly as the
