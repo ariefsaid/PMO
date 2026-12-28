@@ -25,8 +25,8 @@ Finance, Project Manager, Executive or Admin.
 5. Enter the **Quantity per unit of work** — above zero, up to 6 decimals.
 6. Optionally add a **Waste margin %** — 0 to 100, up to 2 decimals — added on top of the quantity.
 7. Choose **Add standard**.
-8. Use the filters **Item**, **Work unit** and **Show archived** to find a standard. Use the row menu
-   for **Edit** or **Archive**.
+8. Choose **Add filter**, then **Item**, **Work unit** or **Show archived**, to find a standard. Use
+   the row menu for **Edit** or **Archive**.
 
 ## What the result looks like
 
@@ -89,8 +89,8 @@ mengarsipkan standar dilakukan Keuangan, Manajer Proyek, Eksekutif, atau Admin.
 6. Bila perlu tambahkan **Margin sisa %** — 0 sampai 100, maksimal 2 desimal — ditambahkan di atas
    jumlahnya.
 7. Pilih **Tambah standar**.
-8. Gunakan filter **Barang**, **Satuan pekerjaan**, dan **Tampilkan yang diarsipkan** untuk mencari
-   standar. Gunakan menu baris untuk **Ubah** atau **Arsipkan**.
+8. Pilih **Tambah filter**, lalu **Barang**, **Satuan pekerjaan**, atau **Tampilkan yang diarsipkan**
+   untuk mencari standar. Gunakan menu baris untuk **Ubah** atau **Arsipkan**.
 
 ## Hasilnya seperti apa
 

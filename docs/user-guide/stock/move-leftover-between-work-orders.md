@@ -32,7 +32,9 @@ Two ways to the same page:
    line's help says **Held by the work order: …** with the quantity and unit.
 7. Enter the **Quantity** to move on each line. Add more lines with **Add another line**.
 8. Add a **Note** if it helps the reader.
-9. Choose **Move to the other work order** and confirm.
+9. If the page shows **Signed handover paper**, attach the file. Your organisation may need it before
+   the move can post.
+10. Choose **Move to the other work order** and confirm.
 
 ## What the result looks like
 
@@ -56,6 +58,8 @@ Two ways to the same page:
 - **"The work order holds only … of this item."** — lower the quantity to what is held, or check you
   picked the right item.
 - **"Each item can be on one line only."** — combine the quantity onto one line for that item.
+- **"Attach the signed paper before posting this move."** — attach the file under **Signed handover
+  paper**, then choose **Move to the other work order** again.
 - **"Choose where the material is."** — pick a site, yard or staging location of this project that
   you keep.
 - **The location list is empty** — you keep no site, yard or staging location of this project. Ask an
@@ -102,7 +106,9 @@ Dua jalan menuju halaman yang sama:
    satuannya.
 7. Isi **Kuantitas** yang dipindahkan di tiap baris. Tambah baris lain dengan **Tambah baris**.
 8. Isi **Catatan** bila membantu pembaca.
-9. Pilih **Pindahkan ke perintah kerja lain** dan konfirmasi.
+9. Bila halaman menampilkan **Kertas serah terima bertanda tangan**, lampirkan berkasnya. Organisasi
+   Anda mungkin memerlukannya sebelum pemindahan dapat diposting.
+10. Pilih **Pindahkan ke perintah kerja lain** dan konfirmasi.
 
 ## Hasilnya seperti apa
 
@@ -127,6 +133,8 @@ Dua jalan menuju halaman yang sama:
 - **"Perintah kerja hanya memegang … barang ini."** — turunkan jumlahnya sesuai yang dipegang, atau
   periksa apakah barang yang dipilih benar.
 - **"Setiap barang hanya boleh di satu baris."** — gabungkan jumlahnya ke satu baris untuk barang itu.
+- **"Lampirkan kertas bertanda tangan sebelum memposting pemindahan ini."** — lampirkan berkasnya di
+  **Kertas serah terima bertanda tangan**, lalu pilih **Pindahkan ke perintah kerja lain** lagi.
 - **"Pilih lokasi material."** — pilih lokasi proyek, halaman, atau area penyiapan proyek ini yang
   Anda pegang.
 - **Daftar lokasi kosong** — Anda tidak memegang lokasi proyek, halaman, atau area penyiapan proyek

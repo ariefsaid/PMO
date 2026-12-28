@@ -12,14 +12,14 @@ equipment officer add and edit assets. Only an Admin can delete one.
 
 ## Where to find it
 
-**Equipment → Assets**. On the **Equipment** screen the same list is linked as **All equipment and
-rental terms**.
+Choose **Assets** in the left menu. On the **Equipment** screen the same list is the **All equipment and
+rental terms** tab.
 
 ## Steps
 
 ### Add an asset
 
-1. Open **Equipment → Assets** and choose **New asset**.
+1. Open **Assets** and choose **New asset**. The **Equipment** screen has **New equipment** for the same form.
 2. Enter the **Code** and the **Name**.
 3. Choose the **Default unit** — **hours** or **days**. This is how its usage is logged.
 4. Choose **Owned or rented**.
@@ -27,7 +27,7 @@ rental terms**.
    basis** (**Hour**, **Per day** or **Per month**), the **Currency**, the **Rental start** and, if
    it is known, the **Rental end (optional)**.
 6. Choose **Create asset**.
-7. To load many machines at once, use the **Import** button beside **New asset**.
+7. To load many machines at once, open **Export & import** on **Assets** and choose **Import**. The **Equipment** screen has an **Import** button beside **New equipment**.
 
 ### Open one asset
 
@@ -45,7 +45,8 @@ rental terms**.
 
 ### Edit, archive or delete
 
-1. Open the row menu on **Equipment → Assets**.
+1. Open the row menu (⋯) on **Assets**.
+   Editing an existing asset also shows **Client reference** and **Client pass**.
 2. **Edit** changes the asset's details.
 3. **Archive** takes it out of the pickers and keeps its past usage and costing.
 4. **Delete** removes an unused asset for good. An asset that has usage or costing cannot be deleted;
@@ -53,8 +54,8 @@ rental terms**.
 
 ## What the result looks like
 
-- The register lists each asset with its **Code**, **Name**, **Owned or rented**, **Default unit**
-  and, if it has one, its **ERP reference**.
+- The register lists each asset with its **Name** (the code is under it), **Owned or rented**, **Default unit**
+  and, if it has one, its **ERP reference**. Use **Search assets**, **Add filter**, **Group by** and **Columns** above the list.
 - An added machine appears in the equipment pickers — daily status, machinery usage, the monthly
   plan — and in the availability board.
 - An archived machine leaves the pickers but keeps its history, so old usage and cost still read
@@ -73,8 +74,8 @@ rental terms**.
   Archive it; the records stay readable.
 - **"This asset was not found"** — the link points to an archived machine, or an asset on a later
   page. Go **Back to assets** and use **Load more**.
-- **The day's status is missing for a new machine** — status is recorded on **Equipment →
-  Availability**, not here (see [Equipment daily status](equipment-daily-status.md)).
+- **The day's status is missing for a new machine** — status is recorded on the **Availability** tab
+  of **Equipment**, not here (see [Equipment daily status](equipment-daily-status.md)).
 
 ---
 
@@ -94,14 +95,14 @@ Proyek, dan petugas peralatan menambah serta mengubah aset. Hanya Admin yang dap
 
 ## Di mana menemukannya
 
-**Peralatan → Aset**. Di layar **Peralatan**, daftar yang sama tertaut sebagai **Semua alat dan
+Pilih **Aset** di menu kiri. Di layar **Peralatan**, daftar yang sama adalah tab **Semua alat dan
 syarat sewa**.
 
 ## Langkah-langkah
 
 ### Menambah aset
 
-1. Buka **Peralatan → Aset** dan pilih **Aset baru**.
+1. Buka **Aset** dan pilih **Aset baru**. Layar **Peralatan** punya **Alat baru** untuk formulir yang sama.
 2. Isi **Kode** dan **Nama**.
 3. Pilih **Satuan bawaan** — **jam** atau **hari**. Inilah cara pemakaiannya dicatat.
 4. Pilih **Milik sendiri atau sewa**.
@@ -109,7 +110,7 @@ syarat sewa**.
    **Per hari**, atau **Per bulan**), **Mata uang**, **Awal sewa**, dan bila sudah diketahui **Akhir
    sewa (opsional)**.
 6. Pilih **Buat aset**.
-7. Untuk memuat banyak mesin sekaligus, gunakan tombol **Impor** di samping **Aset baru**.
+7. Untuk memuat banyak mesin sekaligus, buka **Ekspor & impor** di **Aset** dan pilih **Impor**. Layar **Peralatan** punya tombol **Impor** di samping **Alat baru**.
 
 ### Membuka satu aset
 
@@ -127,7 +128,8 @@ syarat sewa**.
 
 ### Mengubah, mengarsipkan, atau menghapus
 
-1. Buka menu baris di **Peralatan → Aset**.
+1. Buka menu baris (⋯) di **Aset**.
+   Saat mengubah aset yang ada, **Referensi klien** dan **Izin klien** juga tampil.
 2. **Ubah** mengganti detail asetnya.
 3. **Arsipkan** mengeluarkannya dari daftar pilihan dan menyimpan pemakaian serta biaya sebelumnya.
 4. **Hapus** membuang aset yang tidak terpakai secara permanen. Aset yang punya pemakaian atau
@@ -135,8 +137,8 @@ syarat sewa**.
 
 ## Hasilnya seperti apa
 
-- Daftar menampilkan setiap aset dengan **Kode**, **Nama**, **Milik sendiri atau sewa**, **Satuan
-  bawaan**, dan bila ada **Referensi ERP**-nya.
+- Daftar menampilkan setiap aset dengan **Nama** (kodenya di bawahnya), **Milik sendiri atau sewa**, **Satuan
+  bawaan**, dan bila ada **Referensi ERP**-nya. Gunakan **Cari aset**, **Tambah filter**, **Kelompokkan menurut** dan **Kolom** di atas daftar.
 - Mesin yang ditambahkan muncul di daftar pilihan peralatan — status harian, pemakaian peralatan,
   rencana bulanan — dan di papan ketersediaan.
 - Mesin yang diarsipkan keluar dari daftar pilihan tetapi menyimpan riwayatnya, sehingga pemakaian
@@ -156,5 +158,5 @@ syarat sewa**.
   riwayat. Arsipkan; catatannya tetap terbaca.
 - **"Aset ini tidak ditemukan"** — tautannya menunjuk mesin yang diarsipkan, atau aset di halaman
   berikutnya. Kembali ke daftar aset dan gunakan **Muat lebih banyak**.
-- **Status hari ini belum ada untuk mesin baru** — status dicatat di **Peralatan → Ketersediaan**,
-  bukan di sini (lihat [Status harian peralatan](equipment-daily-status.md)).
+- **Status hari ini belum ada untuk mesin baru** — status dicatat di tab **Ketersediaan**
+  pada **Peralatan**, bukan di sini (lihat [Status harian peralatan](equipment-daily-status.md)).

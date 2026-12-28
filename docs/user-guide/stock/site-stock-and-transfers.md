@@ -1,7 +1,7 @@
 # Site stock and transfers
 
-Stock in PMO moves on documents: **Receive** into a warehouse, **Transfer** between warehouses,
-**Issue to project** for material used on a work order, **Return from project**, plus
+Stock in PMO moves on documents: **Receive** into a warehouse, **Stock transfer** between warehouses,
+**Issue to project** for material used on a work order, **Stock return from project**, plus
 **Adjustment** and **Stock count**. Warehouses can be a central store, a project site, a project
 yard, or a staging area, so material can travel warehouse → yard → work order with its paperwork.
 Every posted document updates the stock ledger, which is the single record of what moved and what
@@ -16,19 +16,27 @@ draft. Everyone can read stock.
 
 1. Open **Stock → Documents** and choose **New document**, then pick the kind.
 2. Fill in **Where**:
-   - **Receive**: the warehouse that takes the goods in.
-   - **Transfer**: the **From warehouse** and a different **To warehouse**. A transfer into a
-     site, yard or staging location of a project may also name that project's **Work order**.
-   - **Issue to project**: the project, then the **Work item** the material is used on.
-   - **Return from project**: pick the original **Issue line you are returning**.
-3. Add the lines: item, quantity (more than 0, up to 3 decimals, whole numbers only for units that
-   count in pieces). A receive also asks the **Unit cost** — for a client-supplied item (a zero-
-   cost tag) the cost must be zero. Leave the **Date** empty for today.
-4. Attach the paperwork — picking slip, delivery note or photo — with **Upload attachment**. If
-   the organisation requires paper for client-supplied transfers, posting is refused until an
-   attachment exists.
-5. **Save draft** while you work. When the details are right, choose **Post** and confirm: stock on
-   hand changes and the document can no longer be edited.
+   - **Receive**: the **Warehouse** that takes the goods in. Tick **Receive goods against orders**
+     to receive against a purchase order instead of typing the lines.
+   - **Stock transfer**: the **From warehouse** and a different **To warehouse**. A transfer into a
+     site, yard or staging location of a project may also name that project's **Work order**
+     (and a **Discipline**).
+   - **Issue to project**: the **Warehouse** and the **Project**. You may also choose a **Work order**
+     and a **Discipline**. Then choose the **Work item** the material is used on in each line.
+   - **Stock return from project**: the **Warehouse** and the **Project**, then pick the original
+     **Issue to return** in each line.
+3. Add the lines: item, **Quantity** (more than 0, up to 3 decimals, whole numbers only for units that
+   count in pieces). Choose **Add another line** for more. A receive also asks the **Unit cost** —
+   for a client-supplied item (a zero-cost tag) the cost must be zero. Leave the **Date** empty for
+   today.
+4. Choose the button at the bottom of the form: **Receive ⟨n⟩ items**, **Post stock transfer of ⟨n⟩
+   items**, **Post issue of ⟨n⟩ items** or **Post stock return of ⟨n⟩ items**. Confirm with **Post**:
+   stock on hand changes and the document can no longer be edited. A stock transfer also has **Save
+   draft** if you want to finish later.
+5. Attach the paperwork — picking slip, delivery note or photo — on the document page: choose
+   **Attachments**, then **Choose file** and **Upload attachment**. If the organisation requires
+   paper for client-supplied transfers, posting is refused until an attachment exists. For a
+   transfer, save the draft, attach the paper, then choose **Post** on the document page.
 
 ## What the result looks like
 
@@ -67,8 +75,8 @@ draft. Everyone can read stock.
 
 # Stok lokasi dan transfer
 
-Stok di PMO bergerak lewat dokumen: **Penerimaan** ke gudang, **Transfer** antar gudang,
-**Pengeluaran ke proyek** untuk material yang dipakai pada perintah kerja, **Pengembalian dari
+Stok di PMO bergerak lewat dokumen: **Penerimaan** ke gudang, **Transfer stok** antar gudang,
+**Pengeluaran ke proyek** untuk material yang dipakai pada perintah kerja, **Pengembalian stok dari
 proyek**, ditambah **Penyesuaian** dan **Stok opname**. Gudang bisa berupa gudang pusat, lokasi
 proyek, halaman proyek, atau area penyiapan, sehingga material bisa berpindah gudang → halaman →
 perintah kerja dengan dokumennya. Setiap dokumen yang diposting memperbarui buku stok, satu-satunya
@@ -83,20 +91,27 @@ oleh orang yang menulis drafnya. Semua orang dapat membaca stok.
 
 1. Buka **Stok → Dokumen** dan pilih **Dokumen baru**, lalu pilih jenisnya.
 2. Isi **Lokasi**:
-   - **Penerimaan**: gudang yang menerima barangnya.
-   - **Transfer**: **Dari gudang** dan **Ke gudang** yang berbeda. Transfer ke lokasi proyek,
+   - **Penerimaan**: **Gudang** yang menerima barangnya. Centang **Terima barang sesuai pesanan**
+     untuk menerima sesuai pesanan pembelian, tanpa mengetik barisnya.
+   - **Transfer stok**: **Dari gudang** dan **Ke gudang** yang berbeda. Transfer ke lokasi proyek,
      halaman proyek, atau area penyiapan sebuah proyek juga boleh menyebut **Perintah kerja**
-     proyek itu.
-   - **Pengeluaran ke proyek**: proyeknya, lalu **Item pekerjaan** tempat material dipakai.
-   - **Pengembalian dari proyek**: pilih **baris Pengeluaran yang dikembalikan** aslinya.
-3. Tambahkan barisnya: barang, kuantitas (lebih dari 0, maksimal 3 desimal, hanya bilangan bulat
-   untuk satuan yang dihitung utuh). Penerimaan juga menanyakan **Biaya satuan** — untuk barang
-   titipan klien (label tanpa biaya) biayanya harus nol. Biarkan **Tanggal** kosong untuk hari ini.
-4. Lampirkan dokumennya — slip pengambilan, surat jalan, atau foto — dengan **Unggah lampiran**.
-   Bila organisasi mewajibkan dokumen untuk transfer titipan klien, posting ditolak sampai ada
-   lampiran.
-5. **Simpan draf** selama mengerjakan. Setelah detailnya benar, pilih **Posting** dan konfirmasi:
-   sisa stok berubah dan dokumen tidak bisa diubah lagi.
+     proyek itu (dan **Disiplin**).
+   - **Pengeluaran ke proyek**: **Gudang** dan **Proyek**. Anda juga boleh memilih **Perintah kerja**
+     dan **Disiplin**. Lalu pilih **Item pekerjaan** tempat material dipakai pada setiap baris.
+   - **Pengembalian stok dari proyek**: **Gudang** dan **Proyek**, lalu pilih **Pengeluaran yang
+     dikembalikan** aslinya pada setiap baris.
+3. Tambahkan barisnya: barang, **Kuantitas** (lebih dari 0, maksimal 3 desimal, hanya bilangan bulat
+   untuk satuan yang dihitung utuh). Pilih **Tambah baris** untuk baris lain. Penerimaan juga
+   menanyakan **Biaya satuan** — untuk barang titipan klien (label tanpa biaya) biayanya harus nol.
+   Biarkan **Tanggal** kosong untuk hari ini.
+4. Pilih tombol di bagian bawah formulir: **Terima ⟨n⟩ barang**, **Posting transfer stok ⟨n⟩ barang**,
+   **Posting pengeluaran ⟨n⟩ barang**, atau **Posting pengembalian stok ⟨n⟩ barang**. Konfirmasi
+   dengan **Posting**: sisa stok berubah dan dokumen tidak bisa diubah lagi. Transfer stok juga punya
+   **Simpan draf** bila Anda ingin menyelesaikannya nanti.
+5. Lampirkan dokumennya — slip pengambilan, surat jalan, atau foto — di halaman dokumen: pilih
+   **Lampiran**, lalu **Pilih berkas** dan **Unggah lampiran**. Bila organisasi mewajibkan dokumen
+   untuk transfer titipan klien, posting ditolak sampai ada lampiran. Untuk transfer, simpan
+   draf, lampirkan dokumennya, lalu pilih **Posting** di halaman dokumen.
 
 ## Hasilnya seperti apa
 

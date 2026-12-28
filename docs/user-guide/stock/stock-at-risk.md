@@ -22,7 +22,7 @@ may read stock cost; other roles see the locations and whether each has guard co
 ### Record the cover on a location
 
 1. Open **Stock → Setup** and the **Warehouses** tab.
-2. **Edit** the warehouse, or create a new one.
+2. Choose **Edit** in the ⋯ menu of the warehouse, or create a new one with **New warehouse**.
 3. Enter the **Cover value** — 0 or more, at most 2 decimals. The help says it plainly: *the
    protection recorded for this location; stock value above it shows as at risk.*
 4. **Save warehouse**.
@@ -30,12 +30,17 @@ may read stock cost; other roles see the locations and whether each has guard co
 ### Read the report
 
 1. Open **Stock → At risk**.
-2. The headline figures show **Value at risk** and the **Stock value held**, with how many locations
-   are above their cover.
+2. The headline figure shows **Value at risk**. When it equals the stock value held, the one figure
+   is labelled **Value at risk · Stock value held**. Otherwise **Stock value held** is a second
+   figure. Under the figures, a line says how many locations are **above cover**, how many have **no
+   cover recorded**, and how many locations there are.
 3. The table lists each location with its **Kind**, its **Project**, the **Stock value** it holds,
    its **Cover**, and the **At risk** amount — the value above the cover.
-4. Locations with no cover recorded show **Not recorded** in the **Cover** column instead of a zero.
-5. Rows arrive with the largest exposure first, so the locations to deal with are at the top.
+4. Locations with no cover recorded show **Not recorded** in the **Cover** column instead of a zero,
+   and **—** in **At risk**. The **Value at risk** figure counts the whole stock value of those
+   locations.
+5. To see only the exposed locations, choose **Exposed only** in the view select (left of the search
+   box). Search by **Location**, or choose **Add filter** to filter by **Kind** or **Project**.
 
 ### When your role does not read stock value
 
@@ -48,7 +53,7 @@ may read stock cost; other roles see the locations and whether each has guard co
 - A total **Value at risk** for the organisation and the **Stock value held** beside it as context.
 - A line per location, ending in the amount above its cover. A location holding stock exactly at or
   under its cover shows no at-risk amount.
-- New-item duplicates: when you add an item under **Stock → Setup → Items**, a panel lists any
+- New-item duplicates: when you add an item under **Stock → Materials**, a panel lists any
   similar item that already exists before you save, so the item master does not fill with duplicates
   (see [Set up stores, items and units](set-up-stores-items-and-units.md)).
 
@@ -94,7 +99,7 @@ jaminan penjagaannya tercatat.
 ### Mencatat perlindungan sebuah lokasi
 
 1. Buka **Stok → Pengaturan** dan tab **Gudang**.
-2. **Ubah** gudangnya, atau buat yang baru.
+2. Pilih **Ubah** di menu ⋯ gudangnya, atau buat yang baru dengan **Gudang baru**.
 3. Isi **Nilai perlindungan** — 0 atau lebih, paling banyak 2 desimal. Bantuannya jelas: *perlindungan
    yang dicatat untuk lokasi ini; nilai stok di atasnya ditampilkan sebagai berisiko.*
 4. **Simpan gudang**.
@@ -102,13 +107,17 @@ jaminan penjagaannya tercatat.
 ### Membaca laporannya
 
 1. Buka **Stok → Risiko**.
-2. Angka utama menampilkan **Nilai berisiko** dan **Total nilai stok**, beserta berapa lokasi yang
-   melebihi perlindungannya.
+2. Angka utama menampilkan **Nilai berisiko**. Bila nilainya sama dengan nilai stok yang disimpan,
+   satu angka itu berlabel **Nilai berisiko · Total nilai stok**. Bila tidak, **Total nilai stok**
+   menjadi angka kedua. Di bawah angka, satu baris menyebut berapa lokasi yang **di atas
+   perlindungan**, berapa yang **tanpa perlindungan tercatat**, dan berapa jumlah lokasi.
 3. Tabel mendaftar setiap lokasi dengan **Jenis**, **Proyek**, **Nilai stok** yang disimpannya,
    **Perlindungan**, dan jumlah **Berisiko** — nilai di atas perlindungan.
 4. Lokasi tanpa perlindungan tercatat menampilkan **Belum dicatat** di kolom **Perlindungan**, bukan
-   nol.
-5. Baris diurutkan dari nilai terbesar, sehingga lokasi yang perlu ditangani ada di atas.
+   nol, dan **—** di **Berisiko**. Angka **Nilai berisiko** menghitung seluruh nilai stok lokasi itu.
+5. Untuk melihat hanya lokasi yang terpapar, pilih **Hanya yang terpapar** di pilihan tampilan (kiri
+   kotak pencarian). Cari menurut **Lokasi**, atau pilih **Tambah filter** untuk menyaring menurut
+   **Jenis** atau **Proyek**.
 
 ### Bila peran Anda tidak membaca nilai stok
 
@@ -122,7 +131,7 @@ jaminan penjagaannya tercatat.
 - Total **Nilai berisiko** organisasi dan **Total nilai stok** di sampingnya sebagai konteks.
 - Satu baris per lokasi, berakhir pada nilai di atas perlindungannya. Lokasi yang nilai stoknya sama
   dengan atau di bawah perlindungan tidak menampilkan nilai berisiko.
-- Duplikat barang baru: saat Anda menambah barang di **Stok → Pengaturan → Barang**, panel mendaftar
+- Duplikat barang baru: saat Anda menambah barang di **Stok → Bahan**, panel mendaftar
   barang serupa yang sudah ada sebelum Anda menyimpan, sehingga data induk barang tidak dipenuhi
   duplikat (lihat [Menyiapkan gudang, barang, dan satuan](set-up-stores-items-and-units.md)).
 

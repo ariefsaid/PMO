@@ -9,7 +9,7 @@ Two figures tell you whether the plant can carry the week's plan:
 - **Utilisation** — the share of that available time the machine actually worked, from the machinery
   usage recorded and approved against it.
 
-**Equipment → Availability** shows both, per machine, for a day, a week or a month, with your
+The **Availability** tab on **Equipment** shows both, per machine, for a day, a week or a month, with your
 organisation's targets beside them. Use it when you promise work: a machine that is below target is
 either down or idle, and both are worth knowing before the plan is set.
 
@@ -21,14 +21,14 @@ the equipment job roles use the rental invoice check on the same page.
 
 ## Where to find it
 
-**Equipment → Availability**. The day-to-day status screen is on the same page — see
+**Equipment**, then the **Availability** tab. The day-to-day status screen is on the same page — see
 [Equipment daily status](equipment-daily-status.md).
 
 ## Steps
 
 ### Read the figures
 
-1. Open **Equipment → Availability**.
+1. Open **Equipment**, then the **Availability** tab.
 2. Under **This month**, set the **Metric interval** — **Day**, **Week** or **Month**.
 3. Set **Metric period from** and **Metric period to** to the span you are planning.
 4. Narrow to particular machines with **Assets for metrics**; select none to use every machine on
@@ -69,7 +69,7 @@ the equipment job roles use the rental invoice check on the same page.
 - **Availability looks too low** — check the daily statuses for the period; a machine left
   **Broken** or **Waiting for parts** after it was fixed keeps the figure down until someone marks
   it **Ready**.
-- **"Could not load metrics for this period."** — the read failed. Change the period or reload the
+- **"Metrics for this period could not be loaded."** — the read failed. Change the period or reload the
   page; the status board above keeps working.
 - **Targets and hours are not offered** — your role reads availability but does not set them. Ask an
   Admin or the equipment manager.
@@ -90,7 +90,7 @@ Dua angka menunjukkan apakah alat dapat menanggung rencana minggu itu:
 - **Pemanfaatan** — bagian dari waktu tersedia yang benar-benar dipakai mesin, dari pemakaian
   peralatan yang dicatat dan disetujui.
 
-**Peralatan → Ketersediaan** menampilkan keduanya, per mesin, untuk satu hari, satu minggu, atau satu
+Tab **Ketersediaan** di **Peralatan** menampilkan keduanya, per mesin, untuk satu hari, satu minggu, atau satu
 bulan, dengan target organisasi Anda di sampingnya. Gunakan saat Anda menjanjikan pekerjaan: mesin
 yang di bawah target sedang rusak atau menganggur, dan keduanya penting diketahui sebelum rencana
 ditetapkan.
@@ -103,14 +103,14 @@ Admin, dan jabatan peralatan memakai pemeriksaan tagihan sewa di halaman yang sa
 
 ## Di mana menemukannya
 
-**Peralatan → Ketersediaan**. Layar status harian ada di halaman yang sama — lihat [Status harian
+**Peralatan**, lalu tab **Ketersediaan**. Layar status harian ada di halaman yang sama — lihat [Status harian
 peralatan](equipment-daily-status.md).
 
 ## Langkah-langkah
 
 ### Membaca angkanya
 
-1. Buka **Peralatan → Ketersediaan**.
+1. Buka **Peralatan**, lalu tab **Ketersediaan**.
 2. Di bagian **Bulan ini**, atur **Interval metrik** — **Hari**, **Minggu**, atau **Bulan**.
 3. Atur **Awal periode metrik** dan **Akhir periode metrik** sesuai rentang yang Anda rencanakan.
 4. Persempit ke mesin tertentu dengan **Aset untuk metrik**; kosongkan pilihan untuk memakai semua

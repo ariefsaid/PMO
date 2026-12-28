@@ -34,13 +34,14 @@ partial delivery. The purchase then waits for the supplier's invoice.
 4. Choose **Save GR**. The confirmation repeats the document and the status; confirm with
    **Save GR**.
 5. To record the exact counted quantity per line, open the **Line items** tab and choose
-   **Open receiving**, or go to **Stock**, **Receive goods**. There you choose the **Purchase
-   order**, the warehouse, the **Receipt date**, and enter each line's counted quantity. Choose
-   **Record receipt** and confirm **Record this counted quantity?** The count enters stock at the
+   **Open receiving**, or go to **Stock**, **Receive goods** and tick **Receive goods against
+   orders**. There you choose the **Purchase order**, the warehouse, the **Receipt date**, and enter
+   each line's counted quantity. Choose **Record receipt of ⟨n⟩ lines** and confirm **Record this
+   counted quantity?** The count enters stock at the
    order cost. If a line received more than was ordered, it waits for a different purchasing user
    to approve the excess.
-6. Attach the signed delivery note on the purchase under **Files**, so the paper and the record
-   agree.
+6. Attach the signed delivery note on the purchase: open the **Files** tab and choose **Attach** in
+   the **File** column of the receipt row in **Case documents**, so the paper and the record agree.
 
 ## What the result looks like
 
@@ -51,7 +52,7 @@ partial delivery. The purchase then waits for the supplier's invoice.
   On the **Line items** tab, the **Goods received** table (when your organisation receives goods against
   orders) shows **Ordered**, **Received**, **Outstanding** and a status for each line: **Not received**,
   **Partly received** or **Fully received**.
-- **Timeline** lists the receipt with its date, delivery note number and status.
+- The **Timeline** panel lists the receipt with its date, delivery note number and status.
 - Stock on hand goes up for the received items, valued at the order cost, when the counts are
   posted on the receiving screen.
 - The purchase now waits for the supplier's invoice: **Record supplier invoice**, for Finance.
@@ -114,12 +115,14 @@ ini penerimaan sebagian. Pembelian lalu menunggu invoice supplier.
 4. Pilih **Simpan GR**. Konfirmasi mengulang dokumen dan statusnya; konfirmasi dengan
    **Simpan GR**.
 5. Untuk mencatat jumlah yang dihitung per baris, buka tab **Item baris** dan pilih
-   **Buka penerimaan**, atau buka **Stok**, **Terima barang**. Di sana Anda memilih **Pesanan
-   pembelian**, gudang, **Tanggal penerimaan**, dan mengisi jumlah yang dihitung tiap baris. Pilih
-   **Catat penerimaan** dan konfirmasi **Catat jumlah yang dihitung?** Jumlah masuk stok dengan
+   **Buka penerimaan**, atau buka **Stok**, **Terima barang** dan centang **Terima barang sesuai
+   pesanan**. Di sana Anda memilih **Pesanan pembelian**, gudang, **Tanggal penerimaan**, dan mengisi
+   jumlah yang dihitung tiap baris. Pilih **Catat penerimaan ⟨n⟩ baris** dan konfirmasi **Catat jumlah
+   yang dihitung?** Jumlah masuk stok dengan
    biaya pesanan. Bila suatu baris menerima lebih dari yang dipesan, baris itu menunggu persetujuan
    petugas pembelian lain.
-6. Lampirkan surat jalan yang sudah ditandatangani pada pembelian di tab **Berkas**, agar kertas dan
+6. Lampirkan surat jalan yang sudah ditandatangani pada pembelian: buka tab **Berkas** dan pilih
+   **Lampirkan** di kolom **Berkas** pada baris penerimaan di **Dokumen kasus**, agar kertas dan
    catatan sesuai.
 
 ## Hasilnya seperti apa
@@ -130,7 +133,7 @@ ini penerimaan sebagian. Pembelian lalu menunggu invoice supplier.
 - Pengiriman sebagian ditampilkan sebagai **Diterima sebagian**; catat penerimaan lain saat sisanya
   datang. Di tab **Item baris**, tabel **Barang diterima** (bila organisasi Anda menerima barang sesuai
   pesanan) menampilkan **Dipesan**, **Diterima**, **Sisa**, dan status tiap baris.
-- **Linimasa** memuat penerimaan beserta tanggal, nomor surat jalan, dan statusnya.
+- Panel **Linimasa** memuat penerimaan beserta tanggal, nomor surat jalan, dan statusnya.
 - Stok bertambah untuk barang yang diterima, dinilai dengan biaya pesanan, saat jumlahnya
   diposting di layar penerimaan.
 - Pembelian kini menunggu invoice supplier: **Catat invoice supplier**, untuk Keuangan. Lihat

@@ -29,15 +29,19 @@ from its document page with **Edit draft**.
    (counts only; an adjustment has none). This is optional: the
    counted difference is then booked to that work order. Leave it as *Location only (no work order)*
    to book the difference to the location alone.
-4. Add the lines. For each item, choose the **Item** and type the quantity you counted in
-   **Counted**. Add further lines with **Add another line**. **Fill from stock on hand** fills the
-   sheet with every item the book says has stock, so you only correct the ones that differ.
-5. Each line shows **System now** and, once you have typed a count, the **Difference**. If the
+4. Add the lines in the **Count sheet** card. For each item, choose the **Item** and type the quantity
+   you counted in **Counted**. Add further lines with **Add another line**. **Fill from stock on hand**,
+   at the top right of the card, fills the sheet with every item the book says has stock, so you only
+   correct the ones that differ.
+5. Each line shows **In system** and, once you have typed a count, the **Difference**. If the
    system holds none of an item and you count some, the line asks for a **Unit cost**.
-6. If any difference exists, fill in **Reason** (for example: damaged, lost, found in the yard). A
-   count that shows a difference cannot be sent without it.
-7. If **no line differs**, you can choose **Post count** yourself (or **Save draft** to finish later).
-8. If **any line differs**, the page says *Another person must post this* and offers only **Save
+6. If any difference exists, fill in **Reason for the difference** (for example: damaged, lost, found
+   in the yard). A count that shows a difference cannot be sent without it.
+7. Under **Details**, you may fill in **Client form number (optional)**, add a **Signed copy
+   (optional)** and write a **Note**.
+8. If **none differ from the book**, you can choose **Post count of ⟨n⟩ items** yourself (or **Save
+   draft** to finish later).
+9. If **any line differs**, the page says *Another person must post this* and you can only choose **Save
    draft**. Someone else — a Project Manager or above who did not write the sheet — opens the
    document from **Stock → Documents**, chooses **Post**, and confirms **Post this stock
    document?**. Nothing changes in stock until then.
@@ -114,19 +118,21 @@ dibuka lagi dari halaman dokumennya dengan **Ubah draf**.
 3. Di lokasi proyek, halaman proyek, atau area penyiapan, Anda juga boleh memilih **Perintah
    kerja**. Ini opsional: selisih hitungan dibebankan ke perintah kerja itu. Biarkan *Lokasi saja
    (tanpa perintah kerja)* agar selisih hanya dibebankan ke lokasi.
-4. Tambahkan barisnya. Untuk setiap barang, pilih **Barang** dan isi jumlah yang Anda hitung di
-   **Terhitung**. Tambah baris lain dengan **Tambah baris**. **Isi dari stok yang ada** mengisi
-   lembar dengan semua barang yang menurut catatan punya stok, sehingga Anda hanya membetulkan yang
-   berbeda.
-5. Setiap baris menampilkan **Sistem saat ini** dan, setelah Anda mengetik angka, **Selisih**. Bila
+4. Tambahkan barisnya di kartu **Lembar hitung**. Untuk setiap barang, pilih **Barang** dan isi jumlah
+   yang Anda hitung di **Terhitung**. Tambah baris lain dengan **Tambah baris**. **Isi dari stok yang
+   ada**, di kanan atas kartu, mengisi lembar dengan semua barang yang menurut catatan punya stok,
+   sehingga Anda hanya membetulkan yang berbeda.
+5. Setiap baris menampilkan **Di sistem** dan, setelah Anda mengetik angka, **Selisih**. Bila
    sistem tidak menyimpan barang itu sama sekali dan Anda menghitung ada, baris meminta **Biaya
    satuan**.
-6. Bila ada selisih, isi **Alasan** (misalnya: rusak, hilang, ditemukan di halaman). Hitungan yang
-   berselisih tidak bisa dikirim tanpa alasan.
-7. Bila **tidak ada baris yang berselisih**, Anda dapat memilih **Posting hitungan** sendiri (atau
-   **Simpan draf** untuk menyelesaikan nanti).
-8. Bila **ada baris yang berselisih**, halaman menyatakan *Orang lain harus mem-posting ini* dan hanya
-   menawarkan **Simpan draf**. Orang lain — Manajer Proyek atau di atasnya yang bukan pembuat lembar —
+6. Bila ada selisih, isi **Alasan selisih** (misalnya: rusak, hilang, ditemukan di halaman). Hitungan
+   yang berselisih tidak bisa dikirim tanpa alasan.
+7. Di bawah **Detail**, Anda boleh mengisi **Nomor formulir klien (opsional)**, menambah **Salinan
+   bertanda tangan (opsional)**, dan menulis **Catatan**.
+8. Bila **tidak ada yang berbeda dari buku**, Anda dapat memilih **Posting hitungan ⟨n⟩ barang** sendiri
+   (atau **Simpan draf** untuk menyelesaikan nanti).
+9. Bila **ada baris yang berselisih**, halaman menyatakan *Orang lain harus mem-posting ini* dan Anda
+   hanya dapat memilih **Simpan draf**. Orang lain — Manajer Proyek atau di atasnya yang bukan pembuat lembar —
    membuka dokumennya dari **Stok → Dokumen**, memilih **Posting**, dan mengonfirmasi **Posting
    dokumen stok ini?**. Stok tidak berubah sebelum itu.
 
