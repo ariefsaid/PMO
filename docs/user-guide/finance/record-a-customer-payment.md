@@ -168,7 +168,7 @@ memiliki sisa tagihan sebesar itu.
   **Pajak dipotong**: jumlah yang dipotong memerlukan nomor bukti potong di sana.
 - **"Tanggal pembayaran tidak boleh di masa depan."** / **"Tanggal pembayaran tidak boleh sebelum
   tanggal invoice."** — perbaiki **Tanggal pembayaran**.
-- **"Tidak ada invoice terbuka untuk pelanggan ini."** — pelanggan ini tidak punya tagihan terbuka, atau
+- **"Tidak ada invoice terbuka untuk klien ini."** — klien ini tidak punya tagihan terbuka, atau
   invoice-nya masih draf. Setujui invoice dulu, lalu catat pembayarannya.
 - **"Invoice ini menunggu persetujuan. Setujui sebelum menerapkan kuitansi."** — setujui
   invoice, lalu terapkan pembayarannya.

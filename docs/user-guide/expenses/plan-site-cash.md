@@ -31,7 +31,7 @@ it is flagged as out of plan, and the custodian can ask for the cash to be toppe
 2. Choose the **Project** and the **Custodian** — a Finance user, or the project's manager.
 3. Enter the **Limit** and choose **Set up site cash**.
 4. If the app says the organisation has no site cash limit yet, an Admin sets that first in
-   **Administration**, **Accounting**, **Purchase rules**.
+   **Administration** → **Spend approvals**, under **Site cash limit**.
 
 ### Write the month's plan (the custodian, or another Admin, Executive, Project Manager or Finance user)
 
@@ -73,7 +73,7 @@ it is flagged as out of plan, and the custodian can ask for the cash to be toppe
 ## Common errors and what to do
 
 - **"Site cash cannot be set up yet: the organisation has no site cash limit."** — an Admin sets the
-  limit in **Administration**, **Accounting**, **Purchase rules**, then set up the site cash again.
+  limit in **Administration** → **Spend approvals**, under **Site cash limit**, then set up the site cash again.
 - **No eligible custodians** — add a Finance user, or give the project a manager.
 - **"No plans yet. The custodian drafts one per month."** — create the first plan with **New plan**.
 - **"No approved plan this month. Spend is out of plan until one is approved."** — claims charged to
@@ -123,7 +123,7 @@ dapat meminta kas ditambah.
 2. Pilih **Proyek** dan **Pemegang kas** — pengguna Keuangan, atau manajer proyeknya.
 3. Isi **Batas kas** dan pilih **Tetapkan kas lapangan**.
 4. Bila aplikasi menyebut organisasi belum punya batas kas lapangan, Admin mengaturnya lebih dulu
-   di **Administrasi**, **Akuntansi**, **Aturan pembelian**.
+   di **Administrasi** → **Persetujuan pengeluaran**, pada **Batas kas lapangan**.
 
 ### Menyusun rencana bulan itu (pemegang kas, atau Admin, Eksekutif, Manajer Proyek, atau Keuangan lain)
 
@@ -167,7 +167,7 @@ dapat meminta kas ditambah.
 ## Kesalahan umum dan cara mengatasinya
 
 - **"Kas lapangan belum bisa ditetapkan: organisasi belum punya batas kas lapangan."** — Admin
-  mengatur batasnya di **Administrasi**, **Akuntansi**, **Aturan pembelian**, lalu tetapkan kas
+  mengatur batasnya di **Administrasi** → **Persetujuan pengeluaran**, pada **Batas kas lapangan**, lalu tetapkan kas
   lapangannya lagi.
 - **Tidak ada pemegang kas yang memenuhi syarat** — tambahkan pengguna Keuangan, atau tetapkan
   manajer proyeknya.
