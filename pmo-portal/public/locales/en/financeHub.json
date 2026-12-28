@@ -391,7 +391,7 @@
     "tableLabel": "Scroll table",
     "scrollHint": "Scroll sideways to see every column.",
     "title": "Opening balances",
-    "setupDisabled": "Opening balances are turned off for this organisation. Ask an Admin to enable setup workflows.",
+    "setupDisabled": "Opening balances are turned off for this organisation. Ask an Admin to turn on Work order import and opening balances in Administration.",
     "loading": "Loading opening balances",
     "error": "Opening balances could not be loaded.",
     "retry": "Try again",

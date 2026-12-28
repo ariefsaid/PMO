@@ -118,7 +118,7 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       } catch (err) {
         const known = isMissingImprestLimit(err);
         const c = classifyMutationError(err);
-        setSubmitError(known ? { ...c, detail: t('imprest:establish.needsLimit', 'Site cash cannot be set up yet: the organisation has no site cash limit. An Admin sets it in Administration, Accounting, Purchase rules.') } : c);
+        setSubmitError(known ? { ...c, detail: t('imprest:establish.needsLimit', 'Site cash cannot be set up yet: the organisation has no site cash limit. An Admin sets it in Administration, Spend approvals, Purchase rules.') } : c);
       }
     });
   };

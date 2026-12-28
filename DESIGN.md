@@ -161,6 +161,9 @@ theme tokens for every component.
 ### Navigation
 - Keep the existing shell and navigation identity. A neutral selected state identifies the current
   route; icons remain distinct and accessible.
+- Make each menu group heading a full-row button (32px, weight 600, foreground colour) with the arrow
+  on the right: down when open, right when closed. Items stay weight 400. Show a "More below" button
+  over the foot of the list while it continues, and leave a partly visible item as the cue.
 
 ### Shared layouts and feedback
 - Keep the page and sidebar on separate panels. Use an underline for section tabs and a

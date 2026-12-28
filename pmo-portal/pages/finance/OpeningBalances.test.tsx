@@ -86,7 +86,7 @@ describe('Opening balances screen (AC-OBS-004..006)', () => {
     state.setupEnabled = false;
     renderPage();
     expect(state.enabled).toBe(false);
-    expect(screen.getByText('Opening balances are turned off for this organisation. Ask an Admin to enable setup workflows.')).toBeTruthy();
+    expect(screen.getByText('Opening balances are turned off for this organisation. Ask an Admin to turn on Work order import and opening balances in Administration.')).toBeTruthy();
   });
 
   it('AC-OPB-015 lists each finished work order with its sales against cost, totalled per currency', () => {

@@ -74,7 +74,8 @@ The menu is on the left on a computer. It lists every place your role can open:
 - At the top, without a heading: **Approvals**, with a count when something waits for your
   decision, and **Dashboard**. An Engineer sees **Approvals** only if they can
   decide something, for example as a line manager.
-- Then headed groups. The headings are plain text and do not fold:
+- Then headed groups. Choose a heading to close its group, and choose it again to open it. The menu
+  remembers your choice on that device. When you open a page inside a closed group, the group opens:
   - **Delivery** — projects, work orders, procurement, stock, equipment, **Assets**, safety
     summary, site reports, incidents, meetings and **Calendar**.
   - **My work** — **Timesheets**, **Expenses**, **Site cash**, **Material requests** and
@@ -83,6 +84,7 @@ The menu is on the left on a computer. It lists every place your role can open:
   - **Finance** — finance pages, for the roles that work with money.
   - **HR** — people, crews, leave, clearance and expiring documents.
 - **My Views**, when your organisation uses saved views.
+- **More below**, on a computer, when the list continues. Choose it to scroll down.
 - Near the bottom: **Assistant**, and **Administration** for the roles that can use it.
 - At the very bottom: your name and role. Choose it to open the account menu (see
   [Profile and preferences](profile-and-preferences.md)).
@@ -208,7 +210,9 @@ Menu ada di kiri pada komputer. Menu memuat setiap tempat yang bisa dibuka peran
 - Di bagian atas, tanpa judul: **Persetujuan**, dengan hitungan bila ada yang menunggu keputusan
   Anda, dan **Dasbor**. Insinyur melihat **Persetujuan** hanya bila dapat
   memutuskan sesuatu, misalnya sebagai atasan langsung.
-- Lalu kelompok berjudul. Judulnya teks biasa dan tidak dilipat:
+- Lalu kelompok berjudul. Pilih judul untuk menutup kelompoknya, dan pilih lagi untuk membukanya.
+  Menu mengingat pilihan Anda di perangkat itu. Bila Anda membuka halaman di dalam kelompok yang
+  tertutup, kelompok itu terbuka:
   - **Pelaksanaan** — proyek, perintah kerja, pengadaan, stok, peralatan, **Aset**, ringkasan
     keselamatan, laporan lapangan, insiden, rapat, dan **Kalender**.
   - **Pekerjaan saya** — **Lembar waktu**, **Biaya**, **Kas lapangan**, **Permintaan material**
@@ -217,6 +221,7 @@ Menu ada di kiri pada komputer. Menu memuat setiap tempat yang bisa dibuka peran
   - **Keuangan** — halaman keuangan, untuk peran yang mengurus uang.
   - **SDM** — personel, kru, cuti, izin ke lokasi, dan dokumen yang akan kedaluwarsa.
 - **Tampilan Saya**, bila organisasi Anda memakai tampilan tersimpan.
+- **Lainnya di bawah**, pada komputer, bila daftar masih berlanjut. Pilih untuk menggulir ke bawah.
 - Dekat bagian bawah: **Asisten**, dan **Administrasi** untuk peran yang bisa memakainya.
 - Di paling bawah: nama dan peran Anda. Pilih untuk membuka menu akun (lihat
   [Profil dan preferensi](profile-and-preferences.md)).

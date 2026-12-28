@@ -194,7 +194,7 @@ const OpeningBalances: React.FC = () => {
     return frame(<ListState variant="error" title={t('setupWorkflows.error', 'Could not load or save this setting. Try again.')} retryLabel={t('openingBalances.retry', 'Try again')} onRetry={() => void setupWorkflows.refetch()} />);
   }
   if (!setupWorkflows.enabled) {
-    return frame(<p className="text-control text-muted-foreground">{t('openingBalances.setupDisabled', 'Opening balances are turned off for this organisation. Ask an Admin to enable setup workflows.')}</p>);
+    return frame(<p className="text-control text-muted-foreground">{t('openingBalances.setupDisabled', 'Opening balances are turned off for this organisation. Ask an Admin to turn on Work order import and opening balances in Administration.')}</p>);
   }
 
   if (query.isLoading) {
