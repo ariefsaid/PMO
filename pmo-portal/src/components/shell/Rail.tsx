@@ -293,11 +293,20 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     setCollapsedGroups(stored);
     saveCollapsedGroups(stored);
   }, [currentGroup]);
-  const itemKey = JSON.stringify([items.map((item) => item.to), (userViews ?? []).slice(0, MAX_NAV_VIEWS).map((view) => view.id), [...collapsedGroups].sort(), functionKey, isOperator, holdsPersonDocuments]);
+  const itemKey = JSON.stringify([items.map((item) => item.to), (userViews ?? []).slice(0, MAX_NAV_VIEWS).map((view) => view.id), functionKey, isOperator, holdsPersonDocuments]);
+  // Where the menu stood after the last landing. A person who has scrolled since then keeps their place.
+  const landingRef = useRef<{ page: string; scrollTop: number } | null>(null);
   useLayoutEffect(() => {
     const region = scrollRegionRef.current;
     if (!region) return;
+    const page = `${location.pathname}${location.search}|${railActiveOverride ?? ''}`;
     const reveal = () => {
+      const landing = landingRef.current;
+      if (landing?.page === page && Math.abs(region.scrollTop - landing.scrollTop) > 1) return;
+      showCurrent();
+      landingRef.current = { page, scrollTop: region.scrollTop };
+    };
+    const showCurrent = () => {
       // Late entitlement reads re-run this effect: never pull the scroll away from a destination the keyboard is on.
       const focused = document.activeElement;
       const active = focused instanceof HTMLElement && focused !== region && region.contains(focused)
@@ -610,7 +619,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           <div
             ref={scrollRegionRef}
             data-rail-scroll-region
-            onFocusCapture={event => event.target.scrollIntoView?.({ block: "nearest" })}
+            // Keyboard focus only: a mouse press also focuses the link, and a scroll between press and release loses the click.
+            onFocusCapture={event => { if (event.target.matches(':focus-visible')) event.target.scrollIntoView?.({ block: "nearest" }); }}
             // The "More below" button covers the foot: a focused or current link scrolls clear of it.
             className="min-h-0 h-full overflow-y-auto scroll-pb-11 px-2 pb-2 pt-1"
           >

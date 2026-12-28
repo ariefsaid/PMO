@@ -29,3 +29,34 @@ test('AC-NAV-FOLD-001: an Executive folds Finance by its row, the choice survive
   await expect(page).toHaveURL(/\/finance\/receivables/);
   await expect(nav.getByRole('link', { name: 'Receivables' })).toHaveAttribute('aria-current', 'page');
 });
+
+test('AC-NAV-FOLD-002: a click on a partly covered menu item opens its page, and the menu stays where the person scrolled it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, 'exec@acme.test', { goto: '/projects' });
+  const nav = page.getByRole('navigation', { name: 'Primary navigation' });
+  const list = page.locator('[data-rail-scroll-region]');
+  const more = nav.getByRole('button', { name: 'More below' });
+  await expect(more).toBeVisible();
+  await waitForFonts(page);
+
+  // The saved views load when the end of the list shows. The menu must not go back to the current page then.
+  await list.hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(nav.getByRole('link', { name: 'Delivery projects' })).toBeAttached();
+  // Two frames: a return to the current page would be drawn by then.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(nav.getByRole('link', { name: 'My Views', exact: true })).toBeInViewport();
+
+  // Show the upper 12px of Leave above the button, then press and release the mouse there.
+  const leave = nav.getByRole('link', { name: 'Leave', exact: true });
+  await list.evaluate((region) => { region.scrollTop = 0; });
+  await expect(more).toBeVisible();
+  const foot = (await more.boundingBox())!.y;
+  await leave.evaluate((link, top) => { link.closest('[data-rail-scroll-region]')!.scrollTop += link.getBoundingClientRect().top - top; }, foot - 12);
+  await expect.poll(async () => Math.round(foot - (await leave.boundingBox())!.y)).toBe(12);
+  const box = (await leave.boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + 6);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/leave$/);
+});

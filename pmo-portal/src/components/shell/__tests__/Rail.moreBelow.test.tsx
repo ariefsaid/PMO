@@ -165,6 +165,26 @@ describe('Rail "More below" button', () => {
     expect(document.activeElement?.closest('[hidden]')).toBeNull();
   });
 
+  it('scrolls a link into view for the keyboard only, so a mouse press never moves the link away from the pointer', () => {
+    const scrollIntoView = vi.fn();
+    const originalScroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const matches = vi.spyOn(Element.prototype, 'matches');
+    try {
+      renderRail();
+      const link = screen.getByRole('link', { name: 'Stock' });
+      matches.mockImplementation((selector) => selector !== ':focus-visible');
+      fireEvent.focus(link);
+      expect(scrollIntoView.mock.contexts).not.toContain(link);
+      matches.mockImplementation(() => true);
+      fireEvent.focus(link);
+      expect(scrollIntoView.mock.contexts).toContain(link);
+    } finally {
+      matches.mockRestore();
+      Element.prototype.scrollIntoView = originalScroll;
+    }
+  });
+
   it('adds no clipping: links stay clickable and unhidden', () => {
     renderRail();
     for (const link of screen.getAllByRole('link')) {

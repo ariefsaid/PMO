@@ -25,6 +25,8 @@ test('JOB-E13 an executive decides a purchase and records the job events', async
     await expectJobEvents(page, 'DIR-2', ['user_job_started']);
     await page.getByRole('button', { name: new RegExp(tag) }).first().click();
     await page.getByRole('link', { name: 'Open procurement' }).click();
+    // The inbox stays drawn while the purchase page loads, and its preview has its own Approve button.
+    await expect(page.getByTestId('procurement-status-badge')).toBeVisible();
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Approved', { timeout: 15_000 });
