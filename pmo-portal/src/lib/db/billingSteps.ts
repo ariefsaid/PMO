@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { AppError } from '@/src/lib/appError';
-import { fetchAllPages } from '@/src/lib/pagedRead';
+import { fetchAllPages, refuseCutList } from '@/src/lib/pagedRead';
 import { setTemplateStepRoles } from './workOrderBillingSteps';
 
 /**
@@ -13,7 +13,6 @@ import { setTemplateStepRoles } from './workOrderBillingSteps';
 
 /** A template has at most 20 steps, each with at most 20 checklist items (the tables' checks). */
 const STEP_LIMIT = 20;
-const WAITING_LIMIT = 200;
 
 function fail(error: { message: string; code?: string; details?: string | null }): never {
   const detail = typeof error.details === 'string' && /^[a-z][a-z-]*$/.test(error.details) ? error.details : undefined;
@@ -179,7 +178,7 @@ export async function moveClaimStep(stageId: string, newPosition: number): Promi
 export async function getWaitingSteps(): Promise<WaitingStep[]> {
   const { data, error } = await supabase.rpc('my_waiting_billing_steps');
   if (error) fail(error);
-  return (data ?? []).slice(0, WAITING_LIMIT).map((r) => ({
+  return refuseCutList(data).map((r) => ({
     stageId: r.stage_id, claimId: r.claim_id, projectId: r.project_id, projectName: r.project_name,
     stepName: r.step_name, dueOn: r.due_on, daysOver: Number(r.days_over),
   }));
@@ -189,6 +188,6 @@ export async function getWaitingSteps(): Promise<WaitingStep[]> {
 export async function getOverdueStepsByClaim(projectId: string): Promise<OverdueClaimStep[]> {
   const { data, error } = await supabase.rpc('overdue_billing_steps_by_claim', { p_project: projectId });
   if (error) fail(error);
-  return (data ?? []).slice(0, WAITING_LIMIT).map((r) => ({ claimId: r.claim_id, stepName: r.step_name, daysOver: Number(r.days_over) }));
+  return refuseCutList(data).map((r) => ({ claimId: r.claim_id, stepName: r.step_name, daysOver: Number(r.days_over) }));
 }
 

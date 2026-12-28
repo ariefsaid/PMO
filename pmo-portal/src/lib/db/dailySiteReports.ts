@@ -3,7 +3,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { assertSaved, toAppError } from '@/src/lib/appError';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 import { likeAny } from '@/src/lib/postgrestLike';
-import { fetchAllPages } from '@/src/lib/pagedRead';
+import { fetchAllPages, refuseCutList } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { isPostgresAuthored42501 } from '@/src/lib/classifyMutationError';
@@ -367,7 +367,7 @@ export async function mySupervisedWorkOrders(): Promise<string[]> {
 export async function validationQueue(): Promise<DsrQueueRow[]> {
   const { data, error } = await supabase.rpc('dsr_validation_queue');
   if (error) fail(error);
-  return (data ?? []) as DsrQueueRow[];
+  return refuseCutList(data) as DsrQueueRow[];
 }
 
 export function buildSiteReportPhotoPath(orgId: string, reportId: string, photoId: string, fileName: string): string {

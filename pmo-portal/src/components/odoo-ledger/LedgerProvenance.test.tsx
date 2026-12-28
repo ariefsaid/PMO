@@ -115,3 +115,14 @@ describe('LedgerProvenance: copy (FR-ODA-024)', () => {
     expect(screen.getByText('Cocok dengan Odoo')).toBeInTheDocument();
   });
 });
+
+describe('LedgerProvenance: a long list of accounts without a category', () => {
+  const group = (accounts: number) => ({ count: 40, debit: '10.00', credit: '0.00', accounts: Array.from({ length: accounts }, (_, index) => String(6000 + index)) });
+  it('says that only the first 20 accounts are named, and says nothing below that', () => {
+    mount({ unmapped: group(19) });
+    expect(screen.queryByText(/first 20/)).not.toBeInTheDocument();
+    cleanup();
+    mount({ unmapped: group(20) });
+    expect(screen.getByText(/\(first 20: 6000, .*6019\)/)).toBeInTheDocument();
+  });
+});

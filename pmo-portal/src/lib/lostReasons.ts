@@ -4,6 +4,8 @@ export const LOST_REASON_KEYS = [
 ] as const;
 export type LostReasonKey = (typeof LOST_REASON_KEYS)[number];
 export const LOST_NOTE_MAX = 500;
+/** `get_loss_breakdown` returns at most this many clients, those with the most decided deals. A list of this length says so. */
+export const LOSS_CLIENT_LIMIT = 10;
 
 export function isLostReasonKey(v: string | null | undefined): v is LostReasonKey {
   return !!v && (LOST_REASON_KEYS as readonly string[]).includes(v);

@@ -58,7 +58,7 @@ describe('work-order billing DAL (OD-BILL-1)', () => {
     }]);
     expect(h.calls.from).toEqual(['work_order_billing']);
     expect(h.calls.eq).toEqual([['project_id', 'p1']]);
-    expect(h.calls.limit).toEqual([501]);
+    expect(h.calls.range).toEqual([[0, 999]]);
   });
   it('W5 one work order reads only its own billing row', async () => {
     h.state.rows = { data: [ROW], error: null };
@@ -69,9 +69,10 @@ describe('work-order billing DAL (OD-BILL-1)', () => {
     h.state.rows = { data: [{ ...ROW, remaining: null }], error: null };
     await expect(listWorkOrderBilling('p1')).rejects.toMatchObject({ code: 'malformed-billing' });
   });
-  it('NFR-BWO-003 more than 500 work orders is refused rather than silently truncated', async () => {
-    h.state.rows = { data: Array.from({ length: 501 }, (_, i) => ({ ...ROW, work_order_id: `wo-${i}` })), error: null };
-    await expect(listWorkOrderBilling('p1')).rejects.toMatchObject({ code: 'too-many-work-orders' });
+  it('NFR-BWO-003 a project with more than 1,000 work orders is read page by page, never cut and never refused', async () => {
+    h.state.paged = Array.from({ length: 1001 }, (_, i) => ({ ...ROW, work_order_id: `wo-${i}` }));
+    await expect(listWorkOrderBilling('p1')).resolves.toHaveLength(1001);
+    expect(h.calls.range).toEqual([[0, 999], [1000, 1999]]);
   });
   it('a read error keeps its code', async () => {
     h.state.rows = { data: null, error: { message: 'denied', code: '42501' } };
@@ -186,7 +187,7 @@ describe('work-order acceptance age DAL (#1640)', () => {
     expect(await listWorkOrderAcceptanceAge('p1')).toEqual([{ workOrderId: 'wo-1', anchorDate: '2026-10-22', days: 10 }]);
     expect(h.calls.from).toEqual(['work_order_uninvoiced_acceptance']);
     expect(h.calls.eq).toEqual([['project_id', 'p1']]);
-    expect(h.calls.limit).toEqual([501]);
+    expect(h.calls.range).toEqual([[0, 999]]);
   });
   it('AC-WOMS-011 a missing day count is an error, never a plausible 0', async () => {
     h.state.rows = { data: [{ work_order_id: 'wo-1', anchor_date: '2026-10-22', days: null }], error: null };

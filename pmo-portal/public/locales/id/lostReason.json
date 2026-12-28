@@ -7,7 +7,7 @@
   "notRecorded": "Belum dicatat",
   "deal": { "label": "Alasan kalah", "noteLabel": "Catatan" },
   "breakdown": {
-    "reasonsTitle": "Mengapa deal kalah", "clientsTitle": "Menang dan kalah per klien", "none": "Tidak ada deal kalah pada periode ini.",
+    "reasonsTitle": "Mengapa deal kalah", "clientsTitle": "Menang dan kalah per klien", "clientsCut": "Hanya {{n}} klien dengan jumlah deal menang dan kalah terbanyak yang ditampilkan.", "none": "Tidak ada deal kalah pada periode ini.",
     "lostCount": "{{n}} kalah", "declinedCount": "{{n}} ditolak", "wonLost": "{{won}} menang, {{lost}} kalah",
     "unknownClient": "Klien tidak dikenal", "errorTitle": "Rincian kalah tidak dapat dimuat.", "retry": "Coba lagi"
   }

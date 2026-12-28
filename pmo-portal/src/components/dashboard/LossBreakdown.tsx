@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLossBreakdown, type WinRateRange } from '@/src/hooks/useDashboard';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { lostReasonLabel } from '@/src/lib/lostReasons';
+import { LOSS_CLIENT_LIMIT, lostReasonLabel } from '@/src/lib/lostReasons';
 
 export const LossBreakdown: React.FC<{ range: WinRateRange; /** Inside its own card: no divider or top gap. */ bare?: boolean }> = ({ range, bare = false }) => {
   const { t } = useTranslation('lostReason');
@@ -62,6 +62,7 @@ export const LossBreakdown: React.FC<{ range: WinRateRange; /** Inside its own c
               </li>
             ))}
           </ul>
+          {data.by_client.length >= LOSS_CLIENT_LIMIT && <p className="mt-1 text-control text-muted-foreground">{t('breakdown.clientsCut', 'Only the {{n}} clients with the most won and lost deals are listed.', { n: LOSS_CLIENT_LIMIT })}</p>}
         </section>
       )}
     </div>

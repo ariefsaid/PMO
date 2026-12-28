@@ -4,7 +4,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import type { HomeNeedsSnapshot } from '@/src/lib/db/homeNeeds';
 import { readWaitingForYouCount } from '@/src/lib/db/waitingDecisions';
-import { INBOX_EXPENSE_CAP } from '@/src/lib/approvals/inboxKey';
+import { INBOX_ROW_CAP } from '@/src/lib/approvals/inboxKey';
 import { BADGE_COUNT_STALE_TIME } from '@/src/lib/queryPolicies';
 
 /**
@@ -87,8 +87,8 @@ async function countFromHome(client: QueryClient, key: readonly unknown[], orgId
   const { data, status, fetchStatus, isInvalidated } = home.state;
   if (status !== 'success' || fetchStatus === 'fetching' || isInvalidated || client.getQueryState(key)?.isInvalidated) return undefined;
   const { counts, failed } = data as HomeNeedsSnapshot;
-  // Home lists the newest 200 waiting expense claims (migration 3018) and does not say it stopped: a count of 200 may be cut.
-  if (failed.length || (counts.expense ?? 0) >= INBOX_EXPENSE_CAP) return undefined;
+  // Before migration 3118, Home stopped at the newest 200 waiting expense claims. At 200 or more, the badge asks the database for its own count.
+  if (failed.length || (counts.expense ?? 0) >= INBOX_ROW_CAP) return undefined;
   return Object.values(counts).reduce((sum, n) => sum + n, 0);
 }
 

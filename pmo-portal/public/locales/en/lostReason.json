@@ -7,7 +7,7 @@
   "notRecorded": "Not recorded",
   "deal": { "label": "Lost reason", "noteLabel": "Note" },
   "breakdown": {
-    "reasonsTitle": "Why deals were lost", "clientsTitle": "Win and loss by client", "none": "No lost deals in this period.",
+    "reasonsTitle": "Why deals were lost", "clientsTitle": "Win and loss by client", "clientsCut": "Only the {{n}} clients with the most won and lost deals are listed.", "none": "No lost deals in this period.",
     "lostCount": "{{n}} lost", "declinedCount": "{{n}} declined", "wonLost": "{{won}} won, {{lost}} lost",
     "unknownClient": "Unknown client", "errorTitle": "The loss breakdown could not be loaded.", "retry": "Try again"
   }

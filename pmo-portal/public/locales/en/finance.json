@@ -1002,6 +1002,7 @@
     },
     "remainder": {
       "aria": "Amounts not counted in a category or project",
+      "firstAccounts": "first {{n}}: {{accounts}}",
       "unmapped_one": "Accounts without a budget category ({{accounts}}): debits {{debit}}, credits {{credit}} ({{count}} line). Not counted in any category.",
       "unmapped_other": "Accounts without a budget category ({{accounts}}): debits {{debit}}, credits {{credit}} ({{count}} lines). Not counted in any category.",
       "unattributed_one": "Belong to no project: debits {{debit}}, credits {{credit}} ({{count}} line).",
