@@ -1019,7 +1019,7 @@
     "signature": "Signature",
     "signatureDate": "Date",
     "section": "Purchase order",
-    "off": "Printing the purchase order is off. An Admin turns it on in Administration, Accounting, Purchase order printing.",
+    "off": "Printing the purchase order is off. An Admin turns it on in Administration, Purchasing rules, Purchase order printing.",
     "discipline": "Discipline",
     "priceMissing": "Price not recorded",
     "totalUnavailable": "Total unavailable: some line amounts are missing",
@@ -1125,7 +1125,7 @@
   "billHold": {
     "rule": {
       "title": "This bill is held by a purchase rule.",
-      "body": "Your organisation requires a receipt before a supplier bill. Record the receipt first. An Admin can change the rule in Administration, Accounting, Purchase rules."
+      "body": "Your organisation requires a receipt before a supplier bill. Record the receipt first. An Admin can change the rule in Administration, Spend approvals, Purchase rules."
     },
     "match": {
       "title": "Payment is held until this bill matches.",

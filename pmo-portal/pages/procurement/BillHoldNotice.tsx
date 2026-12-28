@@ -20,7 +20,7 @@ export const BillHoldNotice: React.FC<{ hasReceipt: boolean }> = ({ hasReceipt }
       {ruleHolds && (
         <StatusNotice tone="warning" flow role="status" data-testid="bill-hold-rule">
           <b>{t('billHold.rule.title', 'This bill is held by a purchase rule.')}</b>{' '}
-          {t('billHold.rule.body', 'Your organisation requires a receipt before a supplier bill. Record the receipt first. An Admin can change the rule in Administration, Accounting, Purchase rules.')}
+          {t('billHold.rule.body', 'Your organisation requires a receipt before a supplier bill. Record the receipt first. An Admin can change the rule in Administration, Spend approvals, Purchase rules.')}
         </StatusNotice>
       )}
       {matchOn && (

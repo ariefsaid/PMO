@@ -1232,6 +1232,7 @@
     "groupOwner": "Kelompokkan menurut: Menunggu",
     "filterOwner": "Menunggu",
     "filterOverdue": "Lewat target",
+    "filterOverdueOnly": "Hanya yang lewat target",
     "claimCount": "Klaim",
     "claimSteps": "Tahap klaim",
     "title": "Papan penagihan",

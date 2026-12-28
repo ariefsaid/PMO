@@ -233,7 +233,7 @@ describe('/imprest list (AC-IMP-082)', () => {
     await user.click(await screen.findByRole('option', { name: /Finn Finance/ }));
     await user.type(within(dialog).getByLabelText(/^Limit/), '5000000');
     await user.click(within(dialog).getByRole('button', { name: 'Set up site cash' }));
-    expect(await within(dialog).findByText(/Administration, Accounting, Purchase rules/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Administration, Spend approvals, Purchase rules/)).toBeInTheDocument();
     expect(within(dialog).getByText(/An Admin sets it/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/procurement limit/)).toBeNull();
   });

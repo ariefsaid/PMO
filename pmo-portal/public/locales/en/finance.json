@@ -1229,6 +1229,7 @@
     "groupOwner": "Group: Waiting on",
     "filterOwner": "Waiting on",
     "filterOverdue": "Past target",
+    "filterOverdueOnly": "Past target only",
     "claimCount": "Claims",
     "claimSteps": "Claim steps",
     "title": "Billing board",

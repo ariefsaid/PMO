@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 
 /** A material allowance: planned quantity of a stock item on one BoQ line (#1512 S5, FR-STK-050). RLS scopes who may write (PQ-7). */
 export interface MaterialAllowance { id: string; boqItemId: string; itemId: string; plannedQuantity: string }
@@ -9,13 +10,11 @@ export interface MaterialAllowanceInput { id?: string; boqItemId: string; itemId
 const asNumeric = (v: string) => v as unknown as number;
 
 export async function listAllowances(projectId: string): Promise<MaterialAllowance[]> {
-  const { data, error } = await supabase.from('boq_material_allowances')
+  const rows = await fetchAllPages((from, to) => supabase.from('boq_material_allowances')
     .select('id, boq_item_id, item_id, planned_quantity::text, boq_items!inner(project_id)')
     .eq('boq_items.project_id', projectId)
-    .order('id');
-  if (error) throw toAppError(error);
-  return ((data ?? []) as Array<{ id: string; boq_item_id: string; item_id: string; planned_quantity: string }>)
-    .map((r) => ({ id: r.id, boqItemId: r.boq_item_id, itemId: r.item_id, plannedQuantity: r.planned_quantity }));
+    .order('id').range(from, to));
+  return rows.map((r) => ({ id: r.id, boqItemId: r.boq_item_id, itemId: r.item_id, plannedQuantity: r.planned_quantity }));
 }
 
 /** Insert a new allowance, or change only the planned quantity of an existing one (the update grant covers that column alone). */
