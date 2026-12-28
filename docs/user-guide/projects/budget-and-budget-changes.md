@@ -10,7 +10,8 @@ actual spending and open orders, so over-budget projects show early.
 
 ## Who can do this
 
-- **View** the budget: Admin, Executive, Project Manager, Finance.
+- **View** the budget: Admin, Executive, Finance, and a Project Manager on the projects they
+  manage. Other roles do not see the **Budget** tab.
 - **Prepare and edit a draft** (budget lines, paste rows from a spreadsheet): Admin, Executive,
   Project Manager, Finance.
 - **Activate a draft** (make it the live budget): Admin, Executive, Finance — and not the
@@ -39,9 +40,9 @@ Open the project, then the **Budget** tab.
 
 ### A budget change
 
-1. Choose **Update budget** (or **Prepare new draft**) to copy the active version into an
-   editable draft. Under **Manage versions**, **Clone to revise** does the same for a chosen
-   version.
+1. Choose **Update budget** (or **Prepare new draft**) and confirm **Clone version** to copy
+   the active version into an editable draft. Under **Manage versions**, **Clone to revise**
+   does the same for a chosen version.
 2. Edit the lines: add, change amounts, or remove lines. The draft shows as **Draft waiting
    for approval**.
 3. An eligible approver — Admin, Executive or Finance, and someone other than the drafter or
@@ -54,22 +55,26 @@ Open the project, then the **Budget** tab.
 ### Reading the budget
 
 - **Budget vs actual by category** lists each category's budget, what is spent, what is
-  committed in open orders, what is left, and **% used**. Without an accounting system, spent is the
-  project's paid purchases, paid expense claims, issued stock and internal equipment charges.
+  committed in open orders, what is left (**Left after spending**), and **% used**. Without an
+  accounting system, spent is the project's paid purchases, paid expense claims, issued stock and
+  internal equipment charges. The chips **All**, **On track** and **Not budgeted** narrow the
+  list, and the version menu (for example "v2 · Active") shows another version.
+- Choose a category to open its panel: **Figures**, **Records behind the spending** and **Budget
+  line items**, with **Adjust in a draft**, **Open full page** and **Export category**.
 - **Forecast** (a view beside **Budget vs actual**, available when an accounting system is
   connected or the project's own paid purchases are used) adds, per financial year, the **Cost
   to finish** the manager estimates and the **Forecast final**.
-- Each category carries a status such as **On track**, **Watch**, **At risk** or **Over
-  budget**.
+- Each category carries a status such as **On track**, **Watch**, **At risk**, **Over budget**
+  or **Not budgeted**.
 
 ## What the result looks like
 
 - The tab shows the active version's totals, the **Budget vs actual by category** table, and
   the version list under **Manage versions** (Draft, Active, Archived).
-- Money tiles read: **Budget** (before tax), **Budget used**, **Spent**, **Committed** and what
-  is left (**Left after open orders**, **Left after spending**).
-- The project list's **Budget used** column and the header tile follow the active budget, so
-  "over budget" means the same figure everywhere.
+- Money tiles read: **Budget** (before tax, with **Budget used**), **Spent**, **Committed** and
+  **Left after open orders**. The table adds **Left after spending** for each category.
+- The project list's **% of budget used** column and the **Budget** panel on the **Overview**
+  tab follow the active budget, so "over budget" means the same figure everywhere.
 - If your organisation connects an accounting system, the active budget is sent to it; the tab
   shows the send status (**Queued**, **Sending**, **Not sent**, **On hold**, **Not enforced**)
   under **Sources and budget enforcement**.
@@ -107,7 +112,8 @@ dini.
 
 ## Siapa yang dapat melakukannya
 
-- **Melihat** anggaran: Admin, Eksekutif, Manajer Proyek, Keuangan.
+- **Melihat** anggaran: Admin, Eksekutif, Keuangan, dan Manajer Proyek pada proyek yang
+  dikelolanya. Peran lain tidak melihat tab **Anggaran**.
 - **Menyiapkan dan mengubah draf** (baris anggaran, menempel baris dari lembar kerja): Admin,
   Eksekutif, Manajer Proyek, Keuangan.
 - **Mengaktifkan draf** (menjadikannya anggaran yang berlaku): Admin, Eksekutif, Keuangan —
@@ -137,9 +143,9 @@ Buka proyek, lalu tab **Anggaran**.
 
 ### Perubahan anggaran
 
-1. Pilih **Perbarui anggaran** (atau **Siapkan draf baru**) untuk menyalin versi aktif menjadi
-   draf yang bisa diubah. Di **Kelola versi**, **Salin untuk revisi** melakukan hal yang sama
-   untuk versi yang dipilih.
+1. Pilih **Perbarui anggaran** (atau **Siapkan draf baru**) dan konfirmasi **Salin versi** untuk
+   menyalin versi aktif menjadi draf yang bisa diubah. Di **Kelola versi**, **Salin untuk
+   revisi** melakukan hal yang sama untuk versi yang dipilih.
 2. Ubah barisnya: tambah, ubah jumlah, atau hapus baris. Draf tampil sebagai **Draf menunggu
    persetujuan**.
 3. Pemberi persetujuan yang berwenang — Admin, Eksekutif, atau Keuangan, dan orang selain
@@ -152,23 +158,29 @@ Buka proyek, lalu tab **Anggaran**.
 ### Membaca anggaran
 
 - **Anggaran vs aktual per kategori** memuat anggaran tiap kategori, yang terpakai, yang
-  terikat di pesanan terbuka, sisanya, dan **% digunakan**.
+  terikat di pesanan terbuka, sisanya (**Sisa setelah pengeluaran**), dan **% digunakan**.
   Tanpa sistem akuntansi, yang terpakai adalah pembelian yang sudah dibayar, klaim biaya yang sudah
-  dibayar, stok yang dikeluarkan, dan biaya peralatan internal proyek itu.
+  dibayar, stok yang dikeluarkan, dan biaya peralatan internal proyek itu. Chip **Semua**,
+  **Sesuai rencana**, dan **Tidak dianggarkan** mempersempit daftar, dan menu versi (misalnya
+  "v2 · Aktif") menampilkan versi lain.
+- Pilih satu kategori untuk membuka panelnya: **Angka**, **Catatan sumber pengeluaran**, dan
+  **Baris anggaran**, dengan **Sesuaikan dalam draf**, **Buka halaman lengkap**, dan **Ekspor
+  kategori**.
 - **Proyeksi** (tampilan di samping **Anggaran vs aktual**, tersedia bila sistem akuntansi
   terhubung atau pembelian yang sudah dibayar di PMO dipakai) menambahkan, per tahun fiskal,
   **Biaya penyelesaian** yang diestimasi manajer dan **Proyeksi akhir**.
 - Setiap kategori membawa status seperti **Sesuai rencana**, **Perlu perhatian**, **Berisiko**,
-  atau **Melebihi anggaran**.
+  **Melebihi anggaran**, atau **Tidak dianggarkan**.
 
 ## Hasilnya seperti apa
 
 - Tab menampilkan total versi aktif, tabel **Anggaran vs aktual per kategori**, dan daftar
   versi di **Kelola versi** (Draf, Aktif, Arsip).
-- Angka-angkanya dibaca: **Anggaran** (sebelum pajak), **Anggaran terpakai**, **Terpakai**,
-  **Terikat**, dan sisanya (**Sisa setelah pesanan terbuka**, **Sisa setelah pengeluaran**).
-- Kolom **Anggaran terpakai** di daftar proyek dan angka di kepala halaman mengikuti anggaran
-  aktif, sehingga "melebihi anggaran" berarti angka yang sama di mana-mana.
+- Angka-angkanya dibaca: **Anggaran** (sebelum pajak, dengan **Anggaran terpakai**),
+  **Terpakai**, **Terikat**, dan **Sisa setelah pesanan terbuka**. Tabel menambahkan **Sisa
+  setelah pengeluaran** untuk tiap kategori.
+- Kolom **% anggaran terpakai** di daftar proyek dan panel **Anggaran** di tab **Ringkasan**
+  mengikuti anggaran aktif, sehingga "melebihi anggaran" berarti angka yang sama di mana-mana.
 - Bila organisasi Anda menghubungkan sistem akuntansi, anggaran aktif dikirim ke sana; tab
   menampilkan status kirimnya (**Dalam antrean**, **Mengirim**, **Belum dikirim**, **Ditahan**,
   **Tidak diterapkan**) di bagian sumber dan penerapan anggaran.

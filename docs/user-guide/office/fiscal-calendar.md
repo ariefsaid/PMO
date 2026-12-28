@@ -24,14 +24,14 @@ PMO then shows *Your accounting system sets the fiscal year* and refuses this se
 
 ## Where to find it
 
-**Administration → Accounting setup → Fiscal year.**
+**Administration → Tax and fiscal year**, then the **Fiscal year** setting.
 
 ## Steps
 
 1. Open the **Fiscal year** setting.
 2. Pick the month your fiscal year starts under **Fiscal year starts in** (or **Not set** to
    clear it).
-3. **Save fiscal year**.
+3. Choose **Save changes** on the page.
 
 ## What the result looks like
 
@@ -84,14 +84,14 @@ menolak pengaturan ini.
 
 ## Di mana menemukannya
 
-**Administrasi → Accounting setup → Fiscal year (Tahun fiskal).**
+**Administrasi → Pajak dan tahun buku**, lalu pengaturan **Tahun fiskal**.
 
 ## Langkah-langkah
 
 1. Buka pengaturan **Tahun fiskal**.
 2. Pilih bulan tahun fiskal Anda dimulai pada **Tahun fiskal dimulai pada** (atau **Belum
    diatur** untuk menghapusnya).
-3. **Simpan tahun fiskal**.
+3. Pilih **Simpan perubahan** di halaman.
 
 ## Bagaimana hasilnya
 

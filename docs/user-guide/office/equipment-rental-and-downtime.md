@@ -45,7 +45,7 @@ Rental terms live on each asset's own page (**Equipment → Assets** → open an
    the row shows *No proof*.
 4. **Save statuses** (one save covers every machine you changed).
 5. A machine down **more than 2 days in a row** is flagged *Down more than 2 days* and the
-   equipment managers are notified.
+   Admin and Project Manager users are told. Nobody is messaged when you first mark it broken.
 6. Machines with no status for a day simply show *Not recorded* (or *Last: ⟨status⟩*); a day
    with no status counts in no figure.
 
@@ -63,7 +63,7 @@ with **Metric period from / to** and pick machines under **Assets for metrics**)
 
 1. Under **Rental terms**, set the **Vendor**, **Rate**, **Rate basis** (Day or Month),
    **Currency**, **Rental start** and optional **Rental end**; then **Save rental terms**.
-2. **Set in service from** with **Save in-service date**; use **Mark owned** when a rented
+2. Fill **In service from (optional)** and choose **Save in-service date**; use **Mark owned** when a rented
    machine is bought.
 3. When the vendor raises the rate, enter the new rate and start date and use **Change rate
    from date** — earlier periods keep their old rate (rate changes are kept as history, never
@@ -80,7 +80,8 @@ with **Metric period from / to** and pick machines under **Assets for metrics**)
    - **Downtime deduction** — proven down days × the daily rate, listed day by day with links
      to each proof.
    - **Expected invoice** — rental amount minus the deduction.
-   - **Difference** — vendor invoice minus expected.
+   - **Invoice minus expected** — vendor invoice minus expected. A line says the invoice is
+     over-billed, under-billed or matches.
 4. Unproven down days are listed but **not deducted** by default. To include them, give a
    **Reason to include unproven days** and choose **Include unproven days** — the reason is
    recorded.
@@ -98,7 +99,7 @@ with **Metric period from / to** and pick machines under **Assets for metrics**)
 
 | What you see | What to do |
 |---|---|
-| *No equipment yet — Add assets under Equipment → Assets, then set their daily status here.* | Register the machines first; statuses need assets. |
+| *No equipment yet — Add equipment from the Equipment screen, then set its daily status here.* | Register the machines first; statuses need assets. |
 | *No rented equipment on this page* | The check view needs a machine marked rented with rental terms. Set the terms on the asset page first. |
 | *Down more than 2 days* stays flagged | The machine is still in a down status. Set **Ready** or **Standby** on the day it comes back — that ends the downtime period. |
 | A down day shows *No proof* | Attach the photo or vendor ticket for that day; proven days are the ones deducted. |
@@ -156,7 +157,8 @@ bagian **Ketentuan sewa**.
    bukti barisnya menampilkan *Belum ada bukti*.
 4. **Simpan status** (satu simpanan mencakup semua alat yang Anda ubah).
 5. Alat yang henti **lebih dari 2 hari berturut-turut** ditandai *Rusak lebih dari 2 hari* dan
-   pengelola peralatan diberi tahu.
+   pengguna Admin dan Project Manager diberi tahu. Tidak ada yang dikirimi pesan saat Anda
+   pertama kali menandainya rusak.
 6. Alat tanpa status untuk sehari cukup menampilkan *Belum dicatat* (atau *Terakhir:
    ⟨status⟩*); hari tanpa status tidak masuk angka mana pun.
 
@@ -175,7 +177,7 @@ dengan **Awal/Akhir periode metrik** dan pilih alat di **Aset untuk metrik**):
 1. Di bawah **Ketentuan sewa**, isi **Penyedia**, **Tarif**, **Dasar tarif** (Hari atau
    Bulan), **Mata uang**, **Awal sewa** dan **Akhir sewa** opsional; lalu **Simpan ketentuan
    sewa**.
-2. **Mulai digunakan** dengan **Simpan tanggal mulai digunakan**; gunakan **Tandai milik
+2. Isi **Mulai digunakan (opsional)** dan pilih **Simpan tanggal mulai digunakan**; gunakan **Tandai milik
    sendiri** ketika alat sewaan dibeli.
 3. Saat vendor menaikkan tarif, masukkan tarif dan tanggal mulai yang baru lalu gunakan
    **Ubah tarif mulai tanggal** — periode sebelumnya tetap memakai tarif lamanya (perubahan
@@ -192,7 +194,8 @@ dengan **Awal/Akhir periode metrik** dan pilih alat di **Aset untuk metrik**):
    - **Potongan waktu henti** — hari henti terbukti × tarif harian, didaftar hari per hari
      dengan tautan ke tiap bukti.
    - **Tagihan yang diharapkan** — jumlah sewa dikurangi potongan.
-   - **Selisih** — tagihan vendor dikurangi yang diharapkan.
+   - **Tagihan dikurangi yang diharapkan** — tagihan vendor dikurangi yang diharapkan. Satu
+     baris menyebut tagihan kelebihan, kekurangan, atau sesuai.
 4. Hari henti belum terbukti didaftar tetapi **tidak dipotong** secara bawaan. Untuk
    menyertakannya, beri **Alasan memasukkan hari belum terbukti** lalu pilih **Masukkan hari
    belum terbukti** — alasannya dicatat.
@@ -211,7 +214,7 @@ dengan **Awal/Akhir periode metrik** dan pilih alat di **Aset untuk metrik**):
 
 | Yang Anda lihat | Yang perlu dilakukan |
 |---|---|
-| *Belum ada alat — Tambahkan aset di Alat → Aset, lalu atur status hariannya di sini.* | Daftarkan alatnya lebih dulu; status membutuhkan aset. |
+| *Belum ada alat — Tambahkan alat dari layar Peralatan, lalu atur statusnya di sini setiap hari.* | Daftarkan alatnya lebih dulu; status membutuhkan aset. |
 | *Tidak ada peralatan sewa di halaman ini* | Tampilan pemeriksaan membutuhkan alat yang ditandai sewa dengan ketentuan sewa. Tetapkan ketentuannya di halaman aset dulu. |
 | *Rusak lebih dari 2 hari* masih tertanda | Alat masih dalam status henti. Tetapkan **Siap** atau **Siaga** pada hari alat kembali — itu mengakhiri periode waktu henti. |
 | Hari henti menampilkan *Belum ada bukti* | Lampirkan foto atau tiket vendor untuk hari itu; hari yang terbukti itulah yang dipotong. |

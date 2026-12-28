@@ -24,10 +24,13 @@ Open **Projects** from the menu, then choose **New project**.
    a code your own organisation uses for this client project.
 4. Set the **End customer** if the work is finally for a different company than the client.
    Leave it empty when it is the client.
-5. Assign the **Project manager** and, optionally, a **Deputy manager**.
+5. Assign the **Project manager** and, optionally, a **Deputy manager**. Admin and Executive see
+   both fields. A Project Manager sees **Deputy manager** after choosing themselves as **Project
+   manager**.
 6. Pick the **Origination stage** — where this job starts: **Leads** (a prospective job, which
-   appears on the sales pipeline), **Internal** (an internal project) or **Already won** (a
-   contract that was signed before you used PMO). See "A contract that is already running" below.
+   appears on the sales pipeline), **Internal Project** (an internal project) or **Already won**
+   (a contract that was signed before you used PMO). See "A contract that is already running"
+   below.
 7. Enter the **Estimated value**. As soon as you enter a value above zero, two more fields are
    required: **Tax treatment** ("Inclusive: the amount already includes tax" or "Exclusive:
    tax is on top of the amount") and **Tax amount** — enter 0 if there is no tax. A hint under
@@ -45,7 +48,7 @@ value.
 
 1. Enter the **Customer contract ref** and the **Contract date**. Both are required, and the date
    cannot be after today.
-2. Choose the **First status**: **Won, Pending KoM** or **Ongoing Project**.
+2. Choose the **First status**: **Won, pending kickoff** or **Ongoing Project**.
 3. Enter the **Contract value** with its tax, or leave it empty and let an Admin, Executive or
    Finance enter it later.
 
@@ -61,9 +64,11 @@ paste them from a spreadsheet. See [Budget and budget changes](budget-and-budget
 
 ## What the result looks like
 
-- The project's page opens, showing the header with the contract value and its tax basis. A new
-  lead has the tabs **Overview**, **Budget**, **Tasks** and **Documents**; the tabs **Work order**,
-  **Procurement**, **Contract** and **Materials** appear once the project is past the sales stages.
+- The project's page opens. A lead shows **Where this stands** under the header, with its
+  **Estimated value**. A project recorded as already won shows its **Contract** figure in the
+  header. A new lead has the tabs **Overview**, **Tasks**, **Budget** and **Documents**; the tabs
+  **Work order**, **Procurement**, **Issues**, **Contract** and **Materials** appear once the
+  project is past the sales stages.
 - The project appears in the **Projects** list, and on the sales pipeline if its stage is
   **Leads**.
 
@@ -118,10 +123,13 @@ Buka **Proyek** dari menu, lalu pilih **Proyek baru**.
    dikosongkan — kode yang dipakai organisasi Anda sendiri untuk proyek klien ini.
 4. Isi **Pelanggan akhir** bila pekerjaan akhirnya untuk perusahaan lain selain klien.
    Kosongkan bila sama dengan klien.
-5. Tetapkan **Manajer proyek** dan, bila perlu, **Wakil manajer**.
+5. Tetapkan **Manajer proyek** dan, bila perlu, **Wakil manajer**. Admin dan Eksekutif melihat
+   kedua kolom. Manajer Proyek melihat **Wakil manajer** setelah memilih dirinya sendiri sebagai
+   **Manajer proyek**.
 6. Pilih **Tahap awal** — di mana pekerjaan ini dimulai: **Prospek** (pekerjaan calon, yang
-   muncul di pipeline penjualan), **Internal** (proyek internal) atau **Sudah menang** (kontrak
-   yang ditandatangani sebelum Anda memakai PMO). Lihat "Kontrak yang sudah berjalan" di bawah.
+   muncul di pipeline penjualan), **Proyek internal** (proyek internal) atau **Sudah menang**
+   (kontrak yang ditandatangani sebelum Anda memakai PMO). Lihat "Kontrak yang sudah berjalan"
+   di bawah.
 7. Masukkan **Nilai estimasi**. Begitu Anda mengisi nilai di atas nol, dua kolom lagi wajib:
    **Perlakuan pajak** ("Inklusif: nilai sudah termasuk pajak" atau "Eksklusif: pajak
    ditambahkan di atas nilai") dan **Jumlah pajak** — isi 0 bila tidak ada pajak. Petunjuk di
@@ -137,7 +145,7 @@ Pilih **Sudah menang** di **Tahap awal**. Bagian **Kontrak** menggantikan nilai 
 
 1. Isi **Ref. kontrak klien** dan **Tanggal kontrak**. Keduanya wajib, dan tanggalnya tidak boleh
    setelah hari ini.
-2. Pilih **Status awal**: menunggu rapat awal atau proyek berjalan.
+2. Pilih **Status awal**: **Menang, menunggu rapat awal** atau **Proyek berjalan**.
 3. Isi **Nilai kontrak** beserta pajaknya, atau kosongkan agar Admin, Eksekutif, atau Keuangan
    mengisinya nanti.
 
@@ -153,10 +161,11 @@ ditempel dari lembar kerja. Lihat [Anggaran dan perubahan anggaran](budget-and-b
 
 ## Hasilnya seperti apa
 
-- Halaman proyek terbuka dengan kepala halaman berisi nilai kontrak dan dasar pajaknya. Prospek
-  baru memiliki tab **Ringkasan**, **Anggaran**, **Tugas**, dan **Dokumen**; tab **Perintah
-  kerja**, **Pengadaan**, **Kontrak**, dan **Material** muncul setelah proyek melewati tahap
-  penjualan.
+- Halaman proyek terbuka. Prospek menampilkan **Posisi saat ini** di bawah kepala halaman,
+  dengan **Perkiraan nilai**-nya. Proyek yang dicatat sudah menang menampilkan angka **Kontrak**
+  di kepala halaman. Prospek baru memiliki tab **Ringkasan**, **Tugas**, **Anggaran**, dan
+  **Dokumen**; tab **Perintah kerja**, **Pengadaan**, **Isu**, **Kontrak**, dan **Material**
+  muncul setelah proyek melewati tahap penjualan.
 - Proyek muncul di daftar **Proyek**, dan di pipeline penjualan bila tahapnya **Prospek**.
 
 ## Kesalahan umum dan cara mengatasinya
