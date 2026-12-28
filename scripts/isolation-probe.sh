@@ -28,7 +28,11 @@ check(){ printf 'x\n' >> "$_work/checks"; }
 req(){
   local code
   : > "$BODY"
-  code=$(curl -sS -o "$BODY" -w '%{http_code}' "$@" 2>/dev/null) || { : > "$BODY"; code=000; }
+  # A dropped connection proves nothing about access: try again before it counts as a probe error.
+  for _ in 1 2 3; do
+    code=$(curl -sS --max-time 60 -o "$BODY" -w '%{http_code}' "$@" 2>/dev/null) && break
+    : > "$BODY"; code=000; sleep 1
+  done
   printf '%s' "$code"
 }
 # Authenticate B before accepting any denial; the service read independently establishes its scope.
@@ -81,7 +85,10 @@ table_update(){
   jq -e 'length==0' "$BODY" >/dev/null || { flag "$name accepted write"; return; }
   say "  EXPECTED-DENIAL  $name"
 }
-if [ "${RPC_ONLY:-0}" != 1 ]; then
+# The table checks do not depend on each other. PROBE_JOBS runs them side by side, each with its own answer file.
+probe_tables(){
+  local job=$1 jobs=$2 t has_org pk columns expectation by_id select_columns org_key source_table aid code
+  BODY="$_work/body.$job"
   while IFS=$'\t' read -r t has_org pk columns expectation by_id; do
     select_columns=$columns
     [ "$t" != work_order_acceptance_lines ] || select_columns='acceptance_id,acceptance:work_order_acceptances(org_id)'
@@ -103,11 +110,18 @@ if [ "${RPC_ONLY:-0}" != 1 ]; then
     fi
     code=$(req -X PATCH "${hdr_b[@]}" -H 'Prefer: return=representation' "$BASE/rest/v1/$t?$pk=eq.$aid" -d "{\"$pk\":\"$aid\"}")
     table_update "table $t update" "$code"
-  done < <(jq -r '.[] | [.table,.has_org,.pk,.columns,.b_read,.by_id] | @tsv' "$TABLES_JSON")
+  done < <(jq -r '.[] | [.table,.has_org,.pk,.columns,.b_read,.by_id] | @tsv' "$TABLES_JSON" | awk -v j="$job" -v n="$jobs" 'NR % n == j')
   while IFS=$'\t' read -r t columns; do
     code=$(req "${hdr_anon[@]}" "$BASE/rest/v1/$t?select=$columns&limit=1")
     table_read "anon table $t read" "$code" none org_id anon
-  done < <(jq -r '.[] | [.table,.columns] | @tsv' "$TABLES_JSON")
+  done < <(jq -r '.[] | [.table,.columns] | @tsv' "$TABLES_JSON" | awk -v j="$job" -v n="$jobs" 'NR % n == j')
+}
+if [ "${RPC_ONLY:-0}" != 1 ]; then
+  jobs=${PROBE_JOBS:-1}
+  [[ $jobs =~ ^[1-8]$ ]] || { echo 'isolation-probe: PROBE_JOBS must be 1 to 8' >&2; exit 2; }
+  pids=()
+  for ((job = 0; job < jobs; job++)); do probe_tables "$job" "$jobs" & pids+=($!); done
+  for pid in "${pids[@]}"; do wait "$pid" || probe_error "a table check group stopped early"; done
 fi
 
 rpc(){

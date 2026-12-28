@@ -748,9 +748,14 @@ closed by an emergency revoke + `0210`. Expected steady state: exactly the RLS h
 ⚑ **After each deploy, run `scripts/post-deploy-probes.sh`**. It runs `scripts/second-org-smoke.sh`,
 then `scripts/second-org-roles-smoke.sh`, then `scripts/isolation-probe.sh`, and prints one combined
 pass/leak/probe-error/skip summary. Skips fail by default; use `--allow-skips` only when explicitly
-accepting an incomplete probe run. The isolation probe's tenant A must be a dedicated disposable test
-org, never a client org: write probes mutate tenant A if a leak exists. Set `PROBE_A_DISPOSABLE=1` only
-for that disposable org; without it, mutation-capable RPC probes are loudly skipped. Supply all inputs
+accepting an incomplete probe run. The isolation probe's tenant A is the throwaway company "Separation test"
+(id `a6120000-…-00a`, marked as a test company). `scripts/separation-company.sh` builds it from the made-up records
+of `scripts/isolation-fixtures.sql` and refreshes it in production on every release, so a new table has its record.
+Never aim at a client or demo company: write probes change tenant A if a leak exists. Nobody can sign in to the
+company, its connections are marked as disconnected, and its emails, reports and automations are off.
+Set `PROBE_A_DISPOSABLE=1` only for that company, and judge the run with `scripts/separation-company.sh judge <log>`.
+The judge fails on a leak, on a check that could not run, on a missing company, and on more skips than the recorded
+number. The skips left are kinds of record that the made-up data does not hold yet. Supply all inputs
 through the invoking shell (or caller-owned mode-600 files exported into that shell), exactly as the
 individual scripts do; the tracked runner does not load credential files or resolve credentials. The
 first smoke proves a second-org Admin's core CRUD writes
@@ -772,7 +777,7 @@ to land in the caller's org. Money and approval records have no DELETE grant and
 the project that owns them (one project per run); the rest is deleted. Needs `SERVICE` (service role) ONLY
 for the GoTrue admin password rotation. The tracked combined command runs all three probes in order.
 
-For meaningful by-id isolation coverage, tenant A must be a dedicated disposable test org, never a client org. Seed it with one test row for each probed kind (including a procurement, sales invoice, procurement invoice, expense advance claim, budget version and withholding slip); write probes can mutate tenant A if a leak exists. Include each row's table, primary-key name and id in the row manifest. Missing applicable-row checks are reported as skipped; no-org tables carry an explicit by-id N/A reason and still receive blind-read probes. Strict mode fails the run when any applicable probe is skipped unless `--allow-skips` is explicitly supplied.
+When a migration adds a table, give tenant A one row for it in `scripts/isolation-fixtures.sql`, with parents that exist. CI builds and loads the throwaway company and fails when the table has no row.
 
 The migration-0023 immutability bug (PR #79 edited an already-prod-live migration) was **fixed in PR #80**:
 0023 restored byte-identical to its #74 content, the committed-spend RPC moved to a new **0026**, plus
