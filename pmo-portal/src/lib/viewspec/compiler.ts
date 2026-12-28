@@ -154,16 +154,13 @@ export function compileQuerySpec(spec: QuerySpec, ctx: CompilerContext): Compile
       throw new ValidationError('INVALID_LIMIT', String(spec.limit));
     }
   }
-  // Default limit for aggregate / groupBy queries (OD-3, FR-VR-022).
-  // If the spec has an aggregate or groupBy but no explicit limit we cap at 500
-  // so the executor never issues an unbounded scan for in-memory aggregation.
-  // This mirrors the executor-side fallback in executeCompiledQuery; keeping the
-  // invariant here (in the compiler) ensures the CompiledQuery always carries a
-  // limit when one is needed.
+  // Default limit for a groupBy that lists rows (OD-3, FR-VR-022).
+  // An aggregate with no explicit limit gets none: a total of the first 500 rows is a wrong total,
+  // so the executor reads the whole set page by page.
   const effectiveLimit: number | undefined =
     spec.limit !== undefined
       ? spec.limit
-      : spec.aggregate !== undefined || spec.groupBy !== undefined
+      : spec.aggregate === undefined && spec.groupBy !== undefined
         ? MAX_QUERY_LIMIT
         : undefined;
 
