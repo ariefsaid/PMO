@@ -175,3 +175,34 @@ describe('compiled projection for aggregates', () => {
     expect(result).toEqual(grouped ? [{ status: 'Ongoing Project', total: 100 }, { status: 'Completed', total: 200 }] : [{ total: 300 }]);
   });
 });
+
+describe('totals over a long list', () => {
+  const rows = Array.from({ length: 2300 }, (_, i) => ({
+    id: String(i).padStart(5, '0'), status: i % 2 ? 'Completed' : 'Ongoing Project', contract_value: 1,
+  }));
+  beforeEach(() => {
+    let after: string | null = null;
+    mockChain.select.mockImplementation(() => { after = null; return mockChain; });
+    mockChain.gt.mockImplementation((_column: string, id: string) => { after = id; return mockChain; });
+    mockChain.limit.mockImplementation(async (n: number) => ({
+      data: rows.filter((r) => after === null || r.id > after).slice(0, Math.min(n, 1000)), error: null,
+    }));
+  });
+  const total = { entity: 'projects' as const, select: ['name'], aggregate: { fn: 'sum' as const, column: 'contract_value', alias: 'total' } };
+
+  it('adds up every row when the author set no limit', async () => {
+    const { compileQuerySpec } = await import('./compiler');
+    expect(await executeCompiledQuery(compileQuerySpec(total, { userId: 'u', orgId: 'o' }))).toEqual([{ total: 2300 }]);
+  });
+
+  it('keeps the order the author chose for the groups', async () => {
+    const { compileQuerySpec } = await import('./compiler');
+    const compiled = compileQuerySpec({ ...total, groupBy: 'status', orderBy: { column: 'status', dir: 'asc' } }, { userId: 'u', orgId: 'o' });
+    expect(await executeCompiledQuery(compiled)).toEqual([{ status: 'Completed', total: 1150 }, { status: 'Ongoing Project', total: 1150 }]);
+  });
+
+  it('keeps an explicit limit', async () => {
+    const { compileQuerySpec } = await import('./compiler');
+    expect(await executeCompiledQuery(compileQuerySpec({ ...total, limit: 10 }, { userId: 'u', orgId: 'o' }))).toEqual([{ total: 10 }]);
+  });
+});
