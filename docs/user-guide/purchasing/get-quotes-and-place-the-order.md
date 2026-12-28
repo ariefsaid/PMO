@@ -117,7 +117,7 @@ penawaran, perbandingannya, dan pilihan Anda di pembelian yang sama.
 
 1. Buka pembelian yang sudah disetujui. Statusnya **Disetujui**.
 2. Buka tab **Penawaran**. Selama pembelian masih **Disetujui**, tab itu bertuliskan *Minta
-   penawaran terlebih dahulu, lalu tambahkan dan pilih penawaran pemasok.* dan menawarkan **Minta penawaran**.
+   penawaran terlebih dahulu, lalu tambahkan dan pilih penawaran supplier.* dan menawarkan **Minta penawaran**.
    Pilih itu. Ini menandai pembelian sedang dalam penawaran; tidak ada yang dikirim ke supplier.
 3. Saat pembelian berstatus **Penawaran supplier**, pilih **Tambah penawaran** di kanan atas kartu
    **Perbandingan penawaran** untuk setiap penawaran supplier:
@@ -160,7 +160,7 @@ penawaran, perbandingannya, dan pilihan Anda di pembelian yang sama.
 
 - **"Pilih supplier dulu."** — pesanan harus punya supplier. Pilih supplier-nya, lalu catat
   pesanan.
-- **"Minta penawaran terlebih dahulu, lalu tambahkan dan pilih penawaran pemasok."** — pembelian masih
+- **"Minta penawaran terlebih dahulu, lalu tambahkan dan pilih penawaran supplier."** — pembelian masih
   **Disetujui**. Pilih **Minta penawaran**, lalu tambahkan penawarannya.
 - **Tidak ada tombol Pilih pada penawaran** — penawaran hanya dapat dipilih saat pembelian
   berstatus **Penawaran supplier**, dan hanya oleh peran yang menangani pembelian. Pembelian juga
