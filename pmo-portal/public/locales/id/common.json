@@ -2661,6 +2661,8 @@
         "workforce": "Pekerjaan saya",
         "hr": "SDM"
       },
+      "groupHoldsCurrent": "Berisi halaman saat ini",
+      "moreBelow": "Lainnya di bawah",
       "myViews": "Tampilan Saya",
       "primaryNavigation": "Navigasi utama",
       "approvalsCountSuffix": "{{count}} persetujuan menunggu"

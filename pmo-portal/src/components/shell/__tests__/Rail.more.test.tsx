@@ -1,9 +1,10 @@
 /**
- * Rail groups use one fixed order per role (site work first for an engineer, money first for finance). Every group starts expanded, can be collapsed by keyboard or
- * pointer, remembers its state on this device, and the active group stays open on route changes.
+ * Rail groups use one fixed order per role (site work first for an engineer, money first for finance). Every group starts open, a click anywhere on its
+ * heading row or Enter or Space folds it, the closed groups are remembered on this device, and landing on a page inside a closed group opens it once.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { Rail } from '../Rail';
@@ -85,7 +86,7 @@ describe('Rail navigation groups', () => {
     expect(scrollRegion).not.toBeNull();
     for (const group of ['My work', 'Delivery', 'Sales', 'Finance']) {
       const heading = screen.queryByRole('group', { name: group });
-      if (heading) expect(heading.querySelector('[data-rail-group-label]')).not.toBeNull();
+      if (heading) expect(heading.querySelector('button[data-rail-group-label]')).not.toBeNull();
     }
   });
 
@@ -105,12 +106,110 @@ describe('Rail navigation groups', () => {
     }
   });
 
-  it('has no fold arrows: every group stays open and every item reachable, whatever this device saved', () => {
-    localStorage.setItem('shell.navigation.collapsedGroups', JSON.stringify(['Delivery']));
-    renderRail('/projects');
-    expect(screen.queryByRole('button', { name: 'Delivery' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Projects' })).toBeInTheDocument();
+  it('starts with every group open and every heading a button that says so', () => {
+    renderRail();
+    const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
+    const headings = [...nav.querySelectorAll<HTMLButtonElement>('button[data-rail-group-label]')];
+    expect(headings.map((h) => h.textContent)).toEqual(['Finance', 'Sales', 'Delivery', 'My work', 'HR']);
+    for (const heading of headings) {
+      expect(heading).toHaveAttribute('aria-expanded', 'true');
+      const panel = document.getElementById(heading.getAttribute('aria-controls')!);
+      expect(panel).not.toBeNull();
+      expect(panel).not.toHaveAttribute('hidden');
+      expect(panel!.querySelector('a[href]')).not.toBeNull();
+    }
+  });
+
+  it('draws the heading as the approved row: 32px, foreground, weight 600, arrow on the right, no icon besides the arrow', () => {
+    renderRail();
+    const delivery = screen.getByRole('button', { name: 'Delivery' });
+    expect(delivery.className).toEqual(expect.stringContaining('h-8'));
+    expect(delivery.className).toEqual(expect.stringContaining('w-full'));
+    expect(delivery.className).toEqual(expect.stringContaining('text-foreground'));
+    expect(delivery.className).toEqual(expect.stringContaining('font-semibold'));
+    expect(delivery.className).toEqual(expect.stringContaining('hover:bg-surface-hover'));
+    expect(delivery.className).toEqual(expect.stringContaining('focus-visible:outline'));
+    expect(delivery.className).toEqual(expect.stringContaining('mt-2'));
+    expect(delivery.querySelectorAll('svg')).toHaveLength(1);
+    expect(delivery.lastElementChild?.tagName.toLowerCase()).toBe('svg');
+    expect(delivery.querySelector('svg')!.getAttribute('class')).toEqual(expect.stringContaining('rotate-90'));
+    expect(screen.getByRole('group', { name: 'Delivery' }).className).not.toEqual(expect.stringContaining('border-l'));
+  });
+
+  it('folds a group when the row is clicked, drops the 8px above it and turns the arrow right', async () => {
+    renderRail();
+    const delivery = screen.getByRole('button', { name: 'Delivery' });
+    await userEvent.click(delivery);
+    expect(delivery).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: 'Procurement' })).not.toBeInTheDocument();
+    expect(delivery.className).not.toEqual(expect.stringContaining('mt-2'));
+    expect(delivery.querySelector('svg')!.getAttribute('class')).not.toEqual(expect.stringContaining('rotate-90'));
+    await userEvent.click(delivery);
+    expect(delivery).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('link', { name: 'Procurement' })).toBeInTheDocument();
+  });
+
+  it.each(['{Enter}', ' '])('folds a group by keyboard (%j) and remembers it on this device', async (key) => {
+    const first = renderRail();
+    const delivery = screen.getByRole('button', { name: 'Delivery' });
+    delivery.focus();
+    await userEvent.keyboard(key);
+    expect(delivery).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem('shell.navigation.collapsedGroups')).toBe(JSON.stringify(['Delivery']));
+    first.unmount();
+    renderRail();
+    expect(screen.getByRole('button', { name: 'Delivery' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: 'Procurement' })).not.toBeInTheDocument();
+  });
+
+  it('reads the saved list tolerantly: junk, the wrong shape and unknown names all start open', () => {
+    for (const saved of ['not json', '{"a":1}', '"Delivery"', '[1,null,"Nonsense"]']) {
+      localStorage.setItem('shell.navigation.collapsedGroups', saved);
+      const view = renderRail();
+      expect(screen.queryAllByRole('button', { expanded: false })).toHaveLength(0);
+      view.unmount();
+    }
+    localStorage.setItem('shell.navigation.collapsedGroups', JSON.stringify(['Nonsense', 'Sales']));
+    renderRail();
+    expect(screen.getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Finance' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('keeps two rails on this device in step, the drawer and the desktop rail alike', async () => {
+    renderRail('/');
+    renderRail('/', true);
+    const [desktop, drawer] = screen.getAllByRole('button', { name: 'Sales' });
+    await userEvent.click(desktop);
+    expect(desktop).toHaveAttribute('aria-expanded', 'false');
+    expect(drawer).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(drawer);
+    expect(desktop).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('follows a change made in another tab', async () => {
+    renderRail();
+    localStorage.setItem('shell.navigation.collapsedGroups', JSON.stringify(['HR']));
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'shell.navigation.collapsedGroups' })); });
+    expect(screen.getByRole('button', { name: 'HR' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens a closed group once when the person lands on a page inside it, then lets them close it', async () => {
+    localStorage.setItem('shell.navigation.collapsedGroups', JSON.stringify(['Delivery', 'Sales']));
+    renderRail('/projects');
+    const delivery = screen.getByRole('button', { name: 'Delivery' });
+    expect(delivery).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem('shell.navigation.collapsedGroups')).toBe(JSON.stringify(['Sales']));
+    await userEvent.click(delivery);
+    expect(delivery).toHaveAttribute('aria-expanded', 'false');
+    expect(delivery.className).toEqual(expect.stringContaining('bg-accent'));
+    expect(delivery).not.toHaveAttribute('aria-current');
+    expect(delivery).toHaveAccessibleDescription('Contains the current page');
+    expect(screen.getByRole('button', { name: 'Sales' }).className).not.toEqual(expect.stringContaining('bg-accent'));
+    await userEvent.click(delivery);
+    expect(delivery).toHaveAttribute('aria-expanded', 'true');
+    expect(delivery).not.toHaveAccessibleDescription('Contains the current page');
+    expect(delivery.className).not.toEqual(expect.stringContaining('bg-accent'));
   });
 
   it('keeps the full ordered groups available to an Engineer', () => {

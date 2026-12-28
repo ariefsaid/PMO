@@ -162,13 +162,12 @@ describe('walk fix — menu entries and daily order', () => {
   });
 });
 
-it('speed: navigation retains the intersection observer and reveals the active link once', async () => {
+it('speed: navigation keeps the one intersection observer and reveals the active link once', async () => {
   const observe = vi.fn();
   const disconnect = vi.fn();
   const construct = vi.fn();
-  let intersection: IntersectionObserverCallback;
   vi.stubGlobal('IntersectionObserver', class {
-    constructor(callback: IntersectionObserverCallback) { construct(); intersection = callback; }
+    constructor() { construct(); }
     observe = observe;
     unobserve = vi.fn();
     disconnect = disconnect;
@@ -183,13 +182,6 @@ it('speed: navigation retains the intersection observer and reveals the active l
     const page = render(<AuthContext.Provider value={auth}><MemoryRouter initialEntries={['/my-tasks']}><Navigate /><RailDrawerContext.Provider value><Rail /></RailDrawerContext.Provider></MemoryRouter></AuthContext.Provider>);
     const initial = construct.mock.calls.length;
     const link = screen.getByRole('link', { name: 'Work order' });
-    act(() => intersection([{ target: link, intersectionRatio: 0 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
-    expect(link).not.toHaveAttribute('inert');
-    expect(link.style.pointerEvents).toBe('none');
-    expect(link.style.opacity).toBe('0');
-    act(() => intersection([{ target: link, intersectionRatio: 1 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
-    expect(link).not.toHaveAttribute('inert');
-    expect(link.style.pointerEvents).toBe('');
     const region = link.closest<HTMLElement>('[data-rail-scroll-region]')!;
     region.scrollTop = 120;
     reveal.mockClear();
@@ -204,32 +196,25 @@ it('speed: navigation retains the intersection observer and reveals the active l
   }
 });
 
-it('signing in attaches pointer clipping while keeping offscreen rail links keyboard-reachable', () => {
-  state.role = '';
-  let intersection: IntersectionObserverCallback | undefined;
+it('never hides a half visible link: no observer clips links, so a partly shown item stays a clickable cue', () => {
   const observe = vi.fn();
   vi.stubGlobal('IntersectionObserver', class {
-    constructor(callback: IntersectionObserverCallback) { intersection = callback; }
     observe = observe;
     unobserve = vi.fn();
     disconnect() {}
   });
-  const tree = () => <AuthContext.Provider value={{ currentUser: { id: 'me', org_id: 'org-1', built_in_role: state.key } } as unknown as AuthContextValue}><MemoryRouter><RailDrawerContext.Provider value><Rail /></RailDrawerContext.Provider></MemoryRouter></AuthContext.Provider>;
   try {
-    const page = render(tree());
-    expect(intersection).toBeUndefined();
-    state.role = 'Engineer';
-    page.rerender(tree());
-    const link = screen.getByRole('link', { name: 'Work order' });
-    expect(observe).toHaveBeenCalledWith(link);
-    act(() => intersection!([{ target: link, intersectionRatio: 0 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
-    expect(link).not.toHaveAttribute('inert');
-    expect(link.style.pointerEvents).toBe('none');
-    act(() => intersection!([{ target: link, intersectionRatio: 1 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
-    expect(link).not.toHaveAttribute('inert');
-    page.unmount();
-  } finally { vi.unstubAllGlobals(); }
+    renderRail();
+    for (const call of observe.mock.calls) expect((call[0] as HTMLElement).tagName).not.toBe('A');
+    for (const link of screen.getAllByRole('link')) {
+      expect(link.style.opacity).toBe('');
+      expect(link.style.pointerEvents).toBe('');
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
+
 
 it('the active sales item is brought into view when its project stage arrives', async () => {
   state.key = 'project_manager';

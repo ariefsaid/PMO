@@ -2661,6 +2661,8 @@
         "workforce": "My work",
         "hr": "HR"
       },
+      "groupHoldsCurrent": "Contains the current page",
+      "moreBelow": "More below",
       "myViews": "My Views",
       "primaryNavigation": "Primary navigation",
       "approvalsCountSuffix": "{{count}} pending"
