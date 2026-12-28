@@ -86,7 +86,7 @@ export async function listWorkOrderBilling(projectId: string, workOrderId?: stri
     .eq('project_id', projectId);
   // A record page needs its own row only: the filter narrows the read, it does not change who may read the view.
   const { data, error } = await (workOrderId ? rowsOfProject.eq('work_order_id', workOrderId) : rowsOfProject)
-    .limit(WORK_ORDER_BILLING_ROW_LIMIT + 1);
+    .limit(WORK_ORDER_BILLING_ROW_LIMIT + 1); // bounded: one row per work order of one project, and a large project has about 60 work orders
   if (error) throw toAppError(error);
   const rows: ReadonlyArray<Record<string, unknown>> = data ?? [];
   if (rows.length > WORK_ORDER_BILLING_ROW_LIMIT) {
@@ -280,7 +280,7 @@ export async function listWorkOrderAcceptanceAge(projectId: string): Promise<Wor
     .from('work_order_uninvoiced_acceptance')
     .select('work_order_id, anchor_date, days')
     .eq('project_id', projectId)
-    .limit(WORK_ORDER_BILLING_ROW_LIMIT + 1);
+    .limit(WORK_ORDER_BILLING_ROW_LIMIT + 1); // bounded: one row per work order of one project, and a large project has about 60 work orders
   if (error) throw toAppError(error);
   const rows: ReadonlyArray<Record<string, unknown>> = data ?? [];
   if (rows.length > WORK_ORDER_BILLING_ROW_LIMIT) {
