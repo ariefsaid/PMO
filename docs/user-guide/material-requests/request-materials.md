@@ -79,8 +79,8 @@ Hanya pembuatnya yang bisa mengubah draf, mengirim ulang setelah dikembalikan, a
 
 ## Langkah-langkah
 
-1. Buka **Permintaan material** (di grup **Pekerjaan saya** pada menu) dan pilih **Permintaan
-   baru**.
+1. Buka **Permintaan material** (di grup **Pekerjaan saya** pada menu) dan pilih
+   **Permintaan baru**.
 2. Pilih **Proyek**, lalu **Perintah kerja**. Bila perintah kerja punya bagian, kolom untuk bagian
    itu muncul di bawahnya.
 3. Bila proyek punya beberapa lokasi pengiriman, pilih **Kirim ke**. Proyek dengan satu lokasi

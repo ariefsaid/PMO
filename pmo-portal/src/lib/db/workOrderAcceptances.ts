@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
-import { fetchAllPages } from '@/src/lib/pagedRead';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { completeNestedLists, fetchAllPages } from '@/src/lib/pagedRead';
 import { wireValidator } from '@/src/lib/wireDoc';
 import type { BoqItemRow } from './progressBilling';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
@@ -16,14 +16,12 @@ export interface WorkOrderScope {
   boq: BoqItemRow[];
 }
 
-/** One allocation-table scan for the scope page's quantities and visible contract items. */
+/** One allocation-table scan, read page by page, for the scope page's quantities and visible contract items. */
 export async function listWorkOrderScope(workOrderId: string): Promise<WorkOrderScope> {
-  const { data, error } = await supabase.from('work_order_lines').select('*, boq_items(*)')
-    .eq('work_order_id', workOrderId)
-    .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
-  if (error) fail(error);
-  const rows = (data ?? []) as Array<WorkOrderLineRow & { boq_items: BoqItemRow | null }>;
-  refuseSaturated(rows, 'allocations');
+  const rows: Array<WorkOrderLineRow & { boq_items: BoqItemRow | null }> = await fetchAllPages((from, to) =>
+    supabase.from('work_order_lines').select('*, boq_items(*)')
+      .eq('work_order_id', workOrderId)
+      .order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to));
   return {
     allocations: rows.map(({ boq_items: _item, ...allocation }) => allocation),
     boq: rows.flatMap(({ boq_items }) => boq_items ? [boq_items] : []),
@@ -80,54 +78,40 @@ export interface AcceptanceAwaitingConfirmationRow {
   prepared_at: string;
 }
 
-/** Rows read per list. PostgREST caps a response at 1000, so reaching the limit means the list may be cut. */
-const LIST_LIMIT = 1000;
-
 function fail(error: { message: string; code?: string }): never {
   throw toAppError(error);
 }
 
-function refuseSaturated(rows: readonly unknown[], what: string): void {
-  if (rows.length >= LIST_LIMIT) throw new AppError(`Too many ${what} to list safely.`, 'list-saturated');
-}
+/** The row cap also cuts the lines of one acceptance: an acceptance whose lines fill a page reads them again in full. */
+const withEveryLine = (rows: WorkOrderAcceptanceWithLines[]): Promise<WorkOrderAcceptanceWithLines[]> =>
+  completeNestedLists(rows, 'lines', (acceptance, from, to) => supabase.from('work_order_acceptance_lines').select('*')
+    .eq('acceptance_id', acceptance.id).order('boq_item_id', { ascending: true }).range(from, to));
 
 export async function listProjectAcceptances(projectId: string): Promise<WorkOrderAcceptanceWithLines[]> {
-  const { data, error } = await supabase.from('work_order_acceptances')
+  return withEveryLine(await fetchAllPages((from, to) => supabase.from('work_order_acceptances')
     .select('*, lines:work_order_acceptance_lines(*)')
     .eq('project_id', projectId)
     .order('prepared_at', { ascending: false })
     .order('id', { ascending: false })
-    .limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
-  if (error) fail(error);
-  const rows = (data ?? []) as WorkOrderAcceptanceWithLines[];
-  refuseSaturated(rows, 'acceptances');
-  return rows;
+    .range(from, to)));
 }
 
 /** The acceptances of ONE work order with their lines, newest first; the same row shape and order as the project read. */
 export async function listWorkOrderAcceptances(workOrderId: string): Promise<WorkOrderAcceptanceWithLines[]> {
-  const { data, error } = await supabase.from('work_order_acceptances')
+  return withEveryLine(await fetchAllPages((from, to) => supabase.from('work_order_acceptances')
     .select('*, lines:work_order_acceptance_lines(*)')
     .eq('work_order_id', workOrderId)
     .order('prepared_at', { ascending: false })
     .order('id', { ascending: false })
-    .limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
-  if (error) fail(error);
-  const rows = (data ?? []) as WorkOrderAcceptanceWithLines[];
-  refuseSaturated(rows, 'acceptances');
-  return rows;
+    .range(from, to)));
 }
 
 export async function listWorkOrderLines(workOrderId: string): Promise<WorkOrderLineRow[]> {
-  const { data, error } = await supabase.from('work_order_lines').select('*')
+  return fetchAllPages((from, to) => supabase.from('work_order_lines').select('*')
     .eq('work_order_id', workOrderId)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
-    .limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
-  if (error) fail(error);
-  const rows = data ?? [];
-  refuseSaturated(rows, 'allocations');
-  return rows;
+    .range(from, to));
 }
 
 /**
@@ -136,14 +120,12 @@ export async function listWorkOrderLines(workOrderId: string): Promise<WorkOrder
  * an allocation whose line RLS hides contributes no row, exactly as when the project-wide read lacked it.
  */
 export async function listWorkOrderBoq(workOrderId: string): Promise<BoqItemRow[]> {
-  const { data, error } = await supabase.from('work_order_lines').select('boq_items(*)')
-    .eq('work_order_id', workOrderId)
-    .order('created_at', { ascending: true })
-    .order('id', { ascending: true })
-    .limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
-  if (error) fail(error);
-  const rows = (data ?? []) as Array<{ boq_items: BoqItemRow | null }>;
-  refuseSaturated(rows, 'allocations');
+  const rows: Array<{ boq_items: BoqItemRow | null }> = await fetchAllPages((from, to) =>
+    supabase.from('work_order_lines').select('boq_items(*)')
+      .eq('work_order_id', workOrderId)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to));
   return rows.flatMap((row) => (row.boq_items ? [row.boq_items] : []));
 }
 
@@ -166,17 +148,14 @@ export function sortAcceptancesAwaiting(rows: AcceptanceAwaitingConfirmationRow[
   return [...rows].sort((a, b) => a.prepared_at.localeCompare(b.prepared_at) || a.id.localeCompare(b.id));
 }
 
-/** Every allocation on a project's work orders in ONE query (the tab groups them by work order). */
+/** Every allocation on a project's work orders, one request per 1,000 rows (the tab groups them by work order). */
 export async function listProjectWorkOrderLines(projectId: string): Promise<WorkOrderLineRow[]> {
-  const { data, error } = await supabase.from('work_order_lines').select('*, work_orders!inner(project_id)')
+  const rows = await fetchAllPages((from, to) => supabase.from('work_order_lines').select('*, work_orders!inner(project_id)')
     .eq('work_orders.project_id', projectId)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
-    .limit(LIST_LIMIT); // bounded: refuseSaturated below throws list-saturated when the page is full, so a cut is never shown as a list
-  if (error) fail(error);
-  const rows = (data ?? []).map(({ work_orders: _wo, ...row }) => row) as WorkOrderLineRow[];
-  refuseSaturated(rows, 'allocations');
-  return rows;
+    .range(from, to));
+  return rows.map(({ work_orders: _wo, ...row }) => row);
 }
 
 export async function createWorkOrderLine(input: WorkOrderLineInput): Promise<WorkOrderLineRow> {

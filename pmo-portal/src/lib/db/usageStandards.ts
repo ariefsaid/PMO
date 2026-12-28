@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { nullableArg } from './nullableArg';
-import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { wireValidator } from '@/src/lib/wireDoc';
 import type { PlanLineInput, UsageStandard } from '@/src/lib/consumablePlan';
 
@@ -231,21 +231,18 @@ export async function approveConsumablePlan(workOrderId: string): Promise<void> 
 }
 
 /** FR-CUS-007 preview inputs: the work order's lines (with contract-line code and unit) and every active standard. */
-const MAX_INPUT_ROWS = 1000;
 export async function getPlanInputs(workOrderId: string): Promise<{ lines: PlanLineInput[]; standards: UsageStandard[] }> {
   const [lines, standards] = await Promise.all([
-    supabase.from('work_order_lines').select('boq_item_id, quantity::text, boq_items!inner(item_code, unit)').eq('work_order_id', workOrderId).limit(MAX_INPUT_ROWS), // bounded: a full page is refused below with CUS_TOO_MANY, never previewed as a list
-    supabase.from('consumable_usage_standards').select(COLUMNS).is('archived_at', null).order('id').limit(MAX_INPUT_ROWS), // bounded: a full page is refused below with CUS_TOO_MANY, never previewed as a list
+    fetchAllPages((from, to) => supabase.from('work_order_lines').select('boq_item_id, quantity::text, boq_items!inner(item_code, unit)')
+      .eq('work_order_id', workOrderId).order('id').range(from, to)),
+    fetchAllPages((from, to) => supabase.from('consumable_usage_standards').select(COLUMNS).is('archived_at', null).order('id').range(from, to)),
   ]);
-  if (lines.error) throw toAppError(lines.error);
-  if (standards.error) throw toAppError(standards.error);
-  if ((lines.data?.length ?? 0) >= MAX_INPUT_ROWS || (standards.data?.length ?? 0) >= MAX_INPUT_ROWS) throw new AppError('Too many rows to preview.', 'CUS_TOO_MANY');
   return {
-    lines: (lines.data ?? []).map((l) => {
+    lines: lines.map((l) => {
       const b = Array.isArray(l.boq_items) ? l.boq_items[0] : l.boq_items;
       return { boqItemId: l.boq_item_id, code: b?.item_code ?? '', unit: b?.unit ?? '', quantity: l.quantity };
     }),
-    standards: (standards.data ?? []).map((r) => ({ id: r.id, itemId: r.item_id, workUnit: r.work_unit, boqCodePrefix: r.boq_code_prefix, qtyPerUnit: r.qty_per_unit, marginPct: r.margin_pct })),
+    standards: standards.map((r) => ({ id: r.id, itemId: r.item_id, workUnit: r.work_unit, boqCodePrefix: r.boq_code_prefix, qtyPerUnit: r.qty_per_unit, marginPct: r.margin_pct })),
   };
 }
 
