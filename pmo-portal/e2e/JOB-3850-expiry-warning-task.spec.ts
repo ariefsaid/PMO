@@ -84,35 +84,43 @@ test('an expired vehicle document starts one task, which closes when the documen
  * the table's width. The table then scrolled sideways and the last column, with the Renew button, was cut off.
  */
 test('Indonesian 1280x720: the Renew button stays whole and the table does not scroll sideways', async ({ page }) => {
+  let longAssetId = '';
   const assignee = await jobRoleUser({ service: db, jobRole: 'storekeeper', run: runId('expiry-task-long'), displayName: 'Sample Assignee With A Very Long Display Name' });
   try {
+    // The first row has a normal-length name and the open task; the second keeps a long name (the widest the person column must take).
+    must('short name', await db.from('equipment_assets').update({ name: `Truck ${run.slice(-4)}` }).eq('id', assetId).select('id'));
     must('location', await db.from('expiry_documents').update({ location_note: 'Site office' }).eq('id', documentId).select('id'));
+    longAssetId = must('long asset', await db.from('equipment_assets').insert({ org_id: ORG_ID, code: `${run}-L`, name: `${run} long vehicle name`, default_unit: 'hours' }).select('id').single()).id;
+    must('long permit', await db.from('expiry_documents').insert({ org_id: ORG_ID, subject_kind: 'equipment', asset_id: longAssetId, type_id: typeId, number: 'PRM-3851', location_note: 'Site office', expires_on: inDays(-4) }).select('id'));
     must('task', await db.from('tasks').insert({ org_id: ORG_ID, name: `Perpanjang ${run}`, status: 'To Do', assignee_id: assignee.id, created_by: officer.id, end_date: inDays(30), expiry_document_id: documentId }).select('id'));
     await page.setViewportSize({ width: 1280, height: 720 });
     await officer.signIn(page);
     await overrideProfile(page, localePatch('id'));
     await page.goto('/expiring-documents');
-    const row = page.getByRole('row', { name: new RegExp(`${run} truck`) });
-    await expect(row).toBeVisible({ timeout: 20_000 });
-    const renew = row.getByRole('button', { name: new RegExp(`^Perpanjang ${run} permit`) });
-    await expect(renew).toBeVisible();
-    await waitForFonts(page);
-    const fit = await renew.evaluate((button) => {
-      let scroller: HTMLElement | null = button.parentElement;
-      while (scroller && !(scroller.scrollWidth > scroller.clientWidth + 1 || /(auto|scroll)/.test(getComputedStyle(scroller).overflowX))) scroller = scroller.parentElement;
-      const area = (scroller ?? document.documentElement).getBoundingClientRect();
-      const box = button.getBoundingClientRect();
-      return {
-        insideLeft: box.left >= area.left - 0.5,
-        insideRight: box.right <= area.right + 0.5,
-        scrollsSideways: scroller ? scroller.scrollWidth > scroller.clientWidth + 1 : false,
-      };
-    });
-    expect(fit.insideRight, 'the whole Renew button lies inside the visible table').toBe(true);
-    expect(fit.insideLeft).toBe(true);
-    expect(fit.scrollsSideways, 'the table does not scroll sideways').toBe(false);
+    for (const name of [`Truck ${run.slice(-4)}`, `${run} long vehicle name`]) {
+      const row = page.getByRole('row', { name: new RegExp(name) });
+      await expect(row).toBeVisible({ timeout: 20_000 });
+      const renew = row.getByRole('button', { name: new RegExp(`^Perpanjang ${run} permit`) });
+      await expect(renew).toBeVisible();
+      await waitForFonts(page);
+      const fit = await renew.evaluate((button) => {
+        let scroller: HTMLElement | null = button.parentElement;
+        while (scroller && !(scroller.scrollWidth > scroller.clientWidth + 1 || /(auto|scroll)/.test(getComputedStyle(scroller).overflowX))) scroller = scroller.parentElement;
+        const area = (scroller ?? document.documentElement).getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        return {
+          insideLeft: box.left >= area.left - 0.5,
+          insideRight: box.right <= area.right + 0.5,
+          scrollsSideways: scroller ? scroller.scrollWidth > scroller.clientWidth + 1 : false,
+        };
+      });
+      expect(fit.insideRight, `the whole Renew button of ${name} lies inside the visible table`).toBe(true);
+      expect(fit.insideLeft).toBe(true);
+      expect(fit.scrollsSideways, 'the table does not scroll sideways').toBe(false);
+    }
   } finally {
     await db.from('tasks').delete().eq('expiry_document_id', documentId);
+    if (longAssetId) { await db.from('expiry_documents').delete().eq('asset_id', longAssetId); await db.from('equipment_assets').delete().eq('id', longAssetId); }
     await assignee.cleanup();
   }
 });

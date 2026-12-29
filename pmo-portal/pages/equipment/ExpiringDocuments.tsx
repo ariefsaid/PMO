@@ -91,7 +91,7 @@ const ExpiringDocumentsPage: React.FC = () => {
       cell: (d) => <Link className="font-semibold text-primary-text underline-offset-2 hover:underline" to={recordPath(d)}
         aria-label={t('equipment:expiry.openRecord', 'Open the record of {{name}}', { name: d.subject_name })}>{d.subject_name}</Link>,
       secondaryCell: (d) => d.subject_kind === 'person' ? t('equipment:expiry.kindPerson', 'Person') : t('equipment:expiry.kindEquipment', 'Equipment') },
-    { key: 'type', header: t('equipment:expiry.type', 'Document'), maxSize: 160,
+    { key: 'type', header: t('equipment:expiry.type', 'Document'), minSize: 100, maxSize: 160,
       cell: (d) => <span className="flex flex-col">
         <span>{d.type_name}</span>
         {d.is_medical && d.medical_status
@@ -99,11 +99,11 @@ const ExpiringDocumentsPage: React.FC = () => {
           : d.number ? <span className="record-id text-muted-foreground">{d.number}</span> : null}
       </span> },
     { key: 'expires', header: t('equipment:expiry.expires', 'Expires'), cell: (d) => <span className="whitespace-nowrap">{formatDay(d.expires_on)}</span> },
-    { key: 'left', header: t('equipment:expiry.left', 'Days left'), maxSize: 150, colClassName: 'text-right',
+    { key: 'left', header: t('equipment:expiry.left', 'Days left'), minSize: 100, maxSize: 150, colClassName: 'text-right',
       cell: (d) => <span className={cn('tabular-nums', d.id === mostUrgent?.id && 'text-destructive-text')}>
         {d.days_left < 0 ? t('equipment:expiry.expired', 'Expired {{count}} days ago', { count: -d.days_left }) : d.days_left}</span> },
     { key: 'where', header: t('equipment:expiry.location', 'Kept at'), cell: (d) => (d.location_note ? <span>{d.location_note}</span> : null) },
-    { key: 'task', header: t('equipment:expiry.task', 'Task'), maxSize: 180,
+    { key: 'task', header: t('equipment:expiry.task', 'Task'), minSize: 100, maxSize: 180,
       cell: (d) => d.task_id
         ? <Link to={openTaskPath({ id: d.task_id })} className="flex flex-col gap-0.5 no-underline"
             aria-label={t('equipment:expiry.openTask', 'Open task: {{name}}', { name: d.task_name ?? '' })}>
