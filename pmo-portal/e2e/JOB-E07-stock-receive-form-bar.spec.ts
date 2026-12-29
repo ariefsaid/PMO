@@ -68,7 +68,7 @@ test('JOB-E07 the storekeeper reads the bar, picks a warehouse and two items, se
     // 6. A person who cannot post (an Admin viewing as an Engineer) sees the bar disabled with the reason; pressing it posts nothing.
     await signIn(page, 'admin@acme.test', { goto: '/stock/new/receive' });
     await page.getByRole('button', { name: /account menu/i }).click();
-    await page.getByRole('menuitemradio', { name: 'Engineer' }).click();
+    await page.getByRole('menuitemradio', { name: 'Engineer', exact: true }).click();
     // A full navigation clears the temporary presentation role.
     await expect(page.getByTestId('impersonation-banner')).toContainText('Engineer');
     const viewAsPrimary = page.getByRole('button', { name: /^Receive (items|\d+ items?)$/ });
