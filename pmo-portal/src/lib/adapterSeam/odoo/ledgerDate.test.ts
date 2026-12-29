@@ -20,11 +20,13 @@ const OPEN_DAY = '2026-12-01';
 const WINDOW = { createdAfter: '2000-01-01 00:00:00', createdBefore: '2099-01-01 00:00:00' };
 const unused = async (): Promise<never> => { throw new Error('unused'); };
 
+/** What a person decided about the held command (`resolve_held_outbox_command`). */
+type Decided = { adoptedRef?: string; absentConfirmed?: boolean };
 type Fake = ReturnType<typeof createFakeOdoo>;
 interface Kind {
   model: string;
   command: AdapterCommand;
-  build(call: OdooCall, fake: Fake): Promise<{ adapter: Adapter; probe: (recovery: boolean, adoptedRef?: string) => Promise<CommandResult | null> }>;
+  build(call: OdooCall, fake: Fake): Promise<{ adapter: Adapter; probe: (recovery: boolean, decided?: Decided) => Promise<CommandResult | null> }>;
 }
 
 const VAT: BillTax = { id: 11, name: 'VAT 11%', rate: 11, active: true, companyId: 1, scope: 'purchase', liabilityAccount: false };
@@ -59,7 +61,7 @@ const invoice: Kind = {
           expect: expected,
         }),
       }),
-      probe: (recovery, adoptedRef) => recoverInvoice(call, invoice.command.record, recovery ? { partnerId: 41, ...WINDOW } : undefined, expected, adoptedRef),
+      probe: (recovery, decided) => recoverInvoice(call, invoice.command.record, recovery ? { partnerId: 41, ...WINDOW } : undefined, expected, decided?.adoptedRef),
     };
   },
 };
@@ -81,7 +83,7 @@ const receipt = (withheld = 0): Kind => {
             recordedBy: 'u', invoiceRef: 'account.move:123',
           }),
         }),
-        probe: (recovery, adoptedRef) => recoverReceipt(call, command.record, recovery ? composite : undefined, input, adoptedRef ? { adoptedRef } : undefined),
+        probe: (recovery, decided) => recoverReceipt(call, command.record, recovery ? composite : undefined, input, decided),
       };
     },
   };
@@ -100,7 +102,7 @@ const payment: Kind = {
         call, resolveOrder: unused, resolveRevise: unused, resolveBill: unused,
         resolvePayment: async () => ({ billRef, amount: '100.00', date: SENT, vendorPartnerId: 9, journalId: 7, companyCurrencyId: 12 }),
       }),
-      probe: (recovery, adoptedRef) => recoverPayment(call, payment.command.record, recovery ? { partnerId: 9, amount: '100.00', billId, ...WINDOW } : undefined, billRef, adoptedRef ? { adoptedRef } : undefined),
+      probe: (recovery, decided) => recoverPayment(call, payment.command.record, recovery ? { partnerId: 9, amount: '100.00', billId, ...WINDOW } : undefined, billRef, decided),
     };
   },
 };
@@ -112,9 +114,9 @@ async function rig(kind: Kind, company: Record<string, unknown> = {}, today = TO
   fake.seed('product.product', [{ id: 71, name: 'Item', supplier_taxes_id: [], taxes_id: [], income_account_id: 149 }]);
   const call = bindCall({ baseUrl: 'https://odoo.example.test', apiKey: 'k', database: 'db1', fetchImpl: fake.fetch });
   const { adapter, probe } = await kind.build(call, fake);
-  let adoptedRef: string | undefined;
+  let decided: Decided | undefined;
   const reasons: string[] = [];
-  const outbox = createFakeOutbox(false, (_d, _k, p) => probe(p?.recovery !== false, adoptedRef));
+  const outbox = createFakeOutbox(false, (_d, _k, p) => probe(p?.recovery !== false, decided));
   const deps: DispatchMoneyOutboxDeps = { ...outbox.deps, markOutboxHeld: (id, reason, gen) => { reasons.push(reason); return outbox.deps.markOutboxHeld(id, reason, gen); } };
   const documents = () => fake.rows(kind.model).filter((r) => r.id !== 123);
   const before = documents().length;
@@ -122,7 +124,7 @@ async function rig(kind: Kind, company: Record<string, unknown> = {}, today = TO
     fake, reasons, state: outbox.state,
     dispatch: () => dispatchMoneyWrite({ adapter, command: kind.command, writeReadModel: vi.fn(), recordExternalRef: vi.fn(), money: deps }),
     /** `release_outbox_hold` / `resolve_held_outbox_command`: both send the row back through `failed`, so the next claim probes first. */
-    release: (ref?: string) => { adoptedRef = ref; [...outbox.rows.values()][0].state = 'failed'; },
+    release: (decision?: Decided) => { decided = decision; deps.reissueOnInconclusiveAbsence = decision?.absentConfirmed === true; [...outbox.rows.values()][0].state = 'failed'; },
     made: () => documents().length - before,
     /** Everything that changes Odoo, except the stock identifier PMO writes for itself. */
     writes: () => fake.calls.filter((c) => ['create', 'write', 'action_post', 'action_create_payments', 'reconcile', 'unlink'].includes(c.method) && c.model !== 'ir.model.data').map((c) => `${c.model}/${c.method}`),
@@ -156,6 +158,17 @@ describe('#2290 the ledger date is read back after a post', () => {
     expect([r.newest().amount, r.newest().amount_total]).toEqual(money);
   });
 
+  it.each(KINDS.filter(([, kind]) => kind.model === 'account.payment'))('%s: a person who wrongly says it is not in Odoo still causes no second post', async (_label, kind) => {
+    const r = await rig(kind, { fiscalyear_lock_date: LOCK });
+    await expect(r.dispatch()).rejects.toMatchObject({ code: 'command-held' });
+    const writes = r.writes();
+    r.release({ absentConfirmed: true });
+    await expect(r.dispatch()).rejects.toMatchObject({ code: 'command-held' });
+    expect(r.state()).toBe('held');
+    expect(r.writes()).toEqual(writes);
+    expect(r.made()).toBe(1);
+  });
+
   it.each(KINDS)('%s: a post in an open period is confirmed', async (_label, kind) => {
     const r = await rig(kind, { fiscalyear_lock_date: '2026-10-31' });
     await r.dispatch();
@@ -167,7 +180,7 @@ describe('#2290 the ledger date is read back after a post', () => {
     const r = await rig(kind, { fiscalyear_lock_date: LOCK });
     await expect(r.dispatch()).rejects.toMatchObject({ code: 'command-held' });
     const writes = r.writes();
-    r.release(`${kind.model}:${r.newest().id}`);
+    r.release({ adoptedRef: `${kind.model}:${r.newest().id}` });
     const { canonical } = await r.dispatch();
     expect(r.state()).toBe('confirmed');
     expect(canonical).toMatchObject(kind === invoice ? { invoice_date: OPEN_DAY } : { odoo_ledger_date: OPEN_DAY });
