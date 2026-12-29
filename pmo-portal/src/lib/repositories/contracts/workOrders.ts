@@ -72,6 +72,8 @@ export interface WorkOrderRepository {
   list(projectId: string): Promise<WorkOrderRow[]>;
   /** One project's orders as id, number and title only (no money or joins), for a screen that names an order. */
   listNames(projectId: string): Promise<Array<{ id: string; wo_number: string | null; title: string }>>;
+  /** The numbers of the listed orders only, for a list of other records that names their orders. */
+  listNumbersByIds(ids: readonly string[]): Promise<Array<{ id: string; wo_number: string | null }>>;
   /** Id and status of every order on several projects in one read, newest first within each project. */
   listStatusesByProject(projectIds: string[]): Promise<Record<string, Array<{ id: string; status: string }>>>;
   /** Every work order the reader may see across projects (RLS-scoped; no money). */
