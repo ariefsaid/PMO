@@ -67,7 +67,7 @@ test('JOB-E06-01 project manager filters Approvals by kind chip, pages to page 2
 
   await page.getByRole('searchbox').fill(tag);
   const queueList = page.getByTestId('approvals-queue-list');
-  await expect(queueList.getByRole('button')).toHaveCount(25, { timeout: 15_000 });
+  await expect(queueList.locator('button[data-queue-key]')).toHaveCount(25, { timeout: 15_000 });
   await expect(page.getByTestId('approvals-queue-pagination-summary')).toHaveText(/1.*25.*26/);
   await expect(queueList.getByRole('button', { name: new RegExp(`${tag} item 01`) })).toBeVisible();
 

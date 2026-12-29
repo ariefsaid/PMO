@@ -79,6 +79,7 @@ test('#2058 a Procurement Manager approves with a note and returns with a reason
     const line = decisionOutcome(page, titles[0]);
     await expect(line).toContainText(titles[1], { timeout: 15_000 });
 
+    await expect(line.getByRole('button', { name: /^Open next/ })).toBeFocused();
     await line.getByRole('button', { name: /^Open next/ }).click();
     await bar.getByRole('button', { name: 'Return', exact: true }).click();
     const back = page.getByRole('dialog', { name: `Return ${titles[1]}` });
