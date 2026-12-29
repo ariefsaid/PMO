@@ -89,7 +89,7 @@ export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, bil
   };
 
   return <>
-    <Drawer open width="lg" onClose={onClose} nestedOpen={confirming}
+    <Drawer open width="xl" onClose={onClose} nestedOpen={confirming}
       title={t('procurement:threeWayMatch.title', 'Three-way match · {{bill}}', { bill: billLabel })}
       status={match ? <StatusPill variant={STATUS_VARIANT[match.status]}>{statusText[match.status]}</StatusPill> : undefined}
       headerActions={canApprove ? <Button variant="primary" size="sm" onClick={() => { setApproveError(null); setConfirming(true); safeTrack(() => trackJobStarted('CF-AP-3', 'CF-FIN-4')); }}>
@@ -128,6 +128,7 @@ export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, bil
                 rowKey={(l) => l.itemId}
                 rowTestId={(l) => `bill-match-line-${l.itemId}`}
                 tableId="bill-match-lines"
+                cardBelow={740}
                 accessibleName={t('procurement:threeWayMatch.title', 'Three-way match · {{bill}}', { bill: billLabel })}
               />
             );
