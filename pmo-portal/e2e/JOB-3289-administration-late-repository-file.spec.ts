@@ -1,5 +1,5 @@
 // @e2e-isolation: read-only — a seeded Admin opens Administration with one of its own code files held back or refused; no write.
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { signIn } from './helpers';
 
 /**
@@ -16,10 +16,18 @@ test.use({ serviceWorkers: 'block' });
 const repositoryFile = (name: string) => new RegExp(`(/src/lib/repositories/${name}\\.ts|/assets/${name}-[\\w-]+\\.js)(\\?.*)?$`);
 
 async function hold(page: Page, name: string) {
-  const held: Route[] = [];
-  await page.route(repositoryFile(name), (route) => { held.push(route); });
-  return { count: () => held.length, release: async () => { await page.unroute(repositoryFile(name)); for (const route of held) await route.continue(); } };
+  let count = 0;
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(repositoryFile(name), async (route) => { count += 1; await released; await route.continue(); });
+  return { count: () => count, release };
 }
+
+/** The panel after its rates arrived: the seeded organisation has none yet. */
+const ratesRead = (page: Page) => {
+  const panel = page.getByTestId('administration-panel-exchange-rates');
+  return panel.getByText('No JISDOR rates yet').or(panel.getByRole('table')).first();
+};
 
 function pageErrors(page: Page) {
   const errors: string[] = [];
@@ -38,7 +46,7 @@ test('an Admin sees the Users page and its people while a repository file it doe
   // Without this the journey proves nothing: the file was asked for with the page, and it is still on its way.
   expect(late.count()).toBeGreaterThan(0);
 
-  await late.release();
+  late.release();
   await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -51,9 +59,10 @@ test('an Admin sees the Exchange rates heading while the file with the rate read
   await page.goto('/administration/exchange-rates');
   await expect(page.getByRole('heading', { level: 1, name: 'Exchange rates' })).toBeVisible();
   await expect.poll(late.count).toBeGreaterThan(0);
+  await expect(ratesRead(page)).toBeHidden();
 
-  await late.release();
-  await expect(page.getByTestId('administration-panel-exchange-rates').getByRole('table')).toBeVisible();
+  late.release();
+  await expect(ratesRead(page)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -68,5 +77,5 @@ test('a repository file that does not download still ends at the reload message,
   await page.unroute(repositoryFile('fxRates'));
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Exchange rates' })).toBeVisible();
-  await expect(page.getByTestId('administration-panel-exchange-rates').getByRole('table')).toBeVisible();
+  await expect(ratesRead(page)).toBeVisible();
 });
