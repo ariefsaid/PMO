@@ -31,6 +31,7 @@ const h = vi.hoisted(() => ({
   },
   realRole: 'Project Manager' as Role,
   currentUserId: 'pm-1',
+  pickupRequest: null as unknown,
 }));
 
 vi.mock('@/src/auth/impersonation', () => ({
@@ -57,6 +58,9 @@ vi.mock('@/src/hooks/useWorkOrders', () => ({
 }));
 vi.mock('@/src/hooks/useMeetings', () => ({
   useMeeting: (...a: unknown[]) => (h.reads.meeting = a, h.meetingQuery),
+}));
+vi.mock('@/src/hooks/useClientRequisitions', () => ({
+  usePickupTaskRequisition: (...a: unknown[]) => (h.reads.pickupRequest = a, { data: h.pickupRequest }),
 }));
 vi.mock('@/src/hooks/useMilestones', () => ({
   useMilestones: (...a: unknown[]) => (h.reads.milestones = a, { data: [] }),
@@ -150,6 +154,7 @@ beforeEach(() => {
   setProjectBindings([]);
   h.realRole = 'Project Manager';
   h.currentUserId = 'pm-1';
+  h.pickupRequest = null; delete h.reads.pickupRequest;
   h.taskQuery = { data: mkTask(), isPending: false, isError: false, refetch: vi.fn() };
   h.projectQuery = { data: { id: 'p1', name: 'Harbour Upgrade' }, isPending: false, isError: false };
   h.workOrderQuery = { data: { id: 'wo1', wo_number: 'WO-007', title: 'Jetty pipe' }, isPending: false, isError: false };
@@ -254,6 +259,23 @@ describe('/tasks/:id TaskDetail page (#3281)', () => {
     h.taskQuery.data = mkTask({ project_id: null, meeting_id: 'm1' });
     renderPage();
     expect(h.reads.meeting).toEqual(['m1']);
+  });
+
+  it('#3853 a pickup task shows its client material request; another task shows none', () => {
+    h.pickupRequest = { id: 'r1', number: 'CSR-1', workOrderId: 'wo1', clientReference: null, status: 'open' };
+    const first = renderPage();
+    expect(h.reads.pickupRequest).toEqual(['t1', 'wo1']);
+    expect(screen.getByRole('link', { name: 'Open request' })).toHaveAttribute('href', '/work-orders/wo1/material?csr=r1');
+    first.unmount();
+    h.pickupRequest = null;
+    renderPage();
+    expect(screen.queryByRole('region', { name: 'Client material request' })).not.toBeInTheDocument();
+  });
+
+  it('#3853 a task without a work order asks for no client material request', () => {
+    h.taskQuery.data = mkTask({ work_order_id: null });
+    renderPage();
+    expect(h.reads.pickupRequest).toBeUndefined();
   });
 
   it('Back returns to the list it came from with its filters kept', async () => {

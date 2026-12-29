@@ -350,6 +350,19 @@
     "error": "Couldn't load the equipment on this work order",
     "action": "Action"
   },
+  "materialIndex": {
+    "label": "Sections of this tab",
+    "stock": "Stock",
+    "consumablesName": "Consumables",
+    "consumables_one": "Consumables · {{count}} without standard",
+    "consumables_other": "Consumables · {{count}} without standard",
+    "equipmentName": "Equipment",
+    "equipment": "Equipment · {{n}}",
+    "clientName": "Client material",
+    "clientNone": "Client material · 0",
+    "clientOpen_one": "Client material · {{count}} open",
+    "clientOpen_other": "Client material · {{count}} open"
+  },
   "clientMaterial": {
     "activity": "Client material activity",
     "activityItem": "Item",
@@ -364,7 +377,13 @@
       "choose": "Choose a storekeeper",
       "morePeople": "Show more storekeepers",
       "scheduled": "Pickup scheduled for {{date}}",
-      "task": "Collect client material {{number}}"
+      "task": "Collect client material {{number}} · {{wo}}",
+      "item": "Collect {{qty}} {{unit}} {{item}}"
+    },
+    "taskPanel": {
+      "title": "Client material request",
+      "note": "Collected from the client, received at the project warehouse",
+      "open": "Open request"
     },
     "title": "Client material",
     "status": {

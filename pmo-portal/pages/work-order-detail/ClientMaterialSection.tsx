@@ -1,5 +1,5 @@
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ImportButton, ImportWizard } from '@/src/components/import';
@@ -22,7 +22,10 @@ import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { rollupClientRequisitions, rollupEvents, type CsrLineFigures } from '@/src/lib/clientRequisitionRollup';
 import type { ClientRequisitionLineRow, ClientRequisitionRow, ClientRequisitionStatus } from '@/src/lib/repositories/clientRequisitions';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
+import { subtractDecimal } from '@/src/lib/stockFormat';
+import { cn } from '@/src/components/shadcn/cn';
 import { OwnerMaterialPipeline } from './OwnerMaterialPipeline';
+import { goToMaterialPart, MATERIAL_SECTION } from './materialSections';
 import { PickupDialog, ReleaseDialog, RequisitionFormDialog, ReservationDialog, SchedulePickupDialog, type RequisitionDraftLine } from './ClientMaterialDialogs';
 import { useSubmitError } from './clientMaterialText';
 import type { WarehouseChoice } from '@/src/components/stock/WarehouseField';
@@ -35,6 +38,8 @@ interface Props {
   workOrderStatus: string;
   /** The work order's own site location, from the record the page already read. */
   siteWarehouseId?: string | null;
+  /** #3853: the requisition a pickup task links to (`?csr=`); it is marked and brought into view once. */
+  markedRequisitionId?: string | null;
 }
 
 const STATUS_VARIANT: Record<ClientRequisitionStatus, StatusVariant> = { draft: 'draft', open: 'progress', cancelled: 'neutral' };
@@ -66,7 +71,7 @@ export const ClientMaterialSection: React.FC<Props> = (props) => (
   </>
 );
 
-const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumber, projectId, workOrderStatus, siteWarehouseId = null }) => {
+const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumber, projectId, workOrderStatus, siteWarehouseId = null, markedRequisitionId = null }) => {
   const { t } = useTranslation('workOrders');
   const { t: tAll } = useTranslation();
   const submitError = useSubmitError();
@@ -77,6 +82,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const viewOnly = realRole !== effectiveRole;                  // view-as is view-only (ADR-0016)
   const q = useWorkOrderClientMaterial(workOrderId);
   const m = useClientRequisitionMutations();
+  const mayLinkWorkOrder = may('linkWorkOrder', 'task');
   const maySchedule = !viewOnly && !isLightAccount(currentUser) && may('create', 'task');
   const toast = useOptionalToast();
   // The pickers (form dialog, take-off import) are the only readers of tags, items and units: read them when one opens.
@@ -147,6 +153,22 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const woOpen = workOrderStatus === 'Draft' || workOrderStatus === 'Issued';
   const canCreate = woOpen && may('create', 'clientRequisition', { record: { viewOnly } });
 
+  const markedRow = useRef<HTMLLIElement>(null);
+  const arrived = useRef<string | null>(null);
+  const markedReady = Boolean(markedRequisitionId && data?.requisitions.some((r) => r.id === markedRequisitionId));
+  useEffect(() => {
+    if (!markedReady || arrived.current === markedRequisitionId) return;
+    arrived.current = markedRequisitionId;
+    goToMaterialPart(markedRow.current);
+  }, [markedReady, markedRequisitionId]);
+
+  /** What the pickup task tells its person to collect: one line per item still to fetch, with its quantity and unit. */
+  const toCollect = (requisitionId: string) => (data?.lines ?? []).filter((l) => l.requisitionId === requisitionId).flatMap((l) => {
+    const f = figuresByLine.get(l.id);
+    const left = f ? subtractDecimal(f.requested, f.collected) : l.requestedQuantity;
+    return Number(left) > 0 ? [t('clientMaterial.schedule.item', 'Collect {{qty}} {{unit}} {{item}}', { qty: formatNumberExact(Number(left)), unit: l.unit, item: `${l.itemName} (${l.itemCode})` })] : [];
+  }).join('\n');
+
   const act = (fn: () => Promise<unknown>) => {
     setActionError(null);
     void fn().catch((err: unknown) => setActionError(submitError(err).headline));
@@ -162,9 +184,9 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
     </>
   ) : undefined;
 
-  if (q.isPending) return <RecordSection title={title}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
+  if (q.isPending) return <RecordSection title={title} headingId={MATERIAL_SECTION.client}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
   if (q.isError || !data) {
-    return <RecordSection title={title}><ListState variant="error" title={t('clientMaterial.error', 'The client material could not be loaded.')} onRetry={() => void q.refetch()} /></RecordSection>;
+    return <RecordSection title={title} headingId={MATERIAL_SECTION.client}><ListState variant="error" title={t('clientMaterial.error', 'The client material could not be loaded.')} onRetry={() => void q.refetch()} /></RecordSection>;
   }
 
   const draftInitial = (r: ClientRequisitionRow): { clientReference: string; lines: RequisitionDraftLine[] } => ({
@@ -176,7 +198,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   });
 
   return (
-    <RecordSection title={title} actions={newButton} data-testid="client-material-section">
+    <RecordSection title={title} headingId={MATERIAL_SECTION.client} actions={newButton} data-testid="client-material-section">
       {actionError && <p role="alert" className="mb-3 text-control text-destructive" data-testid="csr-action-error">{actionError}</p>}
       {data.requisitions.length === 0 ? (
         <p className="text-control text-muted-foreground" data-testid="csr-empty">{t('clientMaterial.empty', 'No client material has been requested for this work order yet.')}</p>
@@ -234,7 +256,8 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
               const rec = { status: r.status, created_by: r.createdBy, hasPickup: pickups.length > 0, isKeeper, viewOnly };
               const allow = (a: Action) => may(a, 'clientRequisition', { currentUserId: userId, record: rec });
               return (
-                <li key={r.id} className="border-t border-border pt-4 first:border-t-0 first:pt-0" data-testid={`csr-${r.number}`}>
+                <li key={r.id} ref={r.id === markedRequisitionId ? markedRow : undefined} aria-current={r.id === markedRequisitionId ? 'true' : undefined}
+                  className={cn('border-t border-border pt-4 first:border-t-0 first:pt-0', r.id === markedRequisitionId && '-mx-2 bg-accent px-2 pb-2')} data-testid={`csr-${r.number}`}>
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="font-medium tabular-nums">{r.number}</span>
@@ -322,7 +345,9 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
       )}
       {dialog?.kind === 'schedule' && (
         <SchedulePickupDialog onClose={() => setDialog(null)}
-          onSave={(date, assigneeId, onCreated, taskId) => m.schedulePickup.mutateAsync({ requisitionId: dialog.requisition.id, projectId, number: dialog.requisition.number, workOrderNumber, date, assigneeId, onCreated, taskId, taskName: t('clientMaterial.schedule.task', 'Collect client material {{number}}', { number: dialog.requisition.number }) })} />
+          onSave={(date, assigneeId, onCreated, taskId) => m.schedulePickup.mutateAsync({ requisitionId: dialog.requisition.id, projectId, number: dialog.requisition.number, workOrderNumber, date, assigneeId, onCreated, taskId,
+            workOrderId: mayLinkWorkOrder ? workOrderId : undefined, description: toCollect(dialog.requisition.id),
+            taskName: t('clientMaterial.schedule.task', 'Collect client material {{number}} · {{wo}}', { number: dialog.requisition.number, wo: workOrderNumber }) })} />
       )}
       {dialog?.kind === 'release' && (
         <ReleaseDialog line={dialog.line} figures={dialog.figures} onClose={() => setDialog(null)}

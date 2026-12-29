@@ -350,6 +350,19 @@
     "error": "Peralatan pada $t(common:terms.clientWorkOrder) ini tidak dapat dimuat",
     "action": "Tindakan"
   },
+  "materialIndex": {
+    "label": "Bagian tab ini",
+    "stock": "Stok",
+    "consumablesName": "Konsumabel",
+    "consumables_one": "Konsumabel · {{count}} tanpa standar",
+    "consumables_other": "Konsumabel · {{count}} tanpa standar",
+    "equipmentName": "Peralatan",
+    "equipment": "Peralatan · {{n}}",
+    "clientName": "Material klien",
+    "clientNone": "Material klien · 0",
+    "clientOpen_one": "Material klien · {{count}} terbuka",
+    "clientOpen_other": "Material klien · {{count}} terbuka"
+  },
   "clientMaterial": {
     "activity": "Aktivitas material klien",
     "activityItem": "Barang",
@@ -364,7 +377,13 @@
       "choose": "Pilih penjaga gudang",
       "morePeople": "Tampilkan lebih banyak penjaga gudang",
       "scheduled": "Pengambilan dijadwalkan pada {{date}}",
-      "task": "Ambil material klien {{number}}"
+      "task": "Ambil material klien {{number}} · {{wo}}",
+      "item": "Ambil {{qty}} {{unit}} {{item}}"
+    },
+    "taskPanel": {
+      "title": "Permintaan material klien",
+      "note": "Diambil dari klien, diterima di gudang proyek",
+      "open": "Buka permintaan"
     },
     "awaiting": "Menunggu reservasi",
     "cancel": "Batalkan",
