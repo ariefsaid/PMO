@@ -180,13 +180,12 @@ test('AC-PR-022 advance action on the case page performs its stated action (hone
   await actionBtn.click();
 
   // An order is recorded behind a confirmation that names its supplier and amount (JOB-PU1): confirm it. When the case has
-  // no supplier the button opens the supplier picker instead, which is the honest answer to a purchase that cannot be
-  // ordered yet; no status changes then and nothing was promised.
+  // no supplier the same dialog asks for it and keeps its button dimmed (#3859); no status changes then and nothing was promised.
   if (actionLabel?.trim() === 'Record order') {
-    const confirm = page.getByRole('dialog').filter({ hasText: 'Record this order?' });
-    const confirmShown = await confirm.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false);
-    if (!confirmShown) {
-      await expect(page.getByRole('dialog', { name: 'Set supplier' })).toBeVisible();
+    const confirm = page.getByRole('dialog', { name: 'Record order' });
+    await expect(confirm).toBeVisible();
+    if (await confirm.getByRole('combobox', { name: /^Supplier/ }).isVisible()) {
+      await expect(confirm.getByRole('button', { name: 'Record order' })).toBeDisabled();
       return;
     }
     await confirm.getByRole('button', { name: 'Record order' }).click();

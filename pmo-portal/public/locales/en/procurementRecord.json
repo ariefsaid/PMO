@@ -257,10 +257,13 @@
     "sent": "Sent"
   },
   "order": {
-    "needsSupplierTitle": "Choose the supplier first",
     "needsSupplier": "An order needs its supplier. Choose it, then record the order.",
-    "confirmTitle": "Record this order?",
-    "confirmBody": "Order {{amount}} from {{supplier}}. This records the order; it does not send it to the supplier."
+    "supplierRequired": "Supplier (required)",
+    "hasSupplier": "This purchase already has its supplier.",
+    "cannotChooseSupplier": "An order needs its supplier. You cannot choose it on this purchase. Ask a project manager or Finance to set it.",
+    "supplierAlreadySet": "Another person already set the supplier. Check it, then record the order.",
+    "retrySuppliers": "Try again",
+    "confirmBody": "Order {{amount}} from {{supplier}}. This records the order. It does not send it to the supplier."
   },
   "overview": {
     "details": "Order details",

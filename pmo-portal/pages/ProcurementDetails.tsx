@@ -56,6 +56,7 @@ import { LinePlanPanel } from './procurement/LinePlanPanel';
 import { OrderReceivingProgress } from './stock/OrderReceivingProgress';
 import { procurementAttachTargets, procurementDetailRows, procurementTabs, tabFromParam, type ProcTab } from './procurement/procurementDetailView';
 import { useProcurementDecision } from './procurement/useProcurementDecision';
+import { RecordOrderDialog } from './procurement/RecordOrderDialog';
 import { PaymentCeilingNotice } from './procurement/PaymentCeilingNotice';
 import { ProcurementHeaderEdit } from './procurement/ProcurementHeaderEdit';
 import { ProcurementLedger } from './procurement/ProcurementLedger';
@@ -369,10 +370,10 @@ const ProcurementDetails: React.FC = () => {
       replace: true,
       state: withTabSwitchNavState(location.state),
     });
-  const { pendingConfirm, setPendingConfirm, onActionClick, commitConfirm, submitVICapture, confirmInFlight } =
+  const { pendingConfirm, setPendingConfirm, onActionClick, commitConfirm, recordOrder, supplierSaved, submitVICapture, confirmInFlight } =
     useProcurementDecision(detailQuery.data, mutations, {
       setTab, notesInput, setNotesInput, setMutationError, setShowCreateGR, setShowCreateVI, setShowVICapture, setCaptureKind,
-      openSupplierPicker: () => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); },
+      refresh: () => detailQuery.refetch(),
     });
   useEffect(() => {
     if (!tabParam || !['documents', 'history', 'timeline'].includes(tabParam)) return;
@@ -1266,10 +1267,23 @@ const ProcurementDetails: React.FC = () => {
         onConfirm={(reason) => { void commitConfirm(reason); }}
       />
 
+      {pendingConfirm?.kind === 'transition' && pendingConfirm.to === 'Ordered' && <RecordOrderDialog
+        procurement={p}
+        title={pendingConfirm.title}
+        canChooseSupplier={canSetVendor}
+        supplierSaved={supplierSaved}
+        loading={confirmInFlight}
+        error={mutationError}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={(vendorId) => void recordOrder(vendorId
+          ? () => crud.updateVendor.mutateAsync(canSetVendorAsBuyer ? { vendorId, byBuyer: true } : vendorId)
+          : undefined)}
+      />}
+
       {/* P1-P4 — confirm-before-write. One dialog drives every staged mutation;
           forward steps + GR/VI are default-tone, Cancel is destructive. */}
       <ConfirmDialog
-        open={pendingConfirm !== null && (pendingConfirm.kind !== 'transition' || pendingConfirm.to !== 'Rejected')}
+        open={pendingConfirm !== null && (pendingConfirm.kind !== 'transition' || !['Rejected', 'Ordered'].includes(pendingConfirm.to))}
         tone={pendingConfirm?.kind === 'transition' ? pendingConfirm.tone : 'default'}
         title={
           pendingConfirm?.kind === 'transition'

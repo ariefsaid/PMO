@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — owns a disposable organisation, unique role profiles, project, active budget, approver, supplier and request; removes all of them after the journey.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { pickComboboxOption } from './helpers';
+import { pickComboboxOption, recordOrderWithConfirm } from './helpers';
 import { jobRoleUser } from './support/jobRole';
 import { need, ok, serviceClient, runId } from './support/jobFixtures';
 import { removeJobOrganization } from './support/jobRoleUser';
@@ -111,20 +111,16 @@ test('UXS-3571 purchase request is handed from its engineer to the named finance
     await expect(page.getByText(`${tag} cable request`, { exact: true })).toBeVisible({ timeout: 25_000 });
     await page.goto(`/procurement/${procurementId}`);
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Approved', { timeout: 20_000 });
-    await page.getByRole('button', { name: 'Record order' }).first().click();
-    const supplierDialog = page.getByRole('dialog', { name: 'Set supplier' });
-    await expect(supplierDialog).toBeVisible();
-    await pickComboboxOption(supplierDialog, page, /^Supplier$/i, new RegExp(`${tag} Copper Supply`), `${tag} Copper Supply`);
-    await supplierDialog.getByRole('button', { name: 'Save supplier' }).click();
-    await expect(supplierDialog).toBeHidden();
+    await recordOrderWithConfirm(page, `${tag} Copper Supply`, new RegExp(`${tag} Copper Supply`));
     await expect.poll(async () => need('UXS-3571 saved supplier', await db.from('procurements').select('vendor_id').eq('id', procurementId).single()).vendor_id).toBe(supplierId);
-    await expect(page.getByRole('button', { name: 'Record order' })).toBeVisible();
+    await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Ordered', { timeout: 20_000 });
   } catch (error) {
     failure = error;
   } finally {
     if (procurementId) {
       await cleanup('purchase status events', () => db.from('procurement_status_events').delete().eq('procurement_id', procurementId));
       await cleanup('purchase items', () => db.from('procurement_items').delete().eq('procurement_id', procurementId));
+      await cleanup('purchase orders', () => db.from('purchase_orders').delete().eq('procurement_id', procurementId));
       await cleanup('purchase requests', () => db.from('purchase_requests').delete().eq('procurement_id', procurementId));
       await cleanup('purchase', () => db.from('procurements').delete().eq('id', procurementId));
     }
