@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — creates its own Procurement Manager, project and purchases, and removes them afterwards.
 import { test, expect, type Page } from '@playwright/test';
-import { decisionOutcome } from './helpers';
+import { decisionOutcome, waitForFonts } from './helpers';
 import { cleanupAll, need, ORG_ID, runId, serviceClient } from './support/jobFixtures';
 import { managedProject } from './support/managedProject';
 import { roleJobUser } from './support/roleJobUser';
@@ -109,7 +109,9 @@ test('#2058 a Procurement Manager approves with a note and returns with a reason
     await expect(onRecord.getByRole('textbox')).toBeFocused();
     await page.keyboard.press('Escape');
     await page.getByTestId('record-header').getByRole('button', { name: 'Approve', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: `Approve ${titles[2]}?` }).getByRole('textbox', { name: 'Note (optional)' })).toBeVisible();
+    const last = page.getByRole('dialog', { name: `Approve ${titles[2]}?` });
+    await expect(last).toContainText(/requested by/);
+    await expect(last.getByRole('textbox', { name: 'Note (optional)' })).toBeVisible();
   });
 });
 
@@ -125,6 +127,7 @@ test.describe('on a phone', () => {
       await expect(rows).toHaveCount(1);
       await line(/^Today/).click();
       await expect(rows).toHaveCount(2);
+      await waitForFonts(page);
       for (const button of await list.getByTestId('queue-group-line').all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
       await rows.filter({ hasText: titles[0] }).click();

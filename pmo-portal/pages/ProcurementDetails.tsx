@@ -1303,9 +1303,9 @@ const ProcurementDetails: React.FC = () => {
         title={pendingConfirm.to === 'Approved'
           ? t('procurement:approvalRow.approveTitle', 'Approve {{title}}?', { title: p.title })
           : t('approvalInbox:reason.returnTitle', 'Return {{name}}', { name: p.title })}
-        line={[p.code, pendingConfirm.to === 'Approved'
+        line={<><p>{[p.code, pendingConfirm.to === 'Approved'
           ? t('approvalInbox:popover.approveLine', '{{amount}} · moves the purchase to ordering', { amount: formatCurrency(Number(p.total_value), p.currency) })
-          : t('approvalInbox:popover.returnLine', '{{amount}} · the person who gets it back sees the reason', { amount: formatCurrency(Number(p.total_value), p.currency) })].filter(Boolean).join(' · ')}
+          : t('approvalInbox:popover.returnLine', '{{amount}} · the person who gets it back sees the reason', { amount: formatCurrency(Number(p.total_value), p.currency) })].filter(Boolean).join(' · ')}</p>{pendingConfirm.to === 'Approved' && <p>{pendingConfirm.description}</p>}</>}
         noteReader={p.requested_by?.full_name}
         initialNote={pendingConfirm.to === 'Approved' ? notesInput : undefined}
         confirmLabel={pendingConfirm.confirmLabel}
