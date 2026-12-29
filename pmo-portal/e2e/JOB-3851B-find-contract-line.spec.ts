@@ -68,6 +68,17 @@ test('JOB-3851B the project control manager finds one contract line by words amo
     await expect(lineWindow.getByText('1 line matches of 300')).toBeVisible({ timeout: 30_000 });
     await expect(rowOf()).toHaveCount(1);
     await expect(rowOf()).toContainText('175 m3');
+
+    // #3887: the details return the focus to the row, opened by a click on another cell and by the keyboard.
+    const details = page.getByRole('dialog', { name: 'Rare zebra crossing paint' });
+    for (const open of [() => rowOf().getByText('175 m3').first().click(), () => page.keyboard.press('Enter')]) {
+      await open();
+      await expect(details).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(details).toBeHidden();
+      await expect(page).not.toHaveURL(/open=/); // the address follows the close a moment later
+      await expect(rowOf().locator('[data-row-open]')).toBeFocused();
+    }
   } finally {
     await cleanupAll(db, [
       ['boq_items', 'project_id', projectId ? [projectId] : []],
