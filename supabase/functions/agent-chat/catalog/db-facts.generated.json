@@ -42075,6 +42075,16 @@
     },
     {
       "schema": "public",
+      "name": "apply_billing_step_template_to_work_order",
+      "arguments": "p_work_order uuid, p_template uuid",
+      "argumentNames": [
+        "p_work_order",
+        "p_template"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "apply_connect_bring_in",
       "arguments": "p_org uuid, p_tier text, p_kind text, p_ext text, p_snapshot jsonb",
       "argumentNames": [
@@ -45340,6 +45350,18 @@
       "argumentNames": [
         "p_line",
         "p_action"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "copy_billing_step_template_to_work_order",
+      "arguments": "p_org uuid, p_work_order uuid, p_project uuid, p_template uuid",
+      "argumentNames": [
+        "p_org",
+        "p_work_order",
+        "p_project",
+        "p_template"
       ],
       "execute": false
     },
