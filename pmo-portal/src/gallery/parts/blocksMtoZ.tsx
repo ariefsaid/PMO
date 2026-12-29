@@ -7,6 +7,7 @@ import { PanelCard } from '@/src/components/blocks/PanelCard';
 import { ProgressCell } from '@/src/components/blocks/ProgressCell';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { ReadState } from '@/src/components/blocks/ReadState';
+import { ReasonLine } from '@/src/components/blocks/ReasonLine';
 import { RecordActivity } from '@/src/components/blocks/RecordActivity';
 import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
@@ -77,6 +78,7 @@ export const blocksMtoZ: GalleryPart[] = [
     { state: 'error', draw: (s) => read(s, { isError: true }) },
     { state: 'long', draw: (s) => read(s, { data: [s.w.itemA, s.long] }) },
   ] },
+  { id: 'blocks/ReasonLine', states: [{ state: 'long', draw: (s) => <Stack><ReasonLine link={{ label: s.w.open, to: '/' }}>{s.w.helpText}</ReasonLine><ReasonLine onClose={s.noop}>{s.long}</ReasonLine></Stack> }] },
   { id: 'blocks/RecordActivity', states: [{ state: 'long', draw: (s) => <RecordActivity title={s.w.history} description={s.w.helpText} entityType="sample" entityId="sample">{() => <p>{s.long}</p>}</RecordActivity> }] },
   { id: 'blocks/RecordEmptyState', states: [
     { state: 'basic', draw: (s) => <RecordEmptyState title={s.w.emptyTitle} description={s.w.emptyText} action={<Button variant="outline">{s.w.add}</Button>} /> },

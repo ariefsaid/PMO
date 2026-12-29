@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableRow } from '@/src/components/shadcn/t
 import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
+import { MenuReason } from '@/src/components/templates/table/MenuReason';
 import { PaginationFooter, WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { RowMenu } from '@/src/components/templates/table/RowMenu';
 import { SettingsRecordList } from '@/src/components/templates/table/SettingsRecordList';
@@ -41,6 +42,7 @@ export const tableParts: GalleryPart[] = [
     { state: 'empty', draw: (s) => <DataTable rows={[]} columns={columns(s)} rowKey={rowKey} state="empty" emptyTitle={s.w.emptyTitle} emptySub={s.w.emptyText} accessibleName={s.w.item} /> },
     { state: 'error', draw: (s) => <DataTable rows={[]} columns={columns(s)} rowKey={rowKey} state="error" errorTitle={s.w.errorTitle} errorSub={s.w.errorText} onRetry={s.noop} accessibleName={s.w.item} /> },
   ] },
+  { id: 'templates/table/MenuReason', states: [{ state: 'long', draw: (s) => <Stack><MenuReason>{s.w.helpText}</MenuReason><MenuReason>{s.long}</MenuReason></Stack> }] },
   { id: 'templates/table/PaginationFooter', states: [
     { state: 'basic', draw: (s) => <Hold<number> start={2}>{(page, onPageChange) => <PaginationFooter pagination={{ page, pageSize: 25, onPageChange, onPageSizeChange: s.noop }} total={12345} shown={25} />}</Hold> },
     { state: 'disabled', draw: (s) => <PaginationFooter pagination={{ page: 1, pageSize: 25, onPageChange: s.noop, disabled: true }} total={12345} shown={25} /> },
