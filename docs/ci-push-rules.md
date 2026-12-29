@@ -34,6 +34,21 @@ The next merge to `dev` runs everything when no daily run ended in the last 36 h
 the CI file, the packages or the test setup. The daily schedule starts when `.github/workflows/dev-daily.yml`
 is on `main`. Until then, start `scripts/ci-daily.sh` by hand.
 
+## Name the tickets in the pull request
+
+A pull request to `dev` says which tickets it finishes. CI's `checks` job fails when it does not.
+Put one of these at the start of a line in the pull request text:
+
+| Line | When |
+|---|---|
+| `Closes #123, closes #124` | The pull request finishes these tickets. |
+| `Closes none` | The pull request finishes no ticket. |
+
+A pull request that a bot opened, such as a dependency update, passes without a line. After you correct
+the text, run the failed job again. No new push is needed.
+
+## Rules for each round
+
 1. **Every round shows every red.** Each CI step runs after an earlier red. Let the CI round finish,
    diagnose the complete failure list, then fix it in one push. An independent browser run does
    not delay CI disposition or a CI-green dev merge.
