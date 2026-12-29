@@ -14,6 +14,7 @@ export function RowOpenControl({ href, label, onActivate, children }: RowOpenCon
   if (href) {
     return (
       <a
+        data-row-open
         href={href}
         aria-label={label}
         onClick={(event: MouseEvent<HTMLAnchorElement>) => {
@@ -40,6 +41,7 @@ export function RowOpenControl({ href, label, onActivate, children }: RowOpenCon
   return (
     <button
       type="button"
+      data-row-open
       aria-label={label}
       onClick={(event) => {
         event.stopPropagation();

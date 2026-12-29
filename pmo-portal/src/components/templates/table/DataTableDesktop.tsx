@@ -6,6 +6,7 @@ import type { Table } from '@tanstack/react-table';
 import type { DataTableFeatures, GridRow, TableRow } from './DataTableShared';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
+import { focusRowOpener } from '@/src/lib/ui/focusRowOpener';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RowMenu, type RowMenuItem } from './RowMenu';
@@ -349,6 +350,7 @@ function DataTableRowInner<Row>({
               )
             )
               return;
+            focusRowOpener(e.currentTarget);
             onActivate(row);
           }
           : undefined
