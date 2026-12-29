@@ -238,6 +238,8 @@
     },
     "filters": {
       "warehouse": "Warehouse",
+      "warehouseType": "Warehouse type",
+      "warehouseSearch": "Search by name, code or site",
       "allWarehouses": "All warehouses",
       "tag": "Tag",
       "allTags": "All tags",
@@ -262,6 +264,7 @@
     "countOne": "1 balance",
     "countOfTotal": "Showing {{shown}} of {{total}} balances",
     "valueShown": "Value of shown balances",
+    "countStock": "Count stock",
     "receiveGoods": "Receive goods"
   },
   "documents": {
@@ -1216,7 +1219,31 @@
     "locationHelp": "A site, yard or staging location of this project that you keep.",
     "itemPlaceholder": "Choose an item",
     "available": "Held by the work order: {{qty}} {{unit}}",
-    "nothingHeld": "This work order holds no material that can be moved.",
+    "nothingHeld": "{{from}} holds no material that can be moved.",
+    "nothingHeldFix": "Material is held by a work order after an issue to it. Choose another From work order, or issue material first.",
+    "chooseAnother": "Choose another work order",
+    "nothingToMove": "This work order holds nothing to move",
+    "nothingToChoose": "Nothing to choose",
+    "fromFirst": "Choose the from work order first",
+    "workOrderFirst": "Choose a work order first",
+    "noneIssued": "No issued work orders in this project. A work order gets its number when it is issued.",
+    "itemsHeldOnly": "Only items this work order holds.",
+    "workItemHelp": "{{item}} is held under more than one work item on {{from}}. Say which one moves.",
+    "leftOut": {
+      "line": "Not shown: {{list}}.",
+      "Draft_one": "{{count}} draft (no number yet)",
+      "Draft_other": "{{count}} drafts (no number yet)",
+      "Closed_one": "{{count}} closed",
+      "Closed_other": "{{count}} closed",
+      "Cancelled_one": "{{count}} cancelled",
+      "Cancelled_other": "{{count}} cancelled"
+    },
+    "refused": {
+      "title": "The move was not posted.",
+      "missing": "Line {{n}}, {{item}}, has no work item. Choose the work item for line {{n}}, then move again.",
+      "outside": "That work item is not in {{project}}. Choose one from the list.",
+      "goTo": "Go to line {{n}}"
+    },
     "move": "Move to the other work order",
     "paper": "Signed handover paper",
     "paperRequired": "The organisation needs the signed paper before this move can post.",
@@ -1239,6 +1266,7 @@
       "same": "Choose a different work order.",
       "location": "Choose where the material is.",
       "duplicate": "Each item can be on one line only.",
+      "workItem": "Choose the work item {{item}} is charged to.",
       "exceeds": "The work order holds only {{qty}} of this item.",
       "paper": "Attach the signed paper before posting this move."
     },
