@@ -152,7 +152,7 @@ const RequestDetail: React.FC<{
         <div className="h-56 overflow-hidden rounded-card bg-muted sm:h-60">
           {photo && <img data-ph-no-capture="true" src={photo} alt={t('crews:checkIn.photoAlt', 'Photo taken at clock-in by {{name}}', { name: r.worker_name })} className="size-full object-cover"
             onError={() => { if (retried.current !== r.id) { retried.current = r.id; onPhotoExpired(); } }} />}
-          {!photo && !photoLoading && <p className="grid h-full place-items-center px-4 text-center text-sm text-muted-foreground">{t('crews:checkIn.photoGone', 'The photo is not available.')}</p>}
+          {!photo && <p className="grid h-full place-items-center px-4 text-center text-sm text-muted-foreground">{photoLoading ? t('crews:checkIn.photoLoading', 'Loading photo…') : t('crews:checkIn.photoGone', 'The photo is not available.')}</p>}
         </div>
       ) : (
         <p className="rounded-card border border-dashed border-input p-4 text-sm text-muted-foreground" data-testid="checkin-no-photo">

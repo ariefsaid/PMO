@@ -9,7 +9,7 @@ import { Drawer } from '@/src/components/templates/Drawer';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { parsePageParam } from '@/src/hooks/usePageParam';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -126,7 +126,7 @@ const EquipmentAvailabilityScreen: React.FC = () => {
   type MetricRow = NonNullable<typeof metrics.data>[number];
   const metricRows = useMemo(() => (metrics.data ?? []).filter((m) => byAsset.has(m.asset_id)).sort((a, b) => (a.availability_pct == null ? Infinity : Number(a.availability_pct)) - (b.availability_pct == null ? Infinity : Number(b.availability_pct))), [metrics.data, rows]); // eslint-disable-line react-hooks/exhaustive-deps -- byAsset derives from rows
   const metricColumns: Column<MetricRow>[] = [
-    { key: 'asset', header: t('equipment:availability.machine', 'Machine'), kind: 'primary', rowHeader: true, cell: (m) => <span className="record-id whitespace-nowrap font-medium">{byAsset.get(m.asset_id)?.code}</span> },
+    { key: 'asset', header: t('equipment:availability.machine', 'Machine'), kind: 'primary', rowHeader: true, cell: (m) => <Link to={`/equipment/assets/${m.asset_id}`} className="touch-target inline-flex items-center whitespace-nowrap font-medium text-primary-text hover:underline">{byAsset.get(m.asset_id)?.code}</Link> },
     { key: 'period', header: t('equipment:availability.period', 'Period'), cell: (m) => <span className="whitespace-nowrap">{formatIsoDay(m.bucket_start)}</span> },
     // One figure per cell; a figure under its target is red and says so on the line beneath it.
     { key: 'availability', align: 'num', kind: 'percent',
