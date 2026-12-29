@@ -19,10 +19,12 @@ for (const { locale, previous, next } of [
       if (!range || range.endsWith('/*')) return route.fulfill({ response });
       await route.fulfill({ response, headers: { ...response.headers(), 'content-range': range.replace(/\/\d+$/, '/12345') } });
     });
-    await page.goto('/companies?page=2');
+    await page.goto('/companies');
     const pager = page.getByRole('main').getByRole('navigation').filter({ has: page.getByRole('button', { name: next }) });
     await expect(pager).toBeVisible({ timeout: 20_000 });
     await waitForFonts(page);
+    // The page numbers end the list, below the first screen.
+    await pager.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
     for (const name of [previous, next]) {
       const arrow = pager.getByRole('button', { name, exact: true });
       await expect(arrow.locator('svg')).toBeInViewport({ ratio: 1 });
