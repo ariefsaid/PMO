@@ -691,6 +691,15 @@
       "dueTooltip": "Status dan tenggat tugas berasal dari catatan tugas ini; jumlah hari keterlambatan dihitung dari hari ini.",
       "overdue": "Terlambat · {{days}} hari"
     },
+    "health": {
+      "over": "Melebihi anggaran",
+      "behind": "Tertinggal jadwal",
+      "invoice": "Invoice lewat tenggat",
+      "onTrack": "Sesuai jalur",
+      "unknown": "Belum bisa dinilai",
+      "missing": "Belum diketahui: {{what}}",
+      "more": "+{{count}}"
+    },
     "attention": {
       "title": "Perlu perhatian",
       "checkFailed": "Tidak dapat memeriksa {{what}}",

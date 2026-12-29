@@ -1,6 +1,6 @@
 import { Badge } from '@/src/components/blocks/StatusPill';
-import React from 'react';
-import { Link } from 'react-router';
+import React, { useEffect } from 'react';
+import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -25,6 +25,16 @@ export const ProjectAttention: React.FC<{
   band?: boolean;
 }> = ({ items, excludeKeys, isPending, pendingSources, error, className, fillRow = false, band = false }) => {
   const { t } = useTranslation('project');
+  // The header's health pill links here (#2133): bring the block into view and move focus to it.
+  const { hash, key: visit } = useLocation();
+  useEffect(() => {
+    if (hash !== '#pd-attention') return;
+    const heading = document.getElementById('pd-attention');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView?.({ block: 'center' });
+  }, [hash, visit]);
   const title = t('projectDetail.attention.title', 'Needs attention');
   const hasPending = Boolean(isPending) && (pendingSources?.length ?? 0) > 0;
   const panel = (children: React.ReactNode, actions?: React.ReactNode, waiting = false) => (
