@@ -3,9 +3,10 @@
  * the ERP mocked over fetch, the ERP answering as the bed did (`__fixtures__/companyDefaults.json`).
  */
 import { afterAll, describe, it } from '@std/testing/bdd';
+import { stub } from '@std/testing/mock';
 import { assertEquals, assertMatch } from '@std/assert';
 import { handleSetCompanyRequest, setTestJwks } from './index.ts';
-import { PENDING_SAVE_WINDOW_MS } from './companyDefaults.ts';
+import { PENDING_SAVE_WINDOW_MS, SAVE_IN_PROGRESS } from './companyDefaults.ts';
 import {
   cappedPage, createAuthedRequest, createJwtAuthority, createTestJwksResolver, installEdgeEnv, jsonResponse, rpcCall, restCall,
   supabaseRpc, supabaseSelect, withFetchMock, type FetchCall, type MockRoute,
@@ -33,7 +34,7 @@ const ACCOUNTS: Record<string, Record<string, unknown>> = {
   'Creditors - OTH': { name: 'Creditors - OTH', company: COMPANY, is_group: 0, disabled: 0, root_type: 'Liability', account_type: 'Payable' },
 };
 
-interface Opts { role?: string; featureEnabled?: boolean; put?: Case | 'down'; request?: () => Response; tier?: string; record?: () => Response; pending?: boolean; extraAccounts?: number }
+interface Opts { role?: string; featureEnabled?: boolean; put?: Case | 'down'; request?: () => Response; tier?: string; record?: () => Response; pending?: boolean; extraAccounts?: number; claim?: () => Response; release?: () => Response }
 function routes(o: Opts, state: { company: Record<string, unknown> }): MockRoute[] {
   const put = o.put ?? bedCase('payable<-Payable (accept)');
   return [
@@ -48,6 +49,8 @@ function routes(o: Opts, state: { company: Record<string, unknown> }): MockRoute
       id: 'req-1', idempotencyKey: 'setup:company-defaults:b:x', company: COMPANY,
       values: Object.fromEntries(Object.entries((c.bodyJson as { p_values: Record<string, string> }).p_values).map(([k, v]) => [k, v.trim()])) })),
     supabaseRpc('record_company_defaults_result', (c) => o.record?.() ?? jsonResponse((c.bodyJson as { p_rejection: unknown }).p_rejection === null ? { state: 'applied' } : { state: 'rejected' })),
+    supabaseRpc('claim_ops_job_lease', () => o.claim?.() ?? jsonResponse(true)),
+    supabaseRpc('release_ops_job_lease', () => o.release?.() ?? jsonResponse(true)),
     supabaseRpc('replace_erp_cost_centre_mirror', () => jsonResponse(2)),
     supabaseSelect('erp_company_default_requests', () => jsonResponse(o.pending ? [{ id: 'req-9' }] : [])),
     supabaseSelect('erp_account_mirror', (c) => cappedPage(c, [
@@ -205,5 +208,123 @@ describe('company defaults set from PMO', () => {
     assertEquals(read.url.searchParams.get('company'), `eq.${COMPANY}`);
     const since = Date.parse(read.url.searchParams.get('requested_at')!.replace(/^gte\./, ''));
     assertEquals(Math.abs(Date.now() - PENDING_SAVE_WINDOW_MS - since) < 60_000, true);   // a long-stuck request does not count
+  });
+});
+
+// #2425: saves for one connection run one at a time, on the expiring lease of migration 0490.
+const SECOND = 'Creditors Two - EPC';
+const leaseArgs = (calls: FetchCall[], fn: 'claim_ops_job_lease' | 'release_ops_job_lease') => rpcCall(calls, fn).map((c) => c.bodyJson as Record<string, unknown>);
+const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** One connection as the database and the ERP hold it: the lease (0490), the request order and the recorded defaults (0910), the ERP company. */
+function connection() {
+  const FIELD: Record<string, string> = { payable: 'default_payable_account', expense: 'default_expense_account', cash: 'default_cash_account', bank: 'default_bank_account', cost_centre: 'cost_center' };
+  const s = {
+    erp: { name: COMPANY, default_payable_account: null, default_expense_account: null, default_cash_account: null, default_bank_account: null, cost_center: null } as Record<string, unknown>,
+    pmo: null as Record<string, unknown> | null,
+    holder: null as unknown,
+    requests: 0,
+  };
+  const firstAsked = Promise.withResolvers<void>();
+  const accounts: Record<string, Record<string, unknown>> = {
+    ...ACCOUNTS,
+    [SECOND]: { ...ACCOUNTS['Creditors - EPC'], name: SECOND },
+    'Cash - EPC': { name: 'Cash - EPC', company: COMPANY, is_group: 0, disabled: 0, root_type: 'Asset', account_type: 'Cash' },
+  };
+  const own: MockRoute[] = [
+    supabaseRpc('claim_ops_job_lease', (c) => {
+      if (s.holder !== null) return jsonResponse(false);
+      s.holder = (c.bodyJson as { p_holder: string }).p_holder;
+      return jsonResponse(true);
+    }),
+    supabaseRpc('release_ops_job_lease', (c) => {
+      const mine = s.holder === (c.bodyJson as { p_holder: string }).p_holder;
+      if (mine) s.holder = null;
+      return jsonResponse(mine);
+    }),
+    supabaseRpc('request_company_defaults', (c) => {
+      firstAsked.resolve();
+      return jsonResponse({ id: `req-${++s.requests}`, company: COMPANY, values: (c.bodyJson as { p_values: unknown }).p_values });
+    }),
+    supabaseRpc('record_company_defaults_result', (c) => {
+      const a = c.bodyJson as { p_request_id: string; p_read_back: Record<string, unknown> | null };
+      if (a.p_read_back === null || a.p_request_id !== `req-${s.requests}`) return jsonResponse({ state: 'rejected', reason: 'A newer change was saved.' });
+      s.pmo = Object.fromEntries(Object.entries(a.p_read_back).map(([slot, v]) => [FIELD[slot], v]));
+      return jsonResponse({ state: 'applied' });
+    }),
+    { label: 'erp-account', method: 'GET', host: ERP, pathname: /^\/api\/resource\/Account\//, response: (c) =>
+      jsonResponse({ data: accounts[decodeURIComponent(c.url.pathname.slice('/api/resource/Account/'.length))] }) },
+    { label: 'erp-company-get', method: 'GET', host: ERP, pathname: `/api/resource/Company/${encodeURIComponent(COMPANY)}`, response: () => jsonResponse({ data: s.erp }) },
+    { label: 'erp-company-put', method: 'PUT', host: ERP, pathname: `/api/resource/Company/${encodeURIComponent(COMPANY)}`, response: async (c) => {
+      const change = c.bodyJson as Record<string, unknown>;
+      if (change.default_payable_account === 'Creditors - EPC') await after(100);   // the first save's write is slow, so the second could overtake it
+      s.erp = { ...s.erp, ...change };
+      return jsonResponse({ data: s.erp });
+    } },
+  ];
+  return { s, firstAsked: firstAsked.promise, routes: [...own, ...routes({}, { company: {} })] };
+}
+
+describe('#2425 saves of the company defaults for one connection run one at a time', () => {
+  for (const [label, second] of [['the same account', { payable: SECOND }], ['different accounts', { cash: 'Cash - EPC' }]] as const) {
+    it(`two saves fired together that set ${label} leave PMO and the ERP holding the same defaults`, async () => {
+      const { s, firstAsked, routes: all } = connection();
+      const jwt = await auth.mintJwt({ sub: 'user-1' });
+      const save = (values: Record<string, string>) => handleSetCompanyRequest(
+        createAuthedRequest('http://edge.test/set-company', { tier: 'erpnext', setupAction: 'set-company-defaults', values }, jwt));
+      await withFetchMock(all, async () => {
+        const first = save({ payable: 'Creditors - EPC' });
+        await firstAsked;   // the second save starts while the first is still writing
+        const answers = await Promise.all([first, save(second)]);
+        assertEquals(await Promise.all(answers.map(async (r) => [r.status, (await r.json()).ok])), [[200, true], [200, true]]);
+      });
+      const { name: _name, ...erp } = s.erp;
+      assertEquals(s.pmo, erp);
+      assertEquals(s.holder, null);
+    });
+  }
+
+  it('the turn belongs to one org and one ERP, and outlives the longest run of the function', async () => {
+    const r = await call({ setupAction: 'set-company-defaults', values: { payable: 'Creditors - EPC' }, orgId: 'org-other' });
+    const [claim] = leaseArgs(r.calls, 'claim_ops_job_lease');
+    assertEquals([claim.p_job, claim.p_ttl], ['company-defaults:org-1:erpnext', '7 minutes']);
+    assertEquals(leaseArgs(r.calls, 'release_ops_job_lease'), [{ p_job: claim.p_job, p_holder: claim.p_holder }]);
+  });
+
+  it('a save that waited and got no turn is refused in plain words, before the database or the ERP is asked', async () => {
+    const realSetTimeout = globalThis.setTimeout;
+    using _wait = stub(globalThis, 'setTimeout', ((run: () => void) => realSetTimeout(run, 0)) as unknown as typeof setTimeout);   // the wait itself is not under test
+    const r = await call({ setupAction: 'set-company-defaults', values: { payable: 'Creditors - EPC' } }, { claim: () => jsonResponse(false) });
+    assertEquals([r.res.status, r.json.error, r.json.message], [422, 'config-rejected', SAVE_IN_PROGRESS]);
+    assertEquals(leaseArgs(r.calls, 'claim_ops_job_lease').length > 1, true);
+    assertEquals(rpcCall(r.calls, 'request_company_defaults').length, 0);
+    assertEquals(erpCalls(r.calls).length, 0);
+  });
+
+  it('fail closed: a turn that cannot be asked for saves nothing', async () => {
+    const r = await call({ setupAction: 'set-company-defaults', values: { payable: 'Creditors - EPC' } }, { claim: () => pgError('XX000', 'lease store failed') });
+    assertEquals([r.res.status, r.json.message], [500, 'The request could not be completed']);
+    assertEquals(rpcCall(r.calls, 'request_company_defaults').length, 0);
+    assertEquals(erpCalls(r.calls).length, 0);
+  });
+
+  const failures: Array<[string, Opts, number]> = [
+    ['the database refuses the choice', { request: () => pgError('22023', 'Choose at least one company default.') }, 400],
+    ['the ERP cannot be reached', { put: 'down' }, 502],
+    ['the ERP refuses the change', { put: bedCase('stale modified') }, 422],
+    ['the result cannot be recorded', { record: () => pgError('XX000', 'record failed') }, 500],
+  ];
+  for (const [label, o, status] of failures) {
+    it(`the turn is given back when ${label}`, async () => {
+      const r = await call({ setupAction: 'set-company-defaults', values: { payable: 'Creditors - EPC' } }, o);
+      assertEquals(r.res.status, status);
+      const [claim] = leaseArgs(r.calls, 'claim_ops_job_lease');
+      assertEquals(leaseArgs(r.calls, 'release_ops_job_lease'), [{ p_job: claim.p_job, p_holder: claim.p_holder }]);
+    });
+  }
+
+  it('a turn that could not be given back does not turn a finished save into a failure', async () => {
+    const r = await call({ setupAction: 'set-company-defaults', values: { payable: 'Creditors - EPC' } }, { release: () => pgError('XX000', 'release failed') });
+    assertEquals([r.res.status, r.json.ok], [200, true]);
   });
 });
