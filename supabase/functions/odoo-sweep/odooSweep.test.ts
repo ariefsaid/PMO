@@ -322,7 +322,7 @@ describe('odooSweep — AC-ODC-025 budget and outcomes', () => {
       f.seed('account.journal', [{ id: 5, name: 'Bank Utama', code: 'BNK1', type: 'bank', company_id: [1, 'Main Co'], default_account_id: [101, 'Bank'] }]);
       f.seed('account.payment.method.line', [{ id: 1, journal_id: [5, 'Bank Utama'], payment_account_id: [102, 'Outstanding Payments'] }]);
     } });
-    assertEquals((stored(r.calls)?.capabilities as { outstanding_journals?: string[] }).outstanding_journals, ['Bank Utama']);
+    assertEquals((stored(r.calls)?.capabilities as { outstanding_journals?: string[] }).outstanding_journals, ['BNK1']);
     assertEquals(stored(r.calls)?.connection.missing, ['l10n_id:ppn']);   // this fixture has no PPN tax; the journal adds nothing
   });
 

@@ -173,8 +173,8 @@ describe('OdooStatementsSection: populated', () => {
       expect(await screen.findByText(/^1140 Outstanding Payments holds 500\.00 at /)).toBeInTheDocument();
     });
 
-    it('says nothing when the balance is back to zero, or when a receivable or cost account has a similar name', async () => {
-      h.statement.mockResolvedValue(withRows([row('1130', 'Outstanding Receipts', '0', '0'), row('1200', 'Outstanding receipts from customers', '9.00', '0', 'asset_receivable'), row('5100', 'Outstanding payments fee', '9.00', '0', 'expense')]));
+    it('says nothing when the balance is back to zero or on the other side, or when a receivable or cost account has a similar name', async () => {
+      h.statement.mockResolvedValue(withRows([row('1130', 'Outstanding Receipts', '0', '0'), row('1131', 'Outstanding Receipts branch', '0', '40.00'), row('1200', 'Outstanding receipts from customers', '9.00', '0', 'asset_receivable'), row('5100', 'Outstanding payments fee', '9.00', '0', 'expense')]));
       mount();
       await screen.findByRole('table', { name: 'Trial balance' });
       expect(screen.queryByText(/not yet/)).not.toBeInTheDocument();

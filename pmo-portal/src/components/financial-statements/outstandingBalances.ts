@@ -17,7 +17,10 @@ export function outstandingBalances(side: OdooStatementSide): OutstandingBalance
     const debit = cents(row.closing_debit), credit = cents(row.closing_credit), balance = cents(row.balance);
     const net = debit !== null && credit !== null ? debit - credit : balance === null ? null : row.account_type === 'asset_current' ? balance : -balance;
     if (!net) return [];
+    const waiting = kind === 'receipt' ? net : -net;
+    // The other sign is no money that waits for the bank. The statement row itself shows it.
+    if (waiting < 0) return [];
     const account = [row.account, name].filter((x) => typeof x === 'string' && x !== '').join(' ');
-    return [{ kind: kind === 'receipt' ? 'receipts' : 'payments', account, amount: formatExactCents(kind === 'receipt' ? net : -net) }];
+    return [{ kind: kind === 'receipt' ? 'receipts' : 'payments', account, amount: formatExactCents(waiting) }];
   });
 }

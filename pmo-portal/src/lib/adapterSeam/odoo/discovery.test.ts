@@ -160,7 +160,7 @@ describe('odoo/discovery — #2291 where bank and cash payments post', () => {
     return { fake, call, discover: () => discoverCapabilities(call, { versionMajor: 20, now: NOW, companyId: 1 }) };
   }
   const journal = (id: number, name: string, account: number, over: Record<string, unknown> = {}) =>
-    ({ id, name, type: 'bank', active: true, company_id: [1, 'Main Co'], default_account_id: [account, `#${account}`], ...over });
+    ({ id, name, code: `BNK${id}`, type: 'bank', active: true, company_id: [1, 'Main Co'], default_account_id: [account, `#${account}`], ...over });
   const line = (id: number, journalId: number, account: number | false) =>
     ({ id, name: 'Manual', journal_id: [journalId, `#${journalId}`], payment_account_id: account === false ? false : [account, `#${account}`] });
 
@@ -169,7 +169,7 @@ describe('odoo/discovery — #2291 where bank and cash payments post', () => {
     fake.seed('account.journal', [journal(7, 'Bank A', BANK), journal(8, 'Bank B', BANK), journal(9, 'Cash', CASH, { type: 'cash' })]);
     // Bank A: money in posts straight, money out does not. One line is enough to name it, once.
     fake.seed('account.payment.method.line', [line(1, 7, BANK), line(2, 7, OUTSTANDING), line(3, 7, OUTSTANDING), line(4, 8, BANK), line(5, 9, false)]);
-    expect((await discover()).outstanding_journals).toEqual(['Bank A', 'Cash']);
+    expect((await discover()).outstanding_journals).toEqual(['BNK7', 'BNK9']);
   });
 
   it('is a warning only: it adds nothing to what is missing', async () => {
@@ -190,7 +190,7 @@ describe('odoo/discovery — #2291 where bank and cash payments post', () => {
     const { fake, call } = rig();
     fake.seed('account.journal', [journal(7, 'Bank A', BANK)]);
     fake.seed('account.payment.method.line', [line(1, 7, OUTSTANDING)]);
-    expect(await journalsOffBankAccount(call, 1)).toEqual(['Bank A']);
+    expect(await journalsOffBankAccount(call, 1)).toEqual(['BNK7']);
     expect(fake.calls).toEqual([{ model: 'account.journal', method: 'search_read' }, { model: 'account.payment.method.line', method: 'search_read' }]);
   });
 

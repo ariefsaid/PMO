@@ -102,16 +102,17 @@ const runAll = async <T>(tasks: Array<() => Promise<T>>, parallel: boolean): Pro
 
 /**
  * #2291: the bank and cash journals in use that have a payment method line posting anywhere but to the journal's own account
- * (an outstanding account, or none set). Two reads, no write. Names only: every member of the org can read the snapshot.
+ * (an outstanding account, or none set). Two reads, no write. Codes only (BNK1): every member of the org can read the snapshot, and a journal's name often holds the bank account number.
  */
 export async function journalsOffBankAccount(call: OdooCall, companyId: number): Promise<string[]> {
   const idOf = (v: unknown) => (Array.isArray(v) ? v[0] : v);
-  const journals = await call<Array<{ id: number; name: string; default_account_id: unknown }>>('account.journal', 'search_read', {
-    domain: [['type', 'in', ['bank', 'cash']], ['active', '=', true], ['company_id', '=', companyId]], fields: ['name', 'default_account_id'], order: 'id asc' });
-  if (!journals.length) return [];
+  const journals = await call<Array<{ id: number; code: string; default_account_id: unknown }>>('account.journal', 'search_read', {
+    domain: [['type', 'in', ['bank', 'cash']], ['active', '=', true], ['company_id', '=', companyId]], fields: ['code', 'default_account_id'], order: 'id asc' });
+  if (!Array.isArray(journals) || !journals.length) return [];
   const lines = await call<Array<{ journal_id: unknown; payment_account_id: unknown }>>('account.payment.method.line', 'search_read', {
     domain: [['journal_id', 'in', journals.map((j) => j.id)]], fields: ['journal_id', 'payment_account_id'] });
-  return journals.filter((j) => lines.some((l) => idOf(l.journal_id) === j.id && (!idOf(l.payment_account_id) || idOf(l.payment_account_id) !== idOf(j.default_account_id)))).map((j) => j.name);
+  if (!Array.isArray(lines)) return [];
+  return journals.filter((j) => lines.some((l) => idOf(l.journal_id) === j.id && (!idOf(l.payment_account_id) || idOf(l.payment_account_id) !== idOf(j.default_account_id)))).map((j) => j.code);
 }
 
 /** Discovery's whole-run budget: well inside the edge function's 150 s limit, so a slow Odoo is a `timeout`, not a 504. */

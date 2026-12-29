@@ -409,9 +409,9 @@ describe('external-set-company — Odoo recheck (FR-ODC-020, FR-ODC-031)', () =>
   });
 
   // #2291: the light Re-check reads the journals again only while the stored check names one, so a setting fixed in Odoo clears now.
-  const WARNED = { ...ACTIVATED, config: { ...ACTIVATED.config, capabilities: { version_major: 20, observed_at: '2026-11-01T00:00:00Z', missing: [], outstanding_journals: ['Bank A'] } } };
+  const WARNED = { ...ACTIVATED, config: { ...ACTIVATED.config, capabilities: { version_major: 20, observed_at: '2026-11-01T00:00:00Z', missing: [], outstanding_journals: ['BNK1'] } } };
   const seedJournal = (f: FakeOdoo, paymentAccount: number) => {
-    f.seed('account.journal', [{ id: 7, name: 'Bank A', type: 'bank', company_id: [1, 'Main Co'], default_account_id: [101, 'Bank'] }]);
+    f.seed('account.journal', [{ id: 7, name: 'Bank A', code: 'BNK1', type: 'bank', company_id: [1, 'Main Co'], default_account_id: [101, 'Bank'] }]);
     f.seed('account.payment.method.line', [{ id: 1, journal_id: [7, 'Bank A'], payment_account_id: [paymentAccount, 'x'] }]);
   };
 
@@ -431,11 +431,11 @@ describe('external-set-company — Odoo recheck (FR-ODC-020, FR-ODC-031)', () =>
   it('#2291 activation names the journals of the chosen company only, and stays healthy', async () => {
     const r = await call({ companyId: 1 }, { prepare: (f) => {
       seedJournal(f, 102);
-      f.seed('account.journal', [{ id: 8, name: 'Second bank', type: 'bank', company_id: [2, 'Second Co'], default_account_id: [201, 'Bank'] }]);
+      f.seed('account.journal', [{ id: 8, name: 'Second bank', code: 'BNK2', type: 'bank', company_id: [2, 'Second Co'], default_account_id: [201, 'Bank'] }]);
       f.seed('account.payment.method.line', [{ id: 2, journal_id: [8, 'Second bank'], payment_account_id: [202, 'x'] }]);
     } });
     const patch = (rpcCall(r.calls, 'activate_odoo_binding')[0].bodyJson as { p_config_patch: { capabilities: CapabilitySnapshot; connection: ConnectionRecord } }).p_config_patch;
-    assertEquals([patch.capabilities.outstanding_journals, patch.connection.state], [['Bank A'], 'healthy']);
+    assertEquals([patch.capabilities.outstanding_journals, patch.connection.state], [['BNK1'], 'healthy']);
   });
 
   it('FR-ODC-020 a Re-check on a degraded snapshot runs discovery, so a fixed permission clears the state now', async () => {
