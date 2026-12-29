@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
+import { flushSync } from 'react-dom';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
@@ -581,6 +582,18 @@ describe('BillingTab', () => {
       row.click();
     });
     expect(within(await screen.findByRole('dialog')).getByRole('heading', { name: 'Route survey' })).toBeInTheDocument();
+  });
+
+  it('JOB-3851 a record closed before the address shows it stays closed', () => {
+    renderTab('c1', '/projects/p1/billing');
+    act(() => {
+      // The panel is on the page, and the address change is still waiting.
+      flushSync(() => screen.getByRole('button', { name: /Open SURVEY/ }).click());
+      expect(screen.getByTestId('billing-route-search')).toBeEmptyDOMElement();
+      within(screen.getByRole('dialog')).getByRole('button', { name: /close/i }).click();
+    });
+    expect(screen.getByTestId('billing-route-search')).toBeEmptyDOMElement();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('AC-PB-008 a claim without evidence can be evidenced but not raised', () => {
