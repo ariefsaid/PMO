@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Input } from '@/src/components/shadcn/input';
 import { Icon } from '@/src/components/blocks/Icon';
 import { DateField } from '@/src/components/blocks/fields';
+import { FieldError } from '@/src/components/blocks/form';
 import { LostReasonFields } from '@/components/project-status/LostReasonFields';
 import { lostReasonLabel, lostReasonValid } from '@/src/lib/lostReasons';
 import { formatCurrency, formatDecisionDateNumeric } from '@/src/lib/format';
@@ -143,7 +144,7 @@ export const DealActionsZone: React.FC<{ d: DealActions; children?: React.ReactN
   const { t } = useTranslation('project');
   const p = d.project;
   const wonForm = d.showWonPanel && d.canWin && (
-    <section className="flex flex-col gap-3 border-t border-border pt-3">
+    <section ref={d.wonFormRef} className="flex flex-col gap-3 border-t border-border pt-3">
       <div className="text-control font-semibold text-muted-foreground">{t('projectDetail.pipeline.recordWonHeading', 'Record the won project')}</div>
       <div className="text-control text-foreground">
         <Trans i18nKey="projectDetail.pipeline.bookingOnWin" t={t} defaults="Booking <1>{{amount}}</1> <3></3> to contract value on win"
@@ -156,7 +157,7 @@ export const DealActionsZone: React.FC<{ d: DealActions; children?: React.ReactN
           placeholder={t('projectDetail.pipeline.contractRefPlaceholder', 'e.g. CPO-2026-0042')}
           spellCheck={false} autoCorrect="off" autoCapitalize="off" autoComplete="off"
         />
-        {d.refError && <span id="won-ref-err" className="text-control text-destructive">{d.refError}</span>}
+        <FieldError id="won-ref-err">{d.refError}</FieldError>
       </div>
       <DateField id="won-date" compact label={t('projectDetail.pipeline.contractDateLabel', 'Contract date')} max={d.today} value={d.contractDate}
         onChange={(v) => { d.setContractDate(v); d.setDateError(null); }} error={d.dateError} />

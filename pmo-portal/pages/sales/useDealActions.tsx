@@ -140,6 +140,7 @@ export function useDealActions(project: ProjectWithRefs) {
   const [probError, setProbError] = useState<{ go: string | null; get: string | null }>({ go: null, get: null });
   const [saving, setSaving] = useState<'go' | 'get' | null>(null);
   const headingRef = useRef<HTMLDivElement>(null);
+  const wonFormRef = useRef<HTMLElement>(null);
   const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (focusTimer.current) clearTimeout(focusTimer.current); }, []);
   useEffect(() => {
@@ -239,7 +240,7 @@ export function useDealActions(project: ProjectWithRefs) {
     setDateError(dateMissing
       ? t('projectDetail.pipeline.dateRequired', 'Contract date is required')
       : dateFuture ? t('dateField.afterMax', { defaultValue: 'Choose a date on or before {{date}}', date: formatIsoDay(today) }) : null);
-    if (refMissing || dateMissing || dateFuture) return;
+    if (refMissing || dateMissing || dateFuture) { focusFirstInvalid(wonFormRef.current ?? undefined); return; }
     void runTransition('Won, Pending KoM', { customerContractRef: contractRef.trim(), contractDate });
   };
 
@@ -250,7 +251,7 @@ export function useDealActions(project: ProjectWithRefs) {
     error, pending, confirmAction, setConfirmAction, lost, setLost,
     showWonPanel, setShowWonPanel, contractRef, setContractRef, contractDate, setContractDate, refError, setRefError, dateError, setDateError,
     goInput, setGoInput, getInput, setGetInput, probError, saving, saveProbability,
-    headingRef, runTransition, submitWon,
+    headingRef, wonFormRef, runTransition, submitWon,
   };
 }
 export type DealActions = ReturnType<typeof useDealActions>;
