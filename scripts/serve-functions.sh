@@ -63,6 +63,10 @@ if [ -f supabase/functions/.env.local ]; then
   cat supabase/functions/.env.local >> "$MERGED_ENV_FILE"
 fi
 ENV_FILE_ARGS=(--env-file "$MERGED_ENV_FILE")
+# `functions serve` watches the repository and restarts its runtime on every write there. The browser sign-ins that Playwright
+# captures before a spec would do that, and the spec's first function call would get 503 (#3375), so they go outside it.
+OWN_AUTH_DIR=""
+if [ -z "${E2E_AUTH_DIR:-}" ]; then OWN_AUTH_DIR=$(mktemp -d); export E2E_AUTH_DIR="$OWN_AUTH_DIR"; fi
 # macOS ships bash 3.2, where "${arr[@]}" on an EMPTY array trips `set -u` ("unbound variable") —
 # fixed only in bash 4.4+. The `+` parameter-expansion guard is the portable workaround.
 supabase functions serve --no-verify-jwt "${ENV_FILE_ARGS[@]+"${ENV_FILE_ARGS[@]}"}" >/tmp/functions-serve.log 2>&1 &
@@ -86,6 +90,7 @@ cleanup() {
   kill "$CLI_PID" 2>/dev/null || true
   docker rm -f supabase_edge_runtime_pmo-portal >/dev/null 2>&1 || true
   rm -f "$MERGED_ENV_FILE" 2>/dev/null || true
+  if [ -n "$OWN_AUTH_DIR" ]; then rm -rf "$OWN_AUTH_DIR"; fi
 }
 # EXIT covers normal/`set -e` termination; INT/TERM/HUP must ALSO exit explicitly afterward — a
 # bash trap handler for a non-EXIT signal does NOT itself terminate the script (verified empirically:
