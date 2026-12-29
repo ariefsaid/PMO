@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { packMoneyByProject, sortPortfolioRows, type ProjectPortfolioRow } from './projectPortfolio';
-import type { ManagementPack } from './reports/managementPack';
+import { buildManagementPack, type ManagementPack } from './reports/managementPack';
 
 const row = (overrides: Partial<ProjectPortfolioRow>): ProjectPortfolioRow => ({
   id: 'p1', name: 'Project', actualCurrency: 'IDR', spent: 80, budget: 100, budgetCurrency: 'IDR',
@@ -49,5 +49,26 @@ describe('packMoneyByProject', () => {
       p1: { contractValue: 300000, billed: 100000, currency: 'USD' },
       p2: { contractValue: null, billed: 50000, currency: 'USD' },
     });
+  });
+
+  it('#3876 billed is unknown for the project whose invoice has no amount yet, and only for that project', () => {
+    const project = (id: string) => ({
+      id, name: id, pmo_project_number: null, code: null, status: 'Ongoing Project', on_hand: true, currency: 'USD', contract_net: 1000,
+      start_date: null, end_date: null, project_manager_id: null, client_name: null,
+    });
+    const pack = buildManagementPack({
+      from: '2026-10-01', to: '2026-11-01', timezone: 'UTC', org_currency: 'USD', undated_invoice_count: 0, progress: [], invoiced_before: [],
+      projects: [project('mixed'), project('unknown'), project('billed'), project('none')],
+      invoiced: [
+        { project_id: 'mixed', currency: 'USD', month: '2026-11-01', net: 100, invoice_count: 1 },
+        { project_id: 'billed', currency: 'USD', month: '2026-11-01', net: 250, invoice_count: 2 },
+      ],
+      unpriced_by_project: [
+        { project_id: 'mixed', currency: 'USD', month: '2026-11-01', invoice_count: 1 },
+        { project_id: 'unknown', currency: 'USD', month: '2026-01-01', invoice_count: 1 },
+      ],
+    });
+    const billed = Object.fromEntries(Object.entries(packMoneyByProject(pack)).map(([id, money]) => [id, money.billed]));
+    expect(billed).toEqual({ mixed: null, unknown: null, billed: 250, none: 0 });
   });
 });
