@@ -166,7 +166,7 @@ const KNOWN_REASON_CODES = new Set([
   'procurement-inbound-adopt-no-case-link', 'project-unmapped', 'revenue-not-enabled',
   'snapshot-replaced-mid-read',
   // #784 (reviewed 2026-10-07): the PMO-native revenue repository refusals.
-  'native-invoice-needs-project', 'native-receipt-needs-invoice', 'native-revenue-read-only',
+  'native-invoice-needs-project', 'native-receipt-needs-invoice', 'native-revenue-read-only', 'reference-too-long',
   'payment-in-flight-for-bill',
   // #1508: a stock command refused for a rule of the document (422) or for who is posting it (403).
   'stock-command-refused', 'stock-actor-refused',

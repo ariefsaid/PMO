@@ -194,6 +194,10 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     next.set('open', id);
     next.set('openType', type);
     setSearchParams(next);
+    // The address follows a close a moment later. Reopening the same record in that moment never changes
+    // openRecordId, so the effect below does not run: open the drawer here too.
+    if (type === 'billingBoq') setBoqDetailFor(boqRows.find((row) => row.id === id) ?? null);
+    else setClaimDetailFor(claimRows.find((row) => row.id === id) ?? null);
   };
   const closeRecord = (id: string, type: 'billingBoq' | 'billingClaim') => {
     if (openRecordId === id && openRecordType === type) {
