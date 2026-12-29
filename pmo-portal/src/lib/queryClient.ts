@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient, type Query } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { LIST_STALE_TIME } from './queryPolicies';
 import { isReadTimeout } from '@/src/lib/supabase/readTimeoutFetch';
 import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
@@ -26,7 +26,7 @@ export function retryUnlessRefused(failureCount: number, error: unknown): boolea
  * That is still a page part that did not load, so it takes the reload message, not the message of a refused read. A file that
  * no page part owns stays with the read that asked for it. Rows that are already on the screen stay.
  */
-const missesItsFile = (error: unknown, query: Pick<Query, 'state'>): boolean => query.state.data === undefined && isMissedPageFile(error);
+const missesItsFile = (error: unknown, query: { state: { data: unknown } }): boolean => query.state.data === undefined && isMissedPageFile(error);
 
 // Shared singleton (ADR-0005, target-arch §9): lists are fresh 45s, kept 5m, retry once unless refused.
 export const queryClient = new QueryClient({
