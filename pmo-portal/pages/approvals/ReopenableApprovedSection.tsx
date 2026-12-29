@@ -3,6 +3,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import React, { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { useSaveErrorLine } from '@/src/hooks/useSaveErrorLine';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { TextArea } from '@/src/components/blocks/fields';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -36,6 +37,7 @@ import { weekLabel } from '../timesheets/TimesheetBulkApprove';
  */
 export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean }) {
   const { t } = useTranslation();
+  const saveErrorLine = useSaveErrorLine();
   const may = usePermission();
   const { toast } = useToast();
   const { data, isPending, isError, refetch } = useReopenableApprovedTimesheets();
@@ -70,8 +72,7 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
         // I-13: a silent affordance reads as broken, so BOTH outcomes speak. The server's fail-closed
         // refusals (42501 not-authorized, P0001 nothing-to-attest) are surfaced in the user's terms.
         onError: (err: unknown) => {
-          const msg = err instanceof Error ? err.message : String(err);
-          toast(t('approvals.reopen.attestFailure', 'Could not confirm the ERP result'), msg, 'warning');
+          toast(t('approvals.reopen.attestFailure', 'Could not confirm the ERP result'), saveErrorLine(err, { module: 'approvals' }), 'warning');
         },
       },
     );
@@ -193,7 +194,7 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
                           setReopeningId(null);
                           const msg = err instanceof Error ? err.message : String(err);
                           // The server's fail-closed refusals, said in the user's terms. Anything
-                          // else is surfaced verbatim rather than flattened to "something went wrong".
+                          // else keeps its reason when it is a known refusal, and shows a next step when it is not.
                           if (msg.includes('reopen-erp-document-held')) {
                             toast(
                               t(
@@ -225,7 +226,7 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
                               'error',
                             );
                           } else {
-                            toast(`${t('approvals.reopen.errorGeneric', 'Could not re-open')}: ${msg}`, 'error');
+                            toast(t('approvals.reopen.errorGeneric', 'Could not re-open'), saveErrorLine(err, { module: 'approvals' }), 'error');
                           }
                         },
                       },

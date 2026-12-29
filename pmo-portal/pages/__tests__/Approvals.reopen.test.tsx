@@ -22,6 +22,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { AppError } from '@/src/lib/appError';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 
@@ -182,6 +183,20 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
     expect(await findToastAnnouncement('alert', /already in erp|pushed to erp|cannot be re-opened/i)).toBeInTheDocument();
   });
 
+  it.each([
+    ['an unrecognised failure', new AppError('upstream connect error', '502'), /did not go through\. Try again/i, /upstream/i],
+    ['a claimed week', new AppError('timesheet hours are in time-and-materials claim TM-4', '55000'), /claim TM-4/i, /55000/],
+  ])('#2091: %s says why or what to do next when a re-open fails', async (_case, error, shown, hidden) => {
+    const user = userEvent.setup();
+    reopenableData.push(sheet('ts-unpushed', 'Unpushed Owner', null));
+    reopenMutate.mockImplementation((_vars: unknown, opts?: { onError?: (e: unknown) => void }) => opts?.onError?.(error));
+    renderPage('Admin');
+    await user.click(screen.getByRole('button', { name: /re-open for correction/i }));
+    const announcement = await findToastAnnouncement('alert', shown);
+    expect(announcement).toHaveTextContent('Could not re-open');
+    expect(announcement).not.toHaveTextContent(hidden);
+  });
+
   it('AC-TSC-R5: an unknown-outcome refusal (reopen-push-outcome-unknown) says an administrator must CONFIRM what ERPNext holds — not a raw error code, and not "released"', async () => {
     // Migrations 0152 §B / 0157 §4: PMO does not know whether ERPNext holds a document for this week.
     // "Try again shortly" would be a lie (nothing retries it on its own), and — round-8 BLOCK — so would
@@ -338,7 +353,7 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
       const user = userEvent.setup();
       reopenableData.push(unknownWitnessSheet('ts-unknown-erp', 'Unknown Outcome Owner'));
       attestMutate.mockImplementation((_vars: unknown, opts?: { onError?: (e: unknown) => void }) =>
-        opts?.onError?.(new Error('not authorized')),
+        opts?.onError?.(new AppError('timesheet has no unknown ERP outcome to attest', 'P0001')),
       );
       renderPage('Admin');
 
@@ -347,7 +362,25 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
       await user.type(within(dialog).getByRole('textbox'), 'Checked ERPNext');
       await user.click(within(dialog).getByRole('button', { name: /confirm|attest/i }));
 
-      expect(await findToastAnnouncement('alert', /not authorized/i)).toBeInTheDocument();
+      expect(await findToastAnnouncement('alert', /no unknown ERP outcome to attest/i)).toBeInTheDocument();
+    });
+
+    it('#2091: an unrecognised attest failure says what to do next, with no raw error text', async () => {
+      const user = userEvent.setup();
+      reopenableData.push(unknownWitnessSheet('ts-unknown-erp', 'Unknown Outcome Owner'));
+      attestMutate.mockImplementation((_vars: unknown, opts?: { onError?: (e: unknown) => void }) =>
+        opts?.onError?.(new AppError('upstream connect error', '502')),
+      );
+      renderPage('Admin');
+
+      await user.click(screen.getByRole('button', { name: /confirm what erpnext holds/i }));
+      const dialog = await screen.findByRole('dialog');
+      await user.type(within(dialog).getByRole('textbox'), 'Checked ERPNext');
+      await user.click(within(dialog).getByRole('button', { name: /confirm|attest/i }));
+
+      const announcement = await findToastAnnouncement('alert', /did not go through\. Try again/i);
+      expect(announcement).toHaveTextContent('Could not confirm the ERP result');
+      expect(announcement).not.toHaveTextContent(/upstream/i);
     });
   });
 
