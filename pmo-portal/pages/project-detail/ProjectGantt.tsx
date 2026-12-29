@@ -27,8 +27,11 @@ import type { GanttI18nOverrides } from '@/src/components/reui/gantt/gantt-i18n'
 import { RowMenu } from '@/src/components/templates/table/RowMenu';
 import { MenuReason } from '@/src/components/templates/table/MenuReason';
 import { ContextMenuItem } from '@/src/components/shadcn/context-menu';
+import { Badge } from '@/src/components/reui/badge';
 import { TooltipProvider } from '@/src/components/shadcn/tooltip';
 import { buildReuiGanttModel, taskPatchFromRange, type GanttTaskData } from '@/src/lib/gantt/reuiModel';
+import { addedAfterBaseline, leafPercent, worstLateTask, type ProjectBaseline } from '@/src/lib/tasks/taskBaseline';
+import { VarianceLabel } from '@/src/components/tasks/VarianceLabel';
 import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
 import { formatDay, formatDayRangeShort } from '@/src/lib/format';
 import type { TaskPatch, ProjectTabTask } from '@/src/lib/db/tasks';
@@ -61,7 +64,14 @@ interface ProjectGanttProps {
   canReschedule?: (task: ProjectTabTask) => boolean;
   /** Saves the new dates. Resolves false when the write failed (the bar then snaps back). */
   onReschedule?: (task: ProjectTabTask, patch: TaskPatch) => Promise<boolean>;
+  /** #1574: the project's baseline while it is shown; null draws no band and no comparison. */
+  baseline?: ProjectBaseline | null;
+  /** Tree columns switched off in Columns (status, dates, complete, variance, baselineStart, baselineEnd). */
+  hiddenColumns?: ReadonlySet<string>;
 }
+
+/** Off until a person chooses them in Columns, so the tree keeps its width. */
+const DEFAULT_HIDDEN: ReadonlySet<string> = new Set(['baselineStart', 'baselineEnd']);
 
 interface Override {
   start: Date;
@@ -74,7 +84,10 @@ const DAY_MINUTES = 1440;
 const FRAME_CLASS = 'h-[60vh] min-h-[24rem] border-b border-border';
 /** Tree pane columns (#2807). Wide screens: the name column holds about 28 characters at the deepest level the
  *  outline usually reaches and a date range reads on one line; below 1280px the timeline keeps its room. */
-const PANE = { wide: { name: 280, status: 152, dates: 168 }, compact: { name: 208, status: 104, dates: 140 } };
+const PANE = {
+  wide: { name: 248, status: 120, dates: 168, complete: 80, variance: 88, baseline: 108 },
+  compact: { name: 208, status: 104, dates: 140, complete: 76, variance: 84, baseline: 100 },
+};
 /** The model's id prefix for a phase's target-date row (reuiModel). */
 const TARGET_ROW = 'milestone-target:';
 
@@ -83,7 +96,7 @@ const TARGET_ROW = 'milestone-target:';
  * bar, with end caps pointing down, spanning its first child's start to its last child's end. The roll-up %
  * sits on the bar when there is room, beside it when there is not.
  */
-const SummaryBar: React.FC<{ pct: number | null }> = ({ pct }) => (
+const SummaryBar: React.FC<{ pct: number | null; note?: React.ReactNode }> = ({ pct, note }) => (
   <div data-testid="gantt-summary-bar" className="@container relative w-full">
     <div className="relative h-2 overflow-hidden bg-foreground/45">
       {pct !== null && <div className="absolute inset-y-0 start-0 bg-foreground/90" style={{ width: `${pct}%` }} />}
@@ -98,8 +111,27 @@ const SummaryBar: React.FC<{ pct: number | null }> = ({ pct }) => (
         </ChartFigureLabel>
       </div>
     )}
+    {note && <span className={`absolute start-full top-1/2 -translate-y-1/2 ${pct === null ? 'ms-2' : 'ms-12 @min-[6rem]:ms-2'}`}>{note}</span>}
   </div>
 );
+
+const HATCH = 'rounded-sm border border-muted-foreground/60 bg-[repeating-linear-gradient(135deg,var(--color-muted-foreground)_0_1px,transparent_1.5px_4px)]';
+/** #1574: the thin hatched band under a bar: where the plan put it. The plan of a one-date task is a short mark on its day. */
+const planBand = ({ milestone }: { milestone: boolean }) =>
+  <span data-testid="gantt-plan-band" className={`absolute top-full mt-px block h-1.5 ${milestone ? 'w-2.5' : 'inset-x-px'} ${HATCH}`} />;
+
+const BaselineLegend: React.FC = () => {
+  const { t } = useTranslation('project');
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden className={`h-1.5 w-6 ${HATCH}`} />{t('projectDetail.baseline.legendPlan', 'Baseline (planned)')}</span>
+      <span className="inline-flex items-center gap-1.5">
+        <span aria-hidden className="flex h-2.5 w-6 overflow-hidden rounded-sm bg-primary/20"><span className="w-1/2 bg-primary/60" /></span>
+        {t('projectDetail.baseline.legendNow', 'Now, filled part is complete')}
+      </span>
+    </div>
+  );
+};
 
 // ── Main component ────────────────────────────────────────────────────────────
 
@@ -115,6 +147,8 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
   onSwitchView,
   canReschedule,
   onReschedule,
+  baseline = null,
+  hiddenColumns = DEFAULT_HIDDEN,
 }) => {
   const { t } = useTranslation('project');
   const isNarrow = useIsNarrow();
@@ -135,11 +169,20 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
             `${t('projectDetail.gantt.dependsOn', 'depends on')} ${names.join(', ')}`,
         },
         writable ? canReschedule : undefined,
-        { allTasks, taskGroups },
+        { allTasks, taskGroups, showBaseline: !!baseline },
       ),
-    [tasks, milestones, t, writable, canReschedule, allTasks, taskGroups],
+    [tasks, milestones, t, writable, canReschedule, allTasks, taskGroups, baseline],
   );
   const taskMap = useMemo(() => new Map((allTasks ?? tasks).map((x) => [x.id, x])), [allTasks, tasks]);
+
+  const worstLate = useMemo(
+    () => (baseline ? worstLateTask(tasks.filter((x) => x.archived_at == null && !model.rollups.has(x.id))) : null),
+    [baseline, tasks, model.rollups],
+  );
+  const varianceOf = useCallback((id: string) => {
+    const days = model.variance.get(id);
+    return days === undefined ? null : <VarianceLabel days={days} worst={id === worstLate} />;
+  }, [model.variance, worstLate]);
 
   // Drop an override once the refetched task already carries those dates (or the task is gone).
   useEffect(() => {
@@ -218,6 +261,7 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
         loading: t('projectDetail.gantt.loading', 'Loading'),
         continues: t('projectDetail.gantt.continues', 'continues'),
         milestone: t('projectDetail.gantt.milestoneWord', 'phase'),
+        planned: (range: string) => `${t('projectDetail.baseline.planned', 'Planned (baseline)')}: ${range}`,
         jumpToBar: (title: string) => t('projectDetail.gantt.jumpToBar', 'Scroll to "{{title}}"', { title }),
         progress: (percent: number) => t('projectDetail.gantt.progress', '{{percent}}% complete', { percent }),
         durationDays: (days: number) =>
@@ -287,6 +331,36 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
           return from && to ? formatDayRangeShort(from, to) : `${from ? formatDay(from) : '—'} – ${to ? formatDay(to) : '—'}`;
         },
       },
+      {
+        id: 'complete',
+        title: t('projectDetail.baseline.complete', 'Complete'),
+        width: pane.complete,
+        align: 'end' as const,
+        render: ({ resource }: GanttColumnContext) => {
+          const task = taskMap.get(resource.id);
+          return task ? <span className="tabular-nums">{Math.round(model.rollups.get(task.id)?.pct ?? leafPercent(task))}%</span> : null;
+        },
+      },
+      ...(baseline
+        ? [
+            {
+              id: 'variance',
+              title: t('projectDetail.baseline.versus', 'Vs baseline'),
+              width: pane.variance,
+              render: ({ resource }: GanttColumnContext) => varianceOf(resource.id),
+            },
+            ...(['start', 'end'] as const).map((edge) => ({
+              id: edge === 'start' ? 'baselineStart' : 'baselineEnd',
+              title: edge === 'start' ? t('projectDetail.baseline.startColumn', 'Baseline start') : t('projectDetail.baseline.endColumn', 'Baseline end'),
+              width: pane.baseline,
+              render: ({ resource }: GanttColumnContext) => {
+                const task = taskMap.get(resource.id);
+                const plan = task && model.rollups.has(task.id) ? model.rollups.get(task.id)!.plan : task && { start: task.baseline_start, end: task.baseline_end };
+                return plan?.[edge] ? <span className="tabular-nums">{formatDay(plan[edge]!)}</span> : null;
+              },
+            })),
+          ]
+        : []),
       ...(rowMenu
         ? [
             {
@@ -302,8 +376,8 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
             },
           ]
         : []),
-    ],
-    [t, taskMap, rowMenu, rowMenuReason, model.rollups, milestones, pane],
+    ].filter((c) => !hiddenColumns.has(c.id)),
+    [t, taskMap, rowMenu, rowMenuReason, model.rollups, milestones, pane, baseline, varianceOf, hiddenColumns],
   );
 
   const menuItems = useCallback(
@@ -387,6 +461,7 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
         </p>
       )}
       <figure ref={figureRef} aria-label={summary} data-scale={scale} className="m-0">
+        {baseline && <BaselineLegend />}
         <TooltipProvider>
           <Gantt<GanttTaskData>
             key={focusRow ?? 'today'}
@@ -397,7 +472,9 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
             events={events}
             resources={model.resources}
             defaultDate={defaultDate}
-            treePanel={{ width: pane.name + pane.status + pane.dates + (rowMenu ? 40 : 0), nameColumnWidth: pane.name, maxWidth: 760 }}
+            // The panel measures itself once, so a change of columns starts it again at the width they need.
+            key={columns.map((c) => c.id).join()}
+            treePanel={{ width: pane.name + columns.reduce((sum, c) => sum + (c.width ?? 0), 0), nameColumnWidth: pane.name, maxWidth: 960 }}
             scale={scale}
             onScaleChange={setScale}
             interactions={{ drag: writable, resize: writable, selectSlot: false }}
@@ -409,7 +486,21 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
             columns={columns}
             onEventUpdate={onEventUpdate}
             getSummaryProgress={({ resource }) => model.summaryPct.get(resource.id) ?? null}
-            renderSummary={({ progress }) => <SummaryBar pct={progress} />}
+            renderSummary={({ progress, resource }) => <SummaryBar pct={progress} note={varianceOf(resource.id)} />}
+            renderBaseline={planBand}
+            renderRowBaseline={planBand}
+            renderBarNote={({ event }) => varianceOf(event.id)}
+            renderResourceLabel={({ resource }) => {
+              const task = taskMap.get(resource.id);
+              return (
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate" title={resource.title}>{resource.title}</span>
+                  {task && !model.rollups.has(task.id) && addedAfterBaseline(task, baseline) && (
+                    <Badge variant="outline" size="sm" className="shrink-0 font-normal">{t('projectDetail.baseline.addedAfter', 'Added after baseline')}</Badge>
+                  )}
+                </span>
+              );
+            }}
             onEventClick={onActivateTask ? (occ) => occ.event.data?.task && activateById(occ.event.id) : undefined}
             onResourceClick={onActivateTask ? ({ resource }) => activateById(resource.id) : undefined}
             renderEventMenu={rowMenu ? ({ occurrence }) => menuItems(occurrence.event.data?.task ?? undefined) : undefined}

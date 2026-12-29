@@ -49,6 +49,7 @@ export const FIELD_KINDS: Record<string, Record<string, HistoryKind>> = {
   task: {
     project_id: 'ref', assignee_id: 'ref', milestone_id: 'ref', task_group_id: 'ref', parent_task_id: 'ref', meeting_id: 'ref', name: 'text',
     status: 'enum', priority: 'enum', start_date: 'date', end_date: 'date', archived_at: 'timestamp',
+    baseline_start: 'date', baseline_end: 'date', percent_complete: 'number',
   },
   company: { name: 'text', short_name: 'text', client_number_segment: 'text', type: 'enum', archived_at: 'timestamp' },
   contact: { company_id: 'ref', full_name: 'text', title: 'text', archived_at: 'timestamp' },
