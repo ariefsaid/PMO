@@ -35,6 +35,9 @@ describe('computeConsumablePlan (#2577)', () => {
     expect(computeConsumablePlan([{ boqItemId: 'a', code: 'A', unit: 'm', quantity: '1' }], [std]).items[0].generatedQty).toBe('0.001');
     const std2: UsageStandard = { ...std, qtyPerUnit: '1.005' };
     expect(computeConsumablePlan([{ boqItemId: 'a', code: 'A', unit: 'm', quantity: '1' }], [std2]).items[0].generatedQty).toBe('1.005');
+    // #2748: 1.0005 is an exact half; as a float it sits below the half and reads 1.000
+    const std3: UsageStandard = { ...std, qtyPerUnit: '1.0005' };
+    expect(computeConsumablePlan([{ boqItemId: 'a', code: 'A', unit: 'm', quantity: '1' }], [std3]).items[0].generatedQty).toBe('1.001');
   });
 
   it('AC-CUS-003 the longest prefix wins per line and item; archived-looking duplicates are the server\'s concern', () => {
