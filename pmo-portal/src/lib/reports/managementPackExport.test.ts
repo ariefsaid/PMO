@@ -183,3 +183,20 @@ describe('AC-2201-02 management pack export with an invoice that has no amount',
     expect(summary[col('Invoiced in period')]).toBe('');
   });
 });
+
+describe('#3876 management pack export of a project with an invoice that has no amount', () => {
+  const table = buildManagementPackExport(buildManagementPack({
+    ...facts, unpriced_by_project: [{ project_id: facts.projects[0]!.id, currency: facts.projects[0]!.currency, month: '2026-02-01', invoice_count: 1 }],
+  }), labels);
+  const known = buildManagementPackExport(buildManagementPack(facts), labels);
+  const col = (name: string) => table.header.indexOf(name);
+  const differs = table.body.flatMap((row, r) => row.flatMap((value, column) => value === known.body[r]![column] ? [] : [{ period: row[col('Period')], number: row[col('Project number')], column: table.header[column], value }]));
+
+  it('leaves the invoiced cells of that project and month blank, and changes no other cell', () => {
+    const number = facts.projects[0]!.pmo_project_number;
+    expect(differs).toEqual([
+      { period: '2026-02', number, column: 'Invoiced', value: '' },
+      { period: '2026-02', number, column: 'Invoiced to date', value: '' },
+    ]);
+  });
+});
