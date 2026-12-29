@@ -192,6 +192,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   }, [fixedProjectId, location.search, navigate]);
 
   const isEngineer = realRole === 'Engineer';
+  // The read policy already limits an equipment officer to their own requests and rental purchases, so the list shows what it returned.
+  const readsRentals = isEngineer && currentUser?.built_in_role === 'equipment_officer';
+  const ownRequestsOnly = isEngineer && !readsRentals;
   const isProjectManager = realRole === 'Project Manager';
   // Every Project Manager-level role but the Operational Manager lists its own projects' procurement (2911).
   const ownProjectsOnly = listsOwnProjectsOnly(realRole, useBuiltInRoleKey());
@@ -333,12 +336,13 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const all = useMemo(() => {
     const rows = withLinkedDocuments(data, linkedDocuments.data) ?? [];
     const visible = mayOrder || mayReadAllCases ? rows
+      : readsRentals ? rows
       : isEngineer ? (userId ? rows.filter((row) => row.requested_by_id === userId) : [])
         // A PM sees projects they manage plus every request they raised themselves (incl. overhead).
         : ownProjectsOnly ? (userId ? rows.filter((row) => row.requested_by_id === userId || row.project?.project_manager_id === userId) : [])
           : rows;
     return visible.filter((row) => !fixedProjectId || row.project_id === fixedProjectId);
-  }, [data, linkedDocuments.data, fixedProjectId, isEngineer, ownProjectsOnly, userId, mayOrder, mayReadAllCases]);
+  }, [data, linkedDocuments.data, fixedProjectId, isEngineer, readsRentals, ownProjectsOnly, userId, mayOrder, mayReadAllCases]);
 
   const needsYouRows = useMemo(() => all.flatMap((row) => {
     const result = needsYou(row, { role: realRole, userId });
@@ -663,7 +667,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     <FigureScope>
     <ListPage
       headerActionBesideOnPhone
-      headerSubtitle={!embedded && !mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly)
+      headerSubtitle={!embedded && !mayOrder && !mayReadAllCases && (ownRequestsOnly || ownProjectsOnly)
         ? (isEngineer
           ? t('description.engineer', 'Track the procurements you raised, from request through payment.')
           : t('description.projectManager', 'Procurements for projects you manage, from request through payment.'))
@@ -790,7 +794,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
             <ListState
               variant="empty"
               icon="cart"
-              title={isEngineer ? t('empty.engineer.title', "You haven't raised any procurements yet") : copy.empty(tProcurement('recordPlural', 'procurements'))}
+              title={ownRequestsOnly ? t('empty.engineer.title', "You haven't raised any procurements yet") : copy.empty(tProcurement('recordPlural', 'procurements'))}
               sub={t('procurement:procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.')}
               action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: () => navigate(newProcurementPath) } : undefined}
             />

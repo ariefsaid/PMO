@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
-const gate = vi.hoisted(() => ({ admit: false }));
+const gate = vi.hoisted(() => ({ admit: false, reports: false }));
 vi.mock('@/src/auth/usePermission', () => ({
-  usePermission: () => (action: string, entity: string) => !(action === 'view' && entity === 'billingPlan') || gate.admit,
+  usePermission: () => (action: string, entity: string) =>
+    entity === 'scheduledReport' ? gate.reports : !(action === 'view' && entity === 'billingPlan') || gate.admit,
 }));
 vi.mock('@/src/hooks/useRecordSearch', () => ({ useRecordSearch: () => ({ records: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('../CommandPalette', () => ({
@@ -15,9 +16,9 @@ vi.mock('../CommandPalette', () => ({
 import { CommandPaletteHost } from '../CommandPaletteHost';
 import { UserRole } from '@/types';
 
-const renderHost = () => render(
+const renderHost = (realRole = UserRole.ProjectManager) => render(
   <MemoryRouter>
-    <CommandPaletteHost open onClose={() => {}} returnFocusTo={null} realRole={UserRole.ProjectManager} isOperator={false}
+    <CommandPaletteHost open onClose={() => {}} returnFocusTo={null} realRole={realRole} isOperator={false}
       needsOperatorRecovery={false} orgFeatures={{ revenue: true }} userViewsEntitled={false} userViewsList={[]} />
   </MemoryRouter>,
 );
@@ -33,5 +34,14 @@ describe('command palette offers a gated page only to a reader its gate admits (
     gate.admit = true;
     renderHost();
     expect(screen.getByText('nav-finance-billing-plan')).toBeTruthy();
+  });
+  it('an Engineer-level person who manages scheduled reports finds that page by search; one who does not, does not', () => {
+    const view = renderHost(UserRole.Engineer);
+    expect(screen.queryByText('nav-administration-scheduled-reports')).toBeNull();
+    view.unmount();
+    gate.reports = true;
+    renderHost(UserRole.Engineer);
+    expect(screen.getByText('nav-administration-scheduled-reports')).toBeTruthy();
+    gate.reports = false;
   });
 });
