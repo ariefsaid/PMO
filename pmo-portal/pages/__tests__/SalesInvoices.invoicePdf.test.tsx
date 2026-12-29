@@ -128,7 +128,9 @@ it('AC-TH-001 debounced invoice search retains the analytics facade export', asy
   try {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search sales invoices' }),
       { target: { value: 'ACC-SINV-2026-00001' } });
-    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    // The search settles into the address first (250 ms), then the count it reports is the filtered one.
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
     expect(analytics.trackSearchUsed).toHaveBeenCalledWith('sales-invoices-list', 1, 'salesInvoices');
   } finally {
     cleanup();

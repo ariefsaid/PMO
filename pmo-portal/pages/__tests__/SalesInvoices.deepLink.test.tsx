@@ -405,9 +405,8 @@ describe('SalesInvoices — deep link (#787)', () => {
     salesInvoicesState.data[0] = { ...salesInvoicesState.data[0], project_id: 'project-1' };
     renderAt('/sales-invoices');
     await user.type(screen.getByRole('searchbox', { name: 'Search sales invoices' }), 'northwind build');
-    const table = screen.getByRole('table').textContent ?? '';
-    expect(table).toContain('ACC-SINV-2026-00001');
-    expect(table).not.toContain('ACC-SINV-2026-00002');
+    await waitFor(() => expect(screen.getByRole('table').textContent).not.toContain('ACC-SINV-2026-00002'));
+    expect(screen.getByRole('table').textContent).toContain('ACC-SINV-2026-00001');
   });
 
   it('AC-S05-M1 Overdue only lists the overdue unpaid invoices, oldest first', async () => {

@@ -11,7 +11,7 @@ import SalesInvoicesFilters from './sales-invoices/SalesInvoicesFilters';
 import SalesInvoicePanelDrawer from './sales-invoices/SalesInvoicePanelDrawer';
 import { createInvoiceReceiptGate, createInvoiceStatus } from './sales-invoices/salesInvoiceStatus';
 import { buildInvoiceRowMenu } from './sales-invoices/salesInvoiceRowMenu';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { TaxBasisLabel } from '@/src/components/blocks/figures';
@@ -163,6 +163,8 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   // Search and status live in the list URL so a record address can retain and restore the exact context.
   const urlFilters = useUrlFilters(['q', 'status', 'attribution']);
   const search = urlFilters.values.q;
+  const [searchResetKey, resetSearchBox] = useReducer((n: number) => n + 1, 0);
+  const clearFilters = () => { resetSearchBox(); urlFilters.clear(); };
   const requestedCustomerId = searchParams.get('customer');
   const selectedCustomer = requestedCustomerId
     ? customerOptionsQuery.data?.find((option) => option.value === requestedCustomerId) ?? null
@@ -601,7 +603,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
             }}
             search={search}
             onSearchChange={(v) => updateListParam('q', v)}
-            onClearFilters={() => urlFilters.clear()}
+            onClearFilters={clearFilters}
             shownCount={filtered.length}
             totalCount={all.length}
             requestedCustomerId={requestedCustomerId}
@@ -705,6 +707,8 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       searchConfig={{
         value: search,
         onChange: (value) => updateListParam('q', value),
+        settled: true,
+        resetKey: searchResetKey,
         placeholder: t('financeCopy.searchInvoices', 'Search invoices…'),
         ariaLabel: t('financeCopy.searchSalesInvoices', 'Search sales invoices'),
         searchSurface: 'sales-invoices-list',
@@ -856,7 +860,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           recordName={t('finance:recordPlural', 'invoices')}
           filteredEmpty={all.length > 0 ? {
             message: searchParams.get('overdue') === 'true' && !organizationToday ? t('finance:receivables.overdueUnavailable', 'Overdue results are unavailable') : undefined,
-            onClearFilters: () => urlFilters.clear(),
+            onClearFilters: clearFilters,
           } : undefined}
         tableId="salesinvoices-table" />}
         </div>

@@ -90,7 +90,7 @@ const PayablesPage: React.FC = () => {
   // is URL-owned the same way (#3232).
   const { values, setFilter, setFilters } = useUrlFilters(['q', 'overdue', 'supplier', 'project', 'group', 'status']);
   const search = values.q;
-  const setSearch = (value: string) => setFilter('q', value);
+  const setSearch = (value: string) => setFilter('q', value, { replace: true });
   const overdueFilter = values.overdue === 'true';
   const statusFilter = values.status;
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
@@ -339,6 +339,7 @@ const PayablesPage: React.FC = () => {
       searchConfig={{
         value: search,
         onChange: setSearch,
+        settled: true,
         placeholder: t('financeHub:hub.searchPayables', 'Search payables'),
         ariaLabel: t('financeHub:hub.searchPayables', 'Search payables'),
         searchSurface: 'finance-payables',

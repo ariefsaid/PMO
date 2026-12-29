@@ -1,6 +1,6 @@
 vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: () => null }));
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -329,7 +329,7 @@ describe('Sales invoices — floor (sales-invoices-list)', () => {
 
     await user.clear(screen.getByRole('searchbox', { name: 'Search sales invoices' }));
 
-    expect(screen.getByRole('table').textContent).toContain('INV-A');
+    await waitFor(() => expect(screen.getByRole('table').textContent).toContain('INV-A'));
   });
 
   it('DS-7: the invoice overdue longest is the first row, without any filter', () => {

@@ -202,6 +202,7 @@ describe('#731 the money lists are exportable', () => {
     renderPage(<SalesInvoices />);
     const user = userEvent.setup();
     await user.type(screen.getByRole('searchbox', { name: /search sales invoices/i }), 'zzz-no-match');
+    await screen.findByText('No invoices match these filters.');
     expect(await openExport(user)).toBeDisabled();
   });
 });

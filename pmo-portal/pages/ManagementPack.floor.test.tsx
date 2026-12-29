@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -159,20 +159,20 @@ describe('Finance reports floor controls', () => {
     expect(new URLSearchParams(route()?.split('?')[1]).has('to')).toBe(false);
   });
 
-  it('floor: Search projects filters rows by client and updates the result count', () => {
+  it('floor: Search projects filters rows by client and updates the result count', async () => {
     renderPage();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'Client Beta' } });
+    await waitFor(() => expect(screen.queryByText('Alpha')).not.toBeInTheDocument());
     expect(projectCell('Beta')).toBeInTheDocument();
-    expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
     expect(screen.getByText('Showing 1 of 2')).toBeInTheDocument();
   });
 
-  it('floor: Search projects finds a project by the manager name carried in the pack', () => {
+  it('floor: Search projects finds a project by the manager name carried in the pack', async () => {
     h.query.data = buildManagementPack({ ...facts, projects: [{ ...project('p1', 'Alpha', 'u-pm'), project_manager_name: 'Pack Manager' }, project('p2', 'Beta', 'u-other')] });
     renderPage();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'Pack Manager' } });
+    await waitFor(() => expect(screen.queryByText('Beta')).not.toBeInTheDocument());
     expect(projectCell('Alpha')).toBeInTheDocument();
-    expect(screen.queryByText('Beta')).not.toBeInTheDocument();
   });
 
   it('floor: Export row sends only its project and a suffixed file stem to the exporter', async () => {
@@ -215,4 +215,16 @@ describe('Finance reports floor controls', () => {
     await userEvent.setup().click(within(hiddenLine).getByRole('link', { name: 'Open invoices' }));
     expect(route()).toBe('/finance/receivables');
   });
+});
+
+it('#2078 the project search reopens from the address and is written once typing settles', async () => {
+  render(<MemoryRouter initialEntries={['/finance/reports?from=2026-03&q=Beta']}><ToastProvider><CurrentLocation /><ManagementPack /></ToastProvider></MemoryRouter>);
+  const box = screen.getByRole('searchbox', { name: 'Search projects' });
+  expect(box).toHaveValue('Beta');
+  expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
+  fireEvent.change(box, { target: { value: '' } });
+  expect(screen.getByLabelText('Current location')).toHaveTextContent('q=Beta');
+  await waitFor(() => expect(screen.getByLabelText('Current location')).toHaveTextContent('/finance/reports?from=2026-03'));
+  await waitFor(() => expect(screen.getByLabelText('Current location')).not.toHaveTextContent('q='));
+  expect(projectCell('Alpha')).toBeInTheDocument();
 });
