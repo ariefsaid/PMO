@@ -262,3 +262,56 @@ describe('isAmbiguousCommaNumber', () => {
     for (const no of ['1,200.50', '1,234,567', '12,34', '12,3456', '12345', '1.234', '1234,567']) expect(isAmbiguousCommaNumber(no), no).toBe(false);
   });
 });
+
+/** #2748: what the paste parser accepts, refuses and shows, pinned before it moved to the one decimal module. */
+describe('budget paste decimals (characterisation)', () => {
+  const longZeros = '0'.repeat(100);
+
+  it.each([
+    ['1', '1.00'], ['1.5', '1.50'], ['007', '7.00'], ['0.01', '0.01'], ['\u00a01.5\t', '1.50'],
+    ['1,234,567.89', '1234567.89'], ['001,234', '1234.00'],
+    ['12,345', '12345.00'], // a comma always groups, so an Indonesian comma decimal reads as thousands
+    ['1.500', '1.50'], // a dot is always the decimal mark, so Indonesian grouping reads as a decimal
+    [`2.34${longZeros}`, '2.34'], [`${longZeros}5`, '5.00'],
+    ['999,999,999,999.99', '999999999999.99'],
+  ])('reads %j as %s', (raw, shown) => {
+    expect(parsePasteAmount(raw)).toBe(shown);
+    expect(multiplyPasteAmount(raw, '1')).toBe(shown);
+    expect(multiplyPasteAmount('1', raw)).toBe(shown);
+  });
+
+  it.each([
+    '', '   ', '0', '0.00', '0,000', '-1', '-0', '+1', '- 1', '(1)', '.5', '5.', '1,5', '1,50', '1.234,50', '1.234.567', '1234,567',
+    '1,2345', '1,,234', ',123', '1 234', '1e3', '0x10', 'NaN', 'Rp 5', '12.345', '0.005', `1.${longZeros}1`,
+    '1000000000000', '9007199254740993', `1${' '.repeat(128)}`,
+  ])('refuses %j', (raw) => {
+    expect(parsePasteAmount(raw)).toBeNull();
+    expect(multiplyPasteAmount(raw, '1')).toBeNull();
+    expect(multiplyPasteAmount('1', raw)).toBeNull();
+  });
+
+  it.each([
+    ['0.005', '2', '0.01'], ['0.125', '8', '1.00'], ['1,000', '1,000.50', '1000500.00'], ['0.00000001', '1,000,000', '0.01'],
+    ['333333333333.33', '3', '999999999999.99'],
+  ])('multiplies %j by %j to exactly %s', (quantity, rate, shown) => expect(multiplyPasteAmount(quantity, rate)).toBe(shown));
+
+  it.each([['0.005', '1'], ['0.333', '0.1'], ['1000000', '1000000'], [`0.${longZeros}1`, `0.${longZeros}1`]])(
+    'refuses the product %j x %j instead of rounding or overflowing', (quantity, rate) => expect(multiplyPasteAmount(quantity, rate)).toBeNull());
+
+  it('names the faulty cell, and separates a blank, a bad number and a bad product', () => {
+    const cells = [['', '2'], ['0', '2'], ['-1', '1.234,50'], ['2', ' '], ['0.005', '1'], ['0.005', '2'], ['1,5', '']];
+    const preview = previewPasteRows(
+      rows(...cells.map((pair) => ['Labor', ...pair])), mapping({ amount: null, quantity: 1, rate: 2 }), false, 'quantity-rate', {},
+    );
+    expect(preview.rows.map((row) => [row.amount, row.errors.map((error) => `${error.field}:${error.code}`)])).toEqual([
+      [null, ['quantity:required']],
+      [null, ['quantity:invalid-quantity']],
+      [null, ['quantity:invalid-quantity', 'rate:invalid-rate']],
+      [null, ['rate:required']],
+      [null, ['amount:invalid-product']],
+      ['0.01', []],
+      [null, ['quantity:invalid-quantity', 'rate:required']],
+    ]);
+    expect(preview.totalCents).toBe(1n);
+  });
+});
