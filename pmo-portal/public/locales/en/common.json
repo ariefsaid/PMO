@@ -2989,7 +2989,7 @@
   "oauthConsent": {
     "allow": "Allow",
     "brand": "PMO Portal",
-    "decideError": "Your answer could not be sent.",
+    "decideError": "Your answer could not be sent. Check your connection and try again.",
     "deny": "Deny",
     "explain": "{{client}} will be able to read and change PMO records as you, with exactly your permissions. It can do nothing you cannot do yourself.",
     "loadError": "This sign-in request could not be loaded.",
