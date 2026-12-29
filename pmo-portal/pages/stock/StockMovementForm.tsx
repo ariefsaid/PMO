@@ -4,6 +4,7 @@ import { safeTrack, trackJobDone, trackJobStarted, type JobId } from '@/src/lib/
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';
+import { typedMatch } from '@/src/lib/typedMatch';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
@@ -14,6 +15,7 @@ import { ProjectSearchField, type ProjectChoice } from '@/src/components/project
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 import { StockReturnSourcePicker } from './StockReturnSourcePicker';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
+import { StoreKeptBy } from '@/src/components/stock/StoreKeptBy';
 import { WorkItemSelect } from '@/src/components/stock/WorkItemSelect';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -36,7 +38,7 @@ import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import {
-  useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
+  useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockKeepers, useStockUnits, useStockWarehouses,
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
 import { AppError } from '@/src/lib/appError';
@@ -128,7 +130,14 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const isAdmin = realRole === 'Admin';
   const canSeeCost = may('create', 'stockItem'); // rank >= 20 reads cost back (FR-STK-063)
   const mine = useMyStockLocations(true, { skipAdmin: true });
+  const keepers = useStockKeepers(!isAdmin); // the read `mine` already makes, not a second one
   const usable = useMemo(() => (warehouses.data ?? []).filter((w) => isAdmin || mine.keeps(w.id)), [warehouses.data, isAdmin, mine]);
+  // #3845: typing a store that somebody else keeps says who. A store with no keeper keeps the standard text.
+  const storeKeptBy = (query: string) => {
+    const typed = kindNow !== 'receive' || isAdmin ? undefined
+      : typedMatch((warehouses.data ?? []).filter((w) => !mine.keeps(w.id) && (keepers.data ?? []).some((k) => k.warehouse_id === w.id)), query, (w) => [w.name, w.code]);
+    return typed ? <StoreKeptBy store={typed.name} warehouseId={typed.id} /> : undefined;
+  };
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
   // Client-supplied material carries a zero-cost tag: it is marked on the line and its cost is fixed at zero, never asked.
   const clientTag = (l: LineState) => { const tagId = l.itemId ? itemById.get(l.itemId)?.tag_id : null; return tagId ? (tags.data ?? []).find((g) => g.id === tagId && g.zero_cost) : undefined; };
@@ -359,6 +368,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                   warehouses={usable}
                   placeholder={t('form.warehousePlaceholder')}
                   error={fieldErrors.warehouse}
+                  emptyMessage={storeKeptBy}
                 />
                 {warehouseDiffers && <p role="status" className="mt-1 text-control" data-testid="return-warehouse-differs">{warehouseDiffers}</p>}
               </div>

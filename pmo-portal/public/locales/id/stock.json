@@ -499,6 +499,8 @@
     "fromWarehouse": "Dari gudang",
     "toWarehouse": "Ke gudang",
     "warehousePlaceholder": "Pilih gudang",
+    "storeKeptBy": "{{store}} dikelola {{keepers}}. Hanya penjaga lokasi yang menerima barang di sini.",
+    "storeKeptByOther": "{{store}} dikelola penjaga lain. Hanya penjaga lokasi yang menerima barang di sini.",
     "returnWarehouseDiffers": "Material yang dikeluarkan dari {{from}} akan dikembalikan ke {{to}}.",
     "project": "Proyek",
     "projectPlaceholder": "Pilih proyek",
@@ -1018,6 +1020,9 @@
     "receiver": "Penerima (opsional)",
     "receiverNone": "Siapa pun penjaga tujuan",
     "receiverHelp": "Pilih orang yang akan menghitung barang saat tiba: penjaga gudang tujuan atau akun lapangan. Anda tidak bisa memilih diri sendiri.",
+    "receiverExcluded": "{{name}} bukan penjaga gudang tujuan dan tidak memakai akun lapangan, jadi tidak bisa dipilih.",
+    "receiverNoMatch": "Tidak ada orang yang cocok dengan “{{query}}”. Penerima harus penjaga gudang tujuan atau pemegang akun lapangan.",
+    "receiverKeepersOnly": "Sebagai pengawas lapangan Anda mengirim ke penjaga gudang tujuan.",
     "viewOnly": "Anda melihat sebagai peran lain, jadi tidak ada yang bisa dikirim.",
     "noAccess": {
       "title": "Anda tidak memiliki akses ke transfer stok",

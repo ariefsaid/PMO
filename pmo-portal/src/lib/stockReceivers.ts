@@ -1,4 +1,6 @@
 import { isLightAccount } from '@/src/auth/lightAccount';
+import type { NamedAccount } from '@/src/lib/personLabel';
+import { typedMatch } from '@/src/lib/typedMatch';
 
 type Candidate = { id: string; is_active?: boolean | null; status?: string | null; built_in_role?: string | null };
 
@@ -13,6 +15,15 @@ export function receiverCandidates<P extends Candidate>(
   // #3404: a disabled account is someone who has left; `status` is the org profile's own flag.
   return profiles.filter((p) => p.id !== senderId && p.is_active !== false && p.status !== 'disabled'
     && (keeps.has(p.id) || isLightAccount(p) || (p.id === supervisorId && p.built_in_role === 'site_supervisor')));
+}
+
+/**
+ * #3845: the person the sender typed who may not be named, so the picker can say why instead of "no match". A person who has
+ * left and the sender are not named here: the reason for them is another one.
+ */
+export function excludedReceiver<P extends Candidate & NamedAccount>(profiles: P[], candidates: { id: string }[], senderId: string, query: string): P | undefined {
+  const offered = new Set(candidates.map((c) => c.id));
+  return typedMatch(profiles.filter((p) => p.id !== senderId && !offered.has(p.id) && p.is_active !== false && p.status !== 'disabled'), query, (p) => [p.full_name, p.email]);
 }
 
 /** The receiver a transfer starts with: the destination's site supervisor when they are among the candidates, else nobody (the keeper then receives). */
