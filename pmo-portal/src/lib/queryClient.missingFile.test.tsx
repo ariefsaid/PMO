@@ -27,6 +27,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  globalThis.__pmoMissedPageFiles!.clear();
   queryClient.clear();
   window.sessionStorage.clear();
   Object.defineProperty(window, 'location', { value: realLocation, configurable: true });
@@ -44,6 +45,7 @@ it('keeps the heading and the loading state while a repository file is late, the
 });
 
 it('reloads once for a repository file that does not arrive, and shows the reload message when it fails again', async () => {
+  globalThis.__pmoMissedPageFiles!.add(missing.message);
   const load = vi.fn(async (): Promise<{ list: () => Promise<string> }> => { throw missing; });
   const people = lazyRepository(load, { list: true });
   show(() => people.list());
@@ -61,6 +63,13 @@ it('reloads once for a repository file that does not arrive, and shows the reloa
   expect(reload).toHaveBeenCalledTimes(1);
 });
 
+it('leaves a file that no page part owns to the part that asked for it, as before', async () => {
+  show(async () => { throw missing; });
+  expect(await screen.findByText('Rows could not be read')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'People' })).toBeInTheDocument();
+  expect(reload).not.toHaveBeenCalled();
+});
+
 it('leaves any other failed read to the part that asked for it', async () => {
   show(async () => { throw Object.assign(new Error('permission denied'), { code: '42501' }); });
   expect(await screen.findByText('Rows could not be read')).toBeInTheDocument();
@@ -69,6 +78,7 @@ it('leaves any other failed read to the part that asked for it', async () => {
 });
 
 it('keeps rows that are already on the screen when a later read misses its file', async () => {
+  globalThis.__pmoMissedPageFiles!.add(missing.message);
   queryClient.setQueryData(['part'], 'Two people', { updatedAt: 1 });
   const read = vi.fn(async (): Promise<string> => { throw missing; });
   show(read);

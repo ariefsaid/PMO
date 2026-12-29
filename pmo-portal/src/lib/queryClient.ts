@@ -4,7 +4,7 @@ import { isReadTimeout } from '@/src/lib/supabase/readTimeoutFetch';
 import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { viewOnlyGate } from '@/src/auth/viewOnlyGate';
 import { safeTrack } from '@/src/lib/analytics/safeTrack';
-import { isChunkLoadError, reloadOnceForChunkError } from './chunkReload';
+import { isChunkLoadError, isMissedPageFile, reloadOnceForChunkError } from './chunkReload';
 import { guardedRead, releaseHeldReads } from './readRepeatGuard';
 
 // A read the database refused (permission denied, expired/invalid token, 401/403) answers the same again: ask once.
@@ -22,10 +22,11 @@ export function retryUnlessRefused(failureCount: number, error: unknown): boolea
 }
 
 /**
- * #3289: a page shows without its repository files, so a file that does not download fails the first read that needs it.
- * That is still a page part that did not load, not a refused read. Rows that are already on the screen stay.
+ * #3289: a page part shows without its repository files, so a file that does not download fails the first read that needs it.
+ * That is still a page part that did not load, so it takes the reload message, not the message of a refused read. A file that
+ * no page part owns stays with the read that asked for it. Rows that are already on the screen stay.
  */
-const missesItsFile = (error: unknown, query: Pick<Query, 'state'>): boolean => query.state.data === undefined && isChunkLoadError(error);
+const missesItsFile = (error: unknown, query: Pick<Query, 'state'>): boolean => query.state.data === undefined && isMissedPageFile(error);
 
 // Shared singleton (ADR-0005, target-arch §9): lists are fresh 45s, kept 5m, retry once unless refused.
 export const queryClient = new QueryClient({

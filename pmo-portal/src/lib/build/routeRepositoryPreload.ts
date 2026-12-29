@@ -153,7 +153,8 @@ export class RouteRepositoryGraph {
 /**
  * Route/section code and its implementation modules download in the SAME wave, and the route shows as soon as its own code
  * is here (#3289). A repository file that is late keeps only the reads that need it in their loading state. One that fails
- * is dropped here: `lazyRepository` asks for it again, and `queryClient` takes a read that still misses it to the reload message.
+ * is noted here: `lazyRepository` asks for it again, and `queryClient` takes a read that still misses it to the reload message.
+ * The shell's own extras (menu, search, notices) are never noted: they must not take the page away.
  */
 export function transformRouteImports(code: string, file: string, graph: RouteRepositoryGraph): string | null {
   if (file.includes('/src/lib/repositories/') || file.includes('/src/lib/build/')) return null;
@@ -196,8 +197,10 @@ export function transformRouteImports(code: string, file: string, graph: RouteRe
   // Each implementation import is emitted once per source module, even when many
   // routes share it. Repeating Vite's preload dependency arrays would inflate first load.
   const factories = [...loaders.keys()].map((module) => '() => import(' + JSON.stringify(module) + ')');
+  const optional = file === path.join(graph.root, 'App.tsx') || (/\/src\/(lib|components\/(shell|panel|blocks))\//.test(file.replaceAll('\\', '/')) && !file.endsWith('lightPages.ts'));
+  const missed = optional ? '() => undefined' : '(error) => { globalThis.__pmoMissedPageFiles?.add(error?.message); }';
   return 'const ' + prefix + 'Loaders = [' + factories.join(',') + '];\n'
-    + 'const ' + prefix + ' = (route, ids) => { for (const id of ids) ' + prefix + 'Loaders[id]().catch(() => undefined); return route; };\n' + code;
+    + 'const ' + prefix + ' = (route, ids) => { for (const id of ids) ' + prefix + 'Loaders[id]().catch(' + missed + '); return route; };\n' + code;
 }
 
 export function routeRepositoryPreload(root: string): Plugin {

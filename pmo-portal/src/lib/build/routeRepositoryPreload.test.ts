@@ -100,9 +100,9 @@ describe('route-owned repository loading', () => {
   });
 
   /** Opens the transformed route with a download that the test settles by hand. */
-  function openByHand() {
+  function openByHand(from = 'App.tsx') {
     const { root, graph } = fixture();
-    const transformed = transformRouteImports("const open = () => import('./pages/Own');", path.join(root, 'App.tsx'), graph)!;
+    const transformed = transformRouteImports("const open = () => import('./pages/Own');", path.join(root, from), graph)!;
     const downloads = new Map<string, { resolve: (value: object) => void; reject: (error: Error) => void }>();
     const load = vi.fn((file: string) => new Promise<object>((resolve, reject) => { downloads.set(file, { resolve, reject }); }));
     const open = new Function('load', transformed.replaceAll('import(', 'load(') + '; return open;')(load) as () => Promise<object>;
@@ -119,8 +119,10 @@ describe('route-owned repository loading', () => {
     data().resolve({});
   });
 
-  it('returns the route when a repository file fails, and leaves no unhandled rejection (#3289)', async () => {
-    const { open, page, data } = openByHand();
+  it.each([['App.tsx', false], ['pageParts.tsx', true]])('returns the route when a repository file of %s fails, leaves no unhandled rejection, and notes it for the reload message: %s (#3289)', async (from, noted) => {
+    const { open, page, data } = openByHand(from);
+    const missed = new Set<string>();
+    vi.stubGlobal('__pmoMissedPageFiles', missed);
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);
     const pending = open();
@@ -130,7 +132,9 @@ describe('route-owned repository loading', () => {
     await expect(pending).resolves.toBe(own);
     await new Promise((resolve) => setTimeout(resolve, 0));
     process.off('unhandledRejection', unhandled);
+    vi.unstubAllGlobals();
     expect(unhandled).not.toHaveBeenCalled();
+    expect([...missed]).toEqual(noted ? ['Failed to fetch dynamically imported module'] : []);
   });
 
   it('still rejects when the route file itself fails (#3289)', async () => {
