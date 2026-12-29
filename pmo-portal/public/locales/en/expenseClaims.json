@@ -43,6 +43,8 @@
     "lineGroup": "Expense line {{number}}",
     "total": "Total",
     "saveDraft": "Save draft",
+    "restored": "Your unsaved claim from {{time}} is back.",
+    "startOver": "Start over",
     "submit": "Submit claim",
     "submitting": "Submitting…",
     "submitFailed": "Saved as a draft, not submitted",

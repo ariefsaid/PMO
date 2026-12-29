@@ -29,6 +29,8 @@
   },
   "heading": "New procurement",
   "details": "Procurement details",
+  "restored": "Your unsaved request from {{time}} is back.",
+  "startOver": "Start over",
   "titleField": "Title",
   "titleRequired": "A procurement title is required.",
   "project": "Project",

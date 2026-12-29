@@ -446,6 +446,8 @@
   "form": {
     "saveDraft": "Save draft",
     "draftSaved": "Draft saved",
+    "restored": "Your unsaved entry from {{time}} is back.",
+    "startOver": "Start over",
     "issuedTo": "Issued to {{order}}",
     "unknownKind": "Unknown document kind",
     "unknownKindSub": "Use Receive, Stock transfer, Issue, Stock return, Stock count or Adjustment from the Stock page.",
