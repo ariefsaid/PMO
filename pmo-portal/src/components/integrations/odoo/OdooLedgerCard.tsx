@@ -94,7 +94,9 @@ export function OdooLedgerCard() {
                 </p>
               )}
               {!blocker && !differs && !canSwitch && (
-                <p role="status" className="text-sm text-muted-foreground">{t('odooLedger.card.askAdmin', 'The figures match. An Admin can move to the Odoo ledger.')}</p>
+                <p role="status" className="text-sm text-muted-foreground">{h.stockCostsHeld > 0
+                  ? t('odooLedger.card.askAdminHeld', 'An Admin can move to the Odoo ledger.')
+                  : t('odooLedger.card.askAdmin', 'The figures match. An Admin can move to the Odoo ledger.')}</p>
               )}
               {canSwitch && (
                 <div className="flex flex-wrap items-center gap-2">

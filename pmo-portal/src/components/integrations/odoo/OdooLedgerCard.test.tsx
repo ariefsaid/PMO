@@ -67,6 +67,15 @@ describe('OdooLedgerCard', () => {
     expect(screen.queryByText('Matches Odoo')).not.toBeInTheDocument();
   });
 
+  it('#1507: a cost that waits takes "The figures match" away for a role that cannot switch, and keeps who can', async () => {
+    h.health.mockResolvedValue(health({ stockCostsHeld: 3, stockHeld: { lines: 3, productCount: 1, products: ['Sand'] } }));
+    mount('Finance');
+    expect(await screen.findByText('An Admin can move to the Odoo ledger.')).toBeInTheDocument();
+    expect(screen.queryByText(/The figures match/)).not.toBeInTheDocument();
+    await financeTestI18n.changeLanguage('id');
+    expect(await screen.findByText('Admin dapat pindah ke buku besar Odoo.')).toBeInTheDocument();
+  });
+
   it('catching up: the button is disabled and the reason is next to it', async () => {
     h.health.mockResolvedValue(health({ caughtUp: false, state: 'catching-up' }));
     mount('Admin');

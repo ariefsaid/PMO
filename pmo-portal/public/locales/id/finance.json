@@ -1112,6 +1112,7 @@
       "differsAdmin": "PMO dan Odoo berbeda pada akun di atas. Anda tetap dapat pindah ke buku besar Odoo dengan menuliskan mengapa selisihnya dapat diterima.",
       "differsOther": "PMO dan Odoo berbeda pada akun di atas. Admin dapat pindah ke buku besar Odoo setelah menjelaskan selisihnya.",
       "askAdmin": "Angkanya cocok. Admin dapat pindah ke buku besar Odoo.",
+      "askAdminHeld": "Admin dapat pindah ke buku besar Odoo.",
       "switchExplained": "Pindah ke buku besar Odoo dengan alasan",
       "switch": "Pindah ke buku besar Odoo",
       "confirmTitle": "Pindah ke buku besar Odoo",

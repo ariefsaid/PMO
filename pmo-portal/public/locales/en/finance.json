@@ -1113,6 +1113,7 @@
       "differsAdmin": "PMO and Odoo differ on the accounts above. You can still move to the Odoo ledger by writing down why the difference is acceptable.",
       "differsOther": "PMO and Odoo differ on the accounts above. An Admin can move to the Odoo ledger after explaining the difference.",
       "askAdmin": "The figures match. An Admin can move to the Odoo ledger.",
+      "askAdminHeld": "An Admin can move to the Odoo ledger.",
       "switchExplained": "Move to the Odoo ledger with a reason",
       "switch": "Move to the Odoo ledger",
       "confirmTitle": "Move to the Odoo ledger",

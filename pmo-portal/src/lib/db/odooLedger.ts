@@ -26,7 +26,7 @@ export interface OdooAmountGroup extends OdooDebitCredit { count: number }
 export interface OdooUnmappedGroup extends OdooAmountGroup { accounts: string[] }
 /** `accounts`: the names of the Odoo cost accounts no project is linked to. */
 export interface OdooUnlinkedGroup extends OdooAmountGroup { accounts?: string[] }
-/** Lines whose product has neither a category nor an expense account in Odoo; their cost is not counted yet. At most 20 names. */
+/** The products of the lines counted in `stockCostsHeld`; their cost is not counted yet. At most 20 names. */
 export interface OdooStockHeld { lines: number; productCount: number; products: string[] }
 export interface OdooLedgerHealth {
   state: OdooLedgerState;
@@ -39,8 +39,9 @@ export interface OdooLedgerHealth {
   unmapped: OdooUnmappedGroup | null;
   unattributed: OdooAmountGroup | null;
   unlinked: OdooUnlinkedGroup | null;
-  /** Issued-material costs PMO holds because their product has no expense account (#1507). */
+  /** Issued-material costs PMO holds because no expense account was found for them (#1507). */
   stockCostsHeld: number;
+  /** The names behind that count, for the whole organisation's ledger only (#2340). */
   stockHeld: OdooStockHeld | null;
 }
 

@@ -140,7 +140,13 @@ function harness(prepare: (fake: FakeOdoo) => void, o: Opts = {}) {
       return jsonResponse(o.stockApplyChanged ?? n);
     } },
     supabaseRpc('mark_odoo_stock_cost_census_seen', (c) => { stockCensus.seen.push((c.bodyJson as { p_line_ids: string[] }).p_line_ids); return jsonResponse(null); }),
-    supabaseRpc('finish_odoo_stock_cost_census', (c) => { stockCensus.finish.push({ expected: (c.bodyJson as { p_expected_lines: number | null }).p_expected_lines }); return jsonResponse(0); }),
+    supabaseRpc('finish_odoo_stock_cost_census', (c) => {
+      stockCensus.finish.push({ expected: (c.bodyJson as { p_expected_lines: number | null }).p_expected_lines });
+      const seen = new Set(stockCensus.seen.flat());
+      for (const id of heldStore.keys()) if (!seen.has(String(id))) heldStore.delete(id);
+      stockCensus.seen.length = 0;
+      return jsonResponse(0);
+    }),
     supabaseSelect('odoo_stock_cost_checks', () => jsonResponse(o.stockLastCheckAt ? [{ checked_at: o.stockLastCheckAt, status: o.stockLastCheckStatus ?? 'matches' }] : [])),
     supabaseSelect('odoo_stock_cost_held_lines', (c) => {
       const after = (c.url.searchParams.get('id') ?? '').replace(/^gt\./, '');
@@ -606,12 +612,11 @@ describe('runLedgerPass — #2282 issued material cost kind (AC-IMC-001, 004, 00
     assertEquals(h.snapshots[0].filter((r) => r.source_report === 'Odoo stock issue').map((r) => [r.project_id, r.account, r.net]), [[P1, '5200', 240]]);
   });
 
-  it('AC-IMC-001 an account the directory has not mirrored holds the stock kind and says so; the GL result is intact', async () => {
+  it('AC-IMC-001 an account the directory has not mirrored holds that line and says so; the GL result is intact', async () => {
     const h = harness((fake) => { fake.seed('account.move.line', [line(1)]); seedStock(fake, [issue(31)]); }, { accounts: { '501': '5100' }, inventory: true });
     const out = await withFetchMock(h.routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
-    assertEquals([out.rows, out.caughtUp, out.stalled, out.held, out.stockCaughtUp], [1, true, 'account', 1, false]);
-    assertEquals(h.stockApplies.length, 0);
-    assertEquals(h.getStockCursor(), undefined);
+    assertEquals([out.rows, out.caughtUp, out.stalled, out.stockHeld, out.stockCaughtUp, out.stockCheck], [1, true, undefined, 1, true, 'held']);
+    assertEquals([h.stockStore.size, [...h.heldStore.keys()]], [0, [31]]);
   });
 
   it('AC-IMC-001 #2340 a product with no category and no expense account holds its own lines; one audit event names the product and the remedy', async () => {
@@ -711,19 +716,29 @@ describe('runLedgerPass — #2282 issued material cost kind (AC-IMC-001, 004, 00
     assertEquals([h.stockStore.size, h.heldStore.size], [2, 1]);
   });
 
-  it('#2340 every other fault still stops the feed: a category without an expense account, an account not mirrored, a product Odoo does not return', async () => {
-    const faults: Array<[string, Record<string, unknown>[], Record<string, unknown>[]]> = [
-      ['a category without an expense account', [CEMENT, { ...SAND, categ_id: [6, 'Bare'] }], [{ id: 6, name: 'Bare', property_account_expense_categ_id: false }]],
-      ['an account the directory has not mirrored', [CEMENT, { ...SAND, property_account_expense_id: [999, '9999'] }], []],
-      ['a product Odoo does not return', [CEMENT], []],
+  it('#1507 every other line without an account holds only itself too: a category without an expense account, an account not mirrored, a product Odoo does not return', async () => {
+    const own = { general_account_id: [999, '9999 New'] };
+    const faults: Array<[string, Record<string, unknown>[], Record<string, unknown>[], Record<string, unknown>, string]> = [
+      ['a category without an expense account', [CEMENT, { ...SAND, categ_id: [6, 'Bare'] }], [{ id: 6, name: 'Bare', property_account_expense_categ_id: false }], {}, 'Loose Sand'],
+      ['a product account the directory has not mirrored', [CEMENT, { ...SAND, property_account_expense_id: [999, '9999'] }], [], {}, 'Loose Sand'],
+      ['a line account the directory has not mirrored', [CEMENT, SAND], [], own, 'Loose Sand'],
+      ['a product Odoo does not return', [CEMENT], [], {}, 'product 78'],
     ];
-    for (const [name, products, categories] of faults) {
-      const h = harness((fake) => { seedStock(fake, [issue(31), sand(32)]); fake.seed('product.product', products); fake.seed('product.category', categories); }, { accounts, inventory: true });
+    for (const [name, products, categories, over, held] of faults) {
+      const h = harness((fake) => { seedStock(fake, [issue(31), sand(32, over), issue(33)]); fake.seed('product.product', products); fake.seed('product.category', categories); }, { accounts, inventory: true });
       const routes = [supabaseRpc('log_audit', () => new Response(null, { status: 204 })), ...h.routes];
       const out = await withFetchMock(routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
-      assertEquals([out.stalled, out.held, out.stockCaughtUp, out.stockHeld, out.stockCheck, h.stockStore.size, h.heldStore.size, h.getStockCursor()],
-        ['account', 1, false, undefined, undefined, 0, 0, undefined], name);
+      assertEquals([out.stalled, out.held, out.stockCaughtUp, out.stockHeld, out.stockCheck], [undefined, undefined, true, 1, 'held'], name);
+      assertEquals([[...h.stockStore.keys()], [...h.heldStore.values()].map((r) => [r.analytic_line_id, r.product_name])], [['31', '33'], [[32, held]]], name);
     }
+  });
+
+  it('#1507 a held line that Odoo deleted stops waiting with the next daily census', async () => {
+    const { h, pass } = oneBareProduct();
+    await pass();
+    await odooCall(h.fake)('account.analytic.line', 'unlink', { ids: [32] });
+    const out = await pass({ now: () => new Date('2026-11-15T09:30:00Z') });
+    assertEquals([h.heldStore.size, out.stockHeld, out.stockCheck], [0, undefined, 'matches']);
   });
 
   it('#2340 a budget that ends before the held lines are read again is not "caught up" and records no check', async () => {
