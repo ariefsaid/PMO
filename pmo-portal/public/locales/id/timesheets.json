@@ -51,12 +51,12 @@
     "heading": "Antrean persetujuan tim",
     "bulkFailedLabel": "Minggu ini tidak dapat disetujui",
     "bulkFailedLead": "Minggu ini tidak dapat disetujui (pemisahan tugas atau data usang). Tetap dipilih agar Anda dapat mencoba lagi.",
-    "selectTimesheets": "Pilih timesheet",
+    "selectTimesheets": "Pilih lembar waktu",
     "awaiting": "{{total}} menunggu Anda",
     "empty": "Tidak ada yang menunggu Anda",
     "emptySub": "$t(common:terms.timesheet) yang diajukan anggota tim akan muncul di sini untuk ditinjau.",
     "showHours": "Tampilkan jam untuk {{name}}",
-    "returnSubject": "Timesheet {{name}}"
+    "returnSubject": "Lembar waktu {{name}}"
   },
   "discardWeek": {
     "title": "Buang perubahan yang belum disimpan?",

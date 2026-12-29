@@ -125,8 +125,8 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     renderPage();
 
     expect(screen.getByText(/Wait for the organization currency to load before using these actions/)).toBeInTheDocument();
-    const upload = screen.getByRole('button', { name: 'Upload rates' });
-    const newRate = screen.getByRole('button', { name: 'New rate' });
+    const upload = screen.getByRole('button', { name: 'Upload file' });
+    const newRate = screen.getByRole('button', { name: 'Add one rate' });
     expect(upload).toBeDisabled();
     expect(newRate).toBeDisabled();
     expect(upload).toHaveAttribute('aria-describedby', 'fx-actions-unavailable');
@@ -174,7 +174,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
 
   it('AC-FX-007 connects Upload to preview and saves once with committed counts', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Upload rates' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload file' }));
     const input = screen.getByLabelText(/Choose BI Excel or date,rate CSV/);
     const file = new File(['date,rate\n2026-10-12,16234.56'], 'rates.csv', { type: 'text/csv' });
     fireEvent.change(input, { target: { files: [file] } });
@@ -186,13 +186,13 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
       expect(h.upsert).toHaveBeenCalledWith([{ rate_date: '2026-10-12', rate: 16234.56 }]),
     );
     expect((await screen.findAllByText(/Rates saved: 1 new, 0 changed, 0 unchanged/i)).some((node) => node.getAttribute('role') === 'status')).toBe(true);
-    expect(screen.queryByRole('dialog', { name: 'Upload rates' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Upload file' })).not.toBeInTheDocument();
   });
 
   it('AC-FX-009 looks up an existing date before writing and Cancel restores the edited draft', async () => {
     h.existing.mockResolvedValueOnce([{ rate_date: '2026-10-12', rate: 16019 }]);
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'New rate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add one rate' }));
     fireEvent.change(screen.getByLabelText(/Publication date/, { selector: 'input, select, textarea' }), {
       target: { value: '2026-10-12' },
     });
@@ -203,7 +203,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     expect(h.existing).toHaveBeenCalledWith(['2026-10-12']);
     expect(h.upsert).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByRole('dialog', { name: 'New rate' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Add one rate' })).toBeInTheDocument();
     expect(screen.getByLabelText(/IDR per USD/, { selector: 'input, select, textarea' })).toHaveValue('17,000');
     expect(h.upsert).not.toHaveBeenCalled();
   });
@@ -212,7 +212,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     h.existing.mockResolvedValueOnce([{ rate_date: '2026-10-12', rate: 16019 }]);
     h.upsert.mockResolvedValueOnce({ new: 0, changed: 1, unchanged: 0 });
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'New rate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add one rate' }));
     fireEvent.change(screen.getByLabelText(/Publication date/, { selector: 'input, select, textarea' }), {
       target: { value: '2026-10-12' },
     });
@@ -229,7 +229,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     h.existing.mockResolvedValueOnce([{ rate_date: '2026-10-12', rate: 17000 }]);
     h.upsert.mockResolvedValueOnce({ new: 0, changed: 0, unchanged: 1 });
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'New rate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add one rate' }));
     fireEvent.change(screen.getByLabelText(/Publication date/, { selector: 'input, select, textarea' }), {
       target: { value: '2026-10-12' },
     });
@@ -246,7 +246,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     h.existing.mockResolvedValueOnce([]);
     h.upsert.mockRejectedValueOnce(new Error('offline'));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'New rate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add one rate' }));
     fireEvent.change(screen.getByLabelText(/Publication date/, { selector: 'input, select, textarea' }), {
       target: { value: '2026-10-12' },
     });
@@ -264,7 +264,7 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
     renderPage();
 
     expect(await screen.findByText('No JISDOR rates yet')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Upload rates' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Upload file' })).toHaveLength(1);
   });
 
   it('distinguishes loading, error with retry, and empty list states', async () => {
@@ -319,10 +319,10 @@ describe('S-38 / RF-054 — empty reference-rate history leaves a useful setup p
       screen.getByText(/accounting records never change/i),
     ).toBeInTheDocument();
     // Exactly one primary setup action (the empty state carries it; the header stands down).
-    const uploadButtons = screen.getAllByRole('button', { name: 'Upload rates' });
+    const uploadButtons = screen.getAllByRole('button', { name: 'Upload file' });
     expect(uploadButtons).toHaveLength(1);
     fireEvent.click(uploadButtons[0]);
-    expect(await screen.findByRole('dialog', { name: 'Upload rates' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Upload file' })).toBeInTheDocument();
   });
 
   it('without upload permission the path names who can act and renders no dead control', async () => {
@@ -335,7 +335,7 @@ describe('S-38 / RF-054 — empty reference-rate history leaves a useful setup p
     expect(
       screen.getByText(/Admin or Finance can upload them/i),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Upload rates' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Upload file' })).not.toBeInTheDocument();
   });
 
   it('loaded pages state the shown coverage and flag earlier pages instead of implying the whole history', async () => {
@@ -389,7 +389,7 @@ describe('S-38 / RF-054 — empty reference-rate history leaves a useful setup p
 
   it('upload preview states the reviewed file’s coverage window before confirmation', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Upload rates' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload file' }));
     const input = screen.getByLabelText(/Choose BI Excel or date,rate CSV/);
     const file = new File(
       ['date,rate\n2026-10-05,16100\n2026-10-07,16150\n2026-10-09,16200'],
@@ -406,7 +406,7 @@ describe('S-38 / RF-054 — empty reference-rate history leaves a useful setup p
 
   it('shows the publication date when a valid file contains one accepted rate', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Upload rates' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload file' }));
     const input = screen.getByLabelText(/Choose BI Excel or date,rate CSV/);
     const file = new File(['date,rate\n2026-10-12,16400'], 'rates.csv', {
       type: 'text/csv',

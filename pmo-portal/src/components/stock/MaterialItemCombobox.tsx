@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { MissingMaterialRequest } from './MissingMaterialRequest';
+import { MissingItemHelp } from './MissingItemHelp';
 import { useStockItemSearch, useStockItemsByIds, useStockUnits } from '@/src/hooks/useStock';
 
 export interface MaterialItem { id: string; code: string; name: string; description?: string | null; unit: string }
@@ -112,20 +112,7 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
       }}
       emptyMessage={(query) => {
         if (emptyScope && !query) return t('form.itemNoneEligible', 'No items are eligible here.');
-        // An empty catalogue and a search with no match are different: say which, then the way forward that this person is allowed.
-        // The Materials screen opens in a new tab, so this form and its typed values stay as they are; the item is picked from the list afterwards.
-        const lead = query ? t('form.itemNoMatch', { defaultValue: 'No item matches "{{query}}".', query }) : t('form.itemNoneYet', 'No items have been added yet.');
-        return (
-          <span className="flex flex-col items-center gap-1" data-testid="material-missing-help">
-            <span>{lead}</span>
-            {mayAddMaterial
-              ? <a className="font-semibold text-primary-text underline" href="/stock/materials" target="_blank" rel="noreferrer" data-testid="material-add-link">{t('form.itemAddLink', 'Add it on the Materials screen (opens in a new tab), then search again')}</a>
-              : <>
-                  <span data-testid="material-ask-help">{t('form.itemAskToAdd', 'You cannot add items. Ask someone who manages materials to add it. This form stays as it is.')}</span>
-                  <MissingMaterialRequest name={query} />
-                </>}
-          </span>
-        );
+        return <MissingItemHelp name={query} mayAddMaterial={mayAddMaterial} />;
       }} />
     {showRetry && (
       <p role="alert" className="mt-1 text-control text-muted-foreground" data-testid="material-item-retry">

@@ -62,8 +62,8 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
   permission.current = canManage;
 
   const message = (err: unknown) => {
-    const { headline, detail } = classifyMutationError(err);
-    return detail?.includes('duplicate') || headline.toLowerCase().includes('already') ? duplicate : (detail || headline);
+    const { headline, detail, classification } = classifyMutationError(err);
+    return classification === 'duplicate' ? duplicate : (detail || headline);
   };
   const stage = (change: Change) => {
     const normalized = change.type !== 'archive' ? { ...change, label: change.label.trim() } : change;

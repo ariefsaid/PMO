@@ -13,6 +13,10 @@ describe('equipment plan helpers (#2700)', () => {
     expect(planTotal([{ quantity: 2, rate: 1000 }, { quantity: 1.5, rate: 333.33 }])).toBe(2500);
     expect(planTotal([])).toBe(0);
   });
+  it('#2748 rounds each line half away from zero in exact decimals, then sums', () => {
+    expect(planTotal([{ quantity: 1.15, rate: 1.1 }])).toBe(1.27); // 1.265 exactly; a float product rounds down to 1.26
+    expect(planTotal([{ quantity: 0.5, rate: 0.01 }, { quantity: 0.5, rate: 0.01 }])).toBe(0.02); // per line, not once on the sum (0.01)
+  });
 });
 
 // ── the IO surface (chainable builder mock, the agentRuns.test.ts reference pattern) ──────────────

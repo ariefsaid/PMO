@@ -7,6 +7,7 @@ import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { formatCurrency } from '@/src/lib/format';
+import { expectCreateShell, parentCrumb, renderTopBar } from '@/src/test/createShell';
 const h = vi.hoisted(() => ({
   advOptions: null as null | { value: string; label: string; floatId?: string | null }[], advTruncated: false, searchRead: vi.fn(),
   transition: vi.fn(), create: vi.fn(), addLine: vi.fn(), capture: vi.fn(), cleanup: vi.fn(), may: vi.fn(() => true), navigate: vi.fn(), claims: [] as unknown[], claimsArgs: [] as unknown[][], readiness: 'ready' as string, choices: [] as { float_id: string; custodian_name: string; project_name?: string; currency?: string | null; remaining?: number }[], choicesArgs: [] as unknown[][], limit: null as number | null, orgCurrency: { currency: 'IDR', isResolved: true, isError: false }, setFloat: vi.fn(), adv: { pending: false, error: false, refetch: vi.fn() }, proj: { pending: false, error: false, refetch: vi.fn() } }));
@@ -138,8 +139,8 @@ describe('Expense claim one-page capture (AC-EXP1-001..005)', () => {
   expect(bar).toHaveAttribute('data-mobile-action-bar');
   expect(bar).toContainElement(drafts[0]);
   expect(bar).toContainElement(submits[0]);
-  // The foot of the claim card: sticky to the screen foot above the phone navigation.
-  expect(bar.className).toContain('sticky');
+  // Fixed to the window foot, as on every create screen (#2447).
+  expect(bar).toHaveClass('fixed');
   expect(bar.className).toContain('bottom-[var(--phone-nav-height)]');
   const cancel = screen.getByRole('button', { name: 'Cancel' });
   expect(bar).toContainElement(cancel);
@@ -731,5 +732,26 @@ describe('E07 shared FormBar on ExpenseClaimNew', () => {
 
     resolveCapture('claim-1');
     await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/expenses/claim-1', { replace: true }));
+  });
+});
+
+describe('New expense claim in the create shell (#2447)', () => {
+  beforeEach(() => { vi.clearAllMocks(); h.may.mockReturnValue(true); h.adv.pending = false; h.adv.error = false; });
+
+  it('has one title above the panel, one phone back link and the bar at the window foot', () => {
+    renderPage();
+    expectCreateShell('New expense claim', 'Back to Expenses');
+  });
+
+  it('the top-bar parent link asks before it drops a dirty form', async () => {
+    const toParent = vi.fn();
+    renderTopBar('/expenses/new', toParent);
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Unsaved trip' } });
+    await userEvent.click(parentCrumb());
+    expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+    expect(toParent).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(toParent).toHaveBeenCalledWith('/expenses');
   });
 });

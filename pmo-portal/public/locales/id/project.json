@@ -1086,7 +1086,7 @@
       "retryFailedEtc": "Coba lagi perubahan yang gagal",
       "spentAndCommitted": "Terpakai + komitmen",
       "unavailable": "Tidak tersedia",
-      "watch": "Perlu dipantau",
+      "watch": "Perlu perhatian",
       "wholeProject": "Seluruh proyek",
       "pushError": {
         "budget-project-start-date-missing": {

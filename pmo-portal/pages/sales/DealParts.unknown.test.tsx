@@ -81,4 +81,17 @@ describe('unrecorded deal figures', () => {
     fireEvent.blur(screen.getByLabelText('Chance the project proceeds (%)'));
     expect(saveProbability).toHaveBeenCalledWith(expect.anything(), 'go', true);
   });
+
+  it('shows a value and a weighted value under one unit exactly, never as zero (#2199)', () => {
+    const base = deal();
+    const d = {
+      ...base,
+      project: { ...base.project, contract_value: 0.5 },
+      cached: { contract_value: 0.5, go_probability: 0.5, get_probability: 1 },
+    } as unknown as DealActions;
+    render(<><DealFigures d={d} /><DealActionsZone d={d} /></>);
+    expect(figure('Estimated value').getByText('$0.50')).toBeInTheDocument();
+    expect(figure('Weighted').getByText('$0.25')).toBeInTheDocument();
+    expect(screen.getByText(/Booking/)).toHaveTextContent('$0.50');
+  });
 });

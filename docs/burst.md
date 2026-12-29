@@ -17,6 +17,7 @@ the fan-out in steps 1, 2 and 5.
    test, runs its own unit test file and `npm run check:guards`, and commits. It runs no type check,
    no database test and no browser test, pushes nothing and opens no PR. Its brief starts from
    "Worker brief" below (`.claude/hooks/burst-gate.sh` refuses one that does not).
+   Before a worker starts, search the `dev` history for its ticket number: `git log origin/dev --oneline -E --grep='#<number>([^0-9]|$)'`.
 3. **Integrate.** Merge every branch into one integration branch named `batch/<date>-<topic>`
    (`git merge --no-ff`). Renumber colliding migrations with `scripts/renumber-migration.sh`.
 4. **Fast checks, then one push.** `scripts/prove.sh` runs guards, typecheck and both lints, and

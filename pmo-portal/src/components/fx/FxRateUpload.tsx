@@ -202,7 +202,7 @@ const FxRateUpload: React.FC<FxRateUploadProps> = ({ today, onClose, onCommitted
       {!confirmOpen && (
         <EntityFormModal
           open
-          title={t('fx.upload', 'Upload rates')}
+          title={t('fx.upload', 'Upload file')}
           submitLabel={t('fx.continue', 'Continue')}
           cancelLabel={t('entityForm.cancel', 'Cancel')}
           onSubmit={handleSubmit}

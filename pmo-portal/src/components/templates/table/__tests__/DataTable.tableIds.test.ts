@@ -17,6 +17,8 @@ describe('DataTable saved-width identities', () => {
     const identities = new Map<string, string>();
     const missing: string[] = [];
     for (const root of roots) for (const file of sourceFiles(path.resolve(process.cwd(), root))) {
+      // The component gallery is a development page of samples; it saves no widths for a person.
+      if (path.relative(process.cwd(), file).startsWith('src/gallery/')) continue;
       const text = fs.readFileSync(file, 'utf8');
       // ponytail: a file that never names DataTable has no DataTable element; skip the TS parse (the full parse timed out in CI as the tree grew).
       if (!text.includes('DataTable')) continue;

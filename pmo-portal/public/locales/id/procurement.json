@@ -637,6 +637,7 @@
         }
       },
       "chooseWorkOrder": "Pilih $t(common:terms.clientWorkOrder)",
+      "chooseFirst": "Pilih perintah kerja dulu",
       "notPassed": "Tidak diteruskan",
       "linkLabel": "$t(common:terms.clientWorkOrder) klien",
       "notPassedReason": "Alasan tidak diteruskan",
@@ -975,6 +976,8 @@
     "supplier": "Supplier",
     "selectSupplier": "Pilih supplier…",
     "quotedTotal": "Total penawaran",
+    "supplierFirst": "Pilih supplier dulu",
+    "totalFirst": "Isi total penawaran dulu",
     "uploadSoon": "Unggah berkas segera hadir",
     "attachSoon": "Lampirkan berkas (segera hadir)",
     "confirmTitle": "Pilih penawaran ini?",

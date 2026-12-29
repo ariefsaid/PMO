@@ -11,6 +11,9 @@ A part that stores a record id, a label or a currency is checked by the [field b
 Every screen is built in five tiers. Each tier uses only the tier directly below it. Build a screen
 from the pieces on this page. Do not rebuild a piece by hand.
 
+See every part, block and template at `/component-gallery` on the development server. A new piece needs an
+entry in `pmo-portal/src/gallery/parts/`. `ComponentGallery.source.test.ts` names a piece that is missing.
+
 ## The five tiers
 
 | Tier | What it holds | Where it lives |
@@ -78,6 +81,7 @@ until their move lands.
 | `ListFigureBand` | Page template | Equal-width figure cells with optional filter actions and an optional frame. `ListFigureBandFrame` supports custom cells, `FigureBandPanel` encloses a band with a toolbar, and `ListFigureBandComposition` joins figure groups | A list shows summary figures in its frame | `pages/projects/ProjectsFinding.tsx` |
 | `ListBody` | Page template | The body region of a list page: qualifying notes above the list, the list itself, its footnote, and following sections (`CardGrid` lays out record cards) | A list page wraps its table, cards, notes, and footnote | `pages/Companies.tsx` |
 | `PageHeader` | Page template | The page title row: title, optional count chip, one help popover, and one primary action on the right | A screen starts with a title row outside `ListPage` or `RecordShell` | `pages/ManagementPack.tsx` |
+| `CreateShell` | Page template | The frame of a create screen: a back link on narrow screens, one title row with an optional action, then the panels in a column of at most 880 px | A screen creates one record on its own page | `pages/MeetingCreate.tsx` |
 | `RecordShell` | Page template | The record frame: header, tabs and the body of one record, as a page or a panel | A screen shows one record | `pages/ImprestFloatDetail.tsx` |
 | `RecordSectionPicker` | Page template | One full-width button that opens a bottom sheet of a record's sections, with counts, on a phone | A record page opts in through `RecordShell` `phonePicker` | `pages/project-detail/ProjectSections.tsx` |
 | `RecordMenu` | Page template | The overflow action menu for a record, on Base UI Menu with a divider before destructive items | A record header or bar holds secondary actions | `pages/ProcurementDetails.tsx` |

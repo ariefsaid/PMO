@@ -73,7 +73,7 @@ export const ArtifactSlot: React.FC<ArtifactSlotProps> = ({ payload, runId }) =>
         aria-label={composedLabel}
         className="my-2 rounded-card border border-border bg-card p-4"
       >
-        <p className="text-panel text-destructive">
+        <p className="text-panel text-destructive-text">
           {t('artifact.validationFailed', "The composed view couldn't be validated — try rephrasing your request.")}
         </p>
         {/* Dev-mode detail (mirrors UserViewRenderer OD-2 pattern) */}
@@ -163,7 +163,7 @@ export const ArtifactSlot: React.FC<ArtifactSlotProps> = ({ payload, runId }) =>
                 {isSaving ? t('artifact.saving', 'Saving…') : t('artifact.saveToViews', 'Save to My Views')}
               </button>
               {saveStatus === 'error' && saveError && (
-                <span className="text-xs text-destructive">{t('artifact.saveError', 'Could not save the view — try again.')}</span>
+                <span className="text-xs text-destructive-text">{t('artifact.saveError', 'Could not save the view — try again.')}</span>
               )}
             </div>
           </>

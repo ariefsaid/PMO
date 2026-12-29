@@ -5,6 +5,7 @@ import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { signAttachmentUrl } from '@/src/lib/attachments';
 import type { Tables } from '@/src/lib/supabase/database.types';
+import { instantMicros } from '@/src/lib/instantMicros';
 
 /**
  * Expense receipts (#775, migration 0247 §2/§5): rows in `expense_claim_files`, objects in the private
@@ -37,19 +38,6 @@ export function buildExpenseReceiptPath(orgId: string, claimId: string, fileId: 
 /** Byte-wise string compare — `localeCompare` would order ids by locale, not by the value. */
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/**
- * The instant of a PostgREST `timestamptz` in MICROSECONDS since the epoch. `Date.parse` keeps only
- * milliseconds while PostgreSQL stores microseconds (migration 0247 does not narrow precision), so
- * `…:00.000001Z` and `…:00.000999Z` would compare equal and fall through to the id tie-break, reversing
- * real chronology. The UTC offset is normalised, so `…T03:00:00.000400Z` and
- * `…T10:00:00.000400+07:00` are the same instant.
- */
-function instantMicros(value: string): number {
-  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
-  if (!m) return Date.parse(value) * 1000;
-  return Date.parse(`${m[1]}T${m[2]}${m[4]}`) * 1000 + Number((m[3] ?? '').padEnd(6, '0').slice(0, 6));
 }
 
 /**

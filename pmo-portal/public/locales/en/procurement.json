@@ -637,6 +637,7 @@
         }
       },
       "chooseWorkOrder": "Choose a work order",
+      "chooseFirst": "Choose a work order first",
       "notPassed": "Not passed on",
       "linkLabel": "Client work order",
       "notPassedReason": "Reason not passed on",
@@ -975,6 +976,8 @@
     "supplier": "Supplier",
     "selectSupplier": "Select a supplier…",
     "quotedTotal": "Quoted total",
+    "supplierFirst": "Choose a supplier first",
+    "totalFirst": "Enter the quoted total first",
     "uploadSoon": "File upload coming soon",
     "attachSoon": "Attach file (coming soon)",
     "confirmTitle": "Select this quote?",

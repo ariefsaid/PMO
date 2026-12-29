@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // perf/vendor-chunk M2: pins the POINT of the lazy panel + shim split. Needs a build (dist/);
@@ -18,5 +18,12 @@ describe.skipIf(!existsSync(html))('entry modulepreload list', () => {
     for (const bad of [/vendor-recharts/, /markdown/i, /compiler/, /\/AssistantPanel-/, /\/pmoNativeRuntime-/]) {
       expect(preloads.filter((p) => bad.test(p)), String(bad)).toEqual([]);
     }
+  });
+  // CI builds as production does. The rule itself is proven in componentGallery.test.ts.
+  it('#2494 holds no route and no code of the component gallery', () => {
+    const assets = resolve(html, '../assets');
+    const scripts = readdirSync(assets).filter((name) => name.endsWith('.js'));
+    expect(scripts.length).toBeGreaterThan(0);
+    expect(scripts.filter((name) => /component-?gallery/i.test(name + readFileSync(resolve(assets, name), 'utf8')))).toEqual([]);
   });
 });

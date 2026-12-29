@@ -159,16 +159,16 @@ membayarnya.
   tampil di sebelah **Ajukan klaim**. Lengkapi isian yang kurang. Rincian yang dimulai memerlukan
   keempat isian.
 - **"Masukkan jumlah yang lebih besar dari nol."** — jumlahnya harus lebih dari nol.
-- **"Tambahkan rincian dulu"** — **Ajukan klaim** (dan, pada klaim tersimpan, **Ajukan persetujuan**)
+- **"Tambahkan rincian dulu"** — **Ajukan klaim** (dan, pada klaim tersimpan, **Ajukan untuk persetujuan**)
   tetap nonaktif sampai klaim punya setidaknya satu rincian. Tambahkan satu, lalu kirim.
 - **"Tersimpan sebagai draf, belum diajukan"** — klaim tersimpan tetapi tidak dapat dikirim. Buka
-  dan pilih **Ajukan persetujuan** lagi; alasannya ditampilkan.
+  dan pilih **Ajukan untuk persetujuan** lagi; alasannya ditampilkan.
 - **"Ini melebihi rencana bulan ini: diteruskan ke penyetuju senior sebagai item di luar rencana."** — masih diperbolehkan; diteruskan ke penyetuju senior
   sebagai item di luar rencana. Turunkan jumlahnya atau biarkan apa adanya.
 - **"Di atas batas pengadaan (…): kas lapangan akan menolak ini. Ajukan sebagai permintaan
   pengadaan."** — ajukan sebagai permintaan pengadaan, bukan pengeluaran tunai.
 - **Klaim dikembalikan** — buka dan baca alasannya, pilih **Ubah dan ajukan ulang** (klaim kembali ke
-  **Draf**), perbaiki, lalu pilih **Ajukan persetujuan**.
+  **Draf**), perbaiki, lalu pilih **Ajukan untuk persetujuan**.
 - **Klaim salah terkirim** — rincian tidak dapat diubah setelah dikirim. Minta penyetuju
   mengembalikannya, atau pakai **Batalkan klaim** (di menu pada klaim) selama masih menunggu lalu
   ajukan yang baru.

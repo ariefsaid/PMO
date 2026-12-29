@@ -8,7 +8,8 @@ import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormBar, FormErrorStrip, FormGrid, FormSection } from '@/src/components/blocks/form';
-import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
+import { Card, CardPad } from '@/src/components/blocks/Card';
+import { CreateShell } from '@/src/components/templates/CreateShell';
 import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Figure } from '@/src/components/blocks/figures';
@@ -48,7 +49,7 @@ import { DateField } from '@/src/components/blocks/fields';
 type DraftLine = { date: string; type: string; description: string; amount: string };
 const blankLine = (): DraftLine => ({ date: '', type: '', description: '', amount: '' });
 const lineStarted = (line: DraftLine) => Boolean(line.date || line.type || line.description || line.amount);
-// Date · type · description · amount · remove: one small grid inside the 720px form.
+// Date · type · description · amount · remove: one small grid inside the 880px form.
 const LINE_GRID = 'grid grid-cols-[9rem_11.5rem_minmax(0,1fr)_8.5rem_2.75rem] gap-x-2';
 
 /** One-page, unsaved claim capture. The parent + initial child use the recoverable capture repository. */
@@ -223,12 +224,10 @@ const ExpenseClaimNew: React.FC = () => {
 
   if (!canCreate) return <><BackBar label={t('expenses.title', 'Expenses')} onBack={() => navigate('/expenses')} /><GateNotice variant="blocked">{t('expenseClaims:new.noPermission', 'You do not have permission to create expense claims.')}</GateNotice></>;
 
-  return <div className="mx-auto w-full max-w-[720px] pb-24 sm:pb-0">
-    <BackBar label={t('expenses.title', 'Expenses')} onBack={() => guardLeave(() => navigate('/expenses'))} />
+  return <CreateShell title={t('expenses.form.claimTitle', 'New expense claim')} backLabel={t('expenses.title', 'Expenses')} onBack={() => guardLeave(() => navigate('/expenses'))}>
     <FormErrorStrip className="mb-3">{error || undefined}</FormErrorStrip>
     <form className="w-full" onKeyDown={preventImplicitApproval} onSubmit={(event) => { event.preventDefault(); if (!busy && !barReason) void save(event, 'submit'); }} noValidate>
-      <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
-      <FormCardTitle>{t('expenses.form.claimTitle', 'New expense claim')}</FormCardTitle>
+      <Card><CardPad className="space-y-6">
       <PostingReadinessNote />
       <FormSection legend={t('expenses.form.sections.details', 'Details')}>
         <FormGrid>
@@ -354,8 +353,8 @@ const ExpenseClaimNew: React.FC = () => {
             </div>
           : <Button type="button" variant="outline" className="touch-target" onClick={() => receiptInput.current?.click()}><Icon name="upload" aria-hidden />{t('expenses.receipts.attach', 'Attach receipt')}</Button>}
       </FormSection>
-      </div>
-      <FormBar placement="card"
+      </CardPad></Card>
+      <FormBar
         submitLabel={t('expenseClaims:new.submit', 'Submit claim')}
         cancelLabel={t('common:entityForm.cancel', 'Cancel')}
         onCancel={() => guardLeave(() => navigate('/expenses'))}
@@ -368,9 +367,8 @@ const ExpenseClaimNew: React.FC = () => {
           </Button>
         }
       />
-      </div>
     </form>
     <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); leave?.(); }} />
-  </div>;
+  </CreateShell>;
 };
 export default ExpenseClaimNew;

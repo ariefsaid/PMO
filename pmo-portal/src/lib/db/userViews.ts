@@ -85,7 +85,7 @@ export async function createUserView(input: UserViewInput): Promise<UserViewRow>
     .select()
     .single();
   if (error) throwWrite(error);
-  return data as UserViewRow;
+  return data;
 }
 
 /**

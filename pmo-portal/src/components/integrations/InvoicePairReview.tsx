@@ -153,7 +153,7 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
       </div>
 
       {notice && <p role='status' className='font-medium'>{notice}</p>}
-      {error && <p role='alert' className='text-destructive'>{error}</p>}
+      {error && <p role='alert' className='text-destructive-text'>{error}</p>}
       {failed.map((f) => (
         <ListState key={f.text} variant='error' quiet title={f.text} retryLabel={t('invoicePairs.retry', 'Retry')} onRetry={() => void f.query.refetch()} />
       ))}

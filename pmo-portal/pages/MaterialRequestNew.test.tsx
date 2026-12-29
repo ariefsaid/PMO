@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { expectCreateShell, parentCrumb, renderTopBar } from '@/src/test/createShell';
 
 const h = vi.hoisted(() => ({
   query: { projects: {}, units: {}, plans: {} } as Record<string, Record<string, unknown>>,
@@ -426,12 +427,13 @@ describe('#3557 the new total is shown against each applicable limit', () => {
 });
 
 describe('raise a material request', () => {
-  it('#3551 before a project is chosen Send says why it is unavailable, and the page has no Back button beside the breadcrumb', () => {
+  it('#3551 before a project is chosen Send says why it is unavailable, and a wide screen has no Back button beside the breadcrumb', () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
     expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose a project first.');
     expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveAccessibleDescription('Choose a project first.');
-    expect(screen.queryByRole('button', { name: /^Back/ })).not.toBeInTheDocument();
+    // The one back link shows only where the top bar is narrow (#2447).
+    expect(screen.getByRole('button', { name: /^Back/ }).parentElement).toHaveClass('hidden', 'max-[1100px]:flex');
   });
   it.each([
     ['standard', 'From usage standards'], ['adjusted', 'Adjusted by the planner'], ['allowance', 'From material allowance'], ['none', 'No plan'],
@@ -933,5 +935,39 @@ describe('E07 shared FormBar on MaterialRequestNew', () => {
     expect(await screen.findByDisplayValue('2,5')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByTestId('mrq-detail')).toBeInTheDocument();
+  });
+});
+
+describe('New material request in the create shell (#2447)', () => {
+  const page = () => render(
+    <MemoryRouter initialEntries={['/material-requests/new']}><ToastProvider><Routes>
+      <Route path="/material-requests/new" element={<MaterialRequestNewPage />} />
+      <Route path="/material-requests" element={<p data-testid="mrq-list">list</p>} />
+    </Routes></ToastProvider></MemoryRouter>,
+  );
+
+  it('has one title above the panel, one phone back link and the bar at the window foot', () => {
+    page();
+    expectCreateShell('New material request', 'Back to Material requests');
+  });
+
+  it('the back link asks before it drops a dirty form, and leaves for the list', async () => {
+    page();
+    await userEvent.type(screen.getByLabelText(/^Note/), 'Gate 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Material requests' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
+    expect(screen.getByTestId('mrq-list')).toBeInTheDocument();
+  });
+
+  it('the top-bar parent link asks before it drops a dirty form', async () => {
+    const toParent = vi.fn();
+    renderTopBar('/material-requests/new', toParent);
+    page();
+    await userEvent.type(screen.getByLabelText(/^Note/), 'Gate 2');
+    await userEvent.click(parentCrumb());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(toParent).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
+    expect(toParent).toHaveBeenCalledWith('/material-requests');
   });
 });

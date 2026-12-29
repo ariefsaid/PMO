@@ -142,8 +142,8 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
       }
     }}
     className={cn(
-      'relative cursor-pointer rounded-lg border border-border bg-card p-3 shadow-xs transition-[box-shadow,border-color,transform]',
-      'hover:border-muted-foreground/35 hover:shadow-md active:scale-[0.992]',
+      'relative cursor-pointer rounded-lg border border-border bg-card p-3 shadow-xs transition-[box-shadow,border-color,scale]',
+      'hover:border-muted-foreground/35 hover:shadow-md active:scale-[0.98] motion-reduce:active:scale-100',
       selected && 'border-primary ring-2 ring-primary/40 bg-primary/[0.04]',
       className
     )}

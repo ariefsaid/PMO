@@ -81,7 +81,7 @@ export const M365OrgApprovalCard: React.FC = () => {
 
       {phase === 'error' && error && (
         <p
-          className="mt-2 flex items-start gap-1.5 text-sm text-destructive"
+          className="mt-2 flex items-start gap-1.5 text-sm text-destructive-text"
           data-testid="m365-org-approval-error"
           role="alert"
         >

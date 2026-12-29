@@ -136,7 +136,7 @@ export function filterLabels(t: TFunction): Record<string, string> {
     all: t('history.filter.all', 'All'),
     project: t('history.filter.project', 'Project'),
     budget: t('projectDetail.tabs.budget', 'Budget'),
-    workOrders: t('projectDetail.tabs.workOrders', 'Work orders'),
+    workOrders: t('projectDetail.tabs.workOrders', 'Work order'),
     procurement: t('projectDetail.tabs.procurement', 'Procurement'),
     tasks: t('projectDetail.tabs.tasks', 'Tasks'),
   };

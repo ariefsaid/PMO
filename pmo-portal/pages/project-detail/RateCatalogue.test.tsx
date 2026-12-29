@@ -232,3 +232,34 @@ describe('Rate catalogue: one row per item (#3851)', () => {
     expect(screen.getByRole('button', { name: 'Newest rates' })).toBeInTheDocument();
   });
 });
+
+describe('Rate catalogue: only the current record stays (#2989)', () => {
+  const page = (name: string, total = 1) => ({ ...EMPTY, items: [{ id: name, item_code: name, description: `Item of ${name}`, unit: 'm' }], total });
+  beforeEach(() => { vi.clearAllMocks(); api.listVariants.mockResolvedValue([{ id: 'v', name: 'Remote', is_default: true }]); });
+
+  it('drops the slow answer of the old project that arrives after the fast one', async () => {
+    let answerOld!: (value: unknown) => void;
+    api.listPage.mockImplementation((project: string) => (project === 'old' ? new Promise((resolve) => { answerOld = resolve; }) : Promise.resolve(page('current'))));
+    const view = render(<RateCatalogue projectId="old" currency="USD" canWrite={false} />);
+    view.rerender(<RateCatalogue projectId="current" currency="USD" canWrite={false} />);
+    expect(await screen.findByText('Item of current')).toBeInTheDocument();
+    await act(async () => { answerOld(page('old')); });
+    expect(screen.getByText('Item of current')).toBeInTheDocument();
+    expect(screen.queryByText('Item of old')).not.toBeInTheDocument();
+  });
+
+  it('reads the current project again when a save for the old project ends late', async () => {
+    let endSave!: () => void;
+    api.addVariants.mockImplementation(() => new Promise<void>((resolve) => { endSave = resolve; }));
+    api.listPage.mockImplementation(async (project: string) => page(project));
+    const view = render(<RateCatalogue projectId="old" currency="USD" canWrite />);
+    expect(await screen.findByText('Item of old')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'New location' }), 'Site');
+    await userEvent.click(screen.getByRole('button', { name: 'Add location' }));
+    view.rerender(<RateCatalogue projectId="current" currency="USD" canWrite />);
+    expect(await screen.findByText('Item of current')).toBeInTheDocument();
+    await act(async () => { endSave(); });
+    expect(screen.getByText('Item of current')).toBeInTheDocument();
+    expect(screen.queryByText('Item of old')).not.toBeInTheDocument();
+  });
+});

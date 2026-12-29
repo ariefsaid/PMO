@@ -131,7 +131,7 @@ export default function OrgThreeWayMatch() {
                   {t('procurement:threeWayMatchSettings.heldNotice', { count: held, defaultValue_one: '{{count}} bill is held now. Switching the match off releases its hold.', defaultValue_other: '{{count}} bills are held now. Switching the match off releases their holds.' })}
                 </p>
               )}
-              {conflict && <div role="alert" className="text-control text-destructive">
+              {conflict && <div role="alert" className="text-control text-destructive-text">
                 {snapshotStale ? t('procurement:threeWayMatchSettings.stale', 'The match rule changed before you saved. Reset to review the latest settings.')
                   : t('procurement:threeWayMatchSettings.conflict', 'A saved tolerance changed. Reset to see the latest values before editing again.')}
                 {!shared && <Button type="button" onClick={reset}>{t('procurement:threeWayMatchSettings.resetDraft', 'Reset')}</Button>}

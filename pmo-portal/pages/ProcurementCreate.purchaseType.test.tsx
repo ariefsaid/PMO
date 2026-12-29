@@ -152,6 +152,32 @@ describe('purchase type on the new purchase form (#2697)', () => {
     expect(mocks.createAtomic.mock.calls[0][0].header).toMatchObject({ purchaseTypeId: 'h', rentalFrom: '2026-01-01', rentalTo: '2026-01-31' });
   });
 
+  it('#2081 a missing title gets the focus and names its error, also from Enter in another field', async () => {
+    mocks.types = { enabled: true, list };
+    await renderAt('/procurement/new?have=need');
+    fireEvent.change(screen.getByLabelText('Purchase type'), { target: { value: 'h' } });
+    const from = screen.getByLabelText(/Rental from/);
+    from.focus();
+    fireEvent.keyDown(from, { key: 'Enter' });
+    const title = screen.getByLabelText(/^title/i);
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title).toHaveAttribute('aria-invalid', 'true');
+    expect(title).toHaveAccessibleDescription('A procurement title is required.');
+    expect(mocks.createAtomic).not.toHaveBeenCalled();
+  });
+
+  it('#2081 a wrong rental period gets the focus', async () => {
+    mocks.types = { enabled: true, list };
+    await renderAt('/procurement/new?have=need');
+    fireEvent.change(screen.getByLabelText(/^title/i), { target: { value: 'Crane' } });
+    fireEvent.change(screen.getByLabelText('Purchase type'), { target: { value: 'h' } });
+    fireEvent.change(screen.getByLabelText(/Rental from/), { target: { value: '2026-01-31' } });
+    fireEvent.change(screen.getByLabelText(/Rental to/), { target: { value: '2026-01-01' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save draft$/i }));
+    await waitFor(() => expect(screen.getByLabelText(/Rental to/)).toHaveFocus());
+    expect(screen.getByLabelText(/Rental to/)).toHaveAccessibleDescription('The end cannot be before the start.');
+  });
+
   it('AC-PTR-001 with no type chosen the request carries none of the new fields', async () => {
     mocks.types = { enabled: true, list };
     await renderAt('/procurement/new?have=need');

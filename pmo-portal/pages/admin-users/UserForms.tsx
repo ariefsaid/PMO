@@ -402,7 +402,7 @@ export const ManagerFormModal: React.FC<{
           </p>
         )}
         {choicesState === 'error' && (
-          <p role="alert" className="mt-1.5 text-control text-destructive">
+          <p role="alert" className="mt-1.5 text-control text-destructive-text">
             {t('administration:admin.users.managerForm.choicesError', 'The people list could not be loaded.')}{' '}
             <button type="button" onClick={onRetryChoices} className="font-semibold underline underline-offset-2">
               {t('administration:admin.users.managerForm.choicesRetry', 'Retry')}

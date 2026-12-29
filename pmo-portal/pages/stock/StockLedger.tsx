@@ -24,10 +24,10 @@ import { formatDay } from '@/src/lib/format';
 import type { StockLedgerRow } from '@/src/lib/db/stockReports';
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
-/** Desktop code columns reserve their full width and the table scrolls inside its own viewport. The
- * phone card may wrap a long code to keep it within the card. */
+/** A code that is cut keeps its whole text as its title. `record-id` holds it on one line and ends it in an
+ * ellipsis; `text-ellipsis` tells the shared table that the column may be narrower than the code. */
 const CodeText: React.FC<{ code: string; className: string; testId?: string }> = ({ code, className, testId }) => {
-  return <span data-testid={testId} className={className}>{code}</span>;
+  return <span data-testid={testId} title={code || undefined} className={className}>{code}</span>;
 };
 
 /** The text a search of the ledger looks in (the screen's filter and the export's filter are this one rule). */
@@ -43,8 +43,8 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
   currency: string;
   showCost: boolean;
 }): Column<StockLedgerRow>[] {
-  // Long stock codes and document numbers keep their full width; DataTable's inner scrollport handles
-  // the resulting overflow. By stays under Document below 2xl, so no column or trace fact is dropped.
+  // Item codes and document numbers keep their full width; DataTable's inner scrollport handles the
+  // resulting overflow. Long warehouse and work-item codes end in an ellipsis (#2404). By stays under Document below 2xl, so no column or trace fact is dropped.
   // Keep headers as strings for the export projection; desktop nowrap is applied by the column classes.
   const cols: Column<StockLedgerRow>[] = [
     // F9b ruling 3: ONE date column on screen — the movement date, because From/To bound it and it is
@@ -99,13 +99,12 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
       ),
       exportValue: (r) => r.itemCode,
     },
-    { key: 'warehouse', header: t('ledger.columns.warehouse'), size: 115, minSize: 115, cell: (r) => <CodeText code={r.warehouseCode} testId="stock-ledger-warehouse-code" className="block min-w-0 break-all record-id" />, exportValue: (r) => r.warehouseCode },
+    { key: 'warehouse', header: t('ledger.columns.warehouse'), size: 115, minSize: 115, cell: (r) => <CodeText code={r.warehouseCode} testId="stock-ledger-warehouse-code" className="block min-w-0 break-all text-ellipsis record-id" />, exportValue: (r) => r.warehouseCode },
     {
       key: 'project', header: t('ledger.columns.project'), size: 160, minSize: 150, maxSize: 180, colClassName: 'hidden lg:table-cell [&_[id^=datatable-header-label]]:whitespace-normal',
-      // The whole cell wraps long tokens instead of clipping (AC-STOCK-LAYOUT-004): a real work-item
-      // code can be longer than its column, so the code emergency-breaks inside the cell
-      // (overflow-wrap:anywhere) rather than clipping with an ellipsis; names keep their space wrap.
-      cell: (r) => (r.projectName ? (<div className="min-w-0"><span className="block [overflow-wrap:anywhere] whitespace-normal text-sm">{r.projectName}</span><CodeText code={r.boqItemCode ?? ''} testId="stock-ledger-boq-code" className="block whitespace-normal [overflow-wrap:anywhere] record-id" /></div>) : null),
+      // A name wraps. A work-item code longer than its column ends in an ellipsis; the phone card, which
+      // has no tooltip, still wraps it (AC-STOCK-LAYOUT-004).
+      cell: (r) => (r.projectName ? (<div className="min-w-0"><span className="block [overflow-wrap:anywhere] whitespace-normal text-sm">{r.projectName}</span><CodeText code={r.boqItemCode ?? ''} testId="stock-ledger-boq-code" className="block text-ellipsis record-id max-md:whitespace-normal max-md:[overflow-wrap:anywhere]" /></div>) : null),
       exportValue: (r) => r.projectName ?? '',
     },
     {

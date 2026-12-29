@@ -14,7 +14,7 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { throwawayLike } from './support/throwawaySession';
 
 const run = promisify(execFile);
@@ -110,6 +110,41 @@ async function openAOnDevice(page: Page, pm: Awaited<ReturnType<typeof throwaway
   await page.waitForTimeout(5_000);
 }
 
+// #3423: this journey has failed rarely and without a proven cause, so a failure keeps its own evidence.
+const TAP_RECORD = 'pwa-021-worker-at-tap';
+
+/** 'arm' notes the worker state at the next tap, in sessionStorage because the tap reloads the page. 'read' returns that note and the state now. */
+const workerRecord = (page: Page, mode: 'arm' | 'read') => page.evaluate(async ({ key, arm }) => {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const states = () => ({
+    at: new Date().toISOString(),
+    installing: reg?.installing?.state ?? null,
+    waiting: reg?.waiting?.state ?? null,
+    active: reg?.active?.state ?? null,
+  });
+  if (arm) {
+    document.addEventListener('click', () => sessionStorage.setItem(key, JSON.stringify(states())), { capture: true, once: true });
+    return null;
+  }
+  return { atTap: JSON.parse(sessionStorage.getItem(key) ?? 'null'), atEnd: states() };
+}, { key: TAP_RECORD, arm: mode === 'arm' });
+
+/** Attaches the worker record to a failing step. A page that cannot answer must not hide the step's own error. */
+async function attachWorkerRecord(page: Page, testInfo: TestInfo): Promise<void> {
+  const record = await workerRecord(page, 'read').catch((err: unknown) => ({ unreadable: String(err) }));
+  await testInfo.attach('service-worker-state.json', { body: JSON.stringify(record, null, 2), contentType: 'application/json' });
+}
+
+// The next run clears Playwright's output folder, so a failed step's trace, video and screenshot are copied out of it.
+// Playwright writes the trace after every hook; a failure ends this worker process, and its exit is the first moment the trace exists.
+// eslint-disable-next-line no-empty-pattern
+test.afterEach(({}, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus) return;
+  const kept = path.join(os.homedir(), 'kept-traces', `pwa021-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+  process.once('exit', () => fs.cpSync(testInfo.outputDir, kept, { recursive: true }));
+  console.log(`[AC-PWA-021] failure evidence is kept in ${kept}`);
+});
+
 const nav = (page: Page) => page.getByRole('navigation', { name: /primary navigation/i });
 
 /** A new person on a device: own context, own throwaway login. */
@@ -118,7 +153,7 @@ async function onDevice(browser: import('@playwright/test').Browser) {
   return { context, page: await context.newPage(), pm: await throwawayLike('pm@acme.test') };
 }
 
-test('AC-PWA-021 step 2: after B is published, one reopen tells the person a new version is ready', async ({ browser }) => {
+test('AC-PWA-021 step 2: after B is published, one reopen tells the person a new version is ready', async ({ browser }, testInfo) => {
   // #3027 follow-up: the update notice is imported statically (index.tsx), so it ships inside A's
   // precached entry chunk. A kept old build can still render the notice after B is published — the
   // former lazy chunk (AppUpdateNotice-*.js) was never precached and the host 404'd it, so the first
@@ -131,10 +166,11 @@ test('AC-PWA-021 step 2: after B is published, one reopen tells the person a new
     await page.reload();
     await expect(nav(page)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('app-update-notice')).toContainText(/new version is ready/i, { timeout: 20_000 });
+  } catch (err) { await attachWorkerRecord(page, testInfo); throw err;
   } finally { await context.close(); await pm.cleanup(); }
 });
 
-test('AC-PWA-021 step 2-3: a device holding A reaches B on the second open, or at once when the app is closed and reopened; nothing of A is left, no data kept', async ({ browser }) => {
+test('AC-PWA-021 step 2-3: a device holding A reaches B on the second open, or at once when the app is closed and reopened; nothing of A is left, no data kept', async ({ browser }, testInfo) => {
   test.setTimeout(240_000);
   const { context, page: first, pm } = await onDevice(browser);
   let page = first;
@@ -185,10 +221,11 @@ test('AC-PWA-021 step 2-3: a device holding A reaches B on the second open, or a
     expect(api.length, 'the data API was called').toBeGreaterThan(0);
     expect(api.filter((a) => a.fromWorker), 'no data answer came from the device').toEqual([]);
     expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(`${origin}/sw.js`);
+  } catch (err) { await attachWorkerRecord(page, testInfo); throw err;
   } finally { await context.close(); await pm.cleanup(); }
 });
 
-test('AC-PWA-021 step 4a: an open tab on A, once C raises the minimum, ends up on C (by notice or by itself) with nothing cleared', async ({ browser }) => {
+test('AC-PWA-021 step 4a: an open tab on A, once C raises the minimum, ends up on C (by notice or by itself) with nothing cleared', async ({ browser }, testInfo) => {
   test.setTimeout(300_000);
   const { context, page, pm } = await onDevice(browser);
   try {
@@ -203,14 +240,16 @@ test('AC-PWA-021 step 4a: an open tab on A, once C raises the minimum, ends up o
     await expect.poll(async () => (await running(page).textContent())?.includes('ccccccc') || (await notice.count()) > 0, { timeout: 40_000 }).toBe(true);
     if (await notice.count()) {
       await expect(notice).toContainText(/update is required/i);
+      await workerRecord(page, 'arm');
       await notice.getByRole('button', { name: /update/i }).click();
     }
     await expect(running(page)).toContainText('ccccccc', { timeout: 30_000 });
     await expect.poll(async () => [...new Set((await keptUrls(page)).map((k) => k.cache))], { timeout: 20_000 }).toEqual([`pmo-app-${releases.C.build}`]);
+  } catch (err) { await attachWorkerRecord(page, testInfo); throw err;
   } finally { await context.close(); await pm.cleanup(); }
 });
 
-test('AC-PWA-021 step 4b: reopening on A when C raised the minimum moves to C without a tap', async ({ browser }) => {
+test('AC-PWA-021 step 4b: reopening on A when C raised the minimum moves to C without a tap', async ({ browser }, testInfo) => {
   test.setTimeout(240_000);
   const { context, page, pm } = await onDevice(browser);
   try {
@@ -219,5 +258,6 @@ test('AC-PWA-021 step 4b: reopening on A when C raised the minimum moves to C wi
     await page.reload(); // the person reopens; no tap
     await expect(running(page)).toContainText('ccccccc', { timeout: 40_000 });
     await expect.poll(async () => [...new Set((await keptUrls(page)).map((k) => k.cache))], { timeout: 20_000 }).toEqual([`pmo-app-${releases.C.build}`]);
+  } catch (err) { await attachWorkerRecord(page, testInfo); throw err;
   } finally { await context.close(); await pm.cleanup(); }
 });

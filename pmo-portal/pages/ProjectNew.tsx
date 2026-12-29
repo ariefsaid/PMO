@@ -47,6 +47,7 @@ const ProjectNew: React.FC = () => {
     <>
       <ProjectFormModal
         variant="page"
+        backLabel={t('projectDetail.backToProjects', 'Projects')}
         leadsInPipeline={leadsInPipeline}
         onDirtyChange={setDirty}
         onClose={() => guardLeave(() => returnToList())}

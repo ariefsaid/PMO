@@ -1,14 +1,16 @@
 // @e2e-isolation: read-only — measures the procurement list at desktop width; the browser rewrites only the
 // READ response of procurements (page.route) to give one row a category, so no seed row is ever written.
 /**
- * #1791/#2497 — the procurement list's All view at 1440 holds every column whole (status, amount, project,
- * requester; the category under its project): nothing clipped, nothing under the actions column, no sideways scroll.
+ * #1791/#2497/#2134 — the procurement list's All view at 1440 and 1280 holds every column (amount, status, next step,
+ * requester initials; project and category under the purchase name): nothing under the actions column, no sideways scroll.
+ * Only a status pill over 150px may end in an ellipsis; it then names its whole word in the title and never touches the
+ * next step.
  */
 import { test, expect } from '@playwright/test';
 import { signIn, waitForFonts } from '../helpers';
 import { overrideProfile } from '../support/profile-override';
 
-for (const locale of ['en', 'id'] as const) test(`@layout #1791/#2497: at 1440px every column holds its text whole with no sideways scroll (${locale})`, async ({ page }) => {
+for (const width of [1440, 1280]) for (const locale of ['en', 'id'] as const) test(`@layout #1791/#2497/#2134: at ${width}px the columns fit with no sideways scroll and no pill on the next step (${locale})`, async ({ page }) => {
   // Read-only: the profile READ is rewritten to carry the language under test.
   await overrideProfile(page, { locale });
   await page.route('**/rest/v1/procurements?*', async (route) => {
@@ -25,11 +27,11 @@ for (const locale of ['en', 'id'] as const) test(`@layout #1791/#2497: at 1440px
     const withCategory = rows.map((row, index) => (index === 0 ? { ...(row as object), budget_category: 'Materials' } : row));
     return route.fulfill({ response, json: withCategory });
   });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width, height: 900 });
   await signIn(page, 'admin@acme.test');
   await page.goto('/procurement?tab=all');
-  // #2497: the category now rides under the project name (it is the project's budget line), not in its own column.
-  await expect(page.locator('tbody').getByText(locale === 'id' ? 'Material' : 'Materials', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+  // #2134: the category rides after the project on the purchase's second line, not in its own column.
+  await expect(page.locator('tbody').getByText(locale === 'id' ? /· Material$/ : /· Materials$/).first()).toBeVisible({ timeout: 20_000 });
   await waitForFonts(page);
   const m = await page.evaluate(() => {
     const table = document.querySelector('table')!;
@@ -42,7 +44,7 @@ for (const locale of ['en', 'id'] as const) test(`@layout #1791/#2497: at 1440px
     // The list groups its rows by next step: a group heading row spans the table, so only rows with a cell per column count.
     const rowEls = Array.from(table.querySelectorAll<HTMLElement>('tbody tr')).filter((tr) => tr.children.length === heads.length);
     const col = (key: string) => heads.findIndex((h) => h.dataset.colKey === key);
-    const missing = ['project', 'owner', 'value', 'stage'].filter((key) => col(key) < 0);
+    const missing = ['owner', 'value', 'stage', 'next-step'].filter((key) => col(key) < 0);
     if (missing.length) throw new Error(`these columns are not in the table header: ${missing.join(', ')}; the header has: ${heads.map((h) => h.dataset.colKey ?? 'actions').join(', ')}`);
     // Every cell in these columns holds its text whole: nothing clipped sideways, no ellipsis.
     const clipped = (key: string) => rowEls.filter((tr) => {
@@ -50,10 +52,19 @@ for (const locale of ['en', 'id'] as const) test(`@layout #1791/#2497: at 1440px
       return cell.scrollWidth > cell.clientWidth || Array.from(cell.querySelectorAll<HTMLElement>('*')).some((el) => el.scrollWidth > el.clientWidth + 1);
     }).length;
     return {
-      clipped: { project: clipped('project'), owner: clipped('owner'), value: clipped('value'), stage: clipped('stage') },
+      clipped: { owner: clipped('owner'), value: clipped('value') },
+      // A pill stays left of the next step's text, and a cut pill gives its whole word in the title.
+      pillFaults: rowEls.filter((tr) => {
+        const pill = tr.children[col('stage')].querySelector<HTMLElement>('[data-slot="status-badge"]')!;
+        // Measure what the cell draws: its first element is a wrapper without a box of its own.
+        const next = document.createRange();
+        next.selectNodeContents(tr.children[col('next-step')]);
+        const touches = pill.getBoundingClientRect().right >= next.getBoundingClientRect().left;
+        return touches || pill.closest('[title]')?.getAttribute('title') !== pill.textContent;
+      }).length,
       // A status pill is one line: it never wraps inside itself.
       pillWrapped: rowEls.filter((tr) => {
-        const pill = (tr.children[col('stage')] as HTMLElement).querySelector<HTMLElement>('.rounded-full');
+        const pill = (tr.children[col('stage')] as HTMLElement).querySelector<HTMLElement>('[data-slot="status-badge"]');
         return pill ? pill.getBoundingClientRect().height > 30 : false;
       }).length,
       statusPad: (() => { const cs = getComputedStyle(table.querySelector<HTMLElement>('thead th[data-col-key="stage"]')!); return [cs.paddingLeft, cs.paddingRight]; })(),
@@ -71,7 +82,8 @@ for (const locale of ['en', 'id'] as const) test(`@layout #1791/#2497: at 1440px
   expect(m.scrollerScroll).toBeLessThanOrEqual(m.scrollerClient);
   // #1791 ruling: the table's own width never exceeds the scroller's.
   expect(m.tableWidth).toBeLessThanOrEqual(m.scrollerClient);
-  expect(m.clipped).toEqual({ project: 0, owner: 0, value: 0, stage: 0 });
+  expect(m.clipped).toEqual({ owner: 0, value: 0 });
+  expect(m.pillFaults).toBe(0);
   expect(m.pillWrapped).toBe(0);
   expect(m.statusPad.every((v) => parseFloat(v) >= 12)).toBe(true);
   expect(m.titleMax).toBeLessThanOrEqual(2);

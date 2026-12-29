@@ -243,6 +243,7 @@ describe('no registered route reports as /unknown (#3584)', () => {
   /** Registered paths that legitimately have no analytics name. Each needs a reason; add none without one. */
   const NAMED_EXCEPTIONS: Record<string, string> = {
     '/*': 'the catch-all 404 page names no screen',
+    '/component-gallery': 'a development page of component samples; the published app does not register it',
     '/work-orders/:id/:area': 'each served area has its own named pattern; an area no screen serves stays unknown',
   };
 

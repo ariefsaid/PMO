@@ -61,7 +61,7 @@ export const PvaTable: React.FC<{
           className={cn(
             r.total && 'font-semibold',
             cell.tone === 'words' && 'font-normal text-muted-foreground',
-            cell.tone === 'over' && 'text-destructive',
+            cell.tone === 'over' && 'text-destructive-text',
           )}
         >{cell.text}</span>;
       },
