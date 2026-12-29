@@ -101,6 +101,13 @@ describe('AIComposerModal — accessibility (AC-AS-013)', () => {
     expect(textarea.tagName).toBe('TEXTAREA');
   });
 
+  it('#2130: opens with the house dialog entrance and adds no exit animation', () => {
+    renderModal();
+    expect(screen.getByRole('dialog')).toHaveClass(
+      'confirm-anim', 'origin-center', 'motion-reduce:animate-none', 'data-ending-style:animate-none!',
+    );
+  });
+
   it('CMP-009: acquires background inert on the app shell while open and releases on close', () => {
     const shell = document.createElement('div');
     shell.setAttribute('data-app-shell', 'root');

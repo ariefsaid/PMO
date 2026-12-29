@@ -101,4 +101,28 @@ describe('ProjectStatusControl popover a11y (W2-6)', () => {
     expect(screen.queryByRole('button', { name: /Won, Pending KoM/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /change status/i })).toBeInTheDocument();
   });
+
+  it('#2130: the menu and the win form grow from the top-right corner when a pointer opens them', () => {
+    renderControl();
+    fireEvent.click(screen.getByRole('button', { name: /change status/i }), { detail: 1 });
+    const win = screen.getByRole('button', { name: /Won, Pending KoM/i });
+    const menu = win.closest('.menu-pop-anim');
+    expect(menu).toHaveClass('[--menu-origin:top_right]', 'motion-reduce:animate-none');
+    expect(menu).not.toHaveAttribute('data-instant');
+
+    fireEvent.click(win, { detail: 1 });
+    const form = screen.getByRole('button', { name: 'Confirm' }).closest('form');
+    expect(form).toHaveClass('menu-pop-anim', '[--menu-origin:top_right]', 'motion-reduce:animate-none');
+    expect(form).not.toHaveAttribute('data-instant');
+  });
+
+  it('#2130: a keyboard open (click detail 0) appears at once', () => {
+    renderControl();
+    fireEvent.click(screen.getByRole('button', { name: /change status/i }), { detail: 0 });
+    const win = screen.getByRole('button', { name: /Won, Pending KoM/i });
+    expect(win.closest('.menu-pop-anim')).toHaveAttribute('data-instant');
+
+    fireEvent.click(win, { detail: 0 });
+    expect(screen.getByRole('button', { name: 'Confirm' }).closest('form')).toHaveAttribute('data-instant');
+  });
 });
