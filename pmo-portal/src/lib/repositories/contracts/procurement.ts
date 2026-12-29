@@ -59,6 +59,8 @@ export interface ProcurementListOptions {
 
 export interface ProcurementRepository {
   scopedPage(input?: { cursor?: PurchasePageCursor; filters?: PurchasePageFilters; remainder?: boolean }, signal?: AbortSignal): Promise<PurchaseScopedPage>;
+  /** Every unfiltered row after `from`, read in batches at the same time. Another revision means the list changed. */
+  scopedRest(first: PurchaseScopedPage, from: PurchasePageCursor, loaded: number, signal?: AbortSignal): Promise<PurchaseScopedPage>;
   scopedRemainder(first: PurchaseScopedPage, filters: PurchasePageFilters, signal?: AbortSignal): Promise<ProcurementWithRefs[]>;
   itemValuesEditable(id: string): Promise<boolean>;
   list(): Promise<ProcurementListRow[]>;

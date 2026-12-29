@@ -252,6 +252,8 @@ export async function fetchAllRowsByKeysetRanges<T extends { id: string }>(
   boundaryAt: (offset: number) => PromiseLike<PageResult<{ id: string }>>,
   onPage?: (rows: T[]) => void,
   signal?: AbortSignal,
+  /** The most requests in flight at once; a wide row makes each page heavy for the server. */
+  parallel = Infinity,
 ): Promise<T[]> {
   /** One range by keyset: after `from` (exclusive), up to `upTo` (inclusive, or open). */
   const readRange = async (from: string | null, upTo: string | null, first?: CountedPageResult<T>): Promise<T[]> => {
@@ -278,7 +280,7 @@ export async function fetchAllRowsByKeysetRanges<T extends { id: string }>(
   if (firstRows.length < PAGE_SCAN_SIZE || probes < 1) return readRange(null, null, first);
 
   const edges: string[] = [String(firstRows[firstRows.length - 1]!.id)];
-  const found = await Promise.all(Array.from({ length: probes }, (_, i) => send(() => boundaryAt((i + 2) * PAGE_SCAN_SIZE - 1), signal)));
+  const found = await mapBounded(Array.from({ length: probes }, (_, i) => (i + 2) * PAGE_SCAN_SIZE - 1), parallel, async (offset) => send(() => boundaryAt(offset), signal));
   for (const { data, error } of found) {
     if (error) throw toAppError(error);
     const id = data?.[0]?.id;
@@ -286,7 +288,7 @@ export async function fetchAllRowsByKeysetRanges<T extends { id: string }>(
     edges.push(String(id));
   }
   onPage?.(firstRows);
-  const ranges = await Promise.all(edges.map((edge, i) => readRange(edge, i + 1 < edges.length ? edges[i + 1]! : null)));
+  const ranges = await mapBounded(edges.map((edge, i) => ({ edge, upTo: edges[i + 1] ?? null })), parallel, ({ edge, upTo }) => readRange(edge, upTo));
   return [...firstRows, ...ranges.flat()];
 }
 

@@ -425,6 +425,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
         'purchaseOrderSettings',
         'scopedPage',
         'scopedRemainder',
+        'scopedRest',
         'selectQuote',
         'setEfaktur',
         'setNeededBy',
