@@ -254,3 +254,23 @@ describe('Projects page — Engineer default filter (B-11, AC-W2-IXD-009)', () =
     expect(screen.queryByText('Acme Internal')).not.toBeInTheDocument();
   });
 });
+
+describe('#3541 first content of the project list', () => {
+  it.each([
+    ['slow', { data: null, isPending: true, isError: false }, 'pending'],
+    ['empty', { data: [], isPending: false, isError: false }, 'ready'],
+    ['failed', { data: null, isPending: false, isError: true }, undefined],
+    ['answered', { data: [{ id: 'p1', name: 'Tower A', status: 'Ongoing Project', currency: 'USD', contract_value: 1 }], isPending: false, isError: false }, 'ready'],
+  ])('%s project read', (_name, read, expected) => {
+    Object.assign(projectsState, read);
+    renderAsPM();
+    expect(document.querySelector('[data-first-content]')?.getAttribute('data-first-content')).toBe(expected);
+  });
+  it('is pending while an own-projects list still reads the tasks that decide it', () => {
+    Object.assign(projectsState, { data: [{ id: 'p1', name: 'Tower A', status: 'Ongoing Project', currency: 'USD', contract_value: 1 }], isPending: false, isError: false });
+    Object.assign(myTasksState, { isPending: true });
+    renderAsEngineer();
+    expect(document.querySelector('[data-first-content]')?.getAttribute('data-first-content')).toBe('pending');
+    Object.assign(myTasksState, { isPending: false });
+  });
+});

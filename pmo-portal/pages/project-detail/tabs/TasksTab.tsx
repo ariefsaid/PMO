@@ -12,6 +12,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { useTasks, useTaskMutations, useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useTaskSourceIssues } from '@/src/hooks/useTaskSourceIssues';
 import { useMilestones } from '@/src/hooks/useMilestones';
@@ -814,7 +815,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   />;
 
   return (
-    <div className="min-w-0 space-y-[var(--space-section)]">
+    <div className="min-w-0 space-y-[var(--space-section)]" data-first-content={firstContentState({ isPending: state === 'loading', isError: state === 'error' })}>
       <div role="status" aria-live="polite" className="sr-only" data-testid="task-drop-announcement">{announcement}</div>
       {libraryList ? <TasksGrid
         title={t('projectDetail.tasks.heading', 'Tasks')}

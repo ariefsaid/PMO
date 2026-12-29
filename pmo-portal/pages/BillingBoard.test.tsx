@@ -114,3 +114,16 @@ describe('BillingBoard', () => {
     expect(screen.getAllByTestId('billing-board-card')).toHaveLength(1);
   });
 });
+
+describe('#3541 first content', () => {
+  afterEach(() => cleanup());
+  it.each([
+    ['slow', { isPending: true, isError: false, isSuccess: false, data: undefined }, 'pending'],
+    ['empty', { isPending: false, isError: false, isSuccess: true, data: { rows: [], truncated: false } }, 'ready'],
+    ['failed', { isPending: false, isError: true, isSuccess: false, data: undefined }, undefined],
+  ])('%s board read', (_name, read, expected) => {
+    state.all = { ...read, refetch: vi.fn() };
+    renderBoard();
+    expect(document.querySelector('[data-first-content]')?.getAttribute('data-first-content')).toBe(expected);
+  });
+});

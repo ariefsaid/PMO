@@ -240,3 +240,24 @@ describe('AC-NBR-020 invoice record: a pending revenue mode holds only the actio
     expect(screen.getByRole('tab', { name: 'Submitted' })).toBeInTheDocument();
   });
 });
+
+describe('#3541 first content of an invoice record', () => {
+  const marker = () => document.querySelector('[data-first-content]')?.getAttribute('data-first-content');
+  it('is pending while the invoice loads and ready when it shows', async () => {
+    let answer!: (value: SalesInvoiceRow) => void;
+    hoisted.getInvoice.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    hoisted.list.data = [];
+    renderAt('/sales-invoices/inv-9');
+    expect(marker()).toBe('pending');
+    await vi.waitFor(() => expect(hoisted.getInvoice).toHaveBeenCalled());
+    answer(row({ id: 'inv-9', si_number: 'ACC-SINV-2026-00009' }));
+    expect((await screen.findAllByText(/ACC-SINV-2026-00009/)).length).toBeGreaterThan(0);
+    expect(marker()).toBe('ready');
+  });
+  it('does not mark a failed invoice', async () => {
+    hoisted.getInvoice.mockRejectedValue(new Error('network'));
+    renderAt('/sales-invoices/inv-missing');
+    await screen.findByText('Sales invoices could not be loaded.');
+    expect(marker()).toBeUndefined();
+  });
+});

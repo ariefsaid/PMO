@@ -171,3 +171,15 @@ describe('#3281: when URL has #task-<id>, TasksTab redirects to /tasks/:id', () 
     expect(await screen.findByTestId('redirected-task-page')).toHaveTextContent('task-aaa');
   });
 });
+
+describe('#3541 first content of the Tasks tab', () => {
+  it.each([
+    ['slow', { data: undefined, isPending: true, isError: false }, 'pending'],
+    ['empty', { data: [], isPending: false, isError: false }, 'ready'],
+    ['failed', { data: undefined, isPending: false, isError: true }, undefined],
+  ])('%s task read', (_name, read, expected) => {
+    Object.assign(listState, read);
+    renderTab();
+    expect(document.querySelector('[data-first-content]')?.getAttribute('data-first-content')).toBe(expected);
+  });
+});

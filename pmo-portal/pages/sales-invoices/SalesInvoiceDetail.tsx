@@ -3,6 +3,7 @@ import { AuthContext } from '@/src/auth/AuthContext';
 import { BackBar } from '@/src/components/shell';
 import { RecordHistoryDrawer } from '@/src/components/history/RecordHistoryLink';
 import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { Link } from 'react-router';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useTranslation } from 'react-i18next';
@@ -145,7 +146,7 @@ export function SalesInvoiceDetail({ viewTarget, routeInvoiceId = null, isPendin
     ? t('financeCopy.invoiceRecordTitle', 'Invoice {{number}}', { number: '' }).trim()
     : null;
     return (
-      <main data-testid="invoice-record" className="w-full">
+      <main data-testid="invoice-record" className="w-full" data-first-content={firstContentState({ isPending: isPending && !viewTarget, isError: !viewTarget && (isError || !data) })}>
         <BackBar phoneOnly label={t('finance:receivables.parentName', 'Receivables')} onBack={onBack} />
         {isPending && !viewTarget ? (
           <ListState variant="loading" rows={3} />

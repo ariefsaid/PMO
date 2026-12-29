@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 import { BillingPlanLink } from '@/src/components/finance/BillingPlanLink';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
@@ -183,6 +184,7 @@ const BillingBoard: React.FC = () => {
 
   return (
     <ListPage
+      firstContent={firstContentState(query)}
       dashboard
       bodyClassName="p-3"
       title={t('billingBoard.title', 'Billing board')}

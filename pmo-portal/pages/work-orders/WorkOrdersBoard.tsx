@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '@/src/components/blocks/figures';
@@ -564,6 +565,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   return (
     <ListPage
+      firstContent={firstContentState({ isPending: state === 'loading', isError: state === 'error' })}
       sectionNavigation={sectionNavigation}
       embedded={Boolean(projectId)}
       title={terms.clientWorkOrder}

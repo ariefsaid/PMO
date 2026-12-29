@@ -9,6 +9,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 import { usePeoplePage } from '@/src/hooks/usePeople';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import {
   useClearanceDue, useClearanceItems, useClearanceSummary,
 } from '@/src/hooks/useClearance';
@@ -25,6 +26,7 @@ const ItemsSection: React.FC = () => {
       <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('clearance.items.heading', 'Checklist items')} headingId="clearance-items-heading">
         {canManage && <Link className="text-primary-text underline" to="/administration/site-clearance">{t('clearance.items.manage', 'Set the checklist items')}</Link>}
         {!canManage && <SettingsReadOnlyNotice className="mb-3">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
+        <div data-first-content={firstContentState(q)}>
         {q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'The checklist items could not be loaded.')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={3} />
           : q.data.length === 0 ? (
@@ -45,6 +47,7 @@ const ItemsSection: React.FC = () => {
               ))}
             </ul>
           )}
+        </div>
       </RecordSection>
   );
 };
@@ -116,11 +119,11 @@ export default function Clearance() {
   const enabled = useOrgSwitch('clearance');
   const afterFirstData = useAfterFirstData();
   if (enabled.isError) return <ListState variant="error" title={t('clearance.setting.loadError', 'This setting could not be loaded.')} onRetry={() => void enabled.refetch()} />;
-  if (enabled.isPending) return <ListState variant="loading" rows={3} />;
+  if (enabled.isPending) return <div data-first-content="pending"><ListState variant="loading" rows={3} /></div>;
   if (!enabled.data) {
     return (
-      <ListState variant="empty" title={t('clearance.off.title', 'The clearance checklist is not turned on')}
-        sub={t('clearance.off.sub', 'An Admin can turn it on under Modules, in People and crews.')} />
+      <div data-first-content="ready"><ListState variant="empty" title={t('clearance.off.title', 'The clearance checklist is not turned on')}
+        sub={t('clearance.off.sub', 'An Admin can turn it on under Modules, in People and crews.')} /></div>
     );
   }
   return (

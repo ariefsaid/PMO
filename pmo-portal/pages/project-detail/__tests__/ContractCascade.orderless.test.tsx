@@ -733,3 +733,17 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
   });
 });
+
+describe('#3541 first content of the Contract tab', () => {
+  it.each([
+    ['slow', { data: undefined, isPending: true, isError: false }, 'pending'],
+    ['empty', { data: [], isPending: false, isError: false }, 'ready'],
+    ['failed', { data: undefined, isPending: false, isError: true }, undefined],
+  ])('%s contract read', (_name, read, expected) => {
+    h.boq = { ...read, refetch: vi.fn() };
+    h.billing = { data: { contractLines: [], contractNet: 500_000, dpBilled: 0, dpRecovered: 0 }, isPending: false, isError: false, refetch: vi.fn() };
+    h.orders = { data: [], isPending: false, isError: false, refetch: vi.fn() };
+    renderCascade();
+    expect(document.querySelector('[data-first-content]')?.getAttribute('data-first-content')).toBe(expected);
+  });
+});

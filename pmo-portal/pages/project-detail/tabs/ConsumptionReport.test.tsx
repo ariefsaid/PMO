@@ -245,3 +245,21 @@ describe('Project consumption report', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('#3541 first content of the Materials tab', () => {
+  const marker = () => document.querySelector('[data-first-content]')?.getAttribute('data-first-content');
+  it('is pending while the report loads and ready when it answers', async () => {
+    let answer!: (value: ProjectConsumption) => void;
+    consumption.report.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    renderIt();
+    expect(marker()).toBe('pending');
+    await waitFor(() => expect(consumption.report).toHaveBeenCalled());
+    answer(report({ months: [], allowances: [], unplanned: [] }));
+    await waitFor(() => expect(marker()).toBe('ready'));
+  });
+  it('does not mark a failed report', async () => {
+    consumption.report.mockRejectedValue(new Error('offline'));
+    renderIt();
+    await waitFor(() => expect(marker()).toBeUndefined());
+  });
+});
