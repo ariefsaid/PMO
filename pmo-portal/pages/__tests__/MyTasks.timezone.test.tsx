@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import type { MyTasksPageInput } from '@/src/lib/db/tasks';
+import { mockMyTasksPage } from '@/src/test/myTasksPage';
 
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'u-self', org_id: 'org-1' }, role: 'Engineer' }),
@@ -20,7 +22,7 @@ const { tasksState } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => tasksState,
+  useMyTasksPage: (input: MyTasksPageInput) => mockMyTasksPage(tasksState, input),
   useMyTaskMutations: () => ({
     updateStatus: { mutate: vi.fn(), isPending: false },
   }),

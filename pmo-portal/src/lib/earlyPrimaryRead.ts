@@ -9,7 +9,7 @@ import { wrap } from './repositories/repositoryErrors';
 import { financeHubKey } from './finance/financeHubKey';
 import { inboxKey } from './approvals/inboxKey';
 import { CompanyDashboard, EngineerDashboard } from '@/src/components/dashboard/roleHomes';
-import { myTasksQuery } from './routeQueries/useMyTasks';
+import { myTasksPageQuery, myTasksQuery } from './routeQueries/useMyTasks';
 import { timesheetVisibleRange, timesheetWeek, timesheetWindowFloor, timesheetsQuery } from './routeQueries/useTimesheets';
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
@@ -82,7 +82,14 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     if (url.search && path !== '/calendar') return;
     void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query), url.searchParams)).catch(() => undefined);
   };
-  if (path === '/my-tasks') { startMyTasks(); return; }
+  if (path === '/my-tasks') {
+    void Promise.all([import('./myTasksAddress'), import('@/src/hooks/useOrgToday')]).then(([{ myTasksPageInput }, { orgDayNow }]) => {
+      if (!identity.isCurrent()) return;
+      const input = myTasksPageInput(url.searchParams, orgDayNow());
+      prefetch(client, identity, { ...myTasksPageQuery(identity.orgId, identity.userId, input), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listMyPage(sessionClient(), input)) });
+    }).catch(() => undefined);
+    return;
+  }
   if (path === '/expenses') {
     if (!can('view', 'expenseClaim', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
     void import('./expenses/expensePageFilters').then(({ expenseRouteFilters }) => {

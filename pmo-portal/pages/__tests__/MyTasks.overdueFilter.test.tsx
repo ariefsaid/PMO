@@ -5,6 +5,8 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import type { MyTasksPageInput } from '@/src/lib/db/tasks';
+import { mockMyTasksPage } from '@/src/test/myTasksPage';
 
 /**
  * M6 (acceptance 01-management, TC-M-06 "Overdue follow-ups"): the company-wide task list must be
@@ -28,7 +30,7 @@ const { tasksState } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => tasksState,
+  useMyTasksPage: (input: MyTasksPageInput) => mockMyTasksPage(tasksState, input),
   useMyTaskMutations: () => ({ updateStatus: { mutate: vi.fn(), isPending: false } }),
 }));
 

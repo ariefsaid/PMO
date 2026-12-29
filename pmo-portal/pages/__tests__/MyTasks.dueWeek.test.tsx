@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { removeBuilderFilter } from './projectFilterBuilder.helpers';
+import type { MyTasksPageInput } from '@/src/lib/db/tasks';
+import { mockMyTasksPage } from '@/src/test/myTasksPage';
 
 /**
  * #1461 — the dashboard "Tasks due" figure counts open tasks due by the end of the current
@@ -35,7 +37,7 @@ const { tasksState, mutationsState } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => tasksState,
+  useMyTasksPage: (input: MyTasksPageInput) => mockMyTasksPage(tasksState, input),
   useMyTaskMutations: () => mutationsState,
 }));
 

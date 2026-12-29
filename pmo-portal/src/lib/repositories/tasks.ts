@@ -8,6 +8,7 @@ import {
   listTasksByMeeting,
   listTasksByIds,
   listMyTasks,
+  listMyTasksPage,
   getTask,
   createTask,
   createTaskTree,
@@ -28,8 +29,12 @@ import { wrap } from './repositoryErrors';
 import type { supabase } from '@/src/lib/supabase/client';
 import { listProjectTaskTab } from '@/src/lib/db/projectTaskTab';
 import type { TaskRepository } from './contracts/tasks';
+import type { MyTasksPageInput } from '@/src/lib/db/tasks';
 
-export const sessionTaskReads = { listByAssignee: (client: typeof supabase, userId: string) => wrap(() => listMyTasks(userId, client)) };
+export const sessionTaskReads = {
+  listByAssignee: (client: typeof supabase, userId: string) => wrap(() => listMyTasks(userId, client)),
+  listMyPage: (client: typeof supabase, input: MyTasksPageInput) => wrap(() => listMyTasksPage(input, client)),
+};
 
 export const taskRepository: TaskRepository = {
   listTab: (projectId) => wrap(() => listProjectTaskTab(projectId)),
@@ -41,6 +46,7 @@ export const taskRepository: TaskRepository = {
   listByMeeting: (meetingId, signal) => wrap(() => listTasksByMeeting(meetingId, signal)),
   listByIds: (ids, projectId) => wrap(() => listTasksByIds(ids, projectId)),
   listByAssignee: (userId, signal) => wrap(() => signal ? listMyTasks(userId, undefined, signal) : listMyTasks(userId)),
+  listMyPage: (input) => wrap(() => listMyTasksPage(input)),
   get: (id) => wrap(() => getTask(id)),
   create: (input) => wrap(() => createTask(input)),
   createTree: (root, parentId, drafts, place) => wrap(() => createTaskTree(root, parentId, drafts, place)),
