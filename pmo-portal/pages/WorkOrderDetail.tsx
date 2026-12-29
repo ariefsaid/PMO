@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
+import { isReadRefusal } from '@/src/lib/isReadRefusal';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -325,6 +326,7 @@ const WorkOrderDetail: React.FC = () => {
     () => [...acceptances.map((a) => a.document_id).filter((d): d is string => Boolean(d)), ...(claimDocs.data ?? [])],
     [acceptances, claimDocs.data],
   );
+  const progressRefused = isReadRefusal(allocations.error) || isReadRefusal(boq.error) || isReadRefusal(bastList.error);
   const docs = useWorkOrderDocuments(projectId, id, linkedDocIds, area === 'documents' && !bastList.isPending && !claimDocs.isPending);
   const progress = useMemo(
     () => (allocations.data && boq.data ? deriveScopeProgress(allocations.data, boq.data, acceptances) : null),
@@ -498,7 +500,9 @@ const WorkOrderDetail: React.FC = () => {
                 : row.order_value == null
                   ? { label: t('orderValue', 'Order value'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
                   : { label: t('orderValue', 'Order value'), figure: true, value: <span data-testid="wo-order-value">{formatTableMoney(row.order_value, row.currency ?? '') ?? '—'}</span>, caption: Number(row.order_value) === 0 ? t('headerFacts.zeroValue', 'No order value recorded') : undefined },
-              allocations.isError || boq.isError || bastList.isError
+              progressRefused
+                ? { label: t('headerFacts.progress', 'Progress'), value: <span className="font-normal text-muted-foreground">{t('headerFacts.progressHidden', 'Hidden for your role')}</span> }
+                : allocations.isError || boq.isError || bastList.isError
                 ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'failed' as const, onRetry: () => { void allocations.refetch(); void bastList.refetch(); } }
                 : allocations.isPending || boq.isPending || bastList.isPending || !checksReady
                   ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'loading' as const }
@@ -566,6 +570,7 @@ const WorkOrderDetail: React.FC = () => {
             {(!maySeePrices || !canPlanView) && <p role="status" className="text-control text-muted-foreground">{t('costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')} {' '}<Link className="text-primary-text underline" to={costRecords ? location.pathname : `${location.pathname}?costRecords=1`}>{costRecords ? t('costs.backToCost', 'Back to cost') : t('costs.openRecords', 'Open cost records')}</Link></p>}
             {canPlanView && <PlanVsActualSection afterFigures={planAndTarget} workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineSelection({ workOrderId: row.id, machine }); setLedgerOpenFor(row.id); }} onOpenLedger={() => { setMachineSelection(null); setLedgerOpenFor(row.id); }} idleScope={{ key: costScope.key, read: costScope.read.idle, invalidate: costScope.read.invalidate }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} categoryRollup={categoryRollup.data ?? null} categoryRead={categoryRollup} />}
             {(ledgerOpen || costRecords) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineSelection(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending || machineLinksPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
+              error={[costLines, money, disciplines, links, labels].map((read) => read.error).find(isReadRefusal)}
               onRetry={() => { void costLines.refetch(); void refreshCostInput().then(() => money.refetch()); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} /></div>}
             {!canPlanView && planAndTarget}
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
@@ -575,9 +580,9 @@ const WorkOrderDetail: React.FC = () => {
             <WorkOrderCostVariations card workOrderId={row.id} currency={row.currency ?? ''} />
           </PlanFiguresProvider>}
           {area === 'billing' && <>
-            <BillingSection contractHref={canBilling ? `/projects/${row.project_id}/contract?wo=${row.id}` : null} billing={canBilling ? { row: billingRow, isPending: billing.isPending, isError: billing.isError, onRetry: () => void billing.refetch() } : null}
-              perMonth={canBilling ? { months: billedMonths.data, isPending: billedMonths.isPending, isError: billedMonths.isError, onRetry: () => void billedMonths.refetch() } : null}
-              acceptances={acceptances} acceptancesPending={bastList.isPending} acceptancesError={bastList.isError} onRetryAcceptances={() => void bastList.refetch()}
+            <BillingSection contractHref={canBilling ? `/projects/${row.project_id}/contract?wo=${row.id}` : null} billing={canBilling ? { row: billingRow, isPending: billing.isPending, isError: billing.isError, error: billing.error, onRetry: () => void billing.refetch() } : null}
+              perMonth={canBilling ? { months: billedMonths.data, isPending: billedMonths.isPending, isError: billedMonths.isError, error: billedMonths.error, onRetry: () => void billedMonths.refetch() } : null}
+              acceptances={acceptances} acceptancesPending={bastList.isPending} acceptancesError={bastList.isError} acceptancesCause={bastList.error} onRetryAcceptances={() => void bastList.refetch()}
               confirm={{
                 canConfirm: (a) => row.status === 'Issued' && may('confirm', 'workOrderAcceptance', { currentUserId: currentUser?.id ?? null, record: { status: a.status, prepared_by: a.prepared_by } }),
                 onConfirm: (a) => setConfirmFor({ acceptance: a, error: null }),

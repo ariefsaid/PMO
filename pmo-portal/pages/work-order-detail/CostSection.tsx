@@ -5,6 +5,7 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ListState } from '@/src/components/blocks/ListState';
 import { DataTable, type Column } from '@/src/components/templates/table';
 import { formatDay, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
+import { isReadRefusal } from '@/src/lib/isReadRefusal';
 import { NO_DISCIPLINE, filterCostGroupsByMachine, type CostMoney, type SourceGroup } from '@/src/lib/workOrderCostView';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
 
@@ -17,6 +18,8 @@ interface Props {
   disciplines: CostDiscipline[];
   isPending: boolean;
   isError: boolean;
+  /** The refusal among the reads, if one was refused: the card then shows one line and no Retry. */
+  error?: unknown;
   onRetry: () => void;
   /** The money read is still running: totals are not decided yet. */
   moneyPending: boolean;
@@ -66,7 +69,7 @@ interface CostRow {
 }
 
 /** Costs (FR-WORP-021/022): lines grouped by source then discipline; a total only where the money is readable. */
-export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, groups, disciplines, isPending, isError, onRetry, moneyPending, machineFilter, onClearMachineFilter }) => {
+export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, groups, disciplines, isPending, isError, error, onRetry, moneyPending, machineFilter, onClearMachineFilter }) => {
   const { t } = useTranslation(['workOrders', 'workOrderPva']);
   // A stock document is not costed on the work order by design (its bill carries the cost): say which state it is in.
   const stockState = (recordId: string) => {
@@ -77,6 +80,7 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
   };
   const title = t('costs.title', 'Costs');
   if (isPending) return <RecordSection title={title}><ListState variant="loading" rows={3} /></RecordSection>;
+  if (isReadRefusal(error)) return <RecordSection title={title}><ListState variant="refused" quiet section={title} /></RecordSection>;
   if (isError || !groups) {
     return <RecordSection title={title}><ListState variant="error" title={t('costs.error', 'The costs could not be loaded.')} onRetry={onRetry} /></RecordSection>;
   }

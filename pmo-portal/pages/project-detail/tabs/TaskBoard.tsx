@@ -24,22 +24,25 @@ import type { ProjectTabTask, TaskStatus } from '@/src/lib/db/tasks';
 import { formatDay } from '@/src/lib/format';
 import { BOARD_STATUSES, daysLate, isOverdue } from './taskViewModel';
 
+import { MenuReason } from '@/src/components/templates/table/MenuReason';
 import { type RowMenuItem } from '@/src/components/templates/table';
 // ── Card menu (Base UI Menu: focus, arrow keys, Escape, positioning come from the library) ──
 
 /** The card's press (#2130). Its menu opens on press, so a press there must not move the card under it. */
 const CARD_PRESS = 'transition-transform not-has-[[aria-haspopup]:active]:active:scale-[0.98] motion-reduce:not-has-[[aria-haspopup]:active]:active:scale-100';
 
-const TaskCardMenu: React.FC<{ items: RowMenuItem[] }> = ({ items }) => {
+const TaskCardMenu: React.FC<{ items: RowMenuItem[]; reason?: string }> = ({ items, reason }) => {
   const { t } = useTranslation('project');
+  const reasonId = React.useId();
   // The popup is portaled but React events still bubble to the card: a menu click must not open the task.
   return <span className="shrink-0" onClick={(event) => event.stopPropagation()}>
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={t('table.rowActions', 'Row actions')} className="touch-target grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
         <span aria-hidden="true" className="text-base leading-none">⋯</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-[160px]">
+      <DropdownMenuContent align="end" aria-describedby={reason ? reasonId : undefined} className="w-auto min-w-[160px]">
         {items.map((item) => <DropdownMenuItem key={item.label} disabled={item.disabled} variant={item.danger ? 'destructive' : 'default'} onClick={item.onClick}>{item.label}</DropdownMenuItem>)}
+        {reason && <MenuReason id={reasonId}>{reason}</MenuReason>}
       </DropdownMenuContent>
     </DropdownMenu>
   </span>;
@@ -51,6 +54,7 @@ interface TaskBoardProps {
   onStatusChange: (t: ProjectTabTask, status: TaskStatus) => Promise<boolean>;
   onActivate: (t: ProjectTabTask) => void;
   rowMenu: (task: ProjectTabTask) => RowMenuItem[];
+  rowMenuReason?: (task: ProjectTabTask) => string | undefined;
   today: string;
   statusBusy: boolean;
   externallyOwned: boolean;
@@ -77,6 +81,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
   onStatusChange,
   onActivate,
   rowMenu,
+  rowMenuReason,
   today,
   statusBusy,
   externallyOwned,
@@ -158,7 +163,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
                 </button>
                 <div className="flex shrink-0 items-center gap-1">
                   {externallyOwned && <TaskPushBadge state={pendingPushByTask[task.id] ?? IDLE_PENDING_PUSH} />}
-                  <TaskCardMenu items={cardMenu(task)} />
+                  <TaskCardMenu items={cardMenu(task)} reason={rowMenuReason?.(task)} />
                 </div>
               </div>
               <div className="mt-2 flex min-w-0 items-center gap-2 text-sm text-muted-foreground">

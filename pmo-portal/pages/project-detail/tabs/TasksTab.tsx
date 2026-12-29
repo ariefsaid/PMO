@@ -623,6 +623,15 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     return items;
   }, [canArchive, canCreate, canDelete, canEditTask, externallyOwned, moves, onArchive, onReorder, openTask, reordering, sorted, t]);
 
+  /** #3845: why this task's menu holds fewer actions than a delivery role gets. Nothing while the tasks' owner is not known. */
+  const rowMenuReason = useCallback((task: ProjectTabTask): string | undefined => {
+    if (!routeKnown || canEditTask(task)) return undefined;
+    if (externallyOwned) return t('projectDetail.tasks.menu.reasonExternal', 'This task is owned by ClickUp. Change it there.');
+    return task.created_by == null
+      ? t('projectDetail.tasks.menu.reasonApp', 'This task was created by the app.')
+      : t('projectDetail.tasks.menu.reasonOthers', 'Edit is for tasks you created.');
+  }, [canEditTask, externallyOwned, routeKnown, t]);
+
   // Stable per-group "Add task" seam (#2104): the grouped table's memo compares this prop.
   const onAddTaskInGroup = useCallback(
     ({ milestoneId, taskGroupId }: { milestoneId: string | null; taskGroupId: string | null }) =>
@@ -818,6 +827,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     buildColumns={buildColumns}
     canCreate={canCreate}
     rowMenu={rowMenu}
+    rowMenuReason={rowMenuReason}
     hashTaskId={null}
     selection={taskSelection}
     onAddTask={onAddTaskInGroup}
@@ -894,6 +904,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           onStatusChange={onStatusChange}
           onActivate={openTask}
           rowMenu={rowMenu}
+          rowMenuReason={rowMenuReason}
           today={today}
           statusBusy={updateStatus.isPending}
           externallyOwned={externallyOwned}
@@ -917,6 +928,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           onSwitchView={setTaskView}
           onActivateTask={openTask}
           rowMenu={rowMenu}
+          rowMenuReason={rowMenuReason}
           canReschedule={canEditTask}
           onReschedule={onReschedule}
         />

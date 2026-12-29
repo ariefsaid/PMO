@@ -7,7 +7,9 @@ excavator on hire, a survey crew. The **Monthly equipment plan** lists that need
 and approval turns each line into a draft rental order, so nothing is ordered twice by hand and
 nothing is hired without a plan behind it.
 
-**Who can do this:** everyone can read a plan and anyone may draft one. Approval creates the orders,
+**Who can do this:** everyone can open the page and anyone may draft a plan. Admin, Executive, Finance
+and Project Manager read every plan; other roles read their own plans and the plans of projects where
+they raised a purchase. Approval creates the orders,
 and only the approver the plan is routed to can do it. An Admin turns the monthly plan on for the
 organisation and sets its approval step and categories.
 
@@ -61,6 +63,8 @@ the monthly equipment plan** in its place.
   (**Turn it on in the plan settings.**). It also needs purchase types on, with a rental type.
 - **"No one can approve this plan yet."** — the approval step finds no approver for this project.
   An Admin sets the **Approval step** in the plan settings, or names a spend approver on the project.
+- **"No plan is visible to you for this project and month."** — a plan may exist. You see the plans you
+  made and the plans of projects where you raised a purchase. Ask the project manager about the others.
 - **"Say what is needed."** — every line needs a description.
 - **"Choose a vendor."** — a line needs the vendor it is hired from.
 - **"Enter a quantity above 0." / "Enter a rate of 0 or more."** — correct the numbers; the rate may
@@ -85,8 +89,9 @@ ekskavator sewaan, tim survei. **Rencana peralatan bulanan** mencatat kebutuhan 
 bulan, dan persetujuan mengubah setiap baris menjadi pesanan sewa draf, sehingga tidak ada yang
 dipesan dua kali dengan tangan dan tidak ada yang disewa tanpa rencana.
 
-**Siapa yang bisa melakukannya:** semua orang dapat membaca rencana dan siapa pun boleh menyusun
-drafnya. Persetujuan membuat pesanannya, dan hanya penyetuju yang dituju rencana itu yang dapat
+**Siapa yang bisa melakukannya:** semua orang dapat membuka halamannya dan siapa pun boleh menyusun
+draf rencana. Admin, Eksekutif, Keuangan, dan Manajer Proyek membaca semua rencana; peran lain membaca
+rencana buatannya dan rencana proyek yang pengadaannya ia ajukan. Persetujuan membuat pesanannya, dan hanya penyetuju yang dituju rencana itu yang dapat
 melakukannya. Admin mengaktifkan rencana bulanan untuk organisasi serta menetapkan langkah
 persetujuan dan kategorinya.
 
@@ -140,6 +145,8 @@ muncul hanya bila paket Anda mencakup pengadaan. Bila rencananya belum aktif, Ad
 - **"Belum ada yang bisa menyetujui rencana ini."** — langkah persetujuan tidak menemukan penyetuju
   untuk proyek ini. Admin menetapkan **Langkah persetujuan** di pengaturan rencana, atau menunjuk penyetuju
   pengeluaran di proyek.
+- **"Tidak ada rencana yang terlihat untuk Anda pada proyek dan bulan ini."** — rencananya mungkin ada.
+  Anda melihat rencana buatan Anda dan rencana proyek yang pengadaannya Anda ajukan. Tanyakan yang lain ke manajer proyek.
 - **"Tulis apa yang dibutuhkan."** — setiap baris perlu keterangan.
 - **"Pilih vendor."** — baris perlu pemasok tempat alat disewa.
 - **"Masukkan jumlah di atas 0." / "Masukkan tarif 0 atau lebih."** — betulkan angkanya; tarif boleh

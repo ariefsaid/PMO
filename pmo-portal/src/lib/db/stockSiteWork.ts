@@ -251,13 +251,16 @@ function movementForLine(
 }
 
 /** Caller-visible document lines; prices are deliberately not read. The balance RPC remains the source of totals. */
-export interface WorkOrderMovement { id: string; occurredOn: string; kind: string; quantity: string; documentNumber: string }
+export interface WorkOrderMovement { id: string; occurredOn: string; kind: string; quantity: string; documentNumber: string;
+  /** 3123: the transfer behind the document and the request it answers; both absent when it names none or the reader may not see the request. */
+  transferNumber?: string; requestNumber?: string }
 export async function listWorkOrderMovements(workOrderId: string, itemId: string, warehouseId: string): Promise<WorkOrderMovement[]> {
   const documents = await fetchAllPages((from, to) => supabase.from('stock_documents')
-    .select('id, number, kind, occurred_on, warehouse_id, to_warehouse_id, wo_transfer_id').eq('work_order_id', workOrderId).eq('status', 'Posted').order('id').range(from, to));
+    .select('id, number, kind, occurred_on, warehouse_id, to_warehouse_id, wo_transfer_id, two_step_id').eq('work_order_id', workOrderId).eq('status', 'Posted').order('id').range(from, to));
   const matching = documents.filter((d) => d.warehouse_id === warehouseId || d.to_warehouse_id === warehouseId);
   const byId = new Map(matching.map((d) => [d.id, d]));
   const result: WorkOrderMovement[] = [];
+  const transferOf = new Map<string, string>();
   for (let offset = 0; offset < matching.length; offset += 100) {
     const ids = matching.slice(offset, offset + 100).map((d) => d.id);
     const lines = await fetchAllPages((from, to) => supabase.from('stock_document_lines')
@@ -269,7 +272,17 @@ export async function listWorkOrderMovements(workOrderId: string, itemId: string
       const movement = movementForLine(doc, warehouseId, line);
       if (!movement) continue;
       result.push({ id: line.id, occurredOn: doc.occurred_on, kind: movement.kind, quantity: movement.quantity, documentNumber: doc.number });
+      if (doc.two_step_id) transferOf.set(line.id, doc.two_step_id);
     }
   }
+  const transferIds = [...new Set(transferOf.values())];
+  const transfers = new Map<string, { transferNumber: string; requestNumber: string }>();
+  for (let offset = 0; offset < transferIds.length; offset += 100) {
+    const ids = transferIds.slice(offset, offset + 100);
+    const rows = await fetchAllPages((from, to) => supabase.from('stock_transfers')
+      .select('id, number, request:material_requests!stock_transfers_material_request_id_fkey(number)').in('id', ids).order('id').range(from, to));
+    for (const row of rows) if (row.request) transfers.set(row.id, { transferNumber: row.number, requestNumber: row.request.number });
+  }
+  for (const line of result) Object.assign(line, transfers.get(transferOf.get(line.id) ?? ''));
   return result.sort((a, b) => b.occurredOn.localeCompare(a.occurredOn) || a.id.localeCompare(b.id));
 }

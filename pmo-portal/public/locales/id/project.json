@@ -1433,6 +1433,11 @@
         "moveDown": "Turunkan",
         "moveUp": "Naikkan"
       },
+      "menu": {
+        "reasonOthers": "Ubah hanya untuk tugas buatan Anda.",
+        "reasonApp": "Tugas ini dibuat otomatis oleh aplikasi.",
+        "reasonExternal": "Tugas ini dimiliki ClickUp. Ubah di sana."
+      },
       "toast": {
         "moved": "Tugas dipindahkan",
         "createdWithoutDependencies": "Tugas dibuat, tetapi tidak semua dependensi tersimpan",
@@ -1482,6 +1487,16 @@
         "valueSet": "Nilai {{number}} ditetapkan",
         "allocated_one": "{{number}}: {{count}} baris kontrak dialokasikan",
         "allocated_other": "{{number}}: {{count}} baris kontrak dialokasikan"
+      },
+      "link": {
+        "right": "“{{action}}” tidak dibuka. Peran Anda tidak boleh melakukannya. Minta manajer proyek atau Admin.",
+        "state": "“{{action}}” tidak dibuka. $t(common:terms.clientWorkOrder) {{number}} berstatus {{status}}. “{{action}}” hanya untuk status {{allowed}}.",
+        "setting": "“{{action}}” tidak dibuka. {{setting}} belum aktif. Admin yang mengaturnya.",
+        "erpConnection": "Koneksi ERP",
+        "because": "“{{action}}” tidak dibuka. {{reason}}",
+        "closesByBast": "$t(common:terms.clientWorkOrder) ini ditutup saat BAST akhir dikonfirmasi.",
+        "bastNotDraft": "BAST ini bukan draf lagi.",
+        "notFound": "$t(common:terms.clientWorkOrder) ini tidak ada di proyek ini atau tidak terlihat untuk peran Anda."
       },
       "export": {
         "number": "$t(common:terms.clientWorkOrder)",

@@ -1433,6 +1433,11 @@
         "moveDown": "Move down",
         "moveUp": "Move up"
       },
+      "menu": {
+        "reasonOthers": "Edit is for tasks you created.",
+        "reasonApp": "This task was created by the app.",
+        "reasonExternal": "This task is owned by ClickUp. Change it there."
+      },
       "toast": {
         "moved": "Task moved",
         "createdWithoutDependencies": "Task created, but not every dependency was saved",
@@ -1482,6 +1487,16 @@
         "valueSet": "Value of {{number}} set",
         "allocated_one": "{{number}}: {{count}} contract line allocated",
         "allocated_other": "{{number}}: {{count}} contract lines allocated"
+      },
+      "link": {
+        "right": "“{{action}}” did not open. Your role may not do it. Ask the project manager or an Admin.",
+        "state": "“{{action}}” did not open. Work order {{number}} is {{status}}. “{{action}}” is for {{allowed}}.",
+        "setting": "“{{action}}” did not open. {{setting}} is not switched on. An Admin sets it.",
+        "erpConnection": "The ERP connection",
+        "because": "“{{action}}” did not open. {{reason}}",
+        "closesByBast": "Confirming the final BAST closes this work order.",
+        "bastNotDraft": "This BAST is no longer a draft.",
+        "notFound": "This work order is not in this project, or your role does not see it."
       },
       "export": {
         "number": "Work order",

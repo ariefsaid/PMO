@@ -3,6 +3,7 @@ import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { BahasaProvider } from '@/test/bahasa';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
@@ -233,4 +234,61 @@ it('AC-SITE-012 an Admin viewing as an Engineer cannot assign a close-out owner'
  renderIt();
  expect(screen.queryAllByRole('combobox',{name:'Owner job role'})).toHaveLength(0);
  expect(h.assignOwner).not.toHaveBeenCalled();
+});
+
+describe('#3845 a close-out item says who completes it', () => {
+  const show = (locale: 'en' | 'id', status = 'Issued') => render(
+    <BahasaProvider locale={locale} namespaces={['closeout']}><QueryClientProvider client={new QueryClient()}><AuthContext.Provider value={{} as AuthContextValue}><MemoryRouter>
+      <CloseoutSection workOrderId="w1" projectId="p1" status={status} today="2026-03-11" />
+    </MemoryRouter></AuthContext.Provider></QueryClientProvider></BahasaProvider>);
+  const owned = () => [
+    item({ id: 'i1', position: 1, name: 'Item one', doneOn: '2026-03-04', ownerJobRole: 'quantity_surveyor' }),
+    item({ id: 'i2', position: 2, name: 'Item two', startedOn: '2026-03-04', ownerJobRole: 'quantity_surveyor' }),
+    item({ id: 'i3', position: 3, name: 'Item three', ownerJobRole: 'quantity_surveyor', dependsOnId: 'i2' }),
+  ];
+
+  it.each([
+    ['en', 'Only Quantity Surveyor, Finance, an Admin or the project manager completes this item.'],
+    ['id', 'Hanya pemegang peran Juru Ukur Kuantitas, Finance, Admin atau manajer proyek yang menyelesaikan butir ini.'],
+  ] as const)('names the owner role under the current item only (%s)', (locale, text) => {
+    h.role = 'Engineer'; h.items = owned();
+    show(locale);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByTestId('closeout-who-i2')).toHaveTextContent(text);
+  });
+
+  it.each([
+    ['en', 'Only Finance, an Admin or the project manager completes this item.'],
+    ['id', 'Hanya Finance, Admin atau manajer proyek yang menyelesaikan butir ini.'],
+  ] as const)('leaves the owner out when the item has none (%s)', (locale, text) => {
+    h.role = 'Engineer'; h.items = [item({ id: 'i2', position: 1, name: 'Item two' })];
+    show(locale);
+    expect(screen.getByTestId('closeout-who-i2')).toHaveTextContent(text);
+  });
+
+  it('says nothing to a person who has the button, or who views as another role', () => {
+    const { unmount } = show('en');
+    expect(screen.queryByTestId(/closeout-who/)).toBeNull();
+    unmount();
+    h.role = 'Admin'; h.effectiveRole = 'Engineer';
+    show('en');
+    expect(screen.queryByTestId(/closeout-who/)).toBeNull();
+  });
+
+  it.each([
+    ['en', 'Items are completed while the work order is Issued. It is Cancelled now.'],
+    ['id', 'Butir diisi saat Perintah kerja berstatus Diterbitkan. Sekarang: Dibatalkan.'],
+  ] as const)('says once, to any role, that the work order is not Issued (%s)', (locale, text) => {
+    h.items = owned();
+    show(locale, 'Cancelled');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByTestId('closeout-not-issued')).toHaveTextContent(text);
+  });
+
+  it('a refused read says the role does not see the list, with no Retry', () => {
+    h.items = undefined; h.state = { isError: true, error: { code: '42501' }, refetch: vi.fn() } as never;
+    show('en');
+    expect(screen.getByRole('status')).toHaveTextContent('Your role does not see close-out checklist. Ask an admin for access.');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });

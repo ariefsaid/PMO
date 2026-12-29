@@ -20,6 +20,7 @@ import { useStockItems } from '@/src/hooks/useStock';
 import { useConsumablePlan, useConsumablePlanMutations, usePlanInputs } from '@/src/hooks/useUsageStandards';
 import { consumablePlanRefusal, type ConsumablePlanLine } from '@/src/lib/repositories/usageStandards';
 import { computeConsumablePlan, diffPlan, remainingQuantity } from '@/src/lib/consumablePlan';
+import { isReadRefusal } from '@/src/lib/isReadRefusal';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatQuantity, isPositiveDecimal, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -84,6 +85,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
   }, [plan.data, inputs.data]);
 
   if (plan.isPending) return <RecordSection title={title} headingId={MATERIAL_SECTION.consumables}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
+  if (isReadRefusal(plan.error)) return <RecordSection title={title} headingId={MATERIAL_SECTION.consumables}><ListState variant="refused" quiet section={title} /></RecordSection>;
   if (plan.isError || !plan.data) {
     return <RecordSection title={title} headingId={MATERIAL_SECTION.consumables}><ListState variant="error" title={t('plan.error', 'The consumable plan could not be loaded.')} onRetry={() => void plan.refetch()} /></RecordSection>;
   }

@@ -108,6 +108,8 @@ const StockTransferDetail: React.FC = () => {
   const wh = (id: string) => (id === transfer.fromWarehouseId ? transfer.fromWarehouseName : id === transfer.toWarehouseId ? transfer.toWarehouseName : undefined) ?? (warehouses.data ?? []).find((w) => w.id === id)?.name ?? '';
   const person = (id: string | null) => (id ? (profiles.data ?? []).find((p) => p.id === id)?.full_name ?? '' : '');
   const item = (l: StockTransferLine) => { const i = itemById.get(l.itemId); return l.itemName ?? (i ? `${i.name} · ${i.code}` : ''); };
+  // #3866: no text came with the id, so this reader may not see the record. Say so, and print no number.
+  const recordLink = (to: string, label: string | undefined) => (label ? <Link className="font-medium text-primary-text hover:underline" to={to}>{label}</Link> : t('transfers.detail.hidden'));
   const viewOnly = realRole !== effectiveRole;
   const isAdmin = realRole === 'Admin';
   // 2886: the supervisor files, the keeper posts. A site supervisor who is not the destination's keeper, the addressed receiver or an
@@ -251,6 +253,8 @@ const StockTransferDetail: React.FC = () => {
             { label: t('form.toWarehouse'), value: wh(transfer.toWarehouseId) },
             { label: t('transfers.sentFact'), value: t('transfers.sentBy', { name: person(transfer.sentBy), at: formatDecisionDateTime(new Date(transfer.sentAt)) }) },
             ...(transfer.toUserId ? [{ label: t('transfers.addressedFact'), value: t('transfers.addressedTo', { name: person(transfer.toUserId) }) }] : []),
+            ...(transfer.workOrderId ? [{ label: t('transfers.detail.workOrder'), value: recordLink(`/work-orders/${transfer.workOrderId}`, transfer.workOrderLabel) }] : []),
+            ...(transfer.materialRequestId ? [{ label: t('transfers.detail.request'), value: recordLink(`/material-requests/${transfer.materialRequestId}`, transfer.materialRequestNumber) }] : []),
           ]}
           showAllStats
           dockPrimaryOnMobile mobilePrimaryHidden={recalling}

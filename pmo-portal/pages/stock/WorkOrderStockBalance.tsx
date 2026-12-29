@@ -143,7 +143,7 @@ const MovementDetails: React.FC<{ workOrderId: string; row: WorkOrderStockRow }>
   if (query.isError || !query.data) return <span role="status">{t('siteWork.balance.activityUnavailable')}</span>;
   if (query.data.length === 0) return <span role="status">{t('siteWork.balance.activityEmpty')}</span>;
   return <div><p className="text-muted-foreground">{t('siteWork.balance.activityCoverage')}</p>
-    <ul>{(all ? query.data : query.data.slice(0, 4)).map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentNumber} · {t(`siteWork.balance.movementKind.${line.kind}`, line.kind)} · {formatSignedQuantity(line.quantity, getNumberLocale())} {stockUnitCode(row.unitCode, t)}</li>)}</ul>
+    <ul>{(all ? query.data : query.data.slice(0, 4)).map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentNumber} · {t(`siteWork.balance.movementKind.${line.kind}`, line.kind)} · {formatSignedQuantity(line.quantity, getNumberLocale())} {stockUnitCode(row.unitCode, t)}{line.requestNumber && <span className="block text-muted-foreground">{t('siteWork.balance.fromRequest', { transfer: line.transferNumber, request: line.requestNumber })}</span>}</li>)}</ul>
     {query.data.length > 4 && !all && <button type="button" className="min-h-11 text-primary-text underline" onClick={() => setAll(true)}>{t('siteWork.balance.showAllActivity')}</button>}
   </div>;
 };

@@ -70,7 +70,9 @@
   },
   "openHistory": "Open approved history",
   "outcome": {
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "openNext": "Open next",
+    "openNextNamed": "Open next: {{title}}"
   },
   "decisionFor": "Decision for <b>{{title}}</b>",
   "reason": {

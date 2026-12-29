@@ -56,3 +56,26 @@ it('inside the queue the reason dialog names the item and hints that the request
   expect(screen.getByText('Reject purchase request')).toBeInTheDocument();
   expect(screen.getByLabelText(/Reason for rejecting/)).not.toHaveAttribute('placeholder');
 });
+
+it('shows a second button only when an action is given, and moves the focus to it once per outcome', () => {
+  const onClick = vi.fn();
+  const outcome: DecisionOutcome = { headline: 'Procurement approved', id: 1 };
+  const action = { label: 'Open next', ariaLabel: 'Open next: Rebar', onClick };
+  const view = render(<DecisionOutcomeBanner outcome={outcome} onDismiss={vi.fn()} />);
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+  expect(document.body).toHaveFocus();
+
+  view.rerender(<DecisionOutcomeBanner outcome={{ ...outcome, id: 2 }} action={action} onDismiss={vi.fn()} />);
+  const open = screen.getByRole('button', { name: 'Open next: Rebar' });
+  expect(open).toHaveTextContent('Open next');
+  expect(open).toHaveFocus();
+  expect(open.className).toMatch(/max-sm:min-h-11/);
+  fireEvent.click(open);
+  expect(onClick).toHaveBeenCalledTimes(1);
+
+  // The same line drawn again does not take the focus back.
+  const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+  dismiss.focus();
+  view.rerender(<DecisionOutcomeBanner outcome={{ ...outcome, id: 2 }} action={{ ...action }} onDismiss={vi.fn()} />);
+  expect(dismiss).toHaveFocus();
+});
