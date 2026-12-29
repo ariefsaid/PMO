@@ -170,7 +170,7 @@ const StockAtRisk: React.FC = () => {
       } : undefined}
       showing={unknown ? undefined : { shown: rows.length, total: all.length }}
     >
-      {!maySeePrices && state === undefined && <WithheldPrice />}
+      {!maySeePrices && state === undefined && <p><WithheldPrice /></p>}
       {state === undefined && (
         /* The two data findings that sit under the figures: how many locations are above cover, and
            how many the list holds. They read the data, they are not list controls. */

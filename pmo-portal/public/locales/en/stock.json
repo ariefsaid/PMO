@@ -248,8 +248,8 @@
     "tiles": {
       "items": "Items",
       "warehouses": "Warehouses",
-      "central": "Central balances",
-      "site": "Site balances"
+      "central": "Central stock lines",
+      "site": "Site stock lines"
     },
     "states": {
       "tooManyTitle": "Too many rows to show",

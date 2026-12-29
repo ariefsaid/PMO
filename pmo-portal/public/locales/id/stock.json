@@ -248,8 +248,8 @@
     "tiles": {
       "items": "Barang",
       "warehouses": "Gudang",
-      "central": "Sisa stok gudang pusat",
-      "site": "Sisa stok gudang lokasi"
+      "central": "Baris stok gudang pusat",
+      "site": "Baris stok gudang lokasi"
     },
     "states": {
       "tooManyTitle": "Terlalu banyak baris",

@@ -317,7 +317,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
         hasRows={rows.length > 0 || Boolean(ledger.hasNextPage)} columns={columns} entity={t('ledger.title')} /> }}
       showing={state === undefined ? { shown: rows.length, total: total ?? rows.length } : undefined}
     >
-      {!maySeePrices && ledger.isSuccess && <WithheldPrice />}
+      {!maySeePrices && ledger.isSuccess && <p><WithheldPrice /></p>}
       {body}
       {documentId && <StatusPill variant="neutral">{t('ledger.filters.oneDocument')}</StatusPill>}
     </ListPage>
