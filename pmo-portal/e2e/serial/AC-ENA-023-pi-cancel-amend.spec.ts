@@ -25,6 +25,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { captureErpLink, restoreErpLink, type ErpLinkState } from './_erpLinkState';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -54,9 +55,11 @@ interface Seed {
   companyId: string;
   procurementId: string;
   piRecordId: string;
+  priorLink: ErpLinkState;
 }
 
 async function seed(admin: SupabaseClient, suffix: string, piRecordId: string): Promise<Seed> {
+  const priorLink = await captureErpLink(admin);
   const companyId = crypto.randomUUID();
   const { error: companyErr } = await admin.from('companies').insert({ id: companyId, org_id: ORG_ID, name: `Spike Supplier ${suffix}`, type: 'Vendor' });
   if (companyErr) throw new Error(`seed companies failed: ${companyErr.message}`);
@@ -96,7 +99,7 @@ async function seed(admin: SupabaseClient, suffix: string, piRecordId: string): 
     .upsert({ org_id: ORG_ID, external_tier: 'erpnext', domain: 'procurement' }, { onConflict: 'org_id,external_tier,domain' });
   if (flipErr) throw new Error(`seed external_domain_ownership failed: ${flipErr.message}`);
 
-  return { companyId, procurementId: (procurement as { id: string }).id, piRecordId };
+  return { companyId, procurementId: (procurement as { id: string }).id, piRecordId, priorLink };
 }
 
 async function cleanup(admin: SupabaseClient, seeded: Seed): Promise<void> {
@@ -107,6 +110,7 @@ async function cleanup(admin: SupabaseClient, seeded: Seed): Promise<void> {
   await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'companies').eq('pmo_record_id', seeded.companyId);
   await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'procurement').eq('pmo_record_id', seeded.piRecordId);
   await admin.from('companies').delete().eq('id', seeded.companyId);
+  await restoreErpLink(admin, seeded.priorLink);
 }
 
 async function signIn(): Promise<string> {
@@ -149,14 +153,14 @@ test.describe('AC-ENA-023: PI cancel + amend through the real served adapter-dis
     try {
       const piName = await dispatchCreatePi(accessToken, seeded);
 
-      // Cancel the PI via verb:cancel.
+      // Cancel the PI via verb:cancel. The command names its purchase: the cut-over check (FR-ECA-030) refuses one that does not.
       const cancelRes = await fetch(`${FUNCTIONS_URL}/functions/v1/adapter-dispatch`, {
         method: 'POST',
         headers: { apikey: ANON_KEY, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           domain: 'procurement',
           operation: 'transition',
-          record: { id: seeded.piRecordId, erp_doc_kind: 'purchase-invoice', externalRecordId: piName, verb: 'cancel' },
+          record: { id: seeded.piRecordId, procurementId: seeded.procurementId, erp_doc_kind: 'purchase-invoice', externalRecordId: piName, verb: 'cancel' },
           idempotencyKey: crypto.randomUUID(),
         }),
       });
