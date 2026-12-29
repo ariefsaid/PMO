@@ -11,7 +11,7 @@ import type { Entity } from '@/src/auth/policy';
 import type { Role } from '@/src/auth/AuthContext';
 import { getVisibleOrganizationId } from '@/src/lib/db/organizations';
 import { wrap } from './repositoryErrors';
-import { readOrgColumns } from '@/src/lib/db/orgSettingsBatch';
+import { readOrgColumns, readOrgColumnsStrict } from '@/src/lib/db/orgSettingsBatch';
 
 // The repositories behind a switch load on first read/write, not with the shell: this module sits in the entry chunk
 // (Rail hooks), and six whole domain repositories would ride along with it. Same functions, same registry data.
@@ -21,11 +21,14 @@ const disciplineProfit = () => import('./disciplineProfit').then((m) => m.discip
 const safetyDays = () => import('./safetyDays').then((m) => m.safetyDayRepository);
 const stockWoTransfer = () => import('./stockWorkOrderTransfer').then((m) => m.stockWorkOrderTransferRepository);
 const billingStages = () => import('./billingStages').then((m) => m.billingStagesRepository);
+const hidePrices = () => import('./hidePrices').then((m) => m.hidePricesRepository);
+const claimOverCap = () => import('./claimOverCap').then((m) => m.claimOverCapRepository);
+const procurement = () => import('./index').then((m) => m.repositories.procurement);
 
 // Picked from the organizations Row, so a renamed column fails typecheck here.
 type OrgColumn = keyof Pick<Tables<'organizations'>,
   | 'qs_report_revenue_enabled' | 'pcm_scheduled_reports_enabled' | 'management_views_enabled' | 'clearance_checklist_enabled'
-  | 'module_people_crews' | 'module_site_day' | 'module_stock' | 'module_purchasing_extras' | 'module_billing_extras'>;
+  | 'work_order_checklist_enabled' | 'module_people_crews' | 'module_site_day' | 'module_stock' | 'module_purchasing_extras' | 'module_billing_extras'>;
 
 export type OrgModuleKey = 'modulePeopleCrews' | 'moduleSiteDay' | 'moduleStock' | 'modulePurchasingExtras' | 'moduleBillingExtras';
 
@@ -39,6 +42,10 @@ export interface OrgSwitch {
   writers: readonly Role[];
   /** Query roots refetched after a change (what the switch's old mutation refreshed). */
   refreshes?: readonly string[];
+  /** The query root the feature's own hook already keeps this same boolean under, so both share one cached read. */
+  cacheRoot?: string;
+  /** A failed read is final at once: the price shield must close on the first failure, not after the retries. */
+  retry?: false;
 }
 
 export const ORG_SWITCHES = {
@@ -51,7 +58,11 @@ export const ORG_SWITCHES = {
   disciplineProfit: { source: { read: () => disciplineProfit().then((r) => r.isEnabled()), write: (on) => disciplineProfit().then((r) => r.setEnabled(on)) }, module: 'moduleBillingExtras', manage: 'orgAccounting', writers: ['Admin'] },
   safetyRecords: { source: { read: () => safetyDays().then((r) => r.isEnabled()), write: (on) => safetyDays().then((r) => r.setEnabled(on)) }, module: 'moduleSiteDay', manage: 'safetyLists', writers: ['Admin'], refreshes: ['safety-days'] },
   stockWoTransfers: { source: { read: () => stockWoTransfer().then((r) => r.enabled()), write: (on) => stockWoTransfer().then((r) => r.setEnabled(on)) }, module: 'moduleStock', pmoStockOnly: true, manage: 'warehouse', writers: ['Admin'] },
-  workOrderChecklist: { source: { read: () => billingStages().then((r) => r.workOrderChecklistEnabled()), write: (on) => billingStages().then((r) => r.setWorkOrderChecklistEnabled(on)) }, manage: 'orgAccounting', writers: ['Admin'] },
+  workOrderChecklist: { source: { read: () => readColumn('work_order_checklist_enabled'), write: (on) => billingStages().then((r) => r.setWorkOrderChecklistEnabled(on)) }, manage: 'orgAccounting', writers: ['Admin'] },
+  hidePrices: { source: { read: () => hidePrices().then((r) => r.getEnabled()), write: (on) => hidePrices().then((r) => r.setEnabled(on)) }, manage: 'orgAccounting', writers: ['Admin'], cacheRoot: 'org-hide-prices-enabled', retry: false },
+  // Not stored as a boolean: the date it was turned on, and a mode. The setter of each keeps its own rule and refusal.
+  orderNeededBy: { source: { read: () => readStored('po_needed_by_required_from', Boolean), write: (on) => procurement().then((r) => r.setPoNeededByRequired(on)) }, manage: 'orgAccounting', writers: ['Admin'], cacheRoot: 'org-po-needed-by-required' },
+  claimOverCap: { source: { read: () => readStored('claim_quantity_over_cap', (mode) => mode === 'block'), write: (on) => claimOverCap().then((r) => r.set(on ? 'block' : 'warn')) }, manage: 'orgAccounting', writers: ['Admin'], refreshes: ['org-claim-over-cap'] },
   // The five modules (#2746): UI only, one check per module; no database guard reads them.
   modulePeopleCrews: { source: { column: 'module_people_crews' }, manage: 'orgAccounting', writers: ['Admin'] },
   moduleSiteDay: { source: { column: 'module_site_day' }, manage: 'orgAccounting', writers: ['Admin'] },
@@ -69,6 +80,13 @@ async function readColumn(column: OrgColumn): Promise<boolean> {
   const { data, error } = await readOrgColumns([column]);
   if (error) throw toAppError(error);
   return data?.[column] === true;
+}
+
+/** A column that is not a boolean, read as on or off. Two visible organisations is an error, as in the feature's own reader. */
+async function readStored(column: keyof Pick<Tables<'organizations'>, 'po_needed_by_required_from' | 'claim_quantity_over_cap'>, isOn: (stored: unknown) => boolean): Promise<boolean> {
+  const { data, error } = await readOrgColumnsStrict([column]);
+  if (error) throw toAppError(error);
+  return isOn(data?.[column]);
 }
 
 async function writeColumn(column: OrgColumn, on: boolean): Promise<void> {

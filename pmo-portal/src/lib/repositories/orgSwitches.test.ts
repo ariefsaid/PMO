@@ -5,10 +5,15 @@ import { ALL_ROLES } from '@/src/auth/coarseRoles';
 
 const select = vi.fn();
 const update = vi.fn();
+const rpc = vi.fn();
 vi.mock('@/src/lib/supabase/client', () => ({
-  supabase: { from: () => ({ select: (cols: string) => select(cols), update: (patch: unknown) => update(patch) }) },
+  supabase: { from: () => ({ select: (cols: string) => select(cols), update: (patch: unknown) => update(patch) }), rpc: (name: string, args?: unknown) => rpc(name, args) },
 }));
 
+import { orgSwitchKey, orgSwitchQuery } from '@/src/lib/routeQueries/useOrgSwitch';
+import { HIDE_PRICES_ENABLED_KEY } from '@/src/hooks/useHidePrices';
+import { PO_NEEDED_BY_REQUIRED_QUERY_KEY } from '@/src/hooks/usePoNeededBy';
+import { CLAIM_OVER_CAP_KEY } from '@/src/hooks/useClaimOverCap';
 import { ORG_SWITCHES, orgSwitch, orgSwitchRepository, type OrgSwitchKey } from './orgSwitches';
 
 const keys = Object.keys(ORG_SWITCHES) as OrgSwitchKey[];
@@ -71,5 +76,54 @@ describe('organisation switch registry (#2746)', () => {
       update.mockReturnValue({ eq: () => ({ select: () => Promise.resolve({ data: [], error: null }) }) });
       await expect(orgSwitchRepository.write('clearance', true)).rejects.toMatchObject({ code: '42501' });
     });
+  });
+});
+
+describe('the settings moved onto the switch module (#2990)', () => {
+  const row = (data: Record<string, unknown>) => select.mockReturnValue({ limit: () => Promise.resolve({ data: [data], error: null }) });
+  beforeEach(() => { select.mockReset(); update.mockReset(); rpc.mockReset(); });
+
+  it.each([
+    ['orderNeededBy', { po_needed_by_required_from: null }, false],
+    ['orderNeededBy', { po_needed_by_required_from: '2026-12-01T00:00:00Z' }, true],
+    ['claimOverCap', { claim_quantity_over_cap: 'warn' }, false],
+    ['claimOverCap', { claim_quantity_over_cap: 'block' }, true],
+    ['workOrderChecklist', { work_order_checklist_enabled: true }, true],
+  ] as const)('%s with %j stored reads %s', async (key, stored, on) => {
+    row(stored);
+    await expect(orgSwitchRepository.read(key)).resolves.toBe(on);
+  });
+
+  it('each keeps its own save function', async () => {
+    rpc.mockResolvedValue({ data: true, error: null });
+    await orgSwitchRepository.write('hidePrices', true);
+    expect(rpc).toHaveBeenLastCalledWith('set_hide_prices_enabled', { p_enabled: true });
+    await orgSwitchRepository.write('orderNeededBy', false);
+    expect(rpc).toHaveBeenLastCalledWith('set_po_needed_by_required', { p_on: false });
+    await orgSwitchRepository.write('workOrderChecklist', true);
+    expect(rpc).toHaveBeenLastCalledWith('set_org_work_order_checklist_edit', { p_enabled: true });
+    row({ id: 'org-1' });
+    update.mockReturnValue({ eq: () => ({ select: () => Promise.resolve({ data: [{ id: 'org-1' }], error: null }) }) });
+    await orgSwitchRepository.write('claimOverCap', true);
+    expect(update).toHaveBeenLastCalledWith({ claim_quantity_over_cap: 'block' });
+    await orgSwitchRepository.write('claimOverCap', false);
+    expect(update).toHaveBeenLastCalledWith({ claim_quantity_over_cap: 'warn' });
+  });
+
+  it.each(['orderNeededBy', 'claimOverCap', 'workOrderChecklist'] as const)('a failed read of %s is an error, never off', async (key) => {
+    select.mockReturnValue({ limit: () => Promise.resolve({ data: null, error: { message: 'denied', code: '42501' } }) });
+    await expect(orgSwitchRepository.read(key)).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('a failed read of hidePrices is an error, never off, and is not retried', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'denied', code: '42501' } });
+    await expect(orgSwitchRepository.read('hidePrices')).rejects.toMatchObject({ code: '42501' });
+    expect(orgSwitchQuery('org-1', 'hidePrices')).toMatchObject({ retry: false });
+  });
+
+  it('a change reaches the hook the feature screens read', () => {
+    expect(orgSwitchKey('org-1', 'hidePrices')).toEqual([HIDE_PRICES_ENABLED_KEY, 'org-1']);
+    expect(orgSwitchKey('org-1', 'orderNeededBy')).toEqual([PO_NEEDED_BY_REQUIRED_QUERY_KEY, 'org-1']);
+    expect(orgSwitch('claimOverCap').refreshes).toEqual([CLAIM_OVER_CAP_KEY]);
   });
 });
