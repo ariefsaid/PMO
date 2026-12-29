@@ -38,18 +38,6 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { safeTrack, trackJobStarted, trackJobStartedOnce, cancelJobStarted } from '@/src/lib/analytics';
 
-/** Human label for the capture type (shown in the dashed row label).
- *  GR/VI are NOT capturable here (handled by the action-zone forms — see
- *  nextExpectedType's M4 note), so they are absent from this ledger-only map. */
-const CAPTURE_LABELS: Record<RecordKind, string> = {
-  purchase_request: 'Purchase Request',
-  rfq: 'RFQ',
-  purchase_order: 'Purchase Order',
-  payment: 'Payment',
-  goods_receipt: 'Goods Receipt',
-  vendor_invoice: 'Supplier invoice',
-};
-
 // ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
@@ -207,7 +195,7 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
   const label = nextKind === 'purchase_request' ? t('procurementLedger.types.purchaseRequest', 'Purchase Request')
     : nextKind === 'rfq' ? t('procurementLedger.types.rfq', 'RFQ')
       : nextKind === 'purchase_order' ? t('procurementLedger.types.purchaseOrder', 'Purchase Order')
-        : nextKind === 'payment' ? t('procurementLedger.types.payment', 'Payment') : CAPTURE_LABELS[nextKind];
+        : nextKind === 'payment' ? t('procurementLedger.types.payment', 'Payment') : firstKindName(nextKind, t);
   const paymentBlocked = nextKind === 'payment' && isApprover && !groupRefIsPmoAuthored();
   // ERP-owned: a payment must name a PMO bill, and an ERP-linked invoice is not one. With none to pay against, point at
   // the supported route instead of offering a form whose required bill selector is empty.
