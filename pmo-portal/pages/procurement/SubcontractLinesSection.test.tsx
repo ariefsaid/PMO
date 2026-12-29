@@ -50,6 +50,7 @@ vi.mock('@/src/hooks/useProgressBilling', () => ({ useBoqItems: () => ({ data: [
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1' } }) }));
 
 import { SubcontractLinesSection } from './SubcontractLinesSection';
+import { setPricesHidden } from '@/src/lib/priceReadPath';
 
 const row = (o: Partial<SubcontractPoPositionRow>): SubcontractPoPositionRow => ({
   boq_item_id: 'e1', item_code: 'L1', description: 'Concrete', unit: 'm3', rate: 100000, po_qty: 100, revision: 1,
@@ -131,6 +132,17 @@ describe('SubcontractLinesSection', () => {
     const names = (action: string) => screen.getAllByRole('button', { name: new RegExp(`^${action}`) }).map((b) => b.getAttribute('aria-label'));
     expect(names('Pre-work')).toEqual(['Pre-work: L1, Concrete', 'Pre-work: L2, Concrete', 'Pre-work: L3, Rebar']);
     expect(names('Post-work')).toEqual(['Post-work: L1, Concrete', 'Post-work: L3, Rebar']);
+  });
+
+  it('says prices are hidden, not that no lines are issued, to a person who may not see prices (#2789)', () => {
+    setPricesHidden(true);
+    h.may = vi.fn(() => false);
+    h.position.data = []; // the database returns no priced line to this person
+    h.draft.data = [{ boq_item_id: 'e1', quantity: 7 }]; // the masked first revision, already issued
+    renderSection();
+    expect(screen.getByText('Prices are hidden from requesters.')).toBeInTheDocument();
+    expect(screen.queryByText('No BoQ lines issued')).not.toBeInTheDocument();
+    expect(screen.queryByText(/not yet issued/)).not.toBeInTheDocument();
   });
 
   it('FR-SCA-050 loading shows a skeleton and no figures', () => {

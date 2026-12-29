@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({ query: { data: [] as unknown[] | undefined, isPend
 vi.mock('@/src/hooks/useSubcontract', () => ({ useWorkOrderCostVariations: () => h.query }));
 
 import { WorkOrderCostVariations } from './WorkOrderCostVariations';
+import { setPricesHidden } from '@/src/lib/priceReadPath';
 
 function renderLine() {
   const i18n = createInstance();
@@ -45,6 +46,13 @@ describe('WorkOrderCostVariations', () => {
     renderLine();
     screen.getByRole('button', { name: /retry/i }).click();
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it('says prices are hidden, not that no variation is linked, to a person who may not see prices (#2789)', async () => {
+    setPricesHidden(true);
+    renderLine();
+    expect(await screen.findByText('Prices are hidden from requesters.')).toBeInTheDocument();
+    expect(screen.queryByText(/no linked cost variations/i)).toBeNull();
   });
 
   it('draws a collapsed card on the cost tab and opens it to the variations', async () => {
