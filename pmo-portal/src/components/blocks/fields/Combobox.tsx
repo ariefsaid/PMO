@@ -103,6 +103,8 @@ export interface ComboboxProps {
   nounPlural?: string;
   /** Override the empty state. Return undefined from a callback to keep the standard copy. */
   emptyMessage?: React.ReactNode | ((query: string) => React.ReactNode | undefined);
+  /** One quiet line at the foot of the open list, for example what the list leaves out. */
+  listNote?: React.ReactNode;
   /** Show a clear (x) affordance on a selected value; `onClear` resets to null. */
   clearable?: boolean;
   onClear?: () => void;
@@ -165,6 +167,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
   noun: nounProp = 'option',
   nounPlural,
   emptyMessage,
+  listNote,
   clearable,
   onClear,
   disabled,
@@ -630,6 +633,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
                       })}
                     </div>
                   )}
+                  {listNote && <div className="border-t border-border px-3 py-2 text-control text-muted-foreground">{listNote}</div>}
                 </>
               )}
 
