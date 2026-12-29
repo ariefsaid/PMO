@@ -17,6 +17,14 @@ vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.mayEdi
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/components/blocks/Toast', async (orig) => ({ ...(await orig<typeof import('@/src/components/blocks/Toast')>()), useToast: () => ({ toast: vi.fn() }) }));
 
+vi.mock('@/src/components/tasks/FollowUpTaskButton', () => ({
+  // The real button hides itself without the right to create a task (its own test proves that); the stub follows the same flag.
+  FollowUpTaskButton: (p: { type: string; recordId: string; defaultName: string; actionLabel?: string; actionAriaLabel?: string; choose?: { endDate: string | null }; lookup?: boolean }) => !h.mayEdit ? null : (
+    <button type="button" data-testid="follow-up" data-type={p.type} data-record={p.recordId} data-name={p.defaultName} data-end={p.choose?.endDate ?? ''} data-lookup={String(p.lookup)}
+      aria-label={p.actionAriaLabel}>{p.actionLabel}</button>
+  ),
+}));
+
 import ExpiringDocumentsPage from './ExpiringDocuments';
 
 const row = (over: Record<string, unknown> = {}) => ({
@@ -88,7 +96,7 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
     h.q.data = [row(), row({ id: 'd2', subject_name: 'Crane One', type_name: 'Equipment certificate', days_left: -3, number: 'EC-1' })];
     renderPage();
     expect(screen.getAllByText('Person One').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Site office').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Kept at: Site office').length).toBeGreaterThan(0);
     expect(screen.getAllByText('30').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Expired 3 days ago').length).toBeGreaterThan(0);
   });
@@ -144,6 +152,157 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
     h.q.isError = true;
     renderPage();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});
+
+describe('Task column (#3850)', () => {
+  beforeEach(() => { h.subjectError = false; h.subjectMissing = false; h.subjectPending = false; h.mayEdit = true; h.q = { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; });
+  const withTask = { task_id: 't1', task_name: 'Renew Work permit · Person One', task_status: 'In Progress', task_assignee_name: 'Officer One', task_end_date: '2026-12-20' };
+
+  it('a row with no open task offers one create button, named for the document, and no link', () => {
+    h.q.data = [row({ days_left: 4 })];
+    renderPage();
+    const b = screen.getByRole('button', { name: 'Create task to renew Work permit of Person One' });
+    expect(b).toHaveTextContent('Create task');
+    expect(b).toHaveAttribute('data-type', 'expiry_document');
+    expect(b).toHaveAttribute('data-record', 'd1');
+    expect(b).toHaveAttribute('data-name', 'Renew Work permit · Person One');
+    expect(b).toHaveAttribute('data-lookup', 'false');
+    expect(screen.queryByRole('link', { name: /Open task/ })).toBeNull();
+  });
+
+  it('an ordinary document names its type and subject in the prefilled task name', () => {
+    h.q.data = [row({ is_medical: false })];
+    renderPage();
+    expect(screen.getByTestId('follow-up')).toHaveAttribute('data-name', 'Renew Work permit · Person One');
+  });
+
+  it('a restricted (medical) document gets a neutral task name, with neither its type nor the person', () => {
+    h.q.data = [row({ is_medical: true, medical_status: 'fit', number: null, type_name: 'Medical check', subject_name: 'Person One' })];
+    renderPage();
+    const name = screen.getByTestId('follow-up').getAttribute('data-name') ?? '';
+    expect(name).toBe('Renew a restricted document');
+    expect(name).not.toMatch(/Medical|Person One/);
+  });
+
+  it('the Task column comes after Kept at and before the actions', () => {
+    h.q.data = [row()];
+    renderPage();
+    const heads = screen.getAllByRole('columnheader').map((c) => c.textContent?.trim());
+    expect(heads.indexOf('Task')).toBeGreaterThan(heads.indexOf('Kept at'));
+    expect(heads.indexOf('Task')).toBeLessThan(heads.length - 1);
+  });
+
+  it('keeps the dot with the assignee, so it never starts a line, and the date stays whole', () => {
+    h.q.data = [row(withTask)];
+    renderPage();
+    const line = screen.getByText(/Officer One/);
+    expect(line.textContent).toContain('Officer One\u00A0· ');
+    expect(line.querySelector('.whitespace-nowrap')?.textContent).toBe(formatDay('2026-12-20'));
+  });
+
+  it('lets the days-left text wrap, and keeps its figures on the right', () => {
+    h.q.data = [row({ days_left: -9 }), row({ id: 'd2', days_left: 12 })];
+    renderPage();
+    const cell = screen.getByText('Expired 9 days ago').closest('td') as HTMLElement;
+    expect(cell.className).not.toContain('whitespace-nowrap');
+    expect(cell.className).toContain('text-right');
+    expect((screen.getByText('12').closest('td') as HTMLElement).className).toContain('text-right');
+  });
+
+  it('puts the location in the person cell as a labelled line under the kind, and has no Kept at column', () => {
+    h.q.data = [row({ subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One', location_note: 'Site office' })];
+    renderPage();
+    expect(screen.queryByRole('columnheader', { name: /Kept at/ })).toBeNull();
+    const cell = screen.getByRole('link', { name: 'Open the record of Crane One' }).closest('th,td') as HTMLElement;
+    expect(cell.textContent).toMatch(/Equipment.*Kept at: Site office/);
+  });
+
+  it('shows no location line when the row has no location', () => {
+    h.q.data = [row({ location_note: null })];
+    renderPage();
+    expect(screen.queryByText(/Kept at:/)).toBeNull();
+  });
+
+  it('breaks a long location with no spaces inside the cell', () => {
+    h.q.data = [row({ location_note: 'A'.repeat(60) })];
+    renderPage();
+    expect(screen.getByText(/Kept at: A+/).parentElement?.className).toMatch(/break-words|overflow-wrap:anywhere/);
+  });
+
+  it('offers the Kept at filter only when a row has a location', () => {
+    h.q.data = [row({ location_note: null })];
+    renderPage('/');
+    expect(screen.queryByRole('button', { name: /Kept at filter/ })).toBeNull();
+  });
+
+  it('filters by location alone, kept in the URL', () => {
+    h.q.data = [row({ location_note: 'Site office' }), row({ id: 'd2', subject_name: 'Person Two', location_note: 'Yard' })];
+    renderPage('/?place=Yard');
+    expect(screen.getByText('Person Two')).toBeInTheDocument();
+    expect(screen.queryByText('Person One')).toBeNull();
+    expect(screen.getByRole('button', { name: /Kept at filter/ })).toBeInTheDocument();
+  });
+
+  it('combines the location filter with the subject filter', () => {
+    h.q.data = [
+      row({ location_note: 'Yard' }),
+      row({ id: 'd2', subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One', location_note: 'Yard' }),
+      row({ id: 'd3', subject_kind: 'equipment', subject_id: 'a2', subject_name: 'Crane Two', location_note: 'Site office' }),
+    ];
+    renderPage('/?kind=equipment&place=Yard');
+    expect(screen.getByText('Crane One')).toBeInTheDocument();
+    expect(screen.queryByText('Crane Two')).toBeNull();
+    expect(screen.queryByText('Person One')).toBeNull();
+  });
+
+  it('lets a reader pick a location from the filter', async () => {
+    h.q.data = [row({ location_note: 'Site office' }), row({ id: 'd2', subject_name: 'Person Two', location_note: 'Yard' })];
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add filter' }));
+    await user.click(await screen.findByRole('option', { name: 'Kept at' }));
+    await user.click(await screen.findByRole('option', { name: 'Yard' }));
+    expect(screen.queryByText('Person One')).toBeNull();
+    expect(screen.getByText('Person Two')).toBeInTheDocument();
+  });
+
+  it('the end date defaults to the expiry date, and to today when already expired', () => {
+    h.q.data = [row({ id: 'due', days_left: 4, expires_on: '2026-12-20' }), row({ id: 'gone', days_left: -3, expires_on: '2026-12-10' })];
+    renderPage();
+    const ends = screen.getAllByTestId('follow-up').map((b) => b.getAttribute('data-end'));
+    expect(ends).toContain('2026-12-20');
+    expect(ends).toContain('2026-12-13');
+  });
+
+  it('a row with an open task shows its status, assignee and end date as a link, and no create button', () => {
+    h.q.data = [row(withTask)];
+    renderPage();
+    const link = screen.getByRole('link', { name: 'Open task: Renew Work permit · Person One' });
+    expect(link).toHaveAttribute('href', '/tasks/t1');
+    expect(screen.getByText('In progress')).toBeInTheDocument();
+    expect(screen.getByText(/Officer One/)).toBeInTheDocument();
+    expect(screen.queryByTestId('follow-up')).toBeNull();
+  });
+
+  it('a row whose last task is Done (no open task in the read) offers the button again', () => {
+    h.q.data = [row({ task_id: null, task_status: null })];
+    renderPage();
+    expect(screen.getByTestId('follow-up')).toBeInTheDocument();
+  });
+
+  it('without the right to create a task there is no button, but an existing task still shows as a link', () => {
+    h.mayEdit = false;
+    h.q.data = [row(), row({ id: 'd2', subject_name: 'Person Two', ...withTask })];
+    renderPage();
+    expect(screen.queryByTestId('follow-up')).toBeNull();
+    expect(screen.getByRole('link', { name: /Open task:/ })).toBeInTheDocument();
+  });
+
+  it('draws no Task column when nothing expires', () => {
+    h.q.data = [];
+    renderPage();
+    expect(screen.queryByRole('columnheader', { name: 'Task' })).toBeNull();
   });
 });
 

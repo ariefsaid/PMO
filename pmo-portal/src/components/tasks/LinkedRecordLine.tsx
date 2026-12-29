@@ -11,13 +11,15 @@ import { statusLabel, type StatusRecord } from '@/src/lib/status/statusMap';
 import { recordPath } from './recordPaths';
 import { closedReasonOf, recordLinkOf, type RecordLinkType, type TaskLinkedRecord, type TaskRow } from '@/src/lib/db/tasks';
 
-type LinkCols = Pick<TaskRow, 'procurement_id' | 'expense_claim_id' | 'material_request_id'>;
+type LinkCols = Pick<TaskRow, 'procurement_id' | 'expense_claim_id' | 'material_request_id'> & Partial<Pick<TaskRow, 'expiry_document_id'>>;
 type CloseCols = Pick<TaskRow, 'closed_by_record_type' | 'closed_by_record_status'>;
 
-const STATUS_RECORD: Record<RecordLinkType, StatusRecord> = {
+/** An expiry document has no status pill: its end states are told by the close reason, not by a pill. */
+const STATUS_RECORD: Record<RecordLinkType, StatusRecord | null> = {
   procurement: 'procurement',
   expense_claim: 'expense',
   material_request: 'materialRequest',
+  expiry_document: null,
 };
 
 type T = (key: string, defaultValue: string, opts?: Record<string, string>) => string;
@@ -27,11 +29,13 @@ const typeLabels = (t: T): Record<RecordLinkType, string> => ({
   procurement: t('linkedRecord.type.procurement', 'Purchase'),
   expense_claim: t('linkedRecord.type.expense_claim', 'Expense claim'),
   material_request: t('linkedRecord.type.material_request', 'Material request'),
+  expiry_document: t('linkedRecord.type.expiry_document', 'Document'),
 });
 const typeLabelsLower = (t: T): Record<RecordLinkType, string> => ({
   procurement: t('linkedRecord.typeLower.procurement', 'purchase'),
   expense_claim: t('linkedRecord.typeLower.expense_claim', 'expense claim'),
   material_request: t('linkedRecord.typeLower.material_request', 'material request'),
+  expiry_document: t('linkedRecord.typeLower.expiry_document', 'document'),
 });
 
 interface LinkedRecordLineProps {
@@ -67,12 +71,16 @@ export const LinkedRecordLine: React.FC<LinkedRecordLineProps> = ({ task, linked
           {linked.label}
         </Link>
       ) : null}
-      {linked?.status ? <StatusPill record={statusRecord} state={linked.status} /> : null}
-      {reason ? (
+      {linked?.status && statusRecord ? <StatusPill record={statusRecord} state={linked.status} /> : null}
+      {reason && reason.type === 'expiry_document' ? (
+        <span className="text-muted-foreground">
+          {reason.status === 'archived' ? t('linkedRecord.closedByDocument.archived', 'Document archived') : t('linkedRecord.closedByDocument.renewed', 'Document renewed')}
+        </span>
+      ) : reason && STATUS_RECORD[reason.type] ? (
         <span className="text-muted-foreground">
           {t('linkedRecord.closedBy', 'Closed automatically: the {{type}} is {{status}}.', {
             type: typeLabelsLower(t as T)[reason.type],
-            status: statusLabel(STATUS_RECORD[reason.type], reason.status, tStatus),
+            status: statusLabel(STATUS_RECORD[reason.type] as StatusRecord, reason.status, tStatus),
           })}
         </span>
       ) : null}

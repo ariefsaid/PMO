@@ -16,6 +16,9 @@ vi.mock('@/src/hooks/useDocumentExpiry', () => ({
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 
+// The follow-up button needs the query client and the signed-in person; its own tests cover it.
+vi.mock('@/src/components/tasks/FollowUpTaskButton', () => ({ FollowUpTaskButton: () => null }));
+
 import ExpiringDocumentsPage from './ExpiringDocuments';
 
 const row = (over: Record<string, unknown> = {}) => ({

@@ -3,7 +3,7 @@ import { useTaskLinkedRecords } from '@/src/hooks/useTaskLinkedRecords';
 import { LinkedRecordLine } from './LinkedRecordLine';
 import type { TaskRow } from '@/src/lib/db/tasks';
 
-type Props = Pick<TaskRow, 'id' | 'procurement_id' | 'expense_claim_id' | 'material_request_id'> & Partial<Pick<TaskRow, 'closed_by_record_type' | 'closed_by_record_status'>>;
+type Props = Pick<TaskRow, 'id' | 'procurement_id' | 'expense_claim_id' | 'material_request_id'> & Partial<Pick<TaskRow, 'expiry_document_id' | 'closed_by_record_type' | 'closed_by_record_status'>>;
 
 /**
  * #2587: the linked record of ONE task (the drawer / detail), with its own single-id read. A list reads its whole page

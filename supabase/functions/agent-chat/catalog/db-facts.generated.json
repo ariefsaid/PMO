@@ -36877,6 +36877,13 @@
           "ordinal": 31,
           "description": "Manual position inside the project; null = not placed by hand.",
           "select": true
+        },
+        {
+          "name": "expiry_document_id",
+          "udt_name": "uuid",
+          "ordinal": 32,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -51352,7 +51359,12 @@
         "expires_on",
         "days_left",
         "medical_status",
-        "location_note"
+        "location_note",
+        "task_id",
+        "task_name",
+        "task_status",
+        "task_assignee_name",
+        "task_end_date"
       ],
       "execute": true
     },
@@ -62282,11 +62294,12 @@
     {
       "schema": "public",
       "name": "task_link_record_ended",
-      "arguments": "p_procurement uuid, p_expense uuid, p_material uuid",
+      "arguments": "p_procurement uuid, p_expense uuid, p_material uuid, p_expiry uuid",
       "argumentNames": [
         "p_procurement",
         "p_expense",
-        "p_material"
+        "p_material",
+        "p_expiry"
       ],
       "execute": true
     },
@@ -62843,6 +62856,13 @@
         "p_over_commit_ack"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "trg_close_expiry_document_tasks",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
     },
     {
       "schema": "public",
