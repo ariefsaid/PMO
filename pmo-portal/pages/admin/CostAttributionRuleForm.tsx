@@ -7,6 +7,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
 import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { LedgerAccountPicker } from '@/src/components/accounting/LedgerAccountPicker';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatMonthYear } from '@/src/lib/format';
 import { useRuleErrorCopy } from './useRuleErrorCopy';
@@ -141,11 +142,12 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, canManage, projects, c
               { value: 'account_group', label: t('costAttribution:form.byGroup', 'An account group') },
             ]}
           />
-          <TextField
+          <LedgerAccountPicker
             {...form.fieldProps('matchValue')}
+            module="administration"
+            kind={v.matchBy === 'account' ? 'account' : 'group'}
             label={v.matchBy === 'account' ? t('costAttribution:form.account', 'ERP account') : t('costAttribution:form.accountGroup', 'ERP account group')}
             required
-            code
           />
         </FormGrid>
       </FormSection>
