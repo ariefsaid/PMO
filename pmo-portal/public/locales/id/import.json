@@ -245,6 +245,7 @@
       "codeLong": "Kode item terlalu panjang.",
       "name": "Nama wajib diisi.",
       "nameLong": "Nama terlalu panjang.",
+      "unitUnknown": "Satuan \"{value}\" tidak ditemukan. Satuan yang diterima: {units}.",
       "lead": "Waktu tunggu harus berupa bilangan bulat hari.",
       "needsHeatNumber": "Perlu nomor heat harus ya atau tidak."
     }
