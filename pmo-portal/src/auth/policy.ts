@@ -118,6 +118,7 @@ export type Entity =
   | 'approval'
   | 'milestone'
   | 'workOrder'
+  | 'workOrderResponsible'
   | 'workOrderImport'
   | 'thirdPartyInspection'
   | 'boqItem'
@@ -212,6 +213,7 @@ export type Entity =
   | 'approvalChain'
   | 'purchaseType'
   | 'equipmentPlan'
+  | 'equipmentPlanAll'
   | 'standIn'
   | 'approvalStepPin'
   | 'materialAllowance'
@@ -583,6 +585,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     transition: allow(MASTER_DATA),
     reopen: (role, ctx) => role === 'Admin' && ctx.record?.status === 'Closed' && !ctx.record?.closing_acceptance_id,
   },
+  /** Naming the site engineer of a work order: the four roles that work_order_set_responsible_person (1860) accepts. */
+  workOrderResponsible: { edit: allow(MASTER_DATA) },
   /** Bulk work-order import is deliberately narrower than ordinary create: Admin or the project's own PM only. */
   workOrderImport: {
     create: (role, ctx) => ctx.record?.viewOnly !== true
@@ -807,6 +811,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   purchaseType: { view: allow(ALL), manage: allowUnlessViewOnly(ADMIN) },
   /** The monthly equipment and service plan (#2700). UX only: the RPCs enforce the same roles and the approver route (the database also checks who approves and refuses the author). `manage` = the settings and categories, Admin only. */
   equipmentPlan: { view: allow(ALL), create: allowUnlessViewOnly(ALL), manage: allowUnlessViewOnly(ADMIN) },
+  /** Who reads every equipment plan (the first line of the 1358 select policy). Others read their own plans and those of their projects. */
+  equipmentPlanAll: { view: allow(MASTER_DATA) },
   /** Stand-ins (FR-MRQ-009): the person away names their own; an Admin names anyone's (mrq_set_stand_in). */
   standIn: {
     view: allow(ALL),

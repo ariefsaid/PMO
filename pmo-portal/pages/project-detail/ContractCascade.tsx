@@ -36,6 +36,7 @@ import { outstandingIn, settlementFromFinanceBuckets, settlementIn, sumOutstandi
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectDrawdown from './ProjectDrawdown';
+import { ContractNoteHostContext } from './contractNoteHost';
 
 import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
 import { ContractLineSearch, MatchedCode, MatchedText } from './ContractLineSearch';
@@ -72,6 +73,8 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const openWorkOrder = searchParams.has('wo') || searchParams.has('action') || searchParams.has('invoice') || Boolean(openRecordId && openRecordType?.startsWith('workOrder'));
   const openBillingRecord = Boolean(openRecordId && openRecordType?.startsWith('billing'));
   // Consuming a link must not unmount the panel and close its newly opened drawer.
+  // Why a work order link did not open is the first line of the tab; the part that knows the cause draws it here (#3845).
+  const [noteHost, setNoteHost] = React.useState<HTMLElement | null>(null);
   const [workOrderStarted, setWorkOrderStarted] = React.useState(openWorkOrder);
   const [billingStarted, setBillingStarted] = React.useState(openBillingRecord);
   React.useEffect(() => { if (openWorkOrder) setWorkOrderStarted(true); }, [openWorkOrder]);
@@ -253,6 +256,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
 
   return (
     <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]" data-first-content={firstContentState({ isPending: isCascadePending, isError: isCascadeError })}>
+      <div ref={setNoteHost} className="empty:hidden" />
       {isCascadePending && (
         <section aria-label={t('projectDetail.cascade.title', 'Contract')} className="min-w-0">
           <ListState variant="loading" rows={6} section={t('projectDetail.cascade.title', 'Contract')} holdClass="min-h-44" />
@@ -391,7 +395,9 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
       {lowerReady && canViewMoney && !isCascadeError && <ProjectDrawdown key={project.id} projectId={project.id} />}
 
       {(lowerReady || openWorkOrder || workOrderStarted) && !isCascadeError && children && (
-        <WhenNearViewport force={openWorkOrder || workOrderStarted}>{children}</WhenNearViewport>
+        <ContractNoteHostContext.Provider value={noteHost}>
+          <WhenNearViewport force={openWorkOrder || workOrderStarted}>{children}</WhenNearViewport>
+        </ContractNoteHostContext.Provider>
       )}
 
       {!isCascadeError && hasReadingLayer && unorderedRows.length > 0 && (() => {

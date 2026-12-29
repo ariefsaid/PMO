@@ -1,3 +1,4 @@
+import { isReadRefusal } from '@/src/lib/isReadRefusal';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -185,6 +186,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   ) : undefined;
 
   if (q.isPending) return <RecordSection title={title} headingId={MATERIAL_SECTION.client}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
+  if (isReadRefusal(q.error)) return <RecordSection title={title} headingId={MATERIAL_SECTION.client}><ListState variant="refused" quiet section={title} /></RecordSection>;
   if (q.isError || !data) {
     return <RecordSection title={title} headingId={MATERIAL_SECTION.client}><ListState variant="error" title={t('clientMaterial.error', 'The client material could not be loaded.')} onRetry={() => void q.refetch()} /></RecordSection>;
   }

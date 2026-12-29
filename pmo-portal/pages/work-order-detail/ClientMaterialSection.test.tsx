@@ -431,6 +431,13 @@ describe('ClientMaterialSection', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it('#3845 says the role does not see it, with no Retry, when the read is refused', () => {
+    h.query = { data: undefined, isPending: false, isError: true, error: { code: '42501' }, refetch: vi.fn() };
+    renderIt();
+    expect(screen.getByRole('status')).toHaveTextContent(/^Your role does not see .+\. Ask an admin for access\.$/);
+    expect(screen.queryByRole('button', { name: /retry|try again/i })).toBeNull();
+  });
+
   it('FR-CSR-021 a Project Manager records reservations and releases; an Engineer who does not keep the location sees neither, nor a pickup', () => {
     renderIt();
     expect(screen.getByRole('button', { name: 'Record reservation' })).toBeTruthy();

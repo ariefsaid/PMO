@@ -244,6 +244,7 @@
     },
     "listState": {
       "readError": "This information could not be loaded.",
+      "refused": "Your role does not see {{section}}. Ask an admin for access.",
       "loading": "Loading…",
       "retry": "Retry",
       "tryAgainSentence": "Try again.",

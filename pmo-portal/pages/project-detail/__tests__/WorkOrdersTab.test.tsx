@@ -914,7 +914,7 @@ describe('#3846 an action from the list returns to where it started and names th
   it('says so and stays when the action is not available', async () => {
     listState.data = [row({ status: 'Issued' })];
     arrive('edit');
-    expect(await screen.findByText('This work order action is unavailable here.')).toBeInTheDocument();
+    expect(await screen.findByText('“Edit work order” did not open. Work order Phase 1 fabrication is Issued. “Edit work order” is for Draft.')).toBeInTheDocument();
     expect(route()).toBe('/projects/p1/contract?wo=wo-1');
   });
 });
