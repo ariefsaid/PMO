@@ -144,6 +144,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     const sameRecordBase =
       previousRecordBase?.[0] !== undefined &&
       previousRecordBase[0] === currentRecordBase?.[0];
+    const safetyDaySaved = previousPathname.current === '/safety-days/new' && pathname.startsWith('/safety-days/');
     previousPathname.current = pathname;
     const navFrom = drawerNavFromRef.current;
     drawerNavFromRef.current = null;
@@ -155,7 +156,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       mainRef.current?.scrollTo?.({ top: 0 });
       return;
     }
-    const sameRecordTabSwitch = isTabSwitchNavState(stateRef.current) && sameRecordBase;
+    const sameRecordTabSwitch = isTabSwitchNavState(stateRef.current) && (sameRecordBase || safetyDaySaved);
     if (sameRecordTabSwitch) return;
     mainRef.current?.focus();
     mainRef.current?.scrollTo?.({ top: 0 });
