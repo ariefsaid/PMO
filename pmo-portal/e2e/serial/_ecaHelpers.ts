@@ -18,14 +18,14 @@ export const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 export const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
 export const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? '';
 export const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
-export const BENCH_URL = process.env.ERPNEXT_BENCH_URL ?? '';
+export const BENCH_URL = process.env.ERPNEXT_BENCH_URL ?? 'http://localhost:8080';
 const BENCH_KEY = process.env.ERPNEXT_BENCH_API_KEY ?? '';
 const BENCH_SECRET = process.env.ERPNEXT_BENCH_API_SECRET ?? '';
 /** What the SERVED function dials (a Docker-reachable address), distinct from the test process's BENCH_URL. */
 const SITE_URL = process.env.ERPNEXT_SITE_URL ?? 'http://host.docker.internal:8080';
 export const SEED_PASSWORD = 'Passw0rd!dev';
 
-export const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY && BENCH_URL && BENCH_KEY && BENCH_SECRET);
+export const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY && BENCH_KEY && BENCH_SECRET);
 
 const headers = { Authorization: `token ${BENCH_KEY}:${BENCH_SECRET}`, 'Content-Type': 'application/json' };
 

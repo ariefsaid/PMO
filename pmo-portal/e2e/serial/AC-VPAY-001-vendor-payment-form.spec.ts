@@ -34,6 +34,7 @@ import { runFullSweep } from './_sweepHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
 import { KIND_DOMAIN, sweepKindsForOrg } from '../../src/lib/adapterSeam/erpnext/feedKinds';
 import { primeProcurementSweepBaseline } from './_sweepBaseline';
+import { laneIncomplete } from './_laneSettings';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -60,7 +61,7 @@ const TEMPLATE_ROWS = [
 ];
 
 const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY);
-if (FUNCTIONS_URL && !READY) throw new Error('AC-VPAY-001: the served lane is up but its Supabase dependencies are incomplete — never a silent skip.');
+if (FUNCTIONS_URL && !READY) throw new Error(laneIncomplete('AC-VPAY-001'));
 test.skip(!READY, 'AC-VPAY-001 requires the local served-functions lane (SUPABASE_FUNCTIONS_URL) and the ERPNext bench.');
 test.setTimeout(240_000);
 
