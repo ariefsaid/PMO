@@ -16,6 +16,7 @@ import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { useRefusalLine } from '@/src/lib/refusals';
+import { useFollowedDraft } from '@/src/hooks/useFollowedDraft';
 import { useEquipmentPlanSettings, usePlanCategories, usePlanSettingsMutations } from '@/src/hooks/useEquipmentPlans';
 import { type ApprovalStep, type PlanCategory } from '@/src/lib/repositories/equipmentPlans';
 
@@ -24,28 +25,28 @@ const CategoryRow: React.FC<{ category: PlanCategory | null; canManage: boolean;
   const { toast } = useToast();
   const refusal = useRefusalLine();
   const m = usePlanSettingsMutations();
-  const [name, setName] = useState(category?.name ?? '');
-  const [nameId, setNameId] = useState(category?.nameId ?? '');
+  const saved = { name: category?.name ?? '', nameId: category?.nameId ?? '' };
+  const { draft: { name, nameId }, setDraft } = useFollowedDraft(saved);
   const [error, setError] = useState<string | null>(null);
   const adminSave = useContext(SettingsSaveContext)?.administration === true;
-  const [active, setActive] = useState(category?.active ?? true);
+  const { draft: { active }, setDraft: setActivation } = useFollowedDraft({ active: category?.active ?? true });
   const dirty = category ? active !== category.active || name !== category.name || nameId !== (category.nameId ?? '') : !!name.trim() || !!nameId.trim();
   const save = async () => {
     setError(null);
     try {
       if (!category || name !== category.name || nameId !== (category.nameId ?? '')) await m.upsertCategory.mutateAsync({ id: category?.id ?? null, name: name.trim(), nameId: nameId.trim() || null, position: category?.position ?? nextPosition });
       if (!adminSave) toast(t('settings.saved', 'Plan settings updated'), undefined, 'success');
-      if (!category) { setName(''); setNameId(''); }
+      if (!category) setDraft(saved);
     } catch (err) { setError(refusal(err)); if (adminSave) throw err; }
   };
   const nameDirty = category ? name !== category.name || nameId !== (category.nameId ?? '') : !!name.trim() || !!nameId.trim();
-  const pageSave = useSettingsSaveEntry(canManage && (category || adminSave) ? { dirty: nameDirty, invalid: !name.trim(), busy: m.upsertCategory.isPending, save, reset: () => { setName(category?.name ?? ''); setNameId(category?.nameId ?? ''); setError(null); } } : null);
-  const activeShared = useSettingsSaveEntry(adminSave && canManage && category ? { dirty: active !== category.active, busy: m.setCategoryActive.isPending, reset: () => { setActive(category.active); setError(null); }, save: async () => { setError(null); try { await m.setCategoryActive.mutateAsync({ id: category.id, active }); } catch (err) { setError(refusal(err)); throw err; } } } : null);
+  const pageSave = useSettingsSaveEntry(canManage && (category || adminSave) ? { dirty: nameDirty, invalid: !name.trim(), busy: m.upsertCategory.isPending, save, reset: () => { setDraft(saved); setError(null); } } : null);
+  const activeShared = useSettingsSaveEntry(adminSave && canManage && category ? { dirty: active !== category.active, busy: m.setCategoryActive.isPending, reset: () => { setActivation({ active: category.active }); setError(null); }, save: async () => { setError(null); try { await m.setCategoryActive.mutateAsync({ id: category.id, active }); } catch (err) { setError(refusal(err)); throw err; } } } : null);
   const nameChanged = pageSave && (category ? name !== category.name : !!name.trim());
   const nameIdChanged = pageSave && (category ? nameId !== (category.nameId ?? '') : !!nameId.trim());
   const toggle = async () => {
     if (!category) return;
-    if (adminSave) { setActive(!active); return; }
+    if (adminSave) { setActivation({ active: !active }); return; }
     setError(null);
     try { await m.setCategoryActive.mutateAsync({ id: category.id, active: !category.active }); } catch (err) { setError(refusal(err)); }
   };
@@ -53,8 +54,8 @@ const CategoryRow: React.FC<{ category: PlanCategory | null; canManage: boolean;
     <SettingRow label={category ? category.name : t('settings.add', 'Add category')}>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
       <div className="grid w-full gap-3 sm:grid-cols-2">
-        <div className="min-w-0"><TextField label={t('settings.name', 'Name')} value={name} onChange={setName} disabled={!canManage} fullWidth /><SettingsChangedMark changed={nameChanged} /></div>
-        <div className="min-w-0"><TextField label={t('settings.nameId', 'Name in Bahasa Indonesia')} value={nameId} onChange={setNameId} disabled={!canManage} fullWidth /><SettingsChangedMark changed={nameIdChanged} /></div>
+        <div className="min-w-0"><TextField label={t('settings.name', 'Name')} value={name} onChange={(v) => setDraft((d) => ({ ...d, name: v }))} disabled={!canManage} fullWidth /><SettingsChangedMark changed={nameChanged} /></div>
+        <div className="min-w-0"><TextField label={t('settings.nameId', 'Name in Bahasa Indonesia')} value={nameId} onChange={(v) => setDraft((d) => ({ ...d, nameId: v }))} disabled={!canManage} fullWidth /><SettingsChangedMark changed={nameIdChanged} /></div>
       </div>
       {category && !category.active && !canManage && <StatusPill variant="neutral">{t('settings.retired', 'Retired')}</StatusPill>}
       {canManage && (
@@ -160,7 +161,7 @@ const CategoryList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
           <ul className="divide-y divide-border">
             {list.map((c) => <CategoryRow key={c.id} category={c} canManage={canManage} nextPosition={0} />)}
           </ul>
-          {canManage && <CategoryRow key={`new-${list.length}`} category={null} canManage nextPosition={list.length + 1} />}
+          {canManage && <CategoryRow key="new" category={null} canManage nextPosition={list.length + 1} />}
         </>
       )}
     </SettingsSection>

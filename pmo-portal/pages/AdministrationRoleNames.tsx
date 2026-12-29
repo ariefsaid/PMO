@@ -1,6 +1,6 @@
 import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePermission } from '@/src/auth/usePermission';
@@ -14,6 +14,7 @@ import { renameRow } from './admin/renameRowClasses';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { BUILT_IN_ROLES, type BuiltInRole } from '@/src/auth/builtInRoles';
 import { ROLE_NAME_LOCALES, ROLE_NAME_MAX, resetOrgRoleName, saveOrgRoleName, validateRoleName, type RoleNameLocale } from '@/src/lib/db/orgRoleNames';
+import { useFollowedDraft } from '@/src/hooks/useFollowedDraft';
 import { ORG_ROLE_NAMES_KEY, useOrgRoleNames } from '@/src/hooks/useOrgRoleNames';
 
 /**
@@ -31,14 +32,8 @@ const RoleNameCard: React.FC<{ role: BuiltInRole; current?: Partial<Record<RoleN
   const canEdit = usePermission()('edit', 'user');
   const administrationSave = useContext(SettingsSaveContext)?.administration ?? false;
   const qc = useQueryClient();
-  const [names, setNames] = useState<Record<RoleNameLocale, string>>({ en: current?.en ?? '', id: current?.id ?? '' });
-  const previous = useRef<Record<RoleNameLocale, string>>({ en: current?.en ?? '', id: current?.id ?? '' });
-  useEffect(() => {
-    const next = { en: current?.en ?? '', id: current?.id ?? '' };
-    const before = previous.current;
-    setNames((draft) => ({ en: !administrationSave || draft.en === before.en ? next.en : draft.en, id: !administrationSave || draft.id === before.id ? next.id : draft.id }));
-    previous.current = next;
-  }, [current?.en, current?.id, administrationSave]);
+  const saved: Record<RoleNameLocale, string> = { en: current?.en ?? '', id: current?.id ?? '' };
+  const { draft: names, setDraft: setNames } = useFollowedDraft(saved, administrationSave);
   const refresh = () => qc.invalidateQueries({ queryKey: ORG_ROLE_NAMES_KEY });
   const save = useMutation({
     mutationFn: async () => {
@@ -52,7 +47,7 @@ const RoleNameCard: React.FC<{ role: BuiltInRole; current?: Partial<Record<RoleN
       if (!administrationSave) toast(t('administration:roleNames.saved', 'Role name saved'), undefined, 'success');
     },
     onError: (e) => {
-      if (!administrationSave) setNames({ en: current?.en ?? '', id: current?.id ?? '' });
+      if (!administrationSave) setNames(saved);
       toast(classifyMutationError(e).headline, undefined, 'error');
     },
     onSettled: refresh,
@@ -63,7 +58,7 @@ const RoleNameCard: React.FC<{ role: BuiltInRole; current?: Partial<Record<RoleN
       toast(t('administration:roleNames.resetDone', 'Back to the default name'), undefined, 'success');
     },
     onError: (e) => {
-      setNames({ en: current?.en ?? '', id: current?.id ?? '' });
+      setNames(saved);
       toast(classifyMutationError(e).headline, undefined, 'error');
     },
     onSettled: refresh,
@@ -72,7 +67,7 @@ const RoleNameCard: React.FC<{ role: BuiltInRole; current?: Partial<Record<RoleN
   const dirty = ROLE_NAME_LOCALES.some((l) => names[l] !== (current?.[l] ?? ''));
   const invalid = ROLE_NAME_LOCALES.some((l) => names[l].trim() !== '' && validateRoleName({ roleKey: role.key, locale: l, name: names[l] }) !== null);
   const hasOverride = ROLE_NAME_LOCALES.some((l) => current?.[l] !== undefined);
-  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync(), reset: () => setNames({ en: current?.en ?? '', id: current?.id ?? '' }) } : null);
+  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync(), reset: () => setNames(saved) } : null);
   return (
     <div role="listitem" className={renameRow('two-fields')} data-testid={`role-name-card-${role.key}`}>
       <div className="min-w-0 xl:pt-2">

@@ -5,14 +5,14 @@ import { Link, MemoryRouter } from 'react-router';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ role: 'Engineer', enabled: true, empty: false, upsert: vi.fn(), setActive: vi.fn(), setEnabled: vi.fn() }));
+const h = vi.hoisted(() => ({ role: 'Engineer', enabled: true, empty: false, remote: null as null | object[], upsert: vi.fn(), setActive: vi.fn(), setEnabled: vi.fn() }));
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/usePurchaseTypes', () => ({
   usePurchaseTypesEnabled: () => ({ ...ok, data: h.enabled }),
-  usePurchaseTypes: () => ({ ...ok, data: h.empty ? [] : [
+  usePurchaseTypes: () => ({ ...ok, data: h.remote ?? (h.empty ? [] : [
     { id: 't1', name: 'Goods', nameId: 'Barang', isRental: false, position: 1, active: true },
     { id: 't2', name: 'Hire', nameId: null, isRental: true, position: 2, active: false },
-  ] }),
+  ]) }),
   usePurchaseTypeMutations: () => ({
     setEnabled: { mutateAsync: h.setEnabled, isPending: false }, upsert: { mutateAsync: h.upsert, isPending: false }, setActive: { mutateAsync: h.setActive, isPending: false },
   }),
@@ -26,7 +26,7 @@ import PurchaseTypeSettingsPage, { PurchaseTypeSettingsContent } from './Purchas
 const renderPage = () => render(<MemoryRouter><ToastProvider><PurchaseTypeSettingsPage /></ToastProvider></MemoryRouter>);
 
 describe('purchase type settings (#2697)', () => {
-  beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.empty = false; h.upsert.mockReset(); h.setActive.mockReset(); h.setEnabled.mockReset(); });
+  beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.empty = false; h.remote = null; h.upsert.mockReset(); h.setActive.mockReset(); h.setEnabled.mockReset(); });
 
   it('AC-PTR-016 a non-Admin sees no save, add or retire control', () => {
     h.role = 'Engineer';
@@ -161,4 +161,33 @@ describe('purchase type settings (#2697)', () => {
     expect(h.upsert).not.toHaveBeenCalled();
     expect(h.setActive).not.toHaveBeenCalled();
   });
+});
+
+it('#2989 a background refetch keeps typed text, follows the untouched fields and keeps a half-typed new type', async () => {
+  h.role = 'Admin'; h.enabled = true; h.empty = false; h.remote = null;
+  h.upsert.mockReset().mockResolvedValue(undefined);
+  const page = () => <MemoryRouter><ToastProvider><PurchaseTypeSettingsPage /></ToastProvider></MemoryRouter>;
+  const view = render(page());
+  const row = (i: number) => within(screen.getAllByTestId('purchase-type-row')[i]);
+  await userEvent.type(row(0).getByLabelText('Name (English)'), ' typed');
+  await userEvent.type(within(screen.getByTestId('purchase-type-new')).getByLabelText('Name (English)'), 'Half typed');
+  h.remote = [
+    { id: 't1', name: 'Goods', nameId: 'Barang baru', isRental: true, position: 1, active: true },
+    { id: 't2', name: 'Hire renamed', nameId: null, isRental: true, position: 2, active: true },
+    { id: 't3', name: 'Added elsewhere', nameId: null, isRental: false, position: 3, active: true },
+  ];
+  view.rerender(page());
+  expect(row(0).getByLabelText('Name (English)')).toHaveValue('Goods typed');
+  expect(within(screen.getByTestId('purchase-type-new')).getByLabelText('Name (English)')).toHaveValue('Half typed');
+  expect(row(0).getByLabelText('Name in Bahasa Indonesia')).toHaveValue('Barang baru');
+  expect(row(1).getByLabelText('Name (English)')).toHaveValue('Hire renamed');
+  expect(row(1).getByRole('button', { name: 'Retire' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(h.upsert.mock.calls).toEqual([
+    [{ id: 't1', name: 'Goods typed', nameId: 'Barang baru', isRental: true, position: 1 }],
+    [{ id: null, name: 'Half typed', nameId: null, isRental: false, position: 4 }],
+  ]);
+  expect(h.setActive).not.toHaveBeenCalled();
+  expect(within(screen.getByTestId('purchase-type-new')).getByLabelText('Name (English)')).toHaveValue('');
+  h.remote = null;
 });
