@@ -13,7 +13,8 @@ import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useProcurementItemEligibility } from '@/src/hooks/useProcurementItemEligibility';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { safeTrack, trackJobDone, trackJobStarted, trackJobStartedOnce, cancelJobStarted } from '@/src/lib/analytics';
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FigureScope } from '@/src/components/blocks/figures';
@@ -108,7 +109,7 @@ import {
   stateMainAction,
 } from '@/src/lib/procurement/mainAction';
 
-const LinkErpDocumentsDialog = lazy(() => import('./procurement/LinkErpDocumentsDialog').then((module) => ({ default: module.LinkErpDocumentsDialog })));
+const LinkErpDocumentsDialog = lazyWithPreload(() => import('./procurement/LinkErpDocumentsDialog').then((module) => ({ default: module.LinkErpDocumentsDialog })));
 
 /**
  * #3270: the decorative header glyph for the one current-stage action. Keyed on the

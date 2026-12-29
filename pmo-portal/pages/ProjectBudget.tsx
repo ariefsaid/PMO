@@ -5,6 +5,7 @@ import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { budgetLeftAfterOrders } from '@/src/lib/projectFinances';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React, { useState, useMemo, useCallback } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -62,16 +63,16 @@ import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
 import { DataTable, type Column, type RowMenuItem, MenuButton } from '@/src/components/templates/table';
-const BudgetVersionsDrawer = React.lazy(() => import('./project-detail/budget/BudgetVersionsDrawer'));
-const BudgetErpNotice = React.lazy(() => import('./project-detail/budget/BudgetErpNotice'));
-const BudgetProjection = React.lazy(() => import('./BudgetProjection'));
-const AttributedSpendingNote = React.lazy(() => import('./project-detail/AttributedSpendingNote').then((m) => ({ default: m.AttributedSpendingNote })));
-const BudgetLineItemEditor = React.lazy(() => import('./project-budget/BudgetLineItemEditor'));
-const BudgetPasteRowsDialog = React.lazy(() => import('./project-budget/BudgetPasteRowsDialog'));
-const BudgetModeSwitchDialog = React.lazy(() => import('./project-budget/BudgetModeSwitchDialog'));
-const DistributionGrid = React.lazy(() => import('./project-budget/DistributionGrid'));
-const BudgetOdooActuals = React.lazy(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooActuals })));
-const BudgetOdooCategoryLines = React.lazy(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooCategoryLines })));
+const BudgetVersionsDrawer = lazyWithPreload(() => import('./project-detail/budget/BudgetVersionsDrawer'));
+const BudgetErpNotice = lazyWithPreload(() => import('./project-detail/budget/BudgetErpNotice'));
+const BudgetProjection = lazyWithPreload(() => import('./BudgetProjection'));
+const AttributedSpendingNote = lazyWithPreload(() => import('./project-detail/AttributedSpendingNote').then((m) => ({ default: m.AttributedSpendingNote })));
+const BudgetLineItemEditor = lazyWithPreload(() => import('./project-budget/BudgetLineItemEditor'));
+const BudgetPasteRowsDialog = lazyWithPreload(() => import('./project-budget/BudgetPasteRowsDialog'));
+const BudgetModeSwitchDialog = lazyWithPreload(() => import('./project-budget/BudgetModeSwitchDialog'));
+const DistributionGrid = lazyWithPreload(() => import('./project-budget/DistributionGrid'));
+const BudgetOdooActuals = lazyWithPreload(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooActuals })));
+const BudgetOdooCategoryLines = lazyWithPreload(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooCategoryLines })));
 // ---------------------------------------------------------------------------
 // Main page component (NFR-BV-UI-001)
 // ---------------------------------------------------------------------------

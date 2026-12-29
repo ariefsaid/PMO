@@ -1,5 +1,6 @@
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -61,15 +62,15 @@ import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext'
 
 // #3526: the data-grid tables are their own chunks. The overdue card and the portfolio load as they near the screen; the
 // wide project table loads beside the first reads, and a phone (which shows the card list) never loads it.
-const OverdueClientsTable = React.lazy(() => import('./OverdueClientsTable').then((module) => ({ default: module.OverdueClientsTable })));
-const ProjectHealthTable = React.lazy(() => import('./ProjectHealthTable').then((module) => ({ default: module.ProjectHealthTable })));
-const ProjectPortfolioTable = React.lazy(() => import('./ProjectPortfolioTable').then((module) => ({ default: module.ProjectPortfolioTable })));
-const ReadyToPayCard = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.ReadyToPayCard })));
-const BudgetReviewCard = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.BudgetReviewCard })));
-const FinanceAnalysis = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.FinanceAnalysis })));
+const OverdueClientsTable = lazyWithPreload(() => import('./OverdueClientsTable').then((module) => ({ default: module.OverdueClientsTable })));
+const ProjectHealthTable = lazyWithPreload(() => import('./ProjectHealthTable').then((module) => ({ default: module.ProjectHealthTable })));
+const ProjectPortfolioTable = lazyWithPreload(() => import('./ProjectPortfolioTable').then((module) => ({ default: module.ProjectPortfolioTable })));
+const ReadyToPayCard = lazyWithPreload(() => import('./FinanceBlocks').then((module) => ({ default: module.ReadyToPayCard })));
+const BudgetReviewCard = lazyWithPreload(() => import('./FinanceBlocks').then((module) => ({ default: module.BudgetReviewCard })));
+const FinanceAnalysis = lazyWithPreload(() => import('./FinanceBlocks').then((module) => ({ default: module.FinanceAnalysis })));
 // The chart cards (and the chart library behind them) are one chunk, requested once the first figures show.
 const lazyOf = <M, P extends object>(load: () => Promise<M>, pick: (module: M) => React.ComponentType<P>) => {
-  const Card = React.lazy(() => load().then((module) => ({ default: pick(module) })));
+  const Card = lazyWithPreload(() => load().then((module) => ({ default: pick(module) })));
   const hold = <ListState variant="loading" shape="chart" rows={2} />;
   // The chart library is 360 KB: it loads after the first figures are drawn, not while they draw (#3757).
   return function LazyCard(props: P) {
@@ -87,7 +88,7 @@ const SalesOverviewCard = lazyCard((m) => m.SalesOverviewCard);
 const tableHold = <ListState variant="loading" shape="rows" rows={4} />;
 
 // #3490: the chart's own code is a separate chunk, so the opening screen does not parse and run it for its first paint.
-const PlanVsActualChart = React.lazy(() => import('./PlanVsActualChart').then((module) => ({ default: module.PlanVsActualChart })));
+const PlanVsActualChart = lazyWithPreload(() => import('./PlanVsActualChart').then((module) => ({ default: module.PlanVsActualChart })));
 
 type TileOpts = { icon?: IconName; tone?: KPITone; label?: string; sublabel?: string; linkLabel?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean; trend?: number[]; trendLabel?: string; compact?: boolean };
 const MARGIN_HINT_KEY = 'pmo.home.marginTile';

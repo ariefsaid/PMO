@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { InsideListCard } from '@/src/components/blocks/insideListCard';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +25,7 @@ import type { ListColumnsConfig } from '@/src/components/templates/table/useColu
 import type { IconName } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
 
-const Drawer = React.lazy(() => import('./Drawer').then((module) => ({ default: module.Drawer })));
+const Drawer = lazyWithPreload(() => import('./Drawer').then((module) => ({ default: module.Drawer })));
 
 export type { ListSummaryConfig, ListSummaryFigure };
 
