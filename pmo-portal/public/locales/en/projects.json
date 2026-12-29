@@ -121,10 +121,7 @@
     "valueAwaiting": "Awaiting confirmation"
   },
   "card": {
-    "progressShare": "{{percent}}% done",
-    "budgetShare": "{{percent}}% of budget",
-    "contractInline": "{{amount}} contract",
-    "spentInline": "{{amount}} spent"
+    "progressShare": "{{percent}}% done"
   },
   "contractBasisNote": "Contract {{basis}}",
   "sharedManagerNote": "Project manager: {{name}}",
