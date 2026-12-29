@@ -68,7 +68,7 @@ function harness(prepare: (fake: FakeOdoo) => void, o: Opts = {}) {
       if (c.url.searchParams.get('domain') === 'eq.ledger-stock-cost:odoo') return jsonResponse(stockCursor === undefined ? [] : [{ watermark_cursor: stockCursor }]);
       const other = otherMarks.get((c.url.searchParams.get('domain') ?? '').replace(/^eq\./, ''));
       if (other) return jsonResponse([other]);
-      if (/^eq\.ledger-(stock-unpublished|stock-held):odoo$/.test(c.url.searchParams.get('domain') ?? '')) return jsonResponse([]);
+      if (/^eq\.ledger-(stock-unpublished|stock-held|stock-held-lines):odoo$/.test(c.url.searchParams.get('domain') ?? '')) return jsonResponse([]);
       const isFingerprint = c.url.searchParams.get('domain') === 'eq.ledger-links:odoo';
       const value = isFingerprint ? fingerprint : cursor;
       return jsonResponse(value === undefined ? [] : [{ watermark_cursor: value, ...(isFingerprint ? { updated_at: fingerprintUpdatedAt } : {}) }]);
@@ -80,7 +80,7 @@ function harness(prepare: (fake: FakeOdoo) => void, o: Opts = {}) {
     } },
     { label: 'watermark-fingerprint', method: 'POST', pathname: '/rest/v1/external_sync_watermarks', response: (c) => {
       const body = c.bodyJson as { domain: string; watermark_cursor: string };
-      if (/^ledger-(stock-unpublished|stock-held):odoo$/.test(body.domain)) otherMarks.set(body.domain, { watermark_cursor: body.watermark_cursor, updated_at: (body as unknown as { updated_at: string }).updated_at });
+      if (/^ledger-(stock-unpublished|stock-held|stock-held-lines):odoo$/.test(body.domain)) otherMarks.set(body.domain, { watermark_cursor: body.watermark_cursor, updated_at: (body as unknown as { updated_at: string }).updated_at });
       else if (body.domain === 'ledger-caught-up:odoo') markers.push(body.watermark_cursor);
       else if (body.domain === 'ledger-published:odoo') publishedAt = (body as unknown as { updated_at: string }).updated_at;
       else { fingerprint = body.watermark_cursor; fingerprintUpdatedAt = (body as unknown as { updated_at: string }).updated_at; }
@@ -175,7 +175,7 @@ function harness(prepare: (fake: FakeOdoo) => void, o: Opts = {}) {
       const byAccount = new Map<string, string[]>();
       for (const [project, account] of Object.entries(links)) byAccount.set(account, [...(byAccount.get(account) ?? []), project]);
       const canonical = [...byAccount].map(([account, projects]) => `${account}:${[...projects].sort().join(',')}`).sort().join(';');
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`unlinked-accounts;${canonical}`));
       fingerprint = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
       fingerprintUpdatedAt = updatedAt;
     },
@@ -390,7 +390,8 @@ describe('runLedgerPass — AC-ODA-002 a late project link re-attributes the sto
     const h = harness(seed, { links: {} });
     const pass = () => withFetchMock(h.routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget()));
     await pass();
-    assertEquals([...h.mirror.values()].map((r) => r.project), [null]);
+    assertEquals([...h.mirror.values()].map((r) => r.project), ['101'], '#1507 the unlinked account stays on the row, so it is counted as unlinked');
+    assertEquals(h.snapshots.at(-1)!.map((r) => r.project_id), [null], 'and it counts towards no project');
     assertEquals(h.rewinds(), 1, 'the first pass records the link set (nothing stored to rewind)');
     await pass();
     assertEquals(h.rewinds(), 1, 'an unchanged link set rewinds nothing');
@@ -598,8 +599,55 @@ describe('runLedgerPass — #2282 issued material cost kind (AC-IMC-001, 004, 00
     const h = harness((fake) => { fake.seed('account.move.line', [line(1)]); seedStock(fake, [issue(31)]); }, { accounts: { '501': '5100' }, inventory: true });
     const out = await withFetchMock(h.routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
     assertEquals([out.rows, out.caughtUp, out.stalled, out.held, out.stockCaughtUp], [1, true, 'account', 1, false]);
-    assertEquals(h.stockApplies.length, 0);
-    assertEquals(h.getStockCursor(), undefined);
+    assertEquals(h.stockStore.size, 0);
+    // #1507: the feed goes on; the held line waits in its own list and is read again by id.
+    assertEquals(h.otherMarks.get('ledger-stock-held-lines:odoo')?.watermark_cursor, '["31"]');
+  });
+
+  it('#1507 one product without an expense account holds only its own issue; it is placed once the product has one', async () => {
+    const bare = { id: 78, name: 'Gravel', property_account_expense_id: false, categ_id: false };
+    const cement = { id: 77, name: 'Cement', property_account_expense_id: [520, '5200 Materials'], categ_id: false };
+    const h = harness((fake) => {
+      seedStock(fake, [issue(31), issue(32, { product_id: [78, 'Gravel'], amount: -50 }), issue(33, { amount: -10 })]);
+      fake.seed('product.product', [cement, bare]);
+    }, { accounts, inventory: true });
+    const routes = [supabaseRpc('log_audit', () => new Response(null, { status: 204 })), ...h.routes];
+    const pass = (now = NOW) => withFetchMock(routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now }));
+    const held = await pass();
+    assertEquals([held.stalled, held.held, held.stockCaughtUp, [...h.stockStore.keys()]], ['account', 1, false, ['31', '33']]);
+    assertEquals(h.otherMarks.get('ledger-stock-held-lines:odoo')?.watermark_cursor, '["32"]');
+    // The placed costs count now, so the no-double-count check must cover them while one line is held.
+    assertEquals(h.doubleMarks.length, 1);
+    assertEquals(h.snapshots.at(-1)!.filter((r) => r.source_report === 'Odoo stock issue').map((r) => r.net), [250]);
+    // Fixing the product changes no analytic line, so only the retry by id can find it.
+    h.fake.seed('product.product', [cement, { ...bare, property_account_expense_id: [520, '5200 Materials'] }]);
+    const placed = await pass();
+    assertEquals([placed.stalled, placed.held, placed.stockCaughtUp, [...h.stockStore.keys()].sort()], [undefined, undefined, true, ['31', '32', '33']]);
+    assertEquals(h.otherMarks.has('ledger-stock-held-lines:odoo'), false);
+    assertEquals(h.snapshots.at(-1)!.filter((r) => r.source_report === 'Odoo stock issue').map((r) => r.net), [300]);
+  });
+
+  it('#1507 a held line Odoo deleted, or one from before the inventory start, is not counted as held', async () => {
+    const h = harness((fake) => {
+      seedStock(fake, [issue(31), issue(32, { date: '2025-12-31' })]);
+      fake.seed('product.product', [{ id: 77, name: 'Loose Sand', property_account_expense_id: false, categ_id: false }]);
+    }, { accounts, inventory: true });
+    const routes = [supabaseRpc('log_audit', () => new Response(null, { status: 204 })), ...h.routes];
+    const pass = () => withFetchMock(routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
+    assertEquals((await pass()).held, 1);
+    await odooCall(h.fake)('account.analytic.line', 'unlink', { ids: [31] });
+    assertEquals((await pass()).held, undefined);
+    assertEquals(h.otherMarks.has('ledger-stock-held-lines:odoo'), false);
+  });
+
+  it('#1507 a failed page never loses a line it held: the list is saved before the cursor moves', async () => {
+    const h = harness((fake) => {
+      seedStock(fake, [issue(31)]);
+      fake.seed('product.product', [{ id: 77, name: 'Loose Sand', property_account_expense_id: false, categ_id: false }]);
+    }, { accounts, inventory: true, failStockApplyAt: 1 });
+    const out = await withFetchMock(h.routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
+    assertEquals(out.stockFailed, true);
+    assertEquals(h.otherMarks.get('ledger-stock-held-lines:odoo')?.watermark_cursor, '["31"]');
   });
 
   it('AC-IMC-001 a product with no category and no expense account holds the stock kind; one audit event names the product and the remedy', async () => {
@@ -625,9 +673,9 @@ describe('runLedgerPass — #2282 issued material cost kind (AC-IMC-001, 004, 00
     await pass(); await pass(); await pass();
     assertEquals(audits.length, 1);
     h.fake.seed('product.product', [{ id: 77, name: 'Loose Sand', property_account_expense_id: false, categ_id: false }, { id: 78, name: 'Gravel', property_account_expense_id: false, categ_id: false }]);
-    h.fake.seed('account.analytic.line', [issue(31), issue(32, { product_id: [78, 'Gravel'], write_date: '2026-11-14 09:00:00' })]);
+    h.fake.seed('account.analytic.line', [issue(31), issue(32, { product_id: [78, 'Gravel'], write_date: '2026-11-14 09:25:00' })]);
     await pass();
-    assertEquals(audits.map((a) => (a.p_detail as { products: string[] }).products), [['Loose Sand'], ['Loose Sand', 'Gravel']]);
+    assertEquals(audits.map((a) => (a.p_detail as { products: string[] }).products), [['Loose Sand'], ['Gravel', 'Loose Sand']]);
   });
 
   it('AC-IMC-005 a caught-up stock kind is compared with Odoo and, with no project-tagged journal item, records "matches"', async () => {
