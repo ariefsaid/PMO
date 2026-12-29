@@ -996,7 +996,7 @@ describe('BillingTab', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Record progress' }));
 
-      expect(await screen.findByLabelText(/^Month/)).toHaveValue('2026-07');
+      expect(await screen.findByLabelText(/^Month/)).toHaveValue('July 2026');
     } finally {
       vi.useRealTimers();
       resetActiveLocale();
