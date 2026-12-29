@@ -1231,7 +1231,7 @@
     "workOrderFirst": "Pilih $t(common:terms.clientWorkOrder) dulu",
     "noneIssued": "Belum ada $t(common:terms.clientWorkOrder) yang diterbitkan di proyek ini. $t(common:terms.clientWorkOrder) mendapat nomor saat diterbitkan.",
     "itemsHeldOnly": "Hanya barang yang dipegang $t(common:terms.clientWorkOrder) ini.",
-    "workItemHelp": "{{item}} dipegang pada lebih dari satu item pekerjaan di {{from}}. Sebutkan mana yang dipindahkan.",
+    "workItemHelp": "{{item}} dipegang pada lebih dari satu item pekerjaan di {{from}}. Pilih item pekerjaan yang dibebani pada perintah kerja kedua.",
     "leftOut": {
       "line": "Tidak ditampilkan: {{list}}.",
       "Draft_one": "{{count}} draf (belum bernomor)",

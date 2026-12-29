@@ -1231,7 +1231,7 @@
     "workOrderFirst": "Choose a work order first",
     "noneIssued": "No issued work orders in this project. A work order gets its number when it is issued.",
     "itemsHeldOnly": "Only items this work order holds.",
-    "workItemHelp": "{{item}} is held under more than one work item on {{from}}. Say which one moves.",
+    "workItemHelp": "{{item}} is held under more than one work item on {{from}}. Choose the work item to charge on the second work order.",
     "leftOut": {
       "line": "Not shown: {{list}}.",
       "Draft_one": "{{count}} draft (no number yet)",

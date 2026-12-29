@@ -302,7 +302,7 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     renderPage();
     await fill('2');
     const field = screen.getByRole('combobox', { name: /Work item 1/ });
-    expect(field).toHaveAccessibleDescription('Pipe is held under more than one work item on WO-1. Say which one moves.');
+    expect(field).toHaveAccessibleDescription('Pipe is held under more than one work item on WO-1. Choose the work item to charge on the second work order.');
     expect(screen.getByRole('button', { name: 'Move to the other work order' })).toHaveAccessibleDescription('Choose a work item first');
     await pickOption(field, /A\.3/);
     await move();
