@@ -12,7 +12,7 @@ import type { MyTask } from '@/src/hooks/useMyTasks';
 import { Breadcrumb } from '@/src/components/shell/Breadcrumb';
 import { breadcrumbForPath } from '@/src/components/shell/routeMatch';
 import type { MyTasksPageInput } from '@/src/lib/db/tasks';
-import { mockMyTasksPage } from '@/src/test/myTasksPage';
+import { mockMyTasksPage } from '@/pages/__tests__/myTasksPage';
 
 const h = vi.hoisted(() => ({
   myTasks: { data: [] as MyTask[], isPending: false, isError: false, refetch: vi.fn() },

@@ -7,7 +7,7 @@ import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { removeBuilderFilter } from './projectFilterBuilder.helpers';
 import type { MyTasksPageInput } from '@/src/lib/db/tasks';
-import { mockMyTasksPage } from '@/src/test/myTasksPage';
+import { mockMyTasksPage } from '@/pages/__tests__/myTasksPage';
 
 /**
  * #1461 — the dashboard "Tasks due" figure counts open tasks due by the end of the current

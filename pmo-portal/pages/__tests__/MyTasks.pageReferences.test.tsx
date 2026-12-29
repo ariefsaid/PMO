@@ -6,7 +6,7 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import React from 'react';
 import type { MyTasksPageInput } from '@/src/lib/db/tasks';
-import { mockMyTasksPage } from '@/src/test/myTasksPage';
+import { mockMyTasksPage } from '@/pages/__tests__/myTasksPage';
 
 const h = vi.hoisted(() => ({ source: [] as string[][], linked: [] as string[][] }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' }, role: 'Engineer' }) }));

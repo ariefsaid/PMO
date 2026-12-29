@@ -7,7 +7,7 @@ import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { MyTasksPageInput } from '@/src/lib/db/tasks';
-import { mockMyTasksPage } from '@/src/test/myTasksPage';
+import { mockMyTasksPage } from '@/pages/__tests__/myTasksPage';
 
 /**
  * R2 (ux/1110): the My Tasks queue (open/completed) and search box are URL-owned like the

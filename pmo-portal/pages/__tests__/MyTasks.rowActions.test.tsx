@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { MyTasksPageInput } from '@/src/lib/db/tasks';
-import { mockMyTasksPage } from '@/src/test/myTasksPage';
+import { mockMyTasksPage } from '@/pages/__tests__/myTasksPage';
 
 /**
  * Director ruling B6 (14 Nov): the row controls get their words back at both widths. A bare clock

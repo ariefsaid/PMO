@@ -56,7 +56,7 @@ vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ da
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-06-01', orgDayNow: () => '2026-06-01' }));
 
 import { ToastProvider } from '@/src/components/blocks/Toast';
-import { answerMyTasksPage } from '@/src/test/myTasksPage';
+import { answerMyTasksPage } from '@/pages/__tests__/myTasksPage';
 import type { MyTask, MyTasksPageInput } from '@/src/lib/db/tasks';
 import MyTasks from '../MyTasks';
 import TimesheetReview from '../TimesheetReview';
