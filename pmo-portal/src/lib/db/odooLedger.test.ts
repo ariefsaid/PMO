@@ -50,6 +50,15 @@ describe('getOdooLedgerHealth (AC-ODA-009/010)', () => {
     const health = await getOdooLedgerHealth(PROJECT);
     expect(health.check).toBeNull();
     expect(health.unmapped).toBeNull();
+    expect(health.stockHeld).toBeNull();
+  });
+
+  it('#2340 names the products whose stock cost waits, and refuses a malformed answer', async () => {
+    const base = { state: 'fresh', asOf: null, caughtUp: true };
+    ok({ ...base, stockHeld: { lines: 3, productCount: 2, products: ['Gravel', 'Sand'] } });
+    expect((await getOdooLedgerHealth()).stockHeld).toEqual({ lines: 3, productCount: 2, products: ['Gravel', 'Sand'] });
+    ok({ ...base, stockHeld: { lines: 3, products: 'Gravel' } });
+    await expect(getOdooLedgerHealth()).rejects.toMatchObject({ code: 'odoo-ledger-invalid-response' });
   });
 
   it('refuses a malformed state instead of guessing', async () => {

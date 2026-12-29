@@ -26,6 +26,8 @@ export interface OdooAmountGroup extends OdooDebitCredit { count: number }
 export interface OdooUnmappedGroup extends OdooAmountGroup { accounts: string[] }
 /** `accounts`: the names of the Odoo cost accounts no project is linked to. */
 export interface OdooUnlinkedGroup extends OdooAmountGroup { accounts?: string[] }
+/** Lines whose product has neither a category nor an expense account in Odoo; their cost is not counted yet. At most 20 names. */
+export interface OdooStockHeld { lines: number; productCount: number; products: string[] }
 export interface OdooLedgerHealth {
   state: OdooLedgerState;
   asOf: string | null;
@@ -39,6 +41,7 @@ export interface OdooLedgerHealth {
   unlinked: OdooUnlinkedGroup | null;
   /** Issued-material costs PMO holds because their product has no expense account (#1507). */
   stockCostsHeld: number;
+  stockHeld: OdooStockHeld | null;
 }
 
 export interface OdooLedgerLine { id: string; date: string | null; moveName: string; account: string; partner: string | null; debit: string; credit: string }
@@ -117,6 +120,11 @@ function namedGroup(v: unknown): OdooUnmappedGroup | null {
   return group && { ...group, accounts: isRec(v) && Array.isArray(v.accounts) ? v.accounts.filter((a): a is string => typeof a === 'string') : [] };
 }
 const heldCount = (v: unknown): number => (v === undefined || v === null ? 0 : num(v));
+function stockHeld(v: unknown): OdooStockHeld | null {
+  if (v === null || v === undefined) return null;
+  if (!isRec(v) || !Array.isArray(v.products)) return bad();
+  return { lines: num(v.lines), productCount: num(v.productCount), products: v.products.filter((p): p is string => typeof p === 'string') };
+}
 function check(v: unknown): OdooLedgerCheck | null {
   if (v === null || v === undefined) return null;
   if (!isRec(v) || typeof v.status !== 'string' || !CHECKS.includes(v.status)) return bad();
@@ -149,6 +157,7 @@ export async function getOdooLedgerHealth(projectId?: string): Promise<OdooLedge
     unattributed: amountGroup(d.unattributed),
     unlinked: namedGroup(d.unlinked),
     stockCostsHeld: heldCount(d.stockCostsHeld),
+    stockHeld: stockHeld(d.stockHeld),
   };
 }
 

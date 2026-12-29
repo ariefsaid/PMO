@@ -7,10 +7,12 @@ import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields/Co
 import { CurrencyAmountField } from '@/src/components/blocks/fields/CurrencyAmountField';
 import { DateField } from '@/src/components/blocks/fields/DateField';
 import { FieldRow, FieldRowActions } from '@/src/components/blocks/fields/FieldRow';
+import { MonthField } from '@/src/components/blocks/fields/MonthField';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { SelectField } from '@/src/components/blocks/fields/SelectField';
 import { TextArea } from '@/src/components/blocks/fields/TextArea';
 import { TextField } from '@/src/components/blocks/fields/TextField';
+import { TimeField } from '@/src/components/blocks/fields/TimeField';
 import { ChartFigureLabel } from '@/src/components/blocks/figures/ChartFigureLabel';
 import { ExactAmount } from '@/src/components/blocks/figures/ExactAmount';
 import { ExactFigure } from '@/src/components/blocks/figures/ExactFigure';
@@ -48,6 +50,12 @@ const area = (s: Sample, start: string, more: { disabled?: boolean; required?: b
 );
 const date = (s: Sample, start: string, more: { disabled?: boolean; required?: boolean; error?: string; helper?: string; max?: string } = {}) => (
   <Hold<string> start={start}>{(value, set) => <DateField label={s.w.date} value={value} onChange={set} {...more} />}</Hold>
+);
+const month = (s: Sample, start: string, more: { disabled?: boolean; required?: boolean; error?: string; helper?: string; max?: string } = {}) => (
+  <Hold<string> start={start}>{(value, set) => <MonthField label={s.w.date} value={value} onChange={set} {...more} />}</Hold>
+);
+const time = (s: Sample, start: string, more: { disabled?: boolean; required?: boolean; error?: string; helper?: string } = {}) => (
+  <Hold<string> start={start}>{(value, set) => <TimeField label={s.w.date} value={value} onChange={set} {...more} />}</Hold>
 );
 const pick = (s: Sample, start: string, more: { disabled?: boolean; required?: boolean; error?: string; helper?: string; compact?: boolean } = {}) => (
   <Hold<string> start={start}>{(value, set) => <SelectField label={s.w.item} value={value} onChange={set} placeholder={s.w.select} options={[{ value: 'a', label: s.w.itemA }, { value: 'b', label: s.w.itemB, disabled: true }, { value: 'c', label: s.long }]} {...more} />}</Hold>
@@ -102,6 +110,13 @@ export const controlParts: GalleryPart[] = [
     { state: 'long', draw: (s) => <Narrow>{date(s, '2026-06-10', { helper: s.long })}</Narrow> },
   ] },
   { id: 'blocks/fields/FieldRow', states: [{ state: 'long', draw: (s) => <FieldRow>{text(s, s.long)}{number(s, '12')}<FieldRowActions><Button>{s.w.add}</Button></FieldRowActions></FieldRow> }] },
+  { id: 'blocks/fields/MonthField', states: [
+    { state: 'basic', draw: (s) => month(s, '2026-06') },
+    { state: 'required', draw: (s) => month(s, '', { required: true, helper: s.w.helpText }) },
+    { state: 'error', draw: (s) => month(s, '2026-07', { max: '2026-06', error: s.w.errorText }) },
+    { state: 'disabled', draw: (s) => month(s, '2026-06', { disabled: true }) },
+    { state: 'long', draw: (s) => <Narrow>{month(s, '2026-06', { helper: s.long })}</Narrow> },
+  ] },
   { id: 'blocks/fields/NumberField', states: [
     { state: 'basic', draw: (s) => number(s, '12', { suffix: 'm' }) },
     { state: 'required', draw: (s) => number(s, '', { required: true, helper: s.w.helpText }) },
@@ -131,6 +146,13 @@ export const controlParts: GalleryPart[] = [
     { state: 'readOnly', draw: (s) => text(s, s.w.itemA, { readOnly: true }) },
     { state: 'variants', draw: (s) => <Stack>{text(s, s.w.code, { code: true })}{text(s, s.w.itemA, { titleField: true })}</Stack> },
     { state: 'long', draw: (s) => text(s, s.long) },
+  ] },
+  { id: 'blocks/fields/TimeField', states: [
+    { state: 'basic', draw: (s) => time(s, '07:00') },
+    { state: 'required', draw: (s) => time(s, '', { required: true, helper: s.w.helpText }) },
+    { state: 'error', draw: (s) => time(s, '07:00', { error: s.w.errorText }) },
+    { state: 'disabled', draw: (s) => time(s, '07:00', { disabled: true }) },
+    { state: 'long', draw: (s) => <Narrow>{time(s, '07:00', { helper: s.long })}</Narrow> },
   ] },
   { id: 'blocks/figures/ChartFigureLabel', states: [{ state: 'long', draw: (s) => <Stack><ChartFigureLabel>{s.money}</ChartFigureLabel><ChartFigureLabel>{s.long}</ChartFigureLabel></Stack> }] },
   { id: 'blocks/figures/ExactAmount', states: [{ state: 'long', draw: (s) => <Row><ExactAmount value={formatCompactCurrency(s.amount, 'IDR')} exact={s.money} /><ExactAmount value={formatCompactCurrency(s.amount, 'IDR')} exact={s.money} popover={s.money} /></Row> }] },

@@ -15,19 +15,20 @@ import { OdooError } from '../../../pmo-portal/src/lib/adapterSeam/odoo/client.t
 import {
   JOURNAL_ENTRY_OF_MOVE, m2o, readPickings, STOCK_COST_FEED_SPEC, stockCostDomain, stockCostFeedReaders, type StockCostAttrs,
 } from '../../../pmo-portal/src/lib/adapterSeam/odoo/ledger/stockCostFeed.ts';
-import { resolveStockCostAccounts } from '../../../pmo-portal/src/lib/adapterSeam/odoo/ledger/stockCostAccount.ts';
+import { MAX_HELD_PRODUCTS, resolveStockCostAccounts, StockCostAccountHold } from '../../../pmo-portal/src/lib/adapterSeam/odoo/ledger/stockCostAccount.ts';
 import { compareStockCost, findDoubleCounts, findOtherAccountTags, type StockCostLine } from '../../../pmo-portal/src/lib/adapterSeam/odoo/ledger/ledgerReconcile.ts';
 
+type StockCheckState = 'matches' | 'differs' | 'not-checked' | 'held';
 type Budget = { spend: () => boolean; left: () => boolean };
 export interface LedgerPassOpts { pageSize?: number; censusPageSize?: number; now?: () => Date }
 /** Counts and reason codes only: this object is the sweep's HTTP response for every organisation. `stalled: 'account'` = the feed is held at a page with `held` lines on accounts the directory has not mirrored (never "caught up");
- *  A held stock cost line adds to `held` too, but holds only itself (#1507): the other lines go on.
  *  `calendarYear` = the company year end was refused, so this pass stamped calendar years (OQ-ODA-3);
  *  `failed` = the pass hit an Odoo failure (error class only) and retries next tick. */
 export interface LedgerPassResult {
   rows: number; caughtUp: boolean; skipped: number; stalled?: 'account'; held?: number; calendarYear?: true; failed?: string; check?: 'matches' | 'differs' | 'not-checked';
-  /** #2282: the issued-material kind (only for an org whose inventory Odoo owns). `stockFailed`: it hit an error and retries next tick; the GL result stands. */
-  stockRows?: number; stockCaughtUp?: boolean; stockSkipped?: number; stockCheck?: 'matches' | 'differs' | 'not-checked'; stockFailed?: true;
+  /** #2282: the issued-material kind (only for an org whose inventory Odoo owns). `stockFailed`: it hit an error and retries next tick; the GL result stands.
+   *  #2340 `stockHeld`: how many lines wait for a product with neither a category nor an expense account; the feed itself goes on. */
+  stockRows?: number; stockCaughtUp?: boolean; stockSkipped?: number; stockHeld?: number; stockCheck?: StockCheckState; stockFailed?: true;
 }
 
 // 500 lines a page keeps one apply call small; the bed reads 1,000 a page in p95 0.85 s (V-ODA7), so this has room to grow.
@@ -47,10 +48,6 @@ const STOCK_DOMAIN = 'ledger-stock-cost:odoo';
 const STOCK_UNPUBLISHED_DOMAIN = 'ledger-stock-unpublished:odoo';
 // Fingerprint of the product set the stock kind is held on, so the audit event is written when the set changes, not every tick.
 const STOCK_HELD_DOMAIN = 'ledger-stock-held:odoo';
-// #1507: the analytic line ids no account could be found for, as a JSON list. The cursor moves past them, so every pass reads them again by id;
-// get_odoo_ledger_health and get_odoo_statement read how many there are.
-const STOCK_HELD_LINES_DOMAIN = 'ledger-stock-held-lines:odoo';
-const MAX_HELD_PRODUCTS = 20;
 // The reconciliation against Odoo's grouped totals runs at most hourly (S4-T4); a result keeps its 50 largest-account differences.
 const CHECK_EVERY_MS = 3_600_000;
 const MAX_DIFFERENCES = 50;
@@ -286,59 +283,58 @@ async function inventoryOnOdoo(sc: SupabaseClient, orgId: string): Promise<{ epo
   return { epoch: days.includes(null) ? null : days.map(String).sort()[0] };
 }
 
-/** `held`: lines without an account. `products`: their products, or null when the budget ended before every held line was looked at. */
-interface StockKindRun { rows: number; caughtUp: boolean; skipped: number; held: number; products: string[] | null }
+/** `held`: the lines that still wait for their product, as Odoo has them now. */
+interface StockKindRun { rows: number; caughtUp: boolean; skipped: number; held: DirectoryRow[] }
+interface HeldLine { id: string; analytic_line_id: number | string; product_name: string }
 
-/** Pages the issued-material analytic lines (D1/D2) with their own cursor, then their daily census. A line whose account cannot be placed is held alone (D6, #1507). */
+/** The lines that wait for their product (#2340), oldest line first. */
+async function heldStockLines(sc: SupabaseClient, orgId: string): Promise<HeldLine[]> {
+  const rows = await fetchAllRowsByKeyset<HeldLine>((after, limit) => {
+    const q = sc.from('odoo_stock_cost_held_lines').select('id,analytic_line_id,product_name').eq('org_id', orgId).order('id');
+    return (after === null ? q : q.gt('id', after)).limit(limit) as never;
+  });
+  return rows.sort((a, b) => Number(a.analytic_line_id) - Number(b.analytic_line_id));
+}
+
+/** Pages the issued-material analytic lines (D1/D2) with their own cursor, then the held lines again, then their daily census.
+ *  A line whose product has neither a category nor an expense account is held (#2340); a page with any other fault is not written at all (D6). */
 async function runStockCostKind(
   sc: SupabaseClient, orgId: string, call: OdooCall, companyId: number, codes: Map<string, string>, fy: FiscalYearEnd | null,
-  epoch: string | null, budget: Budget, opts: LedgerPassOpts, markUnpublished: () => Promise<void>,
+  budget: Budget, opts: LedgerPassOpts, markUnpublished: () => Promise<void>,
 ): Promise<StockKindRun> {
   let seen = 0, rows = 0;
-  const clock = opts.now ?? (() => new Date());
-  let savedHeld = await readCursor(sc, orgId, STOCK_HELD_LINES_DOMAIN);
-  const held = new Set<string>(savedHeld ? JSON.parse(savedHeld) as string[] : []);
-  const waiting = new Set(held);
-  const products = new Set<string>();
-  const saveHeld = async (): Promise<void> => {
-    const list = held.size === 0 ? '' : JSON.stringify([...held].sort((a, b) => Number(a) - Number(b)));
-    if (list === savedHeld) return;
-    if (list === '') await clearMarker(sc, orgId, STOCK_HELD_LINES_DOMAIN); else await setMarker(sc, orgId, STOCK_HELD_LINES_DOMAIN, list, clock());
-    savedHeld = list;
-  };
   // Rows the database changed are not published yet: say so before anything else can throw (a later page, the census, a hold).
   const applied = async (n: unknown): Promise<void> => { if ((Number(n) || 0) > 0) await markUnpublished(); };
-  const readers = stockCostFeedReaders(call, companyId);
-  const place = async (page: DirectoryRow[], cursor: string | null): Promise<void> => {
-    for (const r of page) { waiting.delete(r.external_id); }
-    // The database never stores a line from before the ownership start (D10), so such a line is not held either.
-    const own = page.filter((r) => epoch === null || (r.attrs as unknown as StockCostAttrs).date >= epoch);
-    const found = await resolveStockCostAccounts(call, own, codes);
-    for (const id of found.held) held.add(id);
-    for (const name of found.products) products.add(name);
-    // Saved before the cursor moves past these lines: a pass that fails in between leaves a line listed twice, never lost.
-    await saveHeld();
-    const placed = own.filter((r) => found.accounts.has(r.external_id));
-    if (cursor !== null || placed.length > 0) {
-      const pickings = await readPickings(call, companyId, placed.map((r) => r.name));
-      const out = placed.map((r) => {
-        const a = r.attrs as unknown as StockCostAttrs;
-        const picking = pickings.get(r.name);
-        return {
-          analytic_line_id: Number(r.external_id), company_id: Number(a.company_id), analytic_account_id: a.analytic_account_id, picking_ref: r.name,
-          odoo_picking_id: picking?.id ?? null, odoo_return_of: picking?.returnOf ?? null, odoo_product_id: Number(a.product_id),
-          unit_amount: a.unit_amount, debit: a.debit, credit: a.credit, account: found.accounts.get(r.external_id)!, posting_date: a.date,
-          fiscal_year: fiscalYearOf(a.date, fy), source_write_date: r.source_write_date,
-        };
-      });
-      await applied(await rpc(sc, 'apply_odoo_stock_cost_page', { p_org_id: orgId, p_rows: out, p_cursor: cursor ?? await readCursor(sc, orgId, STOCK_DOMAIN) }));
-    }
-    const stillHeld = new Set(found.held);
-    for (const r of page) { if (!stillHeld.has(r.external_id)) held.delete(r.external_id); }
+  /** Books the page, stores its held lines and moves the cursor in one transaction, so no line is ever in neither place. Returns the held rows. */
+  const applyPage = async (page: DirectoryRow[], cursor: string): Promise<DirectoryRow[]> => {
+    const bare = new Map<string, string>();
+    const accounts = page.length ? await resolveStockCostAccounts(call, page, codes, bare) : new Map<string, string>();
+    const waiting = page.filter((r) => bare.has(r.external_id)), placed = page.filter((r) => !bare.has(r.external_id));
+    const pickings = await readPickings(call, companyId, placed.map((r) => r.name));
+    const out = placed.map((r) => {
+      const a = r.attrs as unknown as StockCostAttrs;
+      const picking = pickings.get(r.name);
+      return {
+        analytic_line_id: Number(r.external_id), company_id: Number(a.company_id), analytic_account_id: a.analytic_account_id, picking_ref: r.name,
+        odoo_picking_id: picking?.id ?? null, odoo_return_of: picking?.returnOf ?? null, odoo_product_id: Number(a.product_id),
+        unit_amount: a.unit_amount, debit: a.debit, credit: a.credit, account: accounts.get(r.external_id)!, posting_date: a.date,
+        fiscal_year: fiscalYearOf(a.date, fy), source_write_date: r.source_write_date,
+      };
+    });
+    const held = waiting.map((r) => {
+      const a = r.attrs as unknown as StockCostAttrs;
+      return {
+        analytic_line_id: Number(r.external_id), company_id: Number(a.company_id), odoo_product_id: Number(a.product_id), product_name: bare.get(r.external_id)!,
+        posting_date: a.date, source_write_date: r.source_write_date,
+      };
+    });
+    await applied(await rpc(sc, 'apply_odoo_stock_cost_page_with_held', { p_org_id: orgId, p_rows: out, p_held: held, p_cursor: cursor }));
+    rows += placed.length;
+    return waiting;
   };
   const deps: KindRunDeps = {
-    ...readers,
-    apply: async (page, cursor) => { await place(page, cursor); rows += page.length; },
+    ...stockCostFeedReaders(call, companyId),
+    apply: async (page, cursor) => { await applyPage(page, cursor); },
     censusSeen: async (run, ids) => { seen += ids.length; await rpc(sc, 'mark_odoo_stock_cost_census_seen', { p_org_id: orgId, p_run: run, p_line_ids: ids }); },
     censusFinish: async (run, cursor) => {
       await applied(await rpc(sc, 'finish_odoo_stock_cost_census', { p_org_id: orgId, p_run: run, p_expected_lines: seen }));
@@ -350,19 +346,18 @@ async function runStockCostKind(
     censusPageSize: opts.censusPageSize ?? LEDGER_CENSUS_PAGE_SIZE,
   };
   const run = await runKind(STOCK_COST_FEED_SPEC, await readCursor(sc, orgId, STOCK_DOMAIN), deps);
-  // The held lines the feed did not return: fixing a product in Odoo changes no analytic line, so nothing else would bring them back.
-  const again = [...waiting];
-  const size = opts.pageSize ?? LEDGER_PAGE_SIZE;
-  for (let i = 0; i < again.length && budget.spend(); i += size) {
-    const ids = again.slice(i, i + size);
-    const found = parsePage(STOCK_COST_FEED_SPEC, await readers.read([['id', 'in', ids.map(Number)]], 'id asc', size)).rows;
-    const still = new Set(found.map((r) => r.external_id));
-    for (const id of ids) { if (!still.has(id)) { held.delete(id); waiting.delete(id); } }
-    await place(found, null);
+  if (!run.done) return { rows, caughtUp: false, skipped: run.skipped, held: [] };
+  // The cursor is past the held lines and correcting a product does not touch them, so each pass reads them again by id.
+  const waitingIds = (await heldStockLines(sc, orgId)).map((r) => Number(r.analytic_line_id));
+  const held: DirectoryRow[] = [];
+  for (let i = 0; i < waitingIds.length; i += deps.pageSize!) {
+    if (!budget.spend()) return { rows, caughtUp: false, skipped: run.skipped, held };
+    const ids = waitingIds.slice(i, i + deps.pageSize!);
+    // A line this read does not return stays held: only a finished census says that Odoo no longer has it.
+    held.push(...await applyPage(parsePage(STOCK_COST_FEED_SPEC, await deps.read([['id', 'in', ids]], 'id asc', ids.length)).rows, await readCursor(sc, orgId, STOCK_DOMAIN)));
   }
-  await saveHeld();
-  if (run.done) await runCensus(await readCursor(sc, orgId, STOCK_DOMAIN), deps);
-  return { rows, caughtUp: run.done, skipped: run.skipped, held: held.size, products: waiting.size > 0 ? null : [...products].sort().slice(0, MAX_HELD_PRODUCTS) };
+  await runCensus(await readCursor(sc, orgId, STOCK_DOMAIN), deps);
+  return { rows, caughtUp: true, skipped: run.skipped, held };
 }
 
 interface StoredStockCost { analytic_line_id: number | string; analytic_account_id: string | null; debit: string | number; credit: string | number; source_write_date: string; is_cancelled: boolean; tie_state: string; odoo_picking_id: number | string | null; odoo_return_of: number | string | null }
@@ -432,13 +427,15 @@ async function stockDoubleCounts(call: OdooCall, stored: readonly StoredStockCos
   }
 }
 
-/** D8(b)+(c), hourly once the stock kind is caught up: compare with Odoo, mark the double counts, record. Never throws; returns how many rows the marking changed. */
-async function runStockCostCheck(sc: SupabaseClient, orgId: string, call: OdooCall, companyId: number, epoch: string | null, budget: Budget, now: Date, markUnpublished: () => Promise<void>): Promise<{ state?: 'matches' | 'differs' | 'not-checked'; flagged: number }> {
+/** D8(b)+(c), hourly once the stock kind is caught up: compare with Odoo, mark the double counts, record. Never throws; returns how many rows the marking changed.
+ *  #2340: while a line is held the state is "held"; the held amounts count on PMO's side, so a difference recorded beside it is a real one. */
+async function runStockCostCheck(sc: SupabaseClient, orgId: string, call: OdooCall, companyId: number, epoch: string | null, budget: Budget, now: Date, markUnpublished: () => Promise<void>, held: { count: number; lines: readonly DirectoryRow[] }): Promise<{ state?: StockCheckState; flagged: number }> {
   try {
-    const last = await sc.from('odoo_stock_cost_checks').select('checked_at').eq('org_id', orgId).order('checked_at', { ascending: false }).limit(1);
+    const last = await sc.from('odoo_stock_cost_checks').select('checked_at,status').eq('org_id', orgId).order('checked_at', { ascending: false }).limit(1);
     if (last.error) throw new Error('could not read the last stock cost check');
-    const lastAt = (last.data as Array<{ checked_at: string }> | null)?.[0]?.checked_at;
-    if (lastAt && now.getTime() - Date.parse(lastAt) < CHECK_EVERY_MS) return { flagged: 0 };
+    const lastCheck = (last.data as Array<{ checked_at: string; status: string }> | null)?.[0];
+    const released = lastCheck?.status === 'held' && held.count === 0;
+    if (lastCheck && !released && now.getTime() - Date.parse(lastCheck.checked_at) < CHECK_EVERY_MS) return { flagged: 0 };
     const rawCursor = await readCursor(sc, orgId, STOCK_DOMAIN);
     const cursor = parseCursor(rawCursor);
     if (!cursor.w || !budget.spend()) return { flagged: 0 };
@@ -448,8 +445,16 @@ async function runStockCostCheck(sc: SupabaseClient, orgId: string, call: OdooCa
       const q = sc.from('odoo_stock_cost_lines').select('id,analytic_line_id,analytic_account_id,debit,credit,source_write_date,is_cancelled,tie_state,odoo_picking_id,odoo_return_of').eq('org_id', orgId).order('id');
       return (after === null ? q : q.gt('id', after)).limit(limit) as never;
     });
+    // A held line stands in for an older version of itself that is still booked.
+    const heldIds = new Set(held.lines.map((r) => r.external_id));
     const result = compareStockCost({
-      lines: stored.map((r): StockCostLine => ({ analyticAccount: r.analytic_account_id, debit: String(r.debit), credit: String(r.credit), writeDate: r.source_write_date, isCancelled: r.is_cancelled })),
+      lines: [
+        ...stored.filter((r) => !heldIds.has(String(r.analytic_line_id))).map((r): StockCostLine => ({ analyticAccount: r.analytic_account_id, debit: String(r.debit), credit: String(r.credit), writeDate: r.source_write_date, isCancelled: r.is_cancelled })),
+        ...held.lines.map((r): StockCostLine => {
+          const a = r.attrs as unknown as StockCostAttrs;
+          return { analyticAccount: a.analytic_account_id, debit: a.debit, credit: a.credit, writeDate: r.source_write_date ?? '', isCancelled: false };
+        }),
+      ],
       odoo, cutoff,
     });
     const doubles = await stockDoubleCounts(call, stored);
@@ -461,12 +466,13 @@ async function runStockCostCheck(sc: SupabaseClient, orgId: string, call: OdooCa
     if (await readCursor(sc, orgId, STOCK_DOMAIN) !== rawCursor) return { flagged };
     // A counted row that was not looked at (no picking, or an unreadable answer) can never let the check say "matches".
     const unchecked = doubles === null ? 'double-count-unreadable' : doubles.unresolved > 0 ? 'double-count-unresolved-picking' : null;
-    const state = result.state === 'not-checked' || unchecked ? 'not-checked'
+    const notChecked = result.state === 'not-checked' || unchecked !== null;
+    const state: StockCheckState = held.count > 0 ? 'held' : notChecked ? 'not-checked'
       : result.state === 'differs' || doubles!.ids.length + doubles!.other > 0 ? 'differs' : 'matches';
     const { error } = await sc.rpc('record_odoo_stock_cost_check', {
       p_org_id: orgId, p_cutoff: `${cutoff.replace(' ', 'T')}.000Z`,
       p_accounts: result.state === 'differs' ? result.differing.slice(0, MAX_DIFFERENCES) : [], p_status: state,
-      p_reason: state !== 'not-checked' ? null : result.state === 'not-checked' ? result.reason : unchecked,
+      p_reason: !notChecked ? null : result.state === 'not-checked' ? result.reason : unchecked,
       p_accounts_checked: result.state === 'not-checked' ? 0 : result.accounts, p_double_counts: doubles ? doubles.ids.length + doubles.other : 0,
     });
     if (error) throw new Error('could not record the stock cost check');
@@ -530,31 +536,38 @@ export async function runLedgerPass(
   if (calendarYear) result.calendarYear = true;
 
   // #2282: the issued-material kind, after the GL kind and independent of it: its hold or failure never changes the GL result.
-  let stockRead = false;
+  let stockHeld: { count: number; lines: readonly DirectoryRow[] } = { count: 0, lines: [] };
   if (stockEmployed) {
     try {
-      const s = await runStockCostKind(sc, orgId, call, companyId, codes, fy, stockEmployed.epoch, budget, opts, markStockUnpublished);
-      stockRead = s.caughtUp;
-      result.stockRows = s.rows;
-      result.stockCaughtUp = s.caughtUp && s.held === 0;
-      if (s.skipped > 0) result.stockSkipped = s.skipped;
-      if (s.held > 0) {
+      let fault: StockCostAccountHold | null = null;
+      try {
+        const s = await runStockCostKind(sc, orgId, call, companyId, codes, fy, budget, opts, markStockUnpublished);
+        result.stockRows = s.rows;
+        result.stockCaughtUp = s.caughtUp;
+        if (s.skipped > 0) result.stockSkipped = s.skipped;
+        stockHeld = { count: 0, lines: s.held };
+      } catch (err) {
+        if (!(err instanceof StockCostAccountHold)) throw err;
+        fault = err;
         result.stalled = 'account';
-        result.held = (result.held ?? 0) + s.held;
+        result.held = (result.held ?? 0) + err.held;
+        result.stockCaughtUp = false;
       }
-      if (s.held === 0) {
-        if (await readCursor(sc, orgId, STOCK_HELD_DOMAIN) !== '') await clearMarker(sc, orgId, STOCK_HELD_DOMAIN);
-      } else if (s.products) {
-        // An audit event names the products so an Admin can fix them in Odoo, once per change of the product set.
+      const waiting = await heldStockLines(sc, orgId);
+      stockHeld = { ...stockHeld, count: waiting.length };
+      if (waiting.length > 0) result.stockHeld = waiting.length;
+      if (fault || waiting.length > 0) {
+        const products = [...new Set([...waiting.map((r) => r.product_name), ...(fault?.products ?? [])])].slice(0, MAX_HELD_PRODUCTS);
+        // The hold is silent otherwise: an audit event names the products so an Admin can fix them in Odoo, once per change of the product set.
         // The names stay in the organisation's own audit event; this result is the sweep's one HTTP response for every organisation.
-        const fingerprint = await sha256Hex(JSON.stringify(s.products));
+        const fingerprint = await sha256Hex(JSON.stringify(products));
         if (await readCursor(sc, orgId, STOCK_HELD_DOMAIN) !== fingerprint) {
           const { error } = await sc.rpc('log_audit', { p_action: 'integration.odoo.stock_cost_held', p_org_id: orgId, p_actor_id: null, p_entity_id: null,
-            p_detail: { tier: 'odoo', held: s.held, products: s.products, remedy: 'give each product a category or an expense account in the accounting system' } });
+            p_detail: { tier: 'odoo', held: waiting.length + (fault?.held ?? 0), products, remedy: 'give each product a category or an expense account in the accounting system' } });
           if (error) console.error('log_audit failed stock_cost_held');
           else await setMarker(sc, orgId, STOCK_HELD_DOMAIN, fingerprint, clock());
         }
-      }
+      } else if (await readCursor(sc, orgId, STOCK_HELD_DOMAIN) !== '') await clearMarker(sc, orgId, STOCK_HELD_DOMAIN);
     } catch {
       console.error('odoo stock cost feed failed');
       result.stockFailed = true;
@@ -588,9 +601,8 @@ export async function runLedgerPass(
   await publish();
 
   // The stock check runs only after everything applied is published: it never records "matches" over a snapshot that is behind the table.
-  // Held lines do not stop it (#1507): the placed ones count, so they need the no-double-count marking.
-  if (stockRead) {
-    const stockCheck = await runStockCostCheck(sc, orgId, call, companyId, stockEmployed!.epoch, budget, now, markStockUnpublished);
+  if (result.stockCaughtUp && !result.stockFailed) {
+    const stockCheck = await runStockCostCheck(sc, orgId, call, companyId, stockEmployed!.epoch, budget, now, markStockUnpublished, stockHeld);
     if (stockCheck.state) result.stockCheck = stockCheck.state;
     if (stockCheck.flagged > 0) await publish();
   }

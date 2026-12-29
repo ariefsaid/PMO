@@ -537,9 +537,11 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
     const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }), true);
     const healthLoading = <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />;
-    // The failed state keeps a typed 480px floor: it has no loading state to copy.
-    const healthState = !afterFirstData || projectsPending ? healthLoading
-      : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
+    // The failed state keeps a typed 480px floor beside a loaded queue: it has no loading state to copy. When the queue
+    // failed too, both cards are short and end together (#2431). A failed first read never opens the page gate, so the failure is asked first.
+    const queueFailed = needs.approvalsError || needs.isError;
+    const healthState = projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass={queueFailed ? undefined : 'min-h-[480px]'} retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet />
+      : !afterFirstData || projectsPending ? healthLoading : undefined;
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
     const healthClass = 'min-w-0 max-sm:order-[-1]';
     const healthCard = wide
@@ -638,7 +640,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             {/* The figure tiles first, then Project health (two thirds) beside Waits on you (one third). */}
             <div key="chips" data-testid="finding-chips" className="min-[640px]:-mb-1 min-[640px]:-mt-2.5">{findingStrip}</div>
             <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>
-            <div key="main" data-testid="health-waits-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] max-[1099px]:contents min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div key="main" data-testid="health-waits-row" className={cn('grid min-w-0 gap-[var(--space-panel-gap)] max-[1099px]:contents min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]', projectsError && queueFailed ? 'items-stretch min-[1100px]:[&>[data-testid=waits-slot]>*]:h-full' : 'items-start')}>
               {healthCard}
               <div data-testid="waits-slot" className="min-w-0 max-sm:order-[-3]">{waits}</div>
             </div>

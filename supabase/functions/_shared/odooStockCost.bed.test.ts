@@ -345,10 +345,10 @@ async function ledgerCase(valuation: Valuation) {
     const pass = async (aheadMs = 0) => {
       await sql(`delete from odoo_stock_cost_checks where org_id = '${orgId}'; delete from odoo_ledger_checks where org_id = '${orgId}';`);
       const result = await runLedgerPass(sc, orgId, odoo, company.id, budget, { now: () => new Date(Date.now() + aheadMs) });
-      if (result.stalled && !result.stockCaughtUp) {
-        // The pass reads every picking_entry line of the company, so a product left without a category or expense account by another bed file holds it.
+      if (result.stockHeld || (result.stalled && !result.stockCaughtUp)) {
+        // The pass reads every picking_entry line of the company, so a product left without a category or expense account by another bed file holds its lines.
         const names = await sql(`select detail->'products' from audit_events where org_id = '${orgId}' and action = 'integration.odoo.stock_cost_held' order by created_at desc limit 1;`);
-        throw new Error(`the stock kind is held on ${result.held} line(s) of products with no category and no expense account: bed debris from another test, not this code. Products: ${names || 'none logged'}. Give them a category in the bed.`);
+        throw new Error(`the stock kind is held on ${result.stockHeld ?? result.held} line(s) of products with no category and no expense account: bed debris from another test, not this code. Products: ${names || 'none logged'}. Give them a category in the bed.`);
       }
       return result;
     };

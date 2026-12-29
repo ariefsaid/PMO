@@ -1077,9 +1077,11 @@ describe('AC-PLC-005/006 (#684): Edit "When" prefill and submit follow the PROFI
 
   it('prefills "When" with the same wall time the header displays, in the profile timezone', async () => {
     renderPage('Engineer');
+    expect(screen.getByText(/14 Jun, 21:15/)).toBeInTheDocument();
     await userEvent.click(screen.getByTestId('meeting-header-edit'));
     const when = screen.getByLabelText(/When/i) as HTMLInputElement;
-    expect(when.value).toBe('2026-06-14T21:15');
+    expect(when.value).toBe('14 Jun 2026');
+    expect(screen.getByLabelText(/^Time$/i)).toHaveValue('21:15');
   });
 
   it('editing another header value keeps the occurrence instant in the profile timezone', async () => {
@@ -1097,10 +1099,11 @@ describe('AC-PLC-005/006 (#684): Edit "When" prefill and submit follow the PROFI
     renderPage('Engineer');
     await userEvent.click(screen.getByTestId('meeting-header-edit'));
     const when = screen.getByLabelText(/When/i) as HTMLInputElement;
-    // fireEvent-style direct value set + change, mirroring datetime-local input semantics.
-    when.focus();
     await userEvent.clear(when);
-    await userEvent.type(when, '2026-06-14T10:00');
+    await userEvent.type(when, '14 Jun 2026');
+    const time = screen.getByLabelText(/^Time$/i);
+    await userEvent.clear(time);
+    await userEvent.type(time, '10:00');
     await userEvent.click(screen.getByRole('button', { name: /Save meeting/ }));
     await waitFor(() => expect(mutations.update.mutateAsync).toHaveBeenCalled());
     const call = mutations.update.mutateAsync.mock.calls[0][0];

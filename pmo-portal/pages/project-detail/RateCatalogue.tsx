@@ -9,6 +9,8 @@ import { ImportWizard } from '@/src/components/import';
 import { makeRateCatalogueImportDescriptor } from '@/src/lib/import';
 import { formatCurrency, formatDayYear, formatNumberWhole } from '@/src/lib/format';
 import { repositories } from '@/src/lib/repositories';
+import { WithheldPrice } from '@/src/components/blocks/figures';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useLatestRead } from '@/src/hooks/useLatestRead';
 import { useLocalSearch } from '@/src/hooks/useLocalSearch';
@@ -37,6 +39,7 @@ interface Paging { projectId: string; epoch: number; items: number; rates: numbe
 export default function RateCatalogue({ projectId, currency, canWrite, onImportOpenChange }: { projectId: string; currency: string; canWrite: boolean; onImportOpenChange?: (open: boolean) => void }) {
   const { t } = useTranslation('project');
   const today = useOrgToday();
+  const maySeePrices = useMaySeePrices();
   const [items, setItems] = useState<CatalogueItem[]>(NO_ITEMS);
   const [rates, setRates] = useState<CatalogueRate[]>([]);
   const [variants, setVariants] = useState<CatalogueVariant[]>([]);
@@ -102,6 +105,7 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
   const to = itemPage * PAGE_SIZE + items.length;
   const rateLines = (item: CatalogueItem) => {
     const own = ratesByItem.get(item.id) ?? [];
+    if (own.length === 0 && !maySeePrices) return <WithheldPrice />;
     if (own.length === 0) return <span className="text-muted-foreground">{t('rateCatalogue.noRate', 'No rate yet')}</span>;
     const old = oldRates(own, today);
     return (

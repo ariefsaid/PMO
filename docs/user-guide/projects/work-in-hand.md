@@ -86,7 +86,7 @@ harus ditagih, seberapa cepat organisasi menagih, dan berapa bulan backlog yang 
 
 ## Di mana menemukannya
 
-- Di halaman **Proyek**, kartu ringkasan di bawah daftar menampilkan **Sisa tagihan** dan
+- Di halaman **Proyek**, kartu ringkasan di bawah daftar menampilkan **Sisa yang harus ditagih** dan
   **Bulan pekerjaan dalam tangan**; gunakan **Buka pekerjaan dalam tangan** untuk halaman
   penuhnya.
 - Beranda Keuangan menaut ke halaman yang sama (**Pekerjaan dalam tangan**).
@@ -94,11 +94,11 @@ harus ditagih, seberapa cepat organisasi menagih, dan berapa bulan backlog yang 
 
 ## Langkah-langkah
 
-1. Buka **Pekerjaan dalam tangan**. Angka di atasnya dibaca: **Sisa tagihan**, **Laju
+1. Buka **Pekerjaan dalam tangan**. Angka di atasnya dibaca: **Sisa yang harus ditagih**, **Laju
    penagihan per bulan**, dan **Bulan pekerjaan dalam tangan**.
 2. Setiap baris adalah satu kontrak atau perintah kerja dengan **Nilai**, **Sudah ditagih**,
-   **Sisa tagihan**, **Laju penagihan per bulan**, dan **Bulan backlog**-nya. Gunakan tab
-   **Sisa tagihan** dan **Bulan backlog** (**Urutkan menurut**) untuk mengurutkan baris.
+   **Sisa ditagih**, **Laju penagihan per bulan**, dan **Bulan backlog**-nya. Gunakan tab
+   **Sisa yang harus ditagih** dan **Bulan backlog** (**Urutkan menurut**) untuk mengurutkan baris.
 3. Pilih **Rincian bulan** pada satu baris untuk membuka jumlah tertagih per bulan yang menjadi
    dasar lajunya.
 4. Baris yang perlu dilihat ditandai: **Penagihan melebihi nilai** (perintah kerja yang
@@ -111,12 +111,12 @@ harus ditagih, seberapa cepat organisasi menagih, dan berapa bulan backlog yang 
 
 Angka-angkanya dibaca sebagai berikut:
 
-- **Sisa tagihan** adalah nilai yang belum ditagih: nilai kontrak atau perintah kerja
+- **Sisa yang harus ditagih** adalah nilai yang belum ditagih: nilai kontrak atau perintah kerja
   dikurangi pekerjaan yang sudah ditagih, sebelum pajak. Invoice draf dan invoice batal tidak
   dihitung.
 - **Laju penagihan per bulan** adalah pekerjaan yang ditagih dalam 6 bulan penuh terakhir,
   dibagi jumlah bulan sejak penagihan dimulai (paling banyak 6).
-- **Bulan backlog** per baris adalah sisa tagihan dibagi laju baris itu.
+- **Bulan backlog** per baris adalah sisa yang harus ditagih dibagi laju baris itu.
 
 ## Hasilnya seperti apa
 

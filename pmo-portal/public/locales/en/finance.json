@@ -1106,6 +1106,8 @@
       "inUse": "In use",
       "notInUse": "Not in use yet",
       "inUseBody": "Actual cost and statements come from the Odoo ledger.",
+      "stockHeld": "Stock cost is held for: {{products}}. Give each product a category or an expense account in Odoo. PMO then adds the cost by itself.",
+      "stockHeldMore": "{{products}} and {{more}} more",
       "notInUseBody": "Budgets and statements still follow PMO’s own documents until an Admin moves to the Odoo ledger.",
       "loadFailed": "The Odoo ledger status could not be read",
       "differsAdmin": "PMO and Odoo differ on the accounts above. You can still move to the Odoo ledger by writing down why the difference is acceptable.",

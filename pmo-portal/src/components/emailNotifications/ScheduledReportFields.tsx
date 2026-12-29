@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { SelectField, TextField, TimeField } from '@/src/components/blocks/fields';
 import { REPORT_KINDS, type ReportFrequency, type ReportKind, type ScheduledReportInput, type ReportRecipientOption } from '@/src/lib/db/scheduledReports';
 import { NOTIFY_ROLES } from '@/src/lib/db/documentExpiry';
 
@@ -49,8 +49,8 @@ export const ScheduledReportFields: React.FC<{
           {draft.frequency === 'hourly' && <SelectField label={t('scheduled.intervalHours', 'Every (hours)')}
             value={String(draft.intervalHours ?? 2)} onChange={(value) => setDraft({ ...draft, intervalHours: Number(value) })}
             options={Array.from({ length: 23 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />}
-          <TextField label={draft.frequency === 'hourly' ? t('scheduled.from', 'From') : t('scheduled.time', 'Send time')} type="time" value={draft.sendTime} required onChange={(sendTime) => setDraft({ ...draft, sendTime })} />
-          {draft.frequency === 'hourly' && <TextField label={t('scheduled.until', 'Until')} type="time" value={draft.endTime ?? ''} required onChange={(endTime) => setDraft({ ...draft, endTime })} />}
+          <TimeField label={draft.frequency === 'hourly' ? t('scheduled.from', 'From') : t('scheduled.time', 'Send time')} value={draft.sendTime} required onChange={(sendTime) => setDraft({ ...draft, sendTime })} />
+          {draft.frequency === 'hourly' && <TimeField label={t('scheduled.until', 'Until')} value={draft.endTime ?? ''} required onChange={(endTime) => setDraft({ ...draft, endTime })} />}
           {draft.frequency === 'hourly' && draft.endTime && draft.sendTime && draft.endTime <= draft.sendTime
             ? <p role="alert" className="text-control text-destructive-text">{t('scheduled.endAfterStart', 'The end must be later than the start.')}</p> : null}
           <fieldset>

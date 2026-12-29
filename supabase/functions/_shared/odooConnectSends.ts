@@ -32,9 +32,10 @@ export async function mirrorSentAccount(sc: SupabaseClient, orgId: string, call:
 
 type Resolved = Extract<OdooClientForOrgResult, { client: unknown }>;
 
-/** Plain words for the two refusals Odoo's adapter raises itself; anything else (Odoo's own text never travels) gets the generic sentence. */
+/** Plain words for the refusals Odoo's adapter raises itself; anything else (Odoo's own text never travels) gets the generic sentence. */
 const REASONS: Record<string, string> = {
   'unit-unmapped': 'its unit has no match in Odoo yet',
+  'item-category-missing': 'Odoo has no top-level product category named Goods',
   'project-number-missing': 'the project has no project number yet',
 };
 

@@ -22,7 +22,7 @@ describe('ProgressAssessmentModal', () => {
     renderModal();
     expect(screen.getByLabelText(/SURVEY/)).toHaveValue('6');
     expect(screen.getByLabelText(/STATION/)).toHaveValue('');
-    expect(screen.getByLabelText(/Month/)).toHaveValue('2026-09');
+    expect(screen.getByLabelText(/Month/)).toHaveValue('September 2026');
   });
 
   it('AC-PB-019 a save sends every line, blank as 0, with the first of the month', async () => {
@@ -45,8 +45,7 @@ describe('ProgressAssessmentModal', () => {
 
   it('fix-billing item 3: the first-of-month default the work-order tab passes is a valid month and saves, as a month picker', async () => {
     const { onSave, user } = renderModal('2026-11-01');
-    expect(screen.getByLabelText(/Month/)).toHaveAttribute('type', 'month');
-    expect(screen.getByLabelText(/Month/)).toHaveValue('2026-11');
+    expect(screen.getByLabelText(/Month/)).toHaveValue('November 2026');
     await user.click(screen.getByRole('button', { name: 'Save progress' }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ month: '2026-11-01' }));
   });

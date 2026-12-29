@@ -29,8 +29,8 @@ describe('PeriodPicker', () => {
     render(<MemoryRouter initialEntries={['/dashboard?period=custom&from=2026-02&to=2026-04']}><Harness /></MemoryRouter>);
 
     expect(screen.getByRole('group', { name: 'Custom month range' })).toContainElement(screen.getByLabelText('From month'));
-    expect(screen.getByLabelText('From month')).toHaveValue('2026-02');
-    expect(screen.getByLabelText('To month')).toHaveValue('2026-04');
+    expect(screen.getByLabelText('From month')).toHaveValue('February 2026');
+    expect(screen.getByLabelText('To month')).toHaveValue('April 2026');
     fireEvent.change(screen.getByLabelText('To month'), { target: { value: '2026-05' } });
     expect(screen.getByTestId('location-search')).toHaveTextContent('to=2026-05');
   });

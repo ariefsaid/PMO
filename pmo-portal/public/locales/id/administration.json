@@ -430,6 +430,7 @@
         "planFirst": "Pilih dulu rencana akun biaya untuk proyek, lalu kirim proyek ini lagi.",
         "projectNumber": "Proyek ini belum punya nomor proyek, sehingga akun biayanya tidak bisa diberi nama. Beri nomor, lalu kirim lagi.",
         "unitUnmapped": "ERP menolak {{noun}} ini: satuannya belum cocok dengan satuan di Odoo.",
+        "categoryMissing": "ERP menolak {{noun}} ini: Odoo tidak punya kategori produk tingkat atas bernama Goods. Tambahkan di Odoo, lalu kirim lagi.",
         "notApplied": "Baris ini tidak dapat diterapkan.",
         "companyGone": "Perusahaan ini sudah tidak ada di PMO.",
         "projectGone": "Proyek ini sudah tidak ada di PMO.",

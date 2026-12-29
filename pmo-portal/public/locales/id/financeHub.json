@@ -329,7 +329,7 @@
       "opening": "Saldo awal"
     },
     "noProgressNote": "Tanpa penilaian progres, pendapatan yang diakui mengikuti nilai invoice.",
-    "leftToBillUnknownNote": "Sisa tagihan tidak mencakup invoice mata uang asing yang belum direkonsiliasi; nilainya belum diketahui.",
+    "leftToBillUnknownNote": "Sisa yang harus ditagih tidak mencakup invoice mata uang asing yang belum direkonsiliasi; nilainya belum diketahui.",
     "leftToBillNoValue_one": "{{count}} kontrak tanpa nilai, tidak termasuk total",
     "leftToBillNoValue_other": "{{count}} kontrak tanpa nilai, tidak termasuk total",
     "reviewInvoices": "Tinjau invoice",

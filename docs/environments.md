@@ -835,6 +835,11 @@ scripts/stamp-edge-fns.sh --project-ref <ref>   # 1b. ALL edge functions, SHA-st
 scripts/db-seed-prod.sh            # 2. demo data (typed 'prod-seed') — demo-deploy only
 git push origin "$(git rev-parse origin/main)":refs/heads/production   # 3. FE: push the REMOTE main tip (a stale local main pushes nothing)
 git tag -a vX.Y.Z <sha> -m "…" && git push origin vX.Y.Z   # 4. tag the release
+# 5. TICKETS: GitHub does not close a ticket when its pull request merges to dev. vA.B.C is the release that was live before.
+node scripts/shipped-open-tickets.mjs vA.B.C vX.Y.Z           # 5a. only lists the shipped tickets that are still open. Read the list:
+                                      #     a ticket that was reopened on purpose is on it too.
+node scripts/shipped-open-tickets.mjs vA.B.C vX.Y.Z --close   # 5b. comments on every listed ticket and closes it. If one must stay
+                                      #     open, close the others by hand instead.
 ```
 
 ### Cross-boundary frontend/edge-function changes (DD-DEPLOY-1)

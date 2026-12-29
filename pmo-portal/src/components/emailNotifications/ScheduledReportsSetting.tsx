@@ -14,6 +14,7 @@ import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admi
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
 import { useScheduledReportsAccess } from '@/src/hooks/useScheduledReportsAccess';
 import { scheduledReportsRepository } from '@/src/lib/repositories/scheduledReports';
+import { formatWallTime } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { validScheduleTiming, type ReportKind, type ScheduledReport, type ScheduledReportInput } from '@/src/lib/db/scheduledReports';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
@@ -117,9 +118,9 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
   if (!canManage) return null;
 
   const scheduleLine = (r: ScheduledReport) => r.frequency === 'hourly' ? (r.intervalHours === 1
-                      ? t('scheduled.hourlyOnce', 'Every hour, {{from}}–{{until}}', { from: r.sendTime, until: r.endTime })
-                      : t('scheduled.hourlyAt', 'Every {{hours}} hours, {{from}}–{{until}}', { hours: r.intervalHours, from: r.sendTime, until: r.endTime }))
-                      : r.frequency === 'weekly' && r.weekday ? t('scheduled.weeklyAt', '{{day}} at {{time}}', { day: dayLabel[r.weekday], time: r.sendTime }) : t('scheduled.dailyAt', 'Every day at {{time}}', { time: r.sendTime });
+                      ? t('scheduled.hourlyOnce', 'Every hour, {{from}}–{{until}}', { from: formatWallTime(r.sendTime), until: r.endTime && formatWallTime(r.endTime) })
+                      : t('scheduled.hourlyAt', 'Every {{hours}} hours, {{from}}–{{until}}', { hours: r.intervalHours, from: formatWallTime(r.sendTime), until: r.endTime && formatWallTime(r.endTime) }))
+                      : r.frequency === 'weekly' && r.weekday ? t('scheduled.weeklyAt', '{{day}} at {{time}}', { day: dayLabel[r.weekday], time: formatWallTime(r.sendTime) }) : t('scheduled.dailyAt', 'Every day at {{time}}', { time: formatWallTime(r.sendTime) });
 
   // Who gets the report: roles, then people by name. A person this viewer has no name for (left, or not offered to them) is counted.
   const readersLine = (r: ScheduledReport) => {

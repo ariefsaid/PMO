@@ -13,6 +13,7 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.r
 
 import { saveTaskTemplateIfUnchanged, archiveTaskTemplateIfUnchanged, applyTaskTemplate, archiveTaskTemplate, getTaskTemplate, listTaskTemplates, saveTaskTemplate, searchTaskTemplatePickerOptions, searchTemplateRecords, templateProblem, type TaskTemplateInput } from './taskTemplates';
 import type { supabase } from '@/src/lib/supabase/client';
+import { setHidePricesActive } from '@/src/lib/priceReadPath';
 
 beforeEach(() => { h.calls.length = 0; h.rpc.mockClear(); h.result.value = { data: [], error: null }; });
 
@@ -192,6 +193,21 @@ describe('task template picker reads (#3551)', () => {
       await expect(searchTemplateRecords({ projectId: 'p', recordType: 'purchase', query, offset: 0 }, client))
         .resolves.toMatchObject({ rows: [{ id: 'purchase', label: 'WO-600 · Lift, 50%_off' }], hasMore: false });
     }
+  });
+
+  it('reads purchases without their prices while the organisation hides prices, so the picker is not empty (#2789)', async () => {
+    const purchase = { id: 'purchase', project_id: 'p', code: 'PR-1', title: 'Valves', requested_by_id: 'requester', created_at: '2026-12-16' };
+    // The database refuses the table's rows to a person who may not see prices; the masked view serves them.
+    const { client, from } = source({ projects: [{ id: 'p', project_manager_id: 'manager' }], procurements: [], procurements_masked: [purchase] });
+    const search = () => searchTemplateRecords({ projectId: 'p', recordType: 'purchase', query: 'valve', offset: 0 }, client);
+    setHidePricesActive(true);
+    await expect(search()).resolves.toEqual({
+      rows: [{ id: 'purchase', label: 'PR-1 · Valves', people: { requester: 'requester', project_manager: 'manager' }, dates: {} }], hasMore: false,
+    });
+    expect(from).not.toHaveBeenCalledWith('procurements');
+    setHidePricesActive(false);
+    await expect(search()).resolves.toEqual({ rows: [], hasMore: false });
+    expect(from).toHaveBeenLastCalledWith('procurements');
   });
 
   it('pages non-withdrawn claims on the searched day and handles an invalid date as no match', async () => {

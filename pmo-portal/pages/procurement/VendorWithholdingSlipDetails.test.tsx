@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { openingFocusDone } from '@/test/openingFocus';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { latestPickableDay } from '@/test/dateField';
+import { latestPickableDay, latestPickableMonth } from '@/test/dateField';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n, financeTestI18nReady } from '@/test/financeI18nTestInstance';
@@ -202,7 +202,7 @@ describe('AC-BUPOT-018 withholding-slip details', () => {
     const dialog = screen.getByRole('dialog', { name: 'Correct metadata' });
     fireEvent.change(within(dialog).getByLabelText(/slip date/i), { target: { value: '2099-01-02' } });
     await openingFocusDone();
-    const futureMonth = dialog.querySelector('input[type="month"]')!;
+    const futureMonth = within(dialog).getByLabelText(/Tax period/);
     fireEvent.change(futureMonth, { target: { value: '2099-01' } });
     fireEvent.blur(futureMonth);
     expect(screen.getByText('Choose a tax month no later than the current month.')).toBeInTheDocument();
@@ -226,11 +226,11 @@ describe('AC-BUPOT-018 withholding-slip details', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Correct metadata' });
     const dateInput = within(dialog).getByLabelText(/slip date/i);
-    const monthInput = dialog.querySelector('input[type="month"]')!;
+    const monthInput = within(dialog).getByLabelText(/Tax period/);
     // Start from a date near the bound, so the calendar opens on the month that holds it.
     fireEvent.change(dateInput, { target: { value: '2026-06-15' } });
     expect(await latestPickableDay(userEvent.setup(), dateInput)).toBe('2026-06-30');
-    expect(monthInput).toHaveAttribute('max', '2026-06');
+    expect(await latestPickableMonth(userEvent.setup(), monthInput)).toEqual({ year: '2026', month: 'Jun' });
   });
 
   it('requires confirmation and a reason before voiding; copy does not claim the tax-office document is cancelled', async () => {

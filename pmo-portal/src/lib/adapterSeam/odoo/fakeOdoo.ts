@@ -150,6 +150,8 @@ export function createFakeOdoo({ key, doubleValidation = false, today = new Date
   const store = new Map<string, Map<number, Row>>();
   const table = (m: string) => store.get(m) ?? store.set(m, new Map()).get(m)!;
   let clock = 0;
+  // The product categories every Odoo 20 database starts with.
+  ['Goods', 'Expenses', 'Services'].forEach((name, i) => table('product.category').set(i + 1, { id: i + 1, name, parent_id: false }));
   // Odoo numbers ids per model (purchase.order 1 and stock.picking 1 coexist); one shared sequence hid every cross-model id collision.
   const seq = new Map<string, number>();
   const newId = (m: string) => { const id = Math.max(seq.get(m) ?? 0, ...table(m).keys()) + 1; seq.set(m, id); return id; };

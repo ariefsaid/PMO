@@ -79,7 +79,7 @@ describe('billing stages DAL', () => {
     } };
     h.rpc.mockReturnValue(page);
     const result = await getBillingReconciliationPage('p1', 0);
-    expect(h.rpc).toHaveBeenCalledWith('billing_reconciliation', { p_project: 'p1' });
+    expect(h.rpc).toHaveBeenCalledWith('billing_reconciliation', { p_project: 'p1' }, { count: 'exact' });
     expect(h.calls).toContainEqual({ table: 'billing_reconciliation', op: 'range', args: [0, 50] });
     expect(result.rows).toEqual([expect.objectContaining({ itemCode: 'A', status: 'partly_billed', billedAmount: 400000 })]);
     expect(result.hasMore).toBe(false);
@@ -97,6 +97,16 @@ describe('billing stages DAL', () => {
     expect(summary.is).toHaveBeenCalledWith('progress_qty', null);
     expect(summary.limit).toHaveBeenCalledWith(1);
     expect(h.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers a page past the end with no lines and the real total, so the screen can go to the last page', async () => {
+    const read = vi.fn((from: number) => Promise.resolve(from === 0
+      ? { data: Array.from({ length: 51 }, (_, i) => ({ boq_item_id: `b${i}`, status: 'unbilled' })), error: null, count: 120 }
+      : { data: null, error: { message: 'Requested range not satisfiable', code: 'PGRST103' }, count: null }));
+    const page = { order: () => page, range: read };
+    h.rpc.mockReturnValue(page);
+    expect(await getBillingReconciliationPage('p1', 9)).toEqual({ rows: [], total: 120, hasMore: false, hasSharedProgress: false });
+    expect(read.mock.calls).toEqual([[450, 500], [0, 50]]);
   });
 
   it('omits the shared-progress lookup where the caller does not display that warning', async () => {

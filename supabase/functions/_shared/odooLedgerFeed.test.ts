@@ -19,7 +19,7 @@ const client = () => createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KE
 
 interface PageRow { erp_name: string; account: string; project: string | null; fiscal_year: string; debit: string; credit: string; is_cancelled: boolean; posting_date: string }
 interface Page { p_org_id: string; p_rows: PageRow[]; p_cursor: string }
-interface Opts { links?: Record<string, string>; accounts?: Record<string, string>; binding?: Record<string, unknown>; fiscal?: { month: string; day: number }; failApplyAt?: number; switched?: boolean; links2?: Record<string, string>; lastCheckAt?: string; failRecord?: boolean; publishedAt?: string; inventory?: boolean; stockLastCheckAt?: string; stockApplyChanged?: number; stockTie?: string; failStockApplyAt?: number; failSnapshotOnce?: boolean; failStockRecordOnce?: boolean; failStockCursorReadAfterMarkOnce?: boolean; inventoryCreatedAt?: string; timezone?: string }
+interface Opts { links?: Record<string, string>; accounts?: Record<string, string>; binding?: Record<string, unknown>; fiscal?: { month: string; day: number }; failApplyAt?: number; switched?: boolean; links2?: Record<string, string>; lastCheckAt?: string; failRecord?: boolean; publishedAt?: string; inventory?: boolean; stockLastCheckAt?: string; stockLastCheckStatus?: string; stockApplyChanged?: number; stockTie?: string; failStockApplyAt?: number; failSnapshotOnce?: boolean; failStockRecordOnce?: boolean; failStockCursorReadAfterMarkOnce?: boolean; inventoryCreatedAt?: string; timezone?: string }
 
 const line = (id: number, over: Record<string, unknown> = {}) => ({
   id, move_id: [id, `BILL/${id}`], move_name: `BILL/${id}`, journal_id: [3, 'Bills'], partner_id: [9, 'Vendor'], company_id: [1, 'Main'], currency_id: [1, 'IDR'],
@@ -45,7 +45,9 @@ function harness(prepare: (fake: FakeOdoo) => void, o: Opts = {}) {
   const markers: string[] = [];
   // #2282 the issued-material kind's own cursor, pages, census, checks and stored rows.
   let stockCursor: string | undefined;
-  const stockApplies: Array<{ p_org_id: string; p_rows: Array<Record<string, unknown>>; p_cursor: string }> = [];
+  const stockApplies: Array<{ p_org_id: string; p_rows: Array<Record<string, unknown>>; p_held?: Array<Record<string, unknown>>; p_cursor: string }> = [];
+  // #2340 the lines that wait for their product, by analytic line id.
+  const heldStore = new Map<number, Record<string, unknown>>();
   const stockStore = new Map<string, Record<string, unknown>>();
   const stockCensus = { seen: [] as string[][], finish: [] as Array<{ expected: number | null }> };
   const stockChecks: Array<Record<string, unknown>> = [];
@@ -68,7 +70,7 @@ function harness(prepare: (fake: FakeOdoo) => void, o: Opts = {}) {
       if (c.url.searchParams.get('domain') === 'eq.ledger-stock-cost:odoo') return jsonResponse(stockCursor === undefined ? [] : [{ watermark_cursor: stockCursor }]);
       const other = otherMarks.get((c.url.searchParams.get('domain') ?? '').replace(/^eq\./, ''));
       if (other) return jsonResponse([other]);
-      if (/^eq\.ledger-(stock-unpublished|stock-held|stock-held-lines):odoo$/.test(c.url.searchParams.get('domain') ?? '')) return jsonResponse([]);
+      if (/^eq\.ledger-(stock-unpublished|stock-held):odoo$/.test(c.url.searchParams.get('domain') ?? '')) return jsonResponse([]);
       const isFingerprint = c.url.searchParams.get('domain') === 'eq.ledger-links:odoo';
       const value = isFingerprint ? fingerprint : cursor;
       return jsonResponse(value === undefined ? [] : [{ watermark_cursor: value, ...(isFingerprint ? { updated_at: fingerprintUpdatedAt } : {}) }]);
@@ -80,7 +82,7 @@ function harness(prepare: (fake: FakeOdoo) => void, o: Opts = {}) {
     } },
     { label: 'watermark-fingerprint', method: 'POST', pathname: '/rest/v1/external_sync_watermarks', response: (c) => {
       const body = c.bodyJson as { domain: string; watermark_cursor: string };
-      if (/^ledger-(stock-unpublished|stock-held|stock-held-lines):odoo$/.test(body.domain)) otherMarks.set(body.domain, { watermark_cursor: body.watermark_cursor, updated_at: (body as unknown as { updated_at: string }).updated_at });
+      if (/^ledger-(stock-unpublished|stock-held):odoo$/.test(body.domain)) otherMarks.set(body.domain, { watermark_cursor: body.watermark_cursor, updated_at: (body as unknown as { updated_at: string }).updated_at });
       else if (body.domain === 'ledger-caught-up:odoo') markers.push(body.watermark_cursor);
       else if (body.domain === 'ledger-published:odoo') publishedAt = (body as unknown as { updated_at: string }).updated_at;
       else { fingerprint = body.watermark_cursor; fingerprintUpdatedAt = (body as unknown as { updated_at: string }).updated_at; }
@@ -118,7 +120,7 @@ function harness(prepare: (fake: FakeOdoo) => void, o: Opts = {}) {
     supabaseRpc('mark_odoo_ledger_census_seen', (c) => { census.seen.push((c.bodyJson as { p_line_ids: string[] }).p_line_ids); return jsonResponse(null); }),
     supabaseRpc('finish_odoo_ledger_census', (c) => { census.finish.push({ expected: (c.bodyJson as { p_expected_lines: number | null }).p_expected_lines }); return jsonResponse(0); }),
     supabaseSelect('external_domain_ownership', () => jsonResponse(o.inventory ? [{ created_at: o.inventoryCreatedAt ?? '2026-01-01T00:00:00Z', organizations: { default_timezone: o.timezone ?? 'UTC' } }] : [])),
-    supabaseRpc('apply_odoo_stock_cost_page', (c) => {
+    { label: 'supabase-rpc-apply_odoo_stock_cost_page', pathname: /\/rpc\/apply_odoo_stock_cost_page(_with_held)?$/, response: (c) => {
       const page = c.bodyJson as (typeof stockApplies)[number];
       stockApplies.push(page);
       if (failStockApplyAt !== undefined && stockApplies.length === failStockApplyAt) return jsonResponse({ code: 'P0001', message: 'apply failed' }, { status: 400 });
@@ -130,12 +132,21 @@ function harness(prepare: (fake: FakeOdoo) => void, o: Opts = {}) {
         if (JSON.stringify(stockStore.get(key)) !== JSON.stringify(r)) n++;
         stockStore.set(key, r);
       }
+      for (const r of [...page.p_rows, ...(page.p_held ?? [])]) heldStore.delete(Number(r.analytic_line_id));
+      for (const r of page.p_held ?? []) {
+        if (stockStore.get(String(r.analytic_line_id))?.source_write_date !== r.source_write_date) heldStore.set(Number(r.analytic_line_id), r);
+      }
       stockCursor = page.p_cursor;
       return jsonResponse(o.stockApplyChanged ?? n);
-    }),
+    } },
     supabaseRpc('mark_odoo_stock_cost_census_seen', (c) => { stockCensus.seen.push((c.bodyJson as { p_line_ids: string[] }).p_line_ids); return jsonResponse(null); }),
     supabaseRpc('finish_odoo_stock_cost_census', (c) => { stockCensus.finish.push({ expected: (c.bodyJson as { p_expected_lines: number | null }).p_expected_lines }); return jsonResponse(0); }),
-    supabaseSelect('odoo_stock_cost_checks', () => jsonResponse(o.stockLastCheckAt ? [{ checked_at: o.stockLastCheckAt }] : [])),
+    supabaseSelect('odoo_stock_cost_checks', () => jsonResponse(o.stockLastCheckAt ? [{ checked_at: o.stockLastCheckAt, status: o.stockLastCheckStatus ?? 'matches' }] : [])),
+    supabaseSelect('odoo_stock_cost_held_lines', (c) => {
+      const after = (c.url.searchParams.get('id') ?? '').replace(/^gt\./, '');
+      return jsonResponse([...heldStore.values()].map((r) => ({ id: `h-${String(r.analytic_line_id).padStart(8, '0')}`, analytic_line_id: r.analytic_line_id, product_name: r.product_name }))
+        .sort((a, b) => (a.id < b.id ? -1 : 1)).filter((r) => !after || r.id > after));
+    }),
     supabaseRpc('record_odoo_stock_cost_check', (c) => {
       if (failStockRecordOnce) { failStockRecordOnce = false; return jsonResponse({ code: 'P0001', message: 'record failed' }, { status: 400 }); }
       stockChecks.push(c.bodyJson as Record<string, unknown>); return new Response(null, { status: 204 });
@@ -161,7 +172,7 @@ function harness(prepare: (fake: FakeOdoo) => void, o: Opts = {}) {
     }),
   ];
   return {
-    fake, routes, applies, checks, markers, snapshots, census, mirror, yearEnds, stockApplies, stockStore, stockCensus, stockChecks, doubleMarks,
+    fake, routes, applies, checks, markers, snapshots, census, mirror, yearEnds, stockApplies, stockStore, heldStore, stockCensus, stockChecks, doubleMarks,
     getStockCursor: () => stockCursor,
     otherMarks,
     clearStockFailure: () => { failStockApplyAt = undefined; },
@@ -599,63 +610,16 @@ describe('runLedgerPass — #2282 issued material cost kind (AC-IMC-001, 004, 00
     const h = harness((fake) => { fake.seed('account.move.line', [line(1)]); seedStock(fake, [issue(31)]); }, { accounts: { '501': '5100' }, inventory: true });
     const out = await withFetchMock(h.routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
     assertEquals([out.rows, out.caughtUp, out.stalled, out.held, out.stockCaughtUp], [1, true, 'account', 1, false]);
-    assertEquals(h.stockStore.size, 0);
-    // #1507: the feed goes on; the held line waits in its own list and is read again by id.
-    assertEquals(h.otherMarks.get('ledger-stock-held-lines:odoo')?.watermark_cursor, '["31"]');
+    assertEquals(h.stockApplies.length, 0);
+    assertEquals(h.getStockCursor(), undefined);
   });
 
-  it('#1507 one product without an expense account holds only its own issue; it is placed once the product has one', async () => {
-    const bare = { id: 78, name: 'Gravel', property_account_expense_id: false, categ_id: false };
-    const cement = { id: 77, name: 'Cement', property_account_expense_id: [520, '5200 Materials'], categ_id: false };
-    const h = harness((fake) => {
-      seedStock(fake, [issue(31), issue(32, { product_id: [78, 'Gravel'], amount: -50 }), issue(33, { amount: -10 })]);
-      fake.seed('product.product', [cement, bare]);
-    }, { accounts, inventory: true });
-    const routes = [supabaseRpc('log_audit', () => new Response(null, { status: 204 })), ...h.routes];
-    const pass = (now = NOW) => withFetchMock(routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now }));
-    const held = await pass();
-    assertEquals([held.stalled, held.held, held.stockCaughtUp, [...h.stockStore.keys()]], ['account', 1, false, ['31', '33']]);
-    assertEquals(h.otherMarks.get('ledger-stock-held-lines:odoo')?.watermark_cursor, '["32"]');
-    // The placed costs count now, so the no-double-count check must cover them while one line is held.
-    assertEquals(h.doubleMarks.length, 1);
-    assertEquals(h.snapshots.at(-1)!.filter((r) => r.source_report === 'Odoo stock issue').map((r) => r.net), [250]);
-    // Fixing the product changes no analytic line, so only the retry by id can find it.
-    h.fake.seed('product.product', [cement, { ...bare, property_account_expense_id: [520, '5200 Materials'] }]);
-    const placed = await pass();
-    assertEquals([placed.stalled, placed.held, placed.stockCaughtUp, [...h.stockStore.keys()].sort()], [undefined, undefined, true, ['31', '32', '33']]);
-    assertEquals(h.otherMarks.has('ledger-stock-held-lines:odoo'), false);
-    assertEquals(h.snapshots.at(-1)!.filter((r) => r.source_report === 'Odoo stock issue').map((r) => r.net), [300]);
-  });
-
-  it('#1507 a held line Odoo deleted, or one from before the inventory start, is not counted as held', async () => {
-    const h = harness((fake) => {
-      seedStock(fake, [issue(31), issue(32, { date: '2025-12-31' })]);
-      fake.seed('product.product', [{ id: 77, name: 'Loose Sand', property_account_expense_id: false, categ_id: false }]);
-    }, { accounts, inventory: true });
-    const routes = [supabaseRpc('log_audit', () => new Response(null, { status: 204 })), ...h.routes];
-    const pass = () => withFetchMock(routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
-    assertEquals((await pass()).held, 1);
-    await odooCall(h.fake)('account.analytic.line', 'unlink', { ids: [31] });
-    assertEquals((await pass()).held, undefined);
-    assertEquals(h.otherMarks.has('ledger-stock-held-lines:odoo'), false);
-  });
-
-  it('#1507 a failed page never loses a line it held: the list is saved before the cursor moves', async () => {
-    const h = harness((fake) => {
-      seedStock(fake, [issue(31)]);
-      fake.seed('product.product', [{ id: 77, name: 'Loose Sand', property_account_expense_id: false, categ_id: false }]);
-    }, { accounts, inventory: true, failStockApplyAt: 1 });
-    const out = await withFetchMock(h.routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
-    assertEquals(out.stockFailed, true);
-    assertEquals(h.otherMarks.get('ledger-stock-held-lines:odoo')?.watermark_cursor, '["31"]');
-  });
-
-  it('AC-IMC-001 a product with no category and no expense account holds the stock kind; one audit event names the product and the remedy', async () => {
+  it('AC-IMC-001 #2340 a product with no category and no expense account holds its own lines; one audit event names the product and the remedy', async () => {
     const audits: Array<Record<string, unknown>> = [];
     const h = harness((fake) => { seedStock(fake, [issue(31)]); fake.seed('product.product', [{ id: 77, name: 'Loose Sand', property_account_expense_id: false, categ_id: false }]); }, { accounts, inventory: true });
     const routes = [supabaseRpc('log_audit', (c) => { audits.push(c.bodyJson as Record<string, unknown>); return new Response(null, { status: 204 }); }), ...h.routes];
     const out = await withFetchMock(routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
-    assertEquals([out.stalled, out.held, out.stockCaughtUp], ['account', 1, false]);
+    assertEquals([out.stalled, out.stockHeld, out.stockCaughtUp, out.stockCheck], [undefined, 1, true, 'held']);
     // The sweep returns this object in one HTTP response for every organisation: counts and codes only, never a product name.
     assert(!JSON.stringify(out).includes('Loose Sand'), 'a product name travelled in the pass result');
     assertEquals(audits.length, 1);
@@ -675,7 +639,100 @@ describe('runLedgerPass — #2282 issued material cost kind (AC-IMC-001, 004, 00
     h.fake.seed('product.product', [{ id: 77, name: 'Loose Sand', property_account_expense_id: false, categ_id: false }, { id: 78, name: 'Gravel', property_account_expense_id: false, categ_id: false }]);
     h.fake.seed('account.analytic.line', [issue(31), issue(32, { product_id: [78, 'Gravel'], write_date: '2026-11-14 09:25:00' })]);
     await pass();
-    assertEquals(audits.map((a) => (a.p_detail as { products: string[] }).products), [['Loose Sand'], ['Gravel', 'Loose Sand']]);
+    assertEquals(audits.map((a) => (a.p_detail as { products: string[] }).products), [['Loose Sand'], ['Loose Sand', 'Gravel']]);
+  });
+
+  // #2340: product 77 is complete, 78 has neither a category nor an expense account.
+  const CEMENT = { id: 77, name: 'Cement', property_account_expense_id: [520, '5200 Materials'], categ_id: false };
+  const SAND = { id: 78, name: 'Loose Sand', property_account_expense_id: false, categ_id: false };
+  const sand = (id: number, over: Record<string, unknown> = {}) => issue(id, { product_id: [78, 'Loose Sand'], amount: -90, ...over });
+  const oneBareProduct = (o: Opts = {}, lines = [issue(31), sand(32), issue(33)]) => {
+    const h = harness((fake) => { seedStock(fake, lines); fake.seed('product.product', [CEMENT, SAND]); }, { accounts, inventory: true, ...o });
+    const routes = [supabaseRpc('log_audit', () => new Response(null, { status: 204 })), ...h.routes];
+    return { h, pass: (opts: { pageSize?: number; now?: () => Date; calls?: () => { spend: () => boolean; left: () => boolean } } = {}) =>
+      withFetchMock(routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, opts.calls ? opts.calls() : budget(), { now: opts.now ?? NOW, pageSize: opts.pageSize })) };
+  };
+  const booked = (h: ReturnType<typeof harness>) => [...h.stockStore.values()].map((r) => [r.analytic_line_id, r.account, r.debit]);
+
+  it('#2340 one such product holds only its own line: the lines before and after it are booked, the cursor moves on, and the check reads "held"', async () => {
+    const { h, pass } = oneBareProduct();
+    const out = await pass();
+    assertEquals(booked(h), [[31, '5200', '240.00'], [33, '5200', '240.00']]);
+    assertEquals([...h.heldStore.values()], [{ analytic_line_id: 32, company_id: 1, odoo_product_id: 78, product_name: 'Loose Sand', posting_date: '2026-11-14', source_write_date: '2026-11-14 08:00:32' }]);
+    assertEquals([out.stockRows, out.stockHeld, out.stockCaughtUp, out.stalled], [2, 1, true, undefined]);
+    // The rest agrees with Odoo to the cent, so nothing else is reported as different.
+    assertEquals([out.stockCheck, h.stockChecks.map((c) => [c.p_status, c.p_accounts, c.p_reason])], ['held', [['held', [], null]]]);
+    assert(!JSON.stringify(out).includes('Loose Sand'), 'a product name travelled in the pass result');
+  });
+
+  it('#2340 a real difference is still recorded beside the hold', async () => {
+    const { h, pass } = oneBareProduct();
+    await pass();
+    h.stockStore.set('31', { ...h.stockStore.get('31')!, debit: '200.00' });
+    await pass();
+    assertEquals([h.stockChecks.at(-1)!.p_status, h.stockChecks.at(-1)!.p_accounts],
+      ['held', [{ account: '101', pmo: { debit: '530.00', credit: '0.00' }, odoo: { debit: '570.00', credit: '0.00' } }]]);
+  });
+
+  it('#2340 the held line is booked once after the product is corrected, long after the feed moved past it, and the check runs at once', async () => {
+    const { h, pass } = oneBareProduct({ publishedAt: '2026-11-10T00:00:00Z' });
+    await pass();
+    await pass();
+    assertEquals([h.stockStore.has('32'), h.heldStore.size], [false, 1]);
+    // Newer lines move the cursor far past the held line's write date, so only the retry can reach it.
+    h.fake.seed('account.analytic.line', [issue(31), sand(32), issue(33), issue(34, { write_date: '2026-11-15 12:00:00' })]);
+    const later = () => new Date('2026-11-15T12:30:00Z');
+    await pass({ now: later });
+    h.fake.seed('product.product', [CEMENT, { ...SAND, property_account_expense_id: [520, '5200 Materials'] }]);
+    const out = await pass({ now: later });
+    assertEquals([h.heldStore.size, out.stockHeld, out.stockCheck], [0, undefined, 'matches']);
+    assertEquals(booked(h).filter(([id]) => id === 32), [[32, '5200', '90.00']]);
+    await pass({ now: later });
+    assertEquals(h.stockApplies.flatMap((p) => p.p_rows).filter((r) => r.analytic_line_id === 32).length, 1);
+    assertEquals(h.snapshots.at(-1)!.filter((r) => r.source_report === 'Odoo stock issue').map((r) => r.net), [810]);
+  });
+
+  it('#2340 a recorded "held" is checked again as soon as nothing is held, not an hour later', async () => {
+    const recent = '2026-11-14T09:20:00Z';
+    const released = oneBareProduct({ stockLastCheckAt: recent, stockLastCheckStatus: 'held' }, [issue(31)]);
+    assertEquals((await released.pass()).stockCheck, 'matches');
+    const quiet = oneBareProduct({ stockLastCheckAt: recent }, [issue(31)]);
+    assertEquals((await quiet.pass()).stockCheck, undefined);
+    const waiting = oneBareProduct({ stockLastCheckAt: recent, stockLastCheckStatus: 'held' });
+    assertEquals((await waiting.pass()).stockCheck, undefined);
+  });
+
+  it('#2340 a page that fails keeps the held line with the others: nothing is written, the cursor stays, and the next pass reads them all', async () => {
+    const { h, pass } = oneBareProduct({ failStockApplyAt: 1 });
+    const first = await pass();
+    assertEquals([first.stockFailed, h.stockStore.size, h.heldStore.size, h.getStockCursor()], [true, 0, 0, undefined]);
+    h.clearStockFailure();
+    await pass();
+    assertEquals([h.stockStore.size, h.heldStore.size], [2, 1]);
+  });
+
+  it('#2340 every other fault still stops the feed: a category without an expense account, an account not mirrored, a product Odoo does not return', async () => {
+    const faults: Array<[string, Record<string, unknown>[], Record<string, unknown>[]]> = [
+      ['a category without an expense account', [CEMENT, { ...SAND, categ_id: [6, 'Bare'] }], [{ id: 6, name: 'Bare', property_account_expense_categ_id: false }]],
+      ['an account the directory has not mirrored', [CEMENT, { ...SAND, property_account_expense_id: [999, '9999'] }], []],
+      ['a product Odoo does not return', [CEMENT], []],
+    ];
+    for (const [name, products, categories] of faults) {
+      const h = harness((fake) => { seedStock(fake, [issue(31), sand(32)]); fake.seed('product.product', products); fake.seed('product.category', categories); }, { accounts, inventory: true });
+      const routes = [supabaseRpc('log_audit', () => new Response(null, { status: 204 })), ...h.routes];
+      const out = await withFetchMock(routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
+      assertEquals([out.stalled, out.held, out.stockCaughtUp, out.stockHeld, out.stockCheck, h.stockStore.size, h.heldStore.size, h.getStockCursor()],
+        ['account', 1, false, undefined, undefined, 0, 0, undefined], name);
+    }
+  });
+
+  it('#2340 a budget that ends before the held lines are read again is not "caught up" and records no check', async () => {
+    const { h, pass } = oneBareProduct();
+    await pass();
+    const before = h.stockChecks.length;
+    let left = 3;
+    const out = await pass({ calls: () => ({ spend: () => left-- > 0, left: () => left > 0 }) });
+    assertEquals([out.stockCaughtUp, out.stockCheck, out.stockHeld, h.stockChecks.length], [false, undefined, 1, before]);
   });
 
   it('AC-IMC-005 a caught-up stock kind is compared with Odoo and, with no project-tagged journal item, records "matches"', async () => {
@@ -839,7 +896,7 @@ describe('runLedgerPass — #2282 issued material cost kind (AC-IMC-001, 004, 00
   it('AC-IMC-004 a stock kind failure never fails the GL pass', async () => {
     const h = harness((fake) => { fake.seed('account.move.line', [line(1)]); seedStock(fake, [issue(31)]); }, { accounts, inventory: true });
     const routes = h.routes.filter((r) => !String(r.label ?? '').includes('apply_odoo_stock_cost_page'));
-    routes.unshift(supabaseRpc('apply_odoo_stock_cost_page', () => jsonResponse({ code: 'P0001', message: 'OSC_COMPANY' }, { status: 400 })));
+    routes.unshift(supabaseRpc('apply_odoo_stock_cost_page_with_held', () => jsonResponse({ code: 'P0001', message: 'OSC_COMPANY' }, { status: 400 })));
     const out = await withFetchMock(routes, () => runLedgerPass(client(), ORG, odooCall(h.fake), 1, budget(), { now: NOW }));
     assertEquals([out.rows, out.caughtUp, out.stockFailed], [1, true, true]);
   });
