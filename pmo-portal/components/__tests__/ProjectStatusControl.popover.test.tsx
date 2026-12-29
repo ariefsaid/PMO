@@ -105,7 +105,7 @@ describe('ProjectStatusControl popover a11y (W2-6)', () => {
   it('#2130: the menu and the win form grow from the top-right corner when a pointer opens them', () => {
     renderControl();
     fireEvent.click(screen.getByRole('button', { name: /change status/i }), { detail: 1 });
-    const win = screen.getByRole('button', { name: /Won, Pending KoM/i });
+    const win = screen.getByRole('button', { name: /Won, pending kickoff/i });
     const menu = win.closest('.menu-pop-anim');
     expect(menu).toHaveClass('[--menu-origin:top_right]', 'motion-reduce:animate-none');
     expect(menu).not.toHaveAttribute('data-instant');
@@ -119,7 +119,7 @@ describe('ProjectStatusControl popover a11y (W2-6)', () => {
   it('#2130: a keyboard open (click detail 0) appears at once', () => {
     renderControl();
     fireEvent.click(screen.getByRole('button', { name: /change status/i }), { detail: 0 });
-    const win = screen.getByRole('button', { name: /Won, Pending KoM/i });
+    const win = screen.getByRole('button', { name: /Won, pending kickoff/i });
     expect(win.closest('.menu-pop-anim')).toHaveAttribute('data-instant');
 
     fireEvent.click(win, { detail: 0 });
