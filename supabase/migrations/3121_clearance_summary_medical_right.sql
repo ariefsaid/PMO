@@ -47,9 +47,9 @@ create or replace function public.person_clearance_items(p_person uuid)
     left join lateral (
       select d.issued_on, d.expires_on, d.medical_status from public.expiry_documents d
        where i.document_type_id is not null and d.person_id = p.id and d.type_id = i.document_type_id and d.archived_at is null
-       -- 3121: the latest medical result decides, and on the same day the unfit one. A fit result without an issue date
-       -- never outranks a dated one. Any other document still counts by its latest date.   mut:unfit_tie
-       order by case when d.medical_status = 'unfit' then coalesce(d.issued_on, d.created_at::date) when d.is_medical then d.issued_on end desc nulls last,
+       -- 3121: the latest medical result decides, and on the same day the unfit one. A fit result without an issue date,
+       -- or with one in the future, never outranks a dated one. Any other document still counts by its latest date.   mut:unfit_tie
+       order by case when d.medical_status = 'unfit' then coalesce(d.issued_on, d.created_at::date) when d.is_medical and d.issued_on <= ctx.today then d.issued_on end desc nulls last,
                 (d.medical_status = 'unfit') desc nulls last, d.expires_on desc, d.created_at desc limit 1) doc on true
    order by i.sort_order, lower(i.name), i.id
 $$;
@@ -77,7 +77,7 @@ create or replace function public.person_clearance_summary()
                       select d.expires_on, d.medical_status from public.expiry_documents d
                        where d.person_id = p.id and d.type_id = r.document_type_id and d.archived_at is null
                          and (not d.is_medical or (select public.actor_may_see_medical_documents()))                       -- mut:medical_right
-                       order by case when d.medical_status = 'unfit' then coalesce(d.issued_on, d.created_at::date) when d.is_medical then d.issued_on end desc nulls last,
+                       order by case when d.medical_status = 'unfit' then coalesce(d.issued_on, d.created_at::date) when d.is_medical and d.issued_on <= ctx.today then d.issued_on end desc nulls last,
                 (d.medical_status = 'unfit') desc nulls last, d.expires_on desc, d.created_at desc limit 1) doc
                       where doc.expires_on >= ctx.today and doc.medical_status is distinct from 'unfit'))                  -- mut:unfit_summary
            )::integer as satisfied_count

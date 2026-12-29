@@ -6,7 +6,7 @@
 -- AC-CMR-005 the mutation check: without the condition of 3121 (the 2901 body) the manpower counts of a role without the right change.
 begin;
 create extension if not exists pgtap;
-select plan(47);
+select plan(49);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('31210000-0000-0000-0000-00000000000a', 'CMR Org', 'IDR', 'UTC', true);
@@ -112,8 +112,13 @@ update expiry_documents set issued_on = current_date - 100 where id = '31210000-
 select is(pg_temp.sees('a1'), 'missing|0/1|0|0,2', 'AC-CMR-006 on the same day the unfit result decides');
 update expiry_documents set issued_on = null where id = '31210000-0000-0000-0000-0000000000f2';
 select is(pg_temp.sees('a1'), 'missing|0/1|0|0,2', 'AC-CMR-006 a fit result without an issue date does not outrank it');
+update expiry_documents set issued_on = current_date + 30 where id = '31210000-0000-0000-0000-0000000000f2';
+select is(pg_temp.sees('a1'), 'missing|0/1|0|0,2', 'AC-CMR-006 a fit result dated in the future does not clear the person yet');
+update expiry_documents set issued_on = current_date - 10 where id = '31210000-0000-0000-0000-0000000000f2';
+update expiry_documents set issued_on = null where type_id = '31210000-0000-0000-0000-0000000000b1' and medical_status = 'unfit';
+select is(pg_temp.sees('a1'), 'missing|0/1|0|0,2', 'AC-CMR-006 an unfit result without an issue date counts from the day it was entered');
 delete from expiry_documents where id = '31210000-0000-0000-0000-0000000000f2';
-update expiry_documents set medical_status = 'fit' where type_id = '31210000-0000-0000-0000-0000000000b1';
+update expiry_documents set medical_status = 'fit', issued_on = current_date - 100 where type_id = '31210000-0000-0000-0000-0000000000b1';
 
 -- AC-CMR-007 the due list says nothing about a medical item to a reader without the right.
 create function pg_temp.due_lines(p_user text) returns text language sql as $$
