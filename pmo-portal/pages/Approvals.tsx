@@ -63,7 +63,7 @@ import { DATABASE_LISTED_KINDS, WAITING_KINDS, scopeLabelText, type WaitingKind 
 import { WaitingDecisionSection } from './approvals/WaitingDecisionSection';
 import { WorkOrderAcceptanceSection } from './approvals/WorkOrderAcceptanceSection';
 import { MaterialRequestApprovalSection } from './approvals/MaterialRequestApprovalSection';
-import { ROW_RETURN_MAX_AGE_MS, useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
+import { useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
 import { usePageSize } from '@/src/hooks/usePageSize';
@@ -75,49 +75,6 @@ import { matchesApprovalSearch } from './approvals/approvalSearch';
 
 /** `lg` breakpoint — the two-pane triage activates here. */
 const TRIAGE_QUERY = '(min-width: 1024px)';
-
-interface SavedPreviewReturn {
-  queueKey: string;
-  orgId: string;
-  userId: string;
-  realRole: string | null | undefined;
-  effectiveRole: string | null | undefined;
-  at: number;
-}
-
-/** Remembers the selected non-procurement queue key per history entry so Back restores it without colliding with child `useRowReturn`. */
-const previewReturnSelectionByLocationKey = new Map<string, SavedPreviewReturn>();
-const MAX_RETURN_ENTRIES = 20;
-
-function rememberPreviewSelection(locationKey: string, entry: SavedPreviewReturn) {
-  previewReturnSelectionByLocationKey.delete(locationKey);
-  previewReturnSelectionByLocationKey.set(locationKey, entry);
-  if (previewReturnSelectionByLocationKey.size > MAX_RETURN_ENTRIES) {
-    const oldest = previewReturnSelectionByLocationKey.keys().next().value;
-    if (oldest !== undefined) previewReturnSelectionByLocationKey.delete(oldest);
-  }
-}
-
-function peekValidPreviewSelection(
-  locationKey: string,
-  orgId: string | undefined,
-  userId: string | undefined,
-  realRole: string | null | undefined,
-  effectiveRole: string | null | undefined,
-): SavedPreviewReturn | undefined {
-  const saved = previewReturnSelectionByLocationKey.get(locationKey);
-  if (!saved) return undefined;
-  if (
-    !orgId || !userId ||
-    saved.orgId !== orgId || saved.userId !== userId ||
-    saved.realRole !== realRole || saved.effectiveRole !== effectiveRole ||
-    Date.now() - saved.at > ROW_RETURN_MAX_AGE_MS
-  ) {
-    previewReturnSelectionByLocationKey.delete(locationKey);
-    return undefined;
-  }
-  return saved;
-}
 
 const EMPTY_MATERIAL_HEADERS = new Map<string, MaterialRequestHeaderRow>();
 const EMPTY_INVOICE_PROJECTS = new Map<string, string>();
@@ -231,7 +188,7 @@ const ApprovalsPageBody: React.FC = () => {
   const { currentUser } = useAuth();
   const selfId = currentUser?.id;
   const orgId = currentUser?.org_id;
-  const { realRole, effectiveRole } = useEffectiveRole();
+  const { realRole } = useEffectiveRole();
   const [searchParams, setSearchParams] = useSearchParams();
   const [outcome, setOutcome] = useState<DecisionOutcome | null>(null);
   const publishOutcome = useCallback((next: Omit<DecisionOutcome, 'id'>) => setOutcome({ ...next, id: Date.now() }), []);
@@ -721,9 +678,28 @@ const ApprovalsPageBody: React.FC = () => {
   const [decisionBarTarget, setDecisionBarTarget] = useState<HTMLDivElement | null>(null);
   const kindRuleId = React.useId();
   const pendingRestoreKeyRef = useRef<string | null>(null);
-  const pendingFocusKeyRef = useRef<string | null>(null);
   // The item the page opened by itself. While the kinds are still arriving it follows the top of the queue.
   const autoKeyRef = useRef<string | null>(null);
+
+  // Back from a followed record, for every kind: reselect the queue item that was open (even across pages) and focus the link that opened it.
+  // The queue is ready only when the kind in the address is known, or the item would look gone while its kind still loads.
+  const queueReady = !activeScopePending && !urlScopePending;
+  const queueKeys = useMemo(() => filteredQueueItems.map((item) => item.key), [filteredQueueItems]);
+  const { panelRef, remember, returning } = useRowReturn({
+    scope: 'queue',
+    rowIds: queueKeys,
+    ready: queueReady,
+    onRestore: (detail) => {
+      if (!detail) return;
+      const idx = filteredQueueItems.findIndex((item) => item.key === detail);
+      if (idx >= 0) {
+        pendingRestoreKeyRef.current = detail;
+        const targetPage = Math.floor(idx / pageSize) + 1;
+        if (targetPage !== urlPage) setPage(targetPage, { replace: true });
+      }
+      setSelectedKey(detail);
+    },
+  });
 
   useEffect(() => {
     const pendingKey = pendingRestoreKeyRef.current;
@@ -738,12 +714,7 @@ const ApprovalsPageBody: React.FC = () => {
       }
       pendingRestoreKeyRef.current = null;
     }
-    if (
-      activeScopePending &&
-      peekValidPreviewSelection(location.key, orgId, selfId, realRole, effectiveRole)
-    ) {
-      return;
-    }
+    if (!queueReady && returning) return;
     if (visibleQueueItems.length === 0) {
       setSelectedKey(null);
       return;
@@ -759,70 +730,17 @@ const ApprovalsPageBody: React.FC = () => {
       autoKeyRef.current = activeScopePending ? autoItem?.key ?? null : null;
       if (autoItem && autoItem.key !== selectedKey) setSelectedKey(autoItem.key);
     }
-  }, [visibleQueueItems, filteredQueueItems, selectedKey, isLargeScreen, activeScopePending, location.key, orgId, selfId, realRole, effectiveRole]);
-
-  // Restore non-procurement selection on Back without overwriting child sections' singleton useRowReturn.
-  useEffect(() => {
-    if (activeScopePending) return;
-    const saved = peekValidPreviewSelection(location.key, orgId, selfId, realRole, effectiveRole);
-    if (!saved) return;
-    previewReturnSelectionByLocationKey.delete(location.key);
-    const idx = filteredQueueItems.findIndex((item) => item.key === saved.queueKey);
-    if (idx < 0) return;
-    pendingRestoreKeyRef.current = saved.queueKey;
-    const targetPage = Math.floor(idx / pageSize) + 1;
-    if (targetPage !== urlPage) {
-      pendingFocusKeyRef.current = saved.queueKey;
-      setPage(targetPage, { replace: true });
-    }
-    setSelectedKey(saved.queueKey);
-  }, [location.key, orgId, selfId, realRole, effectiveRole, activeScopePending, filteredQueueItems, urlPage, pageSize, setPage]);
+  }, [visibleQueueItems, filteredQueueItems, selectedKey, isLargeScreen, activeScopePending, queueReady, returning]);
 
   // One grammar at every width: below `lg` the preview stacks under the queue, so bring it into view.
   const pickItem = (key: string) => {
     const kind = visibleQueueItems.find(item => item.key === key)?.kind;
     if (kind === 'procurement' || kind === 'expense') beginDecision();
     pendingRestoreKeyRef.current = null;
-    pendingFocusKeyRef.current = null;
     autoKeyRef.current = null;
     setSelectedKey(key);
   };
   const selectedItem = visibleQueueItems.find((item) => item.key === selectedKey) ?? null;
-
-  // When cross-page Back navigation replaced `?page=` (changing location.key), focus the restored record opener once mounted.
-  useEffect(() => {
-    const focusKey = pendingFocusKeyRef.current;
-    if (!focusKey || selectedItem?.key !== focusKey) return;
-    const frame = requestAnimationFrame(() => {
-      if (pendingFocusKeyRef.current !== focusKey) return;
-      const opener = document.querySelector<HTMLElement>('#approvals-preview [data-return-open]');
-      if (!opener) return;
-      pendingFocusKeyRef.current = null;
-      opener.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [selectedItem?.key]);
-
-  // Back from a followed record: reselect the queue item that was open (even across pages) and focus its Open link.
-  const queueKeys = useMemo(() => filteredQueueItems.map((item) => item.key), [filteredQueueItems]);
-  const { panelRef, remember } = useRowReturn({
-    scope: 'queue',
-    rowIds: queueKeys,
-    ready: !activeScopePending,
-    onRestore: (detail) => {
-      if (!detail) return;
-      const idx = filteredQueueItems.findIndex((item) => item.key === detail);
-      if (idx >= 0) {
-        pendingRestoreKeyRef.current = detail;
-        const targetPage = Math.floor(idx / pageSize) + 1;
-        if (targetPage !== urlPage) {
-          pendingFocusKeyRef.current = detail;
-          setPage(targetPage, { replace: true });
-        }
-      }
-      setSelectedKey(detail);
-    },
-  });
 
   const retryFailedWaiting = useCallback(() => {
     const failed = new Set<WaitingKind>(decisionFailedKinds);
@@ -1008,15 +926,13 @@ const ApprovalsPageBody: React.FC = () => {
     const anchor = target?.closest<HTMLAnchorElement>('a[data-return-open]');
     if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
     if (anchor.origin === window.location.origin) safeTrack(() => allowExecutiveDecisionDestination(anchor.pathname));
-    if (selectedItem.kind === 'procurement') return;
-    rememberPreviewSelection(location.key, {
-      queueKey: selectedItem.key,
-      orgId,
-      userId: selfId,
-      realRole,
-      effectiveRole,
-      at: Date.now(),
-    });
+  };
+
+  // Runs after the link's own handler, so the queue item wins over the place a section inside the preview remembers.
+  const rememberOpenedItem = (event: React.MouseEvent<HTMLDivElement>) => {
+    const anchor = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[data-return-open]');
+    if (!selectedItem || !anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+    remember(event, selectedItem.key, anchor.dataset.returnOpen ?? '', selectedItem.key);
   };
 
   const advanceAfterDecision = (item: DecisionQueueItem) => {
@@ -1038,7 +954,6 @@ const ApprovalsPageBody: React.FC = () => {
             surface="panel"
             factsShown
             onDecided={() => advanceAfterDecision(item)}
-            onOpenRecord={(e) => remember(e, item.key, 'open', item.key)}
           />
         );
       case 'timesheets':
@@ -1076,12 +991,10 @@ const ApprovalsPageBody: React.FC = () => {
   const previewRegion = (
     <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
       id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
-      onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:border-l-2 max-lg:border-primary max-lg:px-4 max-lg:pb-4 max-lg:pt-3">
+      onClickCapture={handlePreviewClickCapture} onClick={rememberOpenedItem} className="min-w-0 max-lg:border-l-2 max-lg:border-primary max-lg:px-4 max-lg:pb-4 max-lg:pt-3">
       {selectedItem && <DecisionEvidenceHeader
         item={selectedItem}
         returnState={returnState}
-        openName={selectedItem.kind === 'procurement' ? 'open' : 'record'}
-        onOpen={selectedItem.kind === 'procurement' ? (event) => remember(event, selectedItem.key, 'open', selectedItem.key) : undefined}
       />}
       {sourceEvidenceFailed && selectedItem && !['invoice', 'leave'].includes(selectedItem.kind) && (
         <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', 'Decision evidence could not be loaded.')} onRetry={retryFailedWaiting} />
@@ -1289,6 +1202,7 @@ const ApprovalsPageBody: React.FC = () => {
                 {isLargeScreen && previewRegion}
                 <DecisionBarFrame
                   visible={Boolean(selectedItem) && selectedCount === 0}
+                  rowKey={selectedItem?.key}
                   title={selectedItem?.title ?? null}
                   evidenceFailed={sourceEvidenceFailed}
                   bulk={null}
