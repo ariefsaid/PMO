@@ -2,7 +2,7 @@
 -- Fixtures are written as the owner role; assertions run as the actor.
 -- ⚑ Row-changing assertions COUNT ROWS where an RLS-denied write is a silent no-op.
 begin;
-select plan(21);
+select plan(27);
 
 insert into organizations (id, name, built_in_roles_enabled) values
   ('31190000-0000-0000-0000-00000000000a', 'EDT Org A', true),
@@ -98,6 +98,27 @@ select throws_ok($$insert into tasks (org_id, project_id, name, status, created_
 select lives_ok($$insert into tasks (id, org_id, project_id, name, status, created_by, expiry_document_id) values
   ('31190000-0000-0000-0000-000000000103', '31190000-0000-0000-0000-00000000000a', null, 'After done', 'To Do', '31190000-0000-0000-0000-0000000000a1', '31190000-0000-0000-0000-000000000051')$$,
   'AC-EDT-012 a document whose last task is Done takes a new task');
+
+-- ── an expiry date moved EARLIER is not a renewal ─────────────────────────────────────────────────────────
+select lives_ok($$insert into tasks (id, org_id, project_id, name, status, assignee_id, created_by, expiry_document_id) values
+  ('31190000-0000-0000-0000-000000000104', '31190000-0000-0000-0000-00000000000a', null, 'Renew Road permit 3', 'To Do',
+   '31190000-0000-0000-0000-0000000000a2', '31190000-0000-0000-0000-0000000000a1', '31190000-0000-0000-0000-000000000053')$$,
+  'AC-EDT-015 the officer starts a task on the third document');
+update expiry_documents set expires_on = current_date + 2 where id = '31190000-0000-0000-0000-000000000053';
+reset role;
+select is((select status::text from tasks where id = '31190000-0000-0000-0000-000000000104'), 'To Do', 'AC-EDT-015 moving the expiry date earlier leaves the task open');
+
+-- ── a Done task followed by a new task on the same document: one open task, two tasks ─────────────────────
+select is((select count(*)::int from tasks where expiry_document_id = '31190000-0000-0000-0000-000000000051'), 2, 'AC-EDT-016 the first document now has its closed task and a new one');
+select is((select count(*)::int from tasks where expiry_document_id = '31190000-0000-0000-0000-000000000051' and status <> 'Done'), 1, 'AC-EDT-016 and only one of them is open');
+
+-- ── the assignee keeps the status right they have on every task, and cannot forge the system close ───────
+set local role authenticated;
+select pg_temp.act_as('31190000-0000-0000-0000-0000000000a2');
+select throws_ok($$update tasks set status = 'Done', closed_by_record_type = 'expiry_document', closed_by_record_status = 'renewed', closed_by_record_at = now()
+  where id = '31190000-0000-0000-0000-000000000104'$$, '42501', null, 'AC-EDT-017 an assignee cannot mark the task Done with the system close reason, without a renewal');
+select is((select status::text from tasks where id = '31190000-0000-0000-0000-000000000104'), 'To Do', 'AC-EDT-017 and the task stays open');
+select pg_temp.act_as('31190000-0000-0000-0000-0000000000a1');
 
 -- ── no new rights: the close reason is the system's; a member without the officer job role cannot link the document ─────
 select throws_ok($$update tasks set closed_by_record_type = 'expiry_document', closed_by_record_status = 'renewed', closed_by_record_at = now() where id = '31190000-0000-0000-0000-000000000103'$$,

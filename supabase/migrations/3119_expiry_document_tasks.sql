@@ -2,7 +2,8 @@
 -- Adds a fourth record type, the expiry document, to the record-linked task mechanism of 1152 and 1153. It adds no second one.
 -- Not a money path. It is a tenancy-sensitive read: every read below runs with the caller's rights, so a task or a
 -- document the caller cannot read is a missing one. No grant or policy changes. The one added exception in the column pin (§3)
--- is the database's own close function: current_user is its owner there, never a client role.
+-- allows any write that runs as the function owner (never a client role) and stamps the expiry close reason on a task that
+-- follows a document. In practice that is only the close function of §4.
 --   §1 link column, checks, one-open-task index.   §2 end state and live status for the new type.
 --   §3 the link guard and the creator column list.  §4 close on renewal or archive.
 --   §5 task read for the task page.  §6 the expiry list returns the open task in the same single read.  §7 history.
@@ -215,9 +216,13 @@ begin
          is not distinct from (old.procurement_id, old.expense_claim_id, old.material_request_id, old.expiry_document_id)
      and to_jsonb(new) - k_close_allowed is not distinct from to_jsonb(old) - k_close_allowed
      and (public.task_link_record_ended(new.procurement_id, new.expense_claim_id, new.material_request_id, new.expiry_document_id)
-          -- 3119: a renewal is a date moving later, which no stored status shows. The database's own close function (its owner is
-          -- current_user there, never a client role) is the one other way to close a document's task.
-          or (new.expiry_document_id is not null and current_user not in ('authenticated', 'anon', 'service_role'))) then
+          -- 3119: a renewal is a date moving later, which no stored status shows. This allows ANY write that runs as the function
+          -- owner (current_user is never a client role there), not only the close trigger. It is limited to a write that stamps
+          -- the expiry close reason (renewed or archived) on a task that follows a document: the other owner-run writers to
+          -- tasks.status (crew tool report close, incident task, ordering and move functions) never stamp that reason.
+          or (new.expiry_document_id is not null and new.closed_by_record_type = 'expiry_document'
+              and new.closed_by_record_status in ('renewed', 'archived')
+              and current_user not in ('authenticated', 'anon', 'service_role'))) then
     return new;
   end if;
 
