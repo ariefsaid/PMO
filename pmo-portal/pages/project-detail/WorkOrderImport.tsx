@@ -67,7 +67,7 @@ export const WorkOrderImport: React.FC<Props> = ({ projectId, currency, projectM
         <Icon name="upload" />
         {t('projectDetail.workOrders.action.import', 'Import work orders')}
       </Button>
-      {loadFailed && <span role="alert" className="text-sm text-destructive">{t('projectDetail.workOrders.importLoadFailed', 'Could not open the import. Try again.')}</span>}
+      {loadFailed && <span role="alert" className="text-sm text-destructive-text">{t('projectDetail.workOrders.importLoadFailed', 'Could not open the import. Try again.')}</span>}
       {descriptor && (
         <ImportWizard
           descriptor={descriptor}

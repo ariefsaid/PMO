@@ -118,7 +118,7 @@ export const ExpenseReceiptsCard: React.FC<ExpenseReceiptsCardProps> = ({ claimI
           })}
         </ul>
       )}
-      {uploadError && <p role="alert" className="mt-2 text-sm text-destructive">{uploadError.message}</p>}
+      {uploadError && <p role="alert" className="mt-2 text-sm text-destructive-text">{uploadError.message}</p>}
       <ConfirmDialog
         open={pendingRemove !== null}
         tone="destructive"

@@ -267,7 +267,7 @@ function CycleUploadStep({ wiz }: { wiz: Wiz }) {
       </label>
       {wiz.parsing && <p role="status">Reading file…</p>}
       {wiz.parseError && (
-        <p role="alert" className="flex items-start gap-1.5 text-control text-destructive">
+        <p role="alert" className="flex items-start gap-1.5 text-control text-destructive-text">
           <Icon name="alert" className="mt-px size-4 shrink-0" />
           {wiz.parseError}
         </p>
@@ -297,7 +297,7 @@ function CycleMappingStep({ wiz }: { wiz: Wiz }) {
         />
       ))}
       {!wiz.allRequiredMapped && (
-        <p role="alert" className="text-control text-destructive">
+        <p role="alert" className="text-control text-destructive-text">
           Map the required fields (case_ref, type) to continue.
         </p>
       )}
@@ -448,7 +448,7 @@ function CaseCard({ vg, marked, expanded, onToggle }: { vg: ValidatedGroup; mark
           )}
           {/* D12: surface group errors on header so they're visible even when collapsed */}
           {!expanded && groupErrors.length > 0 && (
-            <span className="ml-2 text-control text-destructive">
+            <span className="ml-2 text-control text-destructive-text">
               {groupErrors[0]}
               {groupErrors.length > 1 && ` (+${groupErrors.length - 1} more)`}
             </span>
@@ -468,7 +468,7 @@ function CaseCard({ vg, marked, expanded, onToggle }: { vg: ValidatedGroup; mark
       {groupErrors.length > 0 && (
         <div className="border-t border-border px-3 pb-2 pt-1.5">
           {groupErrors.map((e, i) => (
-            <p key={i} className="flex items-start gap-1 text-control text-destructive">
+            <p key={i} className="flex items-start gap-1 text-control text-destructive-text">
               <Icon name="alert" className="mt-px size-3.5 shrink-0" />
               {e}
             </p>
@@ -524,11 +524,11 @@ function RecordRow({ row, source, currency, marked }: { row: ValidatedRow; sourc
           )}
           {date && <span className="text-muted-foreground">{date}</span>}
         </div>
-        {marked && <p className="mt-0.5 text-control text-destructive">{numberWords.rowMarked([source?.amount, source?.taxAmount].map((v) => v?.trim() ?? '').find(isAmbiguousNumberText) ?? '')}</p>}
+        {marked && <p className="mt-0.5 text-control text-destructive-text">{numberWords.rowMarked([source?.amount, source?.taxAmount].map((v) => v?.trim() ?? '').find(isAmbiguousNumberText) ?? '')}</p>}
         {row.errors.length > 0 && (
           <ul className="mt-0.5 space-y-0.5">
             {row.errors.map((e, i) => (
-              <li key={i} className="text-control text-destructive">
+              <li key={i} className="text-control text-destructive-text">
                 {e}
               </li>
             ))}

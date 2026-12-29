@@ -58,7 +58,7 @@ const TemplateTools: React.FC<{ projectId: string; dirty: boolean; onLoaded: () 
     </Button>
     <Button type="button" variant="outline" size="sm" onClick={() => setManaging(true)}>{t('projectDetail.billing.templates.manage', 'Manage templates')}</Button>
     <p className="w-full text-sm text-muted-foreground">{t('projectDetail.billing.steps.loadTemplateTermsHelp', 'Replaces the saved stages immediately. Other changes use Save billing terms.')}</p>
-    {failed && <p role="alert" className="w-full text-sm text-destructive">{t('projectDetail.billing.steps.loadTemplateError', 'The template could not be loaded.')}</p>}
+    {failed && <p role="alert" className="w-full text-sm text-destructive-text">{t('projectDetail.billing.steps.loadTemplateError', 'The template could not be loaded.')}</p>}
     {managing && <BillingStepTemplatesModal onClose={() => setManaging(false)} />}
     <ConfirmDialog open={confirming} tone="destructive" title={t('common:entityForm.discardTitle', 'Discard your changes?')} description={t('common:entityForm.discardBody', 'This form has unsaved changes. Discarding will lose them.')}
       confirmLabel={t('common:entityForm.discard', 'Discard')} cancelLabel={t('common:entityForm.keepEditing', 'Keep editing')} onConfirm={replace} onCancel={() => setConfirming(false)} />

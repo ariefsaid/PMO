@@ -163,7 +163,7 @@ const ProjectDrawdown: React.FC<ProjectDrawdownProps> = ({ projectId, className 
                     label={t('projectDetail.drawdown.headroom', 'Remaining headroom')}
                     value={headroom}
                     currency={currency}
-                    tone={headroom < 0 ? 'text-destructive' : undefined}
+                    tone={headroom < 0 ? 'text-destructive-text' : undefined}
                   />
                 </dl>
               </div>

@@ -55,7 +55,7 @@ export default function StockIssueCostSettings() {
           </Checkbox>
           {current.enabled && <DateField label={t('stockIssueCost.date', 'Effective date')} value={current.date} disabled={m.isPending || section?.saving}
             onChange={(date) => setDraft({ ...current, date })} />}
-          {error && <p role="alert" className="text-control text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-control text-destructive-text">{error}</p>}
           {section && changed && <p className="text-control text-muted-foreground">{t('administration:pageSave.changed', 'Changed')}</p>}
           {!section && <Button variant="primary" loading={m.isPending} disabled={!draft || (current.enabled && !current.date)} onClick={() => void save()}>{t('stockIssueCost.save', 'Save')}</Button>}
         </div>}

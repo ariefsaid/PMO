@@ -215,7 +215,7 @@ export function BudgetDraftReview() {
             {results.map((r) => (
               <li key={r.id}>
                 <span className="font-medium">{r.label}</span>{' '}
-                <span className={r.ok ? (r.outcome === 'activated' ? '' : 'font-medium') : 'text-destructive'}>{r.ok ? outcomeText[r.outcome] : r.message}</span>
+                <span className={r.ok ? (r.outcome === 'activated' ? '' : 'font-medium') : 'text-destructive-text'}>{r.ok ? outcomeText[r.outcome] : r.message}</span>
               </li>
             ))}
           </ul>

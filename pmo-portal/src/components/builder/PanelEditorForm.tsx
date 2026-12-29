@@ -448,7 +448,7 @@ const PanelEditorForm: React.FC<PanelEditorFormProps> = ({
                   type="button"
                   aria-label={rowActionName(`${t('viewBuilder.removeFilter', 'Remove filter')} ${idx + 1}`, f.column)}
                   onClick={() => removeFilter(idx)}
-                  className="self-end pb-0.5 text-[12px] text-destructive hover:underline"
+                  className="self-end pb-0.5 text-[12px] text-destructive-text hover:underline"
                 >
                   {t('viewBuilder.remove', 'Remove')}
                 </button>

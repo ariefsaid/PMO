@@ -189,7 +189,7 @@ export const DealActionsZone: React.FC<{ d: DealActions; children?: React.ReactN
           {children ?? (!d.isTerminal && <RecordActionZone sticky={false}><DealActionButtons d={d} /></RecordActionZone>)}
           {wonForm}
           {d.error && (
-            <div role="alert" className="flex items-start gap-2 text-control text-destructive">
+            <div role="alert" className="flex items-start gap-2 text-control text-destructive-text">
               <Icon name="alert" className="mt-px size-4 shrink-0" /><span>{d.error}</span>
             </div>
           )}

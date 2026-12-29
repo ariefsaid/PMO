@@ -124,7 +124,7 @@ export function TimesheetBulkToolbar({ controller, sheets }: { controller: BulkC
     <div role="group" aria-label={t('approvals.bulk.groupLabel', 'Bulk approve')} className="mb-3 flex flex-wrap items-center gap-2.5 rounded-lg bg-primary/[0.06] px-3 py-2.5">
       <p className="basis-full text-control text-muted-foreground">{scope}</p>
       {failedShown.length > 0 && (
-        <div role="alert" aria-label={t('timesheets:approvalQueue.bulkFailedLabel', 'These weeks could not be approved')} className="basis-full text-control text-destructive">
+        <div role="alert" aria-label={t('timesheets:approvalQueue.bulkFailedLabel', 'These weeks could not be approved')} className="basis-full text-control text-destructive-text">
           <p>{t('timesheets:approvalQueue.bulkFailedLead', 'These weeks could not be approved (separation of duties or stale). They stay selected so you can retry.')}</p>
           <ul>
             {failedShown.map((sheet) => (

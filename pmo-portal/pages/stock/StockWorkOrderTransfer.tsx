@@ -245,7 +245,7 @@ const StockWorkOrderTransfer: React.FC = () => {
               aria-describedby="wo-transfer-paper-help"
               onChange={(e) => { setPaper(e.currentTarget.files?.[0] ?? null); setErrors((x) => ({ ...x, paper: '' })); }} />
             <p id="wo-transfer-paper-help" className="text-control text-muted-foreground">{paperRequired ? t('workOrderTransfer.paperRequired') : t('workOrderTransfer.paperOptional')}</p>
-            {errors.paper && <p role="alert" className="text-control text-destructive">{errors.paper}</p>}
+            {errors.paper && <p role="alert" className="text-control text-destructive-text">{errors.paper}</p>}
           </div>
         )}
       </div>

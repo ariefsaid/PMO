@@ -76,7 +76,7 @@ const RevenuePlanSettings: React.FC = () => {
                 ))}
               </div>
             </fieldset>
-            {error && <p role="alert" className="text-control text-destructive">{error}</p>}
+            {error && <p role="alert" className="text-control text-destructive-text">{error}</p>}
             {section && changed && <p className="text-control text-muted-foreground">{t('administration:pageSave.changed', 'Changed')}</p>}
             {!section && <Button variant="primary" disabled={!draft || current.weekdays.length === 0} loading={m.isPending} onClick={() => void save()}>{t('settings.save', 'Save')}</Button>}
           </div>
