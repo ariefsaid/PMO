@@ -69,6 +69,11 @@ export interface PackFactsUnpriced {
   invoice_count: number;
 }
 
+/** 3122: the same invoices with their project (null = no project), for the projects that the pack lists. */
+export interface PackFactsUnpricedByProject extends PackFactsUnpriced {
+  project_id: string | null;
+}
+
 export interface PackFactsProgress {
   project_id: string;
   month: string;
@@ -107,6 +112,8 @@ export interface ManagementPackFacts {
   invoiced_history?: PackFactsInvoicedHistory[];
   /** Absent on a pre-0908 server; treated as none. */
   unpriced?: PackFactsUnpriced[];
+  /** Absent on a pre-3122 server; a project row then cannot say that its invoiced figure is unknown. */
+  unpriced_by_project?: PackFactsUnpricedByProject[];
   /** Absent on a pre-3019 server; the page then shows invoice counts as unavailable. */
   invoice_counts?: PackFactsInvoiceCount[];
 }
