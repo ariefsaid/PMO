@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   tz: 'Asia/Jakarta',
   minLead: 0,
   existing: null as null | Record<string, unknown>,
+  read: null as null | Record<string, unknown>,
   sections: [] as Array<{ id: string; code: string; name: string }>,
   sectionPlans: [] as Array<{ itemId: string; sectionPlanQty: number | null; sectionPriorQty: number | null }>,
   planSource: null as string | null,
@@ -26,7 +27,7 @@ const h = vi.hoisted(() => ({
   rereadGate: undefined as Promise<void> | undefined,
 }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
-  useMaterialRequest: (id?: string) => ({
+  useMaterialRequest: (id?: string) => h.read ?? ({
     data: id ? (h.existing ?? { projectId: 'p1', workOrderId: 'w1', neededBy: '2026-11-25', note: null, lines: [{ id: 'l1', itemId: 'i1', quantity: 2, overPlanReason: null }], events: [] }) : undefined,
     isPending: false, isError: false, refetch: async () => { await h.rereadGate; return { data: h.existing }; },
   }),
@@ -1001,5 +1002,34 @@ describe('New material request in the create shell (#2447)', () => {
     expect(toParent).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
     expect(toParent).toHaveBeenCalledWith('/material-requests');
+  });
+});
+
+describe('#3546 the request to edit is missing, still being read, or its read failed', () => {
+  afterEach(() => { h.read = null; });
+  const openEdit = (read: Record<string, unknown>) => {
+    h.read = { data: undefined, isPending: false, isError: false, isFetching: false, refetch: vi.fn(), ...read };
+    render(<MemoryRouter initialEntries={['/material-requests/r1/edit']}><ToastProvider><Routes>
+      <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
+    </Routes></ToastProvider></MemoryRouter>);
+  };
+  it('says a request does not exist, without a connection cause or a retry', () => {
+    openEdit({ data: null });
+    expect(screen.getByText('Request not found')).toBeInTheDocument();
+    expect(screen.queryByText(/connection/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+  it('a failed read says the request could not be loaded and Retry reads it again', async () => {
+    const refetch = vi.fn();
+    openEdit({ isError: true, refetch });
+    expect(screen.getByText('This request could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('Request not found')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+  it('a read that has not answered is loading, never missing', () => {
+    openEdit({ isPending: true, isFetching: true });
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByText('Request not found')).not.toBeInTheDocument();
   });
 });

@@ -112,13 +112,31 @@ describe('material request detail', () => {
     expect(screen.getByRole('heading', { name: 'Approval queue' })).toBeVisible();
   });
 
-  it('AC-MRQ recovery offers retry and a list destination when a request is absent', async () => {
-    h.req = { data: null, isPending: false, isError: false, refetch: vi.fn() };
+  it('AC-MRQ recovery offers retry and a list destination when the read of a request fails', async () => {
+    h.req = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderPage();
-    expect(screen.getByText('Request not found')).toBeInTheDocument();
+    expect(screen.getByText('This request could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('Request not found')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(h.req.refetch).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'Back to material requests' })).toBeInTheDocument();
+  });
+
+  // #3546: a request that does not exist is not a connection problem, so it blames none and offers no retry.
+  it('AC-MRQ recovery says a request does not exist, with a list destination and no connection cause', () => {
+    h.req = { data: null, isPending: false, isError: false, refetch: vi.fn() };
+    renderPage();
+    expect(screen.getByText('Request not found')).toBeInTheDocument();
+    expect(screen.queryByText(/connection/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to material requests' })).toBeInTheDocument();
+  });
+
+  it('#3546 a request still being read is never shown as missing', () => {
+    h.req = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    renderPage();
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByText('Request not found')).not.toBeInTheDocument();
   });
 
   it.each([

@@ -99,8 +99,9 @@ const MaterialRequestDetailPage: React.FC = () => {
   const req = q.data;
   if (q.isError || !req) return (
     <div>
-      <ListState variant="error" title={q.isError ? t('detail.error', 'This request could not be loaded.') : t('detail.notFound', 'Request not found')}
-        retryLabel={t('detail.retryLoad', 'Try again')} onRetry={() => void q.refetch()} />
+      {q.isError
+        ? <ListState variant="error" title={t('detail.error', 'This request could not be loaded.')} retryLabel={t('detail.retryLoad', 'Try again')} onRetry={() => void q.refetch()} />
+        : <ListState variant="empty" icon="reports" title={t('detail.notFound', 'Request not found')} />}
       <Link to={fromQueue ? '/approvals' : '/material-requests'} onClick={(event) => {
         if (fromQueue && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); back(); }
       }} className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-primary-text hover:underline">{fromQueue ? t('detail.backToApprovals', 'Back to approvals') : t('detail.backToList', 'Back to material requests')}</Link>

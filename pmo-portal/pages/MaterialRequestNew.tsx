@@ -294,7 +294,8 @@ const MaterialRequestNewPage: React.FC = () => {
   };
 
   if (requestId && existing.isPending) return <ListState variant="loading" rows={4} />;
-  if (requestId && (existing.isError || !req)) return <ListState variant="error" title={t('detail.notFound', 'Request not found')} onRetry={() => void existing.refetch()} />;
+  if (requestId && existing.isError) return <ListState variant="error" title={t('detail.error', 'This request could not be loaded.')} onRetry={() => void existing.refetch()} />;
+  if (requestId && !req) return <ListState variant="empty" icon="reports" title={t('detail.notFound', 'Request not found')} />;
 
   const cancelTarget = requestId ? `/material-requests/${requestId}` : '/material-requests';
   return (
