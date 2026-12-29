@@ -32,7 +32,7 @@ for (const { locale, previous, next } of [
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, `${name} ends inside the screen`).toBeLessThanOrEqual(390);
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-      expect(await arrow.evaluate((element) => element.innerText.trim())).toBe('');
+      await expect(arrow.locator('span'), 'the word gives way to the arrow').toBeHidden();
     }
   });
 }
