@@ -131,10 +131,9 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
   const phoneField = form.fieldProps('phone');
   const notesField = form.fieldProps('notes');
 
-  // AC-ERR-001: a rejected save gets PERSISTENT in-dialog evidence, not only the corner
-  // toast (which auto-dismisses, leaving the modal indistinguishable from a pristine form
-  // with data in it). `suppressCapture` because the page's `onError` classifies the same
-  // rejection for the toast and owns the single `save_failed` event.
+  // AC-ERR-001 / #3833: a rejected save shows its reason here, in the form, and nowhere else.
+  // `suppressCapture` because the page's `onError` classifies the same rejection and owns the
+  // single `save_failed` event; it shows no toast.
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
 
   const errorSummary = [
