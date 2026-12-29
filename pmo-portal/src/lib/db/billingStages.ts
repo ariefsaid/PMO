@@ -260,10 +260,12 @@ export async function noteBillingStage(stageId: string, note: string): Promise<v
 
 export interface ReconciliationPage {
   rows: ReconciliationRow[];
+  /** The exact count of lines in the project or work order: never the page length. Null when the server gave none. */
+  total: number | null;
   hasMore: boolean;
   hasSharedProgress: boolean;
 }
-const RECONCILIATION_PAGE_SIZE = 50;
+export const RECONCILIATION_PAGE_SIZE = 50;
 
 /** The complete result is used for explicit exports. */
 export async function getBillingReconciliation(projectId: string, workOrderId: string | null): Promise<ReconciliationRow[]> {
@@ -276,17 +278,21 @@ export async function getBillingReconciliation(projectId: string, workOrderId: s
 export async function getBillingReconciliationPage(projectId: string, page = 0, workOrderId: string | null = null, includeSharedProgress = true): Promise<ReconciliationPage> {
   const args = { p_project: projectId, ...(workOrderId ? { p_work_order: workOrderId } : {}) };
   const from = Math.max(0, page) * RECONCILIATION_PAGE_SIZE;
-  const pageRead = supabase.rpc('billing_reconciliation', args)
+  const pageRead = supabase.rpc('billing_reconciliation', args, { count: 'exact' })
     .order('line_no', { ascending: true, nullsFirst: false })
     .order('item_code', { ascending: true })
     .order('boq_item_id', { ascending: true })
     .range(from, from + RECONCILIATION_PAGE_SIZE);
   const sharedRead = workOrderId && includeSharedProgress ? supabase.rpc('billing_reconciliation', args).select('boq_item_id').is('progress_qty', null).limit(1) : null;
   const [pageResult, sharedResult] = await Promise.all([pageRead, sharedRead]);
+  // A page past the last one is answered PGRST103: an empty page over the real total, so the screen corrects down.
+  if (pageResult.error?.code === 'PGRST103' && page > 0) {
+    return { ...(await getBillingReconciliationPage(projectId, 0, workOrderId, includeSharedProgress)), rows: [], hasMore: false };
+  }
   if (pageResult.error) fail(pageResult.error);
   if (sharedResult?.error) fail(sharedResult.error);
   const rows = pageResult.data ?? [];
-  return { hasMore: rows.length > RECONCILIATION_PAGE_SIZE, hasSharedProgress: Boolean(sharedResult?.data?.length), rows: rows.slice(0, RECONCILIATION_PAGE_SIZE).map(mapReconciliationRow) };
+  return { total: pageResult.count ?? null, hasMore: rows.length > RECONCILIATION_PAGE_SIZE, hasSharedProgress: Boolean(sharedResult?.data?.length), rows: rows.slice(0, RECONCILIATION_PAGE_SIZE).map(mapReconciliationRow) };
 }
 
 function mapReconciliationRow(r: import('@/src/lib/supabase/database.types').Database['public']['Functions']['billing_reconciliation']['Returns'][number]): ReconciliationRow {
