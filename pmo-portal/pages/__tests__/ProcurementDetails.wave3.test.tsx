@@ -588,6 +588,106 @@ describe('AC-W3-O3: mark supplier invoiced opens inline capture and performs tra
     expect(toast).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'warning');
   });
 
+  describe('#2081 the invoice capture row works from the keyboard', () => {
+    async function openRow(user: ReturnType<typeof userEvent.setup>) {
+      detailState.data = { ...receivedProcurement };
+      detailState.isPending = false;
+      detailState.isError = false;
+      renderPage();
+      await user.click(headerActions().getByRole('button', { name: 'Record supplier invoice' }));
+      await waitFor(() => expect(screen.getByTestId('vi-tax-treatment-select')).toHaveValue('exclusive'));
+      await user.type(screen.getByTestId('vi-tax-amount-input'), '0');
+    }
+
+    it('Enter saves once, also when it is pressed again or Esc is pressed while the save runs', async () => {
+      const user = userEvent.setup();
+      mockCaptureVendorInvoice.mockImplementation(() => new Promise(() => {}));
+      await openRow(user);
+      await user.type(screen.getByTestId('vi-amount-input'), '1500{Enter}{Enter}{Escape}');
+      await waitFor(() => expect(mockCaptureVendorInvoice).toHaveBeenCalled());
+      await user.click(screen.getByTestId('btn-submit-vi-capture'));
+      expect(mockCaptureVendorInvoice).toHaveBeenCalledOnce();
+      expect(mockCaptureVendorInvoice).toHaveBeenCalledWith(expect.objectContaining({ amount: 1500 }));
+      expect(screen.getByTestId('vi-inline-capture')).toBeInTheDocument();
+    });
+
+    it('Enter saves again after a refused save', async () => {
+      const user = userEvent.setup();
+      mockCaptureVendorInvoice.mockRejectedValueOnce(new Error('refused'));
+      await openRow(user);
+      await user.type(screen.getByTestId('vi-amount-input'), '1500{Enter}');
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'warning'));
+      await user.type(screen.getByTestId('vi-amount-input'), '{Enter}');
+      await waitFor(() => expect(mockCaptureVendorInvoice).toHaveBeenCalledTimes(2));
+    });
+
+    it('Enter in the date field saves the date just typed, and saves nothing when the date cannot be read', async () => {
+      const user = userEvent.setup();
+      await openRow(user);
+      const date = screen.getByTestId('vi-date-input');
+      await user.clear(date);
+      await user.type(date, 'someday{Enter}');
+      await new Promise((done) => window.setTimeout(done, 20));
+      expect(mockCaptureVendorInvoice).not.toHaveBeenCalled();
+      await user.clear(date);
+      await user.type(date, '5 Jan 2026{Enter}');
+      await waitFor(() => expect(mockCaptureVendorInvoice).toHaveBeenCalledWith(expect.objectContaining({ invoiceDate: '2026-01-05' })));
+    });
+
+    it('Esc cancels and returns to the button that opened the row', async () => {
+      const user = userEvent.setup();
+      await openRow(user);
+      await user.type(screen.getByTestId('vi-amount-input'), '1500{Escape}');
+      expect(screen.queryByTestId('vi-inline-capture')).not.toBeInTheDocument();
+      expect(mockCaptureVendorInvoice).not.toHaveBeenCalled();
+      await waitFor(() => expect(headerActions().getByRole('button', { name: 'Record supplier invoice' })).toHaveFocus());
+    });
+
+    it('a wrong amount gets the focus, from Enter and from the button', async () => {
+      const user = userEvent.setup();
+      await openRow(user);
+      const amount = screen.getByTestId('vi-amount-input');
+      await user.type(amount, '1.234');
+      await user.click(screen.getByTestId('btn-submit-vi-capture'));
+      await waitFor(() => expect(amount).toHaveFocus());
+      expect(amount).toHaveAccessibleDescription(/no more than 2 decimal places/);
+      await user.type(screen.getByTestId('vi-ref-input'), 'INV-1{Enter}');
+      await waitFor(() => expect(amount).toHaveFocus());
+      expect(mockCaptureVendorInvoice).not.toHaveBeenCalled();
+    });
+
+    it('a wrong amount gets the focus when it also turns the save button off', async () => {
+      const user = userEvent.setup();
+      await openRow(user);
+      await user.type(screen.getByLabelText(/Nominal tax rate/), '11');
+      const amount = screen.getByTestId('vi-amount-input');
+      await user.type(amount, '1.234');
+      expect(screen.getByTestId('btn-submit-vi-capture')).toBeDisabled();
+      expect(screen.getByTestId('btn-submit-vi-capture')).toHaveAccessibleDescription('Enter a valid invoice amount first');
+      await user.type(screen.getByTestId('vi-ref-input'), 'INV-1{Enter}');
+      await waitFor(() => expect(amount).toHaveFocus());
+      expect(amount).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('the save button that is off says why', async () => {
+      const user = userEvent.setup();
+      await openRow(user);
+      const save = screen.getByTestId('btn-submit-vi-capture');
+      expect(save).toBeEnabled();
+      expect(save).not.toHaveAccessibleDescription();
+      await user.clear(screen.getByTestId('vi-date-input'));
+      expect(save).toBeDisabled();
+      expect(save).toHaveAccessibleDescription('Enter the invoice date first');
+      expect(screen.getByText('Enter the invoice date first')).toBeVisible();
+      await user.type(screen.getByTestId('vi-date-input'), '2026-01-05');
+      await user.selectOptions(screen.getByTestId('vi-pph-type-select'), 'pph23');
+      expect(save).toHaveAccessibleDescription('Enter the invoice amount and the tax withheld first');
+      await user.selectOptions(screen.getByTestId('vi-pph-type-select'), '');
+      await user.clear(screen.getByTestId('vi-tax-amount-input'));
+      expect(save).toHaveAccessibleDescription(/State the tax treatment and the tax amount/);
+    });
+  });
+
   // The standalone "Create Vendor Invoice" recovery trigger became "Record another document" → Supplier invoice
   // (#1404). Recording more than one supplier bill per case is now deliberate, so the old "hidden once an
   // invoice exists" half has no equivalent: what still holds is that the happy path (invoice present) does

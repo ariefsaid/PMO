@@ -31,6 +31,7 @@ import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/t
 import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
 import { Card, CardPad } from '@/src/components/blocks/Card';
 import { FieldError, FormGrid } from '@/src/components/blocks/form';
+import { focusAfterRow, focusWrongInRow, handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Input } from '@/src/components/shadcn/input';
@@ -104,7 +105,7 @@ export interface ProcurementDecisionZoneProps {
   /** O3 inline VI capture toggle. */
   showVICapture: boolean;
   setShowVICapture: (v: boolean) => void;
-  submitVICapture: (capture: VendorInvoiceCapture) => void;
+  submitVICapture: (capture: VendorInvoiceCapture) => void | Promise<void>;
   /** GR/VI standalone capture gating + toggles. */
   canShowGRForm: boolean;
   canShowVIForm: boolean;
@@ -275,8 +276,8 @@ export const ProcurementDecisionZone: React.FC<ProcurementDecisionZoneProps> = (
               vendorId={p.vendor_id}
               currency={p.currency}
               subcontractPoId={p.is_subcontract ? p.purchase_orders[0]?.id : undefined}
-              busy={mutations.transition.isPending || mutations.createInvoice.isPending}
-              onSubmit={(capture) => void submitVICapture(capture)}
+              busy={mutations.transition.isPending || mutations.createInvoice.isPending || mutations.captureVendorInvoice?.isPending || Boolean(mutations.captureSubcontractVendorInvoice?.isPending)}
+              onSubmit={submitVICapture}
               onCancel={() => { setShowVICapture(false); setMutationError(null); }}
             />
           ) : actions.length > 0 && !isNarrow ? (
@@ -439,7 +440,8 @@ ProcurementDecisionZone.displayName = 'ProcurementDecisionZone';
 // ---------------------------------------------------------------------------
 interface VIInlineCaptureProps {
   busy: boolean;
-  onSubmit: (capture: VendorInvoiceCapture) => void;
+  /** Settles when the save has ended, refused or not. */
+  onSubmit: (capture: VendorInvoiceCapture) => void | Promise<void>;
   onCancel: () => void;
   /** #876 slice 2: the vendor whose default tax treatment pre-fills the bill. */
   vendorId?: string | null;
@@ -470,6 +472,11 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
     setAmtError(undefined);
   }, []);
   const amtErrorId = React.useId();
+  const reasonId = React.useId();
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  const saving = React.useRef(false);
+  // The button that opened this row: focus goes back to it on cancel.
+  const [opener] = React.useState(() => document.activeElement as HTMLElement | null);
   // #505: the empty string is "not answered yet", not a value. Submit stays disabled until the
   // control holds one of the two (see `tax` below), so nothing can be recorded with a marker nobody
   // chose. OD-TAX-1 (#548) pre-selects it from the org setting — see the hook call below.
@@ -507,17 +514,34 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
   });
   const withheldInvalid = pmoAuthorsTax && nativeTax.value === null;
 
+  // #684 (AC-PLC-009): the same parse validates and persists; excess scale never reaches the RPC.
+  const amount = parseRecordAmount(amtStr);
+  const withholdingHint = pmoAuthorsTax && !amtStr && Boolean(vendorTax?.pphType) && withheldInvalid;
+  const noBillLines = bill !== null && bill.lines.length === 0;
+  const saveOff = !invoiceDate || !tax || withheldInvalid || noBillLines;
+  // #2081: why the save button is off. The tax and the supplier withholding have their own line below the row.
+  const reason = !saveOff ? undefined
+    : !invoiceDate ? t('procurement:viDateFirst', 'Enter the invoice date first')
+      : !amount.ok ? t('procurement:viAmountFirst', 'Enter a valid invoice amount first')
+        : !tax || withholdingHint ? undefined
+          : withheldInvalid ? t('procurement:viWithheldFirst', 'Enter the invoice amount and the tax withheld first')
+            : t('procurement:viLinesFirst', 'Enter a quantity to bill first');
+
+  const save = async (capture: VendorInvoiceCapture) => {
+    saving.current = true;
+    try { await onSubmit(capture); } finally { saving.current = false; }
+  };
   const handleSubmit = () => {
-    if (!tax || withheldInvalid) return;
-    // #684 (AC-PLC-009): the same parse validates and persists; excess scale never reaches the RPC.
-    const amount = parseRecordAmount(amtStr);
+    if (busy || saving.current) return;
     if (!amount.ok) {
       setAmtError(RECORD_AMOUNT_ERROR);
+      focusWrongInRow(() => rowRef.current, 'invoice');
       return;
     }
+    if (saveOff || !tax) return;
     const ref = refNum.trim() || null;
     const amt = amount.amount;
-    onSubmit({
+    void save({
       status: viStatus,
       invoiceDate,
       referenceNumber: ref,
@@ -531,9 +555,29 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
         ? { withheldAmount: nativeTax.value.withheldAmount, withheldPphType: nativeTax.value.pphType } : {}),
     });
   };
+  // Enter saves after the next render, so a date typed in the date field counts.
+  const submitRef = React.useRef(handleSubmit);
+  React.useEffect(() => { submitRef.current = handleSubmit; });
+  const cancel = () => {
+    onCancel();
+    focusAfterRow(() => opener);
+  };
 
   return (
-    <div data-testid="vi-inline-capture" className="flex flex-col gap-3">
+    <div
+      ref={rowRef}
+      data-testid="vi-inline-capture"
+      className="flex flex-col gap-3"
+      data-line-row="invoice"
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && event.defaultPrevented) return; // the date field could not read what was typed
+        handleInlineRowKeys(event, {
+          busy: () => busy || saving.current,
+          onSave: () => window.setTimeout(() => submitRef.current(), 0),
+          onCancel: cancel,
+        });
+      }}
+    >
       <BillHoldNotice hasReceipt={hasReceipt} />
       <p className="text-sm font-semibold text-muted-foreground">
         {t('procurementDetail.vendorInvoice.enterDetails', 'Enter the supplier invoice details:')}
@@ -646,11 +690,13 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
         </>
         )}
         {subcontractPoId && <SubcontractBillLines poId={subcontractPoId} currency={currency ?? ''} onChange={onBillChange} />}
+        {reason && <span id={reasonId} className="self-center text-control text-muted-foreground">{reason}</span>}
         <Button
           variant="primary"
           size="sm"
           loading={busy}
-          disabled={!invoiceDate || !tax || withheldInvalid || (bill !== null && bill.lines.length === 0)}
+          disabled={saveOff}
+          aria-describedby={saveOff ? reasonId : undefined}
           data-testid="btn-submit-vi-capture"
           onClick={handleSubmit}
         >
@@ -661,7 +707,7 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
           variant="outline"
           size="sm"
           data-testid="btn-cancel-vi-capture"
-          onClick={onCancel}
+          onClick={cancel}
         >
           {t('financeCopy.cancel', 'Cancel')}
         </Button>
@@ -670,13 +716,13 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
           the tax fields carry no `required` attribute (the select's empty option is the unanswered
           state), so this line is the programmatic explanation. */}
       <FieldError id={amtErrorId}>{amtError}</FieldError>
-      {pmoAuthorsTax && !amtStr && vendorTax?.pphType && withheldInvalid && (
-        <p role="status" className="text-sm text-muted-foreground">
+      {withholdingHint && (
+        <p id={reason || !tax ? undefined : reasonId} role="status" className="text-sm text-muted-foreground">
           {t('procurementDetail.withholdingNeedsAmount', 'Enter the bill amount to calculate the supplier withholding.')}
         </p>
       )}
       {!tax && (
-        <p data-testid={VI_FIELD_TEST_IDS.taxRequiredHint} className="text-sm text-muted-foreground">
+        <p id={reason ? undefined : reasonId} data-testid={VI_FIELD_TEST_IDS.taxRequiredHint} className="text-sm text-muted-foreground">
           {t('procurement:viTaxRequiredHint', VI_TAX_REQUIRED_HINT)}
         </p>
       )}
