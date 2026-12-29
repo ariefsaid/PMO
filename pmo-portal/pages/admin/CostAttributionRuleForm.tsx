@@ -71,6 +71,7 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, canManage, projects, c
   });
   const v = form.values;
   const draft = useMemo(() => toDraft(v, rule), [v, rule]);
+  const splitChanged = !!rule && JSON.stringify(draft.targets) !== JSON.stringify(toDraft(valuesFromRule(rule), rule).targets);
   const valid = Object.keys(validateRule(v)).length === 0;
 
   const preview = useMutation({
@@ -206,6 +207,11 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, canManage, projects, c
           <Button variant="outline" size="sm" onClick={() => form.setValue('targets', [...v.targets, { projectId: '', percent: '' }])}>
             {t('costAttribution:form.addProject', 'Add project')}
           </Button>
+          {splitChanged && (
+            <p role="status" className="text-control text-foreground">
+              {t('costAttribution:form.splitRestates', 'This change also applies to past months, back to the date the rule applies from. To change only future cost, keep this split, use End rule, and add a new rule that starts the day after.')}
+            </p>
+          )}
         </div>
       </FormSection>
 
