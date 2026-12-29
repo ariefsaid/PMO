@@ -4,7 +4,7 @@
  * #3200: a crew member reported not coming in today. The Foreman did not, so the home offers the Foreman their own report and
  * does not say that the Foreman reported.
  * #3238: the Foreman clocks in, and the home stops offering the absence report. Then, on a day that holds the Foreman's own
- * report and no clock-in, the home offers no Clock in and says why.
+ * report and no clock-in, the home offers no Clock in and says why. The Foreman withdraws the report there, and clocks in.
  * Goal oracle: what the home offers after each step, also after a reload, because the state comes from the database.
  */
 import { test, expect } from '@playwright/test';
@@ -106,6 +106,22 @@ test('a Foreman\'s home shows only the Foreman\'s own absence report, and a day 
     expect(foremanDays.data).toEqual([]);
     const foremanReports = await svc.from('absence_reports').select('person_id').eq('org_id', orgId).eq('person_id', foremanPerson).eq('work_date', today);
     expect(foremanReports.data).toEqual([{ person_id: foremanPerson }]);
+
+    // 4. #3238, the way back: the Foreman comes in after all, withdraws the report on the clock-in card, and Clock in is offered.
+    await card.getByRole('button', { name: 'Withdraw my report' }).click();
+    await expect(card.getByRole('button', { name: 'Clock in' })).toBeEnabled();
+    await expect(page.getByText(CANNOT_CLOCK_IN)).toHaveCount(0);
+    await expect(page.getByText(YOU_REPORTED)).toHaveCount(0);
+    await clockInWithPhoto(page, card);
+    await expect(card.getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible();
+    await page.reload();
+    await expect(card.getByText(/Clocked in at \d{1,2}:\d{2}/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(CANNOT_CLOCK_IN)).toHaveCount(0);
+    // The database holds the clock-in and only the crew member's report: the Foreman withdrew nobody else's.
+    const daysAfter = await svc.from('attendance_days').select('worker_id').eq('work_order_id', workOrderId);
+    expect(daysAfter.data).toEqual([{ worker_id: foremanPerson }]);
+    const reportsAfter = await svc.from('absence_reports').select('person_id').eq('org_id', orgId);
+    expect(reportsAfter.data).toEqual([{ person_id: memberPerson }]);
   } finally {
     removeJobOrganization(orgId);
     for (const user of users) await user.remove();

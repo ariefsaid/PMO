@@ -55,6 +55,7 @@
     "doneNotClaimed": "Pekerjaan sudah selesai tetapi belum ditagih",
     "actionRequired": "Perlu tindakan",
     "crewAbsence": "Ada anggota kru yang melaporkan tidak hadir hari ini",
+    "crewAbsenceWithdrawn": "Ada anggota kru yang menarik laporan tidak hadir hari ini",
     "equipmentDown": "Peralatan rusak lebih dari {{count}} hari",
     "documentExpires": "{{type}} kedaluwarsa dalam {{count}} hari",
     "noun_awaiting_your_approval": "{{noun}} menunggu persetujuan Anda",

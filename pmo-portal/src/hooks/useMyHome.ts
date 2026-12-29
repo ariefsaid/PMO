@@ -57,3 +57,11 @@ export function useReportAbsence() {
     onSuccess: () => qc.invalidateQueries({ queryKey: [MY_ABSENCE_KEY] }),
   });
 }
+
+export function useWithdrawAbsence() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => myHomeRepository.withdrawAbsence(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [MY_ABSENCE_KEY] }),
+  });
+}
