@@ -6,13 +6,19 @@ import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 
 const h = vi.hoisted(() => ({
-  withCost: false, empty: false, warnAhead: false, missing: false, completionError: false, woPending: false, enabledArgs: [] as unknown[],
+  withCost: false, examples: false, empty: false, warnAhead: false, missing: false, completionError: false, woPending: false, enabledArgs: [] as unknown[],
   woError: false, woFetching: false, completionFetching: false, woRefetch: vi.fn(), completionRefetch: vi.fn(),
 }));
+const EXAMPLES = [
+  { itemId: 'i1', itemCode: 'PIPE', itemName: 'Pipe', unitCode: 'PCS', issued: '15', used: '10', returned: '3', movedIn: '11', movedOut: '3', countedDifference: '1', balance: '9' },
+  { itemId: 'i2', itemCode: 'VALVE', itemName: 'Valve moved in', unitCode: 'PCS', issued: '44', used: '44', returned: '0', movedIn: '2', movedOut: '0', countedDifference: '-2', balance: '-2' },
+  { itemId: 'i3', itemCode: 'FREE', itemName: 'Client-supplied', unitCode: 'PCS', issued: '0', used: '3', returned: '0', movedIn: '0', movedOut: '0', countedDifference: '0', balance: '-3' },
+  { itemId: 'i4', itemCode: 'CONF', itemName: 'Plain row', unitCode: 'PCS', issued: '2', used: '1', returned: '0', movedIn: '0', movedOut: '0', countedDifference: '0', balance: '1' },
+];
 const completion = () => ({
-  rows: h.empty ? [] : [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Steel pipe', unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3',
+  rows: h.empty ? [] : h.examples ? EXAMPLES : [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Steel pipe', unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3',
     ...(h.withCost ? { issuedValue: '40.0000', returnedValue: '8', balanceValue: '12.0000' } : {}) }],
-  totals: h.empty ? [] : [{ unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3' }],
+  totals: h.empty ? [] : h.examples ? [{ unitCode: 'PCS', issued: '61', used: '58', returned: '3', movedIn: '13', movedOut: '3', countedDifference: '-1', balance: '5' }] : [{ unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3' }],
   valueTotals: h.withCost ? { issued: '40.0000', returned: '8', balance: '12.0000' } : null,
   // The banner's data rides in the same completion read (#3344).
   progress: h.warnAhead
@@ -26,7 +32,7 @@ import WorkOrderMaterialCompletion from './WorkOrderMaterialCompletion';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => {
-  h.withCost = false; h.empty = false; h.warnAhead = false; h.missing = false; h.completionError = false; h.woPending = false; h.enabledArgs = [];
+  h.withCost = false; h.examples = false; h.empty = false; h.warnAhead = false; h.missing = false; h.completionError = false; h.woPending = false; h.enabledArgs = [];
   h.woError = false; h.woFetching = false; h.completionFetching = false;
   h.woRefetch.mockReset(); h.completionRefetch.mockReset();
 });
@@ -55,9 +61,9 @@ describe('WorkOrderMaterialCompletion (1124d)', () => {
     renderPage();
     expect(screen.getAllByText('Material completion').length).toBeGreaterThan(0);
     expect(screen.getByText('PIPE')).toBeInTheDocument();
-    for (const h2 of ['Issued', 'Used', 'Returned', 'Moved in', 'Moved out', 'Counted difference', 'Left']) expect(screen.getAllByText(h2).length).toBeGreaterThan(0);
+    for (const h2 of ['Issued', '− Used', '+ Returned', '± Count difference', '= Left']) expect(screen.getAllByText(h2).length).toBeGreaterThan(0);
     expect(screen.getAllByTestId('material-completion-total').length).toBeGreaterThan(0);
-    expect(screen.getByRole('rowheader', { name: 'Totals' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: /^Totals/ })).toBeInTheDocument();
   });
   it('renders inside the list page template', () => {
     renderPage();
@@ -68,8 +74,53 @@ describe('WorkOrderMaterialCompletion (1124d)', () => {
   it('AC-WMC-001 the row reads issued 10, used 6, left 3 in that order', () => {
     renderPage();
     const cells = within(screen.getByText('PIPE').closest('tr')!).getAllByRole('cell').map((c) => c.textContent);
-    expect(cells.slice(2, 4)).toEqual(['10', '6']);
+    expect(cells.slice(1, 3)).toEqual(['10', '6']);
     expect(cells[cells.length - 1]).toBe('3');
+  });
+  const num = (text: string | null) => Number((text ?? '').replace('−', '-'));
+  it('#3848 every row reads as one sum: issued − used + returned ± count difference = left', () => {
+    h.examples = true;
+    renderPage();
+    for (const code of ['PIPE', 'VALVE', 'FREE', 'CONF']) {
+      const [, issued, used, returned, counted, left] = within(screen.getByText(code).closest('tr')!).getAllByRole('cell').map((c) => num(c.textContent));
+      expect(issued - used + returned + counted).toBe(left);
+    }
+    // The totals row obeys the same sum.
+    const [issued, used, returned, counted, left] = within(screen.getByTestId('material-completion-total')).getAllByRole('cell').map((c) => num(c.textContent));
+    expect(issued - used + returned + counted).toBe(left);
+  });
+  it('#3848 the headers carry the operators and the unit column is gone', () => {
+    h.examples = true;
+    renderPage();
+    const heads = screen.getAllByRole('columnheader').map((c) => c.textContent);
+    expect(heads).toEqual(['Material', 'Issued', '− Used', '+ Returned', '± Count difference', '= Left']);
+  });
+  it('#3848 the explanation line shows only on a row whose left is negative, and the unit sits under the name', () => {
+    h.examples = true;
+    renderPage();
+    const notes = screen.getAllByTestId('material-completion-negative');
+    expect(notes).toHaveLength(2);
+    expect(notes[0]).toHaveTextContent(/^Left is negative:/);
+    expect(screen.getByText('VALVE').closest('tr')!.nextElementSibling).toBe(notes[0].closest('tr'));
+    expect(screen.getByText('PIPE').closest('tr')!.nextElementSibling).not.toBe(notes[0].closest('tr'));
+    expect(screen.getByText('CONF').closest('tr')!.nextElementSibling).toBeNull();
+    expect(within(screen.getByText('PIPE').closest('tr')!).getByText(/^PCS/)).toBeInTheDocument();
+  });
+  it('#3848 moved in and out show under the name only on a row that moved stock', () => {
+    h.examples = true;
+    renderPage();
+    expect(within(screen.getByText('PIPE').closest('tr')!).getByText(/Moved in 11 · out 3/)).toBeInTheDocument();
+    expect(within(screen.getByText('VALVE').closest('tr')!).getByText(/Moved in 2 · out 0/)).toBeInTheDocument();
+    expect(within(screen.getByText('FREE').closest('tr')!).queryByText(/Moved in/)).not.toBeInTheDocument();
+    expect(within(screen.getByText('CONF').closest('tr')!).queryByText(/Moved in/)).not.toBeInTheDocument();
+  });
+  it('#3848 on screen the paper frame drops its margin so the table uses the card width, and print keeps the paper', () => {
+    renderPage();
+    const paper = screen.getByTestId('print-document');
+    expect(paper.className).toMatch(/(^|\s)max-w-none/);
+    expect(paper.className).not.toMatch(/max-w-4xl/);
+    expect(paper.className).toMatch(/print:max-w-none/);
+    expect(paper.className).not.toMatch(/(^|\s)sm:p-10/);
   });
   it('AC-WMC-005 shows the issued-share warning above the table, from the completion data, without printing it', () => {
     h.warnAhead = true;

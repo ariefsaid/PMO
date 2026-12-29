@@ -83,8 +83,8 @@ test('JOB-W16 storekeeper drafts a work-order count variance and material coordi
     await page.goto(`/work-orders/${workOrderId}/material-completion`);
     const row = page.getByTestId('material-completion-page').getByRole('row').filter({ hasText: item.code });
     await expect(row).toBeVisible({ timeout: 20_000 });
-    await expect(row.getByRole('cell').nth(7)).toContainText(/[−-]3/);
-    await expect(row.getByRole('cell').nth(8)).toContainText('7');
+    await expect(row.getByRole('cell').nth(4)).toContainText(/[−-]3/);
+    await expect(row.getByRole('cell').nth(5)).toContainText('7');
   } finally {
     const docIds = [countDocId, receiptId].filter(Boolean);
     if (docIds.length) {

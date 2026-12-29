@@ -1452,7 +1452,9 @@
     "back": "Kembali ke perintah kerja",
     "preparedBy": "Disiapkan oleh",
     "checkedBy": "Diperiksa oleh",
-    "valueTotal": "Total nilai"
+    "valueTotal": "Total nilai",
+    "moves": "Pindah masuk {{in}} · keluar {{out}}",
+    "negativeLeft": "Sisa minus: pemakaian dan selisih hitung melebihi yang tercatat masuk ke SPK ini. Cek apakah penerimaan atau perpindahan belum dikaitkan ke SPK ini."
   },
   "materialList": {
     "balanceError": "Jumlah stok tidak dapat dimuat.",
