@@ -1028,7 +1028,8 @@
   },
   "integrationStatus": {
     "connectedDateMissing": "Date not recorded",
-    "noListLink": "No list linked"
+    "noListLink": "No list linked",
+    "membersUnavailable": "Task owners could not be matched because the ClickUp members could not be read. The app tries again automatically."
   },
   "agentCost": {
     "noPromptTokens": "Cache hit-rate needs recorded prompt tokens.",
