@@ -11,7 +11,7 @@ import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/
 import { attachSurveyDocuments, recordSurvey, type SurveyRecord } from '@/src/lib/db/surveyRecords';
 
 const h = vi.hoisted(() => ({
-  registerReads: [] as boolean[], namedReads: [] as Array<{ ids: string[]; enabled: boolean }>,
+  registerPending: false, registerReads: [] as boolean[], namedReads: [] as Array<{ ids: string[]; enabled: boolean }>,
   role: 'Finance' as string,
   userId: 'u-fin',
   records: [] as unknown[],
@@ -32,7 +32,7 @@ vi.mock('@/src/hooks/useSurveyRecords', () => ({
 }));
 const DOCS = [{ id: 'd1', title: 'Quality certificate', status: 'Issued', file_path: 'o/p/d1.pdf' }, { id: 'd3', title: 'Survey sheet', status: 'Issued', file_path: 'o/p/d3.pdf' }, { id: 'd2', title: 'Draft note', status: 'Draft', file_path: 'o/p/d2.pdf' }];
 vi.mock('@/src/hooks/useDocuments', () => ({
-  useDocuments: (_p: string, enabled = true) => { h.registerReads.push(enabled); return { data: enabled ? DOCS : undefined, isPending: false, isError: false }; },
+  useDocuments: (_p: string, enabled = true) => { h.registerReads.push(enabled); return { data: enabled && !h.registerPending ? DOCS : undefined, isPending: enabled && h.registerPending, isError: false, refetch: vi.fn() }; },
   useWorkOrderDocuments: (_p: string, _wo: string, ids: string[], enabled = true) => { h.namedReads.push({ ids, enabled }); return { data: enabled ? DOCS.filter((d) => ids.includes(d.id)) : undefined }; },
 }));
 import { AreaHelpProvider } from './AreaHelp';
@@ -52,7 +52,7 @@ function renderIt(props: Partial<React.ComponentProps<typeof SurveySection>> = {
 }
 
 beforeEach(() => {
-  h.registerReads.length = 0; h.namedReads.length = 0;
+  h.registerReads.length = 0; h.namedReads.length = 0; h.registerPending = false;
   h.role = 'Finance'; h.userId = 'u-fin'; h.records = [];
   h.state = { isError: false, refetch: vi.fn() };
   h.rpc.mockReset(); h.attachDocuments.mockReset();
@@ -148,6 +148,15 @@ describe('AC-SCR-013 SurveySection', () => {
     expect(screen.getByRole('link', { name: 'Quality certificate' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Record a survey' }));
     expect(h.registerReads.at(-1)).toBe(true);
+  });
+
+  it('#3851 shows loading, never the no-documents sentence, while the register is read', async () => {
+    h.registerPending = true;
+    const user = renderIt();
+    await user.click(screen.getByRole('button', { name: 'Record a survey' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Loading documents…')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/No issued document/)).not.toBeInTheDocument();
   });
 
   it('records a survey with a typed participant and an attached document, and refuses quality-ready above surveyed before sending', async () => {

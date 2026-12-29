@@ -48,7 +48,7 @@ export const RecordMenu: React.FC<RecordMenuProps> = ({ items, ariaLabel, label,
         )}
       </Menu.Trigger>
       <Menu.Portal container={portalContainer}>
-        <Menu.Positioner side={side} align="end" sideOffset={side === 'top' ? 8 : 4} collisionPadding={12} className="z-50">
+        <Menu.Positioner data-base-ui-swipe-ignore side={side} align="end" sideOffset={side === 'top' ? 8 : 4} collisionPadding={12} className="z-50">
           <Menu.Popup aria-label={ariaLabel} className={cn(menuPopupClass, 'min-w-48')} style={menuPopupOrigin}>
             {items.map((item, i) => (
               <React.Fragment key={item.key}>

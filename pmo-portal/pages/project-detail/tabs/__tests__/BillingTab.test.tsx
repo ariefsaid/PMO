@@ -926,6 +926,16 @@ describe('BillingTab', () => {
     expect(h.createBoq).toHaveBeenCalledWith('p1', expect.objectContaining({ importKey: 'L-1', quantity: 12.5, rate: 40 }));
   });
 
+  it('draws one page of a long bill of quantities and reaches the rest (#3851)', async () => {
+    h.boq = Array.from({ length: 120 }, (_, i) => ({ ...BOQ[0], id: `long-${i + 1}`, item_code: `LONG-${i + 1}`, description: `Long line ${i + 1}` }));
+    const user = renderTab();
+    const table = () => screen.getByText('Bill of quantities').closest('[data-slot="card"]') as HTMLElement;
+    expect(within(table()).getAllByRole('row')).toHaveLength(51);
+    await user.click(within(table()).getByRole('button', { name: 'Page 3' }));
+    expect(within(table()).getAllByRole('row')).toHaveLength(21);
+    expect(within(table()).getByText(/Long line 120/)).toBeInTheDocument();
+  });
+
   it('AC-1278 one overlay at a time: Import from the lines drawer closes the drawer, and Cancel brings it back with focus on Import lines', async () => {
     const user = renderTab('c1', '/', 'contract-tools');
     await user.click(screen.getByRole('button', { name: 'Edit contract lines' }));

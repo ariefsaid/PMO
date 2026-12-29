@@ -1,7 +1,9 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import { toAppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
+import { likeAny } from '@/src/lib/postgrestLike';
+import { searchWords } from '@/src/lib/searchWords';
 
 /**
  * Unit-rate catalogue DAL (#2520, migration 0955). Reads are RLS-scoped table selects; every write goes through a
@@ -39,29 +41,59 @@ export async function listItems(projectId: string): Promise<CatalogueItem[]> {
 
 export interface CataloguePage {
   items: CatalogueItem[];
+  /** Newest first within each item. */
   rates: CatalogueRate[];
+  /** The exact count of items matching the search, over the whole project: never the page length. */
+  total: number;
   hasMoreItems: boolean;
   hasMoreRates: boolean;
+  /** Items that hold more rates than this page shows: a way to their older rates stays. */
+  itemsWithMoreRates: string[];
 }
 
-/** One item page and one bounded history page per item, with the original order. */
-export async function listCataloguePage(projectId: string, itemPage: number, ratePage: number): Promise<CataloguePage> {
-  const itemFrom = Math.max(0, itemPage) * 20;
-  const rateFrom = Math.max(0, ratePage) * 10;
-  const { data, error } = await supabase.from('rate_catalogue_items')
-    .select('id, project_id, category, class, item_code, description, unit, work_method, test_type, rates:rate_catalogue_rates(item_id,variant_id,rate,effective_from)')
-    .eq('project_id', projectId)
+export const CATALOGUE_PAGE_SIZE = 20;
+export const CATALOGUE_RATES_PER_ITEM = 10;
+
+/** The search as one PostgREST `or`: the code contains the text, or every word is in the description. */
+export function catalogueSearchFilter(search: string): string | null {
+  const words = searchWords(search);
+  if (words.length === 0) return null;
+  return [
+    `item_code.ilike.${likeAny(words.join(' '))}`,
+    `and(${words.map((word) => `description.ilike.${likeAny(word)}`).join(',')})`,
+  ].join(',');
+}
+
+/**
+ * One item page and one bounded history page per item, newest rate first, with the exact item count. The search
+ * is a filter in this same read and runs before the range, so a match on page 30 is found and counted.
+ */
+export async function listCataloguePage(projectId: string, itemPage: number, ratePage: number, search = ''): Promise<CataloguePage> {
+  const itemFrom = Math.max(0, itemPage) * CATALOGUE_PAGE_SIZE;
+  const rateFrom = Math.max(0, ratePage) * CATALOGUE_RATES_PER_ITEM;
+  let query = supabase.from('rate_catalogue_items')
+    .select('id, project_id, category, class, item_code, description, unit, work_method, test_type, rates:rate_catalogue_rates(item_id,variant_id,rate,effective_from)', { count: 'exact' })
+    .eq('project_id', projectId);
+  const filter = catalogueSearchFilter(search);
+  if (filter) query = query.or(filter);
+  const { data, error, count } = await query
     .order('category').order('class').order('item_code').order('id')
-    .order('effective_from', { referencedTable: 'rates' }).order('id', { referencedTable: 'rates' })
-    .range(itemFrom, itemFrom + 20).range(rateFrom, rateFrom + 10, { referencedTable: 'rates' });
+    .order('effective_from', { referencedTable: 'rates', ascending: false }).order('id', { referencedTable: 'rates', ascending: false })
+    .range(itemFrom, itemFrom + CATALOGUE_PAGE_SIZE - 1).range(rateFrom, rateFrom + CATALOGUE_RATES_PER_ITEM, { referencedTable: 'rates' });
+  // A page past the last one is answered PGRST103: an empty page over the real total, so the screen corrects down.
+  if (error?.code === 'PGRST103' && itemPage > 0) {
+    return { ...(await listCataloguePage(projectId, 0, 0, search)), items: [], rates: [], hasMoreItems: false, hasMoreRates: false, itemsWithMoreRates: [] };
+  }
   if (error) fail(error);
+  if (count === null || count === undefined) throw new AppError('The catalogue total could not be resolved.', 'COUNT_UNRESOLVED');
   const received = (data ?? []) as Array<CatalogueItem & { rates: CatalogueRate[] }>;
-  const visible = received.slice(0, 20);
   return {
-    items: visible.map(({ rates: _rates, ...item }) => item),
-    rates: visible.flatMap((item) => item.rates.slice(0, 10).map((r) => ({ ...r, rate: Number(r.rate) }))),
-    hasMoreItems: received.length > 20,
-    hasMoreRates: visible.some((item) => item.rates.length > 10),
+    items: received.map(({ rates: _rates, ...item }) => item),
+    rates: received.flatMap((item) => item.rates.slice(0, CATALOGUE_RATES_PER_ITEM).map((r) => ({ ...r, rate: Number(r.rate) }))),
+    total: count,
+    hasMoreItems: count > itemFrom + received.length,
+    hasMoreRates: received.some((item) => item.rates.length > CATALOGUE_RATES_PER_ITEM),
+    itemsWithMoreRates: received.filter((item) => item.rates.length > CATALOGUE_RATES_PER_ITEM).map((item) => item.id),
   };
 }
 

@@ -57,7 +57,8 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel
         <DropdownMenuTrigger ref={ref} {...trigger} />
         <DropdownMenuPortal container={portalContainer}>
           {/* The toast stack is pinned to z-index 1000 (Toaster style) and may overlap the bottom row; keep row actions above it. */}
-          <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={16} style={{ zIndex: 1010 }}>
+          {/* Inside a drawer a mouse press here would start the drawer's swipe, which takes the click from the item (#3851). */}
+          <Menu.Positioner data-base-ui-swipe-ignore side="bottom" align="end" sideOffset={4} collisionPadding={16} style={{ zIndex: 1010 }}>
             <Menu.Popup className="popup-anim z-50 min-w-32 origin-(--transform-origin) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none" style={menuPopupOrigin}>
               {items.map((item, i) => {
                 // Spatially separate the first danger item from the non-danger items above it.

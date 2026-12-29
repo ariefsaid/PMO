@@ -1,7 +1,7 @@
 import type { CataloguePage, CatalogueItem, CatalogueItemInput, CatalogueRate, CatalogueVariant } from '@/src/lib/db/rateCatalogue';
 
 export interface RateCatalogueRepository {
-  listPage(projectId: string, itemPage: number, ratePage: number): Promise<CataloguePage>;
+  listPage(projectId: string, itemPage: number, ratePage: number, search?: string): Promise<CataloguePage>;
   listVariants(projectId: string): Promise<CatalogueVariant[]>;
   listItems(projectId: string): Promise<CatalogueItem[]>;
   listRates(projectId: string): Promise<CatalogueRate[]>;
