@@ -132,6 +132,11 @@ describe('stock decimals (characterisation)', () => {
     expect(() => stockValuePreview('1', { valueOnHand: '1', qtyOnHand: raw })).toThrow(SyntaxError);
   });
 
+  it('reads "1.000,5" as 1 at the quantity scale and throws at the value scale', () => {
+    expect(subtractDecimal('1.000,5', '0')).toBe('1');
+    expect(() => sumDecimal(['1.000,5'])).toThrow(SyntaxError);
+  });
+
   it('cuts each value before it sums them', () => {
     expect(sumDecimal(['0.00009', '0.00009'])).toBe('0');
     expect(sumDecimal(['-1.5', '0.5', '1'])).toBe('0');

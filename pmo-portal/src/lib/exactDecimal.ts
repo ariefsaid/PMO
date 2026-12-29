@@ -16,13 +16,19 @@ function parseUnits(value: string): { units: bigint; scale: number } | null {
   return { units: match[1] ? -units : units, scale: fraction.length };
 }
 
+/** `n / d` rounded half away from zero; `d` must not be zero. */
+export function divRound(n: bigint, d: bigint): bigint {
+  const negative = (n < 0n) !== (d < 0n);
+  const abs = n < 0n ? -n : n;
+  const divisor = d < 0n ? -d : d;
+  const rounded = abs / divisor + ((abs % divisor) * 2n >= divisor ? 1n : 0n);
+  return negative ? -rounded : rounded;
+}
+
 /** Round integer `units` held at `from` decimals to `to` decimals, half away from zero, once. */
 function roundUnits(units: bigint, from: number, to: number): bigint {
   if (from <= to) return units * 10n ** BigInt(to - from);
-  const divisor = 10n ** BigInt(from - to);
-  const abs = units < 0n ? -units : units;
-  const rounded = abs / divisor + ((abs % divisor) * 2n >= divisor ? 1n : 0n);
-  return units < 0n ? -rounded : rounded;
+  return divRound(units, 10n ** BigInt(from - to));
 }
 
 /** Parse a decimal into integer units at `scale` decimals; null when malformed, empty, or finer than the scale with a non-zero remainder. */
@@ -49,6 +55,14 @@ export function mulRound(a: string, b: string, scale: number): bigint | null {
   const y = parseUnits(b);
   if (x === null || y === null) return null;
   return roundUnits(x.units * y.units, x.scale + y.scale, scale);
+}
+
+/** `a × b` as integer units at `scale`, never rounded; null when either input is malformed or the product is finer than the scale. */
+export function mulExact(a: string, b: string, scale: number): bigint | null {
+  const x = parseUnits(a);
+  const y = parseUnits(b);
+  if (x === null || y === null) return null;
+  return parseDecimal(formatDecimal(x.units * y.units, x.scale + y.scale), scale);
 }
 
 /** Sum at full precision, skipping null and malformed entries, then round once to the requested scale. */

@@ -1,3 +1,4 @@
+import { divRound, formatDecimal, formatExactCents, parseDecimal } from '@/src/lib/exactDecimal';
 import { formatCurrencyDecimal4, formatDecimalString, formatExactMoney, normalizeTypedDecimal, numberSymbols } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
@@ -67,26 +68,27 @@ export function wholeCount(raw: string, locale?: string): number {
 }
 export const isPositiveDecimal = (v: string): boolean => /^\d+(\.\d{1,3})?$/.test(v) && /[1-9]/.test(v);
 
-const scaled = (v: string, places = 3): bigint => { const [i, f = ''] = v.trim().split('.'); const neg = i.startsWith('-'); const n = BigInt(i.replace('-', '') + f.padEnd(places, '0').slice(0, places)); return neg ? -n : n; };
+/**
+ * Stock text to integer units at `places`. Looser than the decimal module on purpose: outer blanks, a missing whole part and a
+ * leading plus are read, and digits finer than `places` are cut, not refused. Other unreadable text throws.
+ */
+function scaled(v: string, places = 3): bigint {
+  const [whole, fraction = ''] = v.trim().split('.');
+  const digits = whole.replace('-', '') + fraction.slice(0, places).padEnd(places, '0');
+  const units = parseDecimal(digits.trim().replace(/^\+(?=\d)/, '') || '0', 0);
+  if (units === null) throw new SyntaxError(`Not a decimal: ${v}`);
+  return whole.startsWith('-') ? -units : units;
+}
 
-/** a - b on decimal strings at the 3-decimal storage scale, via scaled BigInt (NFR-STK-007); trailing zeros dropped. */
+/** a - b on decimal strings at the 3-decimal storage scale, exact (NFR-STK-007); trailing zeros dropped. */
 export function subtractDecimal(a: string, b: string): string {
-  const d = scaled(a) - scaled(b);
-  const abs = (d < 0n ? -d : d).toString().padStart(4, '0');
-  const frac = abs.slice(-3).replace(/0+$/, '');
-  return `${d < 0n ? '-' : ''}${abs.slice(0, -3)}${frac ? `.${frac}` : ''}`;
+  return formatDecimal(scaled(a) - scaled(b), 3, { trim: true });
 }
 
 /** Sum of decimal strings at the 4-decimal scale of a stock value, exact (no float); trailing zeros dropped. */
 export function sumDecimal(values: readonly string[]): string {
-  const d = values.reduce((sum, v) => sum + scaled(v, 4), 0n);
-  const abs = (d < 0n ? -d : d).toString().padStart(5, '0');
-  const frac = abs.slice(-4).replace(/0+$/, '');
-  return `${d < 0n ? '-' : ''}${abs.slice(0, -4)}${frac ? `.${frac}` : ''}`;
+  return formatDecimal(values.reduce((sum, v) => sum + scaled(v, 4), 0n), 4, { trim: true });
 }
-
-/** n / d rounded half away from zero, as Postgres `round` does. */
-const divRound = (n: bigint, d: bigint): bigint => { const neg = (n < 0n) !== (d < 0n); const [an, ad] = [n < 0n ? -n : n, d < 0n ? -d : d]; const q = (2n * an + ad) / (2n * ad); return neg ? -q : q; };
 
 /** What a line will post, to the cent, the way the server values it (0416): a stated unit cost, else the moving average. */
 export function stockValuePreview(qty: string, basis: { unitCost: string } | { valueOnHand: string; qtyOnHand: string }): string | undefined {
@@ -97,8 +99,7 @@ export function stockValuePreview(qty: string, basis: { unitCost: string } | { v
     if (q <= 0n) return undefined;
     cents = divRound(scaled(qty) * scaled(basis.valueOnHand, 2), q);
   }
-  const abs = (cents < 0n ? -cents : cents).toString().padStart(3, '0');
-  return `${cents < 0n ? '-' : ''}${abs.slice(0, -2)}.${abs.slice(-2)}`;
+  return formatExactCents(cents);
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
