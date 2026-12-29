@@ -91,7 +91,9 @@ hari itu.
    menghapus filter itu.
 5. Pilih sebuah tugas atau fase. Sebuah panel terbuka dengan faktanya: **Tenggat**, **Mulai**,
    **Penanggung jawab**, dan statusnya. **Buka tugas** membuka tugas di halaman tugas proyeknya.
-   **Buka fase** membuka lini masa proyek.
+   **Buka fase** membuka lini masa proyek pada fase itu. Di ponsel, tombol ini membuka fase itu
+   di **Ringkasan** proyek, dan **Perbarui tahapan** mengubah tanggalnya. Kembali membawa Anda ke
+   hari dan item yang Anda pilih.
 6. Untuk menjadwal ulang, geser sebuah tugas ke hari lain, atau, di panel, ketik tanggal di
    **Pindahkan tenggat ke** dan pilih **Pindahkan ke [tanggal]**. Sebuah konfirmasi, **Pindahkan
    tenggat tugas?**, berbunyi "[tugas] akan dipindahkan dari [tanggal lama] ke [tanggal baru].
