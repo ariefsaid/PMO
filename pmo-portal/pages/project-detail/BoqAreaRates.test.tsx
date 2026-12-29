@@ -91,6 +91,18 @@ describe('BoqAreaRates', () => {
     await waitFor(() => expect(h.set).toHaveBeenCalledWith('b1', 'a2', '9.25'));
   });
 
+  it('#3191 a saved area rate makes the work order scope lines read their rates again', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const scopeKey = ['work-order-lines', 'o1', 'wo', 'w1', 'rates', 'a1'];
+    client.setQueryData(scopeKey, {});
+    render(<QueryClientProvider client={client}><ToastProvider><BoqAreaRates boqItemId="b1" catalogueItemId={null} /></ToastProvider></QueryClientProvider>);
+    const south = await screen.findByRole('textbox', { name: 'Rate for South' });
+    await user.type(south, '9.25');
+    await user.click(within(south.closest('li') as HTMLElement).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(client.getQueryState(scopeKey)?.isInvalidated).toBe(true));
+  });
+
   it.each(['10', '100'])('AC-ARA-002 reopening and saving the integer rate %s preserves its value', async (rate) => {
     h.rates = [{ areaId: 'a1', rate }];
     const user = userEvent.setup();

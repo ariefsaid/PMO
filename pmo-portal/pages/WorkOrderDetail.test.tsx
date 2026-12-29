@@ -1,5 +1,5 @@
 import { formatDay } from '@/src/lib/format';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type MockInstance } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import i18n from '@/src/lib/i18n';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq } from '@/src/hooks/useWorkOrderRecord';
+import { workOrderListRepository } from '@/src/lib/repositories/workOrderLists';
 import { useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useIncidentMutations } from '@/src/hooks/useIncidents';
 import { preloadWorkOrder } from '@/src/lib/routeData';
@@ -42,6 +43,8 @@ vi.mock('@/src/hooks/useCloseoutChecklist', async (original) => ({
 const historyCalls = vi.hoisted(() => vi.fn());
 vi.mock('@/src/hooks/useRecordHistory', () => ({ useRecordHistory: (...args: unknown[]) => { historyCalls(...args); return { data: undefined, isError: false }; } }));
 const priceVisibility = vi.hoisted(() => ({ visible: true }));
+/** #3191: the scope tab's rate read, stubbed so a test that counts another read's calls sees only its own. */
+let scopeRatesRead: MockInstance<typeof workOrderListRepository.scopeRates>;
 vi.mock('@/src/hooks/useHidePrices', () => ({ useMaySeePrices: () => priceVisibility.visible }));
 const viewerOpen = vi.hoisted(() => vi.fn());
 const delayedSurvey = vi.hoisted(() => ({ pending: false, wait: new Promise<void>(() => {}) }));
@@ -249,6 +252,7 @@ beforeEach(async () => {
   holding.items = [closeoutItem('Closing report')]; holding.steps = []; holding.closeout = {};
   issueWaiting.data = undefined; issueWaiting.isPending = false; issueWaiting.isError = false; issueWaiting.refetch.mockReset(); issueWaiting.calls.length = 0;
   priceVisibility.visible = true;
+  scopeRatesRead = vi.spyOn(workOrderListRepository, 'scopeRates').mockResolvedValue({});
   historyCalls.mockClear();
   h.canBilling = true;
   h.stock = false;
@@ -1027,6 +1031,24 @@ describe('WorkOrderDetail', () => {
   it('AC-WORP-005 scope shows accepted quantity and percent from confirmed acceptances of THIS work order', async () => {
     await renderPage();
     expect(screen.getByTestId('scope-pct-b1').textContent).toBe('50%');
+  });
+  it('#3191 scope lines show the rate of the gated read to a person who sees prices, in the work order currency', async () => {
+    h.orgId = 'o1';
+    scopeRatesRead.mockResolvedValue({ b1: { areaRate: '8.5', contractRate: '5' } });
+    await renderPage();
+    expect(await screen.findByTestId('scope-rate-b1')).toHaveTextContent('8.5');
+    expect(screen.getByRole('columnheader', { name: 'Rate (IDR)' })).toBeInTheDocument();
+    expect(scopeRatesRead).toHaveBeenCalledWith('w1');
+  });
+  it('#3191 a person who may not see prices gets the scope table without rates, and the rates are never asked for', async () => {
+    h.orgId = 'o1'; priceVisibility.visible = false;
+    scopeRatesRead.mockResolvedValue({ b1: { areaRate: '8.5', contractRate: '5' } });
+    scopeRatesRead.mockClear();
+    await renderPage();
+    expect(screen.getByTestId('scope-pct-b1')).toBeInTheDocument();
+    expect(screen.queryByText(/Rate \(/)).toBeNull();
+    expect(screen.queryByTestId('scope-value-b1')).toBeNull();
+    expect(scopeRatesRead).not.toHaveBeenCalled();
   });
   it('#1126 the header says how far the work order has got, value-weighted over its contract lines', async () => {
     await renderPage();
