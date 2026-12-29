@@ -3837,6 +3837,9 @@ const GanttTimelineRow = memo(function GanttTimelineRow({
           // state, same notify as the bar's own attribute) so the hide rules
           // below use plain attribute selectors instead of :has(), which
           // older Firefox (<121) does not support
+          const note = viewConfig.renderBarNote?.({
+            event: segment.occurrence.event,
+          })
           const segDragKind =
             ghost && ghost.occurrenceKey === segment.occurrence.key
               ? ghost.kind
@@ -3906,6 +3909,17 @@ const GanttTimelineRow = memo(function GanttTimelineRow({
                   )}
                 >
                   {segment.occurrence.event.title}
+                  {placement === "after" && note && (
+                    <span className="ms-2 font-normal">{note}</span>
+                  )}
+                </span>
+              )}
+              {placement !== "after" && note && (
+                <span
+                  data-slot="gantt-bar-note"
+                  className="pointer-events-none absolute start-full top-1/2 z-10 ms-2 -translate-y-1/2 group-data-[drag-kind^=resize]/gantt-seg:opacity-0"
+                >
+                  {note}
                 </span>
               )}
             </div>

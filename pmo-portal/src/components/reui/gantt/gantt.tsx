@@ -1490,6 +1490,8 @@ interface GanttViewConfig<TData = unknown> {
    * clickable parts and drive your own create flow from the slot.
    */
   renderScheduleHint?: (props: GanttScheduleHintProps) => ReactNode
+  /** A short text to the right of a bar, after its outside title when it has one (#1574: the days from the plan). */
+  renderBarNote?: (props: { event: GanttEvent<TData> }) => ReactNode
   /** Replaces the parent rollup strip (the positioned wrapper stays gantt-owned). */
   renderSummary?: (props: GanttSummaryProps) => ReactNode
   /**
@@ -1596,6 +1598,7 @@ const VIEW_CONFIG_KEYS: Array<keyof GanttViewConfig> = [
   "renderDragPreview",
   "renderResizeIndicator",
   "renderScheduleHint",
+  "renderBarNote",
   "renderSummary",
   "renderBaseline",
   "renderRowBaseline",
