@@ -13,6 +13,7 @@ export const SourceIssueLink: React.FC<{ incidentId: string; className?: string 
   return (
     <Link
       to={`/incidents/${incidentId}`}
+      data-return-open="source-issue"
       className={className ?? 'font-medium text-primary-text underline-offset-2 hover:underline'}
     >
       {/* #2905: no aria-label — the accessible name must be the visible words ("From issue"), so
