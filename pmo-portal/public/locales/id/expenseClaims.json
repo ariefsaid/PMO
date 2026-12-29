@@ -79,9 +79,9 @@
     "projectDirectCost": "Biaya langsung proyek"
   },
   "holder": {
-    "nextDraft_one": "kirim untuk persetujuan. Baru {{count}} rincian.",
-    "nextDraft_other": "kirim untuk persetujuan. Baru {{count}} rincian.",
-    "nextDraftAdvance": "kirim untuk persetujuan.",
+    "nextDraft_one": "ajukan untuk persetujuan. Baru {{count}} rincian.",
+    "nextDraft_other": "ajukan untuk persetujuan. Baru {{count}} rincian.",
+    "nextDraftAdvance": "ajukan untuk persetujuan.",
     "nextReturned": "ubah lalu kirim lagi.",
     "claimantUnavailable": "Pengaju tidak dapat ditampilkan.",
     "nextDecide": "putuskan. Menunggu sejak {{date}}, rincian terkunci.",

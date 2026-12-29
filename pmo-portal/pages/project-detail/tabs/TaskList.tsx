@@ -14,6 +14,7 @@ import { Avatar, AvatarFallback } from '@/src/components/shadcn/avatar';
 import { Button } from '@/src/components/shadcn/button';
 import { Badge } from '@/src/components/reui/badge';
 import { RollupDates, RollupProgress } from './TaskRollupCells';
+import { taskPriorityLabel } from '@/src/lib/tasks/taskPriorityLabel';
 import type { TaskRollup } from '@/src/lib/tasks/taskTree';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
@@ -164,7 +165,7 @@ function buildTaskColumns(t: TFunction, deps: TaskColumnDeps, tree: TaskTreeView
       sortValue: (task) => (task.priority ? PRIORITY_ORDER.indexOf(task.priority) : null),
       size: 80,
       cell: (task) => task.priority
-        ? <Badge title={t('projectDetail.tasks.prioritySource', 'Source: task priority field')} className={`font-normal ${PRIORITY_TONE[task.priority] ?? ''}`}>{task.priority}</Badge>
+        ? <Badge title={t('projectDetail.tasks.prioritySource', 'Source: task priority field')} className={`font-normal ${PRIORITY_TONE[task.priority] ?? ''}`}>{taskPriorityLabel(task.priority, t)}</Badge>
         : null,
     },
     {

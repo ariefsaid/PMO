@@ -1066,7 +1066,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {canWrite && <Button variant="outline" size="sm" onClick={() => { setSelectedVersionId(draftVersion.id); setDraftEditorOpen(true); }}>{t('projectDetail.budget.editDraft', 'Edit draft')}</Button>}
-            {canReturn && !authoringRefreshNeeded && <Button variant="outline" size="sm" disabled={hasOpenLineBuffers} onClick={() => requestReturn(draftVersion.id)}>{t('projectDetail.budget.returnVersion', 'Return to drafter')}</Button>}
+            {canReturn && !authoringRefreshNeeded && <Button variant="outline" size="sm" disabled={hasOpenLineBuffers} onClick={() => requestReturn(draftVersion.id)}>{t('projectDetail.budget.returnVersion', 'Return')}</Button>}
             {canActivate && !authoringRefreshNeeded && <Button variant="primary" size="sm" disabled={hasOpenLineBuffers || (draftMode === 'whole_project' && distributionReadinessStatus !== 'current')} onClick={() => requestActivate(draftVersion.id)}>{t('projectDetail.budget.activateVersionNamed', 'Activate v{{version}}', { version: draftVersion.version })}</Button>}
           </div>
         </section>

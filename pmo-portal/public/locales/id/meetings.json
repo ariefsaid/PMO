@@ -77,14 +77,14 @@
   "toast": {
     "restored": "Rapat dipulihkan"
   },
-  "addActionItem": "Tambah action item",
+  "addActionItem": "Tambah tindak lanjut",
   "record": {
     "tabs": {
       "label": "Bagian rapat",
       "minutes": "Notulen"
     },
     "actionItems": {
-      "emptyTitle": "Belum ada butir tindakan",
+      "emptyTitle": "Belum ada tindak lanjut",
       "filter": {
         "open": "Masih terbuka",
         "done": "Selesai"

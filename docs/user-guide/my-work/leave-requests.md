@@ -72,7 +72,7 @@ yang menunggu keputusan Anda.
 
 **Siapa yang bisa melakukannya:** semua peran. Anda bisa mengajukan untuk diri sendiri dan untuk
 orang yang Anda kelola. Keputusannya mengikuti data orang: manajernya yang memutuskan; bila
-manajer itu tidak ada atau tidak aktif, HR Manager memutuskan, lalu Admin. Orang yang memasukkan permintaan
+manajer itu tidak ada atau tidak aktif, Manajer SDM memutuskan, lalu Admin. Orang yang memasukkan permintaan
 tidak boleh memutuskannya. Cuti perlu dinyalakan oleh Admin (di bawah Modul); sampai
 saat itu halaman berkata demikian.
 
@@ -96,7 +96,7 @@ menunggu keputusan juga muncul di kotak masuk persetujuan, di bawah **Permohonan
 3. Pilih **Kirim permintaan**. "Permintaan terkirim" mengonfirmasi, dan permintaan berstatus
    **Menunggu**.
 4. Halaman memberi tahu siapa yang memutuskan: "Permintaan Anda diputuskan oleh manajer aktif
-   pada data orang. Jika tidak ada atau tidak aktif, HR Manager memutuskan, lalu Admin. Orang
+   pada data orang. Jika tidak ada atau tidak aktif, Manajer SDM memutuskan, lalu Admin. Orang
    yang memasukkan permintaan tidak boleh memutuskan. Hasilnya akan masuk ke notifikasi Anda."
 
 ### Memutuskan permintaan

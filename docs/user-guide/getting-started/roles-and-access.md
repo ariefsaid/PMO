@@ -91,7 +91,7 @@ peran di **Administrasi** → **Pengguna**.
 Apa pun perannya, setiap orang bisa:
 
 - mengajukan permintaan material dan klaim biaya;
-- menulis notulen rapat dan membuat butir tindakannya;
+- menulis notulen rapat dan membuat tindak lanjutnya;
 - melihat kalender dan mengajukan cuti.
 
 Lembar waktu untuk Admin, Eksekutif, Manajer Proyek, dan Insinyur. **Tugas Saya** ada di menu untuk

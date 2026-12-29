@@ -220,7 +220,7 @@ const AdministrationExchangeRates: React.FC = () => {
       <AdministrationActions><div className="flex flex-wrap items-center justify-end gap-2">
         {canUpload && !listEmpty && (
           <Button disabled={busy} aria-describedby={busy ? 'fx-actions-unavailable' : undefined} onClick={openUpload}>
-            <Icon name="upload" />{t('fx.upload', 'Upload rates')}
+            <Icon name="upload" />{t('fx.upload', 'Upload file')}
           </Button>
         )}
         {canCreate && (
@@ -234,7 +234,7 @@ const AdministrationExchangeRates: React.FC = () => {
               setFormTarget({});
             }}
           >
-            <Icon name="plus" />{t('fx.newRate', 'New rate')}
+            <Icon name="plus" />{t('fx.newRate', 'Add one rate')}
           </Button>
         )}
       </div></AdministrationActions>
@@ -296,7 +296,7 @@ const AdministrationExchangeRates: React.FC = () => {
             module="administration"
             action={
               canUpload
-                ? { label: t('fx.upload', 'Upload rates'), onClick: openUpload }
+                ? { label: t('fx.upload', 'Upload file'), onClick: openUpload }
                 : undefined
             }
           />

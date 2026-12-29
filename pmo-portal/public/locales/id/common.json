@@ -964,7 +964,7 @@
       "recordReturn": "Catat pengembalian kas",
       "reject": "Tolak",
       "reopen": "Ubah dan ajukan ulang",
-      "submit": "Ajukan persetujuan"
+      "submit": "Ajukan untuk persetujuan"
     },
     "aging": {
       "bucket": {
@@ -1172,11 +1172,11 @@
     },
     "confirm": {
       "archiveConfirm": "Arsipkan rapat",
-      "archiveDescription": "Rapat akan disembunyikan dari daftar default. Notulen, peserta, dan action item-nya tetap utuh. Anda dapat memulihkannya kapan saja.",
+      "archiveDescription": "Rapat akan disembunyikan dari daftar default. Notulen, peserta, dan tindak lanjutnya tetap utuh. Anda dapat memulihkannya kapan saja.",
       "archiveTitle": "Arsipkan rapat ini?",
       "archiveTitleNamed": "Arsipkan {{title}}?",
       "deleteConfirm": "Hapus rapat",
-      "deleteDescription": "Tindakan ini menghapus rapat beserta notulennya secara permanen. Rapat yang action item-nya masih ada sebagai tugas tidak dapat dihapus; arsipkan saja.",
+      "deleteDescription": "Tindakan ini menghapus rapat beserta notulennya secara permanen. Rapat yang tindak lanjutnya masih ada sebagai tugas tidak dapat dihapus; arsipkan saja.",
       "deleteTitle": "Hapus rapat ini?",
       "deleteTitleNamed": "Hapus {{title}}?"
     },
@@ -1199,7 +1199,7 @@
         "placeholder": "mis. Koordinasi site mingguan"
       },
       "when": {
-        "label": "Waktu"
+        "label": "Tanggal"
       }
     },
     "search": {
@@ -1295,7 +1295,7 @@
       "markAsPaid": "Tandai Lunas",
       "markVendorInvoiced": "Catat invoice supplier",
       "selectQuote": "Bandingkan dan pilih penawaran",
-      "submitRequest": "Kirim untuk persetujuan"
+      "submitRequest": "Ajukan untuk persetujuan"
     },
     "recordKinds": {
       "goodsReceipt": "Penerimaan barang",
@@ -2232,7 +2232,7 @@
     },
     "title": {
       "create": "Proyek baru",
-      "edit": "Edit proyek"
+      "edit": "Ubah proyek"
     },
     "submit": {
       "create": "Buat proyek",
