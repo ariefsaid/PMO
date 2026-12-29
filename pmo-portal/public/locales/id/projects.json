@@ -167,7 +167,18 @@
       "proposingNumber": "Tunggu nomor proyek dibuat",
       "retryNumber": "Pilih klien lagi untuk membuat nomor proyek",
       "enterNumber": "Isi nomor proyek PMO dulu",
-      "enterTax": "Pilih perlakuan dan jumlah pajak dulu"
+      "enterTax": "Pilih perlakuan dan jumlah pajak dulu",
+      "chooseCurrency": "Pilih mata uang dulu",
+      "currencyNotLoaded": "Mata uang belum dimuat"
+    },
+    "currency": {
+      "label": "Mata uang",
+      "loading": "Mata uang sedang dimuat. Anda bisa mengisi nilai; penyimpanan menunggu.",
+      "unavailable": "Mata uang tidak dapat dimuat. Nilai Anda tetap ada di form.",
+      "retry": "Coba lagi",
+      "other": "Pakai mata uang lain",
+      "choose": "Pilih mata uang…",
+      "back": "Pakai mata uang organisasi"
     },
     "section": {
       "contract": "Kontrak"

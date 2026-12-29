@@ -167,7 +167,18 @@
       "proposingNumber": "Wait for the project number",
       "retryNumber": "Select the client again to get a project number",
       "enterNumber": "Enter a PMO Project Number first",
-      "enterTax": "Choose tax treatment and amount first"
+      "enterTax": "Choose tax treatment and amount first",
+      "chooseCurrency": "Choose a currency first",
+      "currencyNotLoaded": "The currency is not loaded yet"
+    },
+    "currency": {
+      "label": "Currency",
+      "loading": "Loading the currency. You can enter the value; saving waits.",
+      "unavailable": "The currency could not be loaded. Your value is kept.",
+      "retry": "Try again",
+      "other": "Use another currency",
+      "choose": "Choose a currency…",
+      "back": "Use the organisation currency"
     },
     "section": {
       "contract": "Contract"
