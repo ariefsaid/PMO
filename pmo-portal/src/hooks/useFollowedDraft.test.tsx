@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { useFollowedDraft } from './useFollowedDraft';
 
 const setup = (saved: Record<string, unknown>, keepEdits?: boolean) =>
-  renderHook((props: { saved: Record<string, unknown>; keepEdits?: boolean }) => useFollowedDraft(props.saved, props.keepEdits), { initialProps: { saved, keepEdits } });
+  renderHook((props: { saved: Record<string, unknown>; keepEdits?: boolean }) => useFollowedDraft(props.saved, props.keepEdits), { initialProps: { saved, keepEdits } as { saved: Record<string, unknown>; keepEdits?: boolean } });
 
 describe('useFollowedDraft (#2989)', () => {
   it('a background refetch under a typed edit keeps the edit and updates every other field', () => {
