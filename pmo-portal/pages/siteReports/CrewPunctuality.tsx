@@ -8,10 +8,10 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { useCrewPunctuality, useLostTimeByCause } from '@/src/hooks/useSiteCheckpoints';
+import { useCrewPunctuality, useLostTimeByCause, usePunctualityWorkOrders } from '@/src/hooks/useSiteCheckpoints';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay } from '@/src/lib/format';
-import type { PunctualityStatus } from '@/src/lib/repositories/siteCheckpoints';
+import type { PunctualityDay, PunctualityStatus } from '@/src/lib/repositories/siteCheckpoints';
 import { checkpointToday, formatCheckpointTime } from './checkpointTime';
 
 const addDays = (iso: string, days: number): string => {
@@ -24,6 +24,8 @@ const STATUS: Record<PunctualityStatus, { variant: StatusVariant; text: string }
   late: { variant: 'overdue', text: 'Late' },
   not_started: { variant: 'overdue', text: 'Not started' },
 };
+/** The missed days one crew shows. */
+const missedDays = (days: PunctualityDay[]) => days.filter((d) => d.status !== 'on_time').slice(0, 5);
 const hoursMinutes = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 
 /**
@@ -42,6 +44,9 @@ const CrewPunctuality: React.FC = () => {
   const filter = useMemo(() => ({ from, to }), [from, to]);
   const crews = useCrewPunctuality(filter, valid);
   const lost = useLostTimeByCause(filter, valid);
+  // One read names every order linked below. A name still loading, or one the reader may not see, leaves the plain words.
+  const workOrders = usePunctualityWorkOrders((crews.data?.crews ?? []).flatMap((c) => missedDays(c.day_rows).map((d) => d.work_order_id)));
+  const workOrderName = new Map((workOrders.data ?? []).map((w) => [w.id, [w.number, w.title].filter(Boolean).join(' · ')]));
   // The headline of a failed read, kept while its Retry runs so the Retry button stays mounted and keeps focus.
   const [crewsRetry, setCrewsRetry] = useState<string | null>(null);
   const [lostRetry, setLostRetry] = useState<string | null>(null);
@@ -79,7 +84,7 @@ const CrewPunctuality: React.FC = () => {
               {crews.data.truncated && <p className="mb-3 text-control text-muted-foreground" role="status">{t('crews.truncated', 'Showing the first 200 crews, lowest share on time first.')}</p>}
               <ul className="divide-y divide-border">
                 {crews.data.crews.map((c) => {
-                  const missed = c.day_rows.filter((d) => d.status !== 'on_time');
+                  const missed = missedDays(c.day_rows);
                   return (
                     <li key={c.crew_id} className="py-3" data-testid={`crew-${c.crew_id}`}>
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -91,7 +96,7 @@ const CrewPunctuality: React.FC = () => {
                       </div>
                       {missed.length > 0 && (
                         <ul className="mt-1 space-y-1">
-                          {missed.slice(0, 5).map((d) => (
+                          {missed.map((d) => (
                             <li key={`${d.work_date}-${d.work_order_id}`} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 text-control">
                               <span className="tabular-nums text-muted-foreground">{formatDay(d.work_date)}</span>
                               <StatusPill variant={STATUS[d.status].variant}>{t(`crews.status.${d.status}`, STATUS[d.status].text)}</StatusPill>
@@ -99,7 +104,7 @@ const CrewPunctuality: React.FC = () => {
                                 {t('crews.target', 'Target {{time}}', { time: formatCheckpointTime(d.due_at) })}
                                 {d.minutes_late !== null && ` · ${t('crews.minutesLate', '{{n}} min late', { n: d.minutes_late })}`}
                               </span>
-                              <Link className="text-primary-text underline" to={`/work-orders/${d.work_order_id}`}>{t('crews.workOrder', 'Work order')}</Link>
+                              <Link className="text-primary-text underline" to={`/work-orders/${d.work_order_id}`}>{workOrderName.get(d.work_order_id) || t('crews.workOrder', 'Work order')}</Link>
                             </li>
                           ))}
                         </ul>

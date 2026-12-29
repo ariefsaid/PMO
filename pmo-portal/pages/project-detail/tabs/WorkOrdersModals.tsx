@@ -1,6 +1,8 @@
 import React from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useTranslation } from 'react-i18next';
 import { OpenChecksWarning } from '@/pages/work-order-detail/OpenChecksWarning';
+import { useWorkOrderChecks } from '@/src/hooks/useWorkOrderChecks';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { usePermission } from '@/src/auth/usePermission';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
@@ -12,15 +14,15 @@ import type { ProjectBillingSummary } from '@/src/lib/progressBilling';
 import { ClaimRaiseFigures } from '../ClaimRaiseFigures';
 import { thisMonth, type PendingTransition } from './workOrdersTabFigures';
 
-const WorkOrderFormModal = React.lazy(() => import('../WorkOrderFormModal'));
-const WorkOrderValueModal = React.lazy(() => import('../WorkOrderValueModal'));
-const InvoiceWorkOrderModal = React.lazy(() => import('../InvoiceWorkOrderModal'));
-const WorkOrderLinesModal = React.lazy(() => import('../WorkOrderLinesModal'));
-const WorkOrderAcceptanceModal = React.lazy(() => import('../WorkOrderAcceptanceModal'));
-const ProgressClaimModalForOrg = React.lazy(() => import('../ProgressClaimModalForOrg'));
-const ProgressAssessmentModal = React.lazy(() => import('../ProgressAssessmentModal'));
-const RecordProgressModal = React.lazy(() => import('@/src/components/reports/RecordProgressModal').then((module) => ({ default: module.RecordProgressModal })));
-const ClaimEvidenceModal = React.lazy(() => import('../ClaimEvidenceModal'));
+const WorkOrderFormModal = lazyWithPreload(() => import('../WorkOrderFormModal'));
+const WorkOrderValueModal = lazyWithPreload(() => import('../WorkOrderValueModal'));
+const InvoiceWorkOrderModal = lazyWithPreload(() => import('../InvoiceWorkOrderModal'));
+const WorkOrderLinesModal = lazyWithPreload(() => import('../WorkOrderLinesModal'));
+const WorkOrderAcceptanceModal = lazyWithPreload(() => import('../WorkOrderAcceptanceModal'));
+const ProgressClaimModalForOrg = lazyWithPreload(() => import('../ProgressClaimModalForOrg'));
+const ProgressAssessmentModal = lazyWithPreload(() => import('../ProgressAssessmentModal'));
+const RecordProgressModal = lazyWithPreload(() => import('@/src/components/reports/RecordProgressModal').then((module) => ({ default: module.RecordProgressModal })));
+const ClaimEvidenceModal = lazyWithPreload(() => import('../ClaimEvidenceModal'));
 
 /** Every dialog the work-orders surface can open — rendered from the tab's own state, verbatim. */
 const WorkOrdersModals: React.FC<{
@@ -132,6 +134,8 @@ const WorkOrdersModals: React.FC<{
   } = props;
   const { t } = useTranslation('project');
   const may = usePermission();
+  // #3847: read only while an Issue confirm is open; the confirm waits for it, whatever it then says.
+  const checksLoading = useWorkOrderChecks(projectId, pending?.to === 'Issued' ? pending.row.id : '').isPending;
 
   const confirmCopy = (p: PendingTransition) => {
     if (p.to === 'Issued') {
@@ -353,7 +357,7 @@ const WorkOrdersModals: React.FC<{
         <ConfirmDialog
           open
           {...confirmCopy(pending)}
-          confirmDisabled={pending.to === 'Issued' && (!may('transition', 'workOrder') || !canIssue(pending.row.id))}
+          confirmDisabled={pending.to === 'Issued' && (!may('transition', 'workOrder') || !canIssue(pending.row.id) || checksLoading)}
           loading={transition.isPending}
           onConfirm={() => void onTransition(pending)}
           onCancel={onCloseTransition}

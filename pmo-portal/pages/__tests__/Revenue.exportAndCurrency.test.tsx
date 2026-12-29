@@ -21,6 +21,8 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 const hoisted = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   payments: [] as Array<Record<string, unknown>>,
   invoices: [] as Array<Record<string, unknown>>,
   incidents: [] as Array<Record<string, unknown>>,
@@ -69,7 +71,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
 
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: hoisted.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
   useProjectOptions: () => ({ data: [] }),
 }));
@@ -200,6 +202,7 @@ describe('#731 the money lists are exportable', () => {
     renderPage(<SalesInvoices />);
     const user = userEvent.setup();
     await user.type(screen.getByRole('searchbox', { name: /search sales invoices/i }), 'zzz-no-match');
+    await screen.findByText('No invoices match these filters.');
     expect(await openExport(user)).toBeDisabled();
   });
 });

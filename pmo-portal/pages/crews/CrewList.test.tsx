@@ -6,18 +6,20 @@ import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
-const h = vi.hoisted(() => ({ create: vi.fn().mockResolvedValue({ id: 'crew' }), placeNew: vi.fn().mockResolvedValue(undefined), crews: [] as unknown[], role: 'Admin', jobRole: null as string | null, users: [{ id: 'u1', full_name: 'Field user', email: null, status: 'active' }], members: [] as unknown[], roles: [] as unknown[], workers: [] as unknown[], workersFailed: false, retryWorkers: vi.fn(), setRole: vi.fn().mockResolvedValue(undefined) }));
+const h = vi.hoisted(() => ({ create: vi.fn().mockResolvedValue({ id: 'crew' }), placeNew: vi.fn().mockResolvedValue(undefined), crews: [] as unknown[], role: 'Admin', jobRole: null as string | null, users: [{ id: 'u1', full_name: 'Field user', email: null, status: 'active' }], members: [] as unknown[], roles: [] as unknown[], workers: [] as unknown[], workersFailed: false, retryWorkers: vi.fn(), setRole: vi.fn().mockResolvedValue(undefined), availability: {} as Record<string, unknown>, availabilityArgs: [] as unknown[][] }));
 vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await vi.importActual<typeof import('@/src/auth/policy')>('@/src/auth/policy');
   return { usePermission: () => (action: never, entity: never, ctx = {}) => can(action, entity, { realRole: h.role as never, builtInRoleKey: h.jobRole, ...ctx }) };
 });
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: h.users }) }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: h.users }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({ useVendorOptions: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [{ id: 'd1', code: 'ME', name: 'Mechanical' }] }) }));
 vi.mock('@/src/hooks/useCrews', () => ({
   useCrews: () => ({ data: h.crews, isPending: false, isError: false }),
+  useCrewAvailability: (...a: unknown[]) => { h.availabilityArgs.push(a); return h.availability; },
   useCrewMutations: () => ({ createCrew: { mutateAsync: h.create }, archiveCrew: { mutateAsync: vi.fn() }, placeNewWorker: { mutateAsync: h.placeNew }, place: { mutateAsync: vi.fn() }, setPlacementRole: { mutateAsync: h.setRole, isPending: false } }),
   useCrewMembers: () => ({ data: h.members, isPending: false, isError: false }),
   useCrewRoles: () => ({ data: h.roles }), useCrewWorkers: () => ({ data: h.workers, isError: h.workersFailed, refetch: h.retryWorkers }), useCrewWorkersByIds: () => ({ data: h.workers }),
@@ -114,6 +116,42 @@ describe('crew master', () => {
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows[0]).toHaveTextContent('Beta crew');
     expect(rows[1]).toHaveTextContent('Alpha crew');
+  });
+  describe('#3857 head count and free or busy', () => {
+    const crew = (id: string, code: string, name: string) => ({ id, code, name, kind: 'own', field_controller_id: null, vendor_company_id: null });
+    const show = () => {
+      h.crews = [crew('c4', 'C-04', 'Bahari Crew'), crew('c7', 'C-07', 'Cakra Crew'), crew('c2', 'C-02', 'Delta Crew')];
+      render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
+      return (name: string) => within(screen.getByRole('row', { name: new RegExp(name) })).getAllByRole('cell').map((c) => c.textContent);
+    };
+    it('says how many people each crew has today and whether it is free, from one read for all crews', () => {
+      h.availabilityArgs = [];
+      h.availability = { isPending: false, isError: false, data: { c4: { people: 6, busy: null }, c7: { people: 8, busy: { name: 'WO-1042', until: '2999-01-20' } } } };
+      const cells = show();
+      expect(screen.getByRole('columnheader', { name: /People today/ })).toBeInTheDocument();
+      expect(screen.getByRole('columnheader', { name: /Work order today/ })).toBeInTheDocument();
+      expect(cells('Bahari')).toEqual(expect.arrayContaining(['6', 'Free']));
+      expect(cells('Cakra')).toEqual(expect.arrayContaining(['8', 'Busy on WO-1042 to 20 Jan 2999']));
+      expect(cells('Delta')).toEqual(expect.arrayContaining(['0', 'FreeNo people placed']));
+      const [from, to] = h.availabilityArgs[0];
+      expect(from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(new Set(h.availabilityArgs.map((a) => JSON.stringify(a)))).toEqual(new Set([JSON.stringify([from, from])]));
+      expect(to).toBe(from);
+    });
+    it('shows the crews while the availability is still being read', () => {
+      h.availability = { isPending: true, isError: false, isFetching: true, isFetched: false };
+      const cells = show();
+      expect(cells('Bahari').join(' ')).not.toMatch(/Free|unknown|\b0\b/);
+    });
+    it('a failed read keeps the crews, claims nothing and offers Retry', async () => {
+      const refetch = vi.fn();
+      h.availability = { isPending: false, isError: true, isFetching: false, isFetched: true, refetch };
+      const cells = show();
+      expect(cells('Bahari')).toEqual(expect.arrayContaining(['—', 'Availability unknown']));
+      expect(screen.getByText('Availability could not be loaded. Crews are listed without it.')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(refetch).toHaveBeenCalledOnce();
+    });
   });
   it('searches the crews by name or code from the same toolbar row as the column chooser', async () => {
     const user = userEvent.setup();

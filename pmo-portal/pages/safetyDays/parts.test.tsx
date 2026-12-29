@@ -407,18 +407,18 @@ describe('ChecklistPart', () => {
     await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c1', answer: 'yes', note: null }));
   });
 
-  it('#3127 All yes answers every question that is not yet yes, leaving the rest to change by hand', async () => {
+  it('#3858 Answer the rest yes fills only the questions with no answer and keeps No and Not applicable', async () => {
     const user = userEvent.setup();
     const checklist = [
       { id: 'c1', label: 'Harnesses inspected', position: 1, answer: null, note: null },
       { id: 'c2', label: 'Area barricaded', position: 2, answer: 'yes' as const, note: null },
       { id: 'c3', label: 'Permits displayed', position: 3, answer: 'no' as const, note: 'Missing' },
+      { id: 'c4', label: 'Lift plan read', position: 4, answer: 'not_applicable' as const, note: null },
     ];
     view(<ChecklistPart detail={{ ...base, checklist }} editable />);
-    await user.click(screen.getByRole('button', { name: 'Answer all yes' }));
-    await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledTimes(2));
-    expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c1', answer: 'yes', note: null });
-    expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c3', answer: 'yes', note: 'Missing' });
+    await user.click(screen.getByRole('button', { name: 'Answer the rest yes' }));
+    await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c1', answer: 'yes', note: null }));
+    expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledTimes(1);
   });
 
   it('All yes writes at most four answers at a time and refreshes once for the whole run', async () => {
@@ -427,7 +427,7 @@ describe('ChecklistPart', () => {
     h.m.answerChecklist.mutateAsync.mockImplementation(() => new Promise<void>((res) => { live += 1; peak = Math.max(peak, live); release.push(() => { live -= 1; res(); }); }));
     const checklist = Array.from({ length: 9 }, (_, i) => ({ id: `c${i}`, label: `Item ${i}`, position: i, answer: null, note: `n${i}` }));
     view(<ChecklistPart detail={{ ...base, checklist }} editable />);
-    await user.click(screen.getByRole('button', { name: 'Answer all yes' }));
+    await user.click(screen.getByRole('button', { name: 'Answer the rest yes' }));
     await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledTimes(4));
     while (h.m.answerChecklist.mutateAsync.mock.calls.length < 9 || release.length) { release.splice(0).forEach((r) => r()); await new Promise((r) => setTimeout(r, 0)); if (h.m.answerChecklist.mutateAsync.mock.calls.length >= 9 && !release.length) break; }
     expect(peak).toBe(4);
@@ -437,7 +437,7 @@ describe('ChecklistPart', () => {
 
   it('#3127 a read-only viewer gets no All yes button', () => {
     view(<ChecklistPart detail={{ ...base, checklist: [{ id: 'c1', label: 'x', position: 1, answer: null, note: null }] }} editable={false} />);
-    expect(screen.queryByRole('button', { name: 'Answer all yes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Answer the rest yes' })).not.toBeInTheDocument();
   });
 
   it('#3127 All yes shows its pending state and refuses clicks while an answer is in flight', async () => {
@@ -445,7 +445,7 @@ describe('ChecklistPart', () => {
     h.m.answerChecklist.isPending = true;
     try {
       view(<ChecklistPart detail={{ ...base, checklist: [{ id: 'c1', label: 'Harnesses inspected', position: 1, answer: null, note: null }] }} editable />);
-      const button = screen.getByRole('button', { name: 'Answer all yes' });
+      const button = screen.getByRole('button', { name: 'Answer the rest yes' });
       expect(button).toBeDisabled();
       await user.click(button);
       expect(h.m.answerChecklist.mutateAsync).not.toHaveBeenCalled();
@@ -462,7 +462,7 @@ describe('ChecklistPart', () => {
       { id: 'c2', label: 'Permits displayed', position: 2, answer: null, note: null },
     ];
     view(<ChecklistPart detail={{ ...base, checklist }} editable />);
-    await user.click(screen.getByRole('button', { name: 'Answer all yes' }));
+    await user.click(screen.getByRole('button', { name: 'Answer the rest yes' }));
     await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledTimes(2));
     // ONE summary toast (its sentence renders visually and in the assertive mirror region), never one per failed answer
     expect(await screen.findAllByText('Could not answer 2 questions. Try again.')).toHaveLength(2);

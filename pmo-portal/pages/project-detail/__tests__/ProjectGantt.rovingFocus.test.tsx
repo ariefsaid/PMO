@@ -22,7 +22,7 @@ function makeTask(overrides: Partial<TaskWithRefs>): TaskWithRefs {
     tombstoned_at: null,
     work_order_id: null,
     proof_required: false, section_id: null, task_group_id: null,
-    procurement_id: null, expense_claim_id: null, material_request_id: null,
+    procurement_id: null, expense_claim_id: null, material_request_id: null, expiry_document_id: null, work_order_check: false,
     closed_by_record_type: null, closed_by_record_status: null, closed_by_record_at: null,
     crew_tool_report_id: null,
     meeting_id: null,

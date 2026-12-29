@@ -42,7 +42,7 @@ const pctOf = (part: number, total: number) => (total > 0 ? Math.round((part / t
 
 /** The one style for an in-block action: a quiet text action on the heading row, 44px tap area. */
 export const BlockAction: React.FC<{ onClick?: () => void; to?: string; children: React.ReactNode; expanded?: boolean; className?: string }> = ({ onClick, to, children, expanded, className }) => {
-  const cls = cn('touch-target inline-flex items-center text-sm font-semibold text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', className);
+  const cls = cn('hit-target touch-target inline-flex items-center text-sm font-semibold text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', className);
   return to
     ? <Link to={to} className={cls}>{children}</Link>
     : <button type="button" onClick={onClick} aria-expanded={expanded} className={cls}>{children}</button>;
@@ -229,7 +229,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean }> 
       <div className={cn('flex flex-wrap items-center justify-between gap-x-4', fillRow && 'mt-auto')} data-testid="money-position-details">
         {hidden.length > 0 && <FigureHiddenLine compact figures={hidden.map((figure) => ({ ...figure, label: figure.label.replace(/\s*\(.*\)$/u, '') }))} className="text-control text-muted-foreground" />}
         <button type="button" aria-expanded={financeDetailsOpen} onClick={() => setFinanceDetailsOpen((open) => !open)}
-          className="touch-target inline-flex items-center gap-2 cursor-pointer text-sm font-semibold text-muted-foreground hover:text-foreground">
+          className="hit-target touch-target inline-flex items-center gap-2 cursor-pointer text-sm font-semibold text-muted-foreground hover:text-foreground">
           <Icon name="chev" className={`size-3.5 transition-transform motion-reduce:transition-none ${financeDetailsOpen ? 'rotate-90' : ''}`} />
           {t('projectDetail.money.details', 'Details')}
         </button>
@@ -578,7 +578,7 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; planner?
                 <span role="cell" className={cn('min-w-0 break-words text-foreground max-md:col-span-1', milestone.id === current?.id ? 'font-medium' : 'font-normal')}>
                   {milestone.name}{' '}
                   <span className="whitespace-nowrap text-control font-normal text-muted-foreground max-md:hidden">{t('projectDetail.milestones.weightShare', '{{pct}}% of project', { pct: String(weightShare) })}</span>
-                  {tasksKnown && blockingTasks.length > 0 && <span className="mt-0.5 flex flex-wrap gap-x-3">{blockingTasks.map((task) => <Link key={task.id} to={`/projects/${projectId}/tasks?open=${encodeURIComponent(task.id)}`} className="font-medium text-primary-text hover:underline">{task.name}</Link>)}</span>}
+                  {tasksKnown && blockingTasks.length > 0 && <span className="mt-0.5 flex flex-wrap gap-x-3">{blockingTasks.map((task) => <Link key={task.id} to={`/projects/${projectId}/tasks?open=${encodeURIComponent(task.id)}`} className="hit-target font-medium text-primary-text hover:underline">{task.name}</Link>)}</span>}
                 </span>
                 <span role="cell" className="tabular-nums text-muted-foreground md:text-right max-md:hidden">
                   {milestone.target_date ? formatDayYear(milestone.target_date) : '—'}

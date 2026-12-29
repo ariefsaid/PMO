@@ -2,7 +2,9 @@ import { LifecycleStepCard } from '@/src/components/blocks/LifecycleStepper';
 import { Menu } from '@/src/components/shadcn/menu';
 import { menuItemClass, menuItemDanger, menuPopupClass, menuPopupOrigin } from '@/src/lib/ui/menuStyles';
 import { Input } from '@/src/components/shadcn/input';
-import React, { useState } from 'react';
+import { FieldError } from '@/src/components/blocks/form';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
+import React, { useId, useRef, useState } from 'react';
 import { getYear } from 'date-fns/getYear';
 import { parseISO } from 'date-fns/parseISO';
 import { Link, useLocation } from 'react-router';
@@ -505,6 +507,8 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
   // C1: guard refs to prevent double-save (blur+click) and to suppress blur-save on Cancel.
   const cancellingRef = React.useRef(false);
   const savedRef = React.useRef(false);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const errorId = useId();
 
   const startEdit = () => {
     setMenuOpen(false);
@@ -519,7 +523,7 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
     setInputError(null);
     setEditing(false);
   };
-  const saveEdit = async () => {
+  const saveEdit = async ({ fromBlur = false } = {}) => {
     // C1: if Cancel's mouseDown fired first, suppress save.
     if (cancellingRef.current) return;
     // C1: prevent double-fire from blur + Save click.
@@ -532,6 +536,7 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
         t('projectDetail.milestones.progressRangeError', 'Progress must be between 0 and 100'),
       );
       savedRef.current = false;
+      if (!fromBlur && editorRef.current) focusFirstInvalid(editorRef.current); // a blur never pulls focus back
       return;
     }
     setInputError(null);
@@ -607,7 +612,7 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
       </div>
 
       {editing && (
-        <div className="mt-2 flex flex-col gap-1">
+        <div ref={editorRef} className="mt-2 flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <Input
               type="number"
@@ -615,6 +620,8 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
               max={100}
               aria-label={t('projectDetail.milestones.editInputPct', 'Edit progress override')}
               className="h-8 w-[72px] tabular [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              aria-invalid={inputError ? true : undefined}
+              aria-describedby={inputError ? errorId : undefined}
               value={inputVal}
               onChange={(e) => {
                 setInputVal(e.target.value);
@@ -629,14 +636,16 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
                   cancelEdit();
                 }
               }}
-              onBlur={() => {
+              onBlur={(e) => {
                 // C1: if Cancel was clicked, suppress blur-save.
                 if (cancellingRef.current) return;
-                void saveEdit();
+                // #2084: a Tab to Save or Cancel is not a save; the button decides.
+                if (editorRef.current?.contains(e.relatedTarget)) return;
+                void saveEdit({ fromBlur: true });
               }}
               autoFocus
             />
-            <Button variant="primary" size="sm" onClick={saveEdit}>
+            <Button variant="primary" size="sm" onClick={() => void saveEdit()}>
               {t('projectDetail.milestones.save', 'Save')}
             </Button>
             <Button
@@ -653,7 +662,7 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
               {t('projectDetail.milestones.cancel', 'Cancel')}
             </Button>
           </div>
-          {inputError && <span className="text-sm text-destructive">{inputError}</span>}
+          <FieldError id={errorId}>{inputError}</FieldError>
         </div>
       )}
     </LifecycleStepCard>

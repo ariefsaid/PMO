@@ -7,6 +7,7 @@ import { LeadsInPipelineHint } from './projects/LeadsInPipelineHint';
 import { ProjectsFinding } from './projects/ProjectsFinding';
 import { useNavigate } from 'react-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { FigureScope, FigureHiddenLine, useFigureReport } from '@/src/components/blocks/figures';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListBody, CardGrid } from '@/src/components/templates/ListBody';
@@ -14,6 +15,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { useListStateCopy } from '@/src/components/blocks/useListStateCopy';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -43,10 +45,10 @@ import {
   type RowMenuItem,
   type SortState,
 } from '@/src/components/templates/table';
-const ProjectCalendarView = React.lazy(() => import('../components/ProjectCalendarView'));
-const ProjectKanbanBoard = React.lazy(() => import('../components/ProjectKanbanBoard'));
-const ProjectCard = React.lazy(() => import('../components/ProjectCard'));
-const ProjectListActions = React.lazy(() => import('./projects/ProjectListActions').then((module) => ({ default: module.ProjectListActions })));
+const ProjectCalendarView = lazyWithPreload(() => import('../components/ProjectCalendarView'));
+const ProjectKanbanBoard = lazyWithPreload(() => import('../components/ProjectKanbanBoard'));
+const ProjectCard = lazyWithPreload(() => import('../components/ProjectCard'));
+const ProjectListActions = lazyWithPreload(() => import('./projects/ProjectListActions').then((module) => ({ default: module.ProjectListActions })));
 /** The page's one hidden-figures line: names a column the table dropped, and where it is fixed. */
 const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to: string; label: string } }> = ({ reason, setupLink }) => {
   const { t } = useTranslation();
@@ -244,6 +246,7 @@ const Projects: React.FC = () => {
   if (isPending) {
     return (
       <ListPage
+        firstContent="pending"
         title={t('projects.title', 'Projects')}
         primaryAction={primaryAction}
       >
@@ -271,6 +274,7 @@ const Projects: React.FC = () => {
   if (all.length === 0 && filter !== 'at-risk') {
     return (
       <ListPage
+        firstContent="ready"
         title={t('projects.title', 'Projects')}
         count={0}
         total={0}
@@ -289,6 +293,8 @@ const Projects: React.FC = () => {
               ? {
                   label: t('projects.actions.new', 'New project'),
                   onClick: () => openRecord('/projects/new'),
+                  create: true,
+                  returnFocus: 'projects:new',
                 }
               : undefined
           }
@@ -319,6 +325,7 @@ const Projects: React.FC = () => {
   return (
     <>
     <ListPage
+      firstContent={firstContentState({ isPending: secondaryReadPending && cachedFiltered === null, isError: secondaryReadError })}
       title={t('projects.title', 'Projects')}
       count={all.length}
       primaryAction={primaryAction}

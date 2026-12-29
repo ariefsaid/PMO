@@ -116,7 +116,11 @@ export const ProcurementFilesSubsection: React.FC<ProcurementFilesSubsectionProp
     if (!file.file_path) return;
     try {
       const url = await download(file.file_path, { download: true });
-      window.open(url, '_blank', 'noopener,noreferrer');
+      // A link, not a new window: Safari blocks a window opened after the wait for the signed URL.
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename(file.file_path);
+      link.click();
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       toast(headline, detail, 'warning');
@@ -166,6 +170,7 @@ export const ProcurementFilesSubsection: React.FC<ProcurementFilesSubsectionProp
               aria-label={t('files.attachInput', 'Attach a file')}
               disabled={uploadDisabled}
               className="sr-only"
+              tabIndex={-1}
               onChange={onPick}
             />
             <button
@@ -250,7 +255,7 @@ export const ProcurementFilesSubsection: React.FC<ProcurementFilesSubsectionProp
         title={t('files.removeTitle', 'Remove this attachment?')}
         description={
           pendingArchive
-            ? t('files.removeBody', 'This removes "{{name}}" from this record. It can be re-uploaded if needed.', { name: filename(pendingArchive.file_path) })
+            ? t('files.removeBody', 'This removes “{{name}}” from this record. It can be re-uploaded if needed.', { name: filename(pendingArchive.file_path) })
             : ''
         }
         confirmLabel={t('files.remove', 'Remove')}

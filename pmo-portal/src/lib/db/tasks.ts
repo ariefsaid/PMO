@@ -12,12 +12,14 @@ export type TaskStatus = Enums<'task_status'>;
 export type TaskPriority = Enums<'task_priority'>;
 export type TaskDependencyRow = Tables<'task_dependencies'>;
 
-type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order';
+type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order' | 'expiry_document_id' | 'work_order_check';
 
 /** The project tab shares task components with full reads but omits three source fields. */
 export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
   /** Manual position (3045). Only the project tab reads it; null or absent = not placed by hand. */
   sort_order?: number | null;
+  /** #3847: the task is a check before its work order is issued. */
+  work_order_check?: boolean;
   assignee: { id: string; full_name: string } | null;
   task_group?: Pick<Tables<'task_groups'>, 'milestone_id' | 'archived_at'> | null;
   /** The task_dependencies rows where this task depends on another (task_id = this row). */
@@ -62,12 +64,16 @@ export interface TaskInput {
   meeting_id?: string | null;
   /** #2531: optional work order of the task's own project (managers only; the DB refuses any other). */
   work_order_id?: string | null;
+  /** #3847: true makes the task a check before its work order is issued; it never blocks the issue. */
+  work_order_check?: boolean;
   /** #2531: when true the task cannot be set Done until a proof attachment exists (enforced in the DB). */
   proof_required?: boolean;
   /** #2587: at most ONE record link (the DB refuses two, or one the caller cannot read). */
   procurement_id?: string | null;
   expense_claim_id?: string | null;
   material_request_id?: string | null;
+  /** #3850: the expiry document the task follows (one open task per document). */
+  expiry_document_id?: string | null;
 }
 
 /** The structure fields an edit (PM/Exec/Admin) supplies. project_id/org_id are never patched. */
@@ -89,12 +95,15 @@ export interface TaskPatch {
   priority?: TaskPriority | null;
   /** #2531: link / clear (null) the work order. Clear it before moving a task to another project. */
   work_order_id?: string | null;
+  /** #3847: mark / unmark the task as a check before its work order is issued. */
+  work_order_check?: boolean;
   /** #2531: require / stop requiring proof of completion. Never changes the task's status. */
   proof_required?: boolean;
   /** #2587: set / change / clear (null) the record link. The close columns are never client-writable. */
   procurement_id?: string | null;
   expense_claim_id?: string | null;
   material_request_id?: string | null;
+  expiry_document_id?: string | null;
 }
 
 /** Shape of a PostgREST/Postgres error we surface (only the fields we read). */
@@ -407,12 +416,14 @@ export async function createTask(input: TaskInput): Promise<TaskRow> {
       meeting_id: input.meeting_id ?? null, // 0206: the /action seam (PMO-native, like milestone_id)
       // #2531: PMO-native structure fields, sent only when stated so every other creator's payload is unchanged.
       ...(input.work_order_id ? { work_order_id: input.work_order_id } : {}),
+      ...(input.work_order_check ? { work_order_check: true } : {}),
       ...(input.proof_required ? { proof_required: true } : {}),
       ...(input.task_group_id ? { task_group_id: input.task_group_id } : {}), // #2679, managers only (DB-enforced)
       // #2587: a record link, only when stated.
       ...(input.procurement_id ? { procurement_id: input.procurement_id } : {}),
       ...(input.expense_claim_id ? { expense_claim_id: input.expense_claim_id } : {}),
       ...(input.material_request_id ? { material_request_id: input.material_request_id } : {}),
+      ...(input.expiry_document_id ? { expiry_document_id: input.expiry_document_id } : {}),
     })
     .select()
     .single();
@@ -452,7 +463,7 @@ export async function createTaskTree(
   place: { project_id: string; milestone_id: string | null; task_group_id?: string | null },
 ): Promise<void> {
   const rows: TaskInput[] = [];
-  const rootId = root ? crypto.randomUUID() : parentId;
+  const rootId = root ? root.id ?? crypto.randomUUID() : parentId;
   if (root) rows.push({ ...root, id: rootId! });
   const walk = (list: SubtaskDraft[], parent: string | null) => {
     for (const d of list) {
@@ -497,6 +508,7 @@ export async function createTaskTree(
     description: r.description || null,
     priority: r.priority ?? null,
     ...(r.work_order_id ? { work_order_id: r.work_order_id } : {}),
+    ...(r.work_order_check ? { work_order_check: true } : {}),
     ...(r.proof_required ? { proof_required: true } : {}),
     ...(r.task_group_id ? { task_group_id: r.task_group_id } : {}),
   })));
@@ -542,10 +554,12 @@ export async function updateTask(id: string, patch: TaskPatch, projectId?: strin
   if (patch.description !== undefined) next.description = patch.description || null; // OD-INT-9: "" → null
   if (patch.priority !== undefined) next.priority = patch.priority; // null clears
   if (patch.work_order_id !== undefined) next.work_order_id = patch.work_order_id; // null clears (#2531)
+  if (patch.work_order_check !== undefined) next.work_order_check = patch.work_order_check; // #3847
   if (patch.proof_required !== undefined) next.proof_required = patch.proof_required; // #2531
   if (patch.procurement_id !== undefined) next.procurement_id = patch.procurement_id; // null clears (#2587)
   if (patch.expense_claim_id !== undefined) next.expense_claim_id = patch.expense_claim_id;
   if (patch.material_request_id !== undefined) next.material_request_id = patch.material_request_id;
+  if (patch.expiry_document_id !== undefined) next.expiry_document_id = patch.expiry_document_id;
   const { data, error } = await supabase.from('tasks').update(next).eq('id', id).select('id');
   if (error) throwWrite(error);
   assertWriteLanded(data, 'Task not found or you do not have permission to edit it.');
@@ -684,6 +698,7 @@ export interface MyTask {
   procurement_id?: string | null;
   expense_claim_id?: string | null;
   material_request_id?: string | null;
+  expiry_document_id?: string | null;
   closed_by_record_type?: string | null;
   closed_by_record_status?: string | null;
 }
@@ -699,7 +714,7 @@ export interface MyTask {
 export async function listMyTasks(userId: string, client: typeof supabase = supabase, signal?: AbortSignal): Promise<MyTask[]> {
   const data = await fetchAllPages((from, to) => client
     .from('tasks')
-    .select('id, name, status, proof_required, assignee_id, project_id, meeting_id, work_order_id, start_date, end_date, priority, archived_at, procurement_id, expense_claim_id, material_request_id, closed_by_record_type, closed_by_record_status, work_order:work_orders!tasks_work_order_id_fkey(wo_number,title), project:projects!tasks_project_id_fkey(name, short_name)')
+    .select('id, name, status, proof_required, assignee_id, project_id, meeting_id, work_order_id, start_date, end_date, priority, archived_at, procurement_id, expense_claim_id, material_request_id, expiry_document_id, closed_by_record_type, closed_by_record_status, work_order:work_orders!tasks_work_order_id_fkey(wo_number,title), project:projects!tasks_project_id_fkey(name, short_name)')
     .eq('assignee_id', userId)
     .is('tombstoned_at', null)
     .order('created_at', { ascending: true })
@@ -723,6 +738,7 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     procurement_id?: string | null;
     expense_claim_id?: string | null;
     material_request_id?: string | null;
+    expiry_document_id?: string | null;
     closed_by_record_type?: string | null;
     closed_by_record_status?: string | null;
     project: { name: string; short_name?: string | null } | null;
@@ -748,27 +764,30 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     procurement_id: t.procurement_id ?? null,
     expense_claim_id: t.expense_claim_id ?? null,
     material_request_id: t.material_request_id ?? null,
+    expiry_document_id: t.expiry_document_id ?? null,
     closed_by_record_type: t.closed_by_record_type ?? null,
     closed_by_record_status: t.closed_by_record_status ?? null,
   }));
 }
 
 // ── #2587: tasks that follow a linked record ─────────────────────────────────────────────────────────────────
-export type RecordLinkType = 'procurement' | 'expense_claim' | 'material_request';
+export type RecordLinkType = 'procurement' | 'expense_claim' | 'material_request' | 'expiry_document';
 
-const LINK_COLUMN: Record<RecordLinkType, 'procurement_id' | 'expense_claim_id' | 'material_request_id'> = {
+const LINK_COLUMN: Record<RecordLinkType, 'procurement_id' | 'expense_claim_id' | 'material_request_id' | 'expiry_document_id'> = {
   procurement: 'procurement_id',
   expense_claim: 'expense_claim_id',
   material_request: 'material_request_id',
+  expiry_document: 'expiry_document_id',
 };
 
 /** The single record a task row follows, or null. */
 export function recordLinkOf(
-  t: Pick<TaskRow, 'procurement_id' | 'expense_claim_id' | 'material_request_id'>,
+  t: Pick<TaskRow, 'procurement_id' | 'expense_claim_id' | 'material_request_id'> & { expiry_document_id?: string | null },
 ): { type: RecordLinkType; id: string } | null {
   if (t.procurement_id) return { type: 'procurement', id: t.procurement_id };
   if (t.expense_claim_id) return { type: 'expense_claim', id: t.expense_claim_id };
   if (t.material_request_id) return { type: 'material_request', id: t.material_request_id };
+  if (t.expiry_document_id) return { type: 'expiry_document', id: t.expiry_document_id };
   return null;
 }
 

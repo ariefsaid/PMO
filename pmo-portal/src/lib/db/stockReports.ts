@@ -5,7 +5,7 @@ import { listItemTagNames, startTagRead, withStockItemTags, type ReadStockItemTa
 /** Quantities and money arrive as decimal strings from the read RPCs and stay strings (NFR-STK-007). Cost keys are absent below rank 20. */
 export interface StockOnHandRow {
   itemId: string; itemCode: string; itemName: string; unitCode: string; wholeOnly: boolean;
-  warehouseId: string; warehouseCode: string; warehouseName: string; warehouseKind: 'central' | 'site' | 'yard' | 'staging' | 'vendor';
+  warehouseId: string; warehouseCode: string; warehouseName: string; warehouseKind: 'central' | 'site' | 'yard' | 'staging' | 'vendor' | 'transit';
   qtyOnHand: string; valueOnHand?: string; avgCost?: string;
   /** Only on a vendor location: the linked vendor company's name, when it has one. */
   vendorName?: string;

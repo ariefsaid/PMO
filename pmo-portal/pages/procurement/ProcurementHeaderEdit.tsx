@@ -1,7 +1,8 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormActions } from '@/src/components/blocks/form/FormActions';
+import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FormGrid, useEntityForm } from '@/src/components/blocks/form';
 import { TextField, Combobox, SelectField, type ComboboxOption } from '@/src/components/blocks/fields';
@@ -49,6 +50,8 @@ export interface ProcurementHeaderEditProps {
   onError: (err: unknown) => void;
   /** Host-controlled close (the panel is opened from the RecordHeader Edit action). */
   onClose: () => void;
+  /** The host holds page exits (Back, links, reload) while the card has unsaved edits. */
+  onDirtyChange?: (dirty: boolean) => void;
   busy?: boolean;
 }
 
@@ -62,6 +65,7 @@ export const ProcurementHeaderEdit: React.FC<ProcurementHeaderEditProps> = ({
   onSave,
   onError,
   onClose,
+  onDirtyChange,
   busy,
 }) => {
   const { t } = useTranslation();
@@ -77,6 +81,12 @@ export const ProcurementHeaderEdit: React.FC<ProcurementHeaderEditProps> = ({
     idPrefix: 'pr-header-edit',
     module: 'procurement',
   });
+
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  useEffect(() => {
+    onDirtyChange?.(form.isDirty);
+    return () => onDirtyChange?.(false);
+  }, [form.isDirty, onDirtyChange]);
 
   const titleField = form.fieldProps('title');
 
@@ -180,12 +190,13 @@ export const ProcurementHeaderEdit: React.FC<ProcurementHeaderEditProps> = ({
           </FormGrid>
           <FormActions
             submitLabel={tc('headerEdit.save', 'Save procurement')}
-            onCancel={onClose}
+            onCancel={() => { if (form.isDirty) setConfirmDiscard(true); else onClose(); }}
             disabled={!form.canSubmit}
             loading={busy || form.isSubmitting}
           />
         </CardPad>
       </form>
+      <UnsavedChangesDialog open={confirmDiscard} onDiscard={() => { setConfirmDiscard(false); onClose(); }} onKeepEditing={() => setConfirmDiscard(false)} />
     </Card>
   );
 };

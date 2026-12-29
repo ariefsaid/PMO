@@ -95,7 +95,7 @@
             "date": "Isi tanggal BAST",
             "finalComplete": "BAST final mencantumkan setiap baris yang dipesan. Isi kuantitas, walaupun 0",
             "noLines": "Isi kuantitas yang diterima untuk setidaknya satu baris",
-            "quantity": "Setiap kuantitas yang diterima harus 0 atau lebih dengan paling banyak 3 angka desimal"
+            "quantity": "Setiap kuantitas yang diterima harus 0 atau lebih dengan paling banyak 3 angka desimal, contohnya {{example}}"
           },
           "final": "Ini BAST final",
           "finalHelp": "Mengonfirmasi BAST final menutup $t(common:terms.clientWorkOrder) pada kuantitas yang diterima.",
@@ -162,7 +162,7 @@
         "errors": {
           "belowAccepted": "BAST yang sudah dikonfirmasi telah menerima {{qty}} {{unit}}. Alokasi tidak boleh lebih rendah.",
           "removeAccepted": "BAST yang dikonfirmasi telah menerima {{qty}} {{unit}}, jadi alokasi ini tidak dapat dihapus.",
-          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal"
+          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal, contohnya {{example}}"
         },
         "frozen": "$t(common:terms.clientWorkOrder) ini berstatus {{status}}: alokasinya dibekukan.",
         "heading": "Baris kontrak",
@@ -173,15 +173,59 @@
         "readOnly": "Anda dapat melihat alokasi ini tetapi tidak dapat mengubahnya.",
         "remove": "Hapus",
         "removeRow": "Hapus {{item}}",
-        "save": "Simpan",
-        "saveRow": "Simpan {{item}}",
-        "subtitle": "Kuantitas yang diambil $t(common:terms.clientWorkOrder) ini dari kontrak. Setiap baris disimpan sendiri-sendiri; memesan lebih dari sisa diperbolehkan dan ditandai.",
-        "title": "Baris kontrak: {{wo}}"
+        "title": "Baris kontrak: {{wo}}",
+        "tabsLabel": "Tampilan baris kontrak",
+        "tabAdd": "Tambah dari kontrak",
+        "tabOrder": "Di $t(common:terms.clientWorkOrder) ini",
+        "searchLabel": "Cari kode atau uraian",
+        "add": "Tambah",
+        "addRow": "Tambah {{item}}",
+        "release": "Lepas",
+        "releaseRow": "Lepas {{item}}",
+        "alreadyOn": "Sudah di $t(common:terms.clientWorkOrder) ini",
+        "view": "Lihat",
+        "viewRow": "Lihat {{item}} di $t(common:terms.clientWorkOrder) ini",
+        "noMatch": "Tidak ada baris kontrak untuk “{{q}}”",
+        "noMatchHint": "Periksa ejaan, atau cari dengan sebagian kode, misalnya “A.2.1”.",
+        "clearSearch": "Hapus pencarian",
+        "statusSaved": "Tersimpan",
+        "statusEdited": "Diubah, belum disimpan",
+        "statusNew": "Baru, belum disimpan",
+        "statusFailed": "Gagal disimpan",
+        "pending_one": "{{count}} perubahan belum disimpan",
+        "pending_other": "{{count}} perubahan belum disimpan",
+        "noPending": "Tidak ada perubahan",
+        "saveAll_one": "Simpan {{count}} perubahan",
+        "saveAll_other": "Simpan {{count}} perubahan",
+        "saveAgain_one": "Simpan ulang {{count}} baris",
+        "saveAgain_other": "Simpan ulang {{count}} baris",
+        "partial": "{{ok}} dari {{all}} baris tersimpan. {{bad}} baris belum tersimpan.",
+        "retry": "Coba lagi",
+        "retryRow": "Coba lagi: {{item}}",
+        "acceptedFloor": "BAST menerima {{qty}} {{unit}}, batas bawah",
+        "footNote": "Baris disimpan satu per satu.",
+        "orderEmpty": "Belum ada baris di $t(common:terms.clientWorkOrder) ini. Tambahkan baris dari kontrak.",
+        "orderTabEmpty": "Tidak ada baris kontrak di $t(common:terms.clientWorkOrder) ini.",
+        "count_one": "{{n}} baris cocok dari {{total}} · menampilkan {{from}}–{{to}}",
+        "count_other": "{{n}} baris cocok dari {{total}} · menampilkan {{from}}–{{to}}",
+        "countAll_one": "{{total}} baris · menampilkan {{from}}–{{to}}",
+        "countAll_other": "{{total}} baris · menampilkan {{from}}–{{to}}",
+        "pageOf": "Halaman {{page}} dari {{pages}}",
+        "unsavedKept": "Baris yang belum disimpan tetap di sini tetapi tidak dapat disimpan sekarang.",
+        "typedNotAdded": "Ada kuantitas yang belum ditambahkan."
       },
       "quantities": {
         "counts": "{{lines}} baris · {{basts}} BAST",
         "summary": "Baris kontrak dan BAST: {{wo}}"
       }
+    },
+    "lineSearch": {
+      "label": "Cari kode atau uraian baris",
+      "count_one": "{{count}} baris cocok dari {{total}}",
+      "count_other": "{{count}} baris cocok dari {{total}}",
+      "noMatch": "Tidak ada baris untuk “{{q}}”",
+      "noMatchHint": "Periksa ejaan, atau cari sebagian kode, misalnya “A.3”.",
+      "clear": "Hapus pencarian"
     }
   }
 }

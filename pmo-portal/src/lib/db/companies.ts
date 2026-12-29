@@ -96,7 +96,8 @@ export async function listCompanyDirectoryDetails(companyIds: readonly string[],
 }
 
 /** The directory's display row for pickers/exports that must offer EVERY company. */
-export type CompanyOptionRow = Pick<CompanyRow, 'id' | 'name' | 'short_name' | 'type'>;
+export type CompanyOptionRow = Pick<CompanyRow, 'id' | 'name' | 'short_name' | 'type'>
+  & Partial<Pick<CompanyRow, 'vendor_code' | 'address'>>;
 
 /** One server page of the directory + the exact total matching the filter/search. */
 export interface CompanyDirectoryPage {
@@ -182,7 +183,7 @@ export async function listCompanyOptions(signal?: AbortSignal): Promise<CompanyO
   const rows = await fetchAllRowsByKeyset<CompanyOptionRow>((afterId, limit) => {
     let query = supabase
       .from('companies')
-      .select('id,name,short_name,type')
+      .select('id,name,short_name,type,vendor_code,address')
       .is('archived_at', null)
       .order('id', { ascending: true })
       .limit(limit);

@@ -21,11 +21,10 @@ const SDK_CONSENT_KEY = `__ph_opt_in_out_${POSTHOG_KEY}`;
 async function countPosthogRequests(
   page: import('@playwright/test').Page,
   run: (hits: string[]) => Promise<void>,
-  counts: (url: string) => boolean = () => true,
 ) {
   const hits: string[] = [];
   await page.route(PH_HOST, async (route) => {
-    if (counts(route.request().url())) hits.push(route.request().url());
+    hits.push(route.request().url());
     await route.abort();
   });
   await run(hits);
@@ -105,44 +104,47 @@ test('AC-CON-003 (in-session): opting out immediately flips the REAL SDK\'s own 
   expect(await readConsent()).toBe('0');
 });
 
-test('AC-CON-003: after opting out, navigation makes ZERO PostHog requests and the choice survives a reload', async ({ page }) => {
-  await page.goto('/privacy');
-  const toggle = page.getByRole('checkbox', { name: /usage analytics/i });
-
-  // From the opt-out on, nothing about the user's activity may reach PostHog. The allowed exception
-  // before the reload: the page open at opt-out ran init() while still opted in, and posthog-js may
-  // still fetch its remote settings (config.js, then the /config JSON fallback) and, from that answer,
-  // its own extension scripts (/static/*.js). Neither carries event data, and opt_out_capturing() does
-  // not stop them. Once the reloaded document commits, init() never runs, so no request of any kind.
-  const SETTINGS_OR_SCRIPT = /^\/(array\/[^/]+\/config(\.js)?|static\/[\w.-]+\.js)$/;
-  let optedOut = false;
-  let armed = false;
-  let reloaded = false;
-  page.on('framenavigated', (frame) => { if (armed && frame === page.mainFrame()) reloaded = true; });
-  const beforeReload: string[] = [];
-  const hits = await countPosthogRequests(page, async () => {
-    await toggle.check();
-    optedOut = true; // the opt-out runs synchronously in the click handler
-    await expect(toggle).toBeChecked();
-    await page.getByRole('link', { name: /^Terms$/ }).click();
-    await expect(page).toHaveURL(/\/terms$/);
-    await page.getByRole('link', { name: /^Privacy$/ }).click();
-    await expect(page.getByRole('checkbox', { name: /usage analytics/i })).toBeChecked();
-    // The reload's commit is the first main-frame navigation from here; the SPA clicks above are done.
-    armed = true;
-    await page.reload();
-    await expect(page.getByRole('checkbox', { name: /usage analytics/i })).toBeChecked();
-    await page.goto('/terms');
-    await page.goto('/privacy');
-    await page.waitForTimeout(2000);
-  }, (url) => {
-    if (reloaded) return true;
-    if (optedOut) beforeReload.push(url);
-    return false;
+test('AC-CON-003: after opting out, the open page and every later one make ZERO new PostHog requests, and the choice survives a reload', async ({ page }) => {
+  // The one request allowed to finish after the opt-out is one already on its way at that moment. The
+  // settings script is held open here so that this is a known request: it is under way when the person
+  // opts out, and its failure afterwards is what used to make posthog-js ask for its settings again.
+  const seen: string[] = [];
+  let failSettingsScript = () => {};
+  const optedOut = new Promise<void>((resolve) => { failSettingsScript = resolve; });
+  await page.route(PH_HOST, async (route) => {
+    const url = route.request().url();
+    seen.push(url);
+    if (/\/config\.js$/.test(new URL(url).pathname)) await optedOut;
+    await route.abort();
   });
 
-  expect(beforeReload.filter((url) => !SETTINGS_OR_SCRIPT.test(new URL(url).pathname)),
-    `expected no PostHog traffic after opt-out other than settings and SDK scripts, got: ${beforeReload.join(', ')}`).toEqual([]);
-  expect(hits, `expected no PostHog traffic after the reload, got: ${hits.join(', ')}`).toEqual([]);
+  // Not 'load': the held script may delay that event.
+  await page.goto('/privacy', { waitUntil: 'domcontentloaded' });
+  await expect
+    .poll(() => seen.some((url) => /\/config\.js(\?|$)/.test(url)), { message: 'the settings script must be on its way before the opt-out' })
+    .toBe(true);
+  const onItsWay = seen.length;
+  const newRequests = () => seen.slice(onItsWay);
+
+  const toggle = page.getByRole('checkbox', { name: /usage analytics/i });
+  await toggle.check();
+  await expect(toggle).toBeChecked();
+  failSettingsScript();
+
+  // The page that was open at the opt-out: longer than the library's 3-second event queue.
+  await page.getByRole('link', { name: /^Terms$/ }).click();
+  await expect(page).toHaveURL(/\/terms$/);
+  await page.getByRole('link', { name: /^Privacy$/ }).click();
+  await expect(page.getByRole('checkbox', { name: /usage analytics/i })).toBeChecked();
+  await page.waitForTimeout(4000);
+  expect(newRequests(), 'the open page must start no PostHog request after the opt-out').toEqual([]);
+
+  // After a reload init() never runs, so there is no request of any kind.
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: /usage analytics/i })).toBeChecked();
+  await page.goto('/terms');
+  await page.goto('/privacy');
+  await page.waitForTimeout(2000);
+  expect(newRequests(), 'no PostHog request may start after the reload').toEqual([]);
   await expect(page.getByRole('checkbox', { name: /usage analytics/i })).toBeChecked();
 });

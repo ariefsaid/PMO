@@ -3,14 +3,16 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ may: true, mayReopen: true, transition: vi.fn(), cancel: vi.fn(), reopen: vi.fn(), checks: [] as { name: string; status: string }[] }));
+const h = vi.hoisted(() => ({ may: true, mayReopen: true, transition: vi.fn(), cancel: vi.fn(), reopen: vi.fn(), checks: [] as { name: string; status: string }[], checksRead: 'ready' as 'ready' | 'pending' | 'error' }));
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (action: string, _entity: string, ctx?: { record?: { status?: string; closing_acceptance_id?: string | null } }) =>
     action === 'reopen'
       ? h.mayReopen && ctx?.record?.status === 'Closed' && !ctx?.record?.closing_acceptance_id
       : h.may,
 }));
-vi.mock('@/src/hooks/useWorkOrderChecks', () => ({ useWorkOrderChecks: () => ({ data: h.checks }) }));
+vi.mock('@/src/hooks/useWorkOrderChecks', () => ({ useWorkOrderChecks: () => ({
+  data: h.checksRead === 'ready' ? h.checks : undefined, isPending: h.checksRead === 'pending', isError: h.checksRead === 'error', refetch: vi.fn(),
+}) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({
   useWorkOrderMutations: () => ({
     transition: { mutate: h.transition, isPending: false },
@@ -30,7 +32,7 @@ const draft = { id: 'wo-1', project_id: 'p-1', status: 'Draft' as const, title: 
 const renderWith = (row: Row) => render(<ToastProvider><Harness row={row} /></ToastProvider>);
 
 describe('AC-WOC-002 issue or cancel a work order on its own page', () => {
-  beforeEach(() => { h.may = true; h.mayReopen = true; h.checks = []; h.transition.mockClear(); h.cancel.mockClear(); h.reopen.mockClear(); });
+  beforeEach(() => { h.may = true; h.mayReopen = true; h.checks = []; h.checksRead = 'ready'; h.transition.mockClear(); h.cancel.mockClear(); h.reopen.mockClear(); });
 
   it('issues a Draft the reader may issue, after a confirm', async () => {
     renderWith(draft);
@@ -44,6 +46,31 @@ describe('AC-WOC-002 issue or cancel a work order on its own page', () => {
     renderWith(draft);
     await userEvent.click(screen.getByRole('button', { name: 'Issue work order' }));
     expect(screen.getByTestId('wo-issue-open-checks')).toHaveTextContent('Still open: Permit checked');
+    expect(screen.getByRole('button', { name: 'Issue work order' })).toBeEnabled();
+  });
+
+  it('#3847 shows a loading line and keeps Issue disabled until the checks have loaded', async () => {
+    h.checksRead = 'pending';
+    const view = renderWith(draft);
+    await userEvent.click(screen.getByRole('button', { name: 'Issue work order' }));
+    expect(screen.getByText('Loading the checks…')).toBeInTheDocument();
+    const confirm = screen.getByRole('button', { name: 'Issue work order' });
+    expect(confirm).toBeDisabled();
+    await userEvent.click(confirm);
+    expect(h.transition).not.toHaveBeenCalled();
+    h.checksRead = 'ready';
+    h.checks = [{ name: 'Permit checked', status: 'To Do' }];
+    view.rerender(<ToastProvider><Harness row={{ ...draft }} /></ToastProvider>);
+    expect(screen.queryByText('Loading the checks…')).toBeNull();
+    expect(screen.getByTestId('wo-issue-open-checks')).toHaveTextContent('Still open: Permit checked');
+    expect(screen.getByRole('button', { name: 'Issue work order' })).toBeEnabled();
+  });
+
+  it('#3847 a failed read of the checks shows Retry and does not start blocking Issue', async () => {
+    h.checksRead = 'error';
+    renderWith(draft);
+    await userEvent.click(screen.getByRole('button', { name: 'Issue work order' }));
+    expect(screen.getByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Issue work order' })).toBeEnabled();
   });
 

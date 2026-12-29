@@ -18,6 +18,8 @@ const row = (over: Partial<SalesInvoiceRow>) => ({
 }) as SalesInvoiceRow;
 
 const hoisted = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   mode: 'native' as 'native' | 'erp' | undefined,
   getInvoice: vi.fn(),
   clientOptionsEnabled: [] as unknown[],
@@ -69,7 +71,7 @@ vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => hoisted.mod
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-16', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: [] }),
-  useClientCompanyOptions: (enabled?: boolean) => { hoisted.clientOptionsEnabled.push(enabled); return { data: [] }; },
+  useClientCompanyOptions: (enabled?: boolean) => { hoisted.clientOptionsEnabled.push(enabled); return { data: hoisted.customerOptions }; },
 }));
 vi.mock('@/src/hooks/useTasks', () => ({
   useAssignableProfiles: (opts?: { enabled?: boolean }) => { hoisted.profileReads.push(opts?.enabled); return { data: [] }; },
@@ -236,5 +238,26 @@ describe('AC-NBR-020 invoice record: a pending revenue mode holds only the actio
     expect(screen.getByLabelText('Group by')).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Columns' })).toBeEnabled();
     expect(screen.getByRole('tab', { name: 'Submitted' })).toBeInTheDocument();
+  });
+});
+
+describe('#3541 first content of an invoice record', () => {
+  const marker = () => document.querySelector('[data-first-content]')?.getAttribute('data-first-content');
+  it('is pending while the invoice loads and ready when it shows', async () => {
+    let answer!: (value: SalesInvoiceRow) => void;
+    hoisted.getInvoice.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    hoisted.list.data = [];
+    renderAt('/sales-invoices/inv-9');
+    expect(marker()).toBe('pending');
+    await vi.waitFor(() => expect(hoisted.getInvoice).toHaveBeenCalled());
+    answer(row({ id: 'inv-9', si_number: 'ACC-SINV-2026-00009' }));
+    expect((await screen.findAllByText(/ACC-SINV-2026-00009/)).length).toBeGreaterThan(0);
+    expect(marker()).toBe('ready');
+  });
+  it('does not mark a failed invoice', async () => {
+    hoisted.getInvoice.mockRejectedValue(new Error('network'));
+    renderAt('/sales-invoices/inv-missing');
+    await screen.findByText('Sales invoices could not be loaded.');
+    expect(marker()).toBeUndefined();
   });
 });

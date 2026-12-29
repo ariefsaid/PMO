@@ -1,4 +1,5 @@
 import React from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/shadcn/button';
@@ -7,7 +8,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { ProjectTreeContext } from './projectTreeState';
 
 /** QA PMO-013: a project row in the list opens to show its tasks. The panel and its task read load on the first open. */
-const ProjectTreePanel = React.lazy(() => import('./ProjectTreePanel'));
+const ProjectTreePanel = lazyWithPreload(() => import('./ProjectTreePanel'));
 
 const toggleId = (projectId: string) => `project-tree-toggle-${projectId}`;
 const panelId = (projectId: string) => `project-tree-${projectId}`;

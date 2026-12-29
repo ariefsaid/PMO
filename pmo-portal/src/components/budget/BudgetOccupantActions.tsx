@@ -1,6 +1,7 @@
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { rowActionName } from '@/src/lib/ui/rowActionName';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -83,10 +84,10 @@ export default function BudgetOccupantActions({
       {accounts.data.map((account) => (
         <span key={account || 'project'} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="budget-occupant-actions">
           {account && <span>{account}</span>}
-          <Button variant="ghost" size="sm" loading={useDraft.isPending && useDraft.variables === account} onClick={() => useDraft.mutate(account)}>
+          <Button variant="ghost" size="sm" aria-label={rowActionName(t('budgetOccupant.useAsDraft', 'Use the ERP figures as a draft'), account)} loading={useDraft.isPending && useDraft.variables === account} onClick={() => useDraft.mutate(account)}>
             {t('budgetOccupant.useAsDraft', 'Use the ERP figures as a draft')}
           </Button>
-          <Button variant="ghost" size="sm" loading={askToReplace.isPending && askToReplace.variables === account} onClick={() => askToReplace.mutate(account)}>
+          <Button variant="ghost" size="sm" aria-label={rowActionName(t('budgetOccupant.replace', 'Replace the ERP budget with this version'), account)} loading={askToReplace.isPending && askToReplace.variables === account} onClick={() => askToReplace.mutate(account)}>
             {t('budgetOccupant.replace', 'Replace the ERP budget with this version')}
           </Button>
         </span>

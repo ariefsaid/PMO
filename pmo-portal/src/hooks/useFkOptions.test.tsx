@@ -51,6 +51,16 @@ describe('useVendorOptions — vendor FK picker', () => {
     ]);
   });
 
+  it('#3859 carries the supplier code and address, so similar names can be told apart', async () => {
+    repo.company.listOptions.mockResolvedValue([
+      { id: 'v1', name: 'Harbor Electric Supply', type: 'Vendor', vendor_code: ' HES-014 ', address: 'Metro City' },
+    ]);
+    const { result } = renderHook(() => useVendorOptions(), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.data).toEqual([
+      { value: 'v1', label: 'Harbor Electric Supply', code: 'HES-014', address: 'Metro City' },
+    ]));
+  });
+
   it('E01-REQ-09: leaving cancels the unfinished vendor options read', () => {
     repo.company.listOptions.mockClear().mockReturnValueOnce(new Promise(() => {}));
     const { unmount } = renderHook(() => useVendorOptions(), { wrapper: wrapper() });

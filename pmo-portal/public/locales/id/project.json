@@ -325,7 +325,7 @@
         "save": "Simpan progres",
         "subtitle": "Kuantitas yang selesai s.d. bulan ini. Ini penilaian operasional, tidak pernah membuat invoice.",
         "errors": {
-          "quantity": "Setiap kuantitas selesai harus 0 atau lebih dengan paling banyak 3 angka desimal",
+          "quantity": "Setiap kuantitas selesai harus 0 atau lebih dengan paling banyak 3 angka desimal, contohnya {{example}}",
           "month": "Pilih bulan"
         },
         "title": "Catat progres",
@@ -339,7 +339,7 @@
         "dpAmount": "Nilai uang muka (belum termasuk PPN)",
         "noLines": "Tidak ada baris daftar kuantitas dalam cakupan ini.",
         "errors": {
-          "quantity": "Setiap kuantitas harus di atas 0 dengan paling banyak 3 angka desimal",
+          "quantity": "Setiap kuantitas harus di atas 0 dengan paling banyak 3 angka desimal, contohnya {{example}}",
           "noQuantity": "Isi kuantitas untuk setidaknya satu baris",
           "recoveryPct": "Isi persentase di atas 0 dan paling tinggi 100, dengan paling banyak 3 angka desimal",
           "dpAmount": "Isi uang muka di atas 0 dengan paling banyak 2 angka desimal"
@@ -378,7 +378,7 @@
         "unit": "Satuan",
         "errors": {
           "required": "Wajib diisi",
-          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal",
+          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal, contohnya {{example}}",
           "rate": "Isi harga 0 atau lebih dengan paling banyak 2 angka desimal"
         },
         "titleNew": "Tambah baris bill of quantities",
@@ -1425,7 +1425,9 @@
         "moveUp": "Naikkan"
       },
       "toast": {
-        "moved": "Tugas dipindahkan"
+        "moved": "Tugas dipindahkan",
+        "createdWithoutDependencies": "Tugas dibuat, tetapi tidak semua dependensi tersimpan",
+        "addDependenciesAgain": "Buka \"{{task}}\", pilih Ubah, lalu tambahkan lagi."
       },
       "addGrouping": "Tambah grup",
       "groupBy": {
@@ -1695,10 +1697,6 @@
     "download": "Unduh berkas"
   },
   "rateCatalogue": {
-    "previousItems": "Item sebelumnya",
-    "nextItems": "Item berikutnya",
-    "previousRates": "Riwayat tarif sebelumnya",
-    "nextRates": "Riwayat tarif berikutnya",
     "title": "Daftar tarif",
     "loading": "Memuat tarif…",
     "loadError": "Tarif tidak dapat dimuat.",
@@ -1711,16 +1709,34 @@
     "saveError": "Tidak dapat menyimpan. Coba lagi.",
     "empty": "Belum ada item tarif",
     "item": "Item",
-    "location": "Lokasi",
-    "rate": "Tarif",
-    "effective": "Berlaku mulai",
     "pickItem": "Item daftar tarif",
     "chooseLocation": "Pilih lokasi",
     "pricingDate": "Tanggal tarif",
     "unpricedReason": "Tidak ada tarif untuk lokasi pada tanggal ini.",
     "unpriced": "Belum ada tarif",
     "sourceUnavailable": "Lokasi tidak tersedia",
-    "noLocations": "Belum ada lokasi. Tambahkan lokasi."
+    "noLocations": "Belum ada lokasi. Tambahkan lokasi.",
+    "searchLabel": "Cari kode atau nama item",
+    "ratesPerLocation": "Tarif per lokasi",
+    "since": "sejak {{date}}",
+    "old": "Lama",
+    "noRate": "Belum ada tarif",
+    "searching": "Mencari…",
+    "countAll_one": "{{n}} item · menampilkan {{from}}–{{to}}",
+    "countAll_other": "{{n}} item · menampilkan {{from}}–{{to}}",
+    "match_one": "{{n}} item cocok · menampilkan {{from}}–{{to}}",
+    "match_other": "{{n}} item cocok · menampilkan {{from}}–{{to}}",
+    "matchOf_one": "{{n}} item cocok dari {{total}} · menampilkan {{from}}–{{to}}",
+    "matchOf_other": "{{n}} item cocok dari {{total}} · menampilkan {{from}}–{{to}}",
+    "noMatch": "Tidak ada item untuk “{{q}}”",
+    "noMatchHint": "Periksa ejaannya, atau cari sebagian kode, misalnya “A.2.1”.",
+    "clearSearch": "Hapus pencarian",
+    "olderRates": "Riwayat tarif lebih lama",
+    "newestRates": "Tarif terbaru",
+    "location": "Lokasi",
+    "rate": "Tarif",
+    "effective": "Berlaku mulai",
+    "pageOf": "Halaman {{page}} dari {{pages}}"
   },
   "autoSave": "Simpan otomatis",
   "executionPlan": "Rencana pelaksanaan",

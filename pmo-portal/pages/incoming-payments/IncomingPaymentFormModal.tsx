@@ -431,7 +431,7 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
             noun="invoice"
           />
           {native && !salesInvoiceField.value && (
-            <p className="text-sm text-muted-foreground sm:col-span-2">
+            <p className="text-sm text-muted-foreground col-span-full">
               {t('finance:receipts.onAccount.mode', 'No invoice chosen: this is recorded as a payment on account for the customer. You can apply it to invoices afterwards.')}
             </p>
           )}
@@ -458,8 +458,8 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
             localeAware
           />
           {(!odoo || withheldForSummary !== 0) && cashReceivedField}
-          {odoo && <div className="sm:col-span-2"><OdooJournalSelect value={journalField.value} onChange={journalField.onChange} id={journalField.id} label={t('finance:receipts.journalLabel', 'Received into')} /></div>}
-          <div className="sm:col-span-2">
+          {odoo && <div className="col-span-full"><OdooJournalSelect value={journalField.value} onChange={journalField.onChange} id={journalField.id} label={t('finance:receipts.journalLabel', 'Received into')} /></div>}
+          <div className="col-span-full">
             <Button
               variant="outline"
               className="touch-target"

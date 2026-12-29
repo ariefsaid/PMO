@@ -34,7 +34,8 @@ review list of everyone's weeks. Finance does not use timesheets.
    selected so you can try again.
 7. A week you already approved but that should not stand can be reopened from **Approved history
    and corrections** at the bottom of the page. It lists approved weeks from the last 90 days;
-   choose **Re-open for correction** and the week goes back to **Draft** for the person to edit.
+   choose **Re-open for correction**. A dialog names the person and the week and asks you to
+   confirm. The week then goes back to **Draft**, and it must be submitted and approved again.
    A week already sent to the accounting system shows **Already pushed to ERP: correction path
    coming** instead and cannot be reopened here.
 
@@ -114,8 +115,9 @@ lembar waktu.
    lagi.
 7. Pekan yang sudah Anda setujui tetapi tidak seharusnya berlaku bisa dibuka kembali dari
    **Riwayat persetujuan dan koreksi** di bagian bawah halaman. Daftar itu memuat pekan yang
-   disetujui dalam 90 hari terakhir; pilih **Buka kembali untuk koreksi** dan pekan kembali ke
-   **Draf** agar orang itu mengeditnya. Pekan yang sudah dikirim ke sistem akuntansi menampilkan
+   disetujui dalam 90 hari terakhir; pilih **Buka kembali untuk koreksi**. Sebuah dialog menyebut
+   orang dan pekannya, lalu meminta konfirmasi. Pekan itu kembali ke **Draf** dan harus diajukan
+   serta disetujui lagi. Pekan yang sudah dikirim ke sistem akuntansi menampilkan
    **Sudah dikirim ke ERP: jalur koreksi menyusul** dan tidak bisa dibuka kembali di sini.
 
 ## Hasilnya seperti apa

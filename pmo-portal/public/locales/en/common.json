@@ -734,7 +734,7 @@
     "listLabel": "{{nounPlural}}",
     "moreHidden": "Type to narrow ({{count}} more)",
     "empty": {
-      "withQuery": "No {{noun}} matches \"{{query}}\". Try a different search.",
+      "withQuery": "No {{noun}} matches “{{query}}”. Try a different search.",
       "bare": "Nothing is available to select yet. Check this field’s prerequisites or ask an administrator to add an option."
     },
     "clear": "Clear {{noun}}",
@@ -1450,7 +1450,7 @@
       "assessment": {
         "errors": {
           "month": "Choose a month",
-          "quantity": "Each quantity done to date must be 0 or more with at most 3 decimal places"
+          "quantity": "Each quantity done to date must be 0 or more with at most 3 decimal places, for example {{example}}"
         },
         "month": "Month",
         "note": "Note (optional)",
@@ -1494,7 +1494,7 @@
       "boqForm": {
         "description": "Description",
         "errors": {
-          "quantity": "Enter a quantity above 0 with at most 3 decimal places",
+          "quantity": "Enter a quantity above 0 with at most 3 decimal places, for example {{example}}",
           "rate": "Enter a rate of 0 or more with at most 2 decimal places",
           "required": "Required"
         },
@@ -1513,7 +1513,7 @@
         "errors": {
           "dpAmount": "Enter a down payment above 0 with at most 2 decimal places",
           "noQuantity": "Enter a quantity for at least one line",
-          "quantity": "Each quantity must be above 0 with at most 3 decimal places",
+          "quantity": "Each quantity must be above 0 with at most 3 decimal places, for example {{example}}",
           "recoveryPct": "Enter a percentage above 0 and at most 100, with at most 3 decimal places"
         },
         "kind": "Claim type",
@@ -2068,10 +2068,7 @@
       "editTitle": "Edit work order",
       "endDate": "End date",
       "errors": {
-        "inclusiveTaxTooLarge": "An inclusive order value already contains its tax, so the tax cannot be larger than the value itself",
-        "taxAmount": "Enter the tax amount (0 if there is no tax)",
         "titleRequired": "A title is required",
-        "treatmentRequired": "Choose whether the order value already includes tax",
         "value": "Enter the order value as a non-negative amount with at most 2 decimal places"
       },
       "newSubtitle": "Record the client’s purchase order against the project’s contract. It starts as a draft and draws down the contract only once it is issued.",
@@ -2541,7 +2538,7 @@
     "contextBar": {
       "accountMenu": "Account menu",
       "help": "Help",
-      "helpWhatsApp": "Contact support via WhatsApp",
+      "helpWhatsApp": "Help, contact support via WhatsApp",
       "legalAndSupport": "Legal & support",
       "openCommandPalette": "Open command palette",
       "privacy": "Privacy",
@@ -2989,7 +2986,7 @@
   "oauthConsent": {
     "allow": "Allow",
     "brand": "PMO Portal",
-    "decideError": "Your answer could not be sent.",
+    "decideError": "Your answer could not be sent. Check your connection and try again.",
     "deny": "Deny",
     "explain": "{{client}} will be able to read and change PMO records as you, with exactly your permissions. It can do nothing you cannot do yourself.",
     "loadError": "This sign-in request could not be loaded.",
@@ -3153,7 +3150,6 @@
     "name": "Name",
     "updated": "Updated",
     "myViews": "My Views",
-    "composeViewWithAI": "Compose view with AI",
     "composeWithAI": "Compose with AI",
     "newView": "New View",
     "couldNotLoadViews": "Views could not be loaded.",
@@ -3612,7 +3608,7 @@
   },
   "notFound": {
     "title": "Page not found",
-    "body": "The page you're looking for doesn't exist or has been moved.",
+    "body": "The page you’re looking for doesn’t exist or has been moved.",
     "back": "Back to Dashboard"
   }
 }

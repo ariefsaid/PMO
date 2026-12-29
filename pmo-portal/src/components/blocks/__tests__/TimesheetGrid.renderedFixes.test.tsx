@@ -226,3 +226,25 @@ describe('MP 7.10–7.12 TimesheetGrid rendered visual regressions', () => {
     expect(screen.getByText('Total harian (jam)')).toBeInTheDocument();
   });
 });
+
+describe('TimesheetGrid note label (#2440)', () => {
+  it.each(['en', 'id'] as const)('lays the note text over its own field, never over the label (%s)', async (locale) => {
+    mockViewport(true);
+    const i18n = await makeI18n(locale);
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter>
+          <TimesheetGrid days={enDays} rows={[sampleRows[0]]} notes={{ [sampleRows[0].id]: 'Inverter commissioning' }} editable onNoteChange={vi.fn()} />
+        </MemoryRouter>
+      </I18nextProvider>,
+    );
+    const field = screen.getByDisplayValue('Inverter commissioning');
+    const label = screen.getByText(locale === 'id' ? 'Catatan:' : 'Note:');
+    const overlay = screen.getByText('Inverter commissioning', { selector: '[aria-hidden="true"]' });
+    // The text is placed from the box that holds the field, so a longer label moves both.
+    expect(overlay.parentElement).toHaveClass('relative');
+    expect(overlay.parentElement).toContainElement(field);
+    expect(overlay.parentElement).not.toContainElement(label);
+    expect(overlay).toHaveClass('start-0');
+  });
+});

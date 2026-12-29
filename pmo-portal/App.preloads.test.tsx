@@ -440,7 +440,7 @@ it.each([
   ['/incidents/r1', ['incident', 'org', 'r1']],
   ['/incidents/r1/actions', ['incident', 'org', 'r1']],
   ['/site-reports/r1', ['daily-site-reports', 'org', 'detail', 'r1']],
-  ['/equipment/people/r1', ['people', 'org', 'r1']],
+  ['/people/r1', ['people', 'org', 'r1']],
 ])('a detail page %s starts its record read under the page key', (path, key) => {
   const client = new QueryClient();
   const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
@@ -497,7 +497,7 @@ it('W12 the material completion preload needs a valid work order id', () => {
 it('a person record starts its documents read with the person', () => {
   const client = new QueryClient();
   const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
-  preloadForPath('/equipment/people/r1', { orgId: 'org', client });
+  preloadForPath('/people/r1', { orgId: 'org', client });
   expect(prefetch.mock.calls.map(([query]) => query.queryKey)).toContainEqual(['document-expiry', 'org', 'subject', 'person', 'r1']);
   client.clear();
 });

@@ -1,6 +1,6 @@
 vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: () => null }));
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -15,6 +15,8 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
  * every money transition is asserted on the mutation call, never a real write.
  */
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }, { value: 'cust-2', label: 'Borealis Marine', sub: 'Client' }],
   submitMutate: vi.fn(async () => undefined),
   cancelMutate: vi.fn(async () => undefined),
   setReceivedDateMutate: vi.fn(async () => undefined),
@@ -62,7 +64,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }, { value: 'cust-2', label: 'Borealis Marine', sub: 'Client' }] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [
     { value: 'proj-1', label: 'Alpha Platform', contractualName: 'Alpha Platform', sub: 'ALP-01', clientId: 'cust-1', subjectToVat: true, taxRate: 12, archived: false },
     { value: 'proj-2', label: 'Beta Norates', contractualName: 'Beta Norates', sub: 'BNR-01', clientId: 'cust-1', subjectToVat: true, taxRate: null, archived: false },
@@ -327,7 +329,7 @@ describe('Sales invoices — floor (sales-invoices-list)', () => {
 
     await user.clear(screen.getByRole('searchbox', { name: 'Search sales invoices' }));
 
-    expect(screen.getByRole('table').textContent).toContain('INV-A');
+    await waitFor(() => expect(screen.getByRole('table').textContent).toContain('INV-A'));
   });
 
   it('DS-7: the invoice overdue longest is the first row, without any filter', () => {

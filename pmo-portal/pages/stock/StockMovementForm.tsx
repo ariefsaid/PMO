@@ -9,11 +9,12 @@ import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
-import { Combobox, NumberField, TextArea } from '@/src/components/blocks/fields';
+import { NumberField, TextArea } from '@/src/components/blocks/fields';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 import { StockReturnSourcePicker } from './StockReturnSourcePicker';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
+import { WorkItemSelect } from '@/src/components/stock/WorkItemSelect';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -32,9 +33,10 @@ import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useIsTwoStep } from '@/src/hooks/useStockTransfers';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
+import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import {
-  useIssuableWorkItems, useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
+  useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
 import { AppError } from '@/src/lib/appError';
@@ -59,28 +61,6 @@ const isMovement = (k: string | undefined): k is MovementKind => (KINDS as reado
 interface LineState { key: number; itemId: string | null; quantity: string; unitCost: string; boqItemId: string; sourceLineId: string; quality: QualityValue }
 const blankLine = (key: number): LineState => ({ key, itemId: null, quantity: '', unitCost: '', boqItemId: '', sourceLineId: '', quality: NO_QUALITY });
 
-/** Work-item picker for one issue line; its own component so the query is keyed by the chosen project. */
-const WorkItemSelect: React.FC<{ projectId: string; value: string; onChange: (v: string) => void; label: string; error?: string }> = ({ projectId, value, onChange, label, error }) => {
-  const { t } = useTranslation('stock');
-  const q = useIssuableWorkItems(projectId || undefined);
-  const options = (q.data ?? []).map((w) => ({ value: w.id, label: `${w.item_code} - ${w.description}`, wrapLabel: true }));
-  return (
-    <Combobox searchSurface="work-item-picker" module="stock"
-      label={label}
-      noun="work item"
-      required
-      value={value || null}
-      selectedOption={options.find((o) => o.value === value) ?? null}
-      onChange={onChange}
-      loadOptions={() => Promise.resolve(options)}
-      placeholder={q.isPending && projectId ? t('form.loading') : t('form.workItemPlaceholder')}
-      disabled={!projectId}
-      error={error ?? (q.isError ? t('form.loadFailed') : undefined)}
-    />
-
-  );
-};
-
 /** `aboveLines` is a receive-only setting row shown inside the form, above the Lines section. */
 const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLines }) => {
   const { t } = useTranslation('stock');
@@ -100,6 +80,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const twoStep = useIsTwoStep(); // #2690: a two-step organisation sends a transfer instead of posting it
 
   const warehouses = useStockWarehouses(false);
+  const everyWarehouse = useStockWarehouses(true); // the same read, archived kept: material may have been issued from one since archived
   const items = useStockItems(false);
   const units = useStockUnits(true);
   // Only a receipt prices its lines (a zero-cost tag fixes the cost), and only an issue or a return picks a project.
@@ -122,6 +103,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const [occurredOn, setOccurredOn] = useState('');
   const [note, setNote] = useState('');
   const [attribution, setAttribution] = useState<CostAttribution>(NO_ATTRIBUTION);
+  // The same read as the work-order picker, so the message after an issue can name the order it went to (#3854).
+  const issuedOrders = useProjectWorkOrders(projectId, kindNow === 'issue' && Boolean(attribution.workOrderId));
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
@@ -264,10 +247,15 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
     if (input) setConfirming(true); else focusFirstInvalid();
   }
   const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.name} · ${w.code}` : ''; };
+  // #2656: a return follows the warehouse its material was issued from; when the two differ, the form and the confirm dialog say so.
+  const sourceOf = (l: LineState) => pickedSources[l.sourceLineId] ?? (chosenSources.data ?? []).find((r) => r.id === l.sourceLineId);
+  const otherSources = kind === 'return' && warehouseId ? [...new Set(lines.map((l) => sourceOf(l)?.document.warehouse_id).filter((id): id is string => Boolean(id) && id !== warehouseId))] : [];
+  const issuedFrom = (id: string) => { const w = (everyWarehouse.data ?? []).find((x) => x.id === id); return w ? `${w.name} · ${w.code}` : t('warehouseField.unlisted', 'Location not in this list'); };
+  const warehouseDiffers = otherSources.length ? t('form.returnWarehouseDiffers', { from: otherSources.map(issuedFrom).join(', '), to: issuedFrom(warehouseId) }) : null;
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
     const check = needsCheck(l) ? ` (${t('quality.summary', { passed: typedQuantityText(l.quality.passed), rejected: typedQuantityText(l.quality.rejected) })})` : '';
-    return `${item ? `${item.name} · ${item.code}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
+    return `${item ? `${item.name} · ${item.code}` : ''}: ${typedQuantityText(l.quantity)} ${stockUnitCode(unitCodeOfLine(l), t)}${check}`.trim();
   });
 
   async function submit(post = true) {
@@ -280,7 +268,9 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
     try {
       const id = await create.mutateAsync({ input, post, clientRequestId: requestId.current, ...(offersAttribution ? { attribution } : {}) });
       requestId.current = crypto.randomUUID(); // a success mints the next submit's id; a failure keeps it for the retry
-      toast(post ? t('form.posted') : t('form.draftSaved'), heading, 'success');
+      const order = post ? issuedOrders.data?.find((w) => w.id === attribution.workOrderId) : undefined;
+      toast(post ? t('form.posted') : t('form.draftSaved'), order
+        ? t('form.issuedTo', 'Issued to {{order}}', { order: [order.wo_number, order.title].filter(Boolean).join(' - ') }) : heading, 'success');
       setSaved(true);
       const doneIds = post && kind ? MOVEMENT_JOBS[kind] : undefined;
       if (doneIds) safeTrack(() => trackJobDone(...doneIds));
@@ -360,15 +350,18 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
           <div data-testid="stock-movement-header">
           <FormSection legend={t('form.sections.where')}>
             <FormGrid className={kind === 'receive' || (kind === 'issue' && !needsProject) ? 'sm:max-w-[40%] sm:grid-cols-[minmax(0,1fr)]!' : undefined}>
-              <WarehouseField
-                label={kind === 'transfer' ? t('form.fromWarehouse') : t('form.warehouse')}
-                required
-                value={warehouseId}
-                onChange={(v) => { setWarehouseId(v); if (v && v === toWarehouseId) setToWarehouseId(''); }}
-                warehouses={usable}
-                placeholder={t('form.warehousePlaceholder')}
-                error={fieldErrors.warehouse}
-              />
+              <div className="min-w-0">
+                <WarehouseField
+                  label={kind === 'transfer' ? t('form.fromWarehouse') : t('form.warehouse')}
+                  required
+                  value={warehouseId}
+                  onChange={(v) => { setWarehouseId(v); if (v && v === toWarehouseId) setToWarehouseId(''); }}
+                  warehouses={usable}
+                  placeholder={t('form.warehousePlaceholder')}
+                  error={fieldErrors.warehouse}
+                />
+                {warehouseDiffers && <p role="status" className="mt-1 text-control" data-testid="return-warehouse-differs">{warehouseDiffers}</p>}
+              </div>
               {kind === 'transfer' && (
                 <WarehouseField
                   label={t('form.toWarehouse')}
@@ -408,7 +401,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
             {linesSettled && <div className="space-y-4">
               {lines.map((l, idx) => {
                 const n = lines.length > 1 ? ` ${idx + 1}` : '';
-                const src = pickedSources[l.sourceLineId] ?? (chosenSources.data ?? []).find((r) => r.id === l.sourceLineId);
+                const src = sourceOf(l);
                 return (
                   <FormLine key={l.key} surface="card" className="relative">
                     <FormGrid className="grid-cols-2 gap-x-3 sm:gap-x-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]!">
@@ -420,7 +413,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                           value={l.sourceLineId}
                           disabled={!projectId}
                           stale={staleSource(l.sourceLineId)}
-                          onChange={(v, s) => { setPickedSources((m) => ({ ...m, [v]: s })); setLine(l.key, { sourceLineId: v, itemId: s.item_id }); if (!warehouseId) setWarehouseId(s.document.warehouse_id); if (s.document.work_order_id && !attribution.workOrderId) setAttribution({ ...attribution, workOrderId: s.document.work_order_id }); }}
+                          onChange={(v, s) => { setPickedSources((m) => ({ ...m, [v]: s })); setLine(l.key, { sourceLineId: v, itemId: s.item_id }); setWarehouseId(s.document.warehouse_id); if (s.document.work_order_id && !attribution.workOrderId) setAttribution({ ...attribution, workOrderId: s.document.work_order_id }); }}
                           error={fieldErrors[`source${l.key}`]}
                         /></div>
                       ) : (
@@ -471,7 +464,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                       </div>
                     )}
                     {lines.length > 1 && (
-                      <Button type="button" variant="ghost" size="sm" className="absolute end-2 top-1.5 max-sm:min-h-11" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                      <Button type="button" variant="ghost" size="sm" className="absolute end-2 top-1.5 max-sm:min-h-11" aria-label={`${t('form.removeLine')}${n}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
                         <Icon name="trash" />
                         {t('form.removeLine')}
                       </Button>
@@ -515,7 +508,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
       <ConfirmDialog
         open={confirming}
         title={t(`form.confirmPost.title.${kind}`)}
-        description={<><span className="block">{t(`form.confirmPost.where.${kind}`, { from: placeName(warehouseId), to: placeName(toWarehouseId) })}</span><ul className="mt-2 list-disc pl-5">{summary.map((x, i) => <li key={i}>{x}</li>)}</ul><span className="mt-2 block">{t('form.confirmPost.undo')}</span></>}
+        description={<><span className="block">{t(`form.confirmPost.where.${kind}`, { from: placeName(warehouseId), to: placeName(toWarehouseId) })}</span>{warehouseDiffers && <span className="mt-2 block">{warehouseDiffers}</span>}<ul className="mt-2 list-disc pl-5">{summary.map((x, i) => <li key={i}>{x}</li>)}</ul><span className="mt-2 block">{t('form.confirmPost.undo')}</span></>}
         confirmLabel={t('form.confirmPost.confirm')}
         loading={create.isPending}
         onConfirm={() => { setConfirming(false); void submit(); }}

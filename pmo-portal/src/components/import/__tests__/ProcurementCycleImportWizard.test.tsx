@@ -732,3 +732,10 @@ it.each(['success', 'failure'] as const)('offers retry when a refreshed pending 
   await user.click(screen.getByRole('button', { name: /retry preview/i }));
   expect(await screen.findByText(/1 to create/)).toBeInTheDocument();
 });
+
+it('#2084 the drop area shows a ring while its hidden file input has focus', async () => {
+  renderWizard();
+  const input = screen.getByLabelText(/choose an \.xlsx file/i);
+  await waitFor(() => expect(input).toHaveFocus());
+  expect(input.closest('label')).toHaveClass('focus-within:ring-2', 'focus-within:ring-ring');
+});

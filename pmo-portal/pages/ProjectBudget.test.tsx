@@ -9,6 +9,7 @@ import React from 'react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider, useToast } from '@/src/components/blocks/Toast';
+import { AppError } from '@/src/lib/appError';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { BahasaProvider } from '@/test/bahasa';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -129,7 +130,7 @@ vi.mock('@/src/hooks/useBudget', () => ({
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => procurementsState }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => positionState }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: (opts?: { enabled?: boolean }) => { userReadGate.enabled = opts?.enabled !== false; return { data: [], isPending: false }; } }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: (enabled = true) => { userReadGate.enabled = enabled; return { data: [], isPending: false }; } }));
 vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false }) }));
 vi.mock('@/src/lib/repositories/budgetProjection', () => ({
   fetchActiveBudgetCategoryPhasing: vi.fn().mockResolvedValue({ years: {}, unphased: {} }),
@@ -839,6 +840,15 @@ describe('ProjectBudget version status display', () => {
     resetState();
   });
 
+  it('#2426: the line naming the version you look at gives its status in Bahasa', async () => {
+    budgetState.data = 0;
+    versionsState.data = [archivedVersion];
+    await financeTestI18n.changeLanguage('id');
+    renderPage();
+    expect(screen.getByText(/^Menampilkan Diarsipkan v0;/)).toBeInTheDocument();
+    expect(screen.queryByText(/Archived/)).not.toBeInTheDocument();
+  });
+
   it('shows Archived status in the Versions drawer', async () => {
     budgetState.data = 0;
     versionsState.data = [archivedVersion];
@@ -1259,7 +1269,7 @@ describe('ProjectBudget Active version actions', () => {
       { source_kind: 'account', fiscal_year: '2026', erp_budget_name: 'BUD-1', eligible: true, reason: 'eligible', push_state: 'pushed', erp_docstatus: 1 },
     ]);
     mockArchive
-      .mockRejectedValueOnce(new Error('An ERPNext Budget command is unsettled; retry after it completes.'))
+      .mockRejectedValueOnce(new AppError('an ERPNext Budget command is unsettled; retry the archive after it has completed', 'P0001'))
       .mockResolvedValueOnce({ cancelErp: false, liveTargetCount: 1, queuedCount: 0 });
     renderPage();
 
@@ -1380,7 +1390,24 @@ describe('ProjectBudget Active version actions', () => {
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(mockArchive).not.toHaveBeenCalled();
-    expect(await findToastAnnouncement('alert', /inventory unavailable/i)).toBeInTheDocument();
+    const announcement = await findToastAnnouncement('alert', /Check your connection and try again/i);
+    expect(announcement).not.toHaveTextContent(/inventory unavailable/i);
+  });
+
+  it('#2091: a failed archive says what to do next, with no raw error text', async () => {
+    budgetState.data = 4700000;
+    versionsState.data = [activeVersion];
+    mockListArchiveTargets.mockResolvedValue([]);
+    mockArchive.mockRejectedValueOnce(new AppError('Budget archive returned an invalid result', 'commit-rejected'));
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: /^(Manage versions|Kelola versi)$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Archive$/i }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /Archive version/i }));
+
+    const announcement = await findToastAnnouncement('alert', /did not go through\. Try again/i);
+    expect(announcement).toHaveTextContent('Action failed');
+    expect(announcement).not.toHaveTextContent(/invalid result|commit-rejected/i);
   });
 
   it('does not offer ERP cancellation when the active ERPNext v16 binding is unavailable', async () => {

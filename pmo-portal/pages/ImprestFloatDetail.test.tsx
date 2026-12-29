@@ -224,12 +224,12 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     expect(screen.getByRole('status', { name: 'Loading cash counts…' })).toBeInTheDocument();
   });
 
-  it('C13 identifies this float and shows its archived status', () => {
+  it('C13 names this float by its project, with no reference code, and shows its archived status', () => {
     h.floats = ok({ ...FLOAT, archived_at: '2026-11-01T00:00:00Z' });
     renderPage();
-    // The project names the float; the short identifier follows it.
+    // The project names the float; a piece of its database id tells the custodian nothing (#2401).
     expect(screen.getByRole('heading', { name: 'Site Alpha' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('record-header')).getByText('Ref. f1')).toBeVisible();
+    expect(within(screen.getByTestId('record-header')).queryByText(/f1/)).toBeNull();
     expect(screen.getByText('Archived')).toBeInTheDocument();
     expect(screen.queryByText('Active')).not.toBeInTheDocument();
   });
@@ -397,6 +397,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.position = ok({ ...POSITION, float_amount: 6000000, gap: 1000000 });
     renderPage();
     expect(within(screen.getByTestId('figure-gap')).getByText(/1,000,000/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('figure-gap')).getByText(/1M/)).toHaveAttribute('title', expect.stringContaining('1,000,000')); // #3849
     expect(screen.queryByText('Books do not balance')).toBeNull();
   });
 

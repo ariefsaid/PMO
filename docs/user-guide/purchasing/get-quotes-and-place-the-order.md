@@ -42,9 +42,9 @@ comparison and the chosen one together on the purchase.
    quote sets the purchase's value and supplier, and if it is above the approved amount the
    purchase goes back for approval. Confirm with **Select quote**.
 6. Record the order: choose **Record order**.
-   - If the purchase has no supplier yet, the app says **Choose the supplier first** and opens the supplier
-     choice on the **Files** tab. Choose the supplier, choose **Save supplier**, then record the order.
-   - The confirmation shows the amount and the supplier. It records the order; it does not send it
+   - If the purchase has no supplier yet, choose it in **Supplier (required)** at the top of the same
+     dialog. Search by name or code.
+   - The dialog shows the amount and the supplier. It records the order; it does not send it
      to the supplier. Confirm with **Record order**.
 7. The purchase is now at **Purchase order**. Add the supplier's own order or reference number with
    **Purchase order** in the ⋯ menu if you have it.
@@ -132,9 +132,9 @@ penawaran, perbandingannya, dan pilihan Anda di pembelian yang sama.
    penawaran terpilih menentukan nilai dan supplier pembelian, dan bila di atas jumlah yang
    disetujui, pembelian kembali untuk persetujuan. Konfirmasi dengan **Pilih penawaran**.
 6. Catat pesanan: pilih **Catat pesanan**.
-   - Bila pembelian belum punya supplier, aplikasi berkata **Pilih supplier dulu** dan membuka pilihan
-     supplier di tab **Berkas**. Pilih supplier-nya, pilih **Simpan supplier**, lalu catat pesanan.
-   - Konfirmasi menampilkan jumlah dan supplier. Ini mencatat pesanan; pesanan tidak dikirim ke
+   - Bila pembelian belum punya supplier, pilih di **Supplier (wajib)** di bagian atas dialog yang
+     sama. Cari dengan nama atau kode.
+   - Dialog menampilkan jumlah dan supplier. Ini mencatat pesanan; pesanan tidak dikirim ke
      supplier. Konfirmasi dengan **Catat pesanan**.
 7. Pembelian kini berstatus **Pesanan pembelian**. Tambahkan nomor pesanan atau referensi dari
    supplier dengan **Pesanan pembelian** di menu ⋯ bila Anda memilikinya.

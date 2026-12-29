@@ -28,6 +28,7 @@ import { statusVariantOf } from '@/src/lib/status/statusMap';
 import { useRevenueMode } from '@/src/hooks/useRevenueMode';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
+import { useClaimMovedNote } from '@/src/hooks/useBillingStages';
 import { odooOwnsRevenueTier } from '@/src/lib/adapterSeam/odoo/ownership';
 import { invoiceNumber, isPartlyPaid, receiptNumber } from '@/src/lib/revenue/nativeInvoice';
 import { salesInvoiceStatusLabel } from './sales-invoices/salesInvoiceListModel';
@@ -103,17 +104,13 @@ const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = fals
   const search = searchParams.get('q') ?? '';
   // #1461: the list status is URL-owned so a dashboard drill (`status=Paid&from&to`) lands on
   // exactly the receipts the Collected figure sums, and a copied link reproduces the view.
-  const [statusFilter, setStatusFilterState] = useState<StatusFilter>(() => {
-    const requested = searchParams.get('status');
-    return requested && ['All', 'Scheduled', 'Paid', 'Received', 'Cancelled'].includes(requested)
-      ? requested as StatusFilter
-      : 'All';
-  });
-  const setStatusFilter = (next: StatusFilter) => {
-    setStatusFilterState(next);
-    setQueryValue('status', next === 'All' ? '' : next);
-  };
+  const requestedStatus = searchParams.get('status');
+  const statusFilter: StatusFilter = requestedStatus && ['Scheduled', 'Paid', 'Received', 'Cancelled'].includes(requestedStatus)
+    ? requestedStatus as StatusFilter
+    : 'All';
+  const setStatusFilter = (next: StatusFilter) => setQueryValue('status', next === 'All' ? '' : next);
 
+  const claimMovedNote = useClaimMovedNote();
   const [formOpen, setFormOpen] = useState(false);
   const [initialInvoiceId, setInitialInvoiceId] = useState<string | undefined>();
   const [cancelTarget, setCancelTarget] = useState<IncomingPaymentRow | null>(null);
@@ -308,9 +305,9 @@ const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = fals
 
   if (!canView && !embedded) {
     return (
-      <div className="flex h-[calc(100vh-var(--header-h))] items-center justify-center px-4">
+      <div className="flex h-[calc(100dvh-var(--header-h))] items-center justify-center px-4">
         <div className="text-center">
-          <h2 className="text-heading font-semibold">{t('financeCopy.youDonTHaveAccessToIncomingPayments', "You don't have access to Incoming Payments")}</h2>
+          <h1 className="text-heading font-semibold">{t('financeCopy.youDonTHaveAccessToIncomingPayments', "You don't have access to Incoming Payments")}</h1>
           <p className="mt-2 text-muted-foreground">
             {t('financeCopy.theIncomingPaymentsListIsAvailableToFinanceProjectManagersAndExecutives', "The incoming payments list is available to Finance, Project Managers, and Executives.")}</p>
           <Button variant="outline" onClick={() => navigate('/')} className="mt-4">
@@ -406,6 +403,7 @@ const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = fals
       searchConfig={state !== 'loading' ? {
         value: search,
         onChange: (value) => setQueryValue('q', value),
+        settled: true,
         placeholder: t('financeCopy.searchPayments', 'Search payments…'),
         ariaLabel: t('financeCopy.searchIncomingPayments', 'Search incoming payments'),
         searchSurface: 'incoming-payments-list',
@@ -543,12 +541,13 @@ const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = fals
             const paidInvoice = native && input.salesInvoiceId
               ? (await Promise.resolve(refetchInvoiceList()).catch(() => null))?.data?.find((inv) => inv.id === input.salesInvoiceId && inv.pmo_native)
               : undefined;
+            const movedNote = await claimMovedNote(paidInvoice ?? (invoiceList ?? []).find((inv) => inv.id === input.salesInvoiceId));
             toast(paidInvoice
               ? t('finance:receipts.createdOnInvoice', 'Payment received. {{invoice}} is now {{status}}.', {
                 invoice: invoiceNumber(paidInvoice) ?? '',
                 status: salesInvoiceStatusLabel(isPartlyPaid(paidInvoice) ? 'PartlyPaid' : paidInvoice.status, (key, fallback) => t(key, fallback)),
               })
-              : t('financeCopy.paymentCreated', 'Payment created'), undefined, 'success');
+              : t('financeCopy.paymentCreated', 'Payment created'), movedNote, 'success');
             if (paidInvoice && initialInvoiceId === paidInvoice.id) onPaidFromInvoice?.();
           }}
         />

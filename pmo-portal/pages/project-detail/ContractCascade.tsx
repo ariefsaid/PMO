@@ -2,12 +2,11 @@ import { RetryButton } from './RetryButton';
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React from 'react';
 import { Figure } from '@/src/components/blocks/figures';
-import { ListFigureBandFrame, LIST_BAND_CELL_CLASS } from '@/src/components/templates/ListFigureBand';
+import { ListFigureBandFrame } from '@/src/components/templates/ListFigureBand';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
-import { ProgressBar } from '@/src/components/blocks/figures';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { TextHelp as Tooltip } from '@/src/components/blocks/HelpPopover';
 import { Drawer } from '@/src/components/templates/Drawer';
@@ -19,6 +18,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import { useBoqItems, useProjectBilling } from '@/src/hooks/useProgressBilling';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
@@ -28,6 +28,8 @@ import { useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
 import { formatNumberMax2, formatTableMoney } from '@/src/lib/format';
+import { cardMoney as shortAndExact } from '@/src/lib/cardMoney';
+import { MoneyStep } from './MoneyStep';
 import { selectContractInvoiceFigure } from '@/src/lib/projectFinances';
 import { contractBases, contractShare } from '@/src/lib/contractShares';
 import { outstandingIn, settlementFromFinanceBuckets, settlementIn, sumOutstanding } from '@/src/lib/invoiceSettlement';
@@ -36,6 +38,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectDrawdown from './ProjectDrawdown';
 
 import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { ContractLineSearch, MatchedCode, MatchedText } from './ContractLineSearch';
 type InvoiceRowWithWorkOrder = SalesInvoiceRow & { work_order_id?: string | null };
 
 interface UnorderedLine {
@@ -44,6 +47,7 @@ interface UnorderedLine {
   balance: number;
   allocations: import('@/src/lib/progressBilling').AllocationFacts[];
 }
+const UNORDERED_SEARCH_FIELDS = { code: (line: UnorderedLine) => line.item.item_code ?? '', text: (line: UnorderedLine) => line.item.description ?? '' };
 
 const qty = (n: number) => formatNumberMax2(n);
 
@@ -58,6 +62,8 @@ const BILLABILITY_STATE_ICONS = {
 
 export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: React.ReactNode; contractTools?: React.ReactNode; timeAndMaterials?: React.ReactNode }> = ({ project, children, contractTools, timeAndMaterials }) => {
   const tableMoney = (value: number) => formatTableMoney(value, project.currency) ?? String(value);
+  // A card shows the short amount; the exact one stays in its accessible name and its help (#3849).
+  const cardMoney = (amount: number) => { const { short, exact } = shortAndExact(amount, project.currency, (v) => formatTableMoney(v, project.currency)); return { value: short, exact }; };
   const { t } = useTranslation('project');
   const [searchParams, setSearchParams] = useSearchParams();
   const openRecordId = searchParams.get('open');
@@ -246,7 +252,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]">
+    <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]" data-first-content={firstContentState({ isPending: isCascadePending, isError: isCascadeError })}>
       {isCascadePending && (
         <section aria-label={t('projectDetail.cascade.title', 'Contract')} className="min-w-0">
           <ListState variant="loading" rows={6} section={t('projectDetail.cascade.title', 'Contract')} holdClass="min-h-44" />
@@ -268,22 +274,25 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
           {isCascadeError && <ListState variant="error" section={t('projectDetail.cascade.title', 'Contract')} holdClass="min-h-44" retrying={cascadeHold.retrying} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
           {showSummary && <React.Fragment key="contract-summary-content">
           <ListFigureBandFrame as="ol" framed aria-label={t('projectDetail.cascade.title', 'Contract')}>
-            <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={bases.itemsAreContract ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
+            <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} {...cardMoney(contractValue)} caption={contractBasis} detail={bases.itemsAreContract ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
             {hasReadingLayer && hasCustomerOrders && <>
-              <MoneyStep label={t('projectDetail.cascade.ordered', 'Ordered')} value={tableMoney(ordered)} percentage={contractShare(ordered, bases.net)} detail={t('projectDetail.cascade.source.ordered', 'Source: contract allocation quantities × contract rates.')} />
-              <MoneyStep label={t('projectDetail.cascade.delivered', 'Delivered')} value={tableMoney(delivered)} percentage={contractShare(delivered, bases.net)} detail={t('projectDetail.cascade.source.delivered', 'Source: quantities accepted on confirmed BASTs × contract rates.')} />
+              <MoneyStep label={t('projectDetail.cascade.ordered', 'Ordered')} {...cardMoney(ordered)} percentage={contractShare(ordered, bases.net)} detail={t('projectDetail.cascade.source.ordered', 'Source: contract allocation quantities × contract rates.')} />
+              <MoneyStep label={t('projectDetail.cascade.delivered', 'Delivered')} {...cardMoney(delivered)} percentage={contractShare(delivered, bases.net)} detail={t('projectDetail.cascade.source.delivered', 'Source: quantities accepted on confirmed BASTs × contract rates.')} />
             </>}
             {canViewMoney && !projectFinances.isPending && <MoneyStep
               label={t('projectDetail.cascade.invoiced', 'Invoiced')}
-              value={contractInvoiceFigure.amount === null ? '—' : tableMoney(Number(contractInvoiceFigure.amount))}
+              {...(contractInvoiceFigure.amount === null ? { value: '—' } : cardMoney(Number(contractInvoiceFigure.amount)))}
               percentage={invoiceRows.length > 0 ? invoicedShare : null}
               detail={t('projectDetail.cascade.source.invoiced', 'Invoices under the signed contract, in the contract currency and tax basis. Shown as unknown when an invoice currency or tax basis differs from the contract. The percentage is of the signed contract value.')}
             />}
             {canViewMoney && settlementReading !== null && !projectFinances.isPending && (settlement === null || settlement.balancesKnown) && <MoneyStep
               label={t('projectDetail.cascade.paid', 'Paid')}
-              value={settlement?.settled == null ? '—' : tableMoney(settlement.settled)}
+              {...(settlement?.settled == null ? { value: '—' } : cardMoney(settlement.settled))}
               percentage={invoiceRows.length > 0 ? contractShare(settlement?.settled ?? null, bases.withTax) : null}
-              caption={invoiceRows.length === 0 || settlement?.gross == null ? undefined : t('projectDetail.cascade.paidOfInvoiced', 'of {{amount}} invoiced, including tax', { amount: tableMoney(settlement.gross), interpolation: { escapeValue: false } })}
+              {...(invoiceRows.length === 0 || settlement?.gross == null ? {} : {
+                caption: t('projectDetail.cascade.paidOfInvoiced', 'of {{amount}} invoiced, including tax', { amount: cardMoney(settlement.gross).value, interpolation: { escapeValue: false } }),
+                captionExact: t('projectDetail.cascade.paidOfInvoiced', 'of {{amount}} invoiced, including tax', { amount: tableMoney(settlement.gross), interpolation: { escapeValue: false } }),
+              })}
               detail={t('projectDetail.cascade.source.paid', 'Source: invoice amount including tax, less the accounting balance outstanding.')}
             />}
           </ListFigureBandFrame>
@@ -388,7 +397,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
       {!isCascadeError && hasReadingLayer && unorderedRows.length > 0 && (() => {
         const columns: Column<UnorderedLine>[] = [
           { key: 'item', header: t('projectDetail.cascade.colItem', 'Item'), kind: 'primary', rowHeader: true, size: 560,
-            cell: (line) => <span>{line.item.item_code && <span className="mr-2 text-sm text-muted-foreground">{line.item.item_code}</span>}{line.item.description}</span> },
+            cell: (line) => <span>{line.item.item_code && <span className="mr-2 text-sm text-muted-foreground"><MatchedCode value={line.item.item_code} /></span>}<MatchedText value={line.item.description} /></span> },
           { key: 'contract', header: t('projectDetail.cascade.colContract', 'Contract'), align: 'num', kind: 'number',
             cell: (line) => <Tooltip content={t('projectDetail.cascade.source.contractQuantity', 'Source: priced contract line quantity.') }><span className="cursor-help tabular-nums">{qty(Number(line.item.quantity))} {line.item.unit}</span></Tooltip>,
             exportValue: (line) => Number(line.item.quantity) },
@@ -412,18 +421,28 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
           <section aria-labelledby="pd-not-ordered" className="panel-card min-w-0">
             <CardHead level={3} id="pd-not-ordered">{linesTitle}</CardHead>
             <CardPad className="pt-0">
-            <DataTable<UnorderedLine>
-              embedded
-              rows={unorderedRows}
-              columns={columns}
-              rowKey={(line) => line.key}
-              rowLabel={(line) => t('projectDetail.cascade.openUnorderedLine', 'Open {{item}} quantity history', { item: line.item.description })}
-              accessibleName={linesTitle}
-              onActivate={openBoqLine}
-              rowMenu={menu}
-              cardBelow={720}
-              tableId="project-detail-not-yet-ordered"
-            />
+            <ContractLineSearch rows={unorderedRows} fields={UNORDERED_SEARCH_FIELDS}>
+              {(view) => (
+                <>
+                  {view.control && <div className="mb-2 flex flex-col gap-1">{view.control}{view.count}</div>}
+                  <DataTable<UnorderedLine>
+                    embedded
+                    rows={view.rows}
+                    columns={columns}
+                    rowKey={(line) => line.key}
+                    rowLabel={(line) => t('projectDetail.cascade.openUnorderedLine', 'Open {{item}} quantity history', { item: line.item.description })}
+                    accessibleName={linesTitle}
+                    onActivate={openBoqLine}
+                    rowMenu={menu}
+                    cardBelow={720}
+                    tableId="project-detail-not-yet-ordered"
+                    state={view.noMatch ? 'empty' : undefined}
+                    filteredEmpty={view.filteredEmpty}
+                    {...view.paging}
+                  />
+                </>
+              )}
+            </ContractLineSearch>
             </CardPad>
           </section>
         );
@@ -461,26 +480,6 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
       </Drawer>}
 
     </div>
-  );
-};
-
-const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | null; caption?: string; detail: string; lead?: boolean }> = ({ label, value, percentage, caption, detail, lead = false }) => {
-  return (
-    <li aria-label={`${label} ${value}${percentage == null ? '' : ` ${percentage}%`}${caption ? ` ${caption}` : ''}`} className={LIST_BAND_CELL_CLASS}>
-      <div className="block">
-        <Tooltip content={detail}>
-          <span className="block w-fit cursor-help text-sm text-muted-foreground">{label}</span>
-        </Tooltip>
-      </div>
-      <div className="block">
-        <Tooltip content={detail}><Figure tier={lead ? 'tile' : 'table'} className="block w-fit cursor-help text-foreground">{value}</Figure></Tooltip>
-      </div>
-      {percentage != null && percentage >= 0 && <span className="block w-full max-w-36">
-        <ProgressBar value={percentage} showValue compact aria-label={label} tone={percentage > 100 ? 'destructive' : 'neutral'} />
-      </span>}
-      {percentage != null && percentage < 0 && <span className="block text-sm tabular-nums text-muted-foreground">{percentage}%</span>}
-      {caption && <span className="block text-sm text-muted-foreground">{caption}</span>}
-    </li>
   );
 };
 

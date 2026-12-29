@@ -54,6 +54,7 @@
     "required": "Wajibkan bukti penyelesaian",
     "workOrder": "$t(common:terms.clientWorkOrder)",
     "noWorkOrder": "Tanpa $t(common:terms.clientWorkOrder)",
+    "workOrderCheck": "Pemeriksaan sebelum $t(common:terms.clientWorkOrder) terbit",
     "workOrderLoadingLink": "Memuat $t(common:terms.clientWorkOrder)…",
     "workOrderLoadFailedLink": "$t(common:terms.clientWorkOrder) tidak dapat dimuat",
     "workOrderUnavailableLink": "$t(common:terms.clientWorkOrder) tertaut tidak tersedia",
@@ -81,17 +82,23 @@
     "type": {
       "procurement": "Pembelian",
       "expense_claim": "Klaim biaya",
-      "material_request": "Permintaan material"
+      "material_request": "Permintaan material",
+      "expiry_document": "Dokumen"
     },
     "typeLower": {
       "procurement": "pembelian",
       "expense_claim": "klaim biaya",
-      "material_request": "permintaan material"
+      "material_request": "permintaan material",
+      "expiry_document": "dokumen"
     },
     "region": "Catatan terkait",
     "unreadable": "{{type}} · catatan terkait yang tidak dapat Anda lihat",
     "open": "Buka {{type}} {{label}}",
     "closedBy": "Ditutup otomatis: {{type}} berstatus {{status}}.",
+    "closedByDocument": {
+      "renewed": "Dokumen diperpanjang",
+      "archived": "Dokumen diarsipkan"
+    },
     "followUp": {
       "create": "Buat tugas tindak lanjut",
       "open": "Buka tugas tindak lanjut",
@@ -99,6 +106,8 @@
       "nameLabel": "Apa yang perlu ditindaklanjuti?",
       "namePlaceholder": "Misalnya: tagih supplier",
       "assigneeLabel": "Ditugaskan kepada",
+      "searchPeople": "Cari orang…",
+      "endDateLabel": "Tanggal selesai",
       "unassigned": "Belum ditugaskan",
       "save": "Buat tugas",
       "cancel": "Batal",

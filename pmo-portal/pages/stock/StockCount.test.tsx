@@ -11,6 +11,7 @@ import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
+import stockIdn from '@/public/locales/id/stock.json';
 import { pickOption } from '@/src/test/pickCombobox';
 
 const { master, documents, reports, workOrder, orgFx } = vi.hoisted(() => ({
@@ -184,9 +185,9 @@ describe('StockCount', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
   });
 
-  it('JOB-1122-11 a new count says before saving that a Project Manager posts any difference, not the keeper', async () => {
+  it('JOB-1122-11 a new count says before saving which roles post a difference, from the posting rule', async () => {
     renderAt('/stock/new/count', 'Engineer');
-    expect(await screen.findByTestId('stock-count-who-posts')).toHaveTextContent(/Project Manager or above posts it, not you/);
+    expect(await screen.findByTestId('stock-count-who-posts')).toHaveTextContent('someone else posts it: Material Coordinator, Finance, Project Manager, Executive or Admin.');
   });
 
   it('C16 an opened draft says it is being edited, and a new sheet does not', async () => {
@@ -282,7 +283,7 @@ describe('StockCount', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /Cable 4mm · CAB/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
-    expect(await screen.findByText(/Another person must post this/)).toBeInTheDocument();
+    expect(await screen.findByText('Another person must post this, not its author: Material Coordinator, Finance, Project Manager, Executive or Admin.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Post count/ })).toBeDisabled();
     fireEvent.submit(screen.getByTestId('stock-count-form'));
     expect(documents.create).not.toHaveBeenCalled();
@@ -762,5 +763,41 @@ describe('#3362 count sheet grid', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     expect(await screen.findByLabelText(/^Reason/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Reason for the difference/)).toBeNull();
+  });
+});
+
+it('#2445 prints the unit beside the system quantity and the variance in the language of the screen', async () => {
+  i18next.addResourceBundle('id', 'stock', stockIdn, true, true);
+  await i18next.changeLanguage('id');
+  onTestFinished(async () => { await i18next.changeLanguage('en'); });
+  documents.get.mockResolvedValue(draft({ lines: [{ ...draft().lines[0], item_id: 'i1', counted_quantity: '9', item: { code: 'CEM', name: 'Cement 50kg', unit: { code: 'bag', whole_only: true } } }] }));
+  reports.onHand.mockResolvedValue([{ ...onHand('i1', 'CEM', '10'), unitCode: 'bag' }]);
+  renderAt('/stock/documents/d1/edit');
+  await waitFor(() => expect(screen.getByTestId('system-1')).toHaveTextContent('10 sak'));
+  expect(screen.getByTestId('variance-1')).toHaveTextContent('-1 sak');
+});
+
+describe('StockCount moves focus to the first wrong field (#2082)', () => {
+  it('a refused count is focused, tied to its message and announced', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /Cable 4mm · CAB/);
+    const counted = screen.getByLabelText(/^Counted/);
+    await userEvent.type(counted, 'abc');
+    await userEvent.click(screen.getByRole('button', { name: /^Post count/ }));
+    const message = 'Enter the counted quantity (0 or more, up to 3 decimals).';
+    expect((await screen.findByText(message)).closest('[role="alert"]')).not.toBeNull();
+    expect(counted).toHaveAccessibleDescription(expect.stringContaining(message));
+    await waitFor(() => expect(counted).toHaveFocus());
+  });
+
+  it('a draft without a warehouse moves focus to the warehouse', async () => {
+    renderAt('/stock/new/count', 'Admin');
+    const warehouse = await screen.findByLabelText(/^Warehouse/);
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    await waitFor(() => expect(warehouse).toHaveFocus());
+    expect(warehouse).toHaveAttribute('aria-invalid', 'true');
   });
 });

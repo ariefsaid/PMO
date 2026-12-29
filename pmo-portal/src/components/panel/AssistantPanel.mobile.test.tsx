@@ -103,11 +103,9 @@ function renderMobilePanel(opts: RenderMobilePanelOptions = {}) {
       <MemoryRouter>
         {/* Shell background elements the panel makes inert on mobile */}
         <div id="main">Main content</div>
+        <div className="shell-skip"><a href="#main" data-shell-skip-link>Skip to main content</a></div>
         <div className="rail-persistent">Rail</div>
-        <div className="shell-header">
-          <a href="#main" data-shell-skip-link>Skip to main content</a>
-          Header
-        </div>
+        <div className="shell-header">Header</div>
         <AssistantPanel />
       </MemoryRouter>
     </Wrapper>,
@@ -136,6 +134,7 @@ describe('AssistantPanel — mobile modal path (D-A2-1, design-plan §1.2/§5.2)
     document.getElementById('main')?.removeAttribute('inert');
     document.querySelector('.rail-persistent')?.removeAttribute('inert');
     document.querySelector('.shell-header')?.removeAttribute('inert');
+    document.querySelector('.shell-skip')?.removeAttribute('inert');
   });
 
   it('mobile open → role="dialog" and aria-modal (not complementary)', () => {
@@ -184,7 +183,7 @@ describe('AssistantPanel — mobile modal path (D-A2-1, design-plan §1.2/§5.2)
     await waitFor(() => {
       const header = document.querySelector('.shell-header');
       expect(header).toHaveAttribute('inert');
-      expect(document.querySelector('[data-shell-skip-link]')?.closest('.shell-header')).toBe(header);
+      expect(document.querySelector('[data-shell-skip-link]')?.closest('[inert]')).not.toBeNull();
     });
   });
 

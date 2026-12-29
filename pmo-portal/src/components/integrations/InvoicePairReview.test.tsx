@@ -472,3 +472,15 @@ it.each([
   fireEvent.click(within(unknown).getByRole('button', { name: undoLabel }));
   expect(await screen.findByRole('dialog')).toHaveTextContent(warning);
 });
+
+it('#2093 the pair table names its column headers, scrolls inside its own named area and marks a missing value with a dash', async () => {
+  h.proposeInvoicePairs.mockResolvedValue([proposal(1, { customerName: null })]);
+  mount();
+  const table = await screen.findByRole('table');
+  for (const header of within(table).getAllByRole('columnheader')) expect(header).toHaveAttribute('scope', 'col');
+  expect(within(table).getByRole('cell', { name: '—' })).toBeInTheDocument();
+  const area = screen.getByRole('region', { name: '1 invoice' });
+  expect(area).toContainElement(table);
+  expect(area).toHaveClass('overflow-x-auto');
+  expect(area).not.toHaveClass('contents');
+});

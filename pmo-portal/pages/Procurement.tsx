@@ -4,7 +4,8 @@ import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useScopedPurchaseList } from '@/src/hooks/useScopedPurchaseList';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
@@ -64,8 +65,8 @@ import { GroupHeader } from '@/src/components/blocks/GroupHeader';
 import type { Tone } from '@/src/components/blocks/tone';
 
 import { type Column } from '@/src/components/templates/table';
-const ImportWizard = lazy<React.ComponentType<ImportWizardProps<NewProcurementInput>>>(() => import('@/src/components/import/ImportWizard').then((module) => ({ default: module.ImportWizard })));
-const ProcurementCycleImportWizard = lazy(() => import('@/src/components/import/procurementCycle/ProcurementCycleImportWizard').then((module) => ({ default: module.ProcurementCycleImportWizard })));
+const ImportWizard = lazyWithPreload<React.ComponentType<ImportWizardProps<NewProcurementInput>>>(() => import('@/src/components/import/ImportWizard').then((module) => ({ default: module.ImportWizard })));
+const ProcurementCycleImportWizard = lazyWithPreload(() => import('@/src/components/import/procurementCycle/ProcurementCycleImportWizard').then((module) => ({ default: module.ProcurementCycleImportWizard })));
 type StatusFilter = 'All' | 'Needs approval' | 'Open' | 'Ordered' | 'Vendor Invoiced' | 'Paid';
 type ProcurementRouteView = ProcurementView | 'grouped';
 
@@ -759,7 +760,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       desktopToolbarTestId="procurement-toolbar-row"
       mobileCountTestId="procurement-mobile-count"
     >
-      <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending && !initialHeadline) ? 'loading' : 'ready'}>
+      <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending && !initialHeadline) ? 'pending' : 'ready'}>
         <FigureHiddenLine />
         {/* #2497: one filter row for all three views — now the block's own toolbar above. */}
         {tab !== 'orphans' && ready && selectedStageLabel && currentView !== 'table' && (
@@ -796,7 +797,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               icon="cart"
               title={ownRequestsOnly ? t('empty.engineer.title', "You haven't raised any procurements yet") : copy.empty(tProcurement('recordPlural', 'procurements'))}
               sub={t('procurement:procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.')}
-              action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: () => navigate(newProcurementPath) } : undefined}
+              action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: () => navigate(newProcurementPath), create: true } : undefined}
             />
           )}
 

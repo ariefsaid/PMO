@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router';
 import type { TFunction } from 'i18next';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { figureAgreementFixture } from '@/src/test/fixtures/figureAgreement';
+import { DataTable } from '@/src/components/templates/table';
+import en from '@/public/locales/en/projects.json';
+import id from '@/public/locales/id/projects.json';
 import { projectTableColumns } from './projectTableColumns';
 
 /** #design-1115 round 3: the Project cell's clauses and the Contract column's shared tax basis. */
@@ -21,7 +24,68 @@ const columnsFor = (rows: ProjectWithRefs[], onOpen = vi.fn(), onPrefetch = vi.f
   viewerId: null, isAtRiskActual: () => false, onOpen, onPrefetch, t,
 });
 
+/** Reads the shipped projects locale file, so a legend is proved in the words people see. */
+const localeT = (messages: object) => ((key: string, fallback: string, values?: Record<string, unknown>) => {
+  const found = key.startsWith('projects:')
+    ? key.slice('projects:'.length).split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], messages)
+    : undefined;
+  return (typeof found === 'string' ? found : fallback).replace(/\{\{(\w+)\}\}/gu, (_m, name: string) => String(values?.[name] ?? ''));
+}) as unknown as TFunction;
+
 describe('Projects list columns', () => {
+  describe('#3710 the same columns from the first paint', () => {
+    const headers = (pending: boolean, canViewMoney: boolean) => {
+      const { tableColumns } = projectTableColumns({
+        filtered: [project], canViewMoney, viewerId: null, isAtRiskActual: () => false, onOpen: vi.fn(), t,
+        deliverySummary: pending ? undefined : {}, deliveryPending: pending, deliveryError: false,
+        // The money read never runs for a role that may not see money: it settles with no data.
+        projectMoney: pending || !canViewMoney ? undefined : {}, moneyPending: pending, moneyError: false,
+      });
+      const view = render(<MemoryRouter><DataTable rows={[project]} columns={tableColumns} rowKey={(p) => p.id} /></MemoryRouter>);
+      const names = screen.getAllByRole('columnheader').map((header) => header.textContent);
+      view.unmount();
+      return { names, sizes: Object.fromEntries(tableColumns.map((column) => [column.key, column.size])) };
+    };
+
+    it('keeps Progress and Budget used, at the same widths, when the figures arrive empty', () => {
+      const loading = headers(true, true);
+      const settled = headers(false, true);
+      for (const { names } of [loading, settled]) expect(names).toEqual(expect.arrayContaining(['Progress', 'Budget used']));
+      expect(settled.sizes).toEqual(loading.sizes);
+    });
+
+    it('never shows Budget used to a role that may not see money, and keeps Progress', () => {
+      for (const { names } of [headers(true, false), headers(false, false)]) {
+        expect(names).toContain('Progress');
+        expect(names).not.toContain('Budget used');
+      }
+    });
+  });
+
+  describe('#2410 the legend in plain words', () => {
+    const internal = { ...project, id: 'project-internal', status: 'Internal Project' } as ProjectWithRefs;
+    const spent = { ledgerBasis: 'pmo', hasActiveBudget: true, activeBudgetAmount: '100', activeBudgetCurrency: project.currency,
+      actuals: { currency: project.currency, total: '10', complete: true, excludesRestrictedRows: false, categories: [] },
+      budgetPosition: { currency: project.currency, budgetCurrency: project.currency, spent: '10', activeBudgetAmount: '100' } };
+    const note = (messages: object, rows: ProjectWithRefs[], money: object, delivery: object) => projectTableColumns({
+      filtered: rows, deliverySummary: delivery as never, deliveryPending: false, deliveryError: false,
+      projectMoney: money as never, moneyPending: false, moneyError: false, canViewMoney: true,
+      viewerId: null, isAtRiskActual: () => false, onOpen: vi.fn(), t: localeT(messages),
+    }).absenceNote;
+    const other = { ...project, id: 'project-other' } as ProjectWithRefs;
+    const done = { deliveryPct: 50, committedSpend: 0, budget: 100 };
+
+    it.each([
+      ['English', en, '— means no spending linked, no phases or no budget', '— means no phases', '— means internal project, no phases or no budget'],
+      ['Indonesian', id, '— berarti belum ada pengeluaran, belum ada fase atau belum ada anggaran', '— berarti belum ada fase', '— berarti proyek internal, belum ada fase atau belum ada anggaran'],
+    ])('names the reasons as a sentence in %s', (_language, messages, three, one, everyRowBlank) => {
+      expect(note(messages, [project, other], { [other.id]: spent }, { [other.id]: done })).toBe(three);
+      expect(note(messages, [project, other], { [project.id]: spent, [other.id]: spent }, { [other.id]: done })).toBe(one);
+      // Progress and Budget used stay on screen when every row is blank, so the legend explains their dash too.
+      expect(note(messages, [project, internal], {}, {})).toBe(everyRowBlank);
+    });
+  });
+
   it('gives both phone identifiers room to wrap, including a long code with no spaces', () => {
     const entry = { ...project, code: 'SPK20261216PROJECTREFERENCE1234567890' };
     const { mobileCardTitle } = columnsFor([entry]);

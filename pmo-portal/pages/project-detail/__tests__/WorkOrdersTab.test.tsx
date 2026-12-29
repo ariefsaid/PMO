@@ -15,7 +15,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
 import type { Role } from '@/src/auth/AuthContext';
@@ -50,8 +50,8 @@ const { listState, drawdownState, mutations, lineState, boqState, quantityMutati
 
 // #1457: the invoice-overdue figure is bounded by the org's business day (fixed here per test file).
 vi.mock('@/src/components/tasks/WorkOrderOpenTasks', () => ({ WorkOrderOpenTasks: () => null }));
-const checksState = vi.hoisted(() => ({ data: [] as { name: string; status: string }[] }));
-vi.mock('@/src/hooks/useWorkOrderChecks', () => ({ useWorkOrderChecks: () => ({ data: checksState.data }) }));
+const checksState = vi.hoisted(() => ({ data: [] as { name: string; status: string }[], isPending: false }));
+vi.mock('@/src/hooks/useWorkOrderChecks', () => ({ useWorkOrderChecks: () => ({ data: checksState.isPending ? undefined : checksState.data, isPending: checksState.isPending }) }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({
   useFxOrgDay: () => ({ day: '2026-06-01', isPending: false, isError: false, retry: vi.fn() }),
 }));
@@ -148,6 +148,7 @@ const row = (over: Partial<WorkOrderRow> = {}): WorkOrderRow =>
     ...over,
   }) as WorkOrderRow;
 
+const Address = () => <div data-testid="address">{useLocation().search}</div>;
 const renderTab = (role: Role = 'Project Manager', initialEntry = '/') => {
   realRole = role;
   return render(
@@ -155,12 +156,13 @@ const renderTab = (role: Role = 'Project Manager', initialEntry = '/') => {
       <ToastProvider>
         <WorkOrdersTabInClient projectId="p1" currency="USD" />
       </ToastProvider>
+      <Address />
     </MemoryRouter>,
   );
 };
 
 beforeEach(() => {
-  checksState.data = [];
+  checksState.data = []; checksState.isPending = false;
   listState.data = [];
   listState.isPending = false;
   listState.isFetching = false;
@@ -336,20 +338,27 @@ describe('the rows', () => {
     lineState.isPending = true;
     view.rerender(tree());
     expect(within(screen.getByRole('dialog')).getByLabelText(/SURVEY.*Route survey/)).toHaveValue('3.5');
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save SURVEY' })).toBeDisabled();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add SURVEY' })).toBeDisabled();
     lineState.isPending = false;
     lineState.isError = true;
     view.rerender(tree());
     expect(within(screen.getByRole('dialog')).getByLabelText(/SURVEY.*Route survey/)).toHaveValue('3.5');
     expect(within(screen.getByRole('dialog')).getByText(/couldn.t load order allocations/i)).toBeInTheDocument();
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save SURVEY' })).toBeDisabled();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add SURVEY' })).toBeDisabled();
     expect(quantityMutations.createLine.mutateAsync).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /retry/i }));
     expect(lineState.refetch).toHaveBeenCalled();
     lineState.isError = false;
     view.rerender(tree());
     expect(within(screen.getByRole('dialog')).getByLabelText(/SURVEY.*Route survey/)).toHaveValue('3.5');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save SURVEY' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add SURVEY' }));
+    // A staged line waits for the source too, and its quantity is still there when the source is back.
+    lineState.isError = true;
+    view.rerender(tree());
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save 1 change' })).toBeDisabled();
+    lineState.isError = false;
+    view.rerender(tree());
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save 1 change' }));
     expect(quantityMutations.createLine.mutateAsync).toHaveBeenCalledWith({ workOrderId: 'wo-1', boqItemId: 'b1', quantity: 3.5 });
   });
 
@@ -362,6 +371,7 @@ describe('the rows', () => {
     const view = render(tree());
     await user.click(screen.getByRole('button', { name: 'Actions for Phase 1 fabrication' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Allocate contract lines' }));
+    await user.click(within(screen.getByRole('dialog', { name: /Contract lines/ })).getByRole('tab', { name: /On this work order/ }));
     await user.click(within(screen.getByRole('dialog', { name: /Contract lines/ })).getByRole('button', { name: 'Remove SURVEY' }));
     lineState.isError = true;
     view.rerender(tree());
@@ -446,6 +456,16 @@ describe('authorization (UX gate; the RPCs are the authority)', () => {
     expect(screen.getByTestId('wo-issue-open-checks')).toHaveTextContent('Still open: Permit checked');
     await user.click(screen.getByRole('button', { name: /Issue work order/i }));
     expect(mutations.transition.mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it('#3847 the list\'s Issue confirm stays disabled with a loading line until the checks have loaded', async () => {
+    listState.data = [row()];
+    checksState.isPending = true;
+    const user = userEvent.setup();
+    renderTab();
+    await user.click(screen.getByRole('button', { name: /^Issue$/i }));
+    expect(screen.getByText('Loading the checks…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Issue work order/i })).toBeDisabled();
   });
 
   it('requires a current decision while an issue confirmation is open', async () => {
@@ -740,5 +760,29 @@ describe('over-commitment: the server refuses, the human answers, nothing auto-r
       expect(screen.queryByRole('button', { name: 'Acknowledge and issue' })).not.toBeInTheDocument(),
     );
     expect(mutations.transition.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('#2079 the order and status filters live in the address', () => {
+  const twoOrders = () => { listState.data = [row({ status: 'Closed' }), row({ id: 'wo-2', wo_number: 'WO-02', title: 'Phase 2 fabrication', status: 'Issued' })]; };
+
+  it('a link reopens the status and the order, and All leaves the address', async () => {
+    twoOrders();
+    const { unmount } = renderTab('Project Manager', '/?status=Issued');
+    expect(screen.queryByTestId('customer-order-wo-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('customer-order-wo-2')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'all');
+    expect(screen.getByTestId('address')).toBeEmptyDOMElement();
+    unmount();
+    renderTab('Project Manager', '/?order=wo-1');
+    expect(screen.getByTestId('customer-order-wo-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('customer-order-wo-2')).not.toBeInTheDocument();
+  });
+
+  it('an unknown status or order shows every order', () => {
+    twoOrders();
+    renderTab('Project Manager', '/?status=Nope&order=gone');
+    expect(screen.getByTestId('customer-order-wo-1')).toBeInTheDocument();
+    expect(screen.getByTestId('customer-order-wo-2')).toBeInTheDocument();
   });
 });

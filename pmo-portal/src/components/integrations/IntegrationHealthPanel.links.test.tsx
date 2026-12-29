@@ -24,3 +24,24 @@ describe('AC-2077 integration health links are router links', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/companies');
   });
 });
+
+describe('#2087 the health read announces its result once', () => {
+  const show = (state: unknown) => render(<MemoryRouter><IntegrationHealthPanel state={state as never} onRetry={vi.fn()} t={t} /></MemoryRouter>);
+
+  it('stays quiet while it is checking', () => {
+    show({ kind: 'loading' });
+    expect(screen.getByText('Checking outbound work status…')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+  it('announces a failed read', () => {
+    show({ kind: 'unavailable' });
+    expect(screen.getByRole('status')).toHaveTextContent('Outbound work status unavailable');
+  });
+  it('announces the counts from one region, however many need attention', () => {
+    show({ kind: 'available', health: { tier: 'erpnext', state_counts: { pending: 2, failed: 1, quarantined: 3, held: 4 } } });
+    const region = screen.getByRole('status');
+    for (const words of ['2 updates waiting to send', '1 failed update needs attention', '3 quarantined updates need attention', '4 held updates need attention']) {
+      expect(region).toHaveTextContent(words);
+    }
+  });
+});

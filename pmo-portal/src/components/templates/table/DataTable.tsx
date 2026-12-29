@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { ListPhoneSortContext } from './ListPhoneSortContext';
 import { cn } from '@/src/lib/ui/cn';
-import { ListState } from '@/src/components/blocks/ListState';
+import { ListState, type ActionSpec } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { firstTableRows, useFirstRows } from '@/src/hooks/useFirstRows';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -89,6 +89,8 @@ export interface Column<Row> {
   exportType?: 'number' | 'date' | 'text';
   /** Pin this column to the left edge while the table scrolls sideways (header, cells and total rows). */
   stickyLeft?: boolean;
+  /** Last column of the library grid only: keep its buttons in view at the right edge while the table scrolls sideways. */
+  stickyEnd?: boolean;
   /** Carried on the column list for the export seam only; never rendered (header, cell or card line). */
   exportOnly?: boolean;
   /**
@@ -203,8 +205,8 @@ interface DataTablePropsBase<Row> {
   toolbarStart?: React.ReactNode;
   emptyTitle?: string;
   emptySub?: React.ReactNode;
-  emptyAction?: { label: string; onClick: () => void };
-  /** Select outline when the page header already carries the create action. */
+  emptyAction?: ActionSpec;
+  /** Select outline when the page around the table already carries a filled action. */
   emptyActionVariant?: ButtonVariant;
   /** Empty copy and clear action when current filters exclude every row. */
   filteredEmpty?: FilteredEmptyOptions;
@@ -532,7 +534,7 @@ export function DataTable<Row>({
   const firstRows = useFirstRows(groupedRows.length, isDesktop ? firstTableRows(columns) : 8, wholeRows);
   const drawnRows = useMemo(() => (firstRows < groupedRows.length ? groupedRows.slice(0, firstRows) : groupedRows), [groupedRows, firstRows]);
   const groupToggle = (key: string, count: number) => (
-    <button type="button" aria-expanded={!collapsedGroups.has(key)} onClick={() => toggleGroup(key)}>
+    <button type="button" className="min-h-6" aria-expanded={!collapsedGroups.has(key)} onClick={() => toggleGroup(key)}>
       {groupLabel ? groupLabel(key) : <>{key}<span className="ml-2 font-normal text-muted-foreground">{count}</span></>}
     </button>
   );

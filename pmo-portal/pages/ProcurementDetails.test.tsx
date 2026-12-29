@@ -2715,3 +2715,29 @@ describe('procurement record header: held line, key facts, hidden figures', () =
     } finally { setPricesHidden(false, true); }
   });
 });
+
+describe('ProcurementDetails unsaved header edit (#2080)', () => {
+  const openEdit = async () => {
+    detailState.data = { ...draftByAlice };
+    renderPage();
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: /more procurement actions/i }));
+    fireEvent.click(await screen.findByTestId('edit-header'));
+  };
+  const leave = () => fireEvent.click(screen.getByRole('button', { name: /back to procurement/i, hidden: true }));
+
+  it('asks before Back drops a typed title, and Stay keeps it', async () => {
+    await openEdit();
+    const title = within(screen.getByTestId('header-edit-card')).getByLabelText(/title/i);
+    fireEvent.change(title, { target: { value: 'Typed title' } });
+    leave();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+    expect(title).toHaveValue('Typed title');
+  });
+
+  it('leaves an untouched header edit without a question', async () => {
+    await openEdit();
+    leave();
+    expect(screen.queryByRole('button', { name: 'Stay' })).not.toBeInTheDocument();
+  });
+});

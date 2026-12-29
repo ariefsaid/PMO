@@ -124,7 +124,7 @@ export const WaitsOnYou: React.FC<{
       <p data-testid={testId} className="flex min-h-11 flex-wrap items-center gap-x-2 text-control text-muted-foreground">
         <Icon name="circle-check" aria-hidden className="size-5 shrink-0" />
         <span>{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</span>
-        {emptyLink && <Link to={emptyLink.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{emptyLink.label}</Link>}
+        {emptyLink && <Link to={emptyLink.to} className="hit-target font-medium text-primary-text underline-offset-4 hover:underline">{emptyLink.label}</Link>}
       </p>
     );
   }
@@ -244,7 +244,7 @@ const FailedWaitItem: React.FC<{ row: WaitRow; band: boolean; onRetry: () => voi
   const copy = loadingCopy(ready ? i18n.language : undefined);
   return (
     <li role={retrying || row.retrying ? 'status' : 'alert'} className={cn('min-h-[84px] py-2.5', band && 'min-[900px]:px-[var(--panel-inset)] min-[900px]:first:pl-0 min-[900px]:last:pr-0')}>
-      <Link to={row.href} className="block break-words text-control font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{row.label}</Link>
+      <Link to={row.href} className="hit-target block break-words text-control font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{row.label}</Link>
       <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-foreground">
         <span className="flex items-center gap-2"><Icon name="alert" aria-hidden className="size-5 shrink-0 text-destructive" />{copy.valueFailed}</span>
         <Button variant="outline" size="sm" aria-disabled={retrying || row.retrying || undefined} onClick={retrying || row.retrying ? undefined : onRetry} className="bg-card max-sm:min-h-11 pointer-coarse:min-h-11">
@@ -490,7 +490,7 @@ export const ProjectRows: React.FC<{
   const firstExceptionIndex = sorted.findIndex((row) => row.offTrack);
   return (
     <Card data-testid={testId}>
-      <CardHead level={2} actions={allLink ? <Link to={allLink.to} className="inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{allLink.label}<Icon name="chev" className="size-4" /></Link> : undefined}>{title}</CardHead>
+      <CardHead level={2} actions={allLink ? <Link to={allLink.to} className="hit-target inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{allLink.label}<Icon name="chev" className="size-4" /></Link> : undefined}>{title}</CardHead>
       <div className={cn('px-[var(--panel-inset)] pb-2', (pending || error) && holdClass)}>
         {pending ? <ListState variant="loading" shape="items" rows={skeletonRows} section={title} className="max-[899px]:[&_[data-skeleton-shape]>div]:min-h-24" />
           : error ? <ListState variant="error" section={title} retrying={retrying} onRetry={onRetry} quiet />

@@ -1028,7 +1028,8 @@
   },
   "integrationStatus": {
     "connectedDateMissing": "Date not recorded",
-    "noListLink": "No list linked"
+    "noListLink": "No list linked",
+    "membersUnavailable": "Task owners could not be matched because the ClickUp members could not be read. The app tries again automatically."
   },
   "agentCost": {
     "noPromptTokens": "Cache hit-rate needs recorded prompt tokens.",
@@ -1053,7 +1054,7 @@
     "listsFailed": "Lists could not be loaded.",
     "unreachable": "Couldn't reach ClickUp. Check the connection, then retry.",
     "bindingsFailed": "Failed to load",
-    "bindingsFailedDetail": "Project bindings could not be loaded.",
+    "bindingsFailedDetail": "Project bindings could not be loaded. Check your connection, then retry.",
     "unlinkTitle": "Unlink from {{tier}}?",
     "unlinkBody": "Synced tasks are retained; syncing stops. You can relink later with the same or different settings.",
     "unlink": "Unlink from {{tier}}"
@@ -1411,6 +1412,7 @@
       "errTarget": "Use a whole number of days from 1 to 365, or leave it blank.",
       "required": "Required to be cleared",
       "heading": "Checklist items",
+      "openCount": "Checklist items ({{total}})",
       "manage": "Set the checklist items",
       "add": "Add item",
       "loadError": "The checklist items could not be loaded.",
@@ -1434,9 +1436,19 @@
       "heading": "Who is cleared",
       "loadError": "The people could not be loaded.",
       "emptyTitle": "No people in the register",
-      "emptySub": "Add people under People first; then their checklist appears here.",
+      "emptySub": "Add people under People first. Then their checklist appears here.",
+      "openPeople": "Open People",
       "progress": "{{done}} of {{total}} required",
-      "overdue": "Overdue: {{count}}"
+      "overdue": "Overdue: {{count}}",
+      "searchPlaceholder": "Search name or code",
+      "searchLabel": "Search people",
+      "matchCount_one": "{{count}} person matches",
+      "matchCount_other": "{{count}} people match",
+      "matchOf": "{{count}} of {{total}} people match",
+      "searching": "Searching…",
+      "noMatchTitle": "No people for “{{q}}”",
+      "noMatchSub": "Check the spelling, or try the person code, for example P-012.",
+      "clearSearch": "Clear search"
     },
     "cleared": "Cleared",
     "notCleared": "Not cleared",
@@ -1479,7 +1491,7 @@
       "openDocument": "Open the document",
       "addDocument": "Add the document",
       "fromDocument": "From the {{type}} document",
-      "noDocument": "No {{type}} document yet. Add it on the person’s record.",
+      "noDocument": "No {{type}} document yet.",
       "open": "Open checklist",
       "progress": "{{done}} of {{count}} done",
       "status": "Status",
@@ -1496,6 +1508,7 @@
       "select": "Select {{name}}",
       "selectAll": "Select all open items",
       "recordSelected": "Record {{count}} selected",
+      "selectedCount": "{{total}} selected",
       "recordMany": "Record {{count}} items"
     },
     "state": {

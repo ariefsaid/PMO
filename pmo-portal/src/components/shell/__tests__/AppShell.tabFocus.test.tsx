@@ -63,6 +63,25 @@ describe('#879 AppShell route-focus exemption for tab switches', () => {
     tree.unmount();
   });
 
+  it('#3858 keeps the field and the place when the first entry saves a new safety day', () => {
+    const SaveProbe = () => {
+      const navigate = useNavigate();
+      return <input aria-label="Report" onChange={() => navigate('/safety-days/sd1', { replace: true, state: withTabSwitchNavState(undefined) })} />;
+    };
+    render(
+      <MemoryRouter initialEntries={['/safety-days/new?workOrder=wo1&date=2026-03-10']}>
+        <AppShell rail={null} header={null}><SaveProbe /></AppShell>
+      </MemoryRouter>,
+    );
+    const scrollTo = vi.fn();
+    Object.defineProperty(screen.getByRole('main'), 'scrollTo', { configurable: true, value: scrollTo });
+    const field = screen.getByRole('textbox', { name: 'Report' });
+    field.focus();
+    fireEvent.change(field, { target: { value: 'Quiet start' } });
+    expect(field).toHaveFocus();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it('keeps search focus when list-return state is cleared by typing, but focuses main on a pathname change', () => {
     const SearchProbe = () => {
       const navigate = useNavigate();

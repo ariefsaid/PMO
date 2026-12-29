@@ -15,6 +15,8 @@ import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
  */
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   payments: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   invoices: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   exportXlsx: vi.fn(async () => undefined),
@@ -42,7 +44,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/auth/useAuth', () => ({

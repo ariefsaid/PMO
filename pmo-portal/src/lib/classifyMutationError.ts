@@ -47,6 +47,17 @@ import { parseRefusal } from './refusals';
 import { catalogueSentence } from './catalogueLookup';
 import { trackSaveFailed, trackBulkImportFailed } from './analytics';
 
+/**
+ * This file's own copy in the active language (#3878), with the English as the fallback. The keys live in `ui`: every signed-in
+ * route loads it (`SHARED_NAMESPACES`). Called at classification time, never at module load, so it follows a language switch.
+ * `classifyMutationError.i18n.test.tsx` fails on a sentence that is written here without a key.
+ */
+const t = (key: string, english: string): string => (i18next.isInitialized ? i18next.t(key, { defaultValue: english }) : english);
+
+const updateFailed = () => t('ui:mutationError.updateFailed', 'Update failed');
+/** True for the headline of an error the classifier has no better words for, in the active language. */
+export const isGenericHeadline = (headline: string): boolean => headline === updateFailed();
+
 /** Stable, PII-free classification slugs for the friction event (ADR-0067). Exported so bulk-loop
  *  call sites can build a per-classification tally for `trackBatchSaveFailed` (2026-07-27
  *  code-quality review #2) — the same classification `classifyMutationError` already computes,
@@ -204,11 +215,11 @@ const PURCHASE_RULE_DETAILS: ReadonlySet<string> = new Set([
   'purchase-move-has-journal-lines',
 ]);
 
-const POSTGRES_GENERATED_DETAIL: Record<string, string> = {
-  '23514': 'This change conflicts with the current document state. Refresh and try again.',
-  '42501': 'Your role does not allow this change. Ask an administrator if you think it should.',
-  '23505': 'Another record already uses one of these values. Change it and try again.',
-  '23503': 'Another record still refers to this one. Remove or reassign those references first, or archive it instead.',
+const POSTGRES_GENERATED_DETAIL: Record<string, () => string> = {
+  '23514': () => t('ui:mutationError.conflict', 'This change conflicts with the current document state. Refresh and try again.'),
+  '42501': () => t('ui:mutationError.noPermissionDetail', 'Your role does not allow this change. Ask an administrator if you think it should.'),
+  '23505': () => t('ui:mutationError.duplicateDetail', 'Another record already uses one of these values. Change it and try again.'),
+  '23503': () => t('ui:mutationError.inUseDetail', 'Another record still refers to this one. Remove or reassign those references first, or archive it instead.'),
 };
 
 /**
@@ -311,7 +322,7 @@ function refusalDetail(err: unknown): string | undefined {
 function saveRefusalLines(err: unknown): { headline: string; detail: string } | undefined {
   const r = parseRefusal(err);
   if (r?.family !== 'SAV') return undefined;
-  const headline = r.code === 'SAV_CHANGED' ? 'This record changed since you opened it. Nothing was saved.' : 'Nothing was saved.';
+  const headline = r.code === 'SAV_CHANGED' ? t('ui:mutationError.recordChanged', 'This record changed since you opened it. Nothing was saved.') : t('ui:mutationError.notSaved', 'Nothing was saved.');
   if (!i18next.isInitialized) return { headline, detail: '' };
   const lng = i18next.language;
   if (!i18next.hasResourceBundle(lng, 'refusals')) {
@@ -328,16 +339,16 @@ function saveRefusalLines(err: unknown): { headline: string; detail: string } | 
  * 23505. Both read the same to the user, who is told to open the task that exists.
  */
 const OPEN_TASK_FOR_RECORD = /an open task already exists for this record|tasks_(procurement|expense_claim|material_request)_open_uniq/;
-const TASK_RULE = 'A task rule applies';
+const taskRuleHeadline = () => t('ui:mutationError.taskRule', 'A task rule applies');
 /** Named row CHECKs: two links at once, a link on a task that requires proof (FR-RLT-019), reversed task and work order dates (#3484, #3485). */
-const ROW_CHECKS: Record<string, { headline: string; detail: string }> = {
-  tasks_end_on_or_after_start: { headline: TASK_RULE, detail: 'A due date must be on or after the start date.' },
-  work_orders_end_on_or_after_start: { headline: 'A work order rule applies', detail: 'An end date must be on or after the start date.' },
-  tasks_one_record_link: { headline: TASK_RULE, detail: 'A task can follow one record at a time.' },
-  tasks_record_link_no_proof: { headline: TASK_RULE, detail: 'A task that requires proof of completion cannot follow a record.' },
+const ROW_CHECKS: Record<string, () => { headline: string; detail: string }> = {
+  tasks_end_on_or_after_start: () => ({ headline: taskRuleHeadline(), detail: t('ui:mutationError.taskDates', 'A due date must be on or after the start date.') }),
+  work_orders_end_on_or_after_start: () => ({ headline: t('ui:mutationError.workOrderRule', 'A work order rule applies'), detail: t('ui:mutationError.workOrderDates', 'An end date must be on or after the start date.') }),
+  tasks_one_record_link: () => ({ headline: taskRuleHeadline(), detail: t('ui:mutationError.taskOneRecord', 'A task can follow one record at a time.') }),
+  tasks_record_link_no_proof: () => ({ headline: taskRuleHeadline(), detail: t('ui:mutationError.taskProofRecord', 'A task that requires proof of completion cannot follow a record.') }),
 };
 const rowCheckOf = (code: string | undefined, message: string) =>
-  code === '23514' ? Object.entries(ROW_CHECKS).find(([name]) => message.includes(name))?.[1] : undefined;
+  code === '23514' ? Object.entries(ROW_CHECKS).find(([name]) => message.includes(name))?.[1]() : undefined;
 
 export interface ClassifiedMutationError {
   /** The primary, human headline. */
@@ -373,7 +384,7 @@ export function classifyMutationError(
 ): ClassifiedMutationError {
   const noReply = isNoReplyError(err);
   // A lost reply is a timeout for the person: the same class and headline. The raw text ("Failed to fetch") is not product copy.
-  const rawDetail = noReply ? 'The connection dropped before the server replied.' : err instanceof Error ? err.message : 'An error occurred';
+  const rawDetail = noReply ? t('ui:mutationError.noReply', 'The connection dropped before the server replied.') : err instanceof Error ? err.message : t('ui:mutationError.unknown', 'An error occurred');
   const code = noReply
     ? 'REQUEST_TIMEOUT'
     : typeof (err as { code?: unknown })?.code === 'string'
@@ -384,10 +395,10 @@ export function classifyMutationError(
   const generated =
     code === '42501'
       ? isPostgresAuthored42501(rawDetail ?? '')
-        ? POSTGRES_GENERATED_DETAIL['42501']
+        ? POSTGRES_GENERATED_DETAIL['42501']()
         : undefined
       : code
-        ? POSTGRES_GENERATED_DETAIL[code]
+        ? POSTGRES_GENERATED_DETAIL[code]?.()
         : undefined;
   const detailOverride = code && context?.detailOverrides && Object.prototype.hasOwnProperty.call(context.detailOverrides, code)
     ? context.detailOverrides[code]
@@ -400,15 +411,15 @@ export function classifyMutationError(
     ? isPurchaseRule
       ? rawDetail
       : databaseDetails === 'm365-source-collision'
-      ? 'This entry already has a file or link; refresh and clear it before relinking.'
-      : POSTGRES_GENERATED_DETAIL['23514']
+      ? t('ui:mutationError.sourceCollision', 'This entry already has a file or link; refresh and clear it before relinking.')
+      : POSTGRES_GENERATED_DETAIL['23514']()
     : undefined;
   const taskRule = isTaskRule(code, rawDetail);
   const openTaskForRecord = code === '23505' && OPEN_TASK_FOR_RECORD.test(rawDetail);
   const rowCheck = rowCheckOf(code, rawDetail);
   const refusal = refusalDetail(err);
   const detail = detailOverride
-    ?? (openTaskForRecord ? 'This record already has an open task. Open it instead of creating another.' : undefined)
+    ?? (openTaskForRecord ? t('ui:mutationError.openTaskDetail', 'This record already has an open task. Open it instead of creating another.') : undefined)
     ?? rowCheck?.detail
     ?? refusal
     ?? (taskRule ? rawDetail : undefined) ?? safeCheckDetail ?? generated ?? rawDetail;
@@ -440,46 +451,46 @@ export function classifyMutationError(
   }
 
   if (rowCheck) return { headline: rowCheck.headline, detail, rawDetail, classification };
-  if (taskRule) return { headline: TASK_RULE, detail, rawDetail, classification };
+  if (taskRule) return { headline: taskRuleHeadline(), detail, rawDetail, classification };
 
   // #3194: the task-template functions name the line or the existing group after a stable prefix; show that part.
   const templateRule = /^TTPL_(TEMPLATE|APPLIED|RECORD):\s*(.+)$/s.exec(rawDetail);
   if (templateRule) {
-    const headline = templateRule[1] === 'APPLIED' ? 'Already created from this template'
-      : templateRule[1] === 'RECORD' ? "This template can't be used on that record" : 'The template needs a fix';
+    const headline = templateRule[1] === 'APPLIED' ? t('ui:mutationError.templateApplied', 'Already created from this template')
+      : templateRule[1] === 'RECORD' ? t('ui:mutationError.templateRecord', "This template can't be used on that record") : t('ui:mutationError.templateFix', 'The template needs a fix');
     return { headline, detail: templateRule[2], rawDetail, classification };
   }
 
   const saveRefusal = saveRefusalLines(err);
   if (saveRefusal) return { ...saveRefusal, rawDetail, classification };
 
-  if (openTaskForRecord) return { headline: 'A task is already open', detail, rawDetail, classification };
+  if (openTaskForRecord) return { headline: t('ui:mutationError.openTask', 'A task is already open'), detail, rawDetail, classification };
 
-  if (isPurchaseRule) return { headline: 'A purchase rule applies', detail, rawDetail, classification };
+  if (isPurchaseRule) return { headline: t('ui:mutationError.purchaseRule', 'A purchase rule applies'), detail, rawDetail, classification };
 
   // 22023 is also raised by other app paths with their own copy; only the rejection rule is mapped here.
   if (code === '22023' && /rejection comment required/i.test(rawDetail)) {
-    return { headline: 'Add a rejection comment', detail: 'Tell the requester why this purchase is rejected, then try again.', rawDetail, classification };
+    return { headline: t('ui:mutationError.rejectionComment', 'Add a rejection comment'), detail: t('ui:mutationError.rejectionCommentDetail', 'Tell the requester why this purchase is rejected, then try again.'), rawDetail, classification };
   }
 
   // #1607: 0749 refuses a PMO-only order on an ERP-owned purchase; a permission headline would misdescribe it.
   if (code === '42501' && rawDetail.includes('Record the purchase order to place the order there')) {
-    return { headline: 'Record the purchase order instead', detail, rawDetail, classification };
+    return { headline: t('ui:mutationError.recordPurchaseOrder', 'Record the purchase order instead'), detail, rawDetail, classification };
   }
 
   switch (code) {
     case 'P0001':
-      return { headline: "That move isn't allowed from the current stage.", detail, rawDetail, classification };
+      return { headline: t('ui:mutationError.moveNotAllowed', "That move isn't allowed from the current stage."), detail, rawDetail, classification };
     case '42501':
-      return { headline: "You don't have permission to do that.", detail, rawDetail, classification };
+      return { headline: t('ui:mutationError.noPermission', "You don't have permission to do that."), detail, rawDetail, classification };
     case '23505':
-      return { headline: 'That already exists.', detail, rawDetail, classification };
+      return { headline: t('ui:mutationError.duplicate', 'That already exists.'), detail, rawDetail, classification };
     case '23503':
-      return { headline: 'Still in use', detail, rawDetail, classification };
+      return { headline: t('ui:mutationError.inUse', 'Still in use'), detail, rawDetail, classification };
     case 'REQUEST_TIMEOUT':
-      return { headline: "Request timed out — we couldn't confirm whether it saved.", detail, rawDetail, classification };
+      return { headline: t('ui:mutationError.timedOut', "Request timed out — we couldn't confirm whether it saved."), detail, rawDetail, classification };
     default:
-      return { headline: 'Update failed', detail, rawDetail, classification };
+      return { headline: updateFailed(), detail, rawDetail, classification };
   }
 }
 

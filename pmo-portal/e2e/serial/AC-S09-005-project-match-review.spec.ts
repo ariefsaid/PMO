@@ -33,20 +33,21 @@ import { createClient } from '@supabase/supabase-js';
 import { login } from '../helpers';
 import { signInAdmin } from './_sarHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { laneIncomplete } from './_laneSettings';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
 const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? '';
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
-const BENCH_URL = process.env.ERPNEXT_BENCH_URL ?? '';
+const BENCH_URL = process.env.ERPNEXT_BENCH_URL ?? 'http://localhost:8080';
 const BENCH_KEY = process.env.ERPNEXT_BENCH_API_KEY ?? '';
 const BENCH_SECRET = process.env.ERPNEXT_BENCH_API_SECRET ?? '';
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const ADMIN_EMAIL = 'admin@acme.test';
 
-const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY && BENCH_URL && BENCH_KEY && BENCH_SECRET);
+const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY && BENCH_KEY && BENCH_SECRET);
 if (FUNCTIONS_URL && !READY) {
-  throw new Error('AC-S09-005: the served setup lane is up but its disposable ERP fixture env is incomplete — never a silent skip.');
+  throw new Error(laneIncomplete('AC-S09-005'));
 }
 test.skip(!READY, 'AC-S09-005 requires the prepared local served setup lane and disposable ERP binding.');
 test.setTimeout(180_000);

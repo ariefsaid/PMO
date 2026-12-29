@@ -1,5 +1,6 @@
 import { HomeSection } from './HomeSection';
 import React, { useCallback, useMemo } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { DashboardPage } from '@/src/components/templates/DashboardPage';
 import { WorkOrdersTile } from './WorkOrdersTile';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
@@ -41,7 +42,7 @@ import {
 
 /** "Menunggu Anda": the body's loaded height at each width. Only its loading and failed states take it. */
 const WAITS_HOLD = 'min-h-[114px] max-[899px]:min-h-[259px]';
-const PlanVsActualChart = React.lazy(() => import('./hub/company/PlanVsActualChart').then((m) => ({ default: m.PlanVsActualChart })));
+const PlanVsActualChart = lazyWithPreload(() => import('./hub/company/PlanVsActualChart').then((m) => ({ default: m.PlanVsActualChart })));
 const DELIVERY_PROJECT_STATUSES = new Set([...ON_HAND_STATUSES, ...INTERNAL_STATUSES]);
 /** #1461: the drill lands on exactly the figure's set — my delivery projects (the figure's
  *  universe is get_pm_dashboard_projects ∩ delivery statuses), so the URL carries both the
@@ -212,7 +213,7 @@ export const PMDashboard: React.FC = () => {
       holdClass="min-h-[378px] max-[899px]:min-h-[706px]"
       onRetry={() => void projectsQuery.refetch()}
       footer={budgetUseStatus}
-      allLink={{ to: projectsHref(userId), label: projectsPending || projectsError ? t('home.allProjectsBare', 'All projects') : t('home.allMine', 'All {{count}} projects', { count: projects.length }) }}
+      allLink={{ to: projectsHref(userId), label: projectsPending || projectsError || projects.length === 0 ? t('home.allProjectsBare', 'All projects') : t('home.allMine', 'All {{count}} projects', { count: projects.length }) }}
       emptyLabel={t('hub.pm.noProjects', 'No delivery projects assigned to you yet')}
       testId="pm-projects"
       deliveryPending={deliveryQuery.isPending && projects.length > 0}

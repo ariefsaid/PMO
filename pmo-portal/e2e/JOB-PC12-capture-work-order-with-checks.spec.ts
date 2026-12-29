@@ -3,6 +3,7 @@
 // check before it is issued is a task with an owner, found in that owner's My tasks and closed there with a note and
 // proof; the project manager issues it. A second Draft is cancelled with a reason and stays readable.
 import { expect, type Page } from '@playwright/test';
+import { ok, ORG_ID } from './support/jobFixtures';
 import { signInJourneyActor } from './support/seedSession';
 import { test } from './support/workOrderChecksFixture';
 import { openWorkOrderArea } from './support/workOrderArea';
@@ -28,7 +29,7 @@ test('JOB-PC12 the issuer captures a Draft and attaches the client document', as
   // 1. The issuer captures the client's work order as a Draft, with the client's reference.
   await signInJourneyActor(page, pcm.email, pcm.password);
   await page.goto(`/projects/${projectId}/orders`);
-  await page.getByRole('button', { name: 'New work order' }).first().click();
+  await page.getByRole('button', { name: 'New work order' }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel('Client reference').fill(`${run}/WO/001`);
   await form.getByLabel(/^Title/).fill(`${run} site works`);
@@ -152,6 +153,36 @@ test('JOB-PC12 the project manager issues a work order whose three checks are do
     .toBe('Issued');
 });
 
+test('JOB-PC12 the project manager sees the open checks before Issue can be pressed (#3847)', async ({
+  page,
+  checksFixture,
+}) => {
+  const { svc, run, pm, owners, projectId } = checksFixture;
+  const workOrderId = await checksFixture.draft();
+  await checksFixture.checks(workOrderId);
+  // A plain work task on the same Draft is not a check: the confirm does not name it.
+  const workTask = `${run} pour the slab`;
+  ok('work task', await svc.from('tasks').insert({ org_id: ORG_ID, project_id: projectId, work_order_id: workOrderId, name: workTask, status: 'To Do' }));
+  // Hold the read of this work order's checks, as a slow connection does.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(
+    (url) => url.pathname.endsWith('/rest/v1/tasks') && url.searchParams.has('project_id') && url.searchParams.get('work_order_id') === `eq.${workOrderId}`,
+    async (route) => { await held; await route.continue(); },
+  );
+  await signInJourneyActor(page, pm.email, pm.password);
+  await page.goto(`/work-orders/${workOrderId}`);
+  await page.getByRole('button', { name: 'Issue work order', exact: true }).first().click({ timeout: 20_000 });
+  const dialog = page.getByRole('dialog');
+  const confirm = dialog.getByRole('button', { name: 'Issue work order' });
+  await expect(dialog.getByText('Loading the checks…')).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  release();
+  for (const o of owners) await expect(dialog.getByTestId('wo-issue-open-checks')).toContainText(o.check, { timeout: 15_000 });
+  await expect(dialog.getByTestId('wo-issue-open-checks')).not.toContainText(workTask);
+  await expect(confirm).toBeEnabled();
+});
+
 test('JOB-PC12 the issuer cancels a second Draft with a readable reason', async ({
   page,
   checksFixture,
@@ -160,7 +191,7 @@ test('JOB-PC12 the issuer cancels a second Draft with a readable reason', async 
   // 5. A second captured Draft is cancelled with a reason, and stays readable with it.
   await signInJourneyActor(page, pcm.email, pcm.password);
   await page.goto(`/projects/${projectId}/orders`);
-  await page.getByRole('button', { name: 'New work order' }).first().click();
+  await page.getByRole('button', { name: 'New work order' }).click();
   await page
     .getByRole('dialog')
     .getByLabel(/^Title/)

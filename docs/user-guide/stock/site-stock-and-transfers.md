@@ -44,8 +44,11 @@ draft. Everyone can read stock.
   stock value).
 - **Stock → Ledger** lists every posted movement with its date, document, change and running
   balance.
-- The work order page shows **Stock for this work order**: received, moved elsewhere, issued, and
-  what is **on site** now — with client-supplied items marked as costing nothing.
+- The work order page shows **Stock for this work order**: received, moved elsewhere, taken out less
+  returned, and what is **on site** now — with client-supplied items marked as costing nothing.
+- **Material completion**, beside that heading, opens the material report. Each row reads as one sum:
+  **Issued** (what reached the work order), minus **Used**, plus **Returned**, plus or minus **Count
+  difference**, equals **Left**.
 - Posting an issue above a work item's planned quantity still posts, but the system flags it as
   **Over allowance**.
 

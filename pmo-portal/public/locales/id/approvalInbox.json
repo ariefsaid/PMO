@@ -108,5 +108,10 @@
     "failed": "{{count}} gagal",
     "held": "{{count}} ditahan"
   },
-  "reopenCut": "Hanya {{count}} minggu disetujui terbaru yang ditampilkan. Minggu yang lebih lama dalam periode ini tidak ditampilkan."
+  "reopenCut": "Hanya {{count}} minggu disetujui terbaru yang ditampilkan. Minggu yang lebih lama dalam periode ini tidak ditampilkan.",
+  "reopenConfirm": {
+    "title": "Buka kembali minggu yang sudah disetujui ini?",
+    "body": "{{person}}, {{week}}. Timesheet yang sudah disetujui ini kembali ke Draf. Timesheet harus diajukan dan disetujui lagi.",
+    "confirm": "Buka kembali minggu"
+  }
 }

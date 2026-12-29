@@ -1,13 +1,19 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLossBreakdown, type WinRateRange } from '@/src/hooks/useDashboard';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { LOSS_CLIENT_LIMIT, lostReasonLabel } from '@/src/lib/lostReasons';
 
 export const LossBreakdown: React.FC<{ range: WinRateRange; /** Inside its own card: no divider or top gap. */ bare?: boolean }> = ({ range, bare = false }) => {
   const { t } = useTranslation('lostReason');
   const { data, isError, isPending, refetch } = useLossBreakdown(range);
-  if (isPending) return null;
+  if (isPending) return (
+    <div data-testid="loss-breakdown-loading" aria-busy="true" className={bare ? 'grid gap-4' : 'mt-4 grid gap-4 border-t border-border pt-3'}>
+      {!bare && <Skeleton aria-hidden="true" className="h-5 w-40" />}
+      <div className="grid gap-1.5">{[0, 1, 2, 3].map((row) => <Skeleton key={row} aria-hidden="true" className="h-7 w-full" />)}</div>
+    </div>
+  );
   if (isError || !data) {
     return (
       <div data-testid="loss-breakdown-error" className="mt-3 flex items-center gap-2 text-control text-muted-foreground">

@@ -111,6 +111,13 @@ describe('My tasks — row actions carry their words (Director B6)', () => {
     expect(logTime).toHaveAttribute('href', '/timesheets?project=p-abc');
   });
 
+  it('the status box fills its own cell and never grows over Comments and Log time (#3849)', () => {
+    renderMyTasks();
+    const select = within(screen.getByRole('row', { name: /Wire the inverters/i })).getByRole('combobox', { name: /Wire the inverters/ });
+    expect(select).toHaveClass('w-full', 'min-w-0');
+    expect(select.className).not.toMatch(/w-auto|min-w-\[/);
+  });
+
   it('B6: the row keeps all three controls — the status select is untouched', () => {
     renderMyTasks();
     const row = screen.getByRole('row', { name: /Wire the inverters/i });

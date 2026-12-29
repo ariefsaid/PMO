@@ -39,7 +39,7 @@
       "required": "{{label}} is required.",
       "positive": "{{label}} must be greater than 0 with no more than 2 decimal places.",
       "nonnegative": "{{label}} cannot be negative and must have no more than 2 decimal places.",
-      "format": "{{label}} must use \"{{group}}\" to group thousands and \"{{decimal}}\" for decimals — for example {{example}}.",
+      "format": "{{label}} must use “{{group}}” to group thousands and “{{decimal}}” for decimals — for example {{example}}.",
       "quantityLabel": "Quantity",
       "unitPriceLabel": "Unit price"
     },
@@ -783,6 +783,7 @@
       "hint": "Leave blank to receive everything still open. Odoo refuses more than is open.",
       "line": "{{name}} (ordered {{qty}})",
       "invalid": "Enter a quantity above zero and no more than was ordered for {{name}}.",
+      "format": "Enter the quantity in your number format, with at most 3 decimals.",
       "fullUnavailable": "Line quantities are kept, but they cannot be submitted while line-level receipts are unavailable. Clear them to receive everything still open.",
       "retry": "Retry",
       "clearAll": "Clear quantities and receive all open items"

@@ -3,6 +3,8 @@ import { Figure } from '@/src/components/blocks/figures';
 import { useTranslation } from 'react-i18next';
 import { chartTheme } from '@/src/components/blocks/figures';
 import { formatCurrency } from '@/src/lib/format';
+import { cardMoney } from '@/src/lib/cardMoney';
+import { ExactAmount } from '@/src/components/blocks/figures/ExactAmount';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { cn } from '@/src/lib/ui/cn';
 import type { AgeingBuckets, PayablesAgeingBuckets } from '@/src/lib/finance/financePosition';
@@ -32,7 +34,7 @@ export interface AgeingStripProps {
   flush?: boolean;
   /** Compact legend for a list frame. */
   compact?: boolean;
-  /** Show the age amounts as joined cells with the chart below. */
+  /** Show the age amounts as joined cells with the chart below. The host panel has a 12px side inset (`px-3`): the cells span it, so their text starts on the heading edge. */
   band?: boolean;
   /** Show the age amounts as bordered cells (label above, amount below) with the chart under them: the Finance hub's look. A word in a label never breaks. */
   cells?: boolean;
@@ -55,6 +57,12 @@ const PAYABLE_STATUS_COLORS: Record<BucketKey, string> = {
   ...BUCKET_COLORS,
   d31_60: 'hsl(var(--warning) / 0.48)',
   d61_90: 'hsl(var(--warning) / 0.72)',
+};
+
+/** An amount on an age card: short on the card, exact on hover, focus and press (#3849). `cents` is the same sum the legend and bar use. */
+const CardAmount: React.FC<{ cents: number; currency: string }> = ({ cents, currency }) => {
+  const { short, exact } = cardMoney(cents / 100, currency, (amount) => formatCurrency(amount, currency));
+  return <span className="whitespace-nowrap"><ExactAmount value={short} exact={exact} /></span>;
 };
 
 export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, caption, ariaLabel, values, unknownCounts = {}, noDueDateCounts = {}, unknownTotal = 0, payablesStatusColors = false, flush = false, compact = false, band = false, cells = false }) => {
@@ -119,7 +127,7 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, caption
           <div key={currency} className="mb-4 min-w-0 last:mb-0">
             {/* One currency needs no name above its bar; the name is what tells a mixed chart's bars apart. */}
             {currencies.length > 1 && <div className="mb-1 text-control font-medium text-muted-foreground">{currency}</div>}
-            {band && <div data-testid={`ageing-legend-${currency}`}><ListFigureBand className="mb-2 rounded-md border border-border" items={bucketKeys.map((key, index) => {
+            {band && <div data-testid={`ageing-legend-${currency}`}><ListFigureBand className="-mx-3 mb-2 border-t border-border" items={bucketKeys.map((key, index) => {
               const amount = amounts[index] ?? 0;
               const unknown = unknownCounts[currency]?.[key] ?? 0;
               const noDueDateCount = kind === 'receivables' && key === 'noDueDate' ? noDueDateCounts[currency] ?? 0 : 0;
@@ -127,8 +135,8 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, caption
               return {
                 key,
                 testId: `ageing-bucket-${currency}-${key}`,
-                label: <span className="flex items-center gap-2"><span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: bucketColors[key] }} />{labels[key]}</span>,
-                value: unknown > 0 && amount === 0 ? unknownLabel : formatCurrency(amount / 100, currency),
+                label: <span className="flex items-center gap-2">{labels[key]}<span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: bucketColors[key] }} /></span>,
+                value: unknown > 0 && amount === 0 ? unknownLabel : <CardAmount cents={amount} currency={currency} />,
                 sub: <>{unknown > 0 && amount !== 0 && t('financeHub:hub.fix.ageing.plusUnknown', { defaultValue: '+ {{label}}', label: unknownLabel })}{noDueDateCount > 0 && <> {t('finance:area.ageingNoDueDateCount', { count: noDueDateCount, defaultValue_one: '{{count}} invoice', defaultValue_other: '{{count}} invoices' })}</>}</>,
               };
             })} /></div>}
@@ -144,7 +152,7 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, caption
                     <span className="block text-label text-muted-foreground [overflow-wrap:normal] [word-break:normal]">{labels[key]}</span>
                     {unknown > 0 && amount === 0
                       ? <span className="block text-control text-muted-foreground">{unknownLabel}</span>
-                      : <Figure className={cn('block whitespace-nowrap font-semibold', amount === 0 ? 'text-muted-foreground' : 'text-foreground')}>{formatCurrency(amount / 100, currency)}</Figure>}
+                      : <Figure className={cn('block whitespace-nowrap font-semibold', amount === 0 ? 'text-muted-foreground' : 'text-foreground')}><CardAmount cents={amount} currency={currency} /></Figure>}
                     {unknown > 0 && amount !== 0 && <span className="block text-label text-muted-foreground">{t('financeHub:hub.fix.ageing.plusUnknown', { defaultValue: '+ {{label}}', label: unknownLabel })}</span>}
                     {noDueDateCount > 0 && <span className="block text-label text-muted-foreground">{t('finance:area.ageingNoDueDateCount', { count: noDueDateCount, defaultValue_one: '{{count}} invoice', defaultValue_other: '{{count}} invoices' })}</span>}
                   </div>

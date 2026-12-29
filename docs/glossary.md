@@ -425,7 +425,7 @@ _Avoid_: "live connection" unqualified — always name the leg.
 
 **Project progress entry** — a dated monthly record of a project's percent complete and an optional note.
 
-**Material completion (issued, used, left)** — a work order's printable material report (#3132). *Issued* is what reached the work order, whether moved to its site store or issued directly; *used* is what was consumed from stock (issue entries); *left* is what remains at its site stores. Issued less used, plus returns and counted differences, equals left, so issued never reads 0 after a move to the site store. The warning that compares the issued share with the work order's progress reads the same issued figure.
+**Material completion (issued, used, left)** — a work order's printable material report (#3132). *Issued* is what reached the work order, whether moved to its site store or issued directly; *used* is what was consumed from stock (issue entries); *left* is what remains at its site stores. Issued less used, plus returns and counted differences, equals left, so issued never reads 0 after a move to the site store. The stock table on the Material tab shows another figure, *taken out, less returned* (#3848). The warning that compares the issued share with the work order's progress reads the same issued figure.
 
 **Work order** — a client's purchase order against a project, with an order value, tax basis and a Draft, Issued, Closed or Cancelled status; it is the commitment that billing and acceptance run against.
 
@@ -709,7 +709,8 @@ of a work order.
 
 **Check before issue** (work order) — something one named person must answer before a Draft work order is issued: a task on the Draft
 with an owner and a due date, closed by its owner with a note and proof. A check never blocks Issue; the Issue confirm names the
-checks still open (#2898).
+checks still open (#2898). The task carries the mark "Check before the work order is issued". A work task without the mark is not
+listed as a check and is not named in the confirm (#3847).
 
 **Standard checks for a new work order** — the organisation's "Checks" task template, applied automatically when a work order is
 captured as a Draft (#3194). Each check names a job role and a number of days.

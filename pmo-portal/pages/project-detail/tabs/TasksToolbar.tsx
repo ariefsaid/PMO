@@ -34,7 +34,7 @@ export const TasksHeaderMenus: React.FC<{
   toolbarMenuOpen: boolean;
   setToolbarMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
   showArchived: boolean;
-  setShowArchived: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowArchived: (next: boolean) => void;
   onClearSelection: () => void;
   /** Absent inside a work order, whose tab has no project setup card to scroll to (#3282). */
   integrationsRef?: React.RefObject<HTMLDivElement | null>;
@@ -57,7 +57,7 @@ export const TasksHeaderMenus: React.FC<{
         <EllipsisIcon aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-48">
-        <DropdownMenuCheckboxItem checked={showArchived} onCheckedChange={() => { setShowArchived((value) => !value); onClearSelection(); }}>
+        <DropdownMenuCheckboxItem checked={showArchived} onCheckedChange={() => { setShowArchived(!showArchived); onClearSelection(); }}>
           {showArchived ? t('projectDetail.tasks.hideArchived', 'Hide archived') : t('projectDetail.tasks.showArchived', 'Show archived')}
         </DropdownMenuCheckboxItem>
         {integrationsRef && (

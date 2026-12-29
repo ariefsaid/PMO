@@ -1,4 +1,5 @@
-import React, { useCallback, useDeferredValue, useMemo, useState, useEffect, useRef } from 'react';
+import React, { useCallback, useDeferredValue, useMemo, useReducer, useState, useEffect, useRef } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -11,6 +12,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { useTasks, useTaskMutations, useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useTaskSourceIssues } from '@/src/hooks/useTaskSourceIssues';
 import { useMilestones } from '@/src/hooks/useMilestones';
@@ -30,8 +32,8 @@ import { IDLE_PENDING_PUSH, type PendingPushState } from '@/src/lib/adapterSeam/
 import { recordLinkOf, type ProjectTabTask, type TaskStatus, type TaskPatch } from '@/src/lib/db/tasks';
 
 // The Gantt chart and the ReUI calendar (~100 KB) are heavy; only their own views pay for them.
-const ProjectGantt = React.lazy(() => import('../ProjectGantt'));
-const TaskCalendarView = React.lazy(() => import('./TaskCalendarView').then((m) => ({ default: m.TaskCalendarView })));
+const ProjectGantt = lazyWithPreload(() => import('../ProjectGantt'));
+const TaskCalendarView = lazyWithPreload(() => import('./TaskCalendarView').then((m) => ({ default: m.TaskCalendarView })));
 import TaskBoard from './TaskBoard';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import MilestoneGroupedList, { type TaskRowMenuItem, type TaskSelection } from './MilestoneGroupedList';
@@ -52,8 +54,8 @@ import {
 } from './tasksListView';
 
 import { cycleSort, useColumnVisibility, type SortState } from '@/src/components/templates/table';
-const TaskRecordDrawer = React.lazy(() => import('./TaskRecordDrawer'));
-const TaskFormModal = React.lazy(() => import('./TaskFormModal'));
+const TaskRecordDrawer = lazyWithPreload(() => import('./TaskRecordDrawer'));
+const TaskFormModal = lazyWithPreload(() => import('./TaskFormModal'));
 /** The column factory needs a tree for its cells only: the chooser asks for the labels, not the fold state. */
 const EMPTY_TREE: TaskTreeView = { depths: new Map(), rollups: new Map(), collapsed: new Set(), onToggle: () => undefined };
 
@@ -207,7 +209,16 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const [bulkClearDueDate, setBulkClearDueDate] = useState(false);
   const [bulkPending, setBulkPending] = useState(false);
   const [toolbarMenuOpen, setToolbarMenuOpen] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  // #2079: Show archived and the search live in the address like the chips below.
+  const setListParam = useCallback((key: 'archived' | 'q', value: string) => {
+    setSearchParamsRef.current((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value); else next.delete(key);
+      return next;
+    }, { replace: true });
+  }, []);
+  const showArchived = searchParams.get('archived') === 'true';
+  const setShowArchived = useCallback((next: boolean) => setListParam('archived', next ? 'true' : ''), [setListParam]);
   // #3278/#3283: the three chips live in the address (?status= ?wo= ?assignee=), so a reload keeps
   // them and an SPK's task list can arrive filtered by `?wo=`.
   // Keyed by value: opening a task writes `?open=`, which must not look like a filter change (it
@@ -222,7 +233,9 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     clearSelection();
     setSearchParams(taskListViewToParams(next, searchParams), { replace: true });
   }, [clearSelection, searchParams, setSearchParams]);
-  const [searchText, setSearchText] = useState('');
+  const searchText = searchParams.get('q') ?? '';
+  const [searchResetKey, resetSearchBox] = useReducer((n: number) => n + 1, 0);
+  const onSearchText = useCallback((value: string) => { setListParam('q', value); clearSelection(); }, [clearSelection, setListParam]);
   const integrationsRef = useRef<HTMLDivElement>(null);
 
   // Structure write = the row's creator or a delivery manager. `canEditTask` is the per-row answer.
@@ -673,8 +686,10 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }, [assignableProfiles, t, workOrderId, workOrderLabels]);
   const clearFilters = useCallback(() => {
     clearSelection();
-    setSearchText('');
-    setSearchParams(taskListViewToParams(EMPTY_TASK_LIST_VIEW, searchParams), { replace: true });
+    resetSearchBox();
+    const next = taskListViewToParams(EMPTY_TASK_LIST_VIEW, searchParams);
+    next.delete('q');
+    setSearchParams(next, { replace: true });
   }, [clearSelection, searchParams, setSearchParams]);
   // The column chooser needs one stable column list; the tree changes the cells, never the four columns.
   const chooserColumns = useMemo(() => buildColumns(EMPTY_TREE), [buildColumns]);
@@ -691,7 +706,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       onFilter: setFilterState,
       filterDefs,
       searchText,
-      onSearchText: (value) => { setSearchText(value); clearSelection(); },
+      onSearchText,
+      searchResetKey,
       groupMode,
       onGroupMode: setGroupMode,
       columnsConfig: view === 'list' ? columnVisibility.columnsConfig : undefined,
@@ -702,7 +718,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     return workOrderId
       ? { ...config, groupConfig: { ...config.groupConfig, options: config.groupConfig.options.filter((option) => option.value !== 'workOrder') } }
       : config;
-  }, [clearSelection, columnVisibility.columnsConfig, effectiveFilterState, filterDefs, filteredTasks.length, groupMode, scopedTasks.length, scope, searchText, setFilterState, setGroupMode, setTaskScope, setTaskView, t, view, workOrderId]);
+  }, [onSearchText, searchResetKey, columnVisibility.columnsConfig, effectiveFilterState, filterDefs, filteredTasks.length, groupMode, scopedTasks.length, scope, searchText, setFilterState, setGroupMode, setTaskScope, setTaskView, t, view, workOrderId]);
   // #3194: the primary action is the split Create — the main part opens the task form, the menu
   // offers Create task and (with the apply right) Create from template; hidden when neither right.
   const canApplyTemplate = routeKnown && may('apply', 'taskTemplate');
@@ -813,7 +829,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   />;
 
   return (
-    <div className="min-w-0 space-y-[var(--space-section)]">
+    <div className="min-w-0 space-y-[var(--space-section)]" data-first-content={firstContentState({ isPending: state === 'loading', isError: state === 'error' })}>
       <div role="status" aria-live="polite" className="sr-only" data-testid="task-drop-announcement">{announcement}</div>
       {libraryList ? <TasksGrid
         title={t('projectDetail.tasks.heading', 'Tasks')}
@@ -825,7 +841,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         status={filterState.status}
         onStatus={(status) => setFilterState({ ...filterState, status })}
         search={searchText}
-        onSearch={(value) => { setSearchText(value); clearSelection(); }}
+        onSearch={onSearchText}
+        searchResetKey={searchResetKey}
         scope={scope}
         onScope={setTaskScope}
         filters={<ListFilterChips
@@ -977,16 +994,28 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           canStructure={canStructure && !externallyOwned}
           canLinkWorkOrder={may('linkWorkOrder', 'task') && !externallyOwned}
           canRequireProof={may('requireProof', 'task') && !externallyOwned}
+          canMarkCheck={!externallyOwned}
+          canSetDependencies={canStructure || realRole === 'Finance' || currentUser?.built_in_role === 'planner'}
           pendingPushState={
             formTarget.task && externallyOwned
               ? (pendingPushByTask[formTarget.task.id] ?? IDLE_PENDING_PUSH)
               : IDLE_PENDING_PUSH
           }
           onClose={() => setFormTarget(null)}
-          onCreate={async (input, subtasks) => {
-            if (subtasks.length) await saveSubtasks(input, null, subtasks);
-            else await create.mutateAsync(input);
-            toast(t('projectDetail.tasks.toast.created', 'Task created'), input.name, 'success');
+          onCreate={async (input, subtasks, dependsOn = []) => {
+            // #3847: an edge names both tasks, so a task created with dependencies gets its id here.
+            const id = crypto.randomUUID();
+            const root = dependsOn.length ? { ...input, id } : input;
+            if (subtasks.length) await saveSubtasks(root, null, subtasks);
+            else await create.mutateAsync(root);
+            try {
+              await saveDependencyEdges(batch, { add: dependsOn, remove: [] }, (d) => addDependency.mutateAsync({ taskId: id, dependsOnId: d }), (d) => removeDependency.mutateAsync({ taskId: id, dependsOnId: d }));
+              toast(t('projectDetail.tasks.toast.created', 'Task created'), input.name, 'success');
+            } catch (err) {
+              // The task is saved: close the form, because a second Create would make it twice.
+              classifyWriteError(err); // records the failed save
+              toast(t('projectDetail.tasks.toast.createdWithoutDependencies', 'Task created, but not every dependency was saved'), t('projectDetail.tasks.toast.addDependenciesAgain', 'Open "{{task}}", choose Edit and add them again.', { task: input.name }), 'warning');
+            }
             setFormTarget(null);
           }}
           onUpdate={async (id, patch, deps, subtasks) => {

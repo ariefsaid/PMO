@@ -265,6 +265,35 @@ describe('AC-BUPOT-017 capture form', () => {
       invoiceIds: ['invoice-a', 'invoice-unknown'], declaredInvoiceIds: ['invoice-unknown'], withheldAmount: '50000.00' })));
   });
 
+  it.each([
+    ['en', /Select bill.*SUP-/, 'A slip can cover at most 100 bills.'],
+    ['id', /Pilih tagihan.*SUP-/, 'Satu slip hanya dapat mencakup maksimal 100 tagihan.'],
+  ] as const)('#2081 the 101st bill stays off and shows the 100-bill message in %s', async (locale, boxName, message) => {
+    await financeTestI18nReady;
+    await financeTestI18n.changeLanguage(locale);
+    const more = Array.from({ length: 100 }, (_, i) => ({ ...bill, invoice_id: `invoice-${i}`, reference_number: `SUP-B-${i}`, vi_number: `VI-B-${i}` }));
+    h.isError = false;
+    h.data = { pages: [{ rows: [bill, ...more] }] };
+    // React draws once per event, so the 99 ticks run inside the click of one helper button.
+    let ticks: HTMLElement[] = [];
+    render(<FinanceI18nTestProvider><div data-testid="tick-99" onClick={() => ticks.forEach((box) => box.click())} /><VendorWithholdingSlipModal invoice={invoice} vendorId="vendor-a" open onClose={vi.fn()} onSave={h.save} /></FinanceI18nTestProvider>);
+    const boxes = await screen.findAllByRole('checkbox', { name: boxName });
+    expect(boxes).toHaveLength(101);
+    ticks = boxes.slice(1, 100);
+    fireEvent.click(screen.getByTestId('tick-99'));
+    expect(boxes.filter((box) => box.getAttribute('aria-checked') === 'true')).toHaveLength(100);
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    fireEvent.click(boxes[100]);
+    expect(screen.getByText(message)).toHaveAttribute('role', 'alert');
+    expect(boxes[100]).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(boxes[1]);
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    fireEvent.click(boxes[100]);
+    expect(boxes[100]).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    await financeTestI18n.changeLanguage('en');
+  });
+
   it('retains the stable capture intent across a refused attempt', async () => {
     h.data = { pages: [{ rows: [bill] }] };
     h.save.mockRejectedValueOnce({ code: '23514', details: 'bupot-amount-mismatch' });

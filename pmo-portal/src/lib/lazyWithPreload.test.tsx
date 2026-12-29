@@ -1,6 +1,7 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { lazyWithPreload } from './lazyWithPreload';
 
 afterEach(cleanup);
@@ -81,4 +82,65 @@ it('draws a part whose code is already loaded at once, with no placeholder pass 
   render(<React.Suspense fallback={<Fallback />}><Part /></React.Suspense>);
   expect(screen.getByText('the part')).toBeInTheDocument();
   expect(fallback).not.toHaveBeenCalled();
+});
+
+describe('a page part that fails to download (#3332)', () => {
+  const failure = () => new TypeError('Failed to fetch dynamically imported module: /assets/Page-old.js');
+  const page = { default: () => <p>the page</p> };
+  const realLocation = window.location;
+  const reload = vi.fn();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    reload.mockClear();
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...realLocation, reload } });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+  });
+
+  const show = (load: () => Promise<typeof page>) => {
+    const Page = lazyWithPreload(load);
+    render(<ErrorBoundary><React.Suspense fallback={<p>loading</p>}><Page /></React.Suspense></ErrorBoundary>);
+  };
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+  it('shows the page when the first import fails and the second passes', async () => {
+    const load = vi.fn<() => Promise<typeof page>>().mockRejectedValueOnce(failure()).mockResolvedValue(page);
+    show(load);
+    await wait(0);
+    expect(load).toHaveBeenCalledTimes(1); // it waits before it asks again
+    expect(screen.getByText('loading')).toBeInTheDocument();
+    await wait(5_000);
+    expect(screen.getByText('the page')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers a reload after the last failure, and reloads only on the press', async () => {
+    const load = vi.fn<() => Promise<typeof page>>().mockImplementation(() => Promise.reject(failure()));
+    show(load);
+    await wait(60_000);
+    expect(load).toHaveBeenCalledTimes(3); // the first try and two retries, never more
+    expect(screen.getByRole('alert')).toHaveTextContent('This page did not load');
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+    expect(reload).not.toHaveBeenCalled();
+    const offer = screen.getByRole('button', { name: 'Reload' });
+    expect(offer.closest('details')).toBeNull(); // the main action, not a hidden one
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/');
+    expect(screen.getByText('Try again')).toBeInTheDocument();
+    fireEvent.click(offer);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not repeat an import that failed for another reason', async () => {
+    const load = vi.fn<() => Promise<typeof page>>().mockImplementation(() => Promise.reject(new Error('broken module')));
+    show(load);
+    await wait(60_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong');
+  });
 });

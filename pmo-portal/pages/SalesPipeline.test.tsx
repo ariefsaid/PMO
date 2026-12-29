@@ -907,8 +907,9 @@ describe('SalesPipeline funnel truth and table stage names (RD-S5)', () => {
 
   it('AC-RD-SALES-002 the headline figures keep the org currency first and a second line per other currency', () => {
     renderPage();
-    // each currency line is one child; its visible text is the aria-hidden figure (the exact twin is sr-only)
-    const norm = (el: HTMLElement) => Array.from(el.children).map((line) => line.querySelector('[aria-hidden]')?.textContent?.replace(/\u00a0/g, ' '));
+    // each currency line is one child; its visible text is the aria-hidden figure (the exact twin is sr-only);
+    // a line that is already its full amount has no twin
+    const norm = (el: HTMLElement) => Array.from(el.children).map((line) => (line.querySelector('[aria-hidden]') ?? line).textContent?.replace(/\u00a0/g, ' '));
     // Weighted per deal: USD 150,000 + 200,000 + 4,500; IDR 617. Open value: USD 2,009,000; IDR 1,234.
     expect(norm(screen.getByTestId('pipeline-weighted-total'))[1]).toBe('+ IDR 617');
     expect(norm(screen.getByTestId('pipeline-weighted-total'))[0]).toBe('$355K');

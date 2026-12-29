@@ -79,7 +79,7 @@ export const BoardDnd: React.FC<BoardDndProps> = ({ onMove, isHome, renderOverla
           <DropLine target={target} />
           {/* --motion-drawer-in / --ease-out: WAAPI easing can't read CSS vars */}
           {/* The landing card must not catch the pointer: the next card can be under it for 200 ms. */}
-          <DragOverlay style={{ pointerEvents: 'none' }} dropAnimation={prefersReducedMotion() ? null : { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }}>{activeId ? renderOverlay(activeId) : null}</DragOverlay>
+          <DragOverlay className="select-none" style={{ pointerEvents: 'none' }} dropAnimation={prefersReducedMotion() ? null : { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }}>{activeId ? renderOverlay(activeId) : null}</DragOverlay>
         </DndContext>
       </div>
     </ActiveCard.Provider>
@@ -126,7 +126,7 @@ export const DraggableCard: React.FC<{ id: string; place?: string; disabled?: bo
       data-drag-state={moveState ?? undefined}
       aria-busy={moveState === 'saving' ? true : undefined}
       // The held card leaves an empty dashed slot (its picture is the overlay); hidden, not dimmed, so no low-contrast text remains.
-      className={isDragging ? 'rounded-lg outline-dashed outline-2 -outline-offset-2 outline-border [&>*]:invisible' : moveState ? 'rounded-lg ring-2 ring-primary/40' : undefined}
+      className={isDragging ? 'select-none rounded-lg outline-dashed outline-2 -outline-offset-2 outline-border [&>*]:invisible' : moveState ? 'rounded-lg ring-2 ring-primary/40' : undefined}
     >
       {children}
     </div>

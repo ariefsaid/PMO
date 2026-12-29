@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { StockLinesLoading } from '@/src/components/stock/LinesLoading';
 import { writeOffLinesReserve } from '@/src/components/stock/linesLoadingHeights';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
@@ -23,6 +24,7 @@ import { stockSiteWorkRepository } from '@/src/lib/repositories/stockSiteWork';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { StockError } from '@/src/components/stock/StockError';
+import { useGateRoles } from '@/src/hooks/useGateRoles';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
@@ -90,7 +92,7 @@ const CountLineCard = React.memo(function CountLineCard({
   const needsCost = kind === 'count' ? system === '0' && variance !== undefined && variance !== '0' : line.direction === 'in';
   const costLabel = canSeeCost ? t('form.unitCost') : t('form.unitCostBlind');
   const unitShown = unitCode ? stockUnitCode(unitCode, t) : '';
-  const unitText = (u: string) => (u ? <span className="text-muted-foreground"> {u}</span> : null);
+  const unitText = unitShown ? <span className="text-muted-foreground"> {unitShown}</span> : null;
   const varianceText = variance === undefined ? undefined : variance === '0' || variance.startsWith('-') ? quantityText(variance) : `+${quantityText(variance)}`;
   const base = `count-line-${line.key}`;
   const qtyName = `${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`;
@@ -123,7 +125,7 @@ const CountLineCard = React.memo(function CountLineCard({
         <ItemPicker id={`${base}-item`} errorElsewhere errorId={`${base}-item-err`} label={`${t('form.item')}${number}`} required hideLabel nameFirst value={line.itemId} onChange={(id) => onPatch(line.key, { itemId: id })} error={itemError} />
       </div>
       <SheetFigure label={t('count.inSystem', 'In system')}>
-        {system !== undefined ? <span data-testid={`system-${index}`}>{quantityText(system)}{unitText(unitCode)}</span> : '—'}
+        {system !== undefined ? <span data-testid={`system-${index}`}>{quantityText(system)}{unitText}</span> : '—'}
       </SheetFigure>
       <div className="flex min-w-0 flex-col gap-1">
         {/* On a card the plain word and the unit stand above the box; the field's own label (with the line number) stays its accessible name. */}
@@ -135,7 +137,7 @@ const CountLineCard = React.memo(function CountLineCard({
       </div>
       {kind === 'count' ? (
         <SheetFigure label={t('count.variance')}>
-          {varianceText !== undefined ? <span className="font-semibold" data-testid={`variance-${index}`}>{varianceText}<span className="sheet-card:sr-only">{unitText(unitCode)}</span></span> : '—'}
+          {varianceText !== undefined ? <span className="font-semibold" data-testid={`variance-${index}`}>{varianceText}<span className="sheet-card:sr-only">{unitText}</span></span> : '—'}
         </SheetFigure>
       ) : null}
       {(itemError || qtyError) && (
@@ -309,6 +311,9 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
     return Boolean(line.itemId && line.counted.trim()) && (!COUNTED.test(count)
       || (item && wholeByUnit.get(item.unit_id) && !isWholeQuantity(count)));
   });
+  // Who posts a difference is asked of the gate that shows Post (#3852).
+  const posters = useGateRoles()('post', 'stockDocument', { kind });
+  const anotherPerson = t('count.anotherPerson', { who: posters });
   const canTryCountPost = selfPostable || countHasFormatError;
   const busy = m.create.isPending || m.saveDraft.isPending || m.post.isPending;
   const heading = draft ? draft.number : t(`kinds.${kind}`);
@@ -334,7 +339,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
                   : systemOf(line.itemId) === '0' && !line.unitCost.trim() && !line.costOnFile
                     && (kind === 'count' ? COUNTED.test(readQuantity(line.counted)) && /[1-9]/.test(readQuantity(line.counted)) : line.direction === 'in')
                     ? t('form.receiveBar.enterUnitCost') : undefined).find(Boolean);
-  const countBarReason = countMissingReason ?? (!canTryCountPost ? t('count.anotherPerson') : undefined);
+  const countBarReason = countMissingReason ?? (!canTryCountPost ? anotherPerson : undefined);
 
 
   const setLine = useCallback((key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l))), []);
@@ -385,7 +390,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
 
   async function submit(post: boolean) {
     const input = validate();
-    if (!input) return;
+    if (!input) { focusFirstInvalid(); return; } // the message is at the field; nothing is sent
     setSubmitError(null);
     try {
       let id = draft?.id;
@@ -545,7 +550,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
             </CardPad>
           </Card>
 
-          {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts')}</StatusNotice>}
+          {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts', { who: posters })}</StatusNotice>}
 
           {(kind === 'adjustment' || hasDifference) && (
             <TextField label={kind === 'count' ? t('count.reasonForDifference') : t('count.reason')} required value={reason} onChange={setReason} error={errors.reason}
@@ -569,7 +574,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
 
           <StockError error={submitError} />
 
-          {canAuthor && !selfPostable && !countHasFormatError && countBarReason !== t('count.anotherPerson') && <p className="text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
+          {canAuthor && !selfPostable && !countHasFormatError && countBarReason !== anotherPerson && <p className="text-sm text-muted-foreground">{anotherPerson}</p>}
       </div>
           <FormBar placement="card"
             submitLabel={kind !== 'count' ? t('count.saveDraft') : canAuthor && linesSettled && canTryCountPost && !countMissingReason ? t('count.postCount', { count: lines.length }) : t('count.post')}

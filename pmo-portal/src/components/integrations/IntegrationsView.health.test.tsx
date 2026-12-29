@@ -193,7 +193,7 @@ describe('Health surface (AC-EAC-016 / AC-IRUX-003 / AC-IRUX-004)', () => {
       const erpnextCard = within(screen.getByTestId('integrations-connect-cards').querySelector('[data-tier="erpnext"]')!);
       expect(within(erpnextCard.getByText(/Outbound work status unavailable/i).closest('div')!).getByRole('button', { name: /Retry outbound status/i })).toBeInTheDocument();
       const clickupCard = within(screen.getByTestId('integrations-connect-cards').querySelector('[data-tier="clickup"]')!);
-      const clickupHealthWrap = clickupCard.getByText('1 update waiting to send').closest('div')!;
+      const clickupHealthWrap = clickupCard.getByText('1 update waiting to send').closest('[data-tier="clickup"]')!;
       expect(clickupHealthWrap).toHaveTextContent(/not verified yet/i);
     });
 

@@ -7,7 +7,8 @@
     "downPaymentRecovered": "Claims already deduct this down payment. Withdraw those claims, or cancel their invoices, first.",
     "holder": {
       "none": "No holder is named.",
-      "nextPayment": "wait for payment."
+      "nextPayment": "wait for payment.",
+      "nextDelivery": "record the delivery to the client."
     },
     "waiting": {
       "nobody": "No other Finance or Admin can approve this invoice right now.",
@@ -204,7 +205,6 @@
     "secondApprover": "Second person approved",
     "receivedByClient": "Delivered to client {{date}}",
     "notReceivedByClient": "Not delivered yet",
-    "paid": "Paid {{date}}",
     "paymentDateUnavailable": "Payment date not available",
     "paidAmountUnavailable": "Not available in this view",
     "paidAmount": "Amount paid",
@@ -268,7 +268,8 @@
     "groupStatus": "Group: Status",
     "overdueContext": "past their due date",
     "dueSoonContext": "due within 30 days",
-    "receivedContext": "payments this month"
+    "receivedContext": "payments this month",
+    "nothingLastMonth": "nothing received last month"
   },
   "invoices": {
     "clearProject": "Clear project filter"
@@ -328,6 +329,8 @@
       "receiptNotApplicable": "This payment can no longer be applied. It may have been cancelled.",
       "requestIdReused": "This request was already used for a different payment. Close this window and start again."
     },
+    "claimMoved_one": "The claim is no longer on the billing board. Its open step is on the claim, in the project's Contract tab.",
+    "claimMoved_other": "The claim is no longer on the billing board. Its {{count}} open steps are on the claim, in the project's Contract tab.",
     "createdOnInvoice": "Payment received. {{invoice}} is now {{status}}."
   },
   "statements": {
@@ -781,6 +784,7 @@
       "reviewCurrentLines": "Review current lines",
       "modeCalendarUnavailable": "A current fiscal-year calendar is needed before assigning lines.",
       "modeAssignmentsRequired": "All fiscal-year assignments are required before switching modes.",
+      "modeInvalidAmount": "The amount on “{{description}}” is not valid. Correct it in the draft, then change the mode again.",
       "modeLineReview": "Budget line review",
       "description": "Description",
       "fiscalYearForLine": "Fiscal year for {{description}}",
@@ -819,6 +823,11 @@
       "distributionMethod_by_days": "By project days",
       "distributionMethod_percent_by_year": "By percentage",
       "distributionMethod_amount_by_year": "By amount weights",
+      "distributionNoStart": "Add a project start date before distributing this budget.",
+      "distributionNoCalendar": "The fiscal years could not be read. Reload the page and try again.",
+      "distributionSpan": "The fiscal years do not cover the project dates. Check the project start and end dates, or ask an administrator to correct the fiscal years.",
+      "distributionAmount": "A budget line has an amount that cannot be distributed. Correct the amount and try again.",
+      "distributionPreviewFailed": "The preview could not be made. Check the values and try again.",
       "sharedYearWeights": "Shared fiscal-year weights",
       "sharedInputForYear": "Shared input for {{year}}",
       "distributionPercentHint": "Enter percentages that add up to 100%. Each category uses these proportions unless it has a custom allocation.",
@@ -1335,5 +1344,27 @@
     "overview": "Overview",
     "invoiceSections": "Invoice sections",
     "receiptSections": "Receipt sections"
+  },
+  "budgetRecords": {
+    "loadFailed": "The records could not be read",
+    "ledgerNote": "Spent comes from the accounting ledger. The ledger can hold amounts with no record here, so these records may not add up to Spent.",
+    "unlisted": "{{amount}} of Spent has no record you can open here, such as an equipment charge.",
+    "none": "Nothing is spent in this category yet.",
+    "doNotAddUp": "These records do not add up to Spent.",
+    "table": "Records behind the {{category}} spending",
+    "timeTitle": "Time cost by work order",
+    "timeNote": "Time cost comes from recorded hours. It is not added to Spent.",
+    "kind": {
+      "claim": "Expense claim",
+      "invoice": "Supplier invoice",
+      "purchase": "Purchase",
+      "stock": "Stock document",
+      "time": "Work order"
+    },
+    "record": "Record",
+    "amount": "Amount",
+    "showAll": "Show all records",
+    "allYears": "The records are listed for all years together.",
+    "open": "See the records"
   }
 }

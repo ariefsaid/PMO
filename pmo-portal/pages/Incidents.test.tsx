@@ -539,6 +539,8 @@ describe('Incidents — status workflow (AC-IN-004)', () => {
     const openRow = screen.getByText('Near Miss').closest('tr')!;
     await userEvent.click(within(openRow).getByRole('button', { name: /Row actions/i }));
     await userEvent.click(screen.getByRole('menuitem', { name: /Start investigating/i }));
+    // The question names the issue, not only its type (#3861).
+    expect(screen.getByText('Start investigating Near Miss · Trip hazard?')).toBeInTheDocument();
     // confirm dialog appears; mutation not yet called
     expect(mutations.transition.mutateAsync).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: /Start investigating/i }));

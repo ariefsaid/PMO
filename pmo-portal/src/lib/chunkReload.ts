@@ -13,6 +13,12 @@ import { safeTrack } from './analytics/safeTrack';
 const CHUNK_ERROR_PATTERN =
   /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
 
+/** True when `error` is a page part that failed to download, whatever the browser calls it. */
+export function isChunkLoadError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return CHUNK_ERROR_PATTERN.test(message);
+}
+
 /**
  * Pure predicate: true when `message` looks like a stale-chunk dynamic-import
  * failure AND this session hasn't already reloaded for one (the guard that
@@ -20,8 +26,7 @@ const CHUNK_ERROR_PATTERN =
  */
 export function shouldReloadForChunkError(message: string, alreadyReloaded: boolean): boolean {
   if (alreadyReloaded) return false;
-  if (!message) return false;
-  return CHUNK_ERROR_PATTERN.test(message);
+  return isChunkLoadError(message);
 }
 
 /** sessionStorage key marking "already reloaded once for a stale chunk this tab session". */

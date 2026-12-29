@@ -143,7 +143,7 @@ const OAuthConsentPage: React.FC = () => {
             </p>
           )}
           {decideError && (
-            <ErrorBanner message={t('oauthConsent.decideError', 'Your answer could not be sent.')} />
+            <ErrorBanner message={t('oauthConsent.decideError', 'Your answer could not be sent. Check your connection and try again.')} />
           )}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" disabled={busy} onClick={() => void decide('deny')}>

@@ -13,11 +13,11 @@ vi.mock('../admin/MarkLeftDialog', () => ({ MarkLeftDialog: () => null }));
 
 import PersonDetail from './PersonDetail';
 
-describe('/equipment/people/:personId', () => {
+describe('/people/:personId', () => {
   it('renders inside the record template, with the trail back to the people list', () => {
     render(
-      <MemoryRouter initialEntries={['/equipment/people/p1']}><ToastProvider>
-        <Routes><Route path="/equipment/people/:personId" element={<PersonDetail />} /></Routes>
+      <MemoryRouter initialEntries={['/people/p1']}><ToastProvider>
+        <Routes><Route path="/people/:personId" element={<PersonDetail />} /></Routes>
       </ToastProvider></MemoryRouter>,
     );
     const shell = screen.getByTestId('record-shell');

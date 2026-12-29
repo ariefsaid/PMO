@@ -24,12 +24,15 @@ Two ways to the same page:
 
 1. Open the page from either route above.
 2. Choose the **Project**.
-3. Choose **From work order** — the one holding the leftover material.
+3. Choose **From work order** — the one holding the leftover material. Both work order lists show only
+   issued work orders. A work order gets its number when it is issued.
 4. Choose **To work order** — the one that will use it. It must be a different work order of the same
    project.
 5. Choose **Where the material is** — a site, yard or staging location of this project that you keep.
 6. Add the lines. Each line's item list shows only material the first work order actually holds; the
-   line's help says **Held by the work order: …** with the quantity and unit.
+   line's help says **Held by the work order: …** with the quantity and unit. If the item is held under
+   more than one work item, the line also asks for the **Work item** to
+   charge on the second work order.
 7. Enter the **Quantity** to move on each line. Add more lines with **Add another line**.
 8. Add a **Note** if it helps the reader.
 9. If the page shows **Signed handover paper**, attach the file. Your organisation may need it before
@@ -53,8 +56,11 @@ Two ways to the same page:
   an external inventory system owns the stock. Ask an Admin to turn **Stock** on under **Administration
   → Modules**; transfers cannot be used while an external system owns the stock.
 - **"Choose a different work order."** — the two work orders must differ; pick the receiving one.
-- **"This work order holds no material that can be moved."** — the first work order has nothing left
-  at that location. Check the **From** work order and the **Where the material is** location.
+- **"… holds no material that can be moved."** — the first work order holds nothing. Choose **Choose
+  another work order**, or issue material to it first.
+- **"Line … has no work item."** — the item is held under more than one work item. Choose the **Work
+  item** on that line, then move again. Your entries are kept.
+- **"That work item is not in …"** — choose a work item from the list on that line.
 - **"The work order holds only … of this item."** — lower the quantity to what is held, or check you
   picked the right item.
 - **"Each item can be on one line only."** — combine the quantity onto one line for that item.
@@ -97,13 +103,15 @@ Dua jalan menuju halaman yang sama:
 
 1. Buka halamannya dari salah satu jalan di atas.
 2. Pilih **Proyek**.
-3. Pilih **Dari perintah kerja** — yang memegang sisa material.
+3. Pilih **Dari perintah kerja** — yang memegang sisa material. Kedua daftar perintah kerja hanya
+   menampilkan perintah kerja yang sudah diterbitkan. Perintah kerja mendapat nomor saat diterbitkan.
 4. Pilih **Ke perintah kerja** — yang akan memakainya. Harus perintah kerja lain di proyek yang sama.
 5. Pilih **Lokasi material** — lokasi proyek, halaman, atau area penyiapan proyek ini yang Anda
    pegang.
 6. Tambahkan barisnya. Daftar barang tiap baris hanya berisi material yang benar-benar dipegang
    perintah kerja pertama; bantuan barisnya menyebut **Dipegang perintah kerja: …** dengan jumlah dan
-   satuannya.
+   satuannya. Bila barang dipegang pada lebih dari satu item pekerjaan, baris itu juga meminta **Item
+   pekerjaan** yang dibebani pada perintah kerja kedua.
 7. Isi **Kuantitas** yang dipindahkan di tiap baris. Tambah baris lain dengan **Tambah baris**.
 8. Isi **Catatan** bila membantu pembaca.
 9. Bila halaman menampilkan **Kertas serah terima bertanda tangan**, lampirkan berkasnya. Organisasi
@@ -128,8 +136,11 @@ Dua jalan menuju halaman yang sama:
   sistem inventaris eksternal memegang stok. Minta Admin menyalakan **Stok** di **Administrasi →
   Modul**; transfer tidak dapat dipakai selama sistem eksternal memegang stok.
 - **"Pilih perintah kerja yang berbeda."** — kedua perintah kerja harus berbeda; pilih yang menerima.
-- **"Perintah kerja ini tidak memegang material yang dapat dipindahkan."** — perintah kerja pertama
-  tidak punya sisa di lokasi itu. Periksa perintah kerja **Dari** dan **Lokasi material**.
+- **"… tidak memegang material yang dapat dipindahkan."** — perintah kerja pertama tidak memegang apa
+  pun. Pilih **Pilih perintah kerja lain**, atau keluarkan material ke sana dulu.
+- **"Baris … belum punya item pekerjaan."** — barang itu dipegang pada lebih dari satu item pekerjaan.
+  Pilih **Item pekerjaan** di baris itu, lalu pindahkan lagi. Isian Anda tetap ada.
+- **"Item pekerjaan itu bukan bagian dari …"** — pilih item pekerjaan dari daftar di baris itu.
 - **"Perintah kerja hanya memegang … barang ini."** — turunkan jumlahnya sesuai yang dipegang, atau
   periksa apakah barang yang dipilih benar.
 - **"Setiap barang hanya boleh di satu baris."** — gabungkan jumlahnya ke satu baris untuk barang itu.

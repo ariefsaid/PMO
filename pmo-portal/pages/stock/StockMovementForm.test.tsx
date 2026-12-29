@@ -29,7 +29,9 @@ let realRole: Role = 'Engineer';
 let effectiveRole: Role = 'Engineer';
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole }) }));
 
-vi.mock('@/src/components/workOrders/CostAttributionFields', () => ({ CostAttributionFields: ({ projectId, value }: { projectId: string | null; value?: { workOrderId: string | null } }) => <div data-testid="cost-attribution-stub" data-project={projectId ?? ''} data-wo={value?.workOrderId ?? ''} /> }));
+vi.mock('@/src/components/workOrders/CostAttributionFields', () => ({ CostAttributionFields: ({ projectId, value, onChange }: { projectId: string | null; value?: { workOrderId: string | null }; onChange?: (v: unknown) => void }) => <div data-testid="cost-attribution-stub" data-project={projectId ?? ''} data-wo={value?.workOrderId ?? ''} onClick={() => onChange?.({ ...value, workOrderId: 'wo-1' })} /> }));
+const orders = vi.hoisted(() => ({ read: vi.fn() }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: (projectId: string, enabled: boolean) => { orders.read(projectId, enabled); return { data: enabled ? [{ id: 'wo-1', wo_number: 'WO-7', title: 'Slab repair' }] : undefined }; } }));
 const tagState = vi.hoisted(() => ({ tags: [] as unknown[] }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ({ data: tagState.tags }) }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-11-01' }) }));
@@ -147,7 +149,7 @@ describe('StockMovementForm', () => {
     expect(quantity.closest('.grid')?.className).toContain('grid-cols-2');
     expect(screen.getByLabelText(/^Date/).closest('.grid')).toBe(screen.getByLabelText(/^Note/).closest('.grid'));
     await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
-    const remove = screen.getAllByRole('button', { name: 'Remove line' })[0];
+    const remove = screen.getByRole('button', { name: 'Remove line 1' });
     // Top right of the line card at every width, beside the item title, as drawn.
     expect(remove.className).toMatch(/(^|\s)absolute(\s|$)/);
     expect(remove.className).not.toContain('sm:absolute');
@@ -181,6 +183,68 @@ describe('StockMovementForm', () => {
     await userEvent.click(await screen.findByRole('combobox', { name: /^Issue to return/ }));
     await userEvent.click(await screen.findByRole('option', { name: /Cement/ }));
     expect(screen.getByTestId('cost-attribution-stub')).toHaveAttribute('data-wo', 'wo-7');
+  });
+
+  describe('#2656 a return follows the warehouse of its issue line', () => {
+    const issued = (id: string, name: string, warehouse_id: string) => ({ id, item_id: 'i1', quantity: '5', boq_item_id: null, item: { code: 'CEM', name, unit: { code: 'bag' } }, boq: null,
+      document: { id: `d-${id}`, number: `ISS-${id}`, occurred_on: '2026-11-01', warehouse_id, work_order_id: null } });
+    const cite = async (option: RegExp, index = 0) => {
+      await userEvent.click((await screen.findAllByRole('combobox', { name: /^Issue to return/ }))[index]);
+      await userEvent.click(await screen.findByRole('option', { name: option }));
+    };
+    const warehouse = () => screen.getByLabelText(/^Warehouse/);
+    const start = async () => {
+      serveLines([issued('1', 'Cement', 'w1'), issued('2', 'Sand', 'w2')]);
+      renderForm('return', 'Admin');
+      await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+      await pickOption(screen.getByLabelText(/^Project/), /Tower A/);
+    };
+
+    it('replaces a warehouse that was already set, on every pick', async () => {
+      await start();
+      await cite(/Sand/);
+      expect(warehouse()).toHaveTextContent('SITE-B');
+      await cite(/Cement/);
+      expect(warehouse()).toHaveTextContent('SITE-A');
+      expect(screen.queryByTestId('return-warehouse-differs')).not.toBeInTheDocument();
+    });
+
+    it('lets the person choose another warehouse and says so under the field and before posting', async () => {
+      await start();
+      await cite(/Sand/);
+      await pickOption(warehouse(), /SITE-A/);
+      const says = 'Material issued from SITE-B store · SITE-B will go back into SITE-A store · SITE-A.';
+      expect(screen.getByTestId('return-warehouse-differs')).toHaveTextContent(says);
+      await userEvent.type(screen.getByLabelText(/^Quantity/), '2');
+      await userEvent.click(screen.getByRole('button', { name: /post stock return/i }));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent(says);
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Post' }));
+      await waitFor(() => expect(documents.create).toHaveBeenCalled());
+      expect(documents.create.mock.calls[0][0]).toMatchObject({ warehouseId: 'w1' });
+    });
+
+    it('names the earlier line that differs once a second line moves the warehouse', async () => {
+      await start();
+      await cite(/Cement/);
+      await userEvent.click(screen.getByRole('button', { name: /add/i }));
+      await cite(/Sand/, 1);
+      expect(warehouse()).toHaveTextContent('SITE-B');
+      expect(screen.getByTestId('return-warehouse-differs')).toHaveTextContent('Material issued from SITE-A store · SITE-A will go back into SITE-B store · SITE-B.');
+    });
+
+    it('names an issuing warehouse that is archived', async () => {
+      master.listWarehouses.mockResolvedValue([wh('w1', 'SITE-A'), { ...wh('w2', 'SITE-B'), archived_at: '2026-11-02' }]);
+      await start();
+      await cite(/Sand/);
+      await pickOption(warehouse(), /SITE-A/);
+      expect(screen.getByTestId('return-warehouse-differs')).toHaveTextContent('issued from SITE-B store · SITE-B');
+    });
+
+    it('says it in Indonesian', () => {
+      expect(i18next.getFixedT('id', 'stock')('form.returnWarehouseDiffers', { from: 'Gudang A', to: 'Gudang B' }))
+        .toBe('Material yang dikeluarkan dari Gudang A akan dikembalikan ke Gudang B.');
+    });
   });
 
   it('#3558 a source line made unavailable before saving is flagged, the save is blocked and the other fields are kept', async () => {
@@ -728,6 +792,25 @@ describe('E13 stock movement job events', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(jobTap().filter((e) => e.startsWith('user_job_done'))).toEqual(['user_job_done:ENG-7', 'user_job_done:STO-2', 'user_job_done:CF-SK-2']));
+  });
+
+  it('#3854 the message after an issue names the work order it went to', async () => {
+    renderForm('issue');
+    await fillIssue();
+    fireEvent.click(screen.getByTestId('cost-attribution-stub'));
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    expect((await screen.findAllByText(/Issued to WO-7 - Slab repair/)).length).toBeGreaterThan(0);
+  });
+
+  it('#3854 an issue without a work order keeps the plain message and reads no work orders', async () => {
+    renderForm('issue');
+    await fillIssue();
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    await screen.findByText('document page');
+    expect(screen.queryByText(/Issued to/)).not.toBeInTheDocument();
+    expect(orders.read.mock.calls.every(([, enabled]) => enabled === false)).toBe(true);
   });
 
   it('a rejected post sends no done', async () => {

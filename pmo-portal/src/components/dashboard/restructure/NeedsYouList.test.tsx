@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { NeedsYouList } from './NeedsYouList';
 import type { NeedsItem } from './useNeedsYou';
@@ -23,6 +23,7 @@ describe('NeedsYouList', () => {
     expect(approvals).toHaveAttribute('href', '/approvals');
     expect(overdue).toHaveAttribute('href', '/finance/receivables?overdue=true');
     expect(approvals).toHaveTextContent('2');
+    expect(within(approvals).getByRole('img', { name: '2 items' })).toHaveTextContent('2');
     expect(approvals).toHaveTextContent('approvals waiting for you');
     expect(approvals).not.toHaveTextContent(/2 approvals waiting/);
     expect(overdue).toHaveTextContent('client invoice overdue');

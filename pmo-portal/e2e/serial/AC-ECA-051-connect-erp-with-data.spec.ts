@@ -25,8 +25,9 @@ import {
   AUTH_URL, SERVICE_KEY, FUNCTIONS_URL, READY, activateBinding, bench, benchCount, benchCreate, benchDoc, benchList,
   benchPartyCount, createBenchCompany, createOrg, dropBenchRun, dropOrg, loginAs, openMatchRecords, signInAs, untilWithSweep,
 } from './_ecaHelpers';
+import { laneIncomplete } from './_laneSettings';
 
-if (FUNCTIONS_URL && !READY) throw new Error('AC-ECA-051: the served lane is up but its disposable ERP fixture env is incomplete: never a silent skip.');
+if (FUNCTIONS_URL && !READY) throw new Error(laneIncomplete('AC-ECA-051'));
 test.skip(!READY, 'AC-ECA-051 requires the served lane and the prepared ERPNext bed.');
 test.setTimeout(420_000);
 

@@ -189,7 +189,7 @@ describe('AC-PROC-003 LineItemsSection (editable line-items table)', () => {
     await userEvent.type(screen.getByLabelText('New item quantity'), '2');
     await userEvent.type(screen.getByLabelText('New item unit price'), '15.25');
 
-    expect(screen.getByLabelText('New line total')).toHaveTextContent('$30.50');
+    expect(screen.getByRole('group', { name: 'New line total' })).toHaveTextContent('$30.50');
   });
 
   it('F2 keeps cents in the typed preview and whole units after Add', async () => {
@@ -201,7 +201,7 @@ describe('AC-PROC-003 LineItemsSection (editable line-items table)', () => {
     await userEvent.type(screen.getByLabelText('New item description'), 'Clip');
     await userEvent.type(screen.getByLabelText('New item quantity'), '2');
     await userEvent.type(screen.getByLabelText('New item unit price'), '15.25');
-    expect(screen.getByLabelText('New line total')).toHaveTextContent('$30.50');
+    expect(screen.getByRole('group', { name: 'New line total' })).toHaveTextContent('$30.50');
     await userEvent.click(screen.getByRole('button', { name: /add line item/i }));
 
     expect(onAdd).toHaveBeenCalledWith({ name: 'Clip', quantity: 2, rate: 15.25 });

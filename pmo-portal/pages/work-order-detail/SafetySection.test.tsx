@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 
 /** #2596 AC-DSF-018 (off = invisible) and FR-DSF-008 (a day worked without a record is flagged on the work-order page). */
-const h = vi.hoisted(() => ({ enabled: false, role: 'Engineer', days: [] as unknown[], args: [] as unknown[][], createDay: vi.fn() }));
+const h = vi.hoisted(() => ({ enabled: false, role: 'Engineer', days: [] as unknown[], args: [] as unknown[][], createDay: vi.fn(), pending: false }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enabled, isPending: false }) }));
 vi.mock('@/src/hooks/useSafetyDays', () => ({
-  useSafetyWorkOrderDays: (...a: unknown[]) => ({ data: (h.args.push(a), h.days), isPending: false, isError: false, refetch: vi.fn() }),
+  useSafetyWorkOrderDays: (...a: unknown[]) => ({ data: (h.args.push(a), h.pending ? undefined : h.days), isPending: h.pending, isError: false, refetch: vi.fn() }),
   useSafetyMutations: () => ({ createDay: { mutateAsync: h.createDay, isPending: false } }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
@@ -20,11 +20,12 @@ import { formatCalendarDayInTimeZone } from '@/src/lib/format';
 import { getActiveLocale, resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
 const auth = { currentUser: { id: 'u1', org_id: 'o1' } } as never;
+const Address: React.FC = () => { const l = useLocation(); return <output data-testid="address">{l.pathname + l.search}</output>; };
 const renderIt = () => render(
   <QueryClientProvider client={new QueryClient()}><AuthContext.Provider value={auth}><ToastProvider><MemoryRouter>
-    <SafetySection workOrderId="w1" projectManagerId="pm1" status="Issued" />
+    <SafetySection workOrderId="w1" projectManagerId="pm1" status="Issued" /><Address />
   </MemoryRouter></ToastProvider></AuthContext.Provider></QueryClientProvider>);
-beforeEach(() => { h.enabled = false; h.role = 'Engineer'; h.days = []; h.args = []; });
+beforeEach(() => { h.createDay.mockReset(); h.pending = false; h.enabled = false; h.role = 'Engineer'; h.days = []; h.args = []; });
 
 describe('#1126 the day is the organisation\'s, not the browser\'s', () => {
   it('lists the last 30 days up to the organisation\'s today, and the today link asks for that day', () => {
@@ -104,6 +105,26 @@ describe('recording a safety day for a date after today', () => {
   });
 });
 
+describe('#3858 the way in opens the day and saves nothing', () => {
+  it('Record safety day opens the page for the chosen date', () => {
+    h.enabled = true;
+    renderIt();
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-03-09' } });
+    fireEvent.click(screen.getByTestId('safety-new-day'));
+    expect(screen.getByTestId('address')).toHaveTextContent('/safety-days/new?workOrder=w1&date=2026-03-09');
+    expect(h.createDay).not.toHaveBeenCalled();
+  });
+
+  it('Record on a worked day opens the page for that day', () => {
+    h.enabled = true;
+    h.days = [{ work_date: '2026-03-12', day_id: null, status: null, version: null, workers_present: 3, missing: ['safety_record'], complete: false }];
+    renderIt();
+    fireEvent.click(screen.getByRole('button', { name: 'Record' }));
+    expect(screen.getByTestId('address')).toHaveTextContent('/safety-days/new?workOrder=w1&date=2026-03-12');
+    expect(h.createDay).not.toHaveBeenCalled();
+  });
+});
+
 describe('SafetyTodayLink', () => {
   const today = formatCalendarDayInTimeZone(new Date(), getActiveLocale().timezone);
   const renderLink = () => render(
@@ -121,13 +142,25 @@ describe('SafetyTodayLink', () => {
     expect(screen.getByTestId('safety-today-open')).toHaveTextContent("Safety today");
   });
 
-  it('draws the strip as one muted link, not a bordered card, and the link still opens or starts the record', () => {
+  it.each([
+    ['Not started', [], `/safety-days/new?workOrder=w1&date=${today}`],
+    ['Draft', [{ work_date: today, day_id: 'd9', status: 'draft', version: 1, workers_present: 0, missing: [], complete: false }], '/safety-days/d9'],
+    ['Locked', [{ work_date: today, day_id: 'd9', status: 'locked', version: 1, workers_present: 0, missing: [], complete: true }], '/safety-days/d9'],
+  ])('#3858 shows the state %s beside one blue link that opens the day', (state, days, href) => {
     h.enabled = true;
-    h.days = [{ work_date: today, day_id: 'd9', status: 'draft', version: 1, workers_present: 0, missing: [], complete: false }];
+    h.days = days;
     renderLink();
-    const strip = screen.getByTestId('safety-today');
-    expect(strip).not.toHaveAttribute('data-slot', 'card');
-    expect(strip).toContainElement(screen.getByTestId('safety-today-open'));
-    expect(screen.getByTestId('safety-today-open')).toHaveAccessibleName(/Draft/);
+    expect(screen.getByTestId('safety-today')).not.toHaveAttribute('data-slot', 'card');
+    const link = screen.getByRole('link', { name: `Safety today: ${state}` });
+    expect(link).toHaveAttribute('href', href);
+    expect(link).toHaveClass('text-primary-text', 'font-medium', 'max-sm:min-h-11');
+    expect(screen.getByText(state)).toBeVisible();
+  });
+
+  it('#3858 claims no state before the day is known', () => {
+    h.enabled = true; h.pending = true;
+    renderLink();
+    expect(screen.getByRole('link', { name: 'Safety today' })).toBeInTheDocument();
+    expect(screen.queryByText('Not started')).not.toBeInTheDocument();
   });
 });

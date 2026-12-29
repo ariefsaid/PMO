@@ -2,13 +2,15 @@
 /**
  * JOB-W16 (TC-W-15) — stock count variance booked to a work order.
  * A storekeeper counts 7 against 10 on hand at a site store, names the work order and a reason, and saves a draft;
- * a material coordinator posts the draft and opens the work order's Material completion report, which shows -3 counted difference and balance 7.
+ * a material coordinator posts the draft and opens the work order's Material completion report from its Material tab, which shows -3 count difference and 7 left.
+ * #3848: with the receipt no longer linked to the work order, the storekeeper reads the sum down to -3 left and the line that says what to check.
  */
 import { test, expect } from '@playwright/test';
-import { pickComboboxOption, exactly } from './helpers';
+import { pickComboboxOption, exactly, signIn, waitForFonts } from './helpers';
 import { ok, projectWithWorkOrders, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { confirmPost } from './support/jobStock';
 import { roleJobUser } from './support/roleJobUser';
+import { openWorkOrderArea } from './support/workOrderArea';
 import { keeperOf, makeItem, postReceive, runSuffix, userClient } from './support/stockFixture';
 
 test.setTimeout(180_000);
@@ -74,17 +76,50 @@ test('JOB-W16 storekeeper drafts a work-order count variance and material coordi
     await expect(page.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: wo.number })).toBeVisible();
 
+    // #3852: the Storekeeper reads one holder line, and it names the roles that may post, not the author.
+    const holder = page.getByTestId('record-holder-line');
+    await expect(holder).toHaveCount(1);
+    await expect(holder).toContainText('Held by Material Coordinator');
+    await expect(holder).toContainText('Its author cannot post it.');
+    await expect(page.getByText(/Another person must post this/)).toHaveCount(0);
+
     // 2. Material coordinator posts the draft.
     await coordinator.signIn(page);
     await page.goto(documentUrl);
+    await expect(holder).toContainText('Held by Material Coordinator');
     await confirmPost(page);
 
-    // 3. Goal: Material completion report for the work order shows -3 counted difference and balance 7.
-    await page.goto(`/work-orders/${workOrderId}/material-completion`);
+    // 3. Goal: Material completion report for the work order shows -3 count difference and 7 left.
+    await page.goto(`/work-orders/${workOrderId}`);
+    await openWorkOrderArea(page, 'material');
+    await page.getByTestId('wo-stock').getByRole('link', { name: 'Material completion', exact: true }).click();
     const row = page.getByTestId('material-completion-page').getByRole('row').filter({ hasText: item.code });
     await expect(row).toBeVisible({ timeout: 20_000 });
-    await expect(row.getByRole('cell').nth(7)).toContainText(/[−-]3/);
-    await expect(row.getByRole('cell').nth(8)).toContainText('7');
+    await expect(row.getByRole('cell').nth(4)).toHaveText(/^[−-]3$/);
+    await expect(row.getByRole('cell').nth(5)).toHaveText('7');
+    const explanation = page.getByTestId('material-completion-negative');
+    await expect(explanation).toHaveCount(0);
+
+    // 4. #3848: the receipt is not linked to the work order, so the count shortfall alone takes Left below zero. The storekeeper reads why.
+    ok('unlink receipt', await admin.rpc('set_cost_attribution', {
+      p_source: 'stock_document', p_ids: [receiptId], p_work_order_id: null, p_discipline_id: null,
+    }));
+    await storekeeper.signIn(page);
+    await page.goto(`/work-orders/${workOrderId}/material-completion`);
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    for (const [index, figure] of [/^0$/, /^0$/, /^0$/, /^[−-]3$/, /^[−-]3$/].entries()) {
+      await expect(row.getByRole('cell').nth(index + 1)).toHaveText(figure);
+    }
+    await expect(explanation).toBeVisible();
+
+    // 5. #3848: a role that sees cost has the widest table; every column fits at 1280 by 720 with the menu open.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await signIn(page, 'admin@acme.test');
+    await page.goto(`/work-orders/${workOrderId}/material-completion`);
+    await expect(page.getByRole('columnheader', { name: 'Left value' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.rail-persistent')).toBeVisible();
+    await waitForFonts(page);
+    expect(await page.getByTestId('print-table').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   } finally {
     const docIds = [countDocId, receiptId].filter(Boolean);
     if (docIds.length) {

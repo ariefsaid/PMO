@@ -160,9 +160,6 @@ const MyTasks: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const dueThisWeekOnly = searchParams.get('due') === 'week';
   const dueBy = dueThisWeekOnly && today ? weekEndDate(today) : null;
-  const [projectFilter, setProjectFilter] = React.useState('all');
-  const [statusFilter, setStatusFilter] = React.useState('all');
-  const [priorityFilter, setPriorityFilter] = React.useState('all');
   const [groupBy, setGroupBy] = React.useState<'project' | 'workOrder' | 'priority'>('project');
   const [commentsTask, setCommentsTask] = React.useState<{ id: string; name: string; status: TaskStatus; proofRequired?: boolean } | null>(null);
   // R2: queue and search are URL-owned like the due=week drill, so Back/refresh keep them;
@@ -175,6 +172,10 @@ const MyTasks: React.FC = () => {
     }
     return next;
   }, { replace: true });
+  const requestedStatus = searchParams.get('status') as TaskStatus | null;
+  const statusFilter = requestedStatus && MY_TASK_STATUSES.includes(requestedStatus) ? requestedStatus : 'all';
+  const requestedPriority = searchParams.get('priority') as TaskPriority | null;
+  const priorityFilter = requestedPriority && MY_TASK_PRIORITIES.includes(requestedPriority) ? requestedPriority : 'all';
   // The work-order filter and the open task are URL-owned too (#3281): Back/refresh keep them.
   const workOrderFilter = searchParams.get('wo') ?? 'all';
   const openTaskId = searchParams.get('open');
@@ -183,11 +184,26 @@ const MyTasks: React.FC = () => {
     next.set('open', taskId);
     return `?${next.toString()}`;
   }, [searchParams]);
+  // Closing the panel returns the focus to the task that opened it. A panel that was already open when the page came up (Back, or a link)
+  // was opened by no task here, so its focus goes to that task in the list.
+  const arrivedOpen = React.useRef(openTaskId);
+  React.useEffect(() => {
+    const taskId = arrivedOpen.current;
+    if (!taskId || openTaskId === taskId) return;
+    arrivedOpen.current = null;
+    if (openTaskId) return;
+    // Two frames: the panel first gives the focus back to where it was before the panel opened.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="my-task-row-${CSS.escape(taskId)}"] a`)?.focus());
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openTaskId]);
   const queue = searchParams.get('queue') === 'completed' ? 'completed'
     : searchParams.get('queue') === 'overdue' ? 'overdue' : 'open';
   const setQueue = (next: 'open' | 'overdue' | 'completed') => setParams({ queue: next === 'open' ? '' : next, page: '' });
   const search = searchParams.get('q') ?? '';
   const setSearch = (value: string) => setParams({ q: value, page: '' });
+  const [searchResetKey, resetSearchBox] = React.useReducer((n: number) => n + 1, 0);
   const [pageSize, setPageSize] = usePageSize(MY_TASKS_PAGE_SIZE);
   const page = parsePageParam(searchParams.get('page') ?? '');
   const setPage = (next: number, options?: { replace?: boolean }) => setSearchParams((current) => {
@@ -198,6 +214,9 @@ const MyTasks: React.FC = () => {
   }, options);
   const taskRead = useMyTasks();
   const { data: tasks, isPending, isError } = taskRead;
+  // A project none of my tasks belong to (a stale link) falls back to every project.
+  const requestedProject = searchParams.get('project');
+  const projectFilter = requestedProject && tasks?.some((task) => task.project_id === requestedProject) ? requestedProject : 'all';
   const retry = lookupRecovery(taskRead);
   const loaded = Boolean(tasks) && !isPending && !isError;
   const hasTasks = loaded && (tasks?.length ?? 0) > 0;
@@ -318,7 +337,7 @@ const MyTasks: React.FC = () => {
   const sourceTaskIds = openTaskId && !pageTaskIds.includes(openTaskId) ? [...pageTaskIds, openTaskId] : pageTaskIds;
   const { data: sourceIssues } = useTaskSourceIssues(sourceTaskIds);
   const { data: linkedRecords } = useTaskLinkedRecords(
-    pageRows.filter((task) => recordLinkOf({ procurement_id: task.procurement_id ?? null, expense_claim_id: task.expense_claim_id ?? null, material_request_id: task.material_request_id ?? null })).map((task) => task.id),
+    pageRows.filter((task) => recordLinkOf({ procurement_id: task.procurement_id ?? null, expense_claim_id: task.expense_claim_id ?? null, material_request_id: task.material_request_id ?? null, expiry_document_id: task.expiry_document_id ?? null })).map((task) => task.id),
   );
 
   const columns = React.useMemo<Column<MyTask>[]>(() => [
@@ -369,13 +388,15 @@ const MyTasks: React.FC = () => {
     },
     {
       key: 'status', header: tasksT('myTasks.columns.status', 'Status'), kind: 'status',
+      // The width reads only plain text, so the column states the room its status box needs.
+      size: 208, minSize: 176,
       cell: (task) => <SelectField hideLabel label={`${t('myTasks.changeStatusOf', 'Change status of')} ${task.name}`}
         value={task.status} disabled={updateStatus.isPending}
         onChange={(value) => updateStatus.mutate({ id: task.id, projectId: task.project_id, status: value as TaskStatus }, {
           onError: (error) => { const { headline, detail } = classifyMutationError(error); toast(headline, detail, 'warning'); },
         })}
         options={TASK_STATUS_OPTIONS.map((status) => ({ value: status, label: statusLabels[status] }))}
-        className="w-full min-w-[120px] sm:w-auto max-sm:[&_button]:min-h-11" />,
+        className="w-full min-w-0 max-sm:[&_button]:min-h-11" />,
       sortValue: (task) => task.status,
       exportValue: (task) => task.status,
     },
@@ -426,20 +447,20 @@ const MyTasks: React.FC = () => {
         ...(dueThisWeekOnly ? { due: 'week' } : {}),
       }}
       onChange={(next) => {
-        setProjectFilter(next.project ?? 'all');
-        setStatusFilter(next.status ?? 'all');
-        setPriorityFilter(next.priority ?? 'all');
         setParams({
+          project: next.project ?? '',
+          status: next.status ?? '',
+          priority: next.priority ?? '',
           wo: next.workOrder && next.workOrder !== 'all' ? next.workOrder : '',
           due: next.due ?? '',
           page: '',
         });
       }}
     />
-    {search && <Button variant="ghost" size="sm" onClick={() => setSearch('')}>{t('myTasks.clearSearch', 'Clear search')}</Button>}
+    {search && <Button variant="ghost" size="sm" onClick={() => { resetSearchBox(); setSearch(''); }}>{t('myTasks.clearSearch', 'Clear search')}</Button>}
     {hasActiveFilters && <Button variant="ghost" size="sm" onClick={() => {
-      setProjectFilter('all'); setStatusFilter('all'); setPriorityFilter('all');
-      setParams({ wo: '', q: '', due: '', queue: '', page: '' });
+      resetSearchBox();
+      setParams({ project: '', status: '', priority: '', wo: '', q: '', due: '', queue: '', page: '' });
     }}>{tasksT('myTasks.clearFilters', 'Clear all filters')}</Button>}
   </>;
   const summary = queue === 'open' && openTaskCount !== null && (tasks?.length ?? 0) > 0 ? (
@@ -481,7 +502,7 @@ const MyTasks: React.FC = () => {
       count={tasks && !isPending && !isError ? visibleTasks.length : undefined}
       total={hasActiveFilters && loaded ? tasks?.length : undefined}
       summary={summary}
-      searchConfig={{ value: search, onChange: setSearch, placeholder: t('myTasks.searchPlaceholder', 'Search your tasks'),
+      searchConfig={{ value: search, onChange: setSearch, settled: true, resetKey: searchResetKey, placeholder: t('myTasks.searchPlaceholder', 'Search your tasks'),
         ariaLabel: t('myTasks.searchLabel', 'Search your tasks'), searchSurface: 'my-tasks-list', module: 'tasks', resultCount: loaded ? visibleTasks.length : undefined }}
       viewsConfig={{ options: viewOptions, value: queue, onChange: setQueue, ariaLabel: t('myTasks.queueLabel', 'Task status'), semantics: 'toggle' }}
       filterBuilder={filterBuilder}

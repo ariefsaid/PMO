@@ -1,8 +1,8 @@
 import { removeBuilderFilter } from '@/pages/__tests__/projectFilterBuilder.helpers';
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -15,7 +15,7 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
  * attribution chip's (attribution only). Identical names over different scopes made the reader
  * guess. The chip now names its scope ("Clear attribution"); the bar keeps "Clear all".
  */
-const h = vi.hoisted(() => ({ invoices: [] as SalesInvoiceRow[] }));
+const h = vi.hoisted(() => ({ customerOptions: [], invoices: [] as SalesInvoiceRow[] }));
 vi.mock('@/src/hooks/useRevenue', () => ({
   useSalesInvoices: () => ({ data: h.invoices, isPending: false, isError: false, refetch: vi.fn() }),
   useIncomingPayments: () => ({ data: [], isPending: false, isError: false }),
@@ -32,7 +32,7 @@ vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwne
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'erp' }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: [], refetch: vi.fn() }),
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
 }));
 vi.mock('@/src/hooks/useInvoicePdfDownload', () => ({ useInvoicePdfDownload: () => ({ inFlightIds: new Set(), download: vi.fn() }) }));
 vi.mock('@/src/lib/analytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/lib/analytics')>()), trackFilterApplied: vi.fn(), trackSaveFailed: vi.fn(), trackSearchUsed: vi.fn() }));
@@ -94,4 +94,20 @@ describe('T4: the two clear controls name their own scope', () => {
     expect(screen.getByRole('searchbox', { name: 'Search sales invoices' })).toHaveValue('SI-unassigned');
     expect(screen.getByRole('tab', { name: 'Unpaid' })).toHaveAttribute('aria-selected', 'true');
   });
+});
+
+it('#2078 a typed search reaches the address once, after typing settles', async () => {
+  const seen: string[] = [];
+  const Search = () => { seen.push(useLocation().search); return null; };
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ImpersonationProvider realRole="Finance" demoEligibility="eligible">
+        <MemoryRouter initialEntries={['/sales-invoices?status=Unpaid']}><Search /><ToastProvider><SalesInvoices /></ToastProvider></MemoryRouter>
+      </ImpersonationProvider>
+    </QueryClientProvider>,
+  );
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search sales invoices' }), 'SI-unassigned');
+  await waitFor(() => expect(seen.at(-1)).toBe('?status=Unpaid&q=SI-unassigned'));
+  expect([...new Set(seen)]).toEqual(['?status=Unpaid', '?status=Unpaid&q=SI-unassigned']);
+  await waitFor(() => expect(screen.queryByText('SI-assigned')).not.toBeInTheDocument());
 });

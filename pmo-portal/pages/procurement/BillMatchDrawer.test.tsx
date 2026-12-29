@@ -1,5 +1,5 @@
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-me' } }) }));
-vi.mock("@/src/hooks/useUsers", () => ({ useUsers: () => ({ data: [{ id: "u2", full_name: "Reviewing manager" }], isError: false, isPending: false }) }));
+vi.mock("@/src/hooks/useProfileNames", () => ({ useProfileNames: () => ({ data: [{ id: "u2", full_name: "Reviewing manager" }], isError: false, isPending: false }) }));
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';

@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, within, act } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import { WinRateCard } from './WinRateCard';
 import i18next from 'i18next';
 import idDashboard from '../../../public/locales/id/dashboard.json';
+
+// The card keeps its toggles in the address, so it needs a router.
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 const populatedOracle = {
   wins_count: 2, losses_count: 1, wins_value: 8_000_000, losses_value: 650_000,
@@ -276,4 +280,19 @@ describe('WinRateCard (AC-1117 — preserve win-rate logic, re-skin chrome)', ()
       vi.useRealTimers();
     }
   });
+});
+
+it('#2078 the basis and period reopen from the address; defaults and unknown values are count and all time', () => {
+  const Search = () => <div data-testid="address">{useLocation().search}</div>;
+  const at = (entry: string) => rtlRender(<MemoryRouter initialEntries={[entry]}><Search /><WinRateCard currency="USD" /></MemoryRouter>);
+  const { unmount } = at('/?tab=sales&winRateBasis=value&winRatePeriod=t12');
+  expect(screen.getByTestId('win-rate-toggle-value')).toHaveAttribute('aria-pressed', 'true');
+  expect(lastRange?.key).toMatch(/^t12/);
+  fireEvent.click(screen.getByTestId('win-rate-toggle-count'));
+  fireEvent.click(screen.getByTestId('win-rate-period-all'));
+  expect(screen.getByTestId('address')).toHaveTextContent(/^\?tab=sales$/);
+  unmount();
+  at('/?winRateBasis=x&winRatePeriod=y');
+  expect(screen.getByTestId('win-rate-toggle-count')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByTestId('win-rate-period-all')).toHaveAttribute('aria-pressed', 'true');
 });

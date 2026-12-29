@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CompanyChoice } from '@/src/components/companies/CompanyChoice';
 import { DateField } from '@/src/components/blocks/fields';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
@@ -19,11 +19,13 @@ import type { EquipmentAssetRow } from '@/src/lib/db/equipment';
 /**
  * One form for a new or an edited machine. A rented machine carries its first rental period on the same form (vendor, rate,
  * start, end) and is saved in one step; the rental history and later rate changes live on the machine's own page.
+ * A new machine opens on its own page after the save (#3854), so the person sees what was saved.
  * UX only: `create_rented_equipment_asset` and the asset column grants decide who may save.
  */
 export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () => void; onSaved?: () => void }> = ({ asset, onClose, onSaved }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const create = useCreateAsset();
   const createRented = useCreateRentedAsset();
   const update = useUpdateAsset();
@@ -61,6 +63,7 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
     setSubmitError(null);
     void form.handleSubmit(async (v) => {
       if (v.ownership === 'rented' && !asset && currency === null) { setSubmitError({ headline: t('equipment:availability.currencyNeeded', 'Wait for the currency, or choose one.') }); return; }
+      let createdId: string | null = null;
       try {
         if (asset) {
           await update.mutateAsync({
@@ -74,18 +77,19 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
           });
           toast(t('equipment:assets.updated', 'Equipment saved'), undefined, 'success');
         } else if (v.ownership === 'rented') {
-          await createRented.mutateAsync({
+          createdId = await createRented.mutateAsync({
             code: v.code.trim(), name: v.name.trim(), default_unit: v.unit as 'hours' | 'days', vendor_id: v.vendor,
             rate: normalizeLocalizedDecimal(v.rate, 2) ?? v.rate, basis: v.basis as 'hour' | 'day' | 'month', currency: currency as string,
             rented_from: v.rentedFrom, rented_to: v.rentedTo || null,
           });
           toast(t('equipment:assets.createdRented', 'Rented equipment added'), undefined, 'success');
         } else {
-          await create.mutateAsync({ code: v.code.trim(), name: v.name.trim(), default_unit: v.unit as 'hours' | 'days' });
+          createdId = (await create.mutateAsync({ code: v.code.trim(), name: v.name.trim(), default_unit: v.unit as 'hours' | 'days' })).id;
           toast(t('equipment:assets.created', 'Asset created'), undefined, 'success');
         }
         onSaved?.();
         onClose();
+        if (createdId) navigate(`/equipment/assets/${createdId}`);
       } catch (err) {
         const c = classifyMutationError(err);
         setSubmitError({ headline: c.headline, detail: c.detail });

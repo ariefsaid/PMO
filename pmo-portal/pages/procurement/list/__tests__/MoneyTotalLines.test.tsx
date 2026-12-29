@@ -12,6 +12,11 @@ describe('MoneyTotalLines', () => {
     expect(screen.getByTestId('m').textContent).toMatch(/30,000/);
   });
 
+  it('#2086: the focusable total is announced by its full amount and meaning', () => {
+    render(<MoneyTotalLines tooltip="tip" totals={[{ currency: 'USD', amount: 30000, unknown: false }]} />);
+    expect(screen.getByRole('img', { name: '$30,000. tip' })).toHaveAttribute('tabindex', '0');
+  });
+
   it('keeps one zero line when everything is zero', () => {
     render(<MoneyTotalLines testId="m" tooltip="tip" totals={[
       { currency: 'USD', amount: 0, unknown: false },

@@ -10,7 +10,8 @@
     "downPaymentRecovered": "Ada klaim yang sudah memotong uang muka ini. Tarik klaim tersebut, atau batalkan invoice-nya, terlebih dahulu.",
     "holder": {
       "none": "Tidak dipegang siapa pun.",
-      "nextPayment": "tunggu pembayaran."
+      "nextPayment": "tunggu pembayaran.",
+      "nextDelivery": "catat pengiriman ke klien."
     },
     "waiting": {
       "nobody": "Saat ini tidak ada Keuangan atau Admin lain yang dapat menyetujui invoice ini.",
@@ -207,7 +208,6 @@
     "secondApprover": "Disetujui oleh orang kedua",
     "receivedByClient": "Terkirim ke klien {{date}}",
     "notReceivedByClient": "Belum dikirim",
-    "paid": "Dibayar {{date}}",
     "paymentDateUnavailable": "Tanggal pembayaran tidak tersedia",
     "paidAmountUnavailable": "Tidak tersedia di tampilan ini",
     "paidAmount": "Jumlah dibayar",
@@ -271,7 +271,8 @@
     "groupStatus": "Kelompokkan menurut: Status",
     "overdueContext": "lewat jatuh tempo",
     "dueSoonContext": "belum dibayar",
-    "receivedContext": "pembayaran tercatat"
+    "receivedContext": "pembayaran tercatat",
+    "nothingLastMonth": "bulan lalu tidak ada"
   },
   "invoices": {
     "clearProject": "Hapus filter proyek"
@@ -331,6 +332,8 @@
       "receiptNotApplicable": "Pembayaran ini tidak bisa diterapkan lagi. Mungkin sudah dibatalkan.",
       "requestIdReused": "Permintaan ini sudah dipakai untuk pembayaran lain. Tutup jendela ini dan mulai lagi."
     },
+    "claimMoved_one": "Klaim ini tidak lagi ada di papan penagihan. {{count}} langkah yang belum selesai ada pada klaim, di tab Kontrak proyek.",
+    "claimMoved_other": "Klaim ini tidak lagi ada di papan penagihan. {{count}} langkah yang belum selesai ada pada klaim, di tab Kontrak proyek.",
     "createdOnInvoice": "Pembayaran diterima. {{invoice}} kini berstatus {{status}}."
   },
   "statements": {
@@ -784,6 +787,7 @@
       "reviewCurrentLines": "Tinjau baris terbaru",
       "modeCalendarUnavailable": "Kalender tahun fiskal terbaru diperlukan sebelum menetapkan baris.",
       "modeAssignmentsRequired": "Semua baris harus mendapat alokasi tahun fiskal sebelum mode diubah.",
+      "modeInvalidAmount": "Jumlah pada “{{description}}” tidak valid. Perbaiki di draf, lalu ubah mode lagi.",
       "modeLineReview": "Tinjauan baris anggaran",
       "description": "Deskripsi",
       "fiscalYearForLine": "Tahun fiskal untuk {{description}}",
@@ -822,6 +826,11 @@
       "distributionMethod_by_days": "Menurut hari proyek",
       "distributionMethod_percent_by_year": "Menurut persentase",
       "distributionMethod_amount_by_year": "Menurut bobot jumlah",
+      "distributionNoStart": "Isi tanggal mulai proyek sebelum mengalokasikan anggaran ini.",
+      "distributionNoCalendar": "Tahun fiskal tidak dapat dibaca. Muat ulang halaman, lalu coba lagi.",
+      "distributionSpan": "Tahun fiskal tidak mencakup tanggal proyek. Periksa tanggal mulai dan selesai proyek, atau minta administrator memperbaiki tahun fiskal.",
+      "distributionAmount": "Ada baris anggaran dengan jumlah yang tidak dapat dialokasikan. Perbaiki jumlahnya, lalu coba lagi.",
+      "distributionPreviewFailed": "Pratinjau tidak dapat dibuat. Periksa nilainya, lalu coba lagi.",
       "sharedYearWeights": "Bobot tahun fiskal bersama",
       "sharedInputForYear": "Masukan bersama untuk {{year}}",
       "distributionPercentHint": "Masukkan persentase dengan total 100%. Setiap kategori memakai proporsi ini kecuali memiliki alokasi khusus.",
@@ -1338,5 +1347,27 @@
     "overview": "Ringkasan",
     "invoiceSections": "Bagian invoice",
     "receiptSections": "Bagian penerimaan"
+  },
+  "budgetRecords": {
+    "loadFailed": "Catatan tidak dapat dibaca",
+    "ledgerNote": "Angka Terpakai berasal dari buku besar akuntansi. Buku besar dapat memuat jumlah tanpa catatan di sini, sehingga total catatan ini bisa berbeda dari Terpakai.",
+    "unlisted": "{{amount}} dari Terpakai tidak memiliki catatan yang dapat Anda buka di sini, misalnya biaya alat.",
+    "none": "Belum ada pengeluaran di kategori ini.",
+    "doNotAddUp": "Total catatan ini tidak sama dengan Terpakai.",
+    "table": "Catatan sumber pengeluaran {{category}}",
+    "timeTitle": "Biaya waktu per perintah kerja",
+    "timeNote": "Biaya waktu dihitung dari jam kerja yang dicatat. Biaya ini tidak ditambahkan ke Terpakai.",
+    "kind": {
+      "claim": "Klaim biaya",
+      "invoice": "Invoice supplier",
+      "purchase": "Pembelian",
+      "stock": "Dokumen stok",
+      "time": "Perintah kerja"
+    },
+    "record": "Catatan",
+    "amount": "Jumlah",
+    "showAll": "Tampilkan semua catatan",
+    "allYears": "Catatan ditampilkan untuk semua tahun sekaligus.",
+    "open": "Lihat catatan"
   }
 }

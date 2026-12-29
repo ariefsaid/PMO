@@ -135,10 +135,9 @@ describe('Projects on assembled ListPage block (#3278)', () => {
     expect(within(row).queryByLabelText(/loading/i)).not.toBeInTheDocument();
     expect(within(table).getByText(/over budget|at risk/i)).toBeInTheDocument();
     expect(within(row).getByText(/950/)).toBeInTheDocument();
-    // Health confirms that neither project has delivery data, so the provisional
-    // Progress column is omitted while the remaining columns keep their order.
+    // Neither project has delivery data. Progress keeps its place, so no column moves (#3710).
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent))
-      .toEqual(headers.filter((header) => header !== 'Progress'));
+      .toEqual(headers);
   });
 
   it('does not show unconfirmed rows in a risk-filtered list while health is pending', () => {

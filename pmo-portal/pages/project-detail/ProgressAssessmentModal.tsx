@@ -8,6 +8,7 @@ import { formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format'
 import type { BoqItemRow, ProgressAssessmentInput } from '@/src/lib/db/progressBilling';
 import { fractionToPercentInput, openedAssessmentQuantities, percentToFraction } from '@/src/lib/progressBilling';
 import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
+import { quantityText } from '@/src/lib/stockFormat';
 
 /**
  * Record a progress ASSESSMENT (#766, DD-PBL-2/3): the quantity done to date on every BoQ line for one month.
@@ -43,6 +44,9 @@ const ProgressAssessmentModal: React.FC<ProgressAssessmentModalProps> = ({
       : line.earning_basis === 'lump_sum' ? fractionToPercentInput(assessedByBoqItem[line.id]) : formatMoneyInputValue(assessedByBoqItem[line.id])]),
   ));
   const [note, setNote] = useState('');
+  const [openedQuantities] = useState(quantities);
+  const dirty = month !== opened.month || note !== ''
+    || Object.keys(quantities).some((id) => quantities[id] !== (openedQuantities[id] ?? ''));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
@@ -66,7 +70,7 @@ const ProgressAssessmentModal: React.FC<ProgressAssessmentModalProps> = ({
       }
       const quantity = parseMoneyInputAtScale(raw, 3);
       if (quantity === null || quantity < 0) {
-        errs[line.id] = t('projectDetail.billing.assessment.errors.quantity', 'Each quantity done to date must be 0 or more with at most 3 decimal places');
+        errs[line.id] = t('projectDetail.billing.assessment.errors.quantity', { example: quantityText('225.9'), defaultValue: 'Each quantity done to date must be 0 or more with at most 3 decimal places, for example {{example}}' });
       } else {
         lines.push({ boqItemId: line.id, quantityToDate: quantity });
       }
@@ -95,7 +99,7 @@ const ProgressAssessmentModal: React.FC<ProgressAssessmentModalProps> = ({
       submitError={saveError}
       onClose={onClose}
       loading={saving}
-      dirty
+      dirty={dirty}
     >
       <FormSection legend={t('projectDetail.billing.assessment.title', 'Record progress')}>
         <FormGrid>

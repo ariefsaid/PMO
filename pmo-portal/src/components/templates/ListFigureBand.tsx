@@ -108,6 +108,10 @@ function BandCellError({ item }: { item: ListBandItem }) {
   );
 }
 
+/** A named filter cell also names the full amount behind its short figure. */
+const cellName = ({ ariaLabel, exactValue, loading }: ListBandItem) =>
+  ariaLabel && exactValue && !loading && !ariaLabel.includes(exactValue) ? `${ariaLabel} ${exactValue}` : ariaLabel;
+
 /** Equal list figures wrap on phones and share one row on wider screens. */
 export function ListFigureBand({ items, className, framed = false, phoneRows = false, oneLineCaptions = false }: { items: ListBandItem[]; className?: string; framed?: boolean; oneLineCaptions?: boolean; /** On a phone draw one line per figure: label left, value right. */ phoneRows?: boolean }) {
   // A failed cell is not an unknown figure: it stays visible with its Retry.
@@ -147,7 +151,7 @@ export function ListFigureBand({ items, className, framed = false, phoneRows = f
         </span>
       </>;
       // A failed cell is never a filter button: its recovery is Retry, not a view.
-      return item.onClick && !item.error ? <button key={item.key} type="button" data-testid={item.testId} aria-label={item.ariaLabel} aria-pressed={item.active} onClick={item.onClick} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, rowCell, item.iconName && 'pl-12', 'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted')}>{content}</button>
+      return item.onClick && !item.error ? <button key={item.key} type="button" data-testid={item.testId} aria-label={cellName(item)} aria-pressed={item.active} onClick={item.onClick} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, rowCell, item.iconName && 'pl-12', 'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted')}>{content}</button>
         : <div key={item.key} data-testid={item.testId} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, rowCell, item.iconName && 'pl-12')}>{content}</div>;
     })}
   </ListFigureBandFrame>;

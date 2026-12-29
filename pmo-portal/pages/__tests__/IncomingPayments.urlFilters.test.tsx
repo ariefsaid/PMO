@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
@@ -15,6 +15,8 @@ import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
  */
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   payments: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   invoices: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
 }));
@@ -32,7 +34,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
@@ -56,6 +58,11 @@ const receipt = (): IncomingPaymentRow => ({
   currency: 'IDR', status: 'Paid', erp_docstatus: null, erp_modified: null, erp_amended_from: null,
   erp_cancelled_at: null, created_at: '2026-10-07T00:00:00Z', allocations: [],
 }) as IncomingPaymentRow;
+
+const GoBack: React.FC = () => {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>Go back</button>;
+};
 
 const LocationProbe: React.FC = () => {
   const location = useLocation();
@@ -90,11 +97,12 @@ describe('R2 — incoming payments search lives in the URL', () => {
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=RCV-26');
   });
 
-  it('typing in the search box writes the query into the URL', () => {
+  it('typing in the search box writes the query into the URL once typing settles', async () => {
     renderPage('/incoming-payments');
     const search = screen.getByRole('searchbox', { name: 'Search incoming payments' });
     fireEvent.change(search, { target: { value: 'Acme' } });
-    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=Acme');
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '');
+    await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=Acme'));
   });
 });
 
@@ -185,4 +193,17 @@ it('keeps same-named identities in separate customer groups', () => {
 
   expect(screen.getByRole('button', { name: /Acme Energy · receipt RCV-2610070001/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Acme Energy · receipt RCV-2610070002/ })).toBeInTheDocument();
+});
+
+it('#2078 the status follows the address when Back changes it, and an unknown status shows all', async () => {
+  const user = userEvent.setup();
+  render(
+    <FinanceI18nTestProvider><ImpersonationProvider realRole="Finance">
+      <MemoryRouter initialEntries={['/incoming-payments?status=Received', '/incoming-payments?status=nonsense']}><ToastProvider><GoBack /><IncomingPayments /></ToastProvider></MemoryRouter>
+    </ImpersonationProvider></FinanceI18nTestProvider>,
+  );
+  const status = () => within(screen.getByRole('tablist', { name: 'Filter by status' })).getByRole('tab', { selected: true });
+  expect(status()).toHaveTextContent('All');
+  await user.click(screen.getByRole('button', { name: 'Go back' }));
+  expect(status()).toHaveTextContent('Received');
 });

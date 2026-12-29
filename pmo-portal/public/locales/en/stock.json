@@ -238,6 +238,8 @@
     },
     "filters": {
       "warehouse": "Warehouse",
+      "warehouseType": "Warehouse type",
+      "warehouseSearch": "Search by name, code or site",
       "allWarehouses": "All warehouses",
       "tag": "Tag",
       "allTags": "All tags",
@@ -248,8 +250,8 @@
     "tiles": {
       "items": "Items",
       "warehouses": "Warehouses",
-      "central": "Central balances",
-      "site": "Site balances"
+      "central": "Central stock lines",
+      "site": "Site stock lines"
     },
     "states": {
       "tooManyTitle": "Too many rows to show",
@@ -262,6 +264,7 @@
     "countOne": "1 balance",
     "countOfTotal": "Showing {{shown}} of {{total}} balances",
     "valueShown": "Value of shown balances",
+    "countStock": "Count stock",
     "receiveGoods": "Receive goods"
   },
   "documents": {
@@ -310,6 +313,7 @@
     "keepersError": "Could not load stock keepers, so Post is unavailable.",
     "holder": {
       "nextPost": "post this document.",
+      "nextPostOther": "post this document. Its author cannot post it.",
       "nextSettle": "wait for the posting to finish.",
       "nextAskAdmin": "ask an Admin to check it.",
       "nextRelease": "release the hold.",
@@ -427,6 +431,7 @@
     },
     "loadMoreFailed": "More entries could not be loaded.",
     "lookupFailed": "The item and warehouse choices could not be loaded.",
+    "search": "Search document or item",
     "searchNoneLoaded_one": "No match in this entry",
     "searchNoneLoaded_other": "No matches in the {{count}} entries loaded so far",
     "searchNoneLoadedSub": "Older entries are available."
@@ -441,6 +446,7 @@
   "form": {
     "saveDraft": "Save draft",
     "draftSaved": "Draft saved",
+    "issuedTo": "Issued to {{order}}",
     "unknownKind": "Unknown document kind",
     "unknownKindSub": "Use Receive, Stock transfer, Issue, Stock return, Stock count or Adjustment from the Stock page.",
     "submit": {
@@ -494,6 +500,7 @@
     "fromWarehouse": "From warehouse",
     "toWarehouse": "To warehouse",
     "warehousePlaceholder": "Choose a warehouse",
+    "returnWarehouseDiffers": "Material issued from {{from}} will go back into {{to}}.",
     "project": "Project",
     "projectPlaceholder": "Choose a project",
     "item": "Item",
@@ -615,7 +622,7 @@
     "out": "Remove stock",
     "in": "Add stock",
     "costDefault": "Leave empty to use the average cost.",
-    "anotherPerson": "Another person must post this: a Project Manager or above who did not write it.",
+    "anotherPerson": "Another person must post this, not its author: {{who}}.",
     "otherAuthorDraft": "This draft was created by {{name}}. Only its author can save changes.",
     "anotherPersonName": "another person",
     "saveDraft": "Save draft",
@@ -642,7 +649,7 @@
     },
     "costOnFile": "A unit cost is on file. Leave empty to keep it.",
     "editingDraft": "Editing a saved draft: nothing changes in stock until you post it.",
-    "whoPosts": "Save your count here. If anything differs from the book, a Project Manager or above posts it, not you. A count with no difference you can post yourself.",
+    "whoPosts": "Save your count here. If anything differs from the book, someone else posts it: {{who}}. A count with no difference you can post yourself.",
     "workOrder": "Work order",
     "workOrderPlaceholder": "Location only (no work order)",
     "workOrderSearch": "Search work orders…",
@@ -883,7 +890,7 @@
     "balance": {
       "clientOutstanding": "Client reservation still to collect",
       "connectedUnavailable": "Work-order stock balances are not available for connected inventory.",
-      "issuedValue": "Issued value",
+      "issuedValue": "Value taken out",
       "loading": "Loading stock…",
       "open": "Stock for this work order",
       "error": "Could not load stock for this work order.",
@@ -893,7 +900,7 @@
       "location": "Location",
       "received": "Received",
       "movedOut": "Moved elsewhere",
-      "issued": "Issued",
+      "issued": "Taken out, less returned",
       "onSite": "On site",
       "value": "Value",
       "unassigned": "Not assigned to a work order",
@@ -1200,6 +1207,8 @@
   },
   "workOrderTransfer": {
     "recorded": "Recorded",
+    "items": "Material moved",
+    "itemsError": "The items could not be loaded.",
     "title": "Move leftover between work orders",
     "detailTitle": "Work-order transfer",
     "intro": "Leftover material moves from one work order to another as one document. The first work order is credited and the second is charged; the stock stays where it is.",
@@ -1216,7 +1225,31 @@
     "locationHelp": "A site, yard or staging location of this project that you keep.",
     "itemPlaceholder": "Choose an item",
     "available": "Held by the work order: {{qty}} {{unit}}",
-    "nothingHeld": "This work order holds no material that can be moved.",
+    "nothingHeld": "{{from}} holds no material that can be moved.",
+    "nothingHeldFix": "Material is held by a work order after an issue to it. Choose another From work order, or issue material first.",
+    "chooseAnother": "Choose another work order",
+    "nothingToMove": "This work order holds nothing to move",
+    "nothingToChoose": "Nothing to choose",
+    "fromFirst": "Choose the from work order first",
+    "workOrderFirst": "Choose a work order first",
+    "noneIssued": "No issued work orders in this project. A work order gets its number when it is issued.",
+    "itemsHeldOnly": "Only items this work order holds.",
+    "workItemHelp": "{{item}} is held under more than one work item on {{from}}. Choose the work item to charge on the second work order.",
+    "leftOut": {
+      "line": "Not shown: {{list}}.",
+      "Draft_one": "{{count}} draft (no number yet)",
+      "Draft_other": "{{count}} drafts (no number yet)",
+      "Closed_one": "{{count}} closed",
+      "Closed_other": "{{count}} closed",
+      "Cancelled_one": "{{count}} cancelled",
+      "Cancelled_other": "{{count}} cancelled"
+    },
+    "refused": {
+      "title": "The move was not posted.",
+      "missing": "Line {{n}}, {{item}}, has no work item. Choose the work item for line {{n}}, then move again.",
+      "outside": "That work item is not in {{project}}. Choose one from the list.",
+      "goTo": "Go to line {{n}}"
+    },
     "move": "Move to the other work order",
     "paper": "Signed handover paper",
     "paperRequired": "The organisation needs the signed paper before this move can post.",
@@ -1239,6 +1272,7 @@
       "same": "Choose a different work order.",
       "location": "Choose where the material is.",
       "duplicate": "Each item can be on one line only.",
+      "workItem": "Choose the work item {{item}} is charged to.",
       "exceeds": "The work order holds only {{qty}} of this item.",
       "paper": "Attach the signed paper before posting this move."
     },
@@ -1432,13 +1466,10 @@
     "title": "Material completion",
     "open": "Material completion (print)",
     "item": "Material",
-    "unit": "Unit",
     "issued": "Issued",
     "used": "Used",
     "returned": "Returned",
-    "movedIn": "Moved in",
-    "movedOut": "Moved out",
-    "counted": "Counted difference",
+    "counted": "Count difference",
     "balance": "Left",
     "issuedValue": "Issued value",
     "balanceValue": "Left value",
@@ -1452,7 +1483,9 @@
     "back": "Back to the work order",
     "preparedBy": "Prepared by",
     "checkedBy": "Checked by",
-    "valueTotal": "Total value"
+    "valueTotal": "Total value",
+    "moves": "Moved in {{in}} · out {{out}}",
+    "negativeLeft": "Left is negative: use and count differences exceed what was recorded as received on this work order. Check whether a receipt or move is not linked to this work order."
   },
   "materialList": {
     "balanceError": "On-hand quantities could not be loaded.",

@@ -68,7 +68,24 @@
       "qualityOver": "Jumlah siap mutu tidak boleh lebih besar dari jumlah yang disurvei",
       "person": "Tambahkan minimal satu orang, masing-masing dengan nama"
     },
-    "surveyedHelp": "Hanya apa yang diukur survei ini. Setiap survei yang dikonfirmasi menambah kuantitas tersertifikasi; yang keliru diubah dengan Koreksi."
+    "surveyedHelp": "Hanya apa yang diukur survei ini. Setiap survei yang dikonfirmasi menambah kuantitas tersertifikasi; yang keliru diubah dengan Koreksi.",
+    "documentSearch": "Cari kode, judul atau kategori",
+    "documentsLoading": "Memuat dokumen…",
+    "documentsLoadError": "Dokumen tidak dapat dimuat.",
+    "documentsRetry": "Coba lagi",
+    "groupOwn": "Dokumen perintah kerja ini · {{n}}",
+    "groupOther": "Dokumen proyek lainnya · {{n}}",
+    "chosen": "Dipilih {{n}}",
+    "chosenHidden": "Dipilih {{n}} · {{m}} tidak cocok dengan pencarian",
+    "removeChosen": "Hapus {{title}}",
+    "unlisted": "Dokumen tidak ada lagi di daftar",
+    "documentNoMatch": "Tidak ada dokumen untuk “{{q}}”",
+    "documentNoMatchHint": "Periksa ejaannya, atau cari sebagian kode, misalnya “SS-12”.",
+    "documentClear": "Hapus pencarian",
+    "countAll_one": "{{n}} dokumen · menampilkan {{from}}–{{to}}",
+    "countAll_other": "{{n}} dokumen · menampilkan {{from}}–{{to}}",
+    "matchOf_one": "{{n}} dokumen cocok dari {{total}} · menampilkan {{from}}–{{to}}",
+    "matchOf_other": "{{n}} dokumen cocok dari {{total}} · menampilkan {{from}}–{{to}}"
   },
   "refusal": {
     "generic": "Survei tidak dapat disimpan. Coba lagi."

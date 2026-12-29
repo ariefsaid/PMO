@@ -69,7 +69,8 @@ test('JOB-F22 site supervisor as the crew field controller reports a damaged han
     await storekeeper.signIn(page);
     await page.goto('/crews?view=tools');
     await chooseCrew(page, `${run} crew`);
-    const toolRow = page.getByRole('row', { name: new RegExp(toolName) });
+    // The open reports are above the tools and name the tool too: the tool's own row is the one that offers the report.
+    const toolRow = page.getByRole('row', { name: new RegExp(toolName) }).filter({ has: page.getByRole('button', { name: 'Report a problem' }) });
     await expect(toolRow).toBeVisible({ timeout: 20_000 });
     await expect(toolRow.getByRole('cell').nth(3)).toHaveText('2');
 
@@ -96,12 +97,17 @@ test('JOB-F22 site supervisor as the crew field controller reports a damaged han
     await reportRow.getByRole('button', { name: 'Photos', exact: true }).click();
     await expect(reportRow.getByRole('link')).toBeVisible({ timeout: 15_000 });
 
+    // 3. #3857: the tab opens on the supervisor's own crew by itself, marked as theirs, with the open report and its next step.
     await page.reload();
-    await chooseCrew(page, `${run} crew`);
-    const reloadedTool = page.getByRole('row', { name: new RegExp(toolName) });
-    await expect(reloadedTool.getByRole('cell').nth(1)).toHaveText('1', { timeout: 20_000 });
-    await expect(reloadedTool.getByRole('cell').nth(3)).toHaveText('1');
-    await expect(page.getByRole('row', { name: new RegExp(`${toolName} x1`) })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /^Crew/ })).toContainText(`${run} crew`, { timeout: 20_000 });
+    await expect(page.getByText('Your crew', { exact: true })).toBeVisible();
+    await expect(toolRow.getByRole('cell').nth(1)).toHaveText('1', { timeout: 20_000 });
+    await expect(toolRow.getByRole('cell').nth(3)).toHaveText('1');
+    await expect(reportRow).toBeVisible();
+    const task = need('replacement task', await svc.from('tasks').select('assignee_id').ilike('name', `%${toolName}%`).single());
+    const holder = task.assignee_id
+      ? need('task holder', await svc.from('profiles').select('full_name').eq('id', task.assignee_id).single()).full_name : null;
+    await expect(reportRow.getByRole('cell').last()).toContainText(holder ? `With ${holder}` : 'Nobody has this task yet. Ask a Project Manager.');
   } finally {
     sqlAsOwner(`
       delete from notifications where title ilike '%${toolName}%';

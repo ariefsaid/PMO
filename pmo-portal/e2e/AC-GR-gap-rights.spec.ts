@@ -10,11 +10,15 @@ test('AC-GR-001 Equipment Officer registers a machine on the asset register', as
   try {
     await officer.signIn(page);
     await page.goto('/equipment/assets');
-    await page.getByTestId('list-page-header').getByRole('button', { name: 'New asset' }).click();
+    await page.getByRole('button', { name: 'New asset' }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel(/^Code/).fill('GR-001');
     await form.getByLabel(/^Name/).fill('Registered machine');
     await form.getByRole('button', { name: 'Create asset' }).click();
+    // #3854: the save lands on the new unit's own page.
+    await expect(page).toHaveURL(/\/equipment\/assets\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /Registered machine/ }).first()).toBeVisible();
+    await page.goto('/equipment/assets');
     await expect(page.getByRole('link', { name: 'Open Registered machine' })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('link', { name: 'Open Registered machine' })).toBeVisible({ timeout: 20_000 });
@@ -44,7 +48,7 @@ test('AC-GR-002 Project Control Manager reads another managers catalogue prices'
     await page.getByRole('button', { name: 'Rate catalogue', exact: true }).click();
     const catalogue = page.getByRole('region', { name: 'Rate catalogue' });
     await expect(catalogue.getByRole('rowheader', { name: 'GR-RATE Catalogue work' })).toBeVisible();
-    await expect(catalogue.getByRole('cell', { name: 'Remote location' })).toBeVisible();
+    await expect(catalogue.getByRole('cell', { name: /Remote location/ })).toBeVisible();
     await expect(catalogue.getByRole('cell', { name: /120/ })).toBeVisible();
     await expect(catalogue.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
   } finally { removeJobOrganization(org.id); await pcm.remove(); await manager.remove(); }

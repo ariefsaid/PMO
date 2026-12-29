@@ -80,6 +80,19 @@ describe('AC-PERF-2106-1 /imprest list positions arrive in one batched read', ()
     expect(screen.queryByText('…')).toBeNull();
   });
 
+  it('#2087 announces the pending figures once for the page, then goes quiet', async () => {
+    let arrive!: () => void;
+    h.getPositions.mockImplementation((ids: string[]) => new Promise((resolve) => {
+      arrive = () => resolve(ids.map((id) => positionRow(Number(id.slice(-12)))));
+    }));
+    renderPage(fresh());
+    expect(await screen.findByRole('link', { name: 'Open Site 01' })).toBeInTheDocument();
+    const announced = () => screen.getAllByRole('status').filter((el) => el.textContent === 'Loading cash figures…');
+    expect(announced()).toHaveLength(1);
+    arrive();
+    await waitFor(() => expect(announced()).toHaveLength(0));
+  });
+
   it('AC-PERF-2106-1 each float’s position is seeded into its own cache entry, so the record page opens warm', async () => {
     const client = fresh();
     renderPage(client);

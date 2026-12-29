@@ -50,7 +50,9 @@ describe('ContextBar legal entry points', () => {
     const menu = await screen.findByRole('menu');
     expect(within(menu).queryByRole('menuitem', { name: /^terms$/i })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('menuitem', { name: /^privacy$/i })).not.toBeInTheDocument();
-    const help = within(menu).getByRole('menuitem', { name: /contact support via whatsapp/i });
+    // #2086: the name starts with the visible word, so "click Help" finds it.
+    const help = within(menu).getByRole('menuitem', { name: 'Help, contact support via WhatsApp' });
+    expect(help).toHaveTextContent('Help');
     expect(help).toHaveAttribute('href', 'https://wa.me/6281234567890');
     expect(help).toHaveAttribute('target', '_blank');
     expect(help).toHaveAttribute('rel', 'noopener noreferrer');

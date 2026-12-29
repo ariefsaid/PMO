@@ -114,7 +114,7 @@ describe('ProjectSearchField (#3553)', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Project' }));
     await user.type(await searchBox(), 'zzz');
-    expect(await screen.findByText(/No project matches "zzz"/)).toBeInTheDocument();
+    expect(await screen.findByText(/No project matches “zzz”/)).toBeInTheDocument();
   });
 
   it('offers Retry after a failed read and recovers', async () => {

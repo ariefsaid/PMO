@@ -145,6 +145,8 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     const notice = screen.getByText('Prices are hidden from requesters.');
     expect(notice).toBeVisible();
     expect(notice).toHaveTextContent(/^Prices are hidden from requesters\.$/);
+    // #3861: the list card insets its own <p> children; a bare span touches the card edge.
+    expect(notice.parentElement?.tagName).toBe('P');
     expect(notice.closest('h1')).toBeNull();
     // #3285: the notice sits above the list body, not inside a hand-built toolbar row.
     expect(notice).toBeInTheDocument();
@@ -177,7 +179,9 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     const summary = screen.getByTestId('list-page-summary');
     expect(summary).toHaveTextContent(/Items/);
     expect(summary).toHaveTextContent(/Warehouses/);
-    expect(summary).toHaveTextContent(/Site balances/);
+    // #3861: these two count lines of the list, so they say so.
+    expect(summary).toHaveTextContent(/Central stock lines/);
+    expect(summary).toHaveTextContent(/Site stock lines/);
     expect(summary).toHaveTextContent(/Value/);
     expect(summary).toHaveTextContent(/4,000/);
   });
@@ -522,10 +526,13 @@ describe('AC-STK-032 floor: every control on the balance list still works', () =
     const link = await screen.findByRole('link', { name: 'Receive goods' });
     expect(link).toHaveAttribute('href', '/stock/new/receive');
     expect(link.querySelector('button')).toBeNull();
-    const more = screen.getByRole('button', { name: 'More' });
+    // #3860: Count stock sits between Receive goods and More, itself one tab stop.
+    const count = screen.getByRole('link', { name: 'Count stock' });
     link.focus();
     await user.tab();
-    expect(more).toHaveFocus();
+    expect(count).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'More' })).toHaveFocus();
   });
 
   it('JOB-1122-5 Receive goods is the first action and starts a receipt', async () => {
@@ -566,7 +573,6 @@ describe('AC-STK-032 floor: every control on the balance list still works', () =
       ['Issue to project', 'issue'],
       ['Stock transfer', 'transfer'],
       ['Stock return from project', 'return'],
-      ['Stock count', 'count'],
       ['Adjustment', 'adjustment'],
     ] as const;
     for (const [label, kind] of movements) {

@@ -51,3 +51,12 @@ describe('ledger multi-file cell', () => {
     expect(screen.getByText('b.pdf')).toBeInTheDocument();
   });
 });
+
+it('#2084 the hidden file input is no Tab stop: the visible button does the job', () => {
+  render(
+    <ToastProvider>
+      <LedgerFileCell type="GR" recordId="gr-1" systemNumber="GR-1" fileHref={null} fileTitle={null} fileCount={0} canWrite procurementId="pr-1" uploadedById={null} />
+    </ToastProvider>,
+  );
+  expect(screen.getByLabelText(/attach a file to this record/i)).toHaveAttribute('tabindex', '-1');
+});

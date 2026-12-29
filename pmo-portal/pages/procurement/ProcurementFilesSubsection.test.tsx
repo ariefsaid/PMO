@@ -130,16 +130,22 @@ describe('AC-PF-013 ProcurementFilesSubsection list + archive confirm', () => {
     expect(hookState.upload.mutate.mock.calls[0][0]).toMatchObject({ file: f });
   });
 
-  it('AC-PF-013: clicking download resolves a signed URL and opens it', async () => {
+  it('AC-PF-013: clicking download saves the signed file without a pop-up, which Safari blocks after a wait (#2093)', async () => {
     hookState.files = [{ id: 'f1', file_path: 'org-1/proc-1/quotation/file-1/report.pdf', title: null }];
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    const clicked: { href: string; download: string }[] = [];
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push({ href: this.href, download: this.download });
+    });
     renderSub({ canWrite: false });
     fireEvent.click(screen.getByRole('button', { name: /download file/i }));
     await waitFor(() => expect(hookState.download).toHaveBeenCalledWith(
       'org-1/proc-1/quotation/file-1/report.pdf',
       { download: true },
     ));
-    await waitFor(() => expect(openSpy).toHaveBeenCalledWith('https://signed/dl', '_blank', 'noopener,noreferrer'));
+    await waitFor(() => expect(clicked).toEqual([{ href: 'https://signed/dl', download: 'report.pdf' }]));
+    expect(openSpy).not.toHaveBeenCalled();
+    clickSpy.mockRestore();
     openSpy.mockRestore();
   });
 
@@ -212,4 +218,9 @@ describe('AC-PF-013 ProcurementFilesSubsection list + archive confirm', () => {
     fireEvent.change(input, { target: { files: [new File(['data'], 'spec.pdf', { type: 'application/pdf' })] } });
     expect(hookState.toast).toHaveBeenCalledWith(expect.any(String), expect.anything(), 'warning');
   });
+});
+
+it('#2084 the hidden file input is no Tab stop: the visible button does the job', () => {
+  renderSub();
+  expect(screen.getByLabelText('Attach a file')).toHaveAttribute('tabindex', '-1');
 });

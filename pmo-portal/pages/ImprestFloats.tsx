@@ -286,6 +286,8 @@ const ImprestFloatsPage: React.FC = () => {
       showing={!isPending && !listFailed ? { shown: rows.length, total: total ?? rows.length } : undefined}
       exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
+      {/* One announcement for the page: each pending money cell shows only "…" (#2087). */}
+      <span role="status" className="sr-only">{rows.length > 0 && positions.isPending ? t('imprest:list.positionsLoading', 'Loading cash figures…') : ''}</span>
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && listFailed && (
         <ListState variant="error" title={t('imprest:list.error', 'Site cash could not be loaded.')}
@@ -296,9 +298,9 @@ const ImprestFloatsPage: React.FC = () => {
           {/* No column headers over an empty list: one line saying what is absent, plus the one fix. */}
           {rows.length === 0 ? (
             <Card clip>
-              <ListState variant="empty" actionVariant="outline"
+              <ListState variant="empty"
                 title={t('imprest:list.empty', 'No site cash yet')}
-                action={may('create', 'imprestFloat') ? { label: t('imprest:establish.submit', 'Set up site cash'), onClick: () => setEstablishOpen(true) } : undefined} />
+                action={may('create', 'imprestFloat') && !search.trim() && !projectId && !custodianId ? { label: t('imprest:establish.submit', 'Set up site cash'), onClick: () => setEstablishOpen(true), create: true } : undefined} />
             </Card>
           ) : (
             <DataTable<FloatListRow> rows={rows} columns={columns} rowKey={(r) => r.id}

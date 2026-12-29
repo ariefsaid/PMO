@@ -289,7 +289,7 @@ describe('DocumentsTab — register rows (AC-DOC-001)', () => {
     listState.data = withDocumentCount(11);
     renderTab();
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'steel');
-    expect(screen.queryByText('Site Plan')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Site Plan')).not.toBeInTheDocument());
     expect(screen.getByText('Steel Spec')).toBeInTheDocument();
   });
 
@@ -305,7 +305,8 @@ describe('DocumentsTab — register rows (AC-DOC-001)', () => {
       ['Rev B', 'Steel Spec', 'Site Plan'],
     ] as const) {
       fireEvent.change(search, { target: { value: query } });
-      expect(screen.getAllByText(found).length, query).toBeGreaterThan(0);
+      await waitFor(() => expect(screen.getByTestId('route-search')).toHaveTextContent(`q=${query.replace(' ', '+')}`));
+      await waitFor(() => expect(screen.getAllByText(found).length, query).toBeGreaterThan(0));
       expect(screen.queryByText(absent), query).not.toBeInTheDocument();
     }
     view.unmount();
@@ -1621,7 +1622,8 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     // A search that still matches more than one page: only the reset (not the out-of-range clamp) returns it to page 1.
     // Three characters are enough to match every generated row; each keystroke re-renders a 50-row page (~0.3 s in jsdom).
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'Add');
-    expect(screen.getByTestId('route-search')).not.toHaveTextContent('page=');
+    // The search settles 250 ms after the last key, and the redraw of 50 rows took 0.8 to 1.5 s in all: the 1 s default is too short.
+    await waitFor(() => expect(screen.getByTestId('route-search')).not.toHaveTextContent('page='), { timeout: 8000 });
     expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1 to 50 of 1\d\d/);
   });
 
@@ -1663,7 +1665,7 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     renderTab('Admin');
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'zzzz-no-match');
     const assembly = screen.getByTestId('documents-register-assembly');
-    expect(within(assembly).getByText('No documents match your search')).toBeInTheDocument();
+    expect(await within(assembly).findByText('No documents match your search')).toBeInTheDocument();
     expect(within(assembly).queryByText(/^Showing/)).not.toBeInTheDocument();
   });
 
@@ -1671,7 +1673,7 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     listState.data = withDocumentCount(11);
     renderTab();
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'steel');
-    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1 to 1 of 1\b/);
+    await waitFor(() => expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1 to 1 of 1\b/));
   });
 
   it('care-10c: a writer can start adding a document from the empty register', () => {
@@ -1793,5 +1795,28 @@ describe('DocumentsTab — E13 ENG-12 job events (partly)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'View Survey Report' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Download file for Survey Report/i }));
     await waitFor(() => expect(jobTap()).toEqual(['started:ENG-12', 'done:ENG-12']));
+  });
+});
+
+describe('#2079 the register filters live in the address', () => {
+  it('a link reopens search, category, status and source with one read of that view', async () => {
+    pagingState.useRealHook = true;
+    repositoryState.document.listRegisterPage.mockReset();
+    repositoryState.document.listRegisterPage.mockImplementation(async (_p: string, options: DocumentRegisterPageOptions) => mockDocumentRegisterPage({ data: seed }, options).data);
+    renderTab('Admin', 'admin-1', '/?q=site&category=Drawing&status=Draft&source=upload');
+    expect(await screen.findByText('Site Plan')).toBeInTheDocument();
+    expect(repositoryState.document.listRegisterPage).toHaveBeenCalledTimes(1);
+    expect(repositoryState.document.listRegisterPage.mock.calls[0][1]).toMatchObject({ search: 'site', category: 'Drawing', status: 'Draft', source: 'upload' });
+    expect(screen.getByLabelText('Filter by category')).toHaveDisplayValue('Drawing');
+  });
+
+  it('a filter change starts again at page 1, All leaves the address, and unknown values show everything', async () => {
+    const { unmount } = renderTab('Admin', 'admin-1', '/?status=Draft&page=2');
+    await userEvent.selectOptions(screen.getByLabelText('Filter by status'), '');
+    expect(screen.getByTestId('route-search')).toBeEmptyDOMElement();
+    unmount();
+    renderTab('Admin', 'admin-1', '/?category=Nope&status=Nope&source=fax');
+    expect(await screen.findByText('Site Plan')).toBeInTheDocument();
+    expect(screen.getByText('Steel Spec')).toBeInTheDocument();
   });
 });

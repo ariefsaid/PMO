@@ -74,3 +74,10 @@ describe('ImportWizard preview overflow (W2-11)', () => {
     expect(wrapper.className).not.toContain('overflow-hidden');
   });
 });
+
+it('#2084 the drop area shows a ring while its hidden file input has focus', async () => {
+  render(<MemoryRouter><ImportWizard descriptor={descriptor} onClose={vi.fn()} /></MemoryRouter>);
+  const input = screen.getByLabelText(/choose an \.xlsx file/i);
+  await waitFor(() => expect(input).toHaveFocus());
+  expect(input.closest('label')).toHaveClass('focus-within:ring-2', 'focus-within:ring-ring');
+});

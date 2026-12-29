@@ -37,10 +37,11 @@ import {
   createBenchCompany, createOrg, dropBenchRun, dropOrg, loginAs, openMatchRecords, orgSendState, untilWithSweep,
 } from './_ecaHelpers';
 import { runFullSweep } from './_sweepHelpers';
+import { laneIncomplete } from './_laneSettings';
 
 type Json = Record<string, unknown>;
 
-if (FUNCTIONS_URL && !READY) throw new Error('AC-ECA-050: the served lane is up but its disposable ERP fixture env is incomplete: never a silent skip.');
+if (FUNCTIONS_URL && !READY) throw new Error(laneIncomplete('AC-ECA-050'));
 test.skip(!READY, 'AC-ECA-050 requires the served lane and the prepared ERPNext bed.');
 test.setTimeout(600_000);
 

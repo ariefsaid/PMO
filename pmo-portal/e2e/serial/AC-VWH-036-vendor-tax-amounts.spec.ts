@@ -22,6 +22,7 @@ import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { SAR_CURRENCY } from './_sarHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { laneIncomplete } from './_laneSettings';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -40,7 +41,7 @@ const VAT_ACCOUNT = 'Spike PPN Masukan - PSC';
 const PPH_ACCOUNT = 'Spike PPh 23 Payable - PSC';
 
 const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY && BENCH_KEY && BENCH_SECRET);
-if (FUNCTIONS_URL && !READY) throw new Error('AC-VWH-036: the served lane is up but its bench dependencies are incomplete — never a silent skip.');
+if (FUNCTIONS_URL && !READY) throw new Error(laneIncomplete('AC-VWH-036'));
 test.skip(!READY, 'AC-VWH-036 requires the local served-functions lane and the throwaway ERPNext bench.');
 test.setTimeout(180_000);
 

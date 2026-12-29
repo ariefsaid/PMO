@@ -245,3 +245,40 @@ describe('AIComposerModal — character counter', () => {
     expect(screen.getByRole('dialog').textContent).toMatch(/2000/);
   });
 });
+
+describe('AIComposerModal unsaved prompt (#2080)', () => {
+  it.each(['Escape', 'Cancel'])('closes an empty prompt on %s without a question', async (exit) => {
+    const { onClose } = renderModal();
+    if (exit === 'Escape') await userEvent.keyboard('{Escape}');
+    else await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['Escape', 'Cancel'])('asks before %s drops a typed prompt; Keep editing keeps it, Discard closes', async (exit) => {
+    const { onClose } = renderModal();
+    const prompt = screen.getByLabelText(/describe the view you want/i);
+    const leave = async () => {
+      if (exit === 'Escape') await userEvent.type(prompt, '{Escape}');
+      else await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    };
+    await userEvent.type(prompt, 'late projects');
+    await leave();
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(prompt).toHaveValue('late projects');
+
+    await leave();
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes without a question after the view is composed', async () => {
+    mockCompose.mockResolvedValue(VALID_SPEC);
+    const { onClose } = renderModal();
+    await userEvent.type(screen.getByLabelText(/describe the view you want/i), 'late projects');
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+});

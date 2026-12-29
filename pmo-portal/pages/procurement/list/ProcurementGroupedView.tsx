@@ -51,7 +51,7 @@ export const ProcurementGroupedView: React.FC<ProcurementGroupedViewProps> = ({ 
   }), [rows, role]);
 
   return (
-    <ListFrame clip aria-label={t('grouped.label', 'Procurements grouped by next step')}>
+    <ListFrame clip role="group" aria-label={t('grouped.label', 'Procurements grouped by next step')}>
       {sections.map(({ group, basis, totals }, index) => {
         const tooltip = t(role === 'Engineer' ? 'money.engineer' : basis === 'pay' ? 'money.pay' : 'money.mostReal',
           role === 'Engineer'

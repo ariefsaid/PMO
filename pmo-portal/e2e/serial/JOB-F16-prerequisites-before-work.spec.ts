@@ -62,7 +62,7 @@ test('JOB-F16 the welder certificate and the permit to work both show with their
     await hrOfficer.signIn(page);
     await page.goto('/people');
     await page.getByRole('link', { name: personName }).click();
-    await expect(page).toHaveURL(/\/equipment\/people\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const certificate = page.getByRole('row', { name: new RegExp(typeName) });
     await expect(certificate).toBeVisible({ timeout: 20_000 });
     await expect(certificate).toContainText(dayLabel(expires));

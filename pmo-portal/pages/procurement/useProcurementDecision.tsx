@@ -162,8 +162,8 @@ export interface ProcurementDecisionUi {
   setShowCreateVI: (open: boolean) => void;
   setShowVICapture: (open: boolean) => void;
   setCaptureKind: (kind: null) => void;
-  /** Opens the page's supplier picker (the order needs one). */
-  openSupplierPicker?: () => void;
+  /** Reads the purchase again, when the database knows something newer than the page. */
+  refresh?: () => Promise<unknown>;
 }
 
 /**
@@ -182,6 +182,9 @@ export function useProcurementDecision(
   const { setTab, notesInput, setNotesInput, setMutationError, setShowCreateGR, setShowCreateVI, setShowVICapture, setCaptureKind } = ui;
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [rejectionComment, setRejectionComment] = useState('');
+  // The order step makes two calls (the supplier, then the order); this remembers that the first one landed.
+  const [supplierSaved, setSupplierSaved] = useState(false);
+  const [recordingOrder, setRecordingOrder] = useState(false);
 
   const onActionClick = (action: { to: ProcurementStatus; label: string; variant: ActionVariant }) => {
     setMutationError(null);
@@ -196,23 +199,16 @@ export function useProcurementDecision(
       setShowVICapture(true);
       return;
     }
-    // An order is never recorded by accident: it needs its supplier, and a confirm that names supplier and amount.
+    // An order is never recorded by accident: its step asks for a missing supplier, then names supplier and amount.
     // A purchase from before the cut-over records its history as it always did (the database exempts it from the supplier rule).
     if (action.to === 'Ordered' && procurement && !procurement.pre_cutover) {
-      if (!procurement.vendor_id) {
-        ui.openSupplierPicker?.();
-        toast(t('procurementRecord:order.needsSupplierTitle', 'Choose the supplier first'), t('procurementRecord:order.needsSupplier', 'An order needs its supplier. Choose it, then record the order.'), 'warning');
-        return;
-      }
       safeTrack(() => trackJobStarted('PUR-3')); // the Ordered confirm opens
+      setSupplierSaved(false);
       setPendingConfirm({
         kind: 'transition',
         to: 'Ordered',
-        title: t('procurementRecord:order.confirmTitle', 'Record this order?'),
-        description: t('procurementRecord:order.confirmBody', 'Order {{amount}} from {{supplier}}. This records the order; it does not send it to the supplier.', {
-          amount: formatCurrency(Number(procurement.total_value), procurement.currency),
-          supplier: procurement.vendor?.name ?? '',
-        }),
+        title: action.label,
+        description: null, // RecordOrderDialog draws the step: the supplier, then the amount and the supplier
         confirmLabel: action.label,
         tone: 'default',
       });
@@ -294,11 +290,10 @@ export function useProcurementDecision(
         'success',
       );
     } catch (err) {
+      // The database found no supplier: read the purchase again, so the open order step asks for it.
       if (to === 'Ordered' && parseRefusal(err)?.code === 'ORDER_NEEDS_SUPPLIER') {
-        setPendingConfirm(null);
-        ui.openSupplierPicker?.();
-        toast(t('procurementRecord:order.needsSupplierTitle', 'Choose the supplier first'), t('procurementRecord:order.needsSupplier', 'An order needs its supplier. Choose it, then record the order.'), 'warning');
-        return;
+        setSupplierSaved(false);
+        await ui.refresh?.();
       }
       const held = threeWayMatchHeldMessage(err, t);
       const { headline, detail } = held ?? classifyMutationError(err);
@@ -306,6 +301,33 @@ export function useProcurementDecision(
       // Walk PU7: the hold is reviewed beside the bill, on the Documents tab; take the reader there.
       if (held) setTab('files');
       setMutationError(detail ? joinSentences(headline, detail) : headline);
+    }
+  };
+
+  // #3859: the order step. The supplier is set first when the purchase has none; if the order then fails, the supplier
+  // stays set and the step stays open with the reason, so a retry only records the order.
+  const recordOrder = async (setSupplier?: () => Promise<unknown>) => {
+    setMutationError(null);
+    setRecordingOrder(true);
+    try {
+      if (setSupplier) {
+        try {
+          await setSupplier();
+          setSupplierSaved(true);
+        } catch (err) {
+          const alreadySet = (err as { code?: string } | null)?.code === 'VENDOR_ALREADY_SET';
+          if (alreadySet) await ui.refresh?.();
+          const { headline, detail } = alreadySet
+            ? { headline: t('procurementRecord:order.supplierAlreadySet', 'Another person already set the supplier. Check it, then record the order.'), detail: undefined }
+            : classifyMutationError(err);
+          toast(headline, detail, 'warning');
+          setMutationError(detail ? joinSentences(headline, detail) : headline);
+          return;
+        }
+      }
+      await commitTransition('Ordered');
+    } finally {
+      setRecordingOrder(false);
     }
   };
 
@@ -418,6 +440,7 @@ export function useProcurementDecision(
   };
 
   const confirmInFlight =
+    recordingOrder ||
     mutations.transition.isPending ||
     mutations.createReceipt.isPending ||
     mutations.createInvoice.isPending ||
@@ -431,6 +454,8 @@ export function useProcurementDecision(
     setRejectionComment,
     onActionClick,
     commitConfirm,
+    recordOrder,
+    supplierSaved,
     submitVICapture,
     confirmInFlight,
   };

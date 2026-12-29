@@ -734,7 +734,7 @@
     "listLabel": "{{noun}}",
     "moreHidden": "Ketik untuk mempersempit ({{count}} lagi)",
     "empty": {
-      "withQuery": "Tidak ada {{noun}} yang cocok dengan \"{{query}}\". Coba pencarian lain.",
+      "withQuery": "Tidak ada {{noun}} yang cocok dengan “{{query}}”. Coba pencarian lain.",
       "bare": "Belum ada pilihan untuk dipilih. Periksa prasyarat kolom ini atau minta administrator menambahkan pilihan."
     },
     "clear": "Hapus {{noun}}",
@@ -1450,7 +1450,7 @@
       "assessment": {
         "errors": {
           "month": "Pilih bulan",
-          "quantity": "Setiap kuantitas selesai harus 0 atau lebih dengan paling banyak 3 angka desimal"
+          "quantity": "Setiap kuantitas selesai harus 0 atau lebih dengan paling banyak 3 angka desimal, contohnya {{example}}"
         },
         "month": "Bulan",
         "note": "Catatan (opsional)",
@@ -1494,7 +1494,7 @@
       "boqForm": {
         "description": "Deskripsi",
         "errors": {
-          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal",
+          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal, contohnya {{example}}",
           "rate": "Isi harga 0 atau lebih dengan paling banyak 2 angka desimal",
           "required": "Wajib diisi"
         },
@@ -1513,7 +1513,7 @@
         "errors": {
           "dpAmount": "Isi uang muka di atas 0 dengan paling banyak 2 angka desimal",
           "noQuantity": "Isi kuantitas untuk setidaknya satu baris",
-          "quantity": "Setiap kuantitas harus di atas 0 dengan paling banyak 3 angka desimal",
+          "quantity": "Setiap kuantitas harus di atas 0 dengan paling banyak 3 angka desimal, contohnya {{example}}",
           "recoveryPct": "Isi persentase di atas 0 dan paling tinggi 100, dengan paling banyak 3 angka desimal"
         },
         "kind": "Jenis tagihan",
@@ -2068,10 +2068,7 @@
       "editTitle": "Ubah $t(common:terms.clientWorkOrder)",
       "endDate": "Tanggal selesai",
       "errors": {
-        "inclusiveTaxTooLarge": "Nilai order inclusive sudah mengandung pajaknya, jadi pajak tidak boleh lebih besar daripada nilainya sendiri",
-        "taxAmount": "Isi jumlah pajak (0 jika tidak ada pajak)",
         "titleRequired": "Judul wajib diisi",
-        "treatmentRequired": "Pilih apakah nilai order sudah termasuk pajak",
         "value": "Isi nilai order berupa angka non-negatif dengan paling banyak 2 angka desimal"
       },
       "newSubtitle": "Catat $t(common:terms.clientWorkOrder) klien terhadap kontrak proyek. Statusnya dimulai sebagai draft dan baru menyerap kontrak setelah diterbitkan.",
@@ -2541,7 +2538,7 @@
     "contextBar": {
       "accountMenu": "Menu akun",
       "help": "Bantuan",
-      "helpWhatsApp": "Hubungi dukungan via WhatsApp",
+      "helpWhatsApp": "Bantuan, hubungi dukungan via WhatsApp",
       "legalAndSupport": "Legal & dukungan",
       "openCommandPalette": "Buka palet perintah",
       "privacy": "Privasi",
@@ -2989,7 +2986,7 @@
   "oauthConsent": {
     "allow": "Izinkan",
     "brand": "PMO Portal",
-    "decideError": "Jawaban Anda tidak dapat dikirim.",
+    "decideError": "Jawaban Anda tidak dapat dikirim. Periksa koneksi Anda lalu coba lagi.",
     "deny": "Tolak",
     "explain": "{{client}} akan dapat membaca dan mengubah catatan PMO atas nama Anda, dengan izin yang sama persis dengan izin Anda. Aplikasi ini tidak dapat melakukan apa pun yang tidak dapat Anda lakukan sendiri.",
     "loadError": "Permintaan masuk ini tidak dapat dimuat.",
@@ -3153,7 +3150,6 @@
     "name": "Nama",
     "updated": "Diperbarui",
     "myViews": "Tampilan Saya",
-    "composeViewWithAI": "Buat tampilan dengan AI",
     "composeWithAI": "Buat dengan AI",
     "newView": "Tampilan Baru",
     "couldNotLoadViews": "Tampilan tidak dapat dimuat.",

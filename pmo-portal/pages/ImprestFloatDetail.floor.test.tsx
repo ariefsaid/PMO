@@ -95,7 +95,7 @@ describe('ImprestFloatDetail — floor (floor-tests/imprest-float-record.md)', (
     const alert = screen.getByText('This site cash could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { name: 'Site Alpha' })).toBeVisible();
-    expect(within(screen.getByTestId('record-header')).getByText('Ref. f1')).toBeVisible();
+    expect(within(screen.getByTestId('record-header')).getByTestId('imprest-holder')).toBeVisible();
   });
 
   it('floor: Request funding confirmed sends the funding request once', async () => {
@@ -166,5 +166,17 @@ describe('ImprestFloatDetail — floor (floor-tests/imprest-float-record.md)', (
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getAllByRole('button', { name: 'Cancel' })[1]);
     await waitFor(() => expect(h.m.transitionReplenishment.mutateAsync).toHaveBeenCalledWith({ id: 'r1', to: 'Cancelled' }));
+  });
+});
+
+describe('#3541 first content of a site cash record', () => {
+  it.each([
+    ['slow', { ...ok(undefined), isPending: true }, 'pending'],
+    ['failed', { ...ok(undefined), isError: true }, undefined],
+    ['answered', ok(FLOAT), 'ready'],
+  ])('%s record read', (_name, read, expected) => {
+    h.floats = read;
+    page();
+    expect(document.querySelector('[data-first-content]')?.getAttribute('data-first-content')).toBe(expected);
   });
 });

@@ -56,11 +56,11 @@ const StockDocuments: React.FC = () => {
   const woTransfers = useOrgSwitch('stockWoTransfers').data === true;
   // R2: kind/status are URL-owned so Back/refresh (and a shared link) keep them; defaults stay
   // out of the URL (empty = all).
-  const { values, setFilters } = useUrlFilters(['kind', 'status', 'warehouse', 'project']);
-  const kind = values.kind;
-  const status = values.status;
+  const { values, setFilters } = useUrlFilters(['kind', 'status', 'warehouse', 'project', 'q']);
+  const kind = KINDS.includes(values.kind as StockDocumentKind) ? values.kind : '';
+  const status = STATUSES.includes(values.status as StockDocumentStatus) ? values.status : '';
   const setStatus = (value: string) => setFilters({ status: value });
-  const [search, setSearch] = useState('');
+  const search = values.q;
   const deferredSearch = useDeferredValue(search);
   const [group, setGroup] = useState<'none' | 'kind' | 'status'>('none');
   const warehouses = useStockWarehouses(false);
@@ -182,12 +182,12 @@ const StockDocuments: React.FC = () => {
         ariaLabel: t('stock:block.views', 'Views'),
       }}
       searchConfig={{
-        value: search, onChange: setSearch,
+        value: search, onChange: (q) => setFilters({ q }, { replace: true }), settled: true,
         placeholder: t('documents.search', 'Search document number'),
         ariaLabel: t('documents.search', 'Search document number'),
         module: 'stock', searchSurface: 'stock-documents', resultCount: matchingTotal,
       }}
-      filterBuilder={<ListFilterChips defs={filterDefs} values={values} onChange={(next) => setFilters(next)} testId="stock-documents-filters" />}
+      filterBuilder={<ListFilterChips defs={filterDefs} values={{ ...values, kind, status }} onChange={(next) => setFilters(next)} testId="stock-documents-filters" />}
       groupConfig={{
         label: t('stock:block.groupBy', 'Group by'),
         options: [

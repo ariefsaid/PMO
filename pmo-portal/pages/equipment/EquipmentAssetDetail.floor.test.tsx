@@ -94,6 +94,13 @@ describe('EquipmentAssetDetail — floor (floor-tests/equipment-asset-record.md)
     h.end = vi.fn().mockResolvedValue(undefined);
   });
 
+  it('lets the two costing buttons wrap, so a long Indonesian label is not cut off on a phone', () => {
+    page();
+    const row = screen.getByRole('button', { name: 'Change costing' }).parentElement!;
+    expect(row).toContainElement(screen.getByRole('button', { name: 'End costing' }));
+    expect(row).toHaveClass('flex-wrap');
+  });
+
   it('floor: Back to assets from the not-found state opens the assets register', async () => {
     h.assets = assetPages([OTHER_ASSET]);
     const user = userEvent.setup();

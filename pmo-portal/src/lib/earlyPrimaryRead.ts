@@ -94,7 +94,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   }
   if (path === '/stock') {
     const features = client.getQueryData<ResolvedFeatureSet>(['orgFeatures', 'own', identity.orgId]);
-    if (!features || !(features.display.stock ?? FEATURE_ENV_DEFAULT.stock) || url.searchParams.get('belowReorder') === '1') return;
+    if (!features || !(features.display.stock ?? FEATURE_ENV_DEFAULT.stock) || url.searchParams.get('belowReorder') === '1' || url.searchParams.get('kind')) return;
     const warehouseId = url.searchParams.get('warehouse') ?? '';
     const includeZero = url.searchParams.get('zero') === '1';
     const search = (url.searchParams.get('q') ?? '').trim();

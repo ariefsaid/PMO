@@ -5,6 +5,7 @@ import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import type { TFunction } from 'i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { parsePageParam } from '@/src/hooks/usePageParam';
@@ -111,7 +112,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
       key: 'delta', header: t('ledger.columns.change'), align: 'num', size: 120, minSize: 120, colClassName: 'md:whitespace-nowrap',
       // Keep the signed quantity and its unit together; the full-width flex line also applies the
       // numeric column's right alignment to the cell content, matching its header.
-      cell: (r) => <span data-testid="stock-ledger-change" className={`flex w-full min-w-0 max-w-full flex-nowrap items-baseline justify-end gap-x-1 whitespace-nowrap tabular-nums ${Number(r.qtyAfter) < 0 ? 'text-destructive-text' : ''}`}><span className="whitespace-nowrap">{r.qtyDelta.startsWith('-') ? '' : '+'}{formatQuantity(r.qtyDelta, loc)}</span>{' '}<span className="whitespace-nowrap">{r.unitCode}</span></span>,
+      cell: (r) => <span data-testid="stock-ledger-change" className={`flex w-full min-w-0 max-w-full flex-nowrap items-baseline justify-end gap-x-1 whitespace-nowrap tabular-nums ${Number(r.qtyAfter) < 0 ? 'text-destructive-text' : ''}`}><span className="whitespace-nowrap">{r.qtyDelta.startsWith('-') ? '' : '+'}{formatQuantity(r.qtyDelta, loc)}</span>{' '}<span className="whitespace-nowrap">{stockUnitCode(r.unitCode, t)}</span></span>,
       exportValue: (r) => r.qtyDelta,
     },
     { key: 'after', header: t('ledger.columns.balance'), align: 'num', size: 75, minSize: 75, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(r.qtyAfter, loc)}</span>, exportValue: (r) => r.qtyAfter },
@@ -284,8 +285,8 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
         defaultValue: ledger.hasNextPage ? '{{count}} ledger entries loaded' : '{{count}} ledger entries' }) : undefined}
       searchConfig={{
         value: search, onChange: setSearch,
-        placeholder: t('ledger.columns.document'),
-        ariaLabel: t('ledger.columns.document'),
+        placeholder: t('ledger.search', 'Search document or item'),
+        ariaLabel: t('ledger.search', 'Search document or item'),
         module: 'stock', searchSurface: 'stock-ledger', resultCount: total,
       }}
       filterBuilder={<ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => { if (next.item && next.item !== filterValues.item) safeTrack(() => trackJobDone('STO-6', 'CF-SK-4')); setParams((p) => {
@@ -317,7 +318,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
         hasRows={rows.length > 0 || Boolean(ledger.hasNextPage)} columns={columns} entity={t('ledger.title')} /> }}
       showing={state === undefined ? { shown: rows.length, total: total ?? rows.length } : undefined}
     >
-      {!maySeePrices && ledger.isSuccess && <WithheldPrice />}
+      {!maySeePrices && ledger.isSuccess && <p><WithheldPrice /></p>}
       {body}
       {documentId && <StatusPill variant="neutral">{t('ledger.filters.oneDocument')}</StatusPill>}
     </ListPage>

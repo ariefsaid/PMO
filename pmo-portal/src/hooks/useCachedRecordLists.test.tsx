@@ -22,12 +22,12 @@ vi.mock('@/src/lib/repositories', () => ({
 
 import { useCachedRecordLists } from './useCachedRecordLists';
 
-function setup(path: string) {
+function setup(path: string, search = '') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
-  return { qc, ...renderHook(() => useCachedRecordLists(path), { wrapper }) };
+  return { qc, ...renderHook(() => useCachedRecordLists(path, search), { wrapper }) };
 }
 
 describe('AC-OVERFETCH-001 shell breadcrumb reads the cache and never triggers a list fetch', () => {
@@ -65,6 +65,13 @@ describe('AC-OVERFETCH-001 shell breadcrumb reads the cache and never triggers a
     expect(result.current.lists.safetyDays).toEqual([{ id: 'sd1', work_order_id: 'wo1' }]);
     expect(result.current.resolved).toBe(true);
     expect(qc.isFetching()).toBe(0);
+  });
+
+  it('#3858 names a safety day that is not started by the work order in its address', async () => {
+    const { qc, result } = setup('/safety-days/new', '?workOrder=wo1&date=2026-03-10');
+    act(() => { qc.setQueryData(['work-order', 'org-1', 'wo1'], { id: 'wo1', wo_number: 'WO-0142', title: 'Trays', project_id: 'p1' }); });
+    await waitFor(() => expect(result.current.lists.workOrders?.[0]?.wo_number).toBe('WO-0142'));
+    expect(result.current.lists.safetyDays).toEqual([{ id: 'new', work_order_id: 'wo1' }]);
   });
 
   it('shows an unresolved crumb on a cold deep link, then the name once the page\'s own detail query lands', async () => {
@@ -144,11 +151,11 @@ describe('AC-OVERFETCH-001 shell breadcrumb reads the cache and never triggers a
   });
 
   it('a person record resolves its name from the page\'s own by-id read', async () => {
-    const { qc, result } = setup('/equipment/people/p1');
+    const { qc, result } = setup('/people/p1');
     expect(result.current.resolved).toBe(false);
     act(() => { qc.setQueryData(['people', 'org-1', 'p1'], { id: 'p1', code: 'P-1', name: 'Rigger One', org_id: 'org-1' }); });
     await waitFor(() => expect(result.current.resolved).toBe(true));
-    expect(recordLabelForPath('/equipment/people/p1', result.current.lists)).toBe('Rigger One');
+    expect(recordLabelForPath('/people/p1', result.current.lists)).toBe('Rigger One');
     expect(qc.isFetching()).toBe(0);
   });
 

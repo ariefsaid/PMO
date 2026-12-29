@@ -1,7 +1,7 @@
 // @e2e-isolation: serial — the work-order safety section only renders while the organisation-wide safety-records switch is on; the spec sets it for the run and restores the prior value. It owns its project, work order, safety day and checklist items (all deleted in finally).
 /**
- * JOB-3127 — the safety officer answers the whole pre-work checklist with the one action (#3127).
- * Goal oracle: every question reads yes after the one click, and the day can proceed — the officer
+ * JOB-3127 — the safety officer answers the rest of the pre-work checklist with the one action (#3127, #3858).
+ * Goal oracle: a No keeps its answer and note, every open question reads yes after the one click, and the day can proceed — the officer
  * submits and locks it without a refusal. The checklist items the job needs are created the way an
  * Admin creates them (the organisation's active safety list), and removed again after the run.
  */
@@ -50,9 +50,18 @@ test('JOB-3127 the safety officer answers every pre-work question with one actio
     const rows = page.getByTestId('safety-checklist-row');
     await expect(rows).toHaveCount(3);
     await expect(page.locator('[data-testid="safety-checklist-row"][data-answer=""]')).toHaveCount(3);
+    const weather = rows.filter({ hasText: `${run} weather looked at` });
+    await weather.getByRole('combobox').selectOption({ label: 'No' });
+    await expect(weather).toHaveAttribute('data-answer', 'no', { timeout: 15_000 });
+    const note = weather.getByRole('textbox');
+    await note.fill('Strong wind');
+    await note.blur();
+    await expect.poll(async () => need('note', await svc.from('safety_checklist_answers').select('note').eq('day_id', dayId).eq('label', `${run} weather looked at`).single()).note).toBe('Strong wind');
     await page.getByTestId('safety-checklist-all-yes').click();
-    // Goal oracle: every question reads yes after the one action.
-    await expect(page.locator('[data-testid="safety-checklist-row"][data-answer="yes"]')).toHaveCount(3);
+    // Goal oracle: the open questions read yes, and the No keeps its answer and note.
+    await expect(page.locator('[data-testid="safety-checklist-row"][data-answer="yes"]')).toHaveCount(2);
+    await expect(weather).toHaveAttribute('data-answer', 'no');
+    await expect(note).toHaveValue('Strong wind');
     // And the day can proceed: the officer submits and locks it without a refusal.
     await page.getByTestId('safety-submit').click();
     await page.getByRole('button', { name: 'Submit and lock' }).last().click();

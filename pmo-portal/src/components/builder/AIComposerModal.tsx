@@ -12,6 +12,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { overlayBackdropClassName, overlayBackdropStyle } from '@/src/components/blocks/OverlaySurface';
 import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import { useAIComposer } from '@/src/hooks/useAIComposer';
@@ -36,6 +37,7 @@ const AIComposerModal: React.FC<AIComposerModalProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const [prompt, setPrompt] = useState('');
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const { compose, status, error: hookError } = useAIComposer();
 
@@ -48,6 +50,13 @@ const AIComposerModal: React.FC<AIComposerModalProps> = ({
     if (!open) return;
     return acquireBackgroundInert();
   }, [open]);
+
+  // Esc, scrim and Cancel ask before a typed prompt is dropped (#2080).
+  const requestClose = () => {
+    if (isLoading) return;
+    if (prompt.trim()) setConfirmDiscard(true);
+    else onClose();
+  };
 
   const handleGenerate = async () => {
     // compose() clears the hook's own error at start and sets it on failure — the
@@ -75,13 +84,14 @@ const AIComposerModal: React.FC<AIComposerModalProps> = ({
   const textareaLabelId = `${titleId}-label`;
 
   return (
+    <>
     <Dialog.Root
       open={open}
       modal="trap-focus"
       onOpenChange={(next, details) => {
         if (next) return;
         details.cancel();
-        if (!isLoading) onClose();
+        if (!confirmDiscard) requestClose();
       }}
     >
       <Dialog.Portal>
@@ -90,6 +100,9 @@ const AIComposerModal: React.FC<AIComposerModalProps> = ({
           <Dialog.Popup
             initialFocus={textareaRef}
             aria-modal="true"
+            // The discard question owns focus and assistive technology while it is open.
+            inert={confirmDiscard || undefined}
+            aria-hidden={confirmDiscard || undefined}
             aria-describedby={displayError ? errorId : undefined}
             className="relative z-[810] w-full max-w-[520px] rounded-lg border border-border bg-popover p-5 shadow-[0_10px_30px_hsl(240_10%_8%/0.16),0_2px_6px_hsl(240_10%_8%/0.08)]"
           >
@@ -145,7 +158,7 @@ const AIComposerModal: React.FC<AIComposerModalProps> = ({
               <Button
                 variant="outline"
                 disabled={isLoading}
-                onClick={onClose}
+                onClick={requestClose}
               >
                 {t('viewBuilder.cancel', 'Cancel')}
               </Button>
@@ -162,6 +175,12 @@ const AIComposerModal: React.FC<AIComposerModalProps> = ({
         </div>
       </Dialog.Portal>
     </Dialog.Root>
+    <UnsavedChangesDialog
+      open={confirmDiscard}
+      onDiscard={() => { setConfirmDiscard(false); onClose(); }}
+      onKeepEditing={() => setConfirmDiscard(false)}
+    />
+    </>
   );
 };
 

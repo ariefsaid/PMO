@@ -358,7 +358,7 @@ const TimesheetsPage: React.FC = () => {
   // ── Weekly grid view ────────────────────────────────────────────────────────
   if (isPending) {
     return (
-      <div>
+      <div data-first-content="pending">
         {head}
         <ListState variant="loading" rows={5} framed frameTestId="timesheets-loading" />
       </div>
@@ -411,7 +411,7 @@ const TimesheetsPage: React.FC = () => {
 
   return (
     // Room under the last row for the fixed phone action strip, outside the card so the card ends with its rows.
-    <div className={editable ? 'pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-0' : undefined}>
+    <div data-first-content="ready" className={editable ? 'pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-0' : undefined}>
       {head}
 
       {/* Returned-for-changes is an expected, recoverable state (role=status). */}

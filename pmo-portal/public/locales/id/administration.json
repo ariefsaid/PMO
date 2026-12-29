@@ -1028,7 +1028,8 @@
   },
   "integrationStatus": {
     "connectedDateMissing": "Tanggal belum dicatat",
-    "noListLink": "Belum ada daftar yang ditautkan"
+    "noListLink": "Belum ada daftar yang ditautkan",
+    "membersUnavailable": "Pemilik tugas belum bisa dicocokkan karena anggota ClickUp tidak dapat dibaca. Aplikasi akan mencoba lagi secara otomatis."
   },
   "agentCost": {
     "noPromptTokens": "Tingkat cache hit memerlukan catatan token prompt.",
@@ -1053,7 +1054,7 @@
     "listsFailed": "Daftar tidak dapat dimuat.",
     "unreachable": "ClickUp tidak dapat dijangkau. Periksa koneksi, lalu coba lagi.",
     "bindingsFailed": "Gagal dimuat",
-    "bindingsFailedDetail": "Tautan proyek tidak dapat dimuat.",
+    "bindingsFailedDetail": "Tautan proyek tidak dapat dimuat. Periksa koneksi Anda, lalu coba lagi.",
     "unlinkTitle": "Putuskan dari {{tier}}?",
     "unlinkBody": "Tugas yang sudah disinkronkan tetap ada; sinkronisasi berhenti. Anda bisa menghubungkan lagi nanti dengan pengaturan yang sama atau berbeda.",
     "unlink": "Putuskan dari {{tier}}"
@@ -1422,6 +1423,7 @@
       "errTarget": "Gunakan bilangan bulat 1 sampai 365 hari, atau kosongkan.",
       "required": "Wajib agar dinyatakan lolos",
       "heading": "Butir daftar periksa",
+      "openCount": "Butir daftar periksa ({{total}})",
       "manage": "Atur butir daftar periksa",
       "add": "Tambah butir",
       "loadError": "Butir daftar periksa tidak dapat dimuat.",
@@ -1444,9 +1446,19 @@
       "heading": "Siapa yang lolos",
       "loadError": "Daftar orang tidak dapat dimuat.",
       "emptyTitle": "Belum ada orang di daftar",
-      "emptySub": "Tambahkan orang di bagian Orang terlebih dahulu; daftar periksanya lalu muncul di sini.",
+      "emptySub": "Tambahkan orang di Personel terlebih dahulu. Daftar periksanya lalu muncul di sini.",
+      "openPeople": "Buka Personel",
       "progress": "{{done}} dari {{total}} wajib",
-      "overdue": "Terlambat: {{count}}"
+      "overdue": "Terlambat: {{count}}",
+      "searchPlaceholder": "Cari nama atau kode",
+      "searchLabel": "Cari orang",
+      "matchCount_one": "{{count}} orang cocok",
+      "matchCount_other": "{{count}} orang cocok",
+      "matchOf": "{{count}} orang cocok dari {{total}}",
+      "searching": "Mencari…",
+      "noMatchTitle": "Tidak ada orang untuk “{{q}}”",
+      "noMatchSub": "Periksa ejaannya, atau coba kode orang, misalnya P-012.",
+      "clearSearch": "Hapus pencarian"
     },
     "person": {
       "errDone": "Isi tanggal selesai",
@@ -1480,7 +1492,7 @@
       "openDocument": "Buka dokumennya",
       "addDocument": "Tambahkan dokumennya",
       "fromDocument": "Dari dokumen {{type}}",
-      "noDocument": "Belum ada dokumen {{type}}. Tambahkan di catatan orangnya.",
+      "noDocument": "Belum ada dokumen {{type}}.",
       "open": "Buka daftar periksa",
       "progress": "{{done}} dari {{count}} selesai",
       "status": "Status",
@@ -1497,6 +1509,7 @@
       "select": "Pilih {{name}}",
       "selectAll": "Pilih semua butir yang belum selesai",
       "recordSelected": "Catat {{count}} terpilih",
+      "selectedCount": "{{total}} terpilih",
       "recordMany": "Catat {{count}} butir"
     },
     "state": {

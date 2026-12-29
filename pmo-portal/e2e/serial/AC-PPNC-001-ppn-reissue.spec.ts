@@ -6,6 +6,7 @@ import { dispatchCreateRevenue, dispatchTransitionRevenue, SAR_CURRENCY, seedSAR
 import { ownedContextOptions, pickComboboxOption, signIn, waitForFonts } from '../helpers';
 import { assertLocalBenchUrl } from './_benchGuard';
 import { openWorkOrderArea } from '../support/workOrderArea';
+import { laneIncomplete } from './_laneSettings';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -16,7 +17,7 @@ const BENCH_KEY = process.env.ERPNEXT_BENCH_API_KEY ?? '';
 const BENCH_SECRET = process.env.ERPNEXT_BENCH_API_SECRET ?? '';
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY && BENCH_KEY && BENCH_SECRET);
-if (FUNCTIONS_URL && !READY) throw new Error('AC-PPNC-001: served lane is configured incompletely; required dependencies are unavailable.');
+if (FUNCTIONS_URL && !READY) throw new Error(laneIncomplete('AC-PPNC-001'));
 test.skip(!READY, 'AC-PPNC-001: needs the served functions lane and ERPNext bench; run with the local served bench.');
 test.setTimeout(300_000);
 test.use({ actionTimeout: 30_000 });

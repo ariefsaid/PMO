@@ -30,7 +30,8 @@ latest profit figure. Each figure opens the screen behind it.
    - **Off track**, with **Needs attention** (Finance) or **Waiting on Finance** (Executive) —
      overdue invoices and supplier invoices worth a look.
    - **Invoiced and collected · 6 months** — a chart of the two.
-   - **Ageing** — **Receivables by age** and **Payables by age**, side by side.
+   - **Ageing** — **Receivables by age** and **Payables by age**, side by side. Each card shows a
+     short amount, for example **Rp 1,42 M**. Press the amount to read the exact figure.
    - **Links** — **Claims board: by step and age**, **Billing plan**, **Work in hand** and (Admin and
      Finance, once the **Work order import and opening balances** setting is on) **Opening
      balances**.

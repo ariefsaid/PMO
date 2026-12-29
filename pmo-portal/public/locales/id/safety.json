@@ -24,7 +24,7 @@
     "title": "Catatan keselamatan"
   },
   "checklist": {
-    "allYes": "Jawab semua ya",
+    "allYes": "Jawab sisanya ya",
     "allYesPending": "Menjawab…",
     "allYesPartial_one": "Tidak dapat menjawab {{count}} pertanyaan. Coba lagi.",
     "allYesPartial_other": "Tidak dapat menjawab {{count}} pertanyaan. Coba lagi.",
@@ -37,6 +37,8 @@
     "none": "Belum ada daftar periksa. Admin menambahkan butirnya di Catatan keselamatan, dalam Pengaturan proyek.",
     "note": "Catatan (wajib jika tidak)",
     "noteLabel": "Catatan untuk {{item}}",
+    "saved": "Jawaban disimpan",
+    "savedAll": "Jawaban disimpan",
     "title": "Daftar periksa sebelum kerja",
     "unanswered": "Belum dijawab"
   },
@@ -70,6 +72,7 @@
       "not_fit": "Tidak bugar"
     },
     "resultLabel": "Hasil",
+    "saved": "Pemeriksaan kebugaran disimpan",
     "title": "Pemeriksaan kebugaran",
     "type": "Pemeriksaan",
     "allFit": "Tandai semua anggota regu fit",
@@ -84,13 +87,21 @@
     "correction": "Koreksi: {{reason}}",
     "error": "Hari keselamatan ini tidak dapat dimuat.",
     "notFound": "Hari keselamatan tidak ditemukan",
+    "notSavedYet": "Belum ada yang disimpan. Entri pertama Anda menyimpan hari ini sebagai draf.",
     "remove": "Hapus",
     "stillNeeded": "Masih dibutuhkan: {{parts}}",
     "title": "Hari keselamatan",
     "version": "Versi {{n}}",
     "workOrder": "$t(common:terms.clientWorkOrder)",
+    "workOrderNumber": "$t(common:terms.clientWorkOrder) {{number}}",
     "invalidWallTime": "Waktu ini tidak ada di zona waktu organisasi",
     "sections": "Bagian hari keselamatan"
+  },
+  "goTo": {
+    "label": "Buka bagian",
+    "checklist": "Daftar periksa",
+    "noPermit": "belum ada",
+    "officer": "Laporan petugas"
   },
   "officer": {
     "add": "Tambah entri",
@@ -100,6 +111,7 @@
     "none": "Belum ada laporan",
     "number": "Bilangan bulat",
     "obs": "Observasi",
+    "saved": "Laporan disimpan",
     "title": "Laporan petugas keselamatan"
   },
   "parts": {
@@ -119,6 +131,7 @@
     "open": "Terbuka",
     "order": "Berlaku sampai tidak boleh sebelum berlaku dari",
     "reopen": "Buka kembali",
+    "saved": "Izin disimpan",
     "title": "Izin kerja",
     "type": "Jenis izin",
     "typeNone": "Tanpa jenis",
@@ -182,6 +195,10 @@
   },
   "toast": {
     "corrected": "Koreksi dimulai",
+    "entryNotSaved": "Entri tidak disimpan",
+    "entryTaken": "Orang lain sudah mencatat ini. Periksa harinya.",
+    "joined": "Orang lain sudah memulai hari keselamatan ini · {{saved}}",
+    "started": "Hari keselamatan dimulai · {{saved}}",
     "submitted": "Hari keselamatan dikirim dan dikunci"
   },
   "toolbox": {
@@ -197,6 +214,7 @@
     "presentedBy": "Disampaikan oleh {{name}}",
     "presenter": "Penyampai",
     "save": "Simpan pengarahan keselamatan",
+    "saved": "Pengarahan keselamatan disimpan",
     "time": "Dilaksanakan pukul",
     "title": "Pengarahan keselamatan",
     "topic": "Topik",

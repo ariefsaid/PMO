@@ -2,6 +2,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { rowActionName } from '@/src/lib/ui/rowActionName';
 import { useAuth } from '@/src/auth/useAuth';
 import { useComments, useCommentMutations } from '@/src/hooks/useComments';
 import type { CommentEntityType } from '@/src/lib/db/comments';
@@ -21,6 +22,8 @@ export interface CommentsSectionProps {
   firstContent?: boolean;
   /** The record activity card places its composer in the fixed footer. */
   hideComposer?: boolean;
+  /** Tells the host that a typed comment is not posted yet, so it can ask before it closes. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -34,7 +37,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = (props) => {
   return <CommentThread key={key} {...props} />;
 };
 
-const CommentThread: React.FC<CommentsSectionProps> = ({ entityType, entityId, hideTitle = false, hideComposer = false, firstContent = false }) => {
+const CommentThread: React.FC<CommentsSectionProps> = ({ entityType, entityId, hideTitle = false, hideComposer = false, firstContent = false, onDirtyChange }) => {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const comments = useComments(entityType, entityId);
@@ -71,15 +74,16 @@ const CommentThread: React.FC<CommentsSectionProps> = ({ entityType, entityId, h
         <ul className="mb-6 flex flex-col gap-5">
           {(comments.data ?? []).map((c) => {
             const name = c.author?.full_name ?? t('comments.unknownAuthor', 'Former member');
+            const postedAt = `${formatDay(c.created_at)}, ${formatClockTime(new Date(c.created_at))}`;
             return (
               <li key={c.id} className="flex gap-3" data-testid="comment-item">
                 <Avatar name={name} size="lg" decorative />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-sm font-semibold text-foreground">{name}</span>
-                    <time dateTime={c.created_at} className="text-control text-muted-foreground">{formatDay(c.created_at)}, {formatClockTime(new Date(c.created_at))}</time>
+                    <time dateTime={c.created_at} className="text-control text-muted-foreground">{postedAt}</time>
                     {c.author_id === currentUser?.id && (
-                      <button type="button" onClick={() => setConfirmId(c.id)} className="touch-target ml-auto inline-flex items-center text-control text-muted-foreground hover:text-destructive-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <button type="button" aria-label={rowActionName(t('comments.delete', 'Delete'), c.body, postedAt)} onClick={() => setConfirmId(c.id)} className="touch-target ml-auto inline-flex items-center text-control text-muted-foreground hover:text-destructive-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         {t('comments.delete', 'Delete')}
                       </button>
                     )}
@@ -99,7 +103,7 @@ const CommentThread: React.FC<CommentsSectionProps> = ({ entityType, entityId, h
       )}
       {keptAfterFailure && <ListState variant="error" quiet title={loadError} onRetry={retry} />}
 
-      {hideComposer ? remove.isError && <p role="alert" className="text-sm text-destructive-text">{t('comments.deleteError', "Couldn't delete the comment.")}</p> : <CommentComposer entityType={entityType} entityId={entityId} deleteError={remove.isError} />}
+      {hideComposer ? remove.isError && <p role="alert" className="text-sm text-destructive-text">{t('comments.deleteError', "Couldn't delete the comment.")}</p> : <CommentComposer entityType={entityType} entityId={entityId} deleteError={remove.isError} onDirtyChange={onDirtyChange} />}
 
       <ConfirmDialog
         open={confirmId !== null}

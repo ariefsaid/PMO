@@ -238,6 +238,8 @@
     },
     "filters": {
       "warehouse": "Gudang",
+      "warehouseType": "Jenis gudang",
+      "warehouseSearch": "Cari nama, kode, atau lokasi proyek",
       "allWarehouses": "Semua gudang",
       "tag": "Label",
       "allTags": "Semua label",
@@ -248,8 +250,8 @@
     "tiles": {
       "items": "Barang",
       "warehouses": "Gudang",
-      "central": "Sisa stok gudang pusat",
-      "site": "Sisa stok gudang lokasi"
+      "central": "Baris stok gudang pusat",
+      "site": "Baris stok gudang lokasi"
     },
     "states": {
       "tooManyTitle": "Terlalu banyak baris",
@@ -262,6 +264,7 @@
     "countOne": "1 sisa stok",
     "countOfTotal": "Menampilkan {{shown}} dari {{total}} sisa stok",
     "valueShown": "Nilai sisa yang ditampilkan",
+    "countStock": "Hitung stok",
     "receiveGoods": "Terima barang"
   },
   "documents": {
@@ -310,6 +313,7 @@
     "keepersError": "Data penjaga stok tidak dapat dimuat, jadi tindakan Posting tidak tersedia.",
     "holder": {
       "nextPost": "posting dokumen ini.",
+      "nextPostOther": "posting dokumen ini. Pembuatnya tidak dapat mem-posting.",
       "nextSettle": "menunggu posting selesai.",
       "nextAskAdmin": "meminta Admin memeriksanya.",
       "nextRelease": "melepas penahanan.",
@@ -427,6 +431,7 @@
     },
     "loadMoreFailed": "Entri berikutnya tidak dapat dimuat.",
     "lookupFailed": "Pilihan barang dan gudang tidak dapat dimuat.",
+    "search": "Cari dokumen atau barang",
     "searchNoneLoaded_one": "Entri ini tidak cocok",
     "searchNoneLoaded_other": "Tidak ada yang cocok di {{count}} entri yang dimuat sejauh ini",
     "searchNoneLoadedSub": "Entri yang lebih lama tersedia."
@@ -441,6 +446,7 @@
   "form": {
     "saveDraft": "Simpan draf",
     "draftSaved": "Draf disimpan",
+    "issuedTo": "Dikeluarkan ke {{order}}",
     "unknownKind": "Jenis dokumen tidak dikenal",
     "unknownKindSub": "Gunakan Terima, Transfer stok, Keluarkan, Pengembalian stok, Hitung stok, atau Penyesuaian dari halaman Stok.",
     "submit": {
@@ -494,6 +500,7 @@
     "fromWarehouse": "Dari gudang",
     "toWarehouse": "Ke gudang",
     "warehousePlaceholder": "Pilih gudang",
+    "returnWarehouseDiffers": "Material yang dikeluarkan dari {{from}} akan dikembalikan ke {{to}}.",
     "project": "Proyek",
     "projectPlaceholder": "Pilih proyek",
     "item": "Barang",
@@ -615,7 +622,7 @@
     "out": "Kurangi stok",
     "in": "Tambah stok",
     "costDefault": "Kosongkan untuk memakai biaya rata-rata.",
-    "anotherPerson": "Orang lain harus mem-posting ini: Manajer Proyek atau di atasnya yang bukan pembuatnya.",
+    "anotherPerson": "Orang lain harus mem-posting ini, bukan pembuatnya: {{who}}.",
     "otherAuthorDraft": "Draf ini dibuat oleh {{name}}. Hanya pembuatnya yang dapat menyimpan perubahan.",
     "anotherPersonName": "orang lain",
     "saveDraft": "Simpan draf",
@@ -642,7 +649,7 @@
     },
     "costOnFile": "Biaya satuan sudah tersimpan. Kosongkan untuk mempertahankannya.",
     "editingDraft": "Mengedit draf tersimpan: stok tidak berubah sampai Anda mempostingnya.",
-    "whoPosts": "Simpan hitungan Anda di sini. Jika ada selisih dengan catatan, Manajer Proyek atau di atasnya yang mem-posting, bukan Anda. Hitungan tanpa selisih bisa Anda posting sendiri.",
+    "whoPosts": "Simpan hitungan Anda di sini. Jika ada selisih dengan catatan, orang lain yang mem-posting: {{who}}. Hitungan tanpa selisih bisa Anda posting sendiri.",
     "workOrder": "Perintah kerja",
     "workOrderPlaceholder": "Lokasi saja (tanpa perintah kerja)",
     "workOrderSearch": "Cari perintah kerja…",
@@ -883,7 +890,7 @@
     "balance": {
       "clientOutstanding": "Reservasi klien yang belum diambil",
       "connectedUnavailable": "Sisa stok $t(common:terms.clientWorkOrder) tidak tersedia untuk inventaris yang terhubung.",
-      "issuedValue": "Nilai terpakai",
+      "issuedValue": "Nilai diambil",
       "loading": "Memuat stok…",
       "open": "Stok untuk $t(common:terms.clientWorkOrder) ini",
       "error": "Stok untuk $t(common:terms.clientWorkOrder) ini tidak dapat dimuat.",
@@ -893,7 +900,7 @@
       "location": "Lokasi",
       "received": "Diterima",
       "movedOut": "Dipindah ke tempat lain",
-      "issued": "Dikeluarkan",
+      "issued": "Diambil dikurangi yang kembali",
       "onSite": "Di lokasi",
       "value": "Nilai",
       "unassigned": "Tidak terkait $t(common:terms.clientWorkOrder)",
@@ -1200,6 +1207,8 @@
   },
   "workOrderTransfer": {
     "recorded": "Tercatat",
+    "items": "Material yang dipindahkan",
+    "itemsError": "Barang tidak dapat dimuat.",
     "title": "Pindahkan sisa material antar $t(common:terms.clientWorkOrder)",
     "detailTitle": "Transfer antar $t(common:terms.clientWorkOrder)",
     "intro": "Sisa material berpindah dari satu $t(common:terms.clientWorkOrder) ke $t(common:terms.clientWorkOrder) lain dalam satu dokumen. $t(common:terms.clientWorkOrder) pertama dikreditkan dan yang kedua dibebani; stok tetap di tempatnya.",
@@ -1216,7 +1225,31 @@
     "locationHelp": "Lokasi lapangan, yard, atau staging proyek ini yang Anda kelola.",
     "itemPlaceholder": "Pilih barang",
     "available": "Dipegang $t(common:terms.clientWorkOrder): {{qty}} {{unit}}",
-    "nothingHeld": "$t(common:terms.clientWorkOrder) ini tidak memegang material yang dapat dipindahkan.",
+    "nothingHeld": "{{from}} tidak memegang material yang dapat dipindahkan.",
+    "nothingHeldFix": "$t(common:terms.clientWorkOrder) memegang material setelah ada pengeluaran ke $t(common:terms.clientWorkOrder) itu. Pilih $t(common:terms.clientWorkOrder) asal yang lain, atau keluarkan material dulu.",
+    "chooseAnother": "Pilih $t(common:terms.clientWorkOrder) lain",
+    "nothingToMove": "$t(common:terms.clientWorkOrder) ini tidak memegang apa pun untuk dipindahkan",
+    "nothingToChoose": "Tidak ada pilihan",
+    "fromFirst": "Pilih $t(common:terms.clientWorkOrder) asal dulu",
+    "workOrderFirst": "Pilih $t(common:terms.clientWorkOrder) dulu",
+    "noneIssued": "Belum ada $t(common:terms.clientWorkOrder) yang diterbitkan di proyek ini. $t(common:terms.clientWorkOrder) mendapat nomor saat diterbitkan.",
+    "itemsHeldOnly": "Hanya barang yang dipegang $t(common:terms.clientWorkOrder) ini.",
+    "workItemHelp": "{{item}} dipegang pada lebih dari satu item pekerjaan di {{from}}. Pilih item pekerjaan yang dibebani pada perintah kerja kedua.",
+    "leftOut": {
+      "line": "Tidak ditampilkan: {{list}}.",
+      "Draft_one": "{{count}} draf (belum bernomor)",
+      "Draft_other": "{{count}} draf (belum bernomor)",
+      "Closed_one": "{{count}} ditutup",
+      "Closed_other": "{{count}} ditutup",
+      "Cancelled_one": "{{count}} dibatalkan",
+      "Cancelled_other": "{{count}} dibatalkan"
+    },
+    "refused": {
+      "title": "Pemindahan belum diposting.",
+      "missing": "Baris {{n}}, {{item}}, belum punya item pekerjaan. Pilih item pekerjaan untuk baris {{n}}, lalu pindahkan lagi.",
+      "outside": "Item pekerjaan itu bukan bagian dari {{project}}. Pilih satu dari daftar.",
+      "goTo": "Ke baris {{n}}"
+    },
     "move": "Pindahkan ke $t(common:terms.clientWorkOrder) lain",
     "paper": "Kertas serah terima bertanda tangan",
     "paperRequired": "Organisasi memerlukan kertas bertanda tangan sebelum pemindahan ini dapat diposting.",
@@ -1239,6 +1272,7 @@
       "same": "Pilih $t(common:terms.clientWorkOrder) yang berbeda.",
       "location": "Pilih lokasi material.",
       "duplicate": "Setiap barang hanya boleh di satu baris.",
+      "workItem": "Pilih item pekerjaan yang dibebani {{item}}.",
       "exceeds": "$t(common:terms.clientWorkOrder) hanya memegang {{qty}} barang ini.",
       "paper": "Lampirkan kertas bertanda tangan sebelum memposting pemindahan ini."
     },
@@ -1432,12 +1466,9 @@
     "title": "Penyelesaian material",
     "open": "Penyelesaian material (cetak)",
     "item": "Bahan",
-    "unit": "Satuan",
     "issued": "Dikeluarkan",
     "used": "Dipakai",
     "returned": "Dikembalikan",
-    "movedIn": "Masuk",
-    "movedOut": "Keluar",
     "counted": "Selisih hitung",
     "balance": "Sisa",
     "issuedValue": "Nilai dikeluarkan",
@@ -1452,7 +1483,9 @@
     "back": "Kembali ke perintah kerja",
     "preparedBy": "Disiapkan oleh",
     "checkedBy": "Diperiksa oleh",
-    "valueTotal": "Total nilai"
+    "valueTotal": "Total nilai",
+    "moves": "Pindah masuk {{in}} · keluar {{out}}",
+    "negativeLeft": "Sisa minus: pemakaian dan selisih hitung melebihi yang tercatat masuk ke SPK ini. Cek apakah penerimaan atau perpindahan belum dikaitkan ke SPK ini."
   },
   "materialList": {
     "balanceError": "Jumlah stok tidak dapat dimuat.",

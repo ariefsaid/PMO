@@ -41,6 +41,9 @@ interface ProjectTableColumnInputs {
   t: TFunction;
 }
 
+/** Two rupiah columns take the width at 1440, so the bars stay short and the percentages stay whole. */
+const SHORT_BAR = 'min-w-0 [&_[data-slot=progress]]:min-w-7';
+
 export function projectTableColumns({ filtered, availability, healthPending = false, deliverySummary, deliveryPending, deliveryError, projectMoney,
   moneyPending, moneyError, canViewMoney, isAtRiskActual, isOverBudget = () => false, lateDays = () => null,
   viewerId, onOpen, onPrefetch, t }: ProjectTableColumnInputs) {
@@ -48,8 +51,8 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
   /** #3708: a value a second person has not confirmed yet. */
   const awaitingLabel = t('projects:columns.valueAwaiting', 'Awaiting confirmation');
   const contractAbsent = (p: ProjectWithRefs) => INTERNAL_STATUSES.includes(p.status as string) || p.contract_value == null;
-  const hasDeliveryData = deliveryPending || deliveryError || filtered.some((project) => availability?.[project.id]?.hasDelivery ?? (deliverySummary?.[project.id]?.deliveryPct != null));
-  const hasBudgetData = moneyPending || moneyError || filtered.some((project) => availability?.[project.id]?.hasBudget ?? projectMoney?.[project.id]?.hasActiveBudget);
+  // A failed money read, or one that never ran, still drops the column: the hidden-figures line says why.
+  const budgetRead = !moneyError && projectMoney !== undefined;
   // #2060: the table renders the SAME Actual the Cards view does, from the same collection read.
   const actualPosition = (project: ProjectWithRefs) => deriveCollectionActual({
     projectCurrency: project.currency,
@@ -330,10 +333,10 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       key: 'progress',
       label: t('projects.columns.progress', 'Progress'),
       header: t('projects.columns.progress', 'Progress'),
-      keepWhenBlank: deliveryError,
+      keepWhenBlank: true,
       kind: 'percent',
       size: 132,
-      minSize: 108,
+      minSize: 96,
       maxSize: 160,
       sortValue: (p) => (deliveryError || deliveryPending ? null : deliverySummary?.[p.id]?.deliveryPct ?? null),
       exportValue: (p) => deliveryError || deliveryPending || deliverySummary?.[p.id]?.deliveryPct == null ? '' : Math.round(deliverySummary[p.id].deliveryPct!),
@@ -352,24 +355,25 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         const roundedDelivery = Math.round(summary.deliveryPct);
         return (
           <div className="flex flex-col gap-0.5">
-            <ProgressBar value={roundedDelivery} showValue compact tone={roundedDelivery >= 100 ? 'success' : 'primary'} aria-label={t('projects.card.deliveryPercent', 'Delivery {{percent}}%', { percent: roundedDelivery })} />
+            <ProgressBar value={roundedDelivery} showValue compact className={SHORT_BAR} tone={roundedDelivery >= 100 ? 'success' : 'primary'} aria-label={t('projects.card.deliveryPercent', 'Delivery {{percent}}%', { percent: roundedDelivery })} />
           </div>
         );
       },
     },
     {
       key: 'budget-used',
-      label: t('projects:columns.budgetUsedShare', '% of budget used'),
+      label: t('projects:columns.budgetUsedShare', 'Budget used'),
       sortValue: (p) => {
         const value = budgetExport(p);
         return typeof value === 'number' ? value : null;
       },
       exportValue: budgetExport,
       // The header names the denominator: a share of budget, not of the Contract beside it.
-      header: <span tabIndex={0} className="whitespace-nowrap" title={t('projects:budgetUsedHelp', 'Spent as a share of budget, before tax')}>{t('projects:columns.budgetUsedShare', '% of budget used')}</span>,
+      keepWhenBlank: budgetRead,
+      header: <span tabIndex={0} className="whitespace-nowrap" title={t('projects:budgetUsedHelp', 'Spent as a share of budget, before tax')}>{t('projects:columns.budgetUsedShare', 'Budget used')}</span>,
       kind: 'percent',
       size: 176,
-      minSize: 128,
+      minSize: 96,
       maxSize: 320,
       cell: (p) => {
         if (moneyPending) return <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-sm text-muted-foreground">…</span>;
@@ -384,18 +388,15 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         return (
           <div title={budgetTitle(p)}>
 
-            <ProgressBar value={percent} showValue compact tone={atRisk ? 'destructive' : percent >= 70 ? 'warning' : undefined} aria-label={t('uxs02.budgetUsed', '{{percent}}% of Active budget before tax', { percent })} />
+            <ProgressBar value={percent} showValue compact className={SHORT_BAR} tone={atRisk ? 'destructive' : percent >= 70 ? 'warning' : undefined} aria-label={t('uxs02.budgetUsed', '{{percent}}% of Active budget before tax', { percent })} />
           </div>
         );
       },
     },
   ];
-  // Columns with no data in the visible set (no phases anywhere, no Active budget anywhere) are omitted.
-  const visibleColumns = columns.filter((column) => {
-    if (column.key === 'progress') return hasDeliveryData;
-    if (column.key === 'budget-used') return hasBudgetData;
-    return true;
-  });
+  // #3710: the columns depend on the role only, never on whether figures have arrived, so nothing moves when they do.
+  // Budget used needs the money read, which runs for the same roles as the Contract column.
+  const visibleColumns = columns.filter((column) => column.key !== 'budget-used' || canViewMoney);
 
   // AC-L10N-052: the download carries each row's own ISO code beside contract (export-only).
   // Money-view-gated roles have no `contract` column at all, so this inserts no Currency column
@@ -419,7 +420,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
   // The project name takes the spare width: its preferred size is what the 1440 content track
   // (1068px of columns: the 1108px the table measures at 1440 minus the 40px row menu, measured on the built app) leaves after the other columns, never below its minimum.
   // The status column keeps room for two lines while leaving the row menu inside the 1440 card.
-  const squeezed: Record<string, number> = keptColumns.some((column) => column.key === 'pm') ? { pm: 112, contract: 154 } : {};
+  const squeezed: Record<string, number> = keptColumns.some((column) => column.key === 'pm') ? { pm: 112, contract: 154, progress: 126 } : {};
   const sized = keptColumns.map((column) => squeezed[column.key] ? { ...column, size: squeezed[column.key] } : column);
   const otherWidth = sized.filter((column) => column.key !== 'project').reduce((sum, column) => sum + (column.size ?? 0), 0);
   const tableColumns = sized.map((column) => column.key === 'project'
@@ -429,19 +430,23 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
   // Absence is one mark (—) in every column, explained once beneath the table with the reasons present.
   const shown = (key: string) => keptColumns.some((column) => column.key === key);
   const reasons: string[] = [];
-  // A reason is named only for a column that stays on screen: some rows carry the figure, some the dash.
+  // Contract and Spent leave the table when every row is blank, so their reason needs a row with a figure.
+  // Progress and Budget used always stay, so one dash is enough.
   const mixed = (absent: (p: ProjectWithRefs) => boolean) => filtered.some(absent) && filtered.some((p) => !absent(p));
-  if (shown('contract') && mixed(contractAbsent)) reasons.push(t('projects:absence.internal', 'internal'));
+  if (shown('contract') && mixed(contractAbsent)) reasons.push(t('projects:absence.internal', 'internal project'));
   if (shown('actual') && !moneyPending && !moneyError && mixed((p) => { const fact = availability?.[p.id]; if (typeof fact?.hasActual === 'boolean') return !fact.hasActual && !fact.restricted; const position = actualPosition(p); return !position.text && !position.restricted; })) {
     reasons.push(t('projects:absence.noSpending', 'no spending linked'));
   }
-  if (shown('progress') && !deliveryPending && !deliveryError && mixed((p) => !(availability?.[p.id]?.hasDelivery ?? (deliverySummary?.[p.id]?.deliveryPct != null)))) {
+  if (shown('progress') && !deliveryPending && !deliveryError && filtered.some((p) => !(availability?.[p.id]?.hasDelivery ?? (deliverySummary?.[p.id]?.deliveryPct != null)))) {
     reasons.push(t('projects:absence.noPhases', 'no phases'));
   }
-  if (shown('budget-used') && !moneyPending && !moneyError && mixed((p) => !(availability?.[p.id]?.hasBudgetUsed ?? (typeof budgetExport(p) !== 'string')))) {
+  if (shown('budget-used') && !moneyPending && budgetRead && filtered.some((p) => !(availability?.[p.id]?.hasBudgetUsed ?? (typeof budgetExport(p) !== 'string')))) {
     reasons.push(t('projects:absence.noBudget', 'no budget'));
   }
-  const absenceNote = reasons.length > 0 ? t('projects:absence.note', '— : {{reasons}}', { reasons: reasons.join(' · ') }) : null;
+  const reasonWords = reasons.length > 1
+    ? t('projects:absence.either', '{{first}} or {{last}}', { first: reasons.slice(0, -1).join(', '), last: reasons[reasons.length - 1] })
+    : reasons[0];
+  const absenceNote = reasonWords ? t('projects:absence.note', '— means {{reasons}}', { reasons: reasonWords }) : null;
 
   // Phone cards: name; client · reference; status and progress; money. No repeated field labels.
   const cellOf = (key: string, p: ProjectWithRefs) => visibleColumns.find((column) => column.key === key)?.cell(p);

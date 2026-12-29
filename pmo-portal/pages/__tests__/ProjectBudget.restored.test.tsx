@@ -63,7 +63,7 @@ vi.mock('@/src/hooks/useProjectPosition', () => ({
     budgetComparisonKnown: false, usedPercent: null, atRisk: false,
   }),
 }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [], isPending: false }) }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: [], isPending: false }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => state.binding }));
 vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: () => ({ data: undefined }) }));
@@ -176,7 +176,8 @@ describe('the ERP Forecast is offered only where it can mean something (LOW-2, S
     const createObjectURL = vi.fn((_blob: Blob) => 'blob:budget-comparison');
     const revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+    // Still a constructor: choosing the fiscal year writes the address, and the router builds a URL for it (#2078).
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }));
     try {
       state.fiscalYears = [
         { fiscalYear: 'FY-2026', hasActiveBudget: true },

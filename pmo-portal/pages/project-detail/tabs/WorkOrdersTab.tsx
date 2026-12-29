@@ -108,6 +108,8 @@ export interface WorkOrdersTabProps {
   projectStatus?: string | null;
 }
 
+const ORDER_STATUSES: readonly WorkOrderStatus[] = ['Draft', 'Issued', 'Closed', 'Cancelled'];
+
 const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => void }> = ({ projectId, currency, clientId = null, focusWorkOrderId = null, autoInvoiceWorkOrderId = null, projectManagerId = null, projectName = '', projectStatus = null, showOrderList = true, onNeedLists }) => {
   const { t } = useTranslation('project');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -123,8 +125,16 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   const [formFor, setFormFor] = useState<WorkOrderRow | undefined>(undefined);
   const [valueFor, setValueFor] = useState<WorkOrderRow | null>(null);
   const [pending, setPending] = useState<PendingTransition | null>(null);
-  const [orderFilter, setOrderFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState<WorkOrderStatus | 'all'>('all');
+  // #2079: the order and status filters live in the address; 'all' stays out of it.
+  const requestedStatus = searchParams.get('status');
+  const statusFilter: WorkOrderStatus | 'all' = ORDER_STATUSES.find((status) => status === requestedStatus) ?? 'all';
+  const requestedOrder = searchParams.get('order');
+  const orderFilter = requestedOrder && data?.some((row) => row.id === requestedOrder) ? requestedOrder : 'all';
+  const setListFilter = (key: 'order' | 'status', value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value && value !== 'all') next.set(key, value); else next.delete(key);
+    setSearchParams(next, { replace: true });
+  };
   const [deliverySelectorOpen, setDeliverySelectorOpen] = useState(false);
   const [lineDrawerFor, setLineDrawerFor] = useState<OrderLineView | null>(null);
   const [poDrawerFor, setPoDrawerFor] = useState<WorkOrderRow | null>(null);
@@ -795,18 +805,18 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
             selectedOption={orderChoices.find((o) => o.value === orderFilter) ?? null}
             placeholder={t('projectDetail.workOrders.filter.allOrders', 'All orders')}
             clearable
-            onClear={() => setOrderFilter('all')}
-            onChange={(value) => setOrderFilter(value || 'all')}
+            onClear={() => setListFilter('order', 'all')}
+            onChange={(value) => setListFilter('order', value)}
             loadOptions={() => Promise.resolve(orderChoices)}
             className="min-w-[190px] flex-1 gap-1 sm:flex-none"
           />
           <SelectField
             label={t('projectDetail.workOrders.filter.status', 'Status')}
             value={statusFilter}
-            onChange={(value) => setStatusFilter(value as WorkOrderStatus | 'all')}
+            onChange={(value) => setListFilter('status', value)}
             options={[
               { value: 'all', label: t('projectDetail.workOrders.filter.allStatuses', 'All statuses') },
-              ...(['Draft', 'Issued', 'Closed', 'Cancelled'] as const).map((status) => ({ value: status, label: status })),
+              ...ORDER_STATUSES.map((status) => ({ value: status, label: status })),
             ]}
             wrapperClassName="min-w-[160px] gap-1"
             aria-label={t('projectDetail.workOrders.filter.status', 'Status')}

@@ -37,7 +37,7 @@
  * Profiler commit durations are recorded for the 300-task typing interaction (before/after evidence).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
@@ -288,21 +288,23 @@ describe('#2104 tasks lane — stable props keep the memoised table quiet', () =
     // One keystroke. The URGENT commit applies the input value only; useDeferredValue moves the
     // filtered recompute (and the grouped table's column rebuild) to the deferred commit.
     fireEvent.change(input, { target: { value: '25' } });
-    await act(async () => {}); // flush the deferred commit
+    await act(async () => {}); // flush the box's own commit
+    expect(probes.columnBuilds).toBe(colsBefore);
+    expect(probes.mglRenders).toBe(mglBefore);
+    // #2079: the filter runs once typing settles into the address.
+    expect(await screen.findByText('Task 125', undefined, { timeout: 5_000 })).toBeInTheDocument();
 
     const typingCommits = probes.commits.slice(commitsBefore);
     const urgent = typingCommits[0];
-    const deferredColumnBuilds = probes.columnBuilds - (urgent?.columnBuilds ?? colsBefore);
+    const deferredColumnBuilds = probes.columnBuilds - colsBefore;
     const totalCommitMs = typingCommits.reduce((sum, c) => sum + c.actualDuration, 0);
     console.info(
       `[perf #2104] keystroke=1 urgentCommit: phase=${urgent?.phase} columnBuilds=+${(urgent?.columnBuilds ?? colsBefore) - colsBefore} tableRenders=+${(urgent?.mglRenders ?? mglBefore) - mglBefore} hierarchyWalks=+${(urgent?.treeWalks ?? treeBefore) - treeBefore} urgentCommitMs=${(urgent?.actualDuration ?? 0).toFixed(2)} | deferred columnBuilds=+${deferredColumnBuilds} | commits=${typingCommits.length} typingMs=${totalCommitMs.toFixed(2)}`,
     );
 
-    // AC-1 (restated): the column builder runs ZERO times on the keystroke's urgent commit.
+    // AC-1 (restated): the column builder runs ZERO times on the keystroke's own commit (asserted above, before the wait).
     expect(urgent).toBeDefined();
-    expect(urgent.columnBuilds).toBe(colsBefore);
-    expect(urgent.mglRenders).toBe(mglBefore);
-    // The deferred (interruptible) commit does the real work.
+    // The settled search (an interruptible router transition) does the real work.
     expect(deferredColumnBuilds).toBeGreaterThanOrEqual(1);
     // Correctness: the filter applied — every task whose name/id contains "25" is listed, and a
     // non-matching neighbour is not.
@@ -364,12 +366,14 @@ describe('#2104 tasks lane — stable props keep the memoised table quiet', () =
       expect(keystroke.columnBuilds).toBe(0);
       expect(keystroke.tableRenders).toBe(0);
     }
-    // The columns are still rebuilt for each committed filter value, in the deferred commit.
-    expect(probes.columnBuilds - colsBefore).toBe(keys.length);
+    // The columns are rebuilt only for a settled filter value (#2079): at most once per key, normally once per burst.
+    await waitFor(() => expect(probes.columnBuilds - colsBefore).toBeGreaterThanOrEqual(1), { timeout: 5_000 });
+    await waitFor(() => expect(screen.queryByText('Task 3')).not.toBeInTheDocument());
+    expect(probes.columnBuilds - colsBefore).toBeLessThanOrEqual(keys.length);
     expect(input).toHaveValue(keys);
     // The burst filtered to the subtasks only. Over 60 rows the list draws only the rows in its
     // scroll window, so the check is that subtasks show, not that one named subtask does.
-    expect(screen.getAllByText(/^Subtask \d+$/).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getAllByText(/^Subtask \d+$/).length).toBeGreaterThan(0), { timeout: 5_000 });
     expect(screen.queryByText('Task 3')).not.toBeInTheDocument();
   }, 40_000); // 300-task fixture: fixture cost, not assertion relief (see the first test).
 

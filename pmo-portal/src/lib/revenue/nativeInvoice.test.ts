@@ -28,6 +28,29 @@ describe('nativeInvoice display rules (#784)', () => {
     expect(invoiceGross({ amount: 1_110_000, tax_amount: 110_000, tax_treatment: 'inclusive' })).toBe(1_110_000);
     expect(invoiceGross({ amount: null, tax_amount: 0, tax_treatment: 'exclusive' })).toBeNull();
   });
+  it.each([
+    ['exclusive', 1_000_000, 110_000, 1_110_000],
+    ['exclusive', 1_000_000, 0, 1_000_000],
+    ['exclusive', 0, 0, 0],
+    ['exclusive', -500_000, -55_000, -555_000],
+    ['exclusive', 0.1, 0.2, 0.3],
+    ['exclusive', 63_400_000_000.55, 6_974_000_000.06, 70_374_000_000.61],
+    ['inclusive', 1_110_000, 110_000, 1_110_000],
+    ['inclusive', 0, 0, 0],
+    ['inclusive', -555_000, -55_000, -555_000],
+    ['inclusive', 100.005, 9.91, 100.005],
+  ])('#3256 a valid %s invoice of %d with tax %d keeps its gross of %d', (tax_treatment, amount, tax_amount, gross) => {
+    expect(invoiceGross({ amount, tax_amount, tax_treatment })).toBe(gross);
+  });
+  it('#3256 an invoice whose gross is not a finite number has no gross', () => {
+    // A row read without its tax columns: the types promise them, the response did not carry them.
+    expect(invoiceGross({ amount: 1_000_000 } as Parameters<typeof invoiceGross>[0])).toBeNull();
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(invoiceGross({ amount: 1_000_000, tax_amount: bad, tax_treatment: 'exclusive' })).toBeNull();
+      expect(invoiceGross({ amount: bad, tax_amount: 0, tax_treatment: 'exclusive' })).toBeNull();
+      expect(invoiceGross({ amount: bad, tax_amount: 0, tax_treatment: 'inclusive' })).toBeNull();
+    }
+  });
   it('AC-NAR-003 a PMO or ERP invoice with part of its gross settled is Partly paid', () => {
     expect(isPartlyPaid(unpaid)).toBe(true);
     expect(isPartlyPaid({ ...unpaid, pmo_native: false, status: 'Submitted' })).toBe(true);

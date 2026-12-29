@@ -52,6 +52,7 @@ describe('AccountingSnapshotsSection saved-width identities', () => {
     for (const [tableId, shapes] of shapesById) {
       expect(shapes.size, `tableId ${tableId} is shared by differently shaped tables`).toBe(1);
     }
-    expect(shapesById.size).toBe(2); // actuals vs aging (AP and AR share one shape)
+    // #2093: AP and AR share a column shape but not an identity, so resizing one leaves the other unchanged.
+    expect(shapesById.size).toBe(3);
   });
 });

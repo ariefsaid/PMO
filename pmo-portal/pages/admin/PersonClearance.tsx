@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -13,11 +14,17 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { SelectionActionBar } from '@/src/components/blocks/SelectionActionBar';
+import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { FileInput } from '@/src/components/blocks/FileInput';
-import { CanWrite } from '@/src/auth/usePermission';
-import { usePerson } from '@/src/hooks/useDocumentExpiry';
+import { CanWrite, usePermission } from '@/src/auth/usePermission';
+import { useEffectiveRole } from '@/src/auth/impersonation';
+import { ExpiryDocumentForm } from '@/pages/equipment/ExpiryDocumentsCard';
+import { useDocumentTypes, usePerson } from '@/src/hooks/useDocumentExpiry';
 import { clearanceFileUrl, useClearanceStateMutations, usePersonChecklist, usePersonClearanceDue, usePersonClearanceSummary } from '@/src/hooks/useClearance';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { clearanceDueByItem } from '@/src/lib/checklistDue';
 import { formatCalendarDayInTimeZone, formatIsoDay } from '@/src/lib/format';
@@ -116,7 +123,7 @@ const BulkForm: React.FC<{ personId: string; itemIds: string[]; onClose: (saved:
     setSubmitError(null); setDoneError(undefined); setExpiryError(undefined);
     if (!doneOn) { setDoneError(t('clearance.person.errDone', 'Enter the date it was done')); return; }
     if (expiresOn && expiresOn < doneOn) { setExpiryError(t('clearance.person.errExpiry', 'The expiry date cannot be before the date done')); return; }
-    saveMany.mutateAsync({ itemIds, input: { done_on: doneOn, expires_on: expiresOn || null, note: note.trim() || null } })
+    saveMany.mutateAsync({ itemIds, input: { done_on: doneOn, expires_on: expiresOn || null, note: note.trim() || null, expected_on: null } })
       .then(() => { toast(t('clearance.person.saved', 'Saved'), undefined, 'success'); onClose(true); })
       .catch((err: unknown) => { const c = classifyMutationError(err); setSubmitError({ headline: c.headline, detail: c.detail }); });
   };
@@ -155,6 +162,16 @@ export default function PersonClearance() {
   const [clearing, setClearing] = useState<PersonChecklistRow | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState(false);
+  const [addingType, setAddingType] = useState<string | null>(null);
+  const wide = useIsDesktop(640);
+  const may = usePermission();
+  const { realRole, effectiveRole } = useEffectiveRole();
+  // Whether a missing document can be added here depends on its type: a medical one needs the medical right (#3856).
+  const types = useDocumentTypes('person', (checklist.data ?? []).some((r) => r.document_type_id && !r.expires_on));
+  const mayAddDocument = (typeId: string) => {
+    const type = types.data?.find((x) => x.id === typeId);
+    return Boolean(type) && may('create', 'expiryDocument', { record: { kind: 'person', medical: type?.is_medical, viewOnly: realRole !== effectiveRole } });
+  };
   const openFile = (path: string) => clearanceFileUrl(path)
     .then((url) => { window.open(url, '_blank', 'noopener'); })
     .catch((err: unknown) => { const c = classifyMutationError(err); toast(c.headline, c.detail, 'error'); });
@@ -177,6 +194,7 @@ export default function PersonClearance() {
   const openIds = (checklist.data ?? []).filter(isOpen).map((r) => r.item_id);
   const pickedIds = openIds.filter((id) => picked.has(id));
   const togglePick = (id: string, on: boolean) => setPicked((prev) => { const next = new Set(prev); if (on) next.add(id); else next.delete(id); return next; });
+  const recordSelected = <Button size="sm" className="max-sm:min-h-11" onClick={() => setBulk(true)}>{t('clearance.person.recordSelected', 'Record {{count}} selected', { count: pickedIds.length })}</Button>;
   return (
     // #3279: the same record anatomy as every other record — a trail read from data, the header
     // band, and (rule 10) no tab bar while the checklist is the record's only section.
@@ -185,7 +203,8 @@ export default function PersonClearance() {
       trail={[{ label: t('clearance.navLabel', 'Clearance'), href: clearancePath }, { label: person.data.code || person.data.name }]}
       header={(
         <RecordHeader name={person.data.name}
-          status={summary.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void summary.refetch()} /> : summary.isPending ? <ListState variant="loading" rows={1} /> : <StatusPill variant={cleared ? 'won' : 'warn'}>{cleared ? t('clearance.cleared', 'Cleared') : t('clearance.notCleared', 'Not cleared')}</StatusPill>} />
+          status={summary.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void summary.refetch()} /> : summary.isPending ? <ListState variant="loading" rows={1} /> : <StatusPill variant={cleared ? 'won' : 'warn'}>{cleared ? t('clearance.cleared', 'Cleared') : t('clearance.notCleared', 'Not cleared')}</StatusPill>}
+          meta={!wide && checklist.data?.length ? t('clearance.person.progress', '{{done}} of {{count}} done', { done: checklist.data.filter((r) => r.state === 'done' || r.state === 'expiring').length, count: checklist.data.length }) : undefined} />
       )}
       items={[{ value: 'checklist', label: sectionLabel }]}
       value="checklist"
@@ -206,10 +225,13 @@ export default function PersonClearance() {
               <CanWrite action="edit" entity="personClearance">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <Checkbox checked={pickedIds.length === 0 ? false : pickedIds.length === openIds.length ? true : 'mixed'}
-                    onChange={(on) => setPicked(on ? new Set(openIds) : new Set())} label={t('clearance.person.selectAll', 'Select all open items')} />
-                  {pickedIds.length > 0 && (
-                    <Button size="sm" onClick={() => setBulk(true)}>{t('clearance.person.recordSelected', 'Record {{count}} selected', { count: pickedIds.length })}</Button>
-                  )}
+                    onChange={(on) => setPicked(on ? new Set(openIds) : new Set())} label={t('clearance.person.selectAll', 'Select all open items')}>
+                    {t('clearance.person.selectAll', 'Select all open items')}
+                  </Checkbox>
+                  {pickedIds.length > 0 && (wide ? recordSelected : createPortal(
+                    <MobileActionBar dock="phone">
+                      <SelectionActionBar label={t('clearance.person.selectedCount', '{{total}} selected', { total: pickedIds.length })} summary={t('clearance.person.selectedCount', '{{total}} selected', { total: pickedIds.length })}>{recordSelected}</SelectionActionBar>
+                    </MobileActionBar>, document.body))}
                 </div>
               </CanWrite>
             )}
@@ -230,7 +252,7 @@ export default function PersonClearance() {
                       <p className="text-control text-muted-foreground">
                         {row.expires_on
                           ? t('clearance.person.fromDocument', 'From the {{type}} document', { type: row.document_type_name ?? '' })
-                          : t('clearance.person.noDocument', 'No {{type}} document yet. Add it on the person’s record.', { type: row.document_type_name ?? '' })}
+                          : t('clearance.person.noDocument', 'No {{type}} document yet.', { type: row.document_type_name ?? '' })}
                       </p>
                     )}
                     {(row.done_on || (row.document_type_id && row.expires_on)) && (
@@ -258,8 +280,13 @@ export default function PersonClearance() {
                         {t('clearance.person.openFile', 'Open file')}
                       </Button>
                     )}
-                    {row.document_type_id ? (
-                      <Link to={`/equipment/people/${personId}`} className="text-control underline-offset-2 hover:underline"
+                    {row.document_type_id && !row.expires_on && types.isLoading ? null : row.document_type_id && !row.expires_on && mayAddDocument(row.document_type_id) ? (
+                      <Button variant="outline" size="sm" aria-label={t('clearance.person.documentLabel', '{{action}} {{name}}', { action: t('clearance.person.addDocument', 'Add the document'), name: row.document_type_name ?? row.name })}
+                        onClick={() => { safeTrack(() => { trackJobStarted('CF-EQ-5'); trackJobStarted('CF-HR-2'); }); setAddingType(row.document_type_id); }}>
+                        {t('clearance.person.addDocument', 'Add the document')}
+                      </Button>
+                    ) : row.document_type_id ? (
+                      <Link to={`/people/${personId}`} className="text-control underline-offset-2 hover:underline"
                         aria-label={t('clearance.person.documentLabel', '{{action}} {{name}}', { action: row.expires_on ? t('clearance.person.openDocument', 'Open the document') : t('clearance.person.addDocument', 'Add the document'), name: row.document_type_name ?? row.name })}>
                         {row.expires_on ? t('clearance.person.openDocument', 'Open the document') : t('clearance.person.addDocument', 'Add the document')}
                       </Link>
@@ -276,6 +303,7 @@ export default function PersonClearance() {
             </>
           )}
       </RecordSection>
+      {addingType && <ExpiryDocumentForm kind="person" subjectId={personId} subjectName={person.data.name} newTypeId={addingType} onClose={() => setAddingType(null)} />}
       {bulk && <BulkForm personId={personId} itemIds={pickedIds} onClose={(saved) => { setBulk(false); if (saved) setPicked(new Set()); }} />}
       {editing && <StateForm personId={personId} row={editing} onClose={() => setEditing(null)} onRemove={editing.done_on || editing.state === 'waiting' ? () => { setClearing(editing); setEditing(null); } : undefined} />}
       {clearing && (

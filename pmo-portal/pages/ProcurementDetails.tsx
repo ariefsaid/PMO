@@ -13,7 +13,8 @@ import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useProcurementItemEligibility } from '@/src/hooks/useProcurementItemEligibility';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { safeTrack, trackJobDone, trackJobStarted, trackJobStartedOnce, cancelJobStarted } from '@/src/lib/analytics';
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FigureScope } from '@/src/components/blocks/figures';
@@ -55,6 +56,7 @@ import { LinePlanPanel } from './procurement/LinePlanPanel';
 import { OrderReceivingProgress } from './stock/OrderReceivingProgress';
 import { procurementAttachTargets, procurementDetailRows, procurementTabs, tabFromParam, type ProcTab } from './procurement/procurementDetailView';
 import { useProcurementDecision } from './procurement/useProcurementDecision';
+import { RecordOrderDialog } from './procurement/RecordOrderDialog';
 import { PaymentCeilingNotice } from './procurement/PaymentCeilingNotice';
 import { ProcurementHeaderEdit } from './procurement/ProcurementHeaderEdit';
 import { ProcurementLedger } from './procurement/ProcurementLedger';
@@ -108,7 +110,7 @@ import {
   stateMainAction,
 } from '@/src/lib/procurement/mainAction';
 
-const LinkErpDocumentsDialog = lazy(() => import('./procurement/LinkErpDocumentsDialog').then((module) => ({ default: module.LinkErpDocumentsDialog })));
+const LinkErpDocumentsDialog = lazyWithPreload(() => import('./procurement/LinkErpDocumentsDialog').then((module) => ({ default: module.LinkErpDocumentsDialog })));
 
 /**
  * #3270: the decorative header glyph for the one current-stage action. Keyed on the
@@ -248,6 +250,7 @@ const ProcurementDetails: React.FC = () => {
 
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [captureDirty, setCaptureDirty] = useState(false);
+  const [headerDirty, setHeaderDirty] = useState(false);
   const [pendingCaptureLeave, setPendingCaptureLeave] = useState<(() => void) | null>(null);
   const [notesInput, setNotesInput] = useState('');
   const [showCreateGR, setShowCreateGR] = useState(false);
@@ -337,7 +340,7 @@ const ProcurementDetails: React.FC = () => {
   // breadcrumb reads the same context via App.tsx's `contextualListReturnNavigation`.
   const { returnToList } = useListReturn({ list: 'procurement' });
   const guardCaptureLeave = useUnsavedChangesGuard({
-    dirty: captureDirty,
+    dirty: captureDirty || headerDirty,
     guardHistory: true,
     onBlocked: (leave) => setPendingCaptureLeave(() => leave),
   });
@@ -368,10 +371,10 @@ const ProcurementDetails: React.FC = () => {
       replace: true,
       state: withTabSwitchNavState(location.state),
     });
-  const { pendingConfirm, setPendingConfirm, onActionClick, commitConfirm, submitVICapture, confirmInFlight } =
+  const { pendingConfirm, setPendingConfirm, onActionClick, commitConfirm, recordOrder, supplierSaved, submitVICapture, confirmInFlight } =
     useProcurementDecision(detailQuery.data, mutations, {
       setTab, notesInput, setNotesInput, setMutationError, setShowCreateGR, setShowCreateVI, setShowVICapture, setCaptureKind,
-      openSupplierPicker: () => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); },
+      refresh: () => detailQuery.refetch(),
     });
   useEffect(() => {
     if (!tabParam || !['documents', 'history', 'timeline'].includes(tabParam)) return;
@@ -1031,6 +1034,7 @@ const ProcurementDetails: React.FC = () => {
           busy={crud.updateHeader.isPending}
           onError={onMutationError}
           onClose={() => setHeaderEditOpen(false)}
+          onDirtyChange={setHeaderDirty}
           onSave={async (patch) => {
             await crud.updateHeader.mutateAsync(patch);
             toast(
@@ -1265,10 +1269,23 @@ const ProcurementDetails: React.FC = () => {
         onConfirm={(reason) => { void commitConfirm(reason); }}
       />
 
+      {pendingConfirm?.kind === 'transition' && pendingConfirm.to === 'Ordered' && <RecordOrderDialog
+        procurement={p}
+        title={pendingConfirm.title}
+        canChooseSupplier={canSetVendor}
+        supplierSaved={supplierSaved}
+        loading={confirmInFlight}
+        error={mutationError}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={(vendorId) => void recordOrder(vendorId
+          ? () => crud.updateVendor.mutateAsync(canSetVendorAsBuyer ? { vendorId, byBuyer: true } : vendorId)
+          : undefined)}
+      />}
+
       {/* P1-P4 — confirm-before-write. One dialog drives every staged mutation;
           forward steps + GR/VI are default-tone, Cancel is destructive. */}
       <ConfirmDialog
-        open={pendingConfirm !== null && (pendingConfirm.kind !== 'transition' || pendingConfirm.to !== 'Rejected')}
+        open={pendingConfirm !== null && (pendingConfirm.kind !== 'transition' || !['Rejected', 'Ordered'].includes(pendingConfirm.to))}
         tone={pendingConfirm?.kind === 'transition' ? pendingConfirm.tone : 'default'}
         title={
           pendingConfirm?.kind === 'transition'
@@ -1321,6 +1338,7 @@ const ProcurementDetails: React.FC = () => {
           const leave = pendingCaptureLeave;
           setPendingCaptureLeave(null);
           setCaptureDirty(false);
+          if (headerDirty) setHeaderEditOpen(false);
           leave?.();
         }}
         onCancel={() => setPendingCaptureLeave(null)}

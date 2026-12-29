@@ -272,6 +272,10 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
                 )}
               </div>
             </div>
+            {/* The start and the result, once each; the row counter is not live (#2087). */}
+            <span role="status" className="sr-only" data-testid="import-announcer">
+              {wiz.step === 'committing' || wiz.step === 'result' ? stepTitle(wiz.step, t, someNotImported) : ''}
+            </span>
           </Dialog.Popup>
         </div>
       </Dialog.Portal>
@@ -314,7 +318,7 @@ function UploadStep<Input>({ wiz, descriptor, maxRows }: { wiz: Wiz<Input>; desc
     <div className="flex flex-col gap-3">
       <label
         htmlFor={inputId}
-        className="flex flex-col items-center justify-center gap-2 rounded-card border border-dashed border-border bg-card px-4 py-8 text-center"
+        className="flex flex-col items-center justify-center gap-2 rounded-card border border-dashed border-border bg-card px-4 py-8 text-center focus-within:ring-2 focus-within:ring-ring"
       >
         <Icon name="upload" className="size-6 text-muted-foreground" />
         <span className="text-control font-semibold text-foreground">{t('import:upload.chooseFile', 'Choose an .xlsx file')}</span>
@@ -621,7 +625,7 @@ function PreviewStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: 
 function CommittingStep<Input>({ wiz }: { wiz: Wiz<Input> }) {
   const { t } = useTranslation('import');
   return (
-    <div className="flex flex-col items-center gap-2 py-6 text-center" role="status" aria-live="polite">
+    <div className="flex flex-col items-center gap-2 py-6 text-center">
       <Icon name="refresh" className="size-5 animate-spin text-muted-foreground" />
       <p className="text-control text-foreground">
         {t('import:committing.progress', 'Importing {{done}} / {{total}}…', { done: wiz.progress.done, total: wiz.progress.total })}

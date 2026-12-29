@@ -53,6 +53,7 @@ import { useRevenueRouteReady } from '@/src/hooks/useOwnershipCacheSync';
 import { repositories } from '@/src/lib/repositories';
 import type { PricingChoice } from '../RatePicker';
 
+import { ContractLineSearch, MatchedCode, MatchedText, type ContractLineSearchView } from '../ContractLineSearch';
 import { DataTable, type Column } from '@/src/components/templates/table';
 import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 /**
@@ -77,6 +78,8 @@ export interface BillingTabProps {
 }
 
 /** A lump-sum line is one lot: its progress is a fraction (0.4) shown as a percent (40%). */
+
+const BOQ_SEARCH_FIELDS = { code: (row: BoqItemRow) => row.item_code ?? '', text: (row: BoqItemRow) => row.description ?? '' };
 
 const Figure: React.FC<{ testId: string; label: string; value: string; note?: string; source: string }> = ({ testId, label, value, note, source }) => (
   <div>
@@ -359,8 +362,8 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     // and Rate are never squeezed and a quantity with its unit stays on one line.
     { key: 'item', header: t('projectDetail.billing.boq.column.item', 'Item'), size: 176, cell: (row) => (
       <div className="flex flex-col">
-        <span className="font-semibold">{row.item_code}</span>
-        <span className="text-sm text-muted-foreground">{row.description}</span>
+        <span className="font-semibold"><MatchedCode value={row.item_code} /></span>
+        <span className="text-sm text-muted-foreground"><MatchedText value={row.description} /></span>
       </div>
     ) },
     { key: 'quantity', header: t('projectDetail.billing.boq.column.quantity', 'Contract'), align: 'num', size: 120,
@@ -528,13 +531,14 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     </>
   );
 
-  const boqTable = (
+  const boqTable = (view: ContractLineSearchView<BoqItemRow>) => (
         <DataTable<BoqItemRow>
           embedded
-          rows={boqRows}
+          rows={view.rows}
           columns={boqColumns}
           rowKey={(row) => row.id}
-          state={boq.isPending ? 'loading' : boq.isError ? 'error' : boqRows.length === 0 ? 'empty' : undefined}
+          state={boq.isPending ? 'loading' : boq.isError ? 'error' : boqRows.length === 0 || view.noMatch ? 'empty' : undefined}
+          filteredEmpty={boqRows.length > 0 ? view.filteredEmpty : undefined}
           emptyTitle={t('projectDetail.billing.boq.empty', 'No bill of quantities yet')}
           emptySub={t('projectDetail.billing.boq.emptySub', "Add the contract's priced lines to assess progress and bill by quantity.")}
           errorTitle={t('projectDetail.billing.boq.error', 'The bill of quantities could not be loaded.')}
@@ -546,25 +550,39 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
             ...(may('edit', 'boqItem') ? [{ label: t('projectDetail.billing.boq.edit', 'Edit'), onClick: () => setBoqFormFor(row) }] : []),
             ...(may('delete', 'boqItem') ? [{ label: t('projectDetail.billing.boq.delete', 'Delete'), danger: true, onClick: () => setDeleteFor(row) }] : []),
           ]}
-        tableId="project-detail-tabs-billingtab-1-table" />
+        tableId="project-detail-tabs-billingtab-1-table"
+        {...view.paging} />
   );
 
   const boqCard = (
-    <Card>
-      <CardHead level={2} className="text-base" actions={boqActions}>
-        {t('projectDetail.billing.boq.title', 'Bill of quantities')}
-      </CardHead>
-      <CardPad flush>{boqTable}</CardPad>
-    </Card>
+    <ContractLineSearch rows={boqRows} fields={BOQ_SEARCH_FIELDS}>
+      {(view) => (
+        <Card>
+          <CardHead level={2} className="text-base" actions={<>{view.control}{boqActions}</>}>
+            {t('projectDetail.billing.boq.title', 'Bill of quantities')}
+          </CardHead>
+          {view.count && <div className="px-3 pb-2">{view.count}</div>}
+          <CardPad flush>{boqTable(view)}</CardPad>
+        </Card>
+      )}
+    </ContractLineSearch>
   );
 
-  // In the drawer the drawer's own title already says "Bill of quantities": no second heading, so the actions sit
-  // on one row above the table instead of squeezing the title into two lines.
+  // In the drawer the drawer's own title already says "Bill of quantities": no second heading, so the search and the
+  // actions sit on one row above the table (the search wraps onto its own line when narrow).
   const boqDrawerBody = (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-end gap-1.5">{boqActions}</div>
-      <Card><CardPad flush>{boqTable}</CardPad></Card>
-    </div>
+    <ContractLineSearch rows={boqRows} fields={BOQ_SEARCH_FIELDS}>
+      {(view) => (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {view.control}
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">{boqActions}</div>
+          </div>
+          {view.count}
+          <Card><CardPad flush>{boqTable(view)}</CardPad></Card>
+        </div>
+      )}
+    </ContractLineSearch>
   );
 
   const boqDetailDrawer = boqDetailFor && (() => {

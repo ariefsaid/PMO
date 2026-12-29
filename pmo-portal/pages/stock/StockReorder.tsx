@@ -1,7 +1,7 @@
 import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
@@ -46,17 +46,20 @@ const StockReorder: React.FC = () => {
   const canEdit = may('edit', 'reorderLevel', { record: { viewOnly: realRole !== effectiveRole } });
 
   const { canRequest, request: requestPurchase } = useRequestPurchase();
-  const { values: filters, setFilters } = useUrlFilters(['item', 'warehouse']);
+  const { values: filters, setFilters } = useUrlFilters(['item', 'warehouse', 'q']);
   const itemId = filters.item;
   const warehouseId = filters.warehouse;
   const [editing, setEditing] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [editRun, nextEditRun] = useReducer((n: number) => n + 1, 0);
   const [level, setLevel] = useState('');
   const [quantity, setQuantity] = useState('');
   const [editBaseline, setEditBaseline] = useState<{ level: string; quantity: string } | null>(null);
   const [pendingLeave, setPendingLeave] = useState<{ leave: () => void; stay: () => void } | null>(null);
   const [formErrors, setFormErrors] = useState<{ level?: string; quantity?: string }>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
-  const [search, setSearch] = useState('');
+  const search = filters.q;
+  const [searchResetKey, resetSearchBox] = useReducer((n: number) => n + 1, 0);
   const [group, setGroup] = useState<'none' | 'warehouse'>('none');
   const [clearTarget, setClearTargetRaw] = useState<ClearTarget | null>(null);
   const setClearTarget = (target: ClearTarget | null) => { setSubmitError(null); setClearTargetRaw(target); };
@@ -77,12 +80,16 @@ const StockReorder: React.FC = () => {
   const dirty = editing && editBaseline !== null && (level !== editBaseline.level || quantity !== editBaseline.quantity);
   const holdLeave = useCallback((leave: () => void, stay: () => void) => setPendingLeave({ leave, stay }), []);
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: holdLeave });
-  const pick = (nextItem: string, nextWarehouse: string, after?: () => void) => {
-    const apply = () => { setFilters({ item: nextItem, warehouse: nextWarehouse }); setEditing(false); setEditBaseline(null); setSubmitError(null); setFormErrors({}); after?.(); };
+  const pick = (nextItem: string, nextWarehouse: string, after?: () => void, nextSearch = search) => {
+    const apply = () => { setFilters({ item: nextItem, warehouse: nextWarehouse, q: nextSearch }); setEditing(false); setEditBaseline(null); setSubmitError(null); setFormErrors({}); after?.(); };
     if (dirty && (after !== undefined || nextItem !== itemId || nextWarehouse !== warehouseId)) guardLeave(apply);
     else apply();
   };
-  const startEdit = (lv: string, qty: string | null) => { const values = { level: unitCostFieldText(lv), quantity: qty ? unitCostFieldText(qty) : '' }; setLevel(values.level); setQuantity(values.quantity); setEditBaseline(values); setFormErrors({}); setSubmitError(null); setEditing(true); };
+  const startEdit = (lv: string, qty: string | null) => { const values = { level: unitCostFieldText(lv), quantity: qty ? unitCostFieldText(qty) : '' }; setLevel(values.level); setQuantity(values.quantity); setEditBaseline(values); setFormErrors({}); setSubmitError(null); setEditing(true); nextEditRun(); };
+  const formOpen = canEdit && editing && Boolean(itemId && warehouseId);
+  // #2084: Edit in the list opens a form elsewhere on the page, so its first field takes the focus. An effect here runs
+  // after the unsaved-changes dialog has given focus back to the button that opened it.
+  useEffect(() => { if (formOpen) formRef.current?.querySelector('input')?.focus(); }, [formOpen, editRun]);
 
   const save = async (a: { level: string | null; quantity?: string | null }, okKey: 'saved' | 'cleared', target = { warehouseId, itemId }) => {
     setSubmitError(null);
@@ -168,7 +175,7 @@ const StockReorder: React.FC = () => {
       count={state === undefined ? rows.length : undefined}
       toolbarCount={unknown ? undefined : listCountText(t, { shown: rows.length, total: loaded.length, noun: t('countNoun', { count: loaded.length, defaultValue_one: 'item', defaultValue_other: 'items' }) })}
       searchConfig={{
-        value: search, onChange: setSearch,
+        value: search, onChange: (q) => setFilters({ q }, { replace: true }), settled: true, resetKey: searchResetKey,
         placeholder: t('reorder.worklist.columns.item'),
         ariaLabel: t('reorder.worklist.columns.item'),
         module: unknown ? undefined : 'stock', searchSurface: unknown ? undefined : 'stock-reorder', resultCount: unknown ? undefined : rows.length,
@@ -202,7 +209,7 @@ const StockReorder: React.FC = () => {
       {state === 'empty' && <DataTable<BelowReorderRow> rows={[]} columns={columns} rowKey={(r) => `${r.itemId}:${r.warehouseId}`} state="empty"
         recordName={t('reorder.worklist.recordName', 'items')}
         emptyTitle={t('reorder.worklist.emptyTitle')} emptySub={t('reorder.worklist.emptySub')}
-        filteredEmpty={loaded.length > 0 ? { onClearFilters: () => { setSearch(''); pick(itemId, ''); } } : undefined}
+        filteredEmpty={loaded.length > 0 ? { onClearFilters: () => { resetSearchBox(); pick(itemId, '', undefined, ''); } } : undefined}
         tableId="stock-below-reorder-empty" accessibleName={t('reorder.worklist.title')} />}
       {state === undefined && (
         <DataTable<BelowReorderRow>
@@ -295,8 +302,8 @@ const StockReorder: React.FC = () => {
           </div>
         )}
 
-        {canEdit && editing && itemId && warehouseId && (
-          <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); submitEdit(); }} noValidate>
+        {formOpen && (
+          <form ref={formRef} className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); submitEdit(); }} noValidate>
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label={unitCode ? `${t('reorder.panel.level')} (${unitCode})` : t('reorder.panel.level')} value={level} onChange={setLevel} inputMode="decimal" required error={formErrors.level} />
               <TextField label={unitCode ? `${t('reorder.panel.quantity')} (${unitCode})` : t('reorder.panel.quantity')} value={quantity} onChange={setQuantity} inputMode="decimal" error={formErrors.quantity} />

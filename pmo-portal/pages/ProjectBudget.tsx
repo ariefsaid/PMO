@@ -5,6 +5,7 @@ import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { budgetLeftAfterOrders } from '@/src/lib/projectFinances';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import React, { useState, useMemo, useCallback } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,7 +20,7 @@ import {
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useUsers } from '@/src/hooks/useUsers';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { useProjectProcurements } from '@/src/hooks/useProcurements';
 import { useErpnextBinding } from '@/src/hooks/useErpnextBinding';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
@@ -62,16 +63,17 @@ import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
 import { DataTable, type Column, type RowMenuItem, MenuButton } from '@/src/components/templates/table';
-const BudgetVersionsDrawer = React.lazy(() => import('./project-detail/budget/BudgetVersionsDrawer'));
-const BudgetErpNotice = React.lazy(() => import('./project-detail/budget/BudgetErpNotice'));
-const BudgetProjection = React.lazy(() => import('./BudgetProjection'));
-const AttributedSpendingNote = React.lazy(() => import('./project-detail/AttributedSpendingNote').then((m) => ({ default: m.AttributedSpendingNote })));
-const BudgetLineItemEditor = React.lazy(() => import('./project-budget/BudgetLineItemEditor'));
-const BudgetPasteRowsDialog = React.lazy(() => import('./project-budget/BudgetPasteRowsDialog'));
-const BudgetModeSwitchDialog = React.lazy(() => import('./project-budget/BudgetModeSwitchDialog'));
-const DistributionGrid = React.lazy(() => import('./project-budget/DistributionGrid'));
-const BudgetOdooActuals = React.lazy(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooActuals })));
-const BudgetOdooCategoryLines = React.lazy(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooCategoryLines })));
+const BudgetVersionsDrawer = lazyWithPreload(() => import('./project-detail/budget/BudgetVersionsDrawer'));
+const BudgetErpNotice = lazyWithPreload(() => import('./project-detail/budget/BudgetErpNotice'));
+const BudgetProjection = lazyWithPreload(() => import('./BudgetProjection'));
+const AttributedSpendingNote = lazyWithPreload(() => import('./project-detail/AttributedSpendingNote').then((m) => ({ default: m.AttributedSpendingNote })));
+const BudgetLineItemEditor = lazyWithPreload(() => import('./project-budget/BudgetLineItemEditor'));
+const BudgetPasteRowsDialog = lazyWithPreload(() => import('./project-budget/BudgetPasteRowsDialog'));
+const BudgetModeSwitchDialog = lazyWithPreload(() => import('./project-budget/BudgetModeSwitchDialog'));
+const DistributionGrid = lazyWithPreload(() => import('./project-budget/DistributionGrid'));
+const BudgetOdooActuals = lazyWithPreload(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooActuals })));
+const BudgetSpendingRecords = lazyWithPreload(() => import('./project-detail/budget/BudgetSpendingRecords').then((m) => ({ default: m.BudgetSpendingRecords })));
+const BudgetOdooCategoryLines = lazyWithPreload(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooCategoryLines })));
 // ---------------------------------------------------------------------------
 // Main page component (NFR-BV-UI-001)
 // ---------------------------------------------------------------------------
@@ -156,7 +158,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
   const { ready: budgetContentReady, markReady: markBudgetContentReady } = useBudgetFirstContent();
-  const usersQuery = useUsers({ enabled: useAfterFirstData() && budgetContentReady });
+  const usersQuery = useProfileNames(useAfterFirstData() && budgetContentReady);
   // #1507 S7 (FR-ODA-052): an Odoo-ledger project with no linked cost account shows no actual cost rather than a zero.
   const odooActuals = useOdooProjectActuals(projectId, budgetContentReady);
   const currentUserId = currentUser?.id ?? null;
@@ -1097,7 +1099,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         onExportSelected={() => exportRows(displayRows.filter((row) => selectedRows.has(row.category)), 'ProjectBudgetSelected')}
         onAdjustSelected={canWrite ? adjustInDraft : undefined}
         aboveGrid={<>
-          {view === 'actual' && selectedVersion && selectedVersion.status !== 'Active' && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.viewingVersion', 'Viewing {{status}} v{{version}}; project spending and commitments reflect the current project totals.', { status: selectedVersion.status, version: selectedVersion.version })}</p>}
+          {view === 'actual' && selectedVersion && selectedVersion.status !== 'Active' && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.viewingVersion', 'Viewing {{status}} v{{version}}; project spending and commitments reflect the current project totals.', { status: statusLabel('budgetVersion', selectedVersion.status, tCommon), version: selectedVersion.version })}</p>}
           {draftEditor}
           {readonlyDistributionReadiness}
           {budgetContentReady && view === 'actual' && selectedVersion && <React.Suspense fallback={null}><BudgetOdooActuals projectId={projectId} /></React.Suspense>}
@@ -1242,9 +1244,11 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           {selectedCategory.used !== null && <div className="flex flex-col items-start gap-1.5"><Tooltip content={categoryUtilizationFormula}><span tabIndex={0} className="text-sm font-medium">{t('projectDetail.budget.percentUsed', '% used')}</span></Tooltip><ProgressBar value={Math.round(selectedCategory.used)} showValue aria-label={t('projectDetail.budget.percentUsedFor', '{{category}} percent used', { category: budgetCategoryLabel(selectedCategory.category, t) })} /></div>}
           <section aria-labelledby="budget-records-heading" className="space-y-2">
             <h2 id="budget-records-heading" className="text-sm font-semibold">{t('projectDetail.budget.recordsBehindSpending', 'Records behind the spending')}</h2>
-            <React.Suspense fallback={<ListState variant="loading" rows={2} />}><BudgetOdooCategoryLines projectId={projectId} category={selectedCategory.category} fallback={
-              <p className="text-sm text-muted-foreground">{t('projectDetail.budget.ledgerRowsUnavailable', 'Transaction-level ledger records are unavailable in the project finance summary.')}</p>
-            } /></React.Suspense>
+            <React.Suspense fallback={<ListState variant="loading" rows={2} />}><BudgetOdooCategoryLines projectId={projectId} category={selectedCategory.category} fallback={null} />
+              {canSeeActuals
+                ? <BudgetSpendingRecords projectId={projectId} category={selectedCategory.category} ledgerBasis={position.ledgerBasis} spent={selectedCategory.spent} currency={spendCurrency} />
+                : !odooActuals.onLedger && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.ledgerRowsUnavailable', 'Transaction-level ledger records are unavailable in the project finance summary.')}</p>}
+            </React.Suspense>
           </section>
           <section aria-labelledby="budget-category-lines-heading" className="space-y-2">
             <h2 id="budget-category-lines-heading" className="text-sm font-semibold">{t('projectDetail.budget.budgetLineItems', 'Budget line items')}</h2>

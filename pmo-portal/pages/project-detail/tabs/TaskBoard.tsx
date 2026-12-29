@@ -179,6 +179,10 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
         );
       })}
     </Kanban>
+    {/* Outside the cards: a saving card is aria-busy, which can hold back an announcement made inside it (#2087). */}
+    <span role="status" className="sr-only">
+      {tasks.some((task) => reorderingId === task.id || moves.stateOf(task.id) === 'saving') ? t('boardDrag:saving', 'Saving…') : ''}
+    </span>
     </BoardDnd>
   );
 };

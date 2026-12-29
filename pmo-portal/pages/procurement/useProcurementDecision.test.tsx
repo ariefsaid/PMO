@@ -29,7 +29,7 @@ const setup = (proc: never = PROC) => {
   } as never;
   const ui = {
     setTab: vi.fn(), notesInput: 'looks fine', setNotesInput: vi.fn(), setMutationError: vi.fn(),
-    setShowCreateGR: vi.fn(), setShowCreateVI: vi.fn(), setShowVICapture: vi.fn(), setCaptureKind: vi.fn(), openSupplierPicker: vi.fn(),
+    setShowCreateGR: vi.fn(), setShowCreateVI: vi.fn(), setShowVICapture: vi.fn(), setCaptureKind: vi.fn(), refresh: vi.fn().mockResolvedValue(undefined),
   };
   const hook = renderHook(() => useProcurementDecision(proc, mutations, ui));
   return { hook, ui, transition: (mutations as { transition: { mutateAsync: ReturnType<typeof vi.fn> } }).transition.mutateAsync };
@@ -80,16 +80,14 @@ describe('useProcurementDecision', () => {
     const NO_SUPPLIER = { ...(PROC as object), status: 'Approved', total_value: 45000000, currency: 'IDR', vendor_id: null, vendor: null } as never;
     const order = { to: 'Ordered', label: 'Record order', variant: 'primary' } as never;
 
-    it('does not record the order on one tap: it stages a confirm naming the supplier and the amount', async () => {
+    it('does not record the order on one tap: it stages the order step', async () => {
       const { hook, transition } = setup(WITH_SUPPLIER);
       act(() => hook.result.current.onActionClick(order));
       expect(transition).not.toHaveBeenCalled();
-      const staged = hook.result.current.pendingConfirm as { kind: string; to: string; description: string };
-      expect(staged).toMatchObject({ kind: 'transition', to: 'Ordered' });
-      expect(staged.description).toContain('Toko Baja');
-      expect(staged.description).toMatch(/45[.,]000[.,]000/);
-      await act(() => hook.result.current.commitConfirm());
+      expect(hook.result.current.pendingConfirm).toMatchObject({ kind: 'transition', to: 'Ordered' });
+      await act(() => hook.result.current.recordOrder());
       expect(transition).toHaveBeenCalledWith({ to: 'Ordered', notes: 'looks fine' });
+      expect(hook.result.current.pendingConfirm).toBeNull();
     });
 
     it.each([{ language: 'en', resource: en, label: 'Record order' }, { language: 'id', resource: id, label: 'Catat pesanan' }])('uses the header wording in the confirmation in $language', async ({ language, resource, label }) => {
@@ -103,28 +101,65 @@ describe('useProcurementDecision', () => {
         act(() => hook.result.current.onActionClick(main!.transition));
         expect(transition).not.toHaveBeenCalled();
         expect(hook.result.current.pendingConfirm).toMatchObject({ to: 'Ordered', confirmLabel: label });
-        await act(() => hook.result.current.commitConfirm());
+        await act(() => hook.result.current.recordOrder());
         expect(transition).toHaveBeenCalledWith({ to: 'Ordered', notes: 'looks fine' });
       }
     });
 
-    it('without a supplier it opens the supplier picker and records nothing', () => {
+    it('#3859 without a supplier it opens the same order step, moves to no other tab and records nothing', () => {
       const { hook, ui, transition } = setup(NO_SUPPLIER);
       act(() => hook.result.current.onActionClick(order));
       expect(transition).not.toHaveBeenCalled();
-      expect(hook.result.current.pendingConfirm).toBeNull();
-      expect(ui.openSupplierPicker).toHaveBeenCalledTimes(1);
-      expect(toast).toHaveBeenCalledWith('Choose the supplier first', expect.stringContaining('needs its supplier'), 'warning');
+      expect(hook.result.current.pendingConfirm).toMatchObject({ kind: 'transition', to: 'Ordered' });
+      expect(ui.setTab).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
     });
 
-    it('when the database refuses an order for a missing supplier, the person is sent to the supplier picker, not shown the code', async () => {
+    it('#3859 sets the supplier first, then records the order', async () => {
+      const { hook, transition } = setup(NO_SUPPLIER);
+      const setSupplier = vi.fn().mockResolvedValue(undefined);
+      act(() => hook.result.current.onActionClick(order));
+      await act(() => hook.result.current.recordOrder(setSupplier));
+      expect(setSupplier.mock.invocationCallOrder[0]).toBeLessThan(transition.mock.invocationCallOrder[0]);
+      expect(hook.result.current.pendingConfirm).toBeNull();
+    });
+
+    it('#3859 records no order when the supplier cannot be set', async () => {
+      const { hook, ui, transition } = setup(NO_SUPPLIER);
+      act(() => hook.result.current.onActionClick(order));
+      await act(() => hook.result.current.recordOrder(vi.fn().mockRejectedValue(new Error('boom'))));
+      expect(transition).not.toHaveBeenCalled();
+      expect(hook.result.current).toMatchObject({ supplierSaved: false, confirmInFlight: false, pendingConfirm: { to: 'Ordered' } });
+      expect(ui.setMutationError).toHaveBeenLastCalledWith(expect.any(String));
+    });
+
+    it('#3859 when another person set a supplier meanwhile, it records nothing, reads the purchase again and says so', async () => {
+      const { hook, ui, transition } = setup(NO_SUPPLIER);
+      act(() => hook.result.current.onActionClick(order));
+      await act(() => hook.result.current.recordOrder(vi.fn().mockRejectedValue(Object.assign(new Error('x'), { code: 'VENDOR_ALREADY_SET' }))));
+      expect(transition).not.toHaveBeenCalled();
+      expect(ui.refresh).toHaveBeenCalledOnce();
+      expect(ui.setMutationError).toHaveBeenLastCalledWith(expect.stringContaining('already'));
+      expect(hook.result.current.pendingConfirm).toMatchObject({ to: 'Ordered' });
+    });
+
+    it('#3859 when the order fails after the supplier was set, the supplier counts as set and the step stays open with the reason', async () => {
+      const { hook, ui, transition } = setup(NO_SUPPLIER);
+      transition.mockRejectedValueOnce(new Error('boom'));
+      act(() => hook.result.current.onActionClick(order));
+      await act(() => hook.result.current.recordOrder(vi.fn().mockResolvedValue(undefined)));
+      expect(hook.result.current).toMatchObject({ supplierSaved: true, confirmInFlight: false, pendingConfirm: { to: 'Ordered' } });
+      expect(ui.setMutationError).toHaveBeenLastCalledWith(expect.any(String));
+    });
+
+    it('when the database refuses an order for a missing supplier, the step stays open, reads the purchase again and never shows the code', async () => {
       const { hook, ui, transition } = setup(WITH_SUPPLIER);
       transition.mockRejectedValueOnce(Object.assign(new Error('ORDER_NEEDS_SUPPLIER: choose the supplier before the order is recorded'), { code: '23514' }));
       act(() => hook.result.current.onActionClick(order));
-      await act(() => hook.result.current.commitConfirm());
-      expect(ui.openSupplierPicker).toHaveBeenCalledTimes(1);
-      expect(toast).toHaveBeenCalledWith('Choose the supplier first', expect.any(String), 'warning');
-      expect(JSON.stringify(toast.mock.calls)).not.toContain('ORDER_NEEDS_SUPPLIER');
+      await act(() => hook.result.current.recordOrder());
+      expect(hook.result.current).toMatchObject({ supplierSaved: false, pendingConfirm: { to: 'Ordered' } });
+      expect(ui.refresh).toHaveBeenCalledOnce();
+      expect(JSON.stringify([toast.mock.calls, ui.setMutationError.mock.calls])).not.toContain('ORDER_NEEDS_SUPPLIER');
     });
   });
 });

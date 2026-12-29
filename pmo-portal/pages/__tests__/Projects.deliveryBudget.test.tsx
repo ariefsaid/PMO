@@ -50,7 +50,7 @@ vi.mock('@/src/hooks/useProjectsMoneyCollection', () => ({ useProjectsMoneyColle
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'pm-1', org_id: 'org-1' }, role: 'Project Manager' }),
 }));
-vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: 'Project Manager' }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: 'Project Manager', realRole: 'Project Manager' }) }));
 vi.mock('react-router', async (orig) => {
   const actual = await (orig() as Promise<Record<string, unknown>>);
   return { ...actual, useNavigate: () => vi.fn() };
@@ -167,7 +167,7 @@ describe('Projects delivery progress + budget used', () => {
 
     expect(screen.getAllByLabelText('Delivery 50%')).toHaveLength(1);
     // #design-1115: the header names its denominator.
-    expect(screen.getByText('% of budget used')).toBeInTheDocument();
+    expect(screen.getByText('Budget used')).toBeInTheDocument();
     expect(screen.getByLabelText('53% of Active budget before tax').closest('[title]')).toHaveAttribute('title', expect.stringContaining('$2,000,000 of $3,800,000 Active budget before tax'));
     expect(screen.getByText('53%')).toBeInTheDocument();
     // PL-A: a project without phases shows a dash (its reason is the title), not prose.
@@ -205,7 +205,7 @@ describe('Projects delivery progress + budget used', () => {
     renderPage();
 
     const noMilestonesRow = screen.getByText('No Milestones Yet').closest('tr')!;
-    const budgetColumn = screen.getAllByRole('columnheader').findIndex((header) => header.textContent === '% of budget used');
+    const budgetColumn = screen.getAllByRole('columnheader').findIndex((header) => header.textContent === 'Budget used');
     const budgetCell = within(noMilestonesRow).getAllByRole('cell')[budgetColumn];
     // Absent reads as the one dash every column uses, never a figure.
     expect(budgetCell).toHaveTextContent(/^—$/);

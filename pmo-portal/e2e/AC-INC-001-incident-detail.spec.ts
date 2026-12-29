@@ -57,7 +57,7 @@ test.skip(
     await page.getByRole('button', { name: new RegExp(`open ${inType}`, 'i') }).click();
 
     // GOAL ORACLE: a real /incidents/:id detail page rendered with the shared RecordHeader,
-    // the incident's name (its type), and BOTH its severity + workflow-status pills.
+    // the incident's name (its type, then what was reported), and BOTH its severity + workflow-status pills.
     await expect(page).toHaveURL(/\/incidents\/[0-9a-f-]+$/i, { timeout: 15_000 });
     const header = page.getByTestId('record-header');
     await expect(header).toBeVisible({ timeout: 10_000 });
@@ -66,7 +66,7 @@ test.skip(
     await expect(header.getByText('Open')).toBeVisible();
     // The detail body shows the incident's fields — no longer a dead-end.
     await expect(page.getByText('Regional Site B')).toBeVisible();
-    await expect(page.getByText('E2E incident for the detail-page journey')).toBeVisible();
+    await expect(page.getByText('E2E incident for the detail-page journey', { exact: true })).toBeVisible();
 
     // GET BACK: the breadcrumb "Incidents" crumb returns to the register (the desktop back
     // affordance; the in-content BackBar is the mobile-only escape). Either way the journey's

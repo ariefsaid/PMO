@@ -143,7 +143,7 @@ const StockTransfers: React.FC = () => {
           : transfers.isPending ? <ListState variant="loading" rows={4} />
           : rows.length === 0 && !searchKnown ? (storeRetry.visible ? null : <ListState variant="loading" rows={4} />)
           : rows.length === 0 && all.length > 0 ? <ListState variant="empty" icon="search" title={t('transfers.noMatch.title')} sub={t('transfers.noMatch.sub')} />
-          : rows.length === 0 ? <ListState variant="empty" icon="folder" title={t('transfers.empty.title')} sub={t('transfers.empty.sub')} action={realRole === effectiveRole ? { label: t('transfers.send'), onClick: () => navigate('/stock/transfers/new') } : undefined} />
+          : rows.length === 0 ? <ListState variant="empty" icon="folder" title={t('transfers.empty.title')} sub={t('transfers.empty.sub')} action={realRole === effectiveRole ? { label: t('transfers.send'), onClick: () => navigate('/stock/transfers/new'), create: true } : undefined} />
           : <DataTable<StockTransfer>
             rows={rows}
             columns={columns}

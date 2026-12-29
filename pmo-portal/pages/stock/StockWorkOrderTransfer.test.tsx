@@ -15,19 +15,22 @@ import refusalsId from '@/public/locales/id/refusals.json';
 const h = vi.hoisted(() => ({
   enabled: true, settingsError: false, retrySettings: vi.fn(), role: 'Engineer', real: 'Engineer', post: vi.fn(), postWithProof: vi.fn(), navigate: vi.fn(),
   settings: { handoverScope: 'transfers', proofTiming: 'before_posting' } as { handoverScope: string; proofTiming: string },
+  noIssued: false, pipeWorkItem: 'e1' as string | null, workItemReads: [] as (string | undefined)[],
 }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enabled }) }));
 vi.mock('@/src/hooks/useStockWorkOrderTransfer', () => ({
   useWoTransferRefresh: () => async () => [],
-  useProjectWorkOrdersForStock: (p?: string) => ({ data: p ? [
-    { id: 'wa', wo_number: 'WO-1', title: 'Slab', status: 'Issued' }, { id: 'wb', wo_number: 'WO-2', title: 'Wall', status: 'Issued' }, { id: 'wc', wo_number: 'WO-3', title: 'Old', status: 'Cancelled' }] : [] }),
-  useReturnable: (w?: string) => ({ data: w === 'wa' ? [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Pipe', unitCode: 'pc', quantity: '3', boqItemId: 'e1', value: null }, { itemId: 'i2', itemCode: 'PIPE-B', itemName: 'Pipe', unitCode: 'm', quantity: '9', boqItemId: 'e2', value: null }] : w ? [] : undefined }),
+  useProjectWorkOrdersForStock: (p?: string) => ({ data: p ? h.noIssued ? [{ id: 'wd', wo_number: null, title: 'Unnumbered', status: 'Draft' }] : [
+    { id: 'wa', wo_number: 'WO-1', title: 'Slab', status: 'Issued' }, { id: 'wb', wo_number: 'WO-2', title: 'Wall', status: 'Issued' }, { id: 'wc', wo_number: 'WO-3', title: 'Old', status: 'Cancelled' },
+    { id: 'wd', wo_number: null, title: 'Unnumbered', status: 'Draft' }, { id: 'we', wo_number: null, title: 'Second draft', status: 'Draft' }, { id: 'wf', wo_number: 'WO-6', title: 'Finished', status: 'Closed' }] : [] }),
+  useReturnable: (w?: string) => ({ refetch: async () => ({}), data: w === 'wa' ? [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Pipe', unitCode: 'pc', quantity: '3', boqItemId: h.pipeWorkItem, value: null }, { itemId: 'i2', itemCode: 'PIPE-B', itemName: 'Pipe', unitCode: 'm', quantity: '9', boqItemId: 'e2', value: null }] : w ? [] : undefined }),
 }));
 vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: h.settings, isError: h.settingsError, refetch: h.retrySettings }) }));
 vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: [{ id: 'p1', name: 'Tower A', short_name: null, code: 'TA-1' }, { id: 'p2', name: 'Tower A', short_name: null, code: 'TA-2' }], status: 'ready', onQueryChange: () => undefined, onOpenChange: () => undefined, onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined }) }));
 vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: { id: 'p1', name: 'Tower A', short_name: null }, isError: false, isFetching: false, refetch: () => undefined }), useProjectIdentitiesByIds: () => ({ data: { p1: { id: 'p1', name: 'Tower A', short_name: null } }, isError: false, isFetching: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useStock', () => ({
+  useIssuableWorkItems: (p?: string) => { h.workItemReads.push(p); const data = p ? [{ id: 'e1', item_code: 'A.1', description: 'Slab' }, { id: 'e3', item_code: 'A.3', description: 'Core' }] : undefined; return { data, isPending: !p, isError: false, refetch: async () => ({ data: [{ id: 'e1' }] }) }; },
   useStockWarehouses: () => ({ data: [
     { id: 'w1', code: 'SITE1', name: 'Site one', kind: 'site', project_id: 'p1' }, { id: 'w2', code: 'CEN', name: 'Central', kind: 'central', project_id: null },
     { id: 'w3', code: 'SITE9', name: 'Other site', kind: 'site', project_id: 'p1' }] }),
@@ -42,6 +45,7 @@ import StockWorkOrderTransfer from './StockWorkOrderTransfer';
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => {
   vi.clearAllMocks();
+  h.noIssued = false; h.pipeWorkItem = 'e1'; h.workItemReads = [];
   h.enabled = true; h.settingsError = false; h.role = 'Engineer'; h.real = 'Engineer';
   h.settings = { handoverScope: 'transfers', proofTiming: 'before_posting' };
   h.post.mockResolvedValue('wot-1'); h.postWithProof.mockResolvedValue('wot-1');
@@ -133,12 +137,14 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     const from = await optionNames(screen.getByRole('combobox', { name: /From work order/ }));
     expect(from.some((n) => /WO-1/.test(n))).toBe(true);
     expect(from.some((n) => /WO-3/.test(n))).toBe(false);
+    // #3860: the later pickers wait for the source work order.
+    expect(screen.getByRole('combobox', { name: /Where the material is/ })).toBeDisabled();
+    await pickOption(screen.getByRole('combobox', { name: /From work order/ }), /WO-1/);
     const loc = await optionNames(screen.getByRole('combobox', { name: /Where the material is/ }));
     expect(loc.some((n) => /Site one/.test(n))).toBe(true);
     expect(loc.some((n) => /CEN/.test(n))).toBe(false);       // central is not a project location
     expect(loc.some((n) => /SITE9/.test(n))).toBe(false);     // not kept by this person
     // #3556: an SPK cannot be moved onto itself
-    await pickOption(screen.getByRole('combobox', { name: /From work order/ }), /WO-1/);
     expect((await optionNames(screen.getByRole('combobox', { name: /To work order/ }))).some((n) => /WO-1/.test(n))).toBe(false);
   });
 
@@ -250,5 +256,117 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move to the other work order' }));
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
     expect(h.post.mock.calls[0][0].lines).toEqual([{ itemId: 'i2', quantity: '2', boqItemId: 'e2' }]);
+  });
+
+  const move = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move to the other work order' }));
+  };
+
+  it('#3860 both work order lists hold issued orders only and say what they leave out', async () => {
+    renderPage();
+    await pickOption(screen.getByRole('combobox', { name: /Project/ }), /TA-1/);
+    const from = screen.getByRole('combobox', { name: /From work order/ });
+    expect(await optionNames(from)).toEqual(['WO-1 · Slab', 'WO-2 · Wall']);
+    await userEvent.click(from);
+    expect(await screen.findByText('Not shown: 2 drafts (no number yet), 1 closed, 1 cancelled.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: /WO-1/ }));
+    expect(await optionNames(screen.getByRole('combobox', { name: /To work order/ }))).toEqual(['WO-2 · Wall']);
+  });
+
+  it('#3860 a project with no issued work order says so and says when an order gets its number', async () => {
+    h.noIssued = true;
+    renderPage();
+    await pickOption(screen.getByRole('combobox', { name: /Project/ }), /TA-1/);
+    await userEvent.click(screen.getByRole('combobox', { name: /From work order/ }));
+    expect(await screen.findByText('No issued work orders in this project. A work order gets its number when it is issued.')).toBeInTheDocument();
+  });
+
+  it('#3860 the fields that depend on the source wait for it and name it', () => {
+    renderPage();
+    for (const [name, says] of [[/To work order/, 'Choose the from work order first'], [/Where the material is/, 'Choose a work order first'], [/Item 1/, 'Choose the from work order first']] as const) {
+      expect(screen.getByRole('combobox', { name })).toBeDisabled();
+      expect(screen.getByRole('combobox', { name })).toHaveTextContent(says);
+    }
+  });
+
+  it('#3860 an item under one work item asks nothing more and reads no work items', async () => {
+    renderPage();
+    await fill('2');
+    expect(screen.queryByRole('combobox', { name: /Work item/ })).not.toBeInTheDocument();
+    expect(h.workItemReads.every((p) => p === undefined)).toBe(true);
+  });
+
+  it('#3860 an item under more than one work item asks which one moves, from the project, and posts it', async () => {
+    h.pipeWorkItem = null;
+    renderPage();
+    await fill('2');
+    const field = screen.getByRole('combobox', { name: /Work item 1/ });
+    expect(field).toHaveAccessibleDescription('Pipe is held under more than one work item on WO-1. Choose the work item to charge on the second work order.');
+    expect(screen.getByRole('button', { name: 'Move to the other work order' })).toHaveAccessibleDescription('Choose a work item first');
+    await pickOption(field, /A\.3/);
+    await move();
+    await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
+    expect(h.post.mock.calls[0][0].lines).toEqual([{ itemId: 'i1', quantity: '2', boqItemId: 'e3' }]);
+  });
+
+  it('#3860 another item on the line drops the work item question when it has a single one', async () => {
+    h.pipeWorkItem = null;
+    renderPage();
+    await fill('2');
+    await pickOption(screen.getByRole('combobox', { name: /Work item 1/ }), /A\.3/);
+    await pickOption(screen.getByRole('combobox', { name: /^Item 1/ }), /PIPE-B/);
+    expect(screen.queryByRole('combobox', { name: /Work item/ })).not.toBeInTheDocument();
+    await move();
+    await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
+    expect(h.post.mock.calls[0][0].lines).toEqual([{ itemId: 'i2', quantity: '2', boqItemId: 'e2' }]);
+  });
+
+  it('#3860 a source that holds nothing says so and offers another work order', async () => {
+    renderPage();
+    await pickOption(screen.getByRole('combobox', { name: /Project/ }), /TA-1/);
+    await pickOption(screen.getByRole('combobox', { name: /From work order/ }), /WO-2/);
+    expect(screen.getByText('WO-2 holds no material that can be moved.')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /Item 1/ })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: /Item 1/ })).toHaveTextContent('Nothing to choose');
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('This work order holds nothing to move');
+    await userEvent.click(screen.getByRole('button', { name: 'Choose another work order' }));
+    expect(screen.getByRole('combobox', { name: /From work order/ })).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: /From work order/ })).not.toHaveTextContent('WO-2');
+  });
+
+  it('#3860 a move refused for a missing work item names the line, shows the field and moves focus to it; the entries stay', async () => {
+    renderPage();
+    await fill('2');
+    // The holding changed after the form read it: the item now sits under two work items, so the server refuses the line.
+    h.post.mockImplementation(async () => { h.pipeWorkItem = null; throw Object.assign(new Error('STK_BOQ_MISMATCH: name the work item for each line (the returned lines have more than one)'), { code: 'P0001' }); });
+    await move();
+    const alert = (await screen.findByText('The move was not posted.')).closest('[role="alert"]') as HTMLElement;
+    expect(alert).toHaveTextContent('Line 1, Pipe, has no work item. Choose the work item for line 1, then move again.');
+    const field = screen.getByRole('combobox', { name: /Work item 1/ });
+    expect(field).toHaveAccessibleDescription('Choose the work item Pipe is charged to.');
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(screen.getByRole('textbox', { name: /Quantity 1/ })).toHaveValue('2');
+    // The button stays usable; pressed without the fix it sends nothing and returns to the field.
+    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(h.post).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(alert).getByRole('button', { name: 'Go to line 1' }));
+    expect(field).toHaveFocus();
+    await pickOption(field, /A\.1/);
+    expect(screen.queryByText('The move was not posted.')).not.toBeInTheDocument();
+  });
+
+  it('#3860 a work item outside the project is refused in words that name the project, on its line', async () => {
+    h.pipeWorkItem = null;
+    renderPage();
+    await fill('2');
+    await pickOption(screen.getByRole('combobox', { name: /Work item 1/ }), /A\.3/);
+    h.post.mockRejectedValue(Object.assign(new Error('STK_BOQ_MISMATCH: every line needs a work item of this project'), { code: 'P0001' }));
+    await move();
+    const field = await screen.findByRole('combobox', { name: /Work item 1/ });
+    await waitFor(() => expect(field).toHaveAccessibleDescription('That work item is not in Tower A. Choose one from the list.'));
+    expect(field).toHaveTextContent('A.3');
+    await waitFor(() => expect(field).toHaveFocus());
   });
 });

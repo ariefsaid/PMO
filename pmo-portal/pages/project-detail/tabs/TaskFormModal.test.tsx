@@ -50,6 +50,55 @@ describe('TaskFormModal assignee empty state', () => {
   });
 });
 
+describe('TaskFormModal check-before-issue mark (#3847)', () => {
+  const workOrders = [{ id: 'wo-1', title: 'Site works', wo_number: null, status: 'Draft' }];
+  const linked = { id: 't1', name: 'Pour the slab', status: 'To Do', assignee_id: null, work_order_id: 'wo-1', work_order_check: true, dependencies: [] } as never;
+  const mark = () => screen.queryByRole('checkbox', { name: 'proof.workOrderCheck' });
+  beforeEach(() => { h.profiles = { data: [], isPending: false, isError: false }; });
+
+  it('is offered once a work order is chosen, is off by default, and is saved when ticked', async () => {
+    const user = userEvent.setup();
+    const create = vi.fn(async () => undefined);
+    render(<TaskFormModal task={null} projectId="project-1" allTasks={[]} canLinkWorkOrder canMarkCheck workOrders={workOrders}
+      onClose={vi.fn()} onCreate={create} onUpdate={vi.fn()} onError={vi.fn()} />);
+    await user.type(screen.getByLabelText(/Task name/), 'Permit checked');
+    expect(mark()).not.toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: /proof\.workOrder$/ }));
+    await user.click(await screen.findByRole('option', { name: /Site works/ }));
+    expect(mark()).not.toBeChecked();
+    await user.click(mark()!);
+    await user.click(screen.getByRole('button', { name: /create task/i }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ work_order_id: 'wo-1', work_order_check: true }), []);
+  });
+
+  it('a task saved without the tick sends no mark', async () => {
+    const user = userEvent.setup();
+    const create = vi.fn(async () => undefined);
+    render(<TaskFormModal task={null} projectId="project-1" allTasks={[]} fixedWorkOrderId="wo-1" canMarkCheck
+      onClose={vi.fn()} onCreate={create} onUpdate={vi.fn()} onError={vi.fn()} />);
+    await user.type(screen.getByLabelText(/Task name/), 'Pour the slab');
+    await user.click(screen.getByRole('button', { name: /create task/i }));
+    expect(create).toHaveBeenCalledWith(expect.not.objectContaining({ work_order_check: expect.anything() }), []);
+  });
+
+  it('the person editing the task takes the mark off', async () => {
+    const user = userEvent.setup();
+    const update = vi.fn(async () => undefined);
+    render(<TaskFormModal task={linked} projectId="project-1" allTasks={[]} canMarkCheck
+      onClose={vi.fn()} onCreate={vi.fn()} onUpdate={update} onError={vi.fn()} />);
+    expect(mark()).toBeChecked();
+    await user.click(mark()!);
+    await user.click(screen.getByRole('button', { name: /save task/i }));
+    expect(update).toHaveBeenCalledWith('t1', expect.objectContaining({ work_order_check: false }), expect.anything(), []);
+  });
+
+  it('is not offered where the task fields belong to a connected system', () => {
+    render(<TaskFormModal task={linked} projectId="project-1" allTasks={[]}
+      onClose={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onError={vi.fn()} />);
+    expect(mark()).not.toBeInTheDocument();
+  });
+});
+
 describe('TaskFormModal assignee picker names people by job role (#3193)', () => {
   const people = [
     { id: 'p1', full_name: 'Sari Surveyor', role: 'Engineer', built_in_role: 'quantity_surveyor' },
@@ -201,5 +250,47 @@ describe('TaskFormModal clears its optional links (FIX-TASK-OPTIONAL-CLEAR)', ()
     await user.click(pickers[pickers.length - 1]);
     await user.click(await screen.findByRole('button', { name: /retry/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('TaskFormModal dependencies (#3847)', () => {
+  const siblings = [
+    { id: 't1', name: 'Material check', work_order_id: 'wo-1', dependencies: [] },
+    { id: 't2', name: 'Material check', work_order_id: 'wo-2', dependencies: [] },
+    { id: 't3', name: 'Mobilise', work_order_id: null, dependencies: [] },
+  ] as never;
+  const orders = [
+    { id: 'wo-1', title: 'Pump skid', wo_number: 'WO-001', status: 'Issued' },
+    { id: 'wo-2', title: 'Site works', wo_number: null, status: 'Draft' },
+  ];
+  beforeEach(() => { h.profiles = { data: [], isPending: false, isError: false }; });
+
+  it('names the work order beside each same-named task, in the picker and in the chosen list', async () => {
+    const user = userEvent.setup();
+    render(<TaskFormModal task={{ id: 't9', name: 'Pour', dependencies: [] } as never} projectId="project-1" allTasks={siblings}
+      workOrders={orders} onClose={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onError={vi.fn()} />);
+    await user.click(screen.getByRole('combobox', { name: 'Add a dependency' }));
+    expect(await screen.findByRole('option', { name: /Material check.*WO-001 · Pump skid/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Mobilise/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /Material check.*Site works/ }));
+    expect(screen.getByRole('listitem')).toHaveTextContent(/Material check.*Site works/);
+  });
+
+  it('sends the dependencies picked while creating a task', async () => {
+    const user = userEvent.setup();
+    const create = vi.fn(async () => undefined);
+    render(<TaskFormModal task={null} projectId="project-1" allTasks={siblings} workOrders={orders} canSetDependencies
+      onClose={vi.fn()} onCreate={create} onUpdate={vi.fn()} onError={vi.fn()} />);
+    await user.type(screen.getByLabelText(/Task name/), 'Pour');
+    await user.click(screen.getByRole('combobox', { name: 'Add a dependency' }));
+    await user.click(await screen.findByRole('option', { name: /Pump skid/ }));
+    await user.click(screen.getByRole('button', { name: /create task/i }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Pour' }), [], ['t1']);
+  });
+
+  it('offers no dependency on a new task to someone the database refuses one', () => {
+    render(<TaskFormModal task={null} projectId="project-1" allTasks={siblings}
+      onClose={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onError={vi.fn()} />);
+    expect(screen.queryByRole('combobox', { name: 'Add a dependency' })).not.toBeInTheDocument();
   });
 });

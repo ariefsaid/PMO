@@ -205,7 +205,7 @@ const People: React.FC = () => {
 
   const columns: Column<PersonListRow>[] = [
     { key: 'name', header: t('administration:people.name', 'Name'), kind: 'primary', rowHeader: true,
-      cell: (p) => <Link className="font-semibold text-foreground underline-offset-2 hover:underline" to={`/equipment/people/${p.id}`}>{p.name}</Link> },
+      cell: (p) => <Link className="font-semibold text-foreground underline-offset-2 hover:underline" to={`/people/${p.id}`}>{p.name}</Link> },
     { key: 'code', header: t('administration:people.code', 'Person code'), cell: (p) => <span className="record-id">{p.code}</span> },
     { key: 'title', header: t('administration:people.jobTitle', 'Job title'), cell: (p) => (p.job_title ? <span>{p.job_title}</span> : null) },
     ...(staffView === 'active' ? [] : [{

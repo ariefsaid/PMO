@@ -1,4 +1,5 @@
 import React, { useCallback, useState, useEffect } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
@@ -33,8 +34,8 @@ import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
 
-const ProjectActivity = React.lazy(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectActivity })));
-const ProjectSideActivity = React.lazy(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectSideActivity })));
+const ProjectActivity = lazyWithPreload(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectActivity })));
+const ProjectSideActivity = lazyWithPreload(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectSideActivity })));
 
 type Lens = 'money' | 'delivery';
 
@@ -68,7 +69,7 @@ type CountedArea = 'procurement' | 'tasks' | 'issues' | 'documents';
 type ProjectTabCounts = Partial<Record<CountedArea, number>>;
 
 const Suspended: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <React.Suspense fallback={<ListState variant="loading" rows={4} className="min-h-80" testId="project-detail-panel-loading" />}>{children}</React.Suspense>
+  <React.Suspense fallback={<div data-first-content="pending"><ListState variant="loading" rows={4} className="min-h-80" testId="project-detail-panel-loading" /></div>}>{children}</React.Suspense>
 );
 
 /** One area's working surface, identical in every layout. */
@@ -228,7 +229,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         <Suspended>
           {panel === 'overview' && overviewPending
             // The waiting sections carry their real titles, so the page keeps its shape and a slow one names itself.
-            ? <div data-testid="project-detail-panel-loading" className="flex flex-col gap-[var(--space-panel-gap)]">
+            ? <div data-testid="project-detail-panel-loading" data-first-content="pending" className="flex flex-col gap-[var(--space-panel-gap)]">
               {[t('projectDetail.money.positionTitle', 'Money position'), t('projectDetail.cost.title', 'Budget'), t('projectDetail.delivery.timelineTitle', 'Phase timeline')].map((title) => (
                 <RecordSection key={title} title={title}><ListState variant="loading" rows={3} section={title} holdClass="min-h-24" /></RecordSection>
               ))}

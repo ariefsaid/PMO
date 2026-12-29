@@ -88,10 +88,13 @@ describe('LossBreakdown', () => {
     expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 
-  it('AC-LR-015: isPending renders nothing (no flash)', () => {
+  it('AC-LR-015: while the read runs, a placeholder holds the room, so the card does not grow when it answers (#2093)', () => {
     mockIsPending = true;
-    const { container } = render(<LossBreakdown range={sampleRange} />);
-    expect(container).toBeEmptyDOMElement();
+    render(<LossBreakdown range={sampleRange} />);
+    const hold = screen.getByTestId('loss-breakdown-loading');
+    expect(hold).toHaveAttribute('aria-busy', 'true');
+    expect(hold.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(1);
+    expect(screen.queryByTestId('loss-breakdown')).toBeNull();
   });
 
   it('AC-LR-016: Bahasa Indonesia renders Harga, Belum dicatat, Mengapa deal kalah', () => {

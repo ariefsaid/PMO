@@ -9,14 +9,15 @@ import {
   cleanupExp, createDraft, seedExp, type ExpSeed,
 } from './_expHelpers';
 import { expensePostingKey } from '../../src/lib/adapterSeam/erpnext/expensePostingKey';
+import { laneIncomplete } from './_laneSettings';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const SUPABASE_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? '';
 const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? '';
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
-const READY = !!FUNCTIONS_URL && !!SUPABASE_URL && !!ANON_KEY && !!SERVICE_KEY && !!process.env.ERPNEXT_BENCH_API_KEY;
+const READY = !!FUNCTIONS_URL && !!SUPABASE_URL && !!ANON_KEY && !!SERVICE_KEY && !!process.env.ERPNEXT_BENCH_API_KEY && !!process.env.ERPNEXT_BENCH_API_SECRET;
 if (FUNCTIONS_URL && !READY) {
-  throw new Error('AC-EXP-140: the served lane is up (SUPABASE_FUNCTIONS_URL set) but SUPABASE_URL / anon / service keys / ERPNEXT_BENCH_API_KEY are missing — never a silent skip');
+  throw new Error(laneIncomplete('AC-EXP-140'));
 }
 test.skip(!READY, 'AC-EXP-140: served-fn lane + ERPNext bench not configured — run via scripts/serve-functions.sh against the bench');
 

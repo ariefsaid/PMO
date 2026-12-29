@@ -5,7 +5,7 @@
  * saved views and export are stated exceptions — see docs/plans/2026-12-01-3285-stock-equipment-floor.md.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -59,6 +59,14 @@ beforeEach(() => {
     { asset_id: 'a2', bucket_start: '2026-12-01', availability_pct: '42.00', utilisation_pct: '10.00', available_days: 1, in_service_days: 2, pending_usage_entries: 1, unrecorded_days: 3 },
     { asset_id: 'a1', bucket_start: '2026-12-01', availability_pct: '98.00', utilisation_pct: '80.00', available_days: 1, in_service_days: 1, pending_usage_entries: 0, unrecorded_days: 0 },
   ];
+});
+
+describe('#3861 the month table', () => {
+  it('links each machine to its record', () => {
+    renderPage();
+    const table = screen.getByRole('table', { name: 'This month' });
+    expect(within(table).getByRole('link', { name: 'EQU-2' })).toHaveAttribute('href', '/equipment/assets/a2');
+  });
 });
 
 describe('AC-3285 Equipment Availability — the Equipment Manager’s job', () => {

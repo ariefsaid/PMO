@@ -6,6 +6,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
+import { useWorkOrderChecks } from '@/src/hooks/useWorkOrderChecks';
 import { useWorkOrderMutations } from '@/src/hooks/useWorkOrders';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { isOverCommitmentRefusal, type WorkOrderRow } from '@/src/lib/db/workOrders';
@@ -36,6 +37,9 @@ export function useWorkOrderDecision(
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
   const [error, setError] = useState<string>();
+
+  // #3847: read only while the Issue confirm is open; the confirm waits for it, whatever it then says.
+  const checksLoading = useWorkOrderChecks(projectId, issueOpen && row ? row.id : '').isPending;
 
   const eligible = row?.issue_eligibility === 'allowed';
   const message = (err: unknown) => { const { headline, detail } = classifyMutationError(err, undefined, { suppressCapture: true }); return detail ? `${headline} ${detail}` : headline; };
@@ -75,6 +79,7 @@ export function useWorkOrderDecision(
               </div>}
           confirmLabel={overCommit !== null ? t('project:projectDetail.workOrders.confirm.overCommit.confirm', 'Acknowledge and issue') : t('project:projectDetail.workOrders.confirm.issue.confirm', 'Issue work order')}
           tone={overCommit !== null ? 'destructive' : 'default'}
+          confirmDisabled={overCommit === null && checksLoading}
           loading={transition.isPending} error={error}
           onConfirm={() => issue(overCommit !== null)} onCancel={close} />
       )}

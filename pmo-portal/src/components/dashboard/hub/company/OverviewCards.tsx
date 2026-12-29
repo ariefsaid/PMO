@@ -217,7 +217,7 @@ export const LossReasonsCard: React.FC<{ range: WinRateRange; className?: string
   useFigureReport(noneRecorded ? [{ label: title, reason: t('home.reasonLossReasons', 'no loss reason is recorded') }] : []);
   const clientRows = clients.length > 0 && (
     <section aria-label={tl('breakdown.clientsTitle', 'Win and loss by client')} className={reasons.length > 0 ? 'mt-4' : undefined}>
-      {reasons.length > 0 && <h4 className="mb-1.5 text-control font-semibold">{tl('breakdown.clientsTitle', 'Win and loss by client')}</h4>}
+      {reasons.length > 0 && <h4 className="mb-1.5 text-control text-muted-foreground">{tl('breakdown.clientsTitle', 'Win and loss by client')}</h4>}
       <ul className="grid gap-1 text-control">
         {clients.map((c) => (
           <li key={c.client_id ?? 'unknown'} className="flex items-baseline justify-between gap-2">
@@ -239,7 +239,7 @@ export const LossReasonsCard: React.FC<{ range: WinRateRange; className?: string
           : isError ? <ListState variant="error" title={tl('breakdown.errorTitle', 'The loss breakdown could not be loaded.')} onRetry={() => void refetch()} quiet />
           : (
             <>
-              {reasons.length > 0 && <h4 className="mb-1.5 text-control font-semibold">{title}</h4>}
+              {reasons.length > 0 && <h4 className="mb-1.5 text-control text-muted-foreground">{title}</h4>}
               {reasons.length > 0 && <BarList ariaLabel={title} rows={reasons.map((row) => ({ id: row.reason as string, name: lostReasonLabel((key, d) => String(tl(key, d)), row.reason), value: row.total, label: String(row.total), tone: 'accent' as const }))} />}
               {nothing && <p className="text-control text-muted-foreground">{tl('breakdown.none', 'No lost deals in this period.')}</p>}
               {reasons.length > 0 ? clientRows : <div>{clientRows}</div>}

@@ -16,6 +16,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequestMutations: () => ({ setChain: { mutateAsync: vi.fn() }, setMinLead: { mutateAsync: () => Promise.resolve(), isPending: false }, setCutoff: { mutateAsync: vi.fn() }, setStandIn: { mutateAsync: vi.fn() }, revokeStandIn: { mutateAsync: vi.fn() }, setDeliveryNoteSettings: { mutateAsync: vi.fn() } }),
 }));
 vi.mock('@/src/hooks/useUsageThresholds', () => ({ useUsageThresholds: () => ({ thresholds: { pct1: null, pct2: null }, reload: vi.fn() }) }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [] }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', role: h.role } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));

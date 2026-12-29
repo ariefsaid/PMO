@@ -55,6 +55,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from './RecordCaptureForm';
 import { queryClient } from '@/src/lib/queryClient';
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { pickCombobox } from '@/src/test/pickCombobox';
 
 // A wrapper (not a wrapped element) so rerender keeps the provider.
@@ -233,7 +234,7 @@ describe('AC-OPP-030/031 goods receipt form on an Odoo-owned org', () => {
     odoo();
     const onStage = vi.fn();
     form(onStage);
-    await userEvent.type(screen.getByRole('spinbutton', { name: /Pump/ }), '6');
+    await userEvent.type(screen.getByRole('textbox', { name: /Pump/ }), '6');
     expect(screen.queryByTestId('gr-status-select')).toBeNull(); // Odoo derives Partial/Complete from what it booked
     await userEvent.click(screen.getByTestId('btn-save-gr'));
     expect(onStage).toHaveBeenCalledWith(expect.objectContaining({ kind: 'createGR', receiptLines: [{ itemRef: 'Pump', quantity: 6 }] }));
@@ -244,8 +245,8 @@ describe('AC-OPP-030/031 goods receipt form on an Odoo-owned org', () => {
     stockMaster.listItemsPage.mockResolvedValue({ rows: [{ id: 'si-1', code: 'PMP', name: 'Pump', unit_id: 'u-pcs', archived_at: null }], total: 1 });
     stockMaster.listUnits.mockResolvedValue([{ id: 'u-pcs', code: 'pcs', name: 'Pieces', whole_only: true, archived_at: null }]);
     render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={[{ name: 'Pump', quantity: 10, stock_item_id: 'si-1' }, { name: 'Valve', quantity: 4, stock_item_id: null }]} onCreate={vi.fn()} onClose={vi.fn()} onStage={vi.fn()} /></ToastProvider></QueryClientProvider>);
-    expect(await screen.findByRole('spinbutton', { name: 'Pump (ordered 10 pcs)' })).toBeInTheDocument();
-    expect(screen.getByRole('spinbutton', { name: 'Valve (ordered 4)' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'Pump (ordered 10 pcs)' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Valve (ordered 4)' })).toBeInTheDocument();
     expect(stockMaster.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ ids: ['si-1'] }));
   });
 
@@ -261,16 +262,35 @@ describe('AC-OPP-030/031 goods receipt form on an Odoo-owned org', () => {
     odoo();
     const onStage = vi.fn();
     form(onStage);
-    await userEvent.type(screen.getByRole('spinbutton', { name: /Valve/ }), '5');
+    await userEvent.type(screen.getByRole('textbox', { name: /Valve/ }), '5');
     await userEvent.click(screen.getByTestId('btn-save-gr'));
     expect(onStage).not.toHaveBeenCalled();
     expect(screen.getByText(/no more than was ordered for Valve/)).toBeInTheDocument();
   });
 
+  it('a quantity in another number format is refused at its field, and stages in the person\'s own format', async () => {
+    odoo();
+    setActiveLocale({ locale: 'en', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    try {
+      const onStage = vi.fn();
+      form(onStage);
+      const pump = screen.getByRole('textbox', { name: /Pump/ });
+      await userEvent.type(pump, '1.5');
+      await userEvent.click(screen.getByTestId('btn-save-gr'));
+      expect(onStage).not.toHaveBeenCalled();
+      expect(pump).toHaveAccessibleDescription(/in your number format/);
+      await userEvent.clear(pump);
+      await userEvent.type(pump, '1,5');
+      expect(pump).toBeValid();
+      await userEvent.click(screen.getByTestId('btn-save-gr'));
+      expect(onStage).toHaveBeenCalledWith(expect.objectContaining({ receiptLines: [{ itemRef: 'Pump', quantity: 1.5 }] }));
+    } finally { resetActiveLocale(); }
+  });
+
   it('an ERPNext org is unchanged: no quantity fields', () => {
     setTaskOwnership([{ domain: 'procurement', externalTier: 'erpnext' }]);
     form();
-    expect(screen.queryByRole('spinbutton', { name: /Pump/ })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /Pump/ })).toBeNull();
   });
 });
 
@@ -284,7 +304,7 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     featuresOff();
     const onStage = vi.fn();
     form(onStage);
-    expect(screen.queryByRole('spinbutton', { name: /Pump/ })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /Pump/ })).toBeNull();
     expect(screen.getByTestId('gr-status-select')).toBeInTheDocument();
     await userEvent.click(screen.getByTestId('btn-save-gr'));
     expect(onStage.mock.calls[0][0]).not.toHaveProperty('receiptLines');
@@ -295,11 +315,11 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     const onStage = vi.fn();
     const onCreate = vi.fn(async () => undefined);
     const view = form(onStage, onCreate);
-    const input = screen.getByRole('spinbutton', { name: /Pump/ }) as HTMLInputElement;
+    const input = screen.getByRole('textbox', { name: /Pump/ }) as HTMLInputElement;
     await userEvent.type(input, '6');
     featuresOff();
     view.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={onCreate} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
-    expect((screen.getByRole('spinbutton', { name: /Pump/ }) as HTMLInputElement).value).toBe('6');
+    expect((screen.getByRole('textbox', { name: /Pump/ }) as HTMLInputElement).value).toBe('6');
     expect(screen.getByTestId('btn-save-gr')).toBeDisabled();
     // The submit-time guard, not just the disabled button: a programmatic submit (Enter key) stages nothing.
     fireEvent.submit(screen.getByTestId('form-create-gr'));
@@ -311,7 +331,7 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     odoo();
     const onStage = vi.fn();
     const view = form(onStage);
-    await userEvent.type(screen.getByRole('spinbutton', { name: /Pump/ }), '6');
+    await userEvent.type(screen.getByRole('textbox', { name: /Pump/ }), '6');
     featuresOff();
     view.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     // The ToastProvider keeps an sr-only status live region, so the query is scoped to the form.
@@ -324,7 +344,7 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
 
     // An explicit clear is the intent to switch to the whole receipt — only then can it stage.
     await userEvent.click(screen.getByTestId('gr-clear-quantities'));
-    expect(screen.queryByRole('spinbutton', { name: /Pump/ })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /Pump/ })).toBeNull();
     expect(screen.getByTestId('gr-status-select')).toBeInTheDocument();
     await userEvent.click(screen.getByTestId('btn-save-gr'));
     expect(onStage.mock.calls[0][0]).not.toHaveProperty('receiptLines');
@@ -334,10 +354,10 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     odoo();
     const onStage = vi.fn();
     const first = form(onStage);
-    await userEvent.type(screen.getByRole('spinbutton', { name: /Pump/ }), '6');
+    await userEvent.type(screen.getByRole('textbox', { name: /Pump/ }), '6');
     featuresLoading();
     first.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
-    expect(screen.getByRole('spinbutton', { name: /Pump/ })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Pump/ })).toBeInTheDocument();
     expect(screen.getByTestId('btn-save-gr')).toBeDisabled();
     featuresError();
     first.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
@@ -354,7 +374,7 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     odoo();
     const onStage = vi.fn();
     const first = form(onStage);
-    await userEvent.type(screen.getByRole('spinbutton', { name: /Valve/ }), '99');
+    await userEvent.type(screen.getByRole('textbox', { name: /Valve/ }), '99');
     featuresOff();
     first.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     expect(screen.getByTestId('btn-save-gr')).toBeDisabled();
@@ -367,14 +387,14 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     featuresReady();
     const onStage = vi.fn();
     const view = form(onStage);
-    await userEvent.type(screen.getByRole('spinbutton', { name: /Valve/ }), '2');
+    await userEvent.type(screen.getByRole('textbox', { name: /Valve/ }), '2');
     // A number input cannot carry whitespace, so the blank-draft journey is: type, then empty the line.
     // The state keeps the blank value; `.trim() !== ''` decides it is not a draft (same guard for
     // whitespace/pasted blanks, which the DOM coerces to '').
-    await userEvent.clear(screen.getByRole('spinbutton', { name: /Valve/ }));
+    await userEvent.clear(screen.getByRole('textbox', { name: /Valve/ }));
     featuresOff();
     view.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
-    expect(screen.queryByRole('spinbutton', { name: /Pump/ })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /Pump/ })).toBeNull();
     expect(screen.getByTestId('gr-status-select')).toBeInTheDocument();
     expect(screen.getByTestId('btn-save-gr')).toBeEnabled();
     await userEvent.click(screen.getByTestId('btn-save-gr'));

@@ -92,7 +92,7 @@ export const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
                 href={HELP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={t('layout.helpAria', 'Contact support via WhatsApp')}
+                aria-label={t('layout.helpAria', 'Help, contact support via WhatsApp')}
                 className="font-medium text-primary-text hover:underline"
               >
                 {t('layout.help', 'Help')}
@@ -118,12 +118,44 @@ export const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({
   );
 };
 
-/** Shared section wrapper: h2 (heading token 20/700/-0.01em) + prose body. */
-export const LegalSection: React.FC<{ title: string; children: React.ReactNode }> = ({
+/**
+ * Contents list: one link per section. A labelled list, not a <nav>, because the bare legal page
+ * carries no nav landmark (AC-LEG-001/002).
+ */
+export const LegalContents: React.FC<{ label: string; sections: { id: string; title: string }[] }> = ({
+  label,
+  sections,
+}) => (
+  <div>
+    {/* A fixed id: the legal pages render identical markup every time (AC-LEG-035). */}
+    <p id="legal-contents" className="font-semibold text-foreground">
+      {label}
+    </p>
+    <ul aria-labelledby="legal-contents" className="mt-1 grid sm:grid-cols-2 sm:gap-x-6">
+      {sections.map((section) => (
+        <li key={section.id}>
+          <a
+            href={`#${section.id}`}
+            className="touch-target inline-flex min-h-[var(--control-height)] items-center font-medium text-primary-text hover:underline"
+          >
+            {section.title}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+/**
+ * Shared section wrapper: h2 (heading token 20/700/-0.01em) + prose body.
+ * With an `id` it is a link target that takes focus, so Tab continues from the section.
+ */
+export const LegalSection: React.FC<{ id?: string; title: string; children: React.ReactNode }> = ({
+  id,
   title,
   children,
 }) => (
-  <section className="space-y-2">
+  <section id={id} tabIndex={id ? -1 : undefined} className="scroll-mt-4 space-y-2">
     <h2 className="text-section font-bold tracking-[-0.01em] text-foreground">
       {title}
     </h2>

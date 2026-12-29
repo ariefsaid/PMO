@@ -9,9 +9,13 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useWoTransfer } from '@/src/hooks/useStockWorkOrderTransfer';
+import { useStockDocument } from '@/src/hooks/useStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { formatDay } from '@/src/lib/format';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
+import { formatQuantity } from '@/src/lib/stockFormat';
+import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 const woLabel = (w: { wo_number?: string | null; title?: string | null } | null | undefined, fallback: string): string => [w?.wo_number, w?.title].filter(Boolean).join(' - ') || fallback;
 
@@ -30,6 +34,8 @@ const StockWorkOrderTransferDetail: React.FC = () => {
   const q = useWoTransfer(transferId);
   const from = useWorkOrder(q.data?.fromWorkOrderId);
   const to = useWorkOrder(q.data?.toWorkOrderId);
+  // #3854: what moved is read from the issue half; both halves carry the same items.
+  const items = useStockDocument(q.data?.halves.find((h) => h.kind === 'issue')?.id);
   // The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (rule 9).
   const back = <BackBar phoneOnly label={t('workOrderTransfer.title')} onBack={() => navigate('/stock/work-order-transfer')} />;
   if (!enabled) return <>{back}<div className="p-4"><ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} /></div></>;
@@ -61,6 +67,15 @@ const StockWorkOrderTransferDetail: React.FC = () => {
           <dl className="max-w-3xl space-y-3">
             <div><dt className="text-sm text-muted-foreground">{t('workOrderTransfer.from')}</dt><dd><Link className="font-medium hover:underline" to={`/work-orders/${x.fromWorkOrderId}`}>{woLabel(from.data, x.fromWorkOrderId)}</Link></dd></div>
             <div><dt className="text-sm text-muted-foreground">{t('workOrderTransfer.to')}</dt><dd><Link className="font-medium hover:underline" to={`/work-orders/${x.toWorkOrderId}`}>{woLabel(to.data, x.toWorkOrderId)}</Link></dd></div>
+            <div data-testid="work-order-transfer-items"><dt className="text-sm text-muted-foreground">{t('workOrderTransfer.items', 'Material moved')}</dt><dd>
+              {items.isPending ? <ListState variant="loading" rows={1} />
+                : items.isError ? <ListState variant="error" title={t('workOrderTransfer.itemsError', 'The items could not be loaded.')} retryLabel={t('actions.retry')} onRetry={() => void items.refetch()} />
+                  : <ul className="space-y-1">{(items.data?.lines ?? []).map((l) => (
+                    <li key={l.id} className="flex flex-wrap justify-between gap-x-4">
+                      <span className="font-medium">{l.item ? `${l.item.name} · ${l.item.code}` : ''}</span>
+                      <span className="tabular-nums">{formatQuantity(l.quantity ?? '0', getNumberLocale())} {l.item ? stockUnitCode(l.item.unit.code, t) : ''}</span>
+                    </li>))}</ul>}
+            </dd></div>
             {x.note && <div><dt className="text-sm text-muted-foreground">{t('form.note')}</dt><dd>{x.note}</dd></div>}
           </dl>
         </RecordSection>

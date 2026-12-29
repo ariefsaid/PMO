@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWinRate, type WinRateRange } from '@/src/hooks/useDashboard';
 import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
 import { ListState } from '@/src/components/blocks/ListState';
 import { formatCurrency, formatPercent } from '@/src/lib/format';
 import { toIso, parseLocalDate } from '@/src/lib/calendar/monthMatrix';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { useFigureReport } from '@/src/components/blocks/figures';
@@ -151,8 +152,12 @@ export interface WinRateCardProps {
 }
 
 export const WinRateCard: React.FC<WinRateCardProps> = ({ currency, embedded = false, range: externalRange, hidePeriodControl = false, helpInPage = false, enabled = true }) => {
-  const [mode, setMode] = useState<'count' | 'value'>('count');
-  const [period, setPeriod] = useState<PeriodKey>('all');
+  // #2078: the basis and period live in the address; the defaults (count, all time) stay out of it.
+  const { values, setFilter } = useUrlFilters(['winRateBasis', 'winRatePeriod']);
+  const mode = values.winRateBasis === 'value' ? 'value' : 'count';
+  const period: PeriodKey = values.winRatePeriod === 'ytd' || values.winRatePeriod === 'q' || values.winRatePeriod === 't12' ? values.winRatePeriod : 'all';
+  const setMode = (next: 'count' | 'value') => setFilter('winRateBasis', next === 'count' ? '' : next, { replace: true });
+  const setPeriod = (next: PeriodKey) => setFilter('winRatePeriod', next === 'all' ? '' : next, { replace: true });
   // The organisation's day: the window re-keys — and moves — when IT rolls over, not the browser's.
   const today = useOrgToday();
   const range = useMemo(() => buildWinRateRange(period, today), [period, today]);

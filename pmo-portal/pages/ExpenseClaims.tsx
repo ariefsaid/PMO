@@ -113,7 +113,6 @@ const ExpenseClaims: React.FC = () => {
   return (
     <ListPage
       title={t('expenses.title', 'Expenses')}
-      count={total ?? rows?.length}
       primaryAction={
         canCreate && (
           <Link to="/expenses/new" className={buttonClasses('primary')}>
@@ -159,7 +158,6 @@ const ExpenseClaims: React.FC = () => {
         options: groupOptions.map((option) => ({ ...option, label: `${t('ui:listPage.groupBy', 'Group by')}: ${option.label}` })),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={!isPending && !listFailed ? { shown: rows?.length ?? 0, total: total ?? rows?.length ?? 0 } : undefined}
       exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
       {isPending && <ListState variant="loading" shape="table" columns={6} rows={6} />}
@@ -175,11 +173,8 @@ const ExpenseClaims: React.FC = () => {
         <>
           {(rows ?? []).length === 0 ? (
             <Card clip>
-              {/* Ruling 1: the header carries the view's one filled action at every width, so the
-                  empty-state copy of New claim is the quiet outline of the shared list state. */}
               <ListState
                 variant="empty"
-                actionVariant="outline"
                 title={hasActiveFilters
                   ? t('expenseClaims:list.filteredEmptyTitle', 'No expenses match these filters.')
                   : t('expenses.table.emptyTitle', 'No expenses here yet')}
@@ -188,9 +183,10 @@ const ExpenseClaims: React.FC = () => {
                     {t('expenseClaims:actions.clearFilters', 'Clear all filters')}
                   </Button>
                 ) : undefined}
-                action={canCreate ? {
+                action={canCreate && !hasActiveFilters ? {
                   label: t('expenses.actions.newClaim', 'New claim'),
                   onClick: () => navigate('/expenses/new'),
+                  create: true,
                 } : undefined}
               />
             </Card>

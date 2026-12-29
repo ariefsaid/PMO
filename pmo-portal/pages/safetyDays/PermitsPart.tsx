@@ -9,15 +9,19 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay, formatInstantTime, zonedDatetimeLocalToInstant } from '@/src/lib/format';
+import type { StartSafetyDay } from '@/src/hooks/useSafetyDays';
 import type { SafetyDayDetail } from '@/src/lib/db/safetyDays';
+import { PART_HEADING } from './partHelpers';
+import { useSaveEntry } from './useSaveEntry';
 
 const stamp = (iso: string) => `${formatDay(iso)} ${formatInstantTime(iso)}`;
 
 /** Permit to work (FR-DSF-005): number, type from the client's list, valid-from to valid-to, issued by; recorded only (OQ-DSF-2). */
-export const PermitsPart: React.FC<{ detail: SafetyDayDetail; editable: boolean }> = ({ detail, editable }) => {
+export const PermitsPart: React.FC<{ detail: SafetyDayDetail; editable: boolean; start?: StartSafetyDay }> = ({ detail, editable, start }) => {
   const { t } = useTranslation('safety');
   const { toast } = useToast();
   const m = useSafetyMutations();
+  const { save, saving } = useSaveEntry(detail.day.id, start);
   const types = useSafetyList('permit_type');
   const date = detail.day.work_date;
   const [number, setNumber] = useState('');
@@ -37,16 +41,14 @@ export const PermitsPart: React.FC<{ detail: SafetyDayDetail; editable: boolean 
   const typeLabel = (id: string | null) => types.data?.find((x) => x.id === id)?.label;
 
   const add = async () => {
-    try {
-      await m.savePermit.mutateAsync({
-        dayId: detail.day.id, permitNumber: number, typeId: typeId || null, issuedBy,
-        validFrom: validFrom!, validTo: validTo!,
-      });
-      setNumber(''); setIssuedBy('');
-    } catch (err) { fail(err); }
+    const saved = await save(t('permits.saved', 'Permit saved'), ({ id }) => m.savePermit.mutateAsync({
+      dayId: id, permitNumber: number, typeId: typeId || null, issuedBy,
+      validFrom: validFrom!, validTo: validTo!,
+    }));
+    if (saved) { setNumber(''); setTypeId(''); setIssuedBy(''); }
   };
   return (
-    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('permits.title', 'Permit to work')} data-testid="safety-permits">
+    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('permits.title', 'Permit to work')} headingId={PART_HEADING.permits} data-testid="safety-permits">
       {detail.permits.length === 0 && <p className="text-muted-foreground">{t('permits.none', 'No permit recorded')}</p>}
       <ul className="divide-y divide-border">
         {detail.permits.map((p) => (
@@ -78,7 +80,7 @@ export const PermitsPart: React.FC<{ detail: SafetyDayDetail; editable: boolean 
           <DateField label={t('permits.validTo', 'Valid to')} value={toDate} onChange={setToDate} fullWidth error={validFrom && validTo && !orderOk ? t('permits.order', 'Valid-to must not be before valid-from') : undefined} />
           <TextField label={t('permits.toTime', 'To time')} type="time" value={to} onChange={setTo} required error={isoDay.test(toDate) && !validTo ? t("form.invalidWallTime", "This time does not exist in the organisation timezone") : undefined} />
           <TextField label={t('permits.issuer', 'Issued by')} value={issuedBy} onChange={setIssuedBy} />
-          <div className="sm:col-span-2"><Button type="submit" variant="primary" disabled={!ok || m.savePermit.isPending} data-testid="safety-permit-add">{t('permits.add', 'Add permit')}</Button></div>
+          <div className="sm:col-span-2"><Button type="submit" variant="primary" disabled={!ok || saving || m.savePermit.isPending} data-testid="safety-permit-add">{t('permits.add', 'Add permit')}</Button></div>
         </form>
       )}
     </RecordSection>

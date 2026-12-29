@@ -20,17 +20,15 @@ import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { deriveArDueDate } from '@/src/lib/repositories/revenueDisplay';
 import { groupUnknownOverdueReceivablesByAge, type CurrencyTotals, type FinancePosition } from '@/src/lib/finance/financePosition';
 import { formatCurrency, formatDay, formatTileMoney } from '@/src/lib/format';
+import { monthStart } from '@/src/lib/reports/months';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { isOpenClientInvoiceStatus } from '@/src/lib/revenue/clientInvoiceStatus';
 import SalesInvoices from '@/pages/SalesInvoices';
 import IncomingPayments from '@/pages/IncomingPayments';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 
 type ReceivablesView = 'invoices' | 'payments';
-
-function monthStart(day: string): string {
-  return `${day.slice(0, 7)}-01`;
-}
 
 function previousMonthStart(day: string): string {
   const date = new Date(`${monthStart(day)}T00:00:00.000Z`);
@@ -127,6 +125,8 @@ export default function ReceivablesPage() {
   const dueSoonByCurrency = useMemo(() => dueSoonTotals(dueSoon.map(({ invoice }) => invoice)), [dueSoon]);
   const thisMonthCash = useMemo(() => today ? monthlyCash(payments, monthStart(today), nextMonthStart(today)) : { totals: {}, unknown: 0 }, [payments, today]);
   const lastMonthCash = useMemo(() => today ? monthlyCash(payments, previousMonthStart(today), monthStart(today)) : { totals: {}, unknown: 0 }, [payments, today]);
+  // #2603: a change "vs last month" says nothing useful when last month had no receipts at all, in any currency.
+  const nothingLastMonth = !!today && !cashPending && !cashError && !lastMonthCash.unknown && Object.values(lastMonthCash.totals).every((cents) => cents === 0);
   const cashCurrencies = Object.entries(thisMonthCash.totals).filter(([, cents]) => cents !== 0).map(([currency]) => currency);
   const cashComparisonCurrency = cashCurrencies.length === 1 ? cashCurrencies[0] : orgCurrency;
   const cashDeltaCents = (thisMonthCash.totals[cashComparisonCurrency] ?? 0) - (lastMonthCash.totals[cashComparisonCurrency] ?? 0);
@@ -168,6 +168,7 @@ export default function ReceivablesPage() {
   return (
     <FigureScope>
     <ListPage
+      firstContent={firstContentState(view === 'invoices' ? { isPending: receivablesPending, isError: receivablesError } : { isPending: cashPending, isError: cashError })}
       forceFrame
       bodyInset={false}
       embeddedExportToHeader
@@ -217,7 +218,7 @@ export default function ReceivablesPage() {
           />
           <KPITile
             icon="inbox" tone="green" label={t('finance:receivables.receivedThisMonth', 'Received this month')}
-            caption={!cashPending && !cashError && cashDelta ? t('finance:receivables.vsLastMonth', '{{delta}} vs last month', { delta: cashDelta }) : t('finance:receivables.receivedContext', 'payments this month')}
+            caption={nothingLastMonth ? t('finance:receivables.nothingLastMonth', 'nothing received last month') : !cashPending && !cashError && cashDelta ? t('finance:receivables.vsLastMonth', '{{delta}} vs last month', { delta: cashDelta }) : t('finance:receivables.receivedContext', 'payments this month')}
             value={cashPending || cashError || thisMonthCash.unknown ? null : cashTile.value} exactValue={cashPending || cashError || thisMonthCash.unknown ? undefined : cashTile.exactValue} loading={cashPending} error={cashError}
             unavailableReason={!cashPending && !cashError && thisMonthCash.unknown ? t('finance:receivables.receiptUnknown', { defaultValue: '{{count}} receipt amounts unknown', count: thisMonthCash.unknown }) : undefined}
             help={t('finance:receivables.receivedHelp', 'Cash received on non-cancelled payments dated in this calendar month, compared with the previous calendar month.')}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: () => null }));
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,6 +14,8 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
  * cell, at most 7 columns at 1440, and none of the subtracted chrome in its default state.
  */
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [{ value: 'cust-1', label: 'Northwind Services' }],
   invoices: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   orgDay: { day: '2026-10-18' as string | null, isPending: false, isError: false, retry: vi.fn() },
   mode: 'erp' as 'erp' | 'native',
@@ -42,7 +44,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-finance', org_id: 'org-1' }, role: 'Finance' }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [{ value: 'cust-1', label: 'Northwind Services' }], isPending: false, isError: false, refetch: vi.fn() }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions, isPending: false, isError: false, refetch: vi.fn() }),
   useInvoiceProjectOptions: () => ({ data: h.projects, isPending: false, isError: h.projectsError, refetch: h.retryProjects }),
 }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => h.orgDay }));
@@ -225,8 +227,8 @@ describe('FIN-S1: project reaches the list through search and a removable chip',
     const user = userEvent.setup();
     renderAt('/sales-invoices');
     await user.type(screen.getByRole('searchbox', { name: 'Search sales invoices' }), 'harbor');
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'INV-002' })).not.toBeInTheDocument());
     expect(screen.getByRole('link', { name: 'INV-001' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'INV-002' })).not.toBeInTheDocument();
   });
 
   it('AC-002 #1325: search also matches the contractual title behind a short label', async () => {
@@ -234,8 +236,8 @@ describe('FIN-S1: project reaches the list through search and a removable chip',
     const user = userEvent.setup();
     renderAt('/sales-invoices');
     await user.type(screen.getByRole('searchbox', { name: 'Search sales invoices' }), 'retrofit');
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'INV-002' })).not.toBeInTheDocument());
     expect(screen.getByRole('link', { name: 'INV-001' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'INV-002' })).not.toBeInTheDocument();
   });
 
   it('a ?project= link-in shows a chip that clears only the project', async () => {
@@ -370,6 +372,7 @@ it('restores search on history back and forward while typing replaces the curren
   expect(search).toHaveValue('INV-002');
   await user.clear(search);
   await user.type(search, 'INV');
+  await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/q=INV$/));
   await user.click(screen.getByRole('button', { name: 'History back' }));
   expect(search).toHaveValue('INV-001');
   await user.click(screen.getByRole('button', { name: 'History forward' }));

@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { useProjectAttention } from '@/src/hooks/useProjectPosition';
+import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import { ListState } from '@/src/components/blocks/ListState';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { Area } from '@/src/lib/projectDetailAreas';
 import { DocumentsTab, ProjectSCurve } from './lazyProjectChunks';
@@ -51,10 +53,16 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
     <WhenNearViewport minHeight={0} rootMargin="0px"><BillingMilestonesBlock projectId={project.id} empty="line" /></WhenNearViewport>
     {canSeeMoney && <ProjectPerformance projectId={project.id} fold />}
   </>, [project.id, canSeeMoney]);
+  // A deal's money view opens on its finances; every other view opens beside the attention rows.
+  const dealFinances = useProjectFinances(project.id, { enabled: isPipeline && lens === 'money' && canSeeMoney });
+  const firstContent = firstContentState({
+    isPending: attention.isPending || dealFinances.isLoading,
+    isError: Boolean(attention.error) || dealFinances.isError,
+  });
   if (isPipeline) {
     if (lens === 'delivery') {
       return (
-        <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]">
+        <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]" data-first-content={firstContent}>
           <div className={`grid min-w-0 gap-[var(--space-panel-gap)] ${showDeliveryAttention ? 'xl:grid-cols-2' : 'xl:grid-cols-1'}`}>
             <MyOpenTasks projectId={project.id} />
             {showDeliveryAttention && <ProjectAttention {...attentionProps} className="min-w-0" />}
@@ -65,7 +73,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
       );
     }
     return (
-      <div className="grid min-w-0 gap-[var(--space-panel-gap)] xl:grid-cols-2">
+      <div className="grid min-w-0 gap-[var(--space-panel-gap)] xl:grid-cols-2" data-first-content={firstContent}>
         <details className="min-w-0 xl:col-span-2">
           <summary className="cursor-pointer py-2 text-control font-semibold">{t('executionPlan', 'Execution plan')}</summary>
           <div className="mt-3 grid min-w-0 gap-4 xl:grid-cols-2">
@@ -83,7 +91,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
   return (
     lens === 'delivery' ? (
       // Nothing assigned and no phases yet: the two one-line panels share a row instead of stacking as near-empty cards.
-      <div className={`grid min-w-0 gap-[var(--space-panel-gap)] ${showDeliveryAttention ? '' : 'xl:[&:has(>:nth-child(1)_[data-empty]):has(>:nth-child(2)_[data-empty])]:grid-cols-2 [&>:nth-child(n+3)]:col-[1/-1]'}`}>
+      <div className={`grid min-w-0 gap-[var(--space-panel-gap)] ${showDeliveryAttention ? '' : 'xl:[&:has(>:nth-child(1)_[data-empty]):has(>:nth-child(2)_[data-empty])]:grid-cols-2 [&>:nth-child(n+3)]:col-[1/-1]'}`} data-first-content={firstContent}>
         <div className={`grid min-w-0 gap-[var(--space-panel-gap)] ${showDeliveryAttention ? 'xl:grid-cols-2' : 'xl:grid-cols-1'}`}>
           <MyOpenTasks projectId={project.id} />
           {showDeliveryAttention && <ProjectAttention {...attentionProps} className="min-w-0" />}
@@ -103,7 +111,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
     ) : (
       // Owner-approved order (2026-12-23): what needs me beside the money, then progress, then the budget by category.
       // A panel whose data does not exist yet (no active budget, no phases) is one line: two of those share a row.
-      <div className="grid min-w-0 grid-cols-1 gap-[var(--space-panel-gap)] xl:[&:has(>:nth-child(2)_[data-empty]):has(>:nth-child(3)_[data-empty])]:grid-cols-2 [&>:not(:nth-child(2)):not(:nth-child(3))]:col-[1/-1]">
+      <div className="grid min-w-0 grid-cols-1 gap-[var(--space-panel-gap)] xl:[&:has(>:nth-child(2)_[data-empty]):has(>:nth-child(3)_[data-empty])]:grid-cols-2 [&>:not(:nth-child(2)):not(:nth-child(3))]:col-[1/-1]" data-first-content={firstContent}>
         <div className={`grid min-w-0 gap-[var(--space-panel-gap)] ${canSeeMoney ? 'xl:grid-cols-2' : ''}`}>
           <ProjectAttention items={attention.items} isPending={attention.isPending} pendingSources={attention.pendingSources} error={attention.error} band={!canSeeMoney} fillRow={canSeeMoney} className="min-w-0" />
           {canSeeMoney && <MoneyBlock project={project} fillRow />}

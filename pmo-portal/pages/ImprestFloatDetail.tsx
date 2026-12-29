@@ -36,7 +36,7 @@ import { RequesterRoutesScope } from './imprest/RequesterRoutesScope';
 import { LIST_LIMIT, type ImprestReplenishmentWithRejecter as ImprestReplenishmentRow, type ImprestRouteAsk } from '@/src/lib/db/imprest';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { formatCurrency, formatDay, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
+import { cardFigure, formatCurrency, formatDay, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
 import { PlansSection } from './imprest/PlansSection';
 import { OpenRequestsSection } from './imprest/OpenRequestsSection';
 import { FloatReceiptsList } from './imprest/FloatReceiptsList';
@@ -90,7 +90,7 @@ const ImprestFloatDetail: React.FC = () => {
   const backLabel = t('imprest:detail.back', 'Site cash');
   const goBack = useQueueBack(() => navigate('/imprest'));
 
-  if (floats.isPending) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><ListState variant="loading" shape="detail" rows={5} /></>;
+  if (floats.isPending) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><div data-first-content="pending"><ListState variant="loading" shape="detail" rows={5} /></div></>;
   if (floats.isError) {
     return <><BackBar label={backLabel} phoneOnly onBack={goBack} />
       <ListState variant="error" title={t('imprest:detail.errorTitle', 'This site cash could not be loaded.')} onRetry={() => void floats.refetch()} /></>;
@@ -257,7 +257,7 @@ const ImprestFloatDetail: React.FC = () => {
       parentInBreadcrumb={canOpenBreadcrumbParent('/imprest', breadcrumbRole)}
       trail={[{ label: t('imprest:list.title', 'Site cash'), href: '/imprest' }, { label: flt.project?.name ?? t('imprest:detail.unknownProject', 'Site cash') }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
-      header={<RecordHeader panelInset showAllStats dockPrimaryOnMobile name={flt.project?.name ?? '—'}
+      header={<div data-first-content="ready"><RecordHeader panelInset showAllStats dockPrimaryOnMobile name={flt.project?.name ?? '—'}
         holder={<RecordHolderLine testId="imprest-holder" {...(flt.archived_at || !flt.custodian?.full_name ? (flt.archived_at ? {} : { unavailable: t('imprest:holder.unavailable', 'The custodian is not available to show.') }) : { holder: flt.custodian.full_name })} />}
         primaryAction={headerActions[0] ? <Button variant="primary" size="sm" onClick={headerActions[0].onSelect}>{headerActions[0].label}</Button> : undefined}
         menuItems={headerActions.slice(1)}
@@ -271,12 +271,11 @@ const ImprestFloatDetail: React.FC = () => {
           ? <StatusPill variant="neutral">{t('imprest:detail.archived', 'Archived')}</StatusPill>
           : <StatusPill record="imprest" state="Active" />}
         meta={metaLine([
-          <span>{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span>,
           flt.erp_cash_account_ref && <span data-testid="cash-account">{t('imprest:cash.title', 'ERP cash account')}: <span className="font-medium text-foreground">{flt.erp_cash_account_ref}</span> {t('imprest:cash.fixed', '· set once, cannot be changed')}</span>,
         ])}>
         {/* Nothing for a viewer who can bind it to act on: one muted line in the header, not a panel of its own. */}
         {!flt.erp_cash_account_ref && !mayBindCash && <p>{t('imprest:cash.unset', 'Not linked to an accounting cash account yet, so these movements stay in PMO.')}</p>}
-      </RecordHeader>}
+      </RecordHeader></div>}
       items={[{ value: 'overview', label: t('imprest:detail.overview', 'Overview') }]}
       value="overview"
       onChange={() => {}}
@@ -300,12 +299,11 @@ const ImprestFloatDetail: React.FC = () => {
       {pos && (
         <RecordSection title={t('imprest:detail.position', 'Position')}>
           <StatTiles columns={3} tiles={[
-            { testId: 'figure-in-flight', label: t('imprest:position.inFlight', 'Top-up on its way'), value: money(pos.replenishment_in_flight) },
-            { testId: 'figure-gap', label: t('imprest:position.gap', 'Still needed'), value:
-              books?.kind === 'broken' ? <span role="status" className="text-destructive-text"><span>{t('imprest:position.gapFlag', 'Books do not balance')}</span> ({money(books.short)})</span>
-              : books?.kind === 'unfunded' ? <span className="whitespace-normal text-control font-normal text-muted-foreground">{t('imprest:position.notFunded', 'Not funded yet')}</span>
-              : books?.kind === 'topUp' ? money(books.due)
-              : money(0) },
+            { testId: 'figure-in-flight', label: t('imprest:position.inFlight', 'Top-up on its way'), ...cardFigure(pos.replenishment_in_flight, cur) },
+            { testId: 'figure-gap', label: t('imprest:position.gap', 'Still needed'), ...(
+              books?.kind === 'broken' ? { value: <span role="status" className="text-destructive-text"><span>{t('imprest:position.gapFlag', 'Books do not balance')}</span> ({money(books.short)})</span> }
+              : books?.kind === 'unfunded' ? { value: <span className="whitespace-normal text-control font-normal text-muted-foreground">{t('imprest:position.notFunded', 'Not funded yet')}</span> }
+              : cardFigure(books?.kind === 'topUp' ? books.due : 0, cur)) },
           ]} />
           {pos.last_count_at && (
             <p className="mt-4 text-control text-muted-foreground">

@@ -9,6 +9,8 @@ import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }],
   mode: 'native' as 'native' | 'erp' | undefined,
   payments: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   invoices: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
@@ -27,7 +29,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-fin', org_id: 'org-1' }, role: 'Finance' }) }));
@@ -89,4 +91,13 @@ describe('AC-NBR-004 receipts list: revenue mode holds only the action cells', (
     expect(screen.queryByTestId('status-filters-pending')).toBeNull();
     expect(screen.getAllByText('Expected').length).toBeGreaterThan(0);
   });
+});
+
+it('#2087 titles the no-access list with a level one heading', () => {
+  render(
+    <ImpersonationProvider realRole="Engineer">
+      <MemoryRouter initialEntries={['/incoming-payments']}><ToastProvider><IncomingPayments /></ToastProvider></MemoryRouter>
+    </ImpersonationProvider>,
+  );
+  expect(screen.getByRole('heading', { level: 1, name: "You don't have access to Incoming Payments" })).toBeInTheDocument();
 });

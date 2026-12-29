@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { UNSAFE_DataRouterContext, useLocation, useNavigate } from 'react-router';
+import { UNSAFE_DataRouterContext, UNSAFE_LocationContext, useLocation, useNavigate } from 'react-router';
 import {
   materializeSessionView,
   parseListWorkingSet,
@@ -134,8 +134,12 @@ export function useUrlSearchInput(
   const written = useRef(urlValue);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latestCommit = useRef(commit);
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
+  const shownSearch = useContext(UNSAFE_LocationContext)?.location?.search;
+  const shown = useRef(shownSearch);
   useEffect(() => {
     latestCommit.current = commit;
+    shown.current = shownSearch;
   });
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -151,15 +155,22 @@ export function useUrlSearchInput(
       setText(next);
       clearTimeout(timer.current);
       const typedAt = window.location.pathname;
-      timer.current = setTimeout(() => {
+      const settle = () => {
         // The router commits a new route as a transition, so this list can stay mounted a beat after the user
         // opened a record; a write that comes due then must not navigate back to the list.
         if (window.location.pathname !== typedAt) return;
+        // Same page, new address (a panel just opened) and not on the screen yet: `commit` still holds the old address and
+        // would undo that change, so wait until the page shows it.
+        if (router && router.state.location.search !== shown.current) {
+          timer.current = setTimeout(settle, 50);
+          return;
+        }
         written.current = next;
         latestCommit.current(next);
-      }, delayMs);
+      };
+      timer.current = setTimeout(settle, delayMs);
     },
-    [delayMs],
+    [delayMs, router],
   );
   return [text, onChange];
 }

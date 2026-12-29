@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { rowActionName } from '@/src/lib/ui/rowActionName';
 import type { TFunction } from 'i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
@@ -48,9 +49,10 @@ const kindLabel = (kind: string, t: TFunction): string =>
 /** formatDay renders unparseable input as an em-dash — never echo a raw ISO string. */
 const formatOccurred = (iso: string): string => formatDay(iso);
 
-export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: () => void }> = ({
+export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: () => void; onDirtyChange?: (dirty: boolean) => void }> = ({
   companyId,
   onAddContact,
+  onDirtyChange,
 }) => {
   const { t } = useTranslation();
   const may = usePermission();
@@ -87,6 +89,13 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
   // When there's more than one contact the user must pick; with a single contact we
   // pre-populate and hide the selector.
   const [selectedContactId, setSelectedContactId] = useState<string>('');
+
+  // The page holds its exits while the form differs from an empty one (#2080).
+  const dirty = subject !== '' || body !== '' || kind !== 'Call' || selectedContactId !== '';
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   // Edit/delete state for activity rows (CD-1)
   const [editingActivity, setEditingActivity] = useState<CrmActivityRow | null>(null);
@@ -295,7 +304,7 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label={t('companyDetail.activity.editAction', 'Edit activity')}
+                          aria-label={rowActionName(t('companyDetail.activity.editAction', 'Edit activity'), a.subject?.trim() || a.body?.trim() || kindLabel(a.kind, t), contact?.full_name, formatOccurred(a.occurred_at))}
                           onClick={() => setEditingActivity(a)}
                         >
                           <Icon name="pencil" />
@@ -305,7 +314,7 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label={t('companyDetail.activity.deleteAction', 'Delete activity')}
+                          aria-label={rowActionName(t('companyDetail.activity.deleteAction', 'Delete activity'), a.subject?.trim() || a.body?.trim() || kindLabel(a.kind, t), contact?.full_name, formatOccurred(a.occurred_at))}
                           onClick={() => setDeletingActivityId(a.id)}
                         >
                           <Icon name="trash" />

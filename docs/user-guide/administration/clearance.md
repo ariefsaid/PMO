@@ -18,11 +18,11 @@ Project Manager and HR Officer can read the checklist and see who is cleared.
 
 There are two places. Both appear only while the **People and crews** module is on.
 
-- **Clearance** (under **HR** in the menu) shows the checklist items and **Who is cleared**. Each
-  person's checklist opens from **Who is cleared**, or from the person's record (open the person from
-  **People**, also under **HR**).
+- **Clearance** (under **HR** in the menu) shows **Who is cleared**. The **Checklist items** button
+  opens a panel with the items. Each person's checklist opens from **Who is cleared**, or from the
+  person's record (open the person from **People**, also under **HR**).
 - **Administration → Site clearance** (under **People and access**) is where an Admin names the items.
-  On **Clearance**, an Admin also sees the link **Set the checklist items**.
+  On **Clearance**, an Admin also finds the link **Set the checklist items** in the **Checklist items** panel.
 
 ## Steps
 
@@ -48,8 +48,9 @@ There are two places. Both appear only while the **People and crews** module is 
 2. Each item shows its state: **Done**, **Waiting**, **Expiring soon**, **Expired** or **Not done**, and its
    **Due …** day where a target was set.
 3. Choose **Record** (or **Edit**) on an item. An item that takes its dates from a document has
-   **Add the document** or **Open the document** instead; it opens the person's record, where the
-   document and its expiry are kept.
+   **Add the document** or **Open the document** instead. **Add the document** opens the document form
+   right there, so the date is entered once and shows in both places. **Open the document** opens the
+   person's record. If you may not add that document, **Add the document** opens the person's record too.
 4. Choose the **Status**: **Done** or **Waiting**.
 5. For **Done**, enter the **Date done** — it starts at today — and optionally **Expires on (optional)**.
    For **Waiting**, give **Expected on**, or a note that says why.
@@ -76,7 +77,11 @@ To record the same date on several open items, tick them (or **Select all open i
 - A person is **Cleared** only when every required item is done and none is expired. An item that has
   run out keeps the person **Not cleared** until it is renewed.
 - Where an item takes its dates from a document, its row says **From the … document**, or **No …
-  document yet. Add it on the person's record** with a link to do so.
+  document yet** with **Add the document** beside it.
+- Where an item is linked to a **medical** document type, the latest result decides. An **unfit** result
+  shows **Not done**, and the person is not cleared, even while its date is still valid.
+- Only people who may see medical documents see a medical item as done. Everyone else sees **Not done**
+  and gets no due date for it, so the checklist does not reveal a medical result.
 - An item past its due day says **Overdue · due …** in the person's checklist, so a mobilisation that
   is running late is visible before the person travels.
 
@@ -121,11 +126,11 @@ lolos.
 
 Ada dua tempat. Keduanya muncul hanya selama modul **Orang dan kru** menyala.
 
-- **Izin ke lokasi** (di grup **SDM** pada menu) menampilkan butir daftar periksa dan **Siapa yang
-  lolos**. Daftar periksa setiap orang dibuka dari **Siapa yang lolos**, atau dari catatan orangnya
+- **Izin ke lokasi** (di grup **SDM** pada menu) menampilkan **Siapa yang lolos**. Tombol **Butir
+  daftar periksa** membuka panel berisi butirnya. Daftar periksa setiap orang dibuka dari **Siapa yang lolos**, atau dari catatan orangnya
   (buka orangnya dari **Personel**, juga di grup **SDM**).
 - **Administrasi → Izin ke lokasi** (di grup **Orang dan akses**) adalah tempat Admin menamai butirnya.
-  Di **Izin ke lokasi**, Admin juga melihat tautan **Atur butir daftar periksa**.
+  Di **Izin ke lokasi**, Admin juga menemukan tautan **Atur butir daftar periksa** di panel **Butir daftar periksa**.
 
 ## Langkah-langkah
 
@@ -151,8 +156,10 @@ Ada dua tempat. Keduanya muncul hanya selama modul **Orang dan kru** menyala.
 2. Setiap butir menampilkan keadaannya: **Selesai**, **Menunggu**, **Segera kedaluwarsa**, **Kedaluwarsa**, atau
    **Belum selesai**, beserta hari **Jatuh tempo …** bila targetnya diisi.
 3. Pilih **Catat** (atau **Ubah**) pada butir itu. Butir yang mengambil tanggal dari dokumen
-   menampilkan **Tambahkan dokumennya** atau **Buka dokumennya**; itu membuka catatan orangnya, tempat
-   dokumen dan kedaluwarsanya disimpan.
+   menampilkan **Tambahkan dokumennya** atau **Buka dokumennya**. **Tambahkan dokumennya** membuka
+   formulir dokumen langsung di sana, sehingga tanggalnya diisi sekali dan tampil di kedua tempat.
+   **Buka dokumennya** membuka catatan orangnya. Bila Anda tidak boleh menambah dokumen itu,
+   **Tambahkan dokumennya** juga membuka catatan orangnya.
 4. Pilih **Status**: **Selesai** atau **Menunggu**.
 5. Untuk **Selesai**, isi **Tanggal selesai** — awalnya hari ini — dan bila perlu **Kedaluwarsa pada
    (opsional)**. Untuk **Menunggu**, isi **Diharapkan pada**, atau catatan yang menyebut alasannya.
@@ -179,7 +186,7 @@ Untuk mencatat tanggal yang sama pada beberapa butir yang belum selesai, centang
 - Seseorang **Lolos** hanya bila semua butir wajib selesai dan tidak ada yang kedaluwarsa. Butir yang
   sudah habis masa berlakunya membuat orangnya tetap **Belum lolos** sampai diperbarui.
 - Bila sebuah butir mengambil tanggal dari dokumen, barisnya menyebut **Dari dokumen …**, atau
-  **Belum ada dokumen … Tambahkan di catatan orangnya** dengan tautan untuk melakukannya.
+  **Belum ada dokumen …** dengan **Tambahkan dokumennya** di sampingnya.
 - Butir yang melewati hari jatuh temponya menyebut **Terlambat · jatuh tempo …** di daftar periksa
   orangnya, sehingga mobilisasi yang terlambat terlihat sebelum orangnya berangkat.
 

@@ -5,6 +5,11 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useExport } from '@/src/components/export/useExport';
+import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
+import { useGateRoles } from '@/src/hooks/useGateRoles';
+import { useWorkOrderCloseoutItems } from '@/src/hooks/useCloseoutChecklist';
+import { useWorkOrderInspections } from '@/src/hooks/useThirdPartyInspections';
+import { isInspectionBlocking } from '@/src/lib/db/thirdPartyInspections';
 import { useBillingReconciliation } from '@/src/hooks/useBillingStages';
 import { deriveWorkOrderMissing, toMissingExport, type MissingRow, type MissingScopeLine, type MissingStep } from '@/src/lib/workOrderMissing';
 import { formatNumberExact } from '@/src/lib/format';
@@ -12,7 +17,7 @@ import { repositories } from '@/src/lib/repositories';
 
 /**
  * "Still missing" (gap-billing, docs/specs/work-order-missing-list.spec.md): ONE advisory list derived from the work order's step
- * list (the `steps` seam), the scope progress and the billing reconciliation. Nothing is stored and no row refuses anything.
+ * list (the `steps` seam), its open required close-out items and inspections (#3852: the reads and rules their own sections use), the scope progress and the billing reconciliation. Nothing is stored and no row refuses anything.
  * The step source is not wired yet: until a caller passes `steps`, the list shows the quantity rows only.
  */
 export interface MissingSectionProps {
@@ -42,23 +47,37 @@ export const MissingSection: React.FC<MissingSectionProps> = ({ actions, project
   const [exportError, setExportError] = useState(false);
   const recon = useBillingReconciliation(live && canBilling ? projectId : '', workOrderId, page, false);
 
+  const roleName = useBuiltInRoleName();
+  const gateRoles = useGateRoles();
+  const closeoutItems = useWorkOrderCloseoutItems(live ? workOrderId : undefined);
+  const inspectionRows = useWorkOrderInspections(live ? workOrderId : undefined);
+  const closeout = useMemo(() => (closeoutItems.data ?? []).filter((i) => i.required && !i.doneOn).map((i) => ({
+    id: i.id, name: i.name, who: i.ownerJobRole ? roleName(i.ownerJobRole) : gateRoles('transition', 'closeoutItem', { owner_job_role: null }),
+  })), [closeoutItems.data, roleName, gateRoles]);
+  const inspections = useMemo(() => (inspectionRows.data ?? []).filter(isInspectionBlocking).map((i) => ({ id: i.id, name: i.title, who: null })), [inspectionRows.data]);
+  const openRequired = closeout.length + inspections.length;
+
   const rows = useMemo(() => deriveWorkOrderMissing({
+    closeout: page === 0 ? closeout : [],
+    inspections: page === 0 ? inspections : [],
     steps: page === 0 ? steps : [],
     scopeLines: scopeLines ?? [],
     reconciliation: (canBilling ? recon.data : undefined) ?? [],
     status,
-  }), [steps, scopeLines, recon.data, status, canBilling, page]);
+  }), [closeout, inspections, steps, scopeLines, recon.data, status, canBilling, page]);
 
   const title = t('missing.title', 'Still missing');
-  const isPending = live && (stepsLoading || scopeLines === null || (canBilling && recon.isLoading));
-  const isError = stepsError || scopeError || (canBilling && recon.isError);
-  const retry = () => { onRetrySteps?.(); void recon.refetch(); };
+  const isPending = live && (stepsLoading || closeoutItems.isPending || inspectionRows.isPending || scopeLines === null || (canBilling && recon.isLoading));
+  const isError = stepsError || closeoutItems.isError || inspectionRows.isError || scopeError || (canBilling && recon.isError);
+  const retry = () => { onRetrySteps?.(); if (closeoutItems.isError) void closeoutItems.refetch(); if (inspectionRows.isError) void inspectionRows.refetch(); void recon.refetch(); };
 
   const whoText = (r: MissingRow) => (r.who.key === 'role' ? t('missing.who.role', '{{role}}', { role: r.who.role })
     : r.who.key === 'finance' ? t('missing.who.finance', 'Finance or an Admin') : t('missing.who.team', 'The project team'));
   const reasonText = (r: MissingRow) => {
     const p = { ...r.reasonParams, quantity: typeof r.reasonParams.quantity === 'number' ? formatNumberExact(r.reasonParams.quantity) : '' };
     switch (r.reasonKey) {
+      case 'closeoutOpen': return t('missing.reason.closeoutOpen', 'This work order cannot close until this item is done.');
+      case 'inspectionOpen': return t('missing.reason.inspectionOpen', 'This required inspection is not complete.');
       case 'stepOpen': return t('missing.reason.stepOpen', 'This step is not done yet.');
       case 'stepAttachment': return t('missing.reason.stepAttachment', 'Nothing is attached yet for step "{{step}}".', p);
       case 'quantityAccept': return t('missing.reason.quantityAccept', '{{quantity}} {{unit}} reported but not yet accepted. Record the acceptance.', p);
@@ -66,7 +85,7 @@ export const MissingSection: React.FC<MissingSectionProps> = ({ actions, project
     }
   };
   const kindText = (r: MissingRow) => t(`missing.kind.${r.kind}`, ({
-    step: 'Step', 'step-attachment': 'Step attachment', 'quantity-accept': 'Quantity to accept', 'quantity-claim': 'Quantity to claim',
+    closeout: 'Close-out item', inspection: 'Inspection', step: 'Step', 'step-attachment': 'Step attachment', 'quantity-accept': 'Quantity to accept', 'quantity-claim': 'Quantity to claim',
   } as const)[r.kind]);
 
   const doExport = async () => {
@@ -76,7 +95,7 @@ export const MissingSection: React.FC<MissingSectionProps> = ({ actions, project
       const allReconciliation = canBilling && (page > 0 || recon.hasMore)
         ? await repositories.billingStages.reconciliation(projectId, workOrderId)
         : (canBilling ? recon.data : undefined) ?? [];
-      const allRows = deriveWorkOrderMissing({ steps, scopeLines: scopeLines ?? [], reconciliation: allReconciliation, status });
+      const allRows = deriveWorkOrderMissing({ closeout, inspections, steps, scopeLines: scopeLines ?? [], reconciliation: allReconciliation, status });
       await exportTable(toMissingExport(allRows, {
         header: [t('missing.col.item', 'Item'), t('missing.col.kind', 'Kind'), t('missing.col.reason', 'Why'), t('missing.col.who', 'Who adds it')],
         describe: (r) => ({ kind: kindText(r), reason: reasonText(r), who: whoText(r) }),
@@ -101,7 +120,10 @@ export const MissingSection: React.FC<MissingSectionProps> = ({ actions, project
       {isPending && <ListState variant="loading" rows={2} />}
       {!isPending && isError && <ListState variant="error" title={t('missing.error', 'What this work order still lacks could not be loaded.')} onRetry={retry} />}
       {!isPending && !isError && rows.length === 0 && (
-        <p className="text-control text-muted-foreground" data-testid="missing-empty">{(page > 0 || recon.hasMore) ? t('missing.pageEmpty', 'No missing items on this page.') : canBilling && recon.data && recon.data.every((line) => line.progressQty !== null && line.progressQty === 0) && !(scopeLines ?? []).some((line) => line.accepted > 0) ? t('missing.noProgress', 'No work quantities have been reported yet.') : t('missing.empty', 'Nothing is missing: no open steps, and every reported quantity is accepted and claimed.')}</p>
+        <p className="text-control text-muted-foreground" data-testid="missing-empty">{(page > 0 || recon.hasMore) ? t('missing.pageEmpty', 'No missing items on this page.') : canBilling && recon.data && recon.data.every((line) => line.progressQty !== null && line.progressQty === 0) && !(scopeLines ?? []).some((line) => line.accepted > 0) ? t('missing.noProgress', 'No work quantities have been reported yet.') : t('missing.empty', 'Nothing is missing: no open required items or steps, and every reported quantity is accepted and claimed.')}</p>
+      )}
+      {!isPending && !isError && openRequired > 0 && (
+        <p className="text-control" data-testid="missing-required-count">{t('missing.openRequired', 'Open required items: {{total}} (close-out {{closeout}}, inspections {{inspections}}).', { total: openRequired, closeout: closeout.length, inspections: inspections.length })}</p>
       )}
       {!isPending && !isError && rows.length > 0 && (
         <ul className="divide-y divide-border" data-testid="missing-list" aria-label={title}>

@@ -125,8 +125,11 @@ describe('AC-M365DOC-072 LinkExistingRecordFolders — run', () => {
     await userEvent.setup().click(start());
     expect(screen.getByText(/The current batch is still running/)).toBeTruthy();
     expect(screen.queryByText(/Linked: \d/)).toBeNull();
+    // #2087: the running count changes with every batch, so only the result is announced.
+    expect(screen.getByText(/The current batch is still running/)).toHaveAttribute('aria-live', 'off');
     await act(async () => d.resolve(page()));
-    await screen.findByText(/Linked: 1/);
+    const result = await screen.findByText(/Linked: 1/);
+    expect(result.closest('[aria-live], [role="status"]')).toHaveAttribute('role', 'status');
   });
 
   it('a double click is a single run', async () => {

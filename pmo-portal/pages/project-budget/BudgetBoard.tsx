@@ -551,7 +551,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
               [t('projectDetail.budget.committed', 'Committed'), row.committedText],
               [t('projectDetail.budget.leftAfterSpending', 'Left after spending'), row.leftText],
             ] as const).filter(([, value]) => value !== null).map(([label, value]) => (
-              <div key={label} className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{label === leftLabel ? <VarianceCell value={row.left}>{value}</VarianceCell> : value}</dd></div>
+              <div key={label} className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{label === leftLabel ? <VarianceCell value={row.left} className="-ml-1.5">{value}</VarianceCell> : value}</dd></div>
             ))}
             {row.used !== null && <div className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{t('projectDetail.budget.percentUsed', '% used')}</dt><dd>{usedBadge(row)}</dd></div>}
           </dl>

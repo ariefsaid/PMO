@@ -63,7 +63,11 @@
   "sharing": {
     "loadError": "Detail berbagi tidak dapat dimuat. Coba lagi untuk memeriksa akses.",
     "loading": "Memuat detail berbagi…",
-    "retry": "Coba lagi memuat berbagi"
+    "retry": "Coba lagi memuat berbagi",
+    "revokeTitle": "Cabut akses ke rapat ini?",
+    "revokeBody": "Berbagi dengan {{name}} dihapus. {{name}} tidak dapat lagi membaca rapat ini, kecuali sebagai pembuat atau peserta rapat.",
+    "revokeConfirm": "Cabut akses",
+    "revoked": "Akses dicabut"
   },
   "states": {
     "emptySub": "Rapat yang dijadwalkan akan muncul di sini.",

@@ -73,7 +73,7 @@ test('AC-PAR-013 a Project Administrator raises a project purchase and asks for 
     await page.goto(`/procurement/${waiting}`);
     await expect(badge(page)).toHaveAttribute('data-status', 'Approved', { timeout: 30_000 });
     await page.getByRole('button', { name: 'Record order' }).first().click();
-    const orderDialog = page.getByRole('dialog').filter({ hasText: 'Record this order?' });
+    const orderDialog = page.getByRole('dialog', { name: 'Record order' });
     await orderDialog.getByRole('button', { name: 'Record order' }).click();
     await expect(badge(page)).toHaveAttribute('data-status', 'Ordered', { timeout: 15_000 });
 

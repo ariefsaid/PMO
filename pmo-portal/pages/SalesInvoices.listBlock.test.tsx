@@ -16,6 +16,8 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
  */
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   list: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
   exportXlsx: vi.fn(async () => undefined),
 }));
@@ -55,7 +57,7 @@ vi.mock('@/src/hooks/useOdooRevenue', async (orig) => ({ ...(await orig<Record<s
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-16', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: [] }),
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [], isPending: false }) }));
@@ -115,7 +117,7 @@ describe('a Billing Officer runs the invoices list', () => {
     mount('/sales-invoices', true);
     await userEvent.type(screen.getByLabelText('Search sales invoices'), 'acme');
     expect(screen.queryByTestId('list-page-count')).toBeNull();
-    await waitFor(() => expect(screen.getByText(/Showing 1 to 1 of 1/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Showing 1 to 1 of 1/)).toBeInTheDocument(), { timeout: 5_000 }); // the search settles into the address first (#2078)
   });
   it('finds an invoice and shows only what is still unpaid', async () => {
     mount();

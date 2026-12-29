@@ -50,7 +50,7 @@ To bill the work, Finance raises a billing claim from the same tab — see
 - **"Choose a month"** — pick the month you are assessing.
 - **"Enter a percentage from 0 to 100 with at most 1 decimal place"** — fix the lump-sum
   percent.
-- **"Each quantity done to date must be 0 or more with at most 3 decimal places"** — quantities
+- **"Each quantity done to date must be 0 or more with at most 3 decimal places, for example 225.9"** — quantities
   are running totals, never negative.
 - **Record progress** is missing — either you are not the project's manager and not Finance,
   Executive or Admin, or the project has no bill-of-quantities lines yet.

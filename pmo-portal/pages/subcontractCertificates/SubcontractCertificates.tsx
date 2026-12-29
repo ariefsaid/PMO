@@ -31,7 +31,8 @@ import { useQuery } from '@tanstack/react-query';
 import { formatCurrencyCents, formatMonthYearShort, parseTypedMoneyAtScale } from '@/src/lib/format';
 import { useCertificateErrorText } from './useCertificateErrorText';
 import { CERTIFICATE_PAGE_SIZE, type CertificateRow, type CertificateStatus, type RateLineRow, type SubcontractPoOption } from '@/src/lib/db/subcontractCertificates';
-import { STATUSES, monthStart } from './certificateUi';
+import { monthInputToIso } from '@/src/lib/reports/months';
+import { STATUSES } from './certificateUi';
 import {
   certificateColumns, certificateGroupOf, certificateGroupOptions, certificateViewOptions,
 } from './list/certificateListConfig';
@@ -124,12 +125,12 @@ const NewCertificateModal: React.FC<{
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
 
   const lawfulChoice = Boolean(chosenPo && canPreparePo(chosenPo));
-  const valid = Boolean(poId && monthStart(month) && lawfulChoice && !isLoading && !isError);
+  const valid = Boolean(poId && monthInputToIso(month) && lawfulChoice && !isLoading && !isError);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    const start = monthStart(month);
+    const start = monthInputToIso(month);
     if (!poId || !start || !lawfulChoice || isLoading || isError) return;
     prepare.mutate({ poId, periodStart: start }, {
       onSuccess: (id) => { toast(t('subcontractCertificates:created', 'Certificate prepared'), undefined, 'success'); onClose(); navigate(`/subcontract-certificates/${id}`); },
@@ -170,11 +171,11 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const itemOptions = (position.data ?? []).map((r) => ({ value: r.boq_item_id, label: `${r.item_code} · ${r.description}` }));
   const amount = parseTypedMoneyAtScale(rate, 2); // numeric(14,2), read in the viewer's number convention
   const [rateSeen, setRateSeen] = useState(false);
-  const valid = Boolean(po?.vendor_id && item && monthStart(month) && amount !== null && amount >= 0);
+  const valid = Boolean(po?.vendor_id && item && monthInputToIso(month) && amount !== null && amount >= 0);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    const start = monthStart(month);
+    const start = monthInputToIso(month);
     if (!po?.vendor_id || !item || !start) return;
     setRate.mutate({ vendorId: po.vendor_id, boqItemId: item.boq_item_id, unit: item.unit, rate: amount as number, currency: po.currency, effectiveFrom: start }, {
       onSuccess: () => { toast(t('subcontractCertificates:rateSaved', 'Rate saved'), undefined, 'success'); onClose(); },
@@ -274,7 +275,7 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
           action={{ label: t('subcontractCertificates:clearFilter', 'Show all'), onClick: () => onStatus('') }} />
       ) : rows.length === 0 ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:empty', 'No certificates yet')}
-          action={canPrepare ? { label: t('subcontractCertificates:new', 'New certificate'), onClick: onNew } : { label: t('subcontractCertificates:openProcurement', 'Open subcontract purchase orders'), onClick: () => navigate('/procurement') }} sub={t('subcontractCertificates:prepareRemedy', 'Certificates are prepared from subcontract purchase orders by Finance or the project manager.')} />
+          action={canPrepare ? { label: t('subcontractCertificates:new', 'New certificate'), onClick: onNew, create: true } : { label: t('subcontractCertificates:openProcurement', 'Open subcontract purchase orders'), onClick: () => navigate('/procurement') }} sub={t('subcontractCertificates:prepareRemedy', 'Certificates are prepared from subcontract purchase orders by Finance or the project manager.')} />
       ) : (
         <DataTable accessibleName={t('subcontractCertificates:title', 'Progress certificates')} columns={columns} rows={rows} rowKey={(r) => r.id} tableId="subcontract-certificates-table"
           hiddenColumns={columnVisibility.hiddenColumns}
@@ -312,7 +313,7 @@ const RateCard: React.FC<{ canManage: boolean; onNew: () => void }> = ({ canMana
   if (rates.isError) return <ListState variant="error" title={t('subcontractCertificates:rateError', 'The rate card could not be loaded.')} onRetry={() => void rates.refetch()} />;
   if (rates.data.length === 0) {
     return <ListState variant="empty" icon="reports" title={t('subcontractCertificates:rateEmpty', 'No rates set yet')}
-      action={canManage ? { label: t('subcontractCertificates:addRate', 'Set a rate'), onClick: onNew } : undefined} />;
+      action={canManage ? { label: t('subcontractCertificates:addRate', 'Set a rate'), onClick: onNew, create: true } : undefined} />;
   }
   return <DataTable accessibleName={t('subcontractCertificates:rateCard', 'Rate card')} columns={columns} rows={rates.data} rowKey={(r) => r.id} tableId="subcontract-rate-card-table" />;
 };

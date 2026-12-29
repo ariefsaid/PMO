@@ -4,6 +4,8 @@ import type { RecordLinkType } from '@/src/lib/db/tasks';
 export function recordPath(type: RecordLinkType, id: string): string {
   if (type === 'procurement') return `/procurement/${id}`;
   if (type === 'expense_claim') return `/expenses/${id}`;
+  // An expiry document has no page of its own: the follow-up list is where it is renewed.
+  if (type === 'expiry_document') return '/expiring-documents';
   return `/material-requests/${id}`;
 }
 

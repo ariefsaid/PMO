@@ -15,6 +15,7 @@ import type { LostReasonValue } from './project-status/LostReasonFields';
 import { WinDetailsFields } from './project-status/WinDetailsFields';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { winDetailsComplete, winEligibilityMessage } from './project-status/projectTransitionCopy';
+import { useProjectTransitionError } from './project-status/useProjectTransitionError';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 
 interface ProjectStatusControlProps {
@@ -62,6 +63,7 @@ const ProjectStatusControl: React.FC<ProjectStatusControlProps> = ({
   const can = usePermission();
   const mutation = useProjectTransition();
   const { toast } = useToast();
+  const errorText = useProjectTransitionError();
 
   const [open, setOpen] = useState(false);
   const [pendingTarget, setPendingTarget] = useState<ProjectStatus | null>(null);
@@ -150,8 +152,8 @@ const ProjectStatusControl: React.FC<ProjectStatusControlProps> = ({
     }
   };
 
-  // Commit the staged target and toast on resolve (§6.7). mutateAsync surfaces
-  // RPC errors verbatim (the inline alert + warning toast both keep the message).
+  // Commit the staged target and toast on resolve (§6.7). mutateAsync reports
+  // a refusal in the person's own words (the inline alert + warning toast both show it).
   const commitConfirm = async (lost?: LostReasonValue) => {
     const target = confirmTarget;
     if (!target) return;
@@ -165,7 +167,7 @@ const ProjectStatusControl: React.FC<ProjectStatusControlProps> = ({
       toast(t('boardDrag:statusControl.updated', 'Project updated'), t('boardDrag:statusControl.movedTo', 'Moved to {{status}}', { status: statusLabel(target) }), 'success');
     } catch (err) {
       setConfirmTarget(null);
-      toast(t('boardDrag:statusControl.failed', 'Status change failed'), err instanceof Error ? err.message : undefined, 'warning');
+      toast(t('boardDrag:statusControl.failed', 'Status change failed'), errorText(err, { module: 'projects', operation: 'update' }), 'warning');
     }
   };
 
@@ -199,7 +201,8 @@ const ProjectStatusControl: React.FC<ProjectStatusControlProps> = ({
       {/* Inline error display — always visible when error exists (NFR-PR-UI-001) */}
       {mutation.isError && mutation.error && (
         <p className="mb-1 text-sm text-destructive" role="alert">
-          {mutation.error.message}
+          {/* Runs on every render, so it does not record the failure event. */}
+          {errorText(mutation.error, { suppressCapture: true })}
         </p>
       )}
 

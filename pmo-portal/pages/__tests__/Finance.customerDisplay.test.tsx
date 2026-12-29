@@ -26,6 +26,8 @@ import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocal
 import { formatDateOnly } from '@/src/lib/format';
 
 const hoisted = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   payments: [] as Array<Record<string, unknown>>,
   invoices: [] as Array<Record<string, unknown>>,
   captured: [] as ArrayBuffer[],
@@ -58,7 +60,7 @@ vi.mock('@/src/lib/export', async (orig) => {
   };
 });
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: hoisted.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
@@ -160,12 +162,14 @@ describe('AC-FIN-001 — the Finance customer cell/export/search use the company
     // search that ignores the name still passes — the dead oracle a mutation run caught here.
     const search = screen.getByRole('searchbox', { name: /search sales invoices/i });
     await userEvent.setup().type(search, 'acme');
+    await waitFor(() => expect(screen.getByRole('table').textContent).not.toContain('SI-0002'));
     const filtered = screen.getByRole('table').textContent ?? '';
     expect(filtered).toContain('SI-0001');
     expect(filtered).toContain('Acme Energy');
     expect(filtered).not.toContain('SI-0002');
     expect(filtered).not.toContain('Borealis Marine');
     await userEvent.setup().clear(search);
+    await waitFor(() => expect(screen.getByRole('table').textContent).toContain('SI-0002'));
 
     // (c) the Customer export value is the company name, not the id.
     const user = userEvent.setup();
@@ -190,12 +194,14 @@ describe('AC-FIN-001 — the Finance customer cell/export/search use the company
 
     const search = screen.getByRole('searchbox', { name: /search incoming payments/i });
     await userEvent.setup().type(search, 'borealis');
+    await waitFor(() => expect(screen.getByRole('table').textContent).not.toContain('PAY-0001'));
     const filtered = screen.getByRole('table').textContent ?? '';
     expect(filtered).toContain('PAY-0002');
     expect(filtered).toContain('Borealis Marine');
     expect(filtered).not.toContain('PAY-0001');
     expect(filtered).not.toContain('Acme Energy');
     await userEvent.setup().clear(search);
+    await waitFor(() => expect(screen.getByRole('table').textContent).toContain('PAY-0001'));
 
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /export & import/i }));

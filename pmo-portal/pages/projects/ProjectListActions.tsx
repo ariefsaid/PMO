@@ -1,10 +1,11 @@
 import React from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { pickClassification } from '@/src/lib/projectClassification';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
-const ProjectFormModal = React.lazy(() => import('../../components/ProjectFormModal'));
+const ProjectFormModal = lazyWithPreload(() => import('../../components/ProjectFormModal'));
 
 interface ProjectListActionsProps {
   editTarget: ProjectWithRefs | null;

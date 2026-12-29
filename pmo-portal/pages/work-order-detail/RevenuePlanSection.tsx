@@ -8,7 +8,7 @@ import { Figure, chartTheme } from '@/src/components/blocks/figures';
 import { axisTickStyle, tooltipContentStyle, tooltipLabelStyle } from '@/src/components/dashboard/chartChrome';
 import { usePermission } from '@/src/auth/usePermission';
 import { useWorkOrderRevenuePlan } from '@/src/hooks/useWorkOrderRevenuePlan';
-import { formatDay, formatIsoDay, formatNumberMax2, formatShortAmount, formatTableMoney } from '@/src/lib/format';
+import { cardFigure, formatDay, formatIsoDay, formatNumberMax2, formatShortAmount, formatTableMoney } from '@/src/lib/format';
 import { revenueGap } from '@/src/lib/revenuePlan';
 import { RevenuePlanModal } from './RevenuePlanModal';
 import { useAreaHelp } from './useAreaHelp';
@@ -36,8 +36,8 @@ export const RevenuePlanSection: React.FC<Props> = ({ workOrderId, woLabel, froz
   const figureState = q.isPending ? 'loading' : q.isError ? 'error' : 'value';
   const allowed = (q.error as { code?: string } | null)?.code !== '42501';
   const summaryEntries: PlanFigureEntry[] = allowed && (q.isPending || q.isError || data) ? [
-    { key: 'revenueToDate', label: t('figures.plannedRevenueToDate', 'Planned revenue to date'), value: data?.hasPlan ? (formatTableMoney(data.planToDate, data.currency) ?? data.planToDate) : null, caption: data ? t('figures.planScheduleAsOf', 'Schedule as of {{date}}', { date: formatIsoDay(data.asOf) }) : t('figures.scheduleBasis', 'Revenue plan to date'), reason: data && !data.hasPlan ? t('noPlan', 'No plan entered') : undefined, state: figureState },
-    { key: 'revenueTotal', label: t('figures.totalPlannedRevenue', 'Total planned revenue'), value: data?.hasPlan ? (formatTableMoney(data.planTotal, data.currency) ?? data.planTotal) : null, caption: t('figures.wholeSchedule', 'Entire schedule to completion'), reason: data && !data.hasPlan ? t('noPlan', 'No plan entered') : undefined, state: figureState },
+    { key: 'revenueToDate', label: t('figures.plannedRevenueToDate', 'Planned revenue to date'), ...cardFigure(data?.hasPlan ? data.planToDate : null, data?.currency ?? ''), caption: data ? t('figures.planScheduleAsOf', 'Schedule as of {{date}}', { date: formatIsoDay(data.asOf) }) : t('figures.scheduleBasis', 'Revenue plan to date'), reason: data && !data.hasPlan ? t('noPlan', 'No plan entered') : undefined, state: figureState },
+    { key: 'revenueTotal', label: t('figures.totalPlannedRevenue', 'Total planned revenue'), ...cardFigure(data?.hasPlan ? data.planTotal : null, data?.currency ?? ''), caption: t('figures.wholeSchedule', 'Entire schedule to completion'), reason: data && !data.hasPlan ? t('noPlan', 'No plan entered') : undefined, state: figureState },
   ] : [];
   const inStrip = usePlanFigureReport('revenue', summaryEntries, () => void q.refetch());
 

@@ -26,6 +26,7 @@ vi.mock('@/src/auth/usePermission', () => ({
       ? ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(h.role)
       : true,
 }));
+vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: () => ({ isLoading: false, isError: false }) }));
 vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => <section aria-label="Project attention" /> }));
 vi.mock('../ProjectBlocks', () => ({
   CostBlock: ({ footer }: { footer?: React.ReactNode }) => <section aria-label="Project costs">Cost content{footer}</section>,

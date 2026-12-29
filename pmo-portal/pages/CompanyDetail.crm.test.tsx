@@ -445,3 +445,43 @@ describe('CompanyDetail — activity card vs a failed contacts read (PGA02-002)'
     expect(screen.getAllByRole('button', { name: /retry/i }).length).toBeGreaterThan(0);
   });
 });
+
+describe('CompanyDetail unsaved activity (#2080)', () => {
+  const openForm = async () => {
+    contactsState.data = contacts.slice(0, 1);
+    renderPage();
+    await userEvent.click(screen.getByTestId('company-log-activity'));
+    return screen.getByRole('textbox', { name: 'Notes' });
+  };
+  const back = () => userEvent.click(screen.getByRole('button', { name: /back to companies/i, hidden: true }));
+
+  it('asks before another tab drops a typed activity, and Keep editing keeps it', async () => {
+    const notes = await openForm();
+    await userEvent.type(notes, 'Agreed the date');
+    await userEvent.click(screen.getByRole('tab', { name: /projects/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(notes).toBeInTheDocument();
+    expect(notes).toHaveValue('Agreed the date');
+  });
+
+  it('asks before Back drops a typed activity, and Discard leaves', async () => {
+    await userEvent.type(await openForm(), 'Agreed the date');
+    await back();
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(await screen.findByText('Companies index')).toBeInTheDocument();
+  });
+
+  it('leaves an untouched activity form without a question', async () => {
+    await openForm();
+    await back();
+    expect(await screen.findByText('Companies index')).toBeInTheDocument();
+  });
+
+  it('leaves without a question after the activity is saved', async () => {
+    await userEvent.type(await openForm(), 'Agreed the date');
+    await userEvent.click(screen.getByRole('button', { name: 'Save activity' }));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument());
+    await back();
+    expect(await screen.findByText('Companies index')).toBeInTheDocument();
+  });
+});

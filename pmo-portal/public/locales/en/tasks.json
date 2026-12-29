@@ -54,6 +54,7 @@
     "required": "Require proof of completion",
     "workOrder": "Work order",
     "noWorkOrder": "No work order",
+    "workOrderCheck": "Check before the work order is issued",
     "workOrderLoadingLink": "Loading work order…",
     "workOrderLoadFailedLink": "Work order could not be loaded",
     "workOrderUnavailableLink": "Linked work order unavailable",
@@ -81,17 +82,23 @@
     "type": {
       "procurement": "Purchase",
       "expense_claim": "Expense claim",
-      "material_request": "Material request"
+      "material_request": "Material request",
+      "expiry_document": "Document"
     },
     "typeLower": {
       "procurement": "purchase",
       "expense_claim": "expense claim",
-      "material_request": "material request"
+      "material_request": "material request",
+      "expiry_document": "document"
     },
     "region": "Linked record",
     "unreadable": "{{type}} · linked record you cannot view",
     "open": "Open {{type}} {{label}}",
     "closedBy": "Closed automatically: the {{type}} is {{status}}.",
+    "closedByDocument": {
+      "renewed": "Document renewed",
+      "archived": "Document archived"
+    },
     "followUp": {
       "create": "Create follow-up task",
       "open": "Open follow-up task",
@@ -99,6 +106,8 @@
       "nameLabel": "What needs following up?",
       "namePlaceholder": "For example: chase the supplier",
       "assigneeLabel": "Assigned to",
+      "searchPeople": "Search people…",
+      "endDateLabel": "End date",
       "unassigned": "Unassigned",
       "save": "Create task",
       "cancel": "Cancel",

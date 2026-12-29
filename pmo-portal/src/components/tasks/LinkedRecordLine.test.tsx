@@ -63,3 +63,19 @@ describe('AC-RLT-014 the linked record on a task', () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe('#3850 a task that follows an expiry document', () => {
+  const doc = { ...none, expiry_document_id: 'd1' };
+  const linked: TaskLinkedRecord = { taskId: 't1', linkType: 'expiry_document', recordId: 'd1', label: 'Road permit · Truck', status: 'current', isEndState: false, readable: true };
+
+  it('shows the document as a link to the expiring list, with no status pill', () => {
+    ui(<LinkedRecordLine task={doc} linked={linked} />);
+    expect(screen.getByRole('link', { name: /Road permit · Truck/ })).toHaveAttribute('href', '/expiring-documents');
+    expect(screen.queryByText('current')).toBeNull();
+  });
+
+  it.each([['renewed', 'Document renewed'], ['archived', 'Document archived']])('says why the system closed it (%s)', (status, words) => {
+    ui(<LinkedRecordLine task={{ ...doc, closed_by_record_type: 'expiry_document', closed_by_record_status: status }} linked={linked} />);
+    expect(screen.getByText(words)).toBeInTheDocument();
+  });
+});

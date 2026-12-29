@@ -31,7 +31,7 @@ test('an HR officer filters, pages and opens an expiring document subject', asyn
     await expect(page.getByRole('link', { name: 'Open the record of Journey person 50' })).toBeVisible();
     await page.getByRole('button', { name: 'Previous page' }).click();
     await page.getByRole('link', { name: 'Open the record of Journey person 00' }).click();
-    await expect(page).toHaveURL(new RegExp(`/equipment/people/${first}$`));
+    await expect(page).toHaveURL(new RegExp(`/people/${first}$`));
   } finally {
     try { removeJobOrganization(org.id); } finally { if (officer) await officer.remove(); }
   }

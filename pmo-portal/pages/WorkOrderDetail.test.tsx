@@ -32,6 +32,12 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
     },
   };
 });
+// #3852: the header's holder comes from the close-out items and, once those are done, the billing steps.
+const holding = vi.hoisted(() => ({ items: [] as unknown[], steps: [] as unknown[], closeout: {} as Record<string, unknown> }));
+vi.mock('@/src/hooks/useCloseoutChecklist', async (original) => ({
+  ...(await original<typeof import('@/src/hooks/useCloseoutChecklist')>()),
+  useWorkOrderCloseoutItems: () => ({ data: holding.items, isPending: false, isError: false, refetch: vi.fn(), ...holding.closeout }),
+}));
 const historyCalls = vi.hoisted(() => vi.fn());
 vi.mock('@/src/hooks/useRecordHistory', () => ({ useRecordHistory: (...args: unknown[]) => { historyCalls(...args); return { data: undefined, isError: false }; } }));
 const priceVisibility = vi.hoisted(() => ({ visible: true }));
@@ -95,7 +101,7 @@ vi.mock('./work-order-detail/MissingSection', () => ({ MissingSection: () => nul
 vi.mock('./work-order-detail/SiteReportsSection', () => ({ SiteReportsSection: () => <div data-testid="site-reports-stub" /> }));
 vi.mock('./work-order-detail/WorkOrderCrewLink', () => ({ WorkOrderCrewLink: () => <div data-testid="crew-stub" /> }));
 vi.mock('@/src/hooks/useBillingSteps', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/hooks/useBillingSteps')>(), useWorkOrderSteps: vi.fn((workOrderId: string | undefined, enabled = true) => { h.reads.steps.push(workOrderId); h.on.steps = enabled; return { data: [], isLoading: false, isError: false, refetch: vi.fn() }; }) }));
+  ...await importOriginal<typeof import('@/src/hooks/useBillingSteps')>(), useWorkOrderSteps: vi.fn((workOrderId: string | undefined, enabled = true) => { h.reads.steps.push(workOrderId); h.on.steps = enabled; return { data: enabled ? holding.steps : undefined, isPending: !enabled, isLoading: false, isError: false, refetch: vi.fn() }; }) }));
 vi.mock('@/src/hooks/useOrgRoleNames', () => ({ useBuiltInRoleName: () => (k: string) => k }));
 // The sections block (#2576) has its own tests (SectionsSection.test.tsx); this page test only places it.
 vi.mock('./work-order-detail/SectionsSection', () => ({ SectionsSection: (p: { workOrder: { id: string } }) => <div data-testid="sections-stub">{p.workOrder.id}</div> }));
@@ -154,6 +160,8 @@ vi.mock('./work-order-detail/PlanFiguresProvider', async (original) => {
 });
 
 import WorkOrderDetail from './WorkOrderDetail';
+
+const closeoutItem = (name: string, over: Record<string, unknown> = {}) => ({ id: name, position: 1, name, required: true, startedOn: null, doneOn: null, ownerJobRole: null, dependsOnId: null, ...over });
 
 const RouteSwitch: React.FC = () => {
   const navigate = useNavigate();
@@ -218,6 +226,8 @@ beforeEach(async () => {
   delayedSurvey.pending = false;
   delayedCheckpoint.pending = false;
   await i18n.changeLanguage('en');
+  // One open required item is the usual state of an issued work order, and keeps the header off the billing steps.
+  holding.items = [closeoutItem('Closing report')]; holding.steps = []; holding.closeout = {};
   issueWaiting.data = undefined; issueWaiting.isPending = false; issueWaiting.isError = false; issueWaiting.refetch.mockReset(); issueWaiting.calls.length = 0;
   priceVisibility.visible = true;
   historyCalls.mockClear();
@@ -246,19 +256,64 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
+  describe('#3852 who holds an issued work order', () => {
+    const issued = { ...WO, responsible_person_id: 'engineer-1', responsible_person: { full_name: 'Dewi Engineer' }, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } };
+    const line = () => within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder');
+    const billingStep = { id: 's1', position: 1, name: 'Send the invoice', ownerRoleKey: 'finance_manager', assigneeName: null, startedOn: '2026-01-02', doneOn: null, skippedOn: null, documents: [] };
+    it('names the job role that owns the open required item, not the field engineer', async () => {
+      h.wo = q(issued);
+      holding.items = [closeoutItem('Test certificate', { ownerJobRole: 'quality_inspector' })];
+      holding.steps = [billingStep];
+      await renderPage();
+      expect(line()).toHaveTextContent('Held by quality_inspector. Next: complete the close-out item “Test certificate”.');
+      expect(line()).not.toHaveTextContent('Dewi Engineer');
+    });
+    it('names the project manager for an open required item with no owner', async () => {
+      h.wo = q(issued);
+      await renderPage();
+      expect(line()).toHaveTextContent('Held by Maya Manager (project manager). Next: complete the close-out item “Closing report”.');
+    });
+    it('names who holds the current billing step once no required item is open', async () => {
+      h.wo = q(issued);
+      holding.items = [closeoutItem('Closing report', { doneOn: '2026-01-01' })];
+      holding.steps = [billingStep];
+      await renderPage();
+      expect(line()).toHaveTextContent('Held by finance_manager. Next: complete the billing step “Send the invoice”.');
+    });
+    it('asks the project manager to close when no required item and no billing step is open', async () => {
+      h.wo = q(issued);
+      holding.items = [closeoutItem('Closing report', { doneOn: '2026-01-01' })];
+      await renderPage();
+      expect(line()).toHaveTextContent('Held by Maya Manager (project manager). Next: close this work order.');
+    });
+    it('names nobody while the close-out items load, and offers a retry when they fail', async () => {
+      h.wo = q(issued);
+      holding.closeout = { data: undefined, isPending: true };
+      const view = await renderPage();
+      expect(within(line()).getByRole('status', { name: 'Loading holder' })).toBeInTheDocument();
+      view.unmount();
+      holding.closeout = { data: undefined, isError: true };
+      await renderPage();
+      expect(within(line()).getByRole('button', { name: 'Retry' })).toBeVisible();
+    });
+  });
+
   it('shows the responsible engineer and the issued next step in the header', async () => {
+    holding.items = [];
     h.wo = q({ ...WO, responsible_person_id: 'engineer-1', responsible_person: { full_name: 'Dewi Engineer' }, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } });
     await renderPage();
-    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Dewi Engineer (site engineer). Next: complete close-out checks.');
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Dewi Engineer (site engineer). Next: finish the work.');
   });
 
   it('falls back to the project manager only when no engineer is assigned', async () => {
+    holding.items = [];
     h.wo = q({ ...WO, responsible_person_id: null, responsible_person: null, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } });
     await renderPage();
-    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Maya Manager (project manager). Next: complete close-out checks.');
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Held by Maya Manager (project manager). Next: finish the work.');
   });
 
   it('does not substitute the manager when the assigned engineer cannot be read', async () => {
+    holding.items = [];
     h.wo = q({ ...WO, responsible_person_id: 'engineer-1', responsible_person: null, project: { ...WO.project, pm: { full_name: 'Maya Manager' } } });
     await renderPage();
     const line = within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder');
@@ -267,6 +322,7 @@ describe('WorkOrderDetail', () => {
   });
 
   it('explains when an issued order has neither engineer nor project manager', async () => {
+    holding.items = [];
     h.wo = q({ ...WO, responsible_person_id: null, responsible_person: null, project: { ...WO.project, project_manager_id: null, pm: null } });
     await renderPage();
     expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('No site engineer or project manager is assigned');
@@ -796,6 +852,12 @@ describe('WorkOrderDetail', () => {
     await renderPage('material');
     expect(screen.getByTestId('wo-stock-stub').textContent).toMatch(/^w1\|/);
   });
+  it('#3848 the Material tab links to the material report beside the stock heading', async () => {
+    h.stock = true;
+    await renderPage('material');
+    expect(within(screen.getByTestId('wo-stock')).getByRole('link', { name: 'Material completion' })).toHaveAttribute('href', '/work-orders/w1/material-completion');
+    expect(within(screen.getByTestId('wo-stock')).getByRole('link', { name: 'Open stock' })).toHaveAttribute('href', '/stock');
+  });
   it('#2885 and no stock panel when the stock module is off', async () => {
     await renderPage('material');
     expect(screen.queryByTestId('wo-stock-stub')).toBeNull();
@@ -1122,6 +1184,19 @@ describe('WorkOrderDetail', () => {
       await renderPage();
       const header = screen.getByTestId('record-header');
       expect(within(header).getByTestId('wo-issue-waiting')).toHaveTextContent('Held by Ani Finance or Budi PM, Finance or Project Manager. Next: issue work order.');
+    });
+
+    it('#3852 names the roles, once and without the Admin, when many people can issue it', async () => {
+      h.role = 'Engineer';
+      h.canBilling = false;
+      h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
+      issueWaiting.data = {
+        approvers: [...Array.from({ length: 8 }, (_, i) => ({ id: `u${i}`, name: `Person ${i}`, role: i < 4 ? 'Finance' : 'Executive' })), { id: 'u-admin', name: 'Ada Admin', role: 'Admin' }],
+        routeKind: 'work_order_issue',
+      };
+      await renderPage();
+      expect(screen.getByTestId('wo-issue-waiting')).toHaveTextContent('Held by Finance or Executive. Next: issue work order.');
+      expect(screen.getByTestId('wo-issue-waiting')).not.toHaveTextContent(/Admin|Person|Only/);
     });
 
     it('shows the next step without a person when the database names nobody', async () => {

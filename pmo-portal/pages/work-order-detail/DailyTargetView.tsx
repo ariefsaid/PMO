@@ -9,7 +9,7 @@ import { Figure, chartTheme } from '@/src/components/blocks/figures';
 import { axisTickStyle, tooltipContentStyle, tooltipLabelStyle } from '@/src/components/dashboard/chartChrome';
 import { useWorkOrderDailyTarget } from '@/src/hooks/useWorkOrderDailyTarget';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { formatDay, formatNumberMax2, formatTableMoney, formatShortAmount, formatUtcMonthYearFull } from '@/src/lib/format';
+import { cardFigure, formatDay, formatNumberMax2, formatTableMoney, formatShortAmount, formatUtcMonthYearFull } from '@/src/lib/format';
 import { revenueGap } from '@/src/lib/revenuePlan';
 import { asOfForMonth, shiftMonth, visibleDays } from '@/src/lib/dailyTarget';
 import { buildDailyCost, DAY_CATEGORIES, type SourceGroup } from '@/src/lib/workOrderCostView';
@@ -72,8 +72,8 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   const figureState = q.isPending ? 'loading' : q.isError ? 'error' : 'value';
   const allowed = (q.error as { code?: string } | null)?.code !== '42501';
   const summaryEntries: PlanFigureEntry[] = monthOnly && allowed && (q.isPending || q.isError || data) ? [
-    { key: 'targetToDate', label: targetToDateLabel, value: data?.hasTarget ? (formatTableMoney(data.mtdTarget, data.currency) ?? data.mtdTarget) : null, caption: targetToDateBasis, reason: data && !data.hasTarget ? t('daily.noTarget', 'No target entered') : undefined, state: figureState },
-    { key: 'targetMonth', label: monthTargetLabel, value: data?.hasTarget ? (formatTableMoney(data.monthTarget, data.currency) ?? data.monthTarget) : null, caption: monthTargetBasis, reason: data && !data.hasTarget ? t('daily.noTarget', 'No target entered') : undefined, state: figureState },
+    { key: 'targetToDate', label: targetToDateLabel, ...cardFigure(data?.hasTarget ? data.mtdTarget : null, data?.currency ?? ''), caption: targetToDateBasis, reason: data && !data.hasTarget ? t('daily.noTarget', 'No target entered') : undefined, state: figureState },
+    { key: 'targetMonth', label: monthTargetLabel, ...cardFigure(data?.hasTarget ? data.monthTarget : null, data?.currency ?? ''), caption: monthTargetBasis, reason: data && !data.hasTarget ? t('daily.noTarget', 'No target entered') : undefined, state: figureState },
   ] : [];
   const inStrip = usePlanFigureReport('daily', summaryEntries, () => void q.refetch());
 

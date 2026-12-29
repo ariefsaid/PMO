@@ -594,7 +594,6 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
           ]}
         />
         <DateField
-          compact
           label={t('procurementDetail.vendorInvoice.invoiceDate', 'Invoice date')}
           value={invoiceDate}
           onChange={setInvoiceDate}

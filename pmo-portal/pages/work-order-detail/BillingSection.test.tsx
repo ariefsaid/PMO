@@ -30,6 +30,10 @@ describe('BillingSection: figure states', () => {
     expect(screen.getByTestId('billing-paid')).toHaveTextContent('No payment received yet');
     expect(screen.getByTestId('billing-invoiced')).not.toHaveTextContent('No invoices submitted yet');
   });
+  it('shows each card figure short, with the full amount on hover (#3849)', () => {
+    render(<BillingSection billing={billing()} {...base} />);
+    expect(within(screen.getByTestId('billing-invoiced')).getByText('$250K')).toHaveAttribute('title', '$250,000');
+  });
   it('a failed billing read shows the section failure with Retry and no figure', () => {
     const onRetry = vi.fn();
     render(<BillingSection billing={{ row: null, isPending: false, isError: true, onRetry }} {...base} />);

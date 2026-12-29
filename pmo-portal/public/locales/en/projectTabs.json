@@ -95,7 +95,7 @@
             "date": "Enter the BAST date",
             "finalComplete": "A final BAST states every ordered line. Enter a quantity, even 0",
             "noLines": "Enter an accepted quantity for at least one line",
-            "quantity": "Each accepted quantity must be 0 or more with at most 3 decimal places"
+            "quantity": "Each accepted quantity must be 0 or more with at most 3 decimal places, for example {{example}}"
           },
           "final": "This is the final BAST",
           "finalHelp": "Confirming a final BAST closes the work order at the accepted quantities.",
@@ -162,7 +162,7 @@
         "errors": {
           "belowAccepted": "A confirmed BAST already accepted {{qty}} {{unit}}. The allocation cannot go below it.",
           "removeAccepted": "A confirmed BAST already accepted {{qty}} {{unit}}, so this allocation cannot be removed.",
-          "quantity": "Enter a quantity above 0 with at most 3 decimal places"
+          "quantity": "Enter a quantity above 0 with at most 3 decimal places, for example {{example}}"
         },
         "frozen": "This work order is {{status}}: its allocations are frozen.",
         "heading": "Contract lines",
@@ -173,15 +173,59 @@
         "readOnly": "You can view these allocations but not change them.",
         "remove": "Remove",
         "removeRow": "Remove {{item}}",
-        "save": "Save",
-        "saveRow": "Save {{item}}",
-        "subtitle": "Quantities this order takes from the contract. Each line saves on its own; ordering more than the balance is allowed and flagged.",
-        "title": "Contract lines: {{wo}}"
+        "title": "Contract lines: {{wo}}",
+        "tabsLabel": "Contract lines view",
+        "tabAdd": "Add from contract",
+        "tabOrder": "On this work order",
+        "searchLabel": "Search by item code or description",
+        "add": "Add",
+        "addRow": "Add {{item}}",
+        "release": "Release",
+        "releaseRow": "Release {{item}}",
+        "alreadyOn": "Already on this work order",
+        "view": "View",
+        "viewRow": "View {{item}} on this work order",
+        "noMatch": "No contract line for “{{q}}”",
+        "noMatchHint": "Check the spelling, or search by part of the code, for example “A.2.1”.",
+        "clearSearch": "Clear search",
+        "statusSaved": "Saved",
+        "statusEdited": "Changed, not saved",
+        "statusNew": "New, not saved",
+        "statusFailed": "Failed to save",
+        "pending_one": "{{count}} unsaved change",
+        "pending_other": "{{count}} unsaved changes",
+        "noPending": "No unsaved changes",
+        "saveAll_one": "Save {{count}} change",
+        "saveAll_other": "Save {{count}} changes",
+        "saveAgain_one": "Save {{count}} line again",
+        "saveAgain_other": "Save {{count}} lines again",
+        "partial": "{{ok}} of {{all}} lines saved. {{bad}} not saved.",
+        "retry": "Try again",
+        "retryRow": "Try again: {{item}}",
+        "acceptedFloor": "A confirmed BAST accepted {{qty}} {{unit}}: the lower limit",
+        "footNote": "Lines save one by one.",
+        "orderEmpty": "Nothing is on this work order yet. Add lines from the contract.",
+        "orderTabEmpty": "No contract lines are on this work order.",
+        "count_one": "{{n}} line matches of {{total}} · showing {{from}}–{{to}}",
+        "count_other": "{{n}} lines match of {{total}} · showing {{from}}–{{to}}",
+        "countAll_one": "{{total}} line · showing {{from}}–{{to}}",
+        "countAll_other": "{{total}} lines · showing {{from}}–{{to}}",
+        "pageOf": "Page {{page}} of {{pages}}",
+        "unsavedKept": "Your unsaved lines stay here but cannot be saved now.",
+        "typedNotAdded": "A typed quantity is not added yet."
       },
       "quantities": {
         "counts": "{{lines}} lines · {{basts}} BAST",
         "summary": "Contract lines and BAST: {{wo}}"
       }
+    },
+    "lineSearch": {
+      "label": "Search by item code or description",
+      "count_one": "{{count}} line matches of {{total}}",
+      "count_other": "{{count}} lines match of {{total}}",
+      "noMatch": "No line for “{{q}}”",
+      "noMatchHint": "Check the spelling, or search by part of the code, for example “A.3”.",
+      "clear": "Clear search"
     }
   }
 }

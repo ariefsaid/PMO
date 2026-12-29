@@ -48,7 +48,7 @@ export const DecisionRecordBar: React.FC<{
         {note}
         {blocked
           ? <Button variant="primary" size="sm" disabled className="max-sm:w-full">{label}</Button>
-          : <Link data-return-open="record" to={href} state={state} className={buttonClasses('primary', 'sm', 'max-sm:w-full')}>{label} <span aria-hidden="true">›</span></Link>}
+          : <Link data-return-open="record-bar" to={href} state={state} className={buttonClasses('primary', 'sm', 'max-sm:w-full')}>{label} <span aria-hidden="true">›</span></Link>}
       </div>
     </DecisionBar>
   );

@@ -9,6 +9,8 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   invoices: { data: [] as SalesInvoiceRow[], isPending: false, isError: false, refetch: vi.fn() },
   rateArgs: [] as unknown[][],
   rate: {
@@ -68,7 +70,7 @@ vi.mock('@/src/hooks/useFxRates', () => ({
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: [] }),
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useRecordContext', () => ({

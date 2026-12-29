@@ -13,6 +13,8 @@ import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 
 // Mock hooks to provide stable test data
 const hoisted = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   received: vi.fn(async () => {}),
   revenueMode: 'native' as 'native' | 'erp',
   ownership: [] as unknown[],
@@ -173,7 +175,7 @@ vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => hoisted.rev
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-16', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: (...args: unknown[]) => { hoisted.projectOptionsArgs = args; return { data: hoisted.projectOptions }; },
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: hoisted.customerOptions }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [], isPending: false }) }));
@@ -403,9 +405,8 @@ describe('SalesInvoices — deep link (#787)', () => {
     salesInvoicesState.data[0] = { ...salesInvoicesState.data[0], project_id: 'project-1' };
     renderAt('/sales-invoices');
     await user.type(screen.getByRole('searchbox', { name: 'Search sales invoices' }), 'northwind build');
-    const table = screen.getByRole('table').textContent ?? '';
-    expect(table).toContain('ACC-SINV-2026-00001');
-    expect(table).not.toContain('ACC-SINV-2026-00002');
+    await waitFor(() => expect(screen.getByRole('table').textContent).not.toContain('ACC-SINV-2026-00002'));
+    expect(screen.getByRole('table').textContent).toContain('ACC-SINV-2026-00001');
   });
 
   it('AC-S05-M1 Overdue only lists the overdue unpaid invoices, oldest first', async () => {

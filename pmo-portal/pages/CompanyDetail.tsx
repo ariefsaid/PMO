@@ -10,7 +10,8 @@ import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
 import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { RecordShell } from '@/src/components/templates/RecordShell';
-import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -135,7 +136,11 @@ const CompanyDetail: React.FC = () => {
   // and falls back to the bare index for a direct/copied link. The desktop parent breadcrumb reads
   // the same context via App.tsx's `contextualListReturnNavigation`.
   const { returnToList } = useListReturn({ list: 'companies' });
-  const goBack = () => returnToList();
+  // The activity form reports its unsaved entries here, where Back and the tabs can be held (#2080).
+  const [activityDirty, setActivityDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const guardLeave = useUnsavedChangesGuard({ dirty: activityDirty, guardHistory: true, onBlocked: (leave) => setPendingLeave(() => leave) });
+  const goBack = () => guardLeave(returnToList);
 
   // A-5 page view-gate (before the hooks-dependent branches; the hooks above already ran so
   // Rules of Hooks hold) — a denied role gets the shared access-denied surface.
@@ -238,12 +243,12 @@ const CompanyDetail: React.FC = () => {
     read.isError ? { label, value: null, state: 'failed', onRetry: read.refetch ? () => void read.refetch?.() : undefined }
       : !answered(read) ? { label, value: null, state: 'loading' }
         : { label, value: String(count(read.data ?? [])) };
-  const goTab = (next: string) => navigate(`/companies/${company.id}${next === 'overview' ? '' : `/${next}`}`);
+  const goTab = (next: string) => guardLeave(() => navigate(`/companies/${company.id}${next === 'overview' ? '' : `/${next}`}`));
 
   return (
     <RecordShell
       headerCard
-      sidePanel={knownTab === 'overview' ? <div><AccountActivityCard companyId={company.id} onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined} /></div> : undefined}
+      sidePanel={knownTab === 'overview' ? <div><AccountActivityCard companyId={company.id} onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined} onDirtyChange={setActivityDirty} /></div> : undefined}
       parentInBreadcrumb={canOpenBreadcrumbParent('/companies', breadcrumbRole)}
       trail={[{ label: t('companyDetail.backToCompanies', 'Companies'), href: '/companies' }, { label: companyDisplayName(company) }]}
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
@@ -354,7 +359,8 @@ const CompanyDetail: React.FC = () => {
             toast(t('companyDetail.toast.contactCreated', 'Contact created'), input.full_name, 'success');
             setAddContactOpen(false);
           }}
-          onError={onMutationError}
+          // The form shows the reason (#3833): classifying here only records the one `save_failed` event.
+          onError={(err) => { classifyMutationError(err); }}
         />
       )}
 
@@ -381,7 +387,8 @@ const CompanyDetail: React.FC = () => {
             toast(t('companyDetail.toast.updated', 'Company updated'), input.name, 'success');
             setEditOpen(false);
           }}
-          onError={onMutationError}
+          // The form shows the reason (#3833): classifying here only records the one `save_failed` event.
+          onError={(err) => { classifyMutationError(err); }}
         />
       )}
 
@@ -400,6 +407,11 @@ const CompanyDetail: React.FC = () => {
         loading={archive.isPending}
         onConfirm={onArchiveConfirm}
         onCancel={() => setArchiveOpen(false)}
+      />
+      <UnsavedChangesDialog
+        open={pendingLeave !== null}
+        onDiscard={() => { setPendingLeave(null); pendingLeave?.(); }}
+        onKeepEditing={() => setPendingLeave(null)}
       />
     </RecordShell>
   );

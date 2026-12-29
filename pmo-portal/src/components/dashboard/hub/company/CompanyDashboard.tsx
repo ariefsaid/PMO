@@ -1,5 +1,6 @@
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -61,15 +62,15 @@ import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext'
 
 // #3526: the data-grid tables are their own chunks. The overdue card and the portfolio load as they near the screen; the
 // wide project table loads beside the first reads, and a phone (which shows the card list) never loads it.
-const OverdueClientsTable = React.lazy(() => import('./OverdueClientsTable').then((module) => ({ default: module.OverdueClientsTable })));
-const ProjectHealthTable = React.lazy(() => import('./ProjectHealthTable').then((module) => ({ default: module.ProjectHealthTable })));
-const ProjectPortfolioTable = React.lazy(() => import('./ProjectPortfolioTable').then((module) => ({ default: module.ProjectPortfolioTable })));
-const ReadyToPayCard = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.ReadyToPayCard })));
-const BudgetReviewCard = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.BudgetReviewCard })));
-const FinanceAnalysis = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.FinanceAnalysis })));
+const OverdueClientsTable = lazyWithPreload(() => import('./OverdueClientsTable').then((module) => ({ default: module.OverdueClientsTable })));
+const ProjectHealthTable = lazyWithPreload(() => import('./ProjectHealthTable').then((module) => ({ default: module.ProjectHealthTable })));
+const ProjectPortfolioTable = lazyWithPreload(() => import('./ProjectPortfolioTable').then((module) => ({ default: module.ProjectPortfolioTable })));
+const ReadyToPayCard = lazyWithPreload(() => import('./FinanceBlocks').then((module) => ({ default: module.ReadyToPayCard })));
+const BudgetReviewCard = lazyWithPreload(() => import('./FinanceBlocks').then((module) => ({ default: module.BudgetReviewCard })));
+const FinanceAnalysis = lazyWithPreload(() => import('./FinanceBlocks').then((module) => ({ default: module.FinanceAnalysis })));
 // The chart cards (and the chart library behind them) are one chunk, requested once the first figures show.
 const lazyOf = <M, P extends object>(load: () => Promise<M>, pick: (module: M) => React.ComponentType<P>) => {
-  const Card = React.lazy(() => load().then((module) => ({ default: pick(module) })));
+  const Card = lazyWithPreload(() => load().then((module) => ({ default: pick(module) })));
   const hold = <ListState variant="loading" shape="chart" rows={2} />;
   // The chart library is 360 KB: it loads after the first figures are drawn, not while they draw (#3757).
   return function LazyCard(props: P) {
@@ -87,7 +88,7 @@ const SalesOverviewCard = lazyCard((m) => m.SalesOverviewCard);
 const tableHold = <ListState variant="loading" shape="rows" rows={4} />;
 
 // #3490: the chart's own code is a separate chunk, so the opening screen does not parse and run it for its first paint.
-const PlanVsActualChart = React.lazy(() => import('./PlanVsActualChart').then((module) => ({ default: module.PlanVsActualChart })));
+const PlanVsActualChart = lazyWithPreload(() => import('./PlanVsActualChart').then((module) => ({ default: module.PlanVsActualChart })));
 
 type TileOpts = { icon?: IconName; tone?: KPITone; label?: string; sublabel?: string; linkLabel?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean; trend?: number[]; trendLabel?: string; compact?: boolean };
 const MARGIN_HINT_KEY = 'pmo.home.marginTile';
@@ -323,7 +324,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       margin?.amounts ? moneyTile(margin, { caption: '' }) : null,
     ]).filter((tile) => tile !== null);
 
-  const linkClass = 'inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  const linkClass = 'hit-target inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   const cardLink = (to: string, label: string) => <Link to={to} className={linkClass}><span>{label}</span><Icon name="chev" className="size-4" /></Link>;
   const refreshAction = (
     <div className="flex flex-wrap items-end gap-2">
@@ -456,7 +457,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       error={projectsError}
       retrying={dashboardHold.retrying}
       onRetry={() => { figures.dashboardRetry(); void projects.refetch(); }}
-      allLink={{ to: '/projects', label: projects.isPending || projects.isError ? t('home.allProjectsBare', 'All projects') : t('home.allProjects', 'All {{count}} projects', { count: projects.data?.length ?? 0 }) }}
+      allLink={{ to: '/projects', label: projects.isPending || projects.isError || !projects.data?.length ? t('home.allProjectsBare', 'All projects') : t('home.allProjects', 'All {{count}} projects', { count: projects.data.length }) }}
       emptyLabel={unchecked > 0 ? t('home.noneCheckedOffTrack', 'No checked project is off track.') : t('home.noneOffTrack', 'No project is off track.')}
     />
   );
@@ -500,7 +501,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           {marginStatus.error
             ? <>{label}: <button type="button" className="font-medium text-primary-text hover:underline" onClick={() => marginStatus.retry?.()}>{t('common:retry', 'Retry')}</button></>
             : marginStatus.pending || !value ? <>{label}: …</>
-              : <Link to={margin?.href ?? '/finance'} title={helpText['billed-margin']} className="hover:underline">{label}: <span className="font-medium text-foreground" title={value.primaryExact}>{value.primaryValue}</span></Link>}
+              : <Link to={margin?.href ?? '/finance'} title={helpText['billed-margin']} className="hit-target inline-block hover:underline">{label}: <span className="font-medium text-foreground" title={value.primaryExact}>{value.primaryValue}</span></Link>}
         </span>
       );
     })() : undefined;

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { RecordReference } from '@/src/components/blocks/RecordReference';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
+import { MemberMapNotice } from './MemberMapNotice';
+import { memberMapUnavailable } from './memberMapUnavailable';
 import { TaskListMatchReview } from './TaskListMatchReview';
 import { proposeTaskListMatches } from '@/src/lib/repositories/taskListMatchReview';
 import type { ClickUpListItem, LinkClickUpProjectInput, ProjectBinding } from '@/src/lib/repositories/types';
@@ -84,6 +86,10 @@ export const ClickUpBindingMap: React.FC<ClickUpBindingMapProps> = ({
   const activeProjects = useMemo(() => projects.filter((project) => !project.archived_at), [projects]);
   const bindingByProjectId = useMemo(() => new Map(clickUpBindings.map((binding) => [binding.project_id, binding])), [clickUpBindings]);
   const boundListIds = useMemo(() => new Set(clickUpBindings.map((binding) => binding.external_container_id)), [clickUpBindings]);
+  const unmatchedOwnerProjects = activeProjects.filter((project) => {
+    const binding = bindingByProjectId.get(project.id);
+    return binding && memberMapUnavailable(binding);
+  });
   const matchProposals = useMemo(
     () => proposeTaskListMatches(
       activeProjects.map(({ id, name }) => ({ id, name })),
@@ -171,6 +177,10 @@ export const ClickUpBindingMap: React.FC<ClickUpBindingMapProps> = ({
             <Icon name="refresh" className="size-3.55" aria-hidden="true" />{t('integrations.organization.readiness.map.projectsRetry', 'Retry projects')}
           </Button>
         </div>
+      )}
+
+      {unmatchedOwnerProjects.length > 0 && (
+        <MemberMapNotice projectNames={unmatchedOwnerProjects.map((project) => project.name)} className="mb-2" />
       )}
 
       {!clickUpListsUnavailable && !isBindingsPending && !isBindingsError && !projectsPending && !projectsError && clickUpBindings.length === 0 && (

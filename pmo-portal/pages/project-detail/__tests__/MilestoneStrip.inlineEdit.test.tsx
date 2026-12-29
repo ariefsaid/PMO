@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -255,5 +256,65 @@ describe('MilestoneStrip inline input-% edit (AC-DEL-012)', () => {
     render$();
     const inputEl = (await openEdit()) as HTMLInputElement;
     expect(inputEl.value).toBe('33.33');
+  });
+});
+
+describe('MilestoneStrip progress edit by keyboard (#2084, #2082)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    updateSpy.mockResolvedValue(undefined);
+    milestoneState.data = [milestone, secondMilestone];
+    mockRole = 'Project Manager';
+  });
+
+  it('Tab to Cancel and Enter keeps the saved value', async () => {
+    const user = userEvent.setup();
+    render$();
+    const input = await openEdit();
+    await user.clear(input);
+    await user.type(input, '42');
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByLabelText('Edit progress override')).not.toBeInTheDocument();
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('Tab to Save and Enter saves once', async () => {
+    const user = userEvent.setup();
+    render$();
+    const input = await openEdit();
+    await user.clear(input);
+    await user.type(input, '42');
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByLabelText('Edit progress override')).not.toBeInTheDocument());
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refused value is announced, tied to the field, and Save moves focus to it', async () => {
+    const user = userEvent.setup();
+    render$();
+    const input = await openEdit();
+    await user.clear(input);
+    await user.type(input, '101');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByText('Progress must be between 0 and 100')).closest('[role="alert"]')).not.toBeNull();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('Progress must be between 0 and 100');
+    await waitFor(() => expect(input).toHaveFocus());
+  });
+
+  it('leaving the editor with a refused value shows the error but does not pull focus back', async () => {
+    render$();
+    const input = await openEdit();
+    fireEvent.change(input, { target: { value: '101' } });
+    const outside = screen.getByRole('button', { name: 'Edit progress for Procurement' });
+    act(() => outside.focus());
+    expect((await screen.findByText('Progress must be between 0 and 100')).closest('[role="alert"]')).not.toBeNull();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(outside).toHaveFocus();
   });
 });

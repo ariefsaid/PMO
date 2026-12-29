@@ -39,7 +39,7 @@ export const ReservedFigure: React.FC<{ figures: FreeReservedRow | undefined; un
           {holders.map((h) => (
             <li key={h.reservationId}>
               <Link to={`/work-orders/${h.workOrderId}`} className="font-medium hover:underline">{[h.workOrderNumber, h.workOrderTitle].filter(Boolean).join(' - ')}</Link>
-              <span className="tabular-nums text-muted-foreground"> · {formatQuantity(h.remainingQty, loc)} {unitCode}{h.expiresOn ? ` · ${t('reservations.until', { date: h.expiresOn })}` : ''}</span>
+              <span className="tabular-nums text-muted-foreground"> · {formatQuantity(h.remainingQty, loc)} {stockUnitCode(unitCode, t)}{h.expiresOn ? ` · ${t('reservations.until', { date: h.expiresOn })}` : ''}</span>
             </li>
           ))}
         </ul>

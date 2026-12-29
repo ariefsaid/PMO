@@ -28,7 +28,7 @@ function num(v: string): number { return parseMoneyInputAtScale(v, 2) ?? 0; }
 function describeFormatError(label: string, locale = getNumberLocale()): string {
   const { decimal, group } = numberSymbols(locale);
   const example = formatMoneyInputValue(1234.56, locale);
-  return `${label} must use "${group}" to group thousands and "${decimal}" for decimals — for example ${example}.`;
+  return `${label} must use “${group}” to group thousands and “${decimal}” for decimals — for example ${example}.`;
 }
 interface LineNumMessages {
   required: (label: string) => string;
@@ -114,6 +114,14 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
     setDraft(next);
     if (createFormLayout) onAddRowInputChange?.(hasAddRowInput(next));
   };
+  const updateAddName = (patch: Partial<ItemDraft>) => { updateAddDraft(patch); setAddErrors((p) => ({ ...p, name: undefined })); };
+  const updateEditName = (patch: Partial<ItemDraft>) => { setEditDraft((d) => ({ ...d, ...patch })); setEditErrors((p) => ({ ...p, name: undefined })); };
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const savingEdit = useRef(false);
+  // Runs after the render that shows the message. Looks in one row only: the other row can hold its own error.
+  const focusFirstWrong = (row: 'add' | 'edit') => window.setTimeout(() => {
+    sectionRef.current?.querySelector<HTMLElement>(`[data-line-row="${row}"] [aria-invalid="true"]`)?.focus();
+  }, 0);
   const addRateMask = useMoneyInputMask(draft.rate, (rate) => {
     updateAddDraft({ rate });
     setAddErrors((prev) => ({ ...prev, rate: undefined }));
@@ -132,12 +140,13 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
 
   const submitAdd = async () => {
     const pending = draftRef.current;
-    if (!pending.name.trim()) return;
+    if (!hasAddRowInput(pending) && !pending.description) return;
     setAddMutationError(null);
+    const nameError = pending.name.trim() ? undefined : t('lineItems.validation.itemRequired', 'Item is required.');
     const quantityError = validateLineNum(pending.quantity, 'Quantity');
     const rateError = maySeePrices ? validateOptionalRate(pending.rate, 'Unit price') : undefined;
     const rate = maySeePrices ? parseRate(pending.rate) : null;
-    if (quantityError || rateError || (maySeePrices && pending.rate.trim() !== '' && rate === null)) { setAddErrors({ quantity: quantityError, rate: rateError }); return; }
+    if (nameError || quantityError || rateError || (maySeePrices && pending.rate.trim() !== '' && rate === null)) { setAddErrors({ name: nameError, quantity: quantityError, rate: rateError }); focusFirstWrong('add'); return; }
     setAddErrors({});
     // The parent owns the new row once its add begins. Clearing the event-time mirror here
     // prevents a same-tick Save from committing the same row a second time.
@@ -169,7 +178,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       format: (label) => {
         const { decimal, group } = numberSymbols(getNumberLocale());
         const example = formatMoneyInputValue(1234.56, getNumberLocale());
-        return t('lineItems.validation.format', '{{label}} must use "{{group}}" to group thousands and "{{decimal}}" for decimals — for example {{example}}.', { label, group, decimal, example });
+        return t('lineItems.validation.format', '{{label}} must use “{{group}}” to group thousands and “{{decimal}}” for decimals — for example {{example}}.', { label, group, decimal, example });
       },
     };
     const nameError = pending.name.trim() ? undefined : t('lineItems.validation.itemRequired', 'Item is required.');
@@ -178,6 +187,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
     const rate = parseRate(pending.rate);
     if (nameError || quantityError || rateError || (maySeePrices && pending.rate.trim() !== '' && rate === null)) {
       setAddErrors({ name: nameError, quantity: quantityError, rate: rateError });
+      focusFirstWrong('add');
       return { status: 'invalid' };
     }
     setAddErrors({});
@@ -208,10 +218,36 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       // Cents only when the line has them; a whole amount reads like the rows and the total below it.
       ? Number.isInteger(addLineAmount) ? formatCurrency(addLineAmount, currency) : formatCurrencyCents(addLineAmount, currency)
       : unknownAmount;
-  const handleAddKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') return;
+  const cancelAdd = () => {
+    // Empty also while an add is running: that line already belongs to the parent.
+    if (!hasAddRowInput(draftRef.current) && !draftRef.current.description) return;
+    draftRef.current = EMPTY_DRAFT;
+    setDraft(EMPTY_DRAFT);
+    setAddErrors({});
+    setAddMutationError(null);
+    setBrowseStock(false);
+    if (createFormLayout) onAddRowInputChange?.(false);
+  };
+  const closeEdit = (id: string) => {
+    setEditingId(null);
+    setEditMutationError(null);
+    // The focused field leaves the page with the edit row, so the keyboard goes back to the row's Edit button.
+    window.setTimeout(() => {
+      if (document.activeElement === document.body) sectionRef.current?.querySelector<HTMLElement>(`[data-edit-line="${id}"]`)?.focus();
+    }, 0);
+  };
+  // Enter saves and Esc cancels in both rows. This is not a nested form: the create page is already a form around this section.
+  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    // A pop-up list of the item search is outside the row in the page, so its own Enter and Esc stay with it.
+    const target = event.target as HTMLElement;
+    const row = target.closest<HTMLElement>('[data-line-row]')?.dataset.lineRow;
+    if (!row || event.nativeEvent.isComposing) return;
+    if (event.key === 'Enter' && target.tagName !== 'INPUT') return; // a button keeps its own Enter
     event.preventDefault();
-    void submitAdd();
+    if (busy || savingEdit.current || event.repeat) return;
+    if (row === 'add') { if (event.key === 'Enter') void submitAdd(); else cancelAdd(); }
+    else if (editingId) { if (event.key === 'Enter') void submitEdit(editingId); else closeEdit(editingId); }
   };
   const startEdit = (it: ProcurementItemRow) => {
     setEditingId(it.id);
@@ -220,21 +256,25 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
     setEditMutationError(null);
   };
   const submitEdit = async (id: string) => {
-    if (!editDraft.name.trim()) return;
+    if (savingEdit.current) return;
     setEditMutationError(null);
+    const nameError = editDraft.name.trim() ? undefined : t('lineItems.validation.itemRequired', 'Item is required.');
     const quantityError = valuesEditable ? validateLineNum(editDraft.quantity, 'Quantity') : undefined;
     // #2788: with prices hidden the stored price is unknown here, so an empty price box keeps it (nothing is sent back).
     const keepHiddenRate = !maySeePrices && editDraft.rate.trim() === '';
     const rateError = valuesEditable && !keepHiddenRate ? validateLineNum(editDraft.rate, 'Unit price') : undefined;
     const rate = valuesEditable && !keepHiddenRate ? parseRate(editDraft.rate) : null;
-    if (quantityError || rateError || (valuesEditable && !keepHiddenRate && rate === null)) { setEditErrors({ quantity: quantityError, rate: rateError }); return; }
+    if (nameError || quantityError || rateError || (valuesEditable && !keepHiddenRate && rate === null)) { setEditErrors({ name: nameError, quantity: quantityError, rate: rateError }); focusFirstWrong('edit'); return; }
     setEditErrors({});
+    savingEdit.current = true;
     try {
       await onUpdate(id, { name: editDraft.name.trim(), ...(valuesEditable && (rate !== null || keepHiddenRate) ? { quantity: num(editDraft.quantity), ...(rate !== null ? { rate } : {}) } : {}), ...(erpItems ? { description: editDraft.description?.trim() ?? '' } : {}), ...(stockItems ? { stockItemId: editDraft.stockItemId ?? null } : {}) });
-      setEditingId(null);
+      closeEdit(id);
     } catch (err) {
       setEditMutationError(classifyMutationError(err, undefined, { suppressCapture: true }));
       onError(err);
+    } finally {
+      savingEdit.current = false;
     }
   };
   const confirmDelete = async () => {
@@ -248,13 +288,12 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
     }
   };
 
-  const standardPicker = (value: ItemDraft, update: (patch: Partial<ItemDraft>) => void, label: string, inputRef?: React.Ref<HTMLInputElement>, createForm = false) => {
+  const standardPicker = (value: ItemDraft, update: (patch: Partial<ItemDraft>) => void, label: string, error?: string, inputRef?: React.Ref<HTMLInputElement>, createForm = false) => {
     const selected = stockItems?.find((item) => item.id === value.stockItemId);
     const suggestions = stockItems && !selected && (value.name.trim() || browseStock) ? matchStockItems(stockItems, value.name) : [];
     return <div className="space-y-1">
-      <CellInput createForm={createForm} ref={inputRef} aria-label={label} value={value.name}
-        onChange={(e) => update({ name: e.target.value, stockItemId: null })}
-        onKeyDown={createForm ? handleAddKeyDown : undefined} />
+      <CellInput createForm={createForm} ref={inputRef} aria-label={label} aria-invalid={error ? true : undefined} value={value.name}
+        onChange={(e) => update({ name: e.target.value, stockItemId: null })} />
       {stockItems && !selected && <Button type="button" size="sm" variant="ghost" aria-expanded={browseStock} onClick={() => setBrowseStock((open) => !open)}>{t('lineItems.showStandardItems', 'Browse standard items')}</Button>}
       {selected && <div className="flex items-center gap-2"><span>{selected.code}</span><Button type="button" size="sm" variant="ghost" aria-label={t('lineItems.clearStandardItem', 'Clear standard item link')} onClick={() => update({ stockItemId: null })}>×</Button></div>}
       {suggestions.length > 0 && <div role="listbox" aria-label={t('lineItems.standardItemsList', 'Standard item suggestions')} className="rounded border border-border bg-background">
@@ -267,23 +306,23 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
     {
       key: 'description', header: erpItems ? t('lineItems.itemDescription', 'Item / description') : t('lineItems.description', 'Description'), kind: 'primary', size: createFormLayout ? 240 : 320, minSize: 200,
       cell: (row) => {
-        if (row.kind === 'add') return <div className="space-y-1" data-add-cell>
+        if (row.kind === 'add') return <div className="space-y-1" data-add-cell data-line-row="add">
           <span className={isDesktop ? 'sr-only' : 'block text-control font-medium text-foreground'}>{t('lineItems.addRowLabel', 'New line')}</span>
-          {standardPicker(draft, updateAddDraft, t('lineItems.newItemDescription', 'New item description'), addRowDescriptionRef, true)}
+          {standardPicker(draft, updateAddName, t('lineItems.newItemDescription', 'New item description'), addErrors.name, addRowDescriptionRef, true)}
           <FieldError>{addErrors.name}</FieldError>
         </div>;
         const it = row.item;
-        if (editable && editingId === it.id) return erpItems ? <div className="space-y-2">
-          <Combobox searchSurface="erp-item-picker" module="procurement" label={t('lineItems.erpItem', 'ERP item')} value={editDraft.name || null} selectedOption={editDraft.name ? { value: editDraft.name, label: editDraft.name } : null} onChange={(name) => setEditDraft((d) => ({ ...d, name }))} loadOptions={erpItems.loadOptions} noun="ERP item" searchPlaceholder={t('lineItems.searchItem', 'Search item code or name…')} compact />
+        if (editable && editingId === it.id) return erpItems ? <div className="space-y-2" data-line-row="edit">
+          <Combobox searchSurface="erp-item-picker" module="procurement" label={t('lineItems.erpItem', 'ERP item')} value={editDraft.name || null} selectedOption={editDraft.name ? { value: editDraft.name, label: editDraft.name } : null} onChange={(name) => updateEditName({ name })} loadOptions={erpItems.loadOptions} noun="ERP item" searchPlaceholder={t('lineItems.searchItem', 'Search item code or name…')} compact error={editErrors.name} />
           <CellInput aria-label={`Edit description for ${it.name}`} value={editDraft.description ?? ''} onChange={(e) => setEditDraft((d) => ({ ...d, description: e.target.value }))} />
-        </div> : standardPicker(editDraft, (patch) => setEditDraft((d) => ({ ...d, ...patch })), `Edit description for ${it.name}`);
+        </div> : <div className="space-y-1" data-line-row="edit">{standardPicker(editDraft, updateEditName, `Edit description for ${it.name}`, editErrors.name)}<FieldError>{editErrors.name}</FieldError></div>;
         return <span className="font-medium">{it.name}{stockItems?.find((item) => item.id === it.stock_item_id) && <span className="block font-normal text-muted-foreground">{stockItems.find((item) => item.id === it.stock_item_id)?.code}</span>}{it.description && <span className="mt-1 block font-normal text-muted-foreground">{it.description}</span>}</span>;
       },
     },
     { key: 'quantity', header: t('lineItems.quantity', 'Qty'), kind: 'number', align: 'num', size: createFormLayout ? 80 : 88, cell: (row) => {
-      if (row.kind === 'add') return <div className="space-y-1" data-add-cell><CellInput createForm numeric aria-label={t('lineItems.newItemQuantity', 'New item quantity')} placeholder="0" value={draft.quantity} onChange={(e) => { updateAddDraft({ quantity: e.target.value }); setAddErrors((p) => ({ ...p, quantity: undefined })); }} onKeyDown={handleAddKeyDown} /><FieldError>{addErrors.quantity}</FieldError></div>;
+      if (row.kind === 'add') return <div className="space-y-1" data-add-cell data-line-row="add"><CellInput createForm numeric aria-invalid={addErrors.quantity ? true : undefined} aria-label={t('lineItems.newItemQuantity', 'New item quantity')} placeholder="0" value={draft.quantity} onChange={(e) => { updateAddDraft({ quantity: e.target.value }); setAddErrors((p) => ({ ...p, quantity: undefined })); }} /><FieldError>{addErrors.quantity}</FieldError></div>;
       const it = row.item;
-      return editable && editingId === it.id ? <div className="space-y-1"><CellInput disabled={!valuesEditable} numeric aria-label={`Edit quantity for ${it.name}`} value={editDraft.quantity} onChange={(e) => { setEditDraft((d) => ({ ...d, quantity: e.target.value })); setEditErrors((p) => ({ ...p, quantity: undefined })); }} /><FieldError>{editErrors.quantity}</FieldError></div> : Number(it.quantity);
+      return editable && editingId === it.id ? <div className="space-y-1" data-line-row="edit"><CellInput disabled={!valuesEditable} numeric aria-invalid={editErrors.quantity ? true : undefined} aria-label={`Edit quantity for ${it.name}`} value={editDraft.quantity} onChange={(e) => { setEditDraft((d) => ({ ...d, quantity: e.target.value })); setEditErrors((p) => ({ ...p, quantity: undefined })); }} /><FieldError>{editErrors.quantity}</FieldError></div> : Number(it.quantity);
     } },
     // #2485: a rupiah price needs 13 characters (1.380.000.000) beside its prefix, so the create form gives the price
     // column that room and pads the input only as far as the currency symbol is wide. The create form's columns sum to
@@ -292,18 +331,18 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
     // Requesters whose prices are hidden never receive a price editor or price-bearing column.
     ...(!maySeePrices ? [] : [
     { key: 'rate', header: t('lineItems.unitPrice', 'Unit price'), kind: 'money', align: 'num', size: createFormLayout ? 164 : 150, cell: (row) => {
-      if (row.kind === 'add') return <div className="space-y-1" data-add-cell>
+      if (row.kind === 'add') return <div className="space-y-1" data-add-cell data-line-row="add">
         <div className="relative">
           {currencyKnown && <span aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-control text-muted-foreground">{currencySymbol(currency)}</span>}
-          <CellInput createForm numeric aria-label={t('lineItems.newItemUnitPrice', 'New item unit price')} placeholder="0" ref={addRateMask.ref} value={draft.rate} onChange={addRateMask.onChange} onKeyDown={handleAddKeyDown} className={currencyKnown ? (currencySymbol(currency).length <= 2 ? 'pl-8' : 'pl-11') : undefined} />
+          <CellInput createForm numeric aria-invalid={addErrors.rate ? true : undefined} aria-label={t('lineItems.newItemUnitPrice', 'New item unit price')} placeholder="0" ref={addRateMask.ref} value={draft.rate} onChange={addRateMask.onChange} className={currencyKnown ? (currencySymbol(currency).length <= 2 ? 'pl-8' : 'pl-11') : undefined} />
         </div>
         <FieldError>{addErrors.rate}</FieldError>
       </div>;
       const it = row.item;
-      return editable && editingId === it.id ? <div className="space-y-1"><CellInput disabled={!valuesEditable} numeric aria-label={`Edit unit price for ${it.name}`} ref={editRateMask.ref} value={editDraft.rate} onChange={editRateMask.onChange} /><FieldError>{editErrors.rate}</FieldError></div> : !maySeePrices ? unknownAmount : it.rate == null ? '—' : currencyKnown ? formatCurrency(Number(it.rate), currency) : unknownAmount;
+      return editable && editingId === it.id ? <div className="space-y-1" data-line-row="edit"><CellInput disabled={!valuesEditable} numeric aria-invalid={editErrors.rate ? true : undefined} aria-label={`Edit unit price for ${it.name}`} ref={editRateMask.ref} value={editDraft.rate} onChange={editRateMask.onChange} /><FieldError>{editErrors.rate}</FieldError></div> : !maySeePrices ? unknownAmount : it.rate == null ? '—' : currencyKnown ? formatCurrency(Number(it.rate), currency) : unknownAmount;
     } }] as Column<LineTableRow>[]),
     ...(!maySeePrices ? [] : [{ key: 'amount', header: t('lineItems.lineTotal', 'Line total'), kind: 'money', keepWhenBlank: true, align: 'num', size: createFormLayout ? 146 : 150, cell: (row) => {
-      if (row.kind === 'add') return <span data-add-cell aria-label={t('lineItems.newLineTotal', 'New line total')} className="tabular inline-flex h-[var(--control-height)] items-center text-muted-foreground">{addLineAmountLabel}</span>;
+      if (row.kind === 'add') return <span data-add-cell role="group" aria-label={t('lineItems.newLineTotal', 'New line total')} className="tabular inline-flex h-[var(--control-height)] items-center text-muted-foreground">{addLineAmountLabel}</span>;
       const it = row.item;
       const amount = editable && editingId === it.id
         ? itemsNetTotal([{ quantity: parseMoneyInputAtScale(editDraft.quantity, 2), rate: parseMoneyInputAtScale(editDraft.rate, 2) }])
@@ -312,9 +351,9 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
     } }] as Column<LineTableRow>[]),
   ];
   if (editable) columns.push({ key: 'actions', header: createFormLayout ? <span className="sr-only">{t('lineItems.rowActions', 'Row actions')}</span> : t('lineItems.rowActions', 'Row actions'), kind: 'actions', size: createFormLayout ? 120 : 150, cell: (row) => {
-    if (row.kind === 'add') return <div className="flex flex-col gap-1" data-add-cell><div className="flex h-[var(--control-height)] items-center"><Button size="sm" variant="outline" aria-label={t('lineItems.addLineItem', 'Add line item')} disabled={!draft.name.trim()} loading={busy} onClick={() => void submitAdd()}><Icon name="plus" />{t('lineItems.add', 'Add')}</Button></div>{addMutationError && <p role="alert" className="text-sm text-destructive-text">{addMutationError.headline}. {addMutationError.detail}</p>}</div>;
+    if (row.kind === 'add') return <div className="flex flex-col gap-1" data-add-cell data-line-row="add"><div className="flex h-[var(--control-height)] items-center"><Button size="sm" variant="outline" aria-label={t('lineItems.addLineItem', 'Add line item')} disabled={!draft.name.trim()} loading={busy} onClick={() => void submitAdd()}><Icon name="plus" />{t('lineItems.add', 'Add')}</Button></div>{addMutationError && <p role="alert" className="text-sm text-destructive-text">{addMutationError.headline}. {addMutationError.detail}</p>}</div>;
     const it = row.item;
-    return editingId === it.id ? <div className="flex flex-col gap-1"><div className="flex gap-1"><Button size="sm" variant="primary" loading={busy} onClick={() => void submitEdit(it.id)}>{t('lineItems.save', 'Save')}</Button><Button size="sm" variant="ghost" onClick={() => { setEditingId(null); setEditMutationError(null); }}>{t('lineItems.cancel', 'Cancel')}</Button></div>{editMutationError && <p role="alert" className="text-sm text-destructive-text">{editMutationError.headline}. {editMutationError.detail}</p>}</div> : <div className="flex gap-1"><Button size="sm" variant="ghost" aria-label={`Edit ${it.name}`} onClick={() => startEdit(it)}>{t('lineItems.edit', 'Edit')}</Button><Button size="sm" variant="ghost" iconOnly aria-label={`Remove ${it.name}`} onClick={() => { setDeleteMutationError(null); setDeleteTarget(it); }}><Icon name="x" /></Button></div>;
+    return editingId === it.id ? <div className="flex flex-col gap-1" data-line-row="edit"><div className="flex gap-1"><Button size="sm" variant="primary" loading={busy} onClick={() => void submitEdit(it.id)}>{t('lineItems.save', 'Save')}</Button><Button size="sm" variant="ghost" onClick={() => closeEdit(it.id)}>{t('lineItems.cancel', 'Cancel')}</Button></div>{editMutationError && <p role="alert" className="text-sm text-destructive-text">{editMutationError.headline}. {editMutationError.detail}</p>}</div> : <div className="flex gap-1"><Button size="sm" variant="ghost" data-edit-line={it.id} aria-label={`Edit ${it.name}`} onClick={() => startEdit(it)}>{t('lineItems.edit', 'Edit')}</Button><Button size="sm" variant="ghost" iconOnly aria-label={`Remove ${it.name}`} onClick={() => { setDeleteMutationError(null); setDeleteTarget(it); }}><Icon name="x" /></Button></div>;
   } });
   const estimatedTotalValue = !currencyKnown ? unknownAmount : estimatedTotal === null ? '—' : formatCurrency(estimatedTotal, currency);
   const columnsTotal = { amount: estimatedTotalValue };
@@ -335,7 +374,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       {actionsColumn && <div className="w-full">{actionsColumn.cell(row)}</div>}
     </>;
   } : undefined;
-  return <Card className={'mb-4' + (createFormLayout ? ' [&_td:has([data-add-cell])]:align-top' : '')} data-testid="line-items-section">
+  return <Card ref={sectionRef} onKeyDown={handleRowKeyDown} className={'mb-4' + (createFormLayout ? ' [&_td:has([data-add-cell])]:align-top' : '')} data-testid="line-items-section">
     <CardHead className={createFormLayout && isDesktop ? 'px-[var(--table-cell-inset)]!' : undefined}>{t('lineItems.heading', 'Line items')}</CardHead>
     <DataTable embedded rows={tableRows} columns={columns} rowKey={(row) => row.id} tableId="procurement-line-items" accessibleName={t('lineItems.heading', 'Line items')}
       state={items.length === 0 && !addRowInTable ? 'empty' : undefined} emptyTitle={editable ? t('lineItems.emptyEditable', 'No line items yet. Add one below.') : t('lineItems.empty', 'No line items yet.')}
@@ -346,11 +385,11 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       <span className="text-right">{estimatedTotalValue}</span>
     </div>}
     {editable && !addRowInTable && <CardPad>
-      <div className={`grid grid-cols-1 gap-3 ${maySeePrices ? 'sm:grid-cols-[minmax(180px,1fr)_100px_150px_auto]' : 'sm:grid-cols-[minmax(180px,1fr)_100px_auto]'} sm:items-start`} data-testid="line-item-add-row">
-        <div>{erpItems ? <div className="space-y-2"><Combobox searchSurface="erp-item-picker" module="procurement" label={t('lineItems.erpItem', 'ERP item')} value={draft.name || null} selectedOption={draft.name ? { value: draft.name, label: draft.name } : null} onChange={(name) => { updateAddDraft({ name }); setAddErrors((p) => ({ ...p, name: undefined })); }} loadOptions={erpItems.loadOptions} noun="ERP item" placeholder={t('lineItems.selectItem', 'Select or search item…')} searchPlaceholder={t('lineItems.searchItem', 'Search item code or name…')} required compact error={addErrors.name} /><CellInput aria-label={t('lineItems.newItemDescription', 'New item description')} placeholder={t('lineItems.describeItem', 'Describe the work or goods…')} value={draft.description ?? ''} onChange={(e) => updateAddDraft({ description: e.target.value })} /></div> : <div className="space-y-1">{standardPicker(draft, updateAddDraft, t('lineItems.newItemDescription', 'New item description'))}<FieldError>{addErrors.name}</FieldError></div>}</div>
-        <div><CellInput numeric aria-label={t('lineItems.newItemQuantity', 'New item quantity')} placeholder="0" value={draft.quantity} onChange={(e) => { updateAddDraft({ quantity: e.target.value }); setAddErrors((p) => ({ ...p, quantity: undefined })); }} /><FieldError>{addErrors.quantity}</FieldError></div>
-        {maySeePrices && <div><CellInput numeric aria-label={t('lineItems.newItemUnitPrice', 'New item unit price')} placeholder="0" ref={addRateMask.ref} value={draft.rate} onChange={addRateMask.onChange} /><FieldError>{addErrors.rate}</FieldError></div>}
-        <div className="flex items-center gap-3"><span aria-label={t('lineItems.newLineTotal', 'New line total')} className="tabular text-muted-foreground">{(() => { const qty = parseMoneyInputAtScale(draft.quantity, 2); const rate = parseMoneyInputAtScale(draft.rate, 2); const amount = itemsNetTotal([{ quantity: qty, rate }]); return amount === null ? '—' : currencyKnown ? formatCurrencyCents(amount, currency) : unknownAmount; })()}</span><Button size="sm" variant="outline" aria-label={t('lineItems.addLineItem', 'Add line item')} disabled={!draft.name.trim()} loading={busy} onClick={() => void submitAdd()}><Icon name="plus" />{t('lineItems.add', 'Add')}</Button></div>
+      <div className={`grid grid-cols-1 gap-3 ${maySeePrices ? 'sm:grid-cols-[minmax(180px,1fr)_100px_150px_auto]' : 'sm:grid-cols-[minmax(180px,1fr)_100px_auto]'} sm:items-start`} data-testid="line-item-add-row" data-line-row="add">
+        <div>{erpItems ? <div className="space-y-2"><Combobox searchSurface="erp-item-picker" module="procurement" label={t('lineItems.erpItem', 'ERP item')} value={draft.name || null} selectedOption={draft.name ? { value: draft.name, label: draft.name } : null} onChange={(name) => updateAddName({ name })} loadOptions={erpItems.loadOptions} noun="ERP item" placeholder={t('lineItems.selectItem', 'Select or search item…')} searchPlaceholder={t('lineItems.searchItem', 'Search item code or name…')} required compact error={addErrors.name} /><CellInput aria-label={t('lineItems.newItemDescription', 'New item description')} placeholder={t('lineItems.describeItem', 'Describe the work or goods…')} value={draft.description ?? ''} onChange={(e) => updateAddDraft({ description: e.target.value })} /></div> : <div className="space-y-1">{standardPicker(draft, updateAddName, t('lineItems.newItemDescription', 'New item description'), addErrors.name)}<FieldError>{addErrors.name}</FieldError></div>}</div>
+        <div><CellInput numeric aria-invalid={addErrors.quantity ? true : undefined} aria-label={t('lineItems.newItemQuantity', 'New item quantity')} placeholder="0" value={draft.quantity} onChange={(e) => { updateAddDraft({ quantity: e.target.value }); setAddErrors((p) => ({ ...p, quantity: undefined })); }} /><FieldError>{addErrors.quantity}</FieldError></div>
+        {maySeePrices && <div><CellInput numeric aria-invalid={addErrors.rate ? true : undefined} aria-label={t('lineItems.newItemUnitPrice', 'New item unit price')} placeholder="0" ref={addRateMask.ref} value={draft.rate} onChange={addRateMask.onChange} /><FieldError>{addErrors.rate}</FieldError></div>}
+        <div className="flex items-center gap-3"><span role="group" aria-label={t('lineItems.newLineTotal', 'New line total')} className="tabular text-muted-foreground">{(() => { const qty = parseMoneyInputAtScale(draft.quantity, 2); const rate = parseMoneyInputAtScale(draft.rate, 2); const amount = itemsNetTotal([{ quantity: qty, rate }]); return amount === null ? '—' : currencyKnown ? formatCurrencyCents(amount, currency) : unknownAmount; })()}</span><Button size="sm" variant="outline" aria-label={t('lineItems.addLineItem', 'Add line item')} disabled={!draft.name.trim()} loading={busy} onClick={() => void submitAdd()}><Icon name="plus" />{t('lineItems.add', 'Add')}</Button></div>
       </div>
       {addMutationError && <p role="alert" className="mt-2 text-sm text-destructive-text">{addMutationError.headline}. {addMutationError.detail}</p>}
     </CardPad>}

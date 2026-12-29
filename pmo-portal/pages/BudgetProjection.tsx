@@ -1,5 +1,5 @@
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -76,13 +76,15 @@ function projectionTone(row: BudgetProjectionCellRow): 'neutral' | 'won' | 'warn
   return 'neutral';
 }
 
+const ALL_YEARS_PARAM = 'all';
 const scopeToken = (scope: BudgetProjectionScope) => JSON.stringify(scope);
 
 export default function BudgetProjection({ projectId, orgId, budgetVersionId, projectStartDate, projectEndDate, budgetMode, approvedBudgetYears, currency, budgetCurrency, canEdit, committedByCategory, canReadCommitments, ledgerBasis, onAdjustInDraft, onExport }: BudgetProjectionProps) {
   const { t } = useTranslation('finance');
   const pmoBasis = ledgerBasis === 'pmo';
   const [searchParams, setSearchParams] = useSearchParams();
-  const [selection, setSelection] = useState<{ identity: string; scope: BudgetProjectionScope } | null>(null);
+  // #2078: the chosen fiscal year lives in the address; the default scope stays out of it.
+  const requestedYear = searchParams.get('fiscalYear');
   const identity = JSON.stringify([orgId, projectId, budgetVersionId, projectStartDate, projectEndDate]);
   const mismatchedCalendarRefresh = useRef<string | null>(null);
   const calendarQuery = useQuery<BudgetProjectFiscalCalendar>({
@@ -141,18 +143,18 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
     ? t('projectDetail.budget.recordedNotFiscalYear', '{{year}} is not a fiscal year of your calendar, so spending cannot be placed in it.', { year: year ?? '' })
     : t('projectDetail.budget.recordedNoYearSplit', 'Spending is not split by year yet. See All years.');
   const currentYearOptions = years.filter((year) => currentYearNames.has(year.fiscalYear));
-  const activeSelection = selection?.identity === identity ? selection.scope : null;
-  const scope = activeSelection?.kind === 'all'
-    ? activeSelection
-    : activeSelection?.kind === 'year' && years.some((year) => year.fiscalYear === activeSelection.year)
-      ? activeSelection
-      : pmoBasis && yearsReady && calendarUnusable
+  const defaultScope: BudgetProjectionScope | null = pmoBasis && yearsReady && calendarUnusable
         ? { kind: 'all' as const }  // no accounting system and no PMO calendar: spending is not split by year, so open on All years
       : calendarMatches && yearsReady
         ? chooseDefaultBudgetProjectionScope(currentYearOptions, new Set())
         : calendarUnusable && yearsReady
           ? chooseDefaultBudgetProjectionScope(years, new Set())
           : null;
+  const scope: BudgetProjectionScope | null = requestedYear === ALL_YEARS_PARAM
+    ? { kind: 'all' }
+    : requestedYear !== null && years.some((year) => year.fiscalYear === requestedYear)
+      ? { kind: 'year', year: requestedYear }
+      : defaultScope;
   const allYears = scope?.kind === 'all';
   const fiscalYear = scope?.kind === 'year' ? scope.year : null;
   const scopeKey = scope ? scopeToken(scope) : 'unresolved';
@@ -250,6 +252,19 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
     const next = new URLSearchParams(searchParams);
     next.set('open', row.category);
     setSearchParams(next);
+  };
+  // The records are listed once, in the category's own drawer, for every year. The address keeps the fiscal year, so Back
+  // returns to this drawer and this year.
+  const recordsPointer = (category: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('budgetView');
+    next.set('open', category);
+    return (
+      <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+        {t('budgetRecords.allYears', 'The records are listed for all years together.')}
+        <Link className="touch-target rounded-sm font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" to={{ search: `?${next}` }}>{t('budgetRecords.open', 'See the records')}</Link>
+      </p>
+    );
   };
   const closeForecast = () => {
     const next = new URLSearchParams(searchParams);
@@ -416,7 +431,13 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
     const next = value === scopeToken(allYearsScope)
       ? allYearsScope
       : years.map(({ fiscalYear }) => ({ kind: 'year' as const, year: fiscalYear })).find((option) => scopeToken(option) === value);
-    if (next) setSelection({ identity, scope: next });
+    if (!next) return;
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      if (defaultScope && scopeToken(defaultScope) === value) params.delete('fiscalYear');
+      else params.set('fiscalYear', next.kind === 'all' ? ALL_YEARS_PARAM : next.year);
+      return params;
+    }, { replace: true });
   };
   const calendarMessage = pmoBasis ? null : calendarIsPending || calendarIsFetching
     ? t('projectDetail.budget.currentCalendarLoading', 'Loading the current project fiscal calendar…')
@@ -562,7 +583,7 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
           </dl>
           <section aria-labelledby="forecast-records-heading" className="space-y-2">
             <h3 id="forecast-records-heading" className="text-sm font-semibold">{t('projectDetail.budget.recordsBehindSpending', 'Records behind the spending')}</h3>
-            <p className="text-sm text-muted-foreground">{t('projectDetail.budget.ledgerRowsUnavailable', 'Transaction-level ledger records are unavailable in the project finance summary.')}</p>
+            {recordsPointer(selectedYearRow.category)}
           </section>
           <section aria-labelledby="forecast-notes-heading" className="space-y-2">
             <h3 id="forecast-notes-heading" className="text-sm font-semibold">{t('projectDetail.budget.notes', 'Notes')}</h3>
@@ -588,6 +609,10 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
               ? t('projectDetail.budget.recordedAsOf', 'As of {{date}}', { date: formatDay(selectedComparisonRow.recordedAsOf) })
               : t('projectDetail.budget.recordedDateUnknown', 'Date unavailable')}</p>
           <p className="text-sm text-muted-foreground">{t('projectDetail.budget.wholeComparisonScope', 'This is an approved-budget comparison with recorded spending across the project. It does not include cost to finish or a forecast final.')}</p>
+          {selectedComparisonRow.category && <section aria-labelledby="comparison-records-heading" className="space-y-2">
+            <h3 id="comparison-records-heading" className="text-sm font-semibold">{t('projectDetail.budget.recordsBehindSpending', 'Records behind the spending')}</h3>
+            {recordsPointer(selectedComparisonRow.category)}
+          </section>}
         </div>}
       </Drawer>
     </section>

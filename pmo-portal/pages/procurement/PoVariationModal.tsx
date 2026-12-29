@@ -4,7 +4,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
 import { NumberField, TextArea } from '@/src/components/blocks/fields';
 import { useVariationRoute } from '@/src/hooks/useSubcontract';
-import { useUsers } from '@/src/hooks/useUsers';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import type { RequestPoVariationInput, SubcontractPoPositionRow } from '@/src/lib/db/subcontracts';
 import { formatCurrency, formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -21,7 +21,7 @@ export interface PoVariationModalProps {
 const VariationRouteSummary: React.FC<{ variationId: string }> = ({ variationId }) => {
   const { t } = useTranslation('procurement');
   const route = useVariationRoute(variationId);
-  const users = useUsers();
+  const users = useProfileNames();
   if (route.isPending) return <p role="status" className="text-sm text-muted-foreground">{t('subcontract.variations.routeLoading', 'Loading the approval route…')}</p>;
   if (route.isError || !route.data) return <p role="alert" className="text-sm text-warning-foreground">{t('subcontract.variations.routeUnavailable', 'The approval route could not be loaded.')}</p>;
   const info = route.data;

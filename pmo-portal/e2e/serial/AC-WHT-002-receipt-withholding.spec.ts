@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { seedSAR, cleanupSAR, signInAdmin, signInApprover, dispatchCreateRevenue, dispatchTransitionRevenue } from './_sarHelpers';
 import { runFullSweep } from './_sweepHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { laneIncomplete } from './_laneSettings';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -16,7 +17,7 @@ const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 // Synthetic bench fixture; this is configured explicitly, never a production default.
 const PREPAID_ACCOUNT = 'Earnest Money - PSC';
 const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY && BENCH_KEY && BENCH_SECRET);
-if (FUNCTIONS_URL && !READY) throw new Error('AC-WHT-002: the served receipt lane is available but its bench dependencies are incomplete.');
+if (FUNCTIONS_URL && !READY) throw new Error(laneIncomplete('AC-WHT-002'));
 test.skip(!READY, 'AC-WHT-002 requires the local served-functions lane and throwaway ERPNext bench.');
 test.setTimeout(120_000);
 

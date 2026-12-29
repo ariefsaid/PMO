@@ -34,7 +34,7 @@ test('AC-RR-010 the equipment officer renews an expired equipment document from 
   const row = page.getByRole('row', { name: new RegExp(`${run} crane`) });
   await expect(row).toBeVisible({ timeout: 20_000 });
   await expect(row.getByText('Expired 5 days ago')).toBeVisible();
-  await row.getByRole('button', { name: `Renew ${run} permit of ${run} crane` }).click();
+  await row.getByRole('button', { name: `Renew ${run} permit of ${run} crane`, exact: true }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel(/^Expiry date/).fill(inDays(400));
   await form.getByRole('button', { name: 'Renew' }).click();

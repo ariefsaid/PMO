@@ -12,7 +12,7 @@ const NotFound: React.FC = () => {
     <AccessDenied
       variant="notFound"
       title={t('notFound.title', 'Page not found')}
-      sub={t('notFound.body', "The page you're looking for doesn't exist or has been moved.")}
+      sub={t('notFound.body', 'The page you’re looking for doesn’t exist or has been moved.')}
       backTo="/"
     />
   );

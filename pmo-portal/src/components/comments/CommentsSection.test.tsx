@@ -212,13 +212,21 @@ describe('CommentsSection', () => {
     const user = userEvent.setup();
     renderIt();
     await screen.findAllByTestId('comment-item');
-    const del = screen.getAllByRole('button', { name: 'Delete' });
+    const del = screen.getAllByRole('button', { name: /^Delete/ });
     expect(del).toHaveLength(1);
     await user.click(del[0]);
     expect(archive).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(archive.mock.calls[0][0]).toBe('c1'));
+  });
+
+  it('#2085 each Delete button names its comment', async () => {
+    const at = '2026-05-15T03:00:00Z';
+    list.mockResolvedValue([{ ...mine, created_at: at }, { ...mine, id: 'c3', body: 'Second note', created_at: at }]);
+    renderIt();
+    expect(await screen.findByRole('button', { name: /^Delete: My note, .*15/ })).toHaveTextContent(/^Delete$/);
+    expect(screen.getByRole('button', { name: /^Delete: Second note, .*15/ })).toBeInTheDocument();
   });
 
   it('AC-CMT-001 blocks posting a blank comment', async () => {
@@ -420,7 +428,7 @@ describe('CommentsSection', () => {
 
     it('closes a pending delete confirmation on a record switch', async () => {
       const { show } = mount();
-      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Delete: / }));
       expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
       show('proj2');
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());

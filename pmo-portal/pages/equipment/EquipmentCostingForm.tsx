@@ -146,6 +146,11 @@ export const EquipmentCostingForm: React.FC<{
       </FormGrid>
       <div className="mt-4 space-y-2">
         <Button type="button" variant="outline" disabled={!ready || preview.isPending} onClick={() => void runPreview()}>{t('equipment:costing.preview', 'Preview')}</Button>
+        <span role="status" className="sr-only" data-testid="costing-preview-status">
+          {rows && (rows.length > 0
+            ? t('equipment:costing.previewReady', 'Preview ready. Allocations listed: {{n}}', { n: rows.length })
+            : t('equipment:costing.previewEmpty', 'Nothing would be allocated yet'))}
+        </span>
         {rows && <DataTable<CostingPreviewRow> embedded rows={rows} columns={previewColumns} rowKey={(r) => `${r.project_id ?? 'pool'}|${r.month}|${r.category ?? ''}`}
           accessibleName={t('equipment:costing.previewLabel', 'Preview of allocations')} tableId="equipment-costing-preview"
           state={rows.length === 0 ? 'empty' : undefined}

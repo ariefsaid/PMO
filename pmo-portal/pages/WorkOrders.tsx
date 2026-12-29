@@ -1,4 +1,5 @@
 import React from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
@@ -7,7 +8,7 @@ import { useFeature } from '@/src/auth/useFeature';
 import { WorkOrdersBoard } from './work-orders/WorkOrdersBoard';
 import { ListState } from '@/src/components/blocks/ListState';
 
-const OwnerMaterialRollup = React.lazy(() => import('./workOrders/OwnerMaterialRollup').then((m) => ({ default: m.OwnerMaterialRollup })));
+const OwnerMaterialRollup = lazyWithPreload(() => import('./workOrders/OwnerMaterialRollup').then((m) => ({ default: m.OwnerMaterialRollup })));
 
 /** `/work-orders` (#2805): every work order the reader may see, with its figures; a row opens the work order. `?view=materials` (#3010) shows each one's owner-supplied material stages. */
 const WorkOrders: React.FC = () => {

@@ -13,6 +13,8 @@ vi.mock('@/src/hooks/useTaskLinkedRecords', () => ({
     data: new Map([['t1', { taskId: 't1', linkType: 'material_request', recordId: 'm1', label: 'MR-0003', status: 'fulfilled', isEndState: true, readable: true }]]),
   }),
 }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/components/comments/CommentsSection', () => ({ CommentsSection: () => null }));
 vi.mock('@/src/components/history/RecordHistory', () => ({ RecordHistory: () => null }));
 vi.mock('@/src/components/tasks/TaskProofPanel', () => ({ TaskProofPanel: () => null }));

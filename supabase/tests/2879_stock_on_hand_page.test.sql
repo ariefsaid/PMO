@@ -3,6 +3,7 @@
 -- search by code, name or tag word · tag filter · paging with the page pulled back when past the end · the summary of the WHOLE filtered set (count of balances, items, locations,
 -- central, value, tag options, location names two locations share) · AC-STK-020 cost keys only for a cost reader · AC-STK-031 tenancy · who may call it.
 -- Mutation check: mut:page_org (remove the org filter: the two-organisation cases go red) · mut:page_cost (v_cost := true: the Engineer cases go red) ·
+-- mut:hide_all (stock_can_see_cost() returns false while the organisation hides prices: the 3223 Admin, Executive, Finance and Project Manager cases go red) ·
 -- mut:page_tag (drop the tag filter: the tag case goes red) · mut:page_search (drop the search filter: the search cases go red).
 begin;
 create extension if not exists pgtap;
@@ -114,6 +115,42 @@ select ok(exists (select 1 from pg_indexes where schemaname = 'public' and index
 select is(op_codes(op_pg(null, false, null, null, 2, 2)), 'ITEM-2@YARD-B,ITEM-9@CEN', '3015 the Engineer''s page 2 (size 2) holds the same pairs as the Admin''s page 2');
 select is(op_codes(op_pg(null, false, 'item-1', null, 1, 25)), 'ITEM-10@CEN', '3015 the Engineer''s search finds the Admin''s code');
 select is(op_codes(op_pg(null, false, null, 'Client supplied', 1, 25)), 'ITEM-10@CEN', '3015 the Engineer''s tag filter finds the Admin''s code');
+
+-- 3223 the organisation hides prices from requesters: the four roles that may see cost keep the whole page, values included (mut:hide_all)
+reset role;
+insert into auth.users (id, email) values ('28790000-0000-0000-0000-0000000000a4', 'op-exec@example.com'), ('28790000-0000-0000-0000-0000000000a5', 'op-fin@example.com'), ('28790000-0000-0000-0000-0000000000a6', 'op-pm@example.com');
+insert into profiles (id, org_id, full_name, email, role, status) values
+  ('28790000-0000-0000-0000-0000000000a4', '28790000-0000-0000-0000-00000000000a', 'OP Executive', 'op-exec@example.com', 'Executive', 'active'),
+  ('28790000-0000-0000-0000-0000000000a5', '28790000-0000-0000-0000-00000000000a', 'OP Finance', 'op-fin@example.com', 'Finance', 'active'),
+  ('28790000-0000-0000-0000-0000000000a6', '28790000-0000-0000-0000-00000000000a', 'OP Project Manager', 'op-pm@example.com', 'Project Manager', 'active');
+select op_as('28790000-0000-0000-0000-0000000000a1');
+select set_config('op.open_page', op_pg(null, false, null, null, 1, 25)::text, true);   -- the Admin's page while prices are open
+select is(get_hide_prices_enabled(), false, '3223 prices start open');
+select is(set_hide_prices_enabled(true), true, '3223 the Admin hides prices from requesters');
+select op_as('28790000-0000-0000-0000-0000000000a1');
+select is(get_hide_prices_enabled(), true, '3223 Admin: prices are hidden in this organisation');
+select is(op_pg(null, false, null, null, 1, 25)->>'total_value', '117', '3223 Admin: the value total still shows');
+select is((select count(*)::int from jsonb_array_elements(op_pg(null, false, null, null, 1, 25)->'rows') r where r ? 'value_on_hand' and r ? 'avg_cost'), 5, '3223 Admin: all five rows carry a value and an average cost');
+select is(op_pg(null, false, null, null, 1, 25), current_setting('op.open_page')::jsonb, '3223 Admin: the page equals the Admin''s page while prices were open');
+select op_as('28790000-0000-0000-0000-0000000000a4');
+select is(get_hide_prices_enabled(), true, '3223 Executive: prices are hidden in this organisation');
+select is(op_pg(null, false, null, null, 1, 25)->>'total_value', '117', '3223 Executive: the value total still shows');
+select is((select count(*)::int from jsonb_array_elements(op_pg(null, false, null, null, 1, 25)->'rows') r where r ? 'value_on_hand' and r ? 'avg_cost'), 5, '3223 Executive: all five rows carry a value and an average cost');
+select is(op_pg(null, false, null, null, 1, 25), current_setting('op.open_page')::jsonb, '3223 Executive: the page equals the Admin''s page while prices were open');
+select op_as('28790000-0000-0000-0000-0000000000a5');
+select is(get_hide_prices_enabled(), true, '3223 Finance: prices are hidden in this organisation');
+select is(op_pg(null, false, null, null, 1, 25)->>'total_value', '117', '3223 Finance: the value total still shows');
+select is((select count(*)::int from jsonb_array_elements(op_pg(null, false, null, null, 1, 25)->'rows') r where r ? 'value_on_hand' and r ? 'avg_cost'), 5, '3223 Finance: all five rows carry a value and an average cost');
+select is(op_pg(null, false, null, null, 1, 25), current_setting('op.open_page')::jsonb, '3223 Finance: the page equals the Admin''s page while prices were open');
+select op_as('28790000-0000-0000-0000-0000000000a6');
+select is(get_hide_prices_enabled(), true, '3223 Project Manager: prices are hidden in this organisation');
+select is(op_pg(null, false, null, null, 1, 25)->>'total_value', '117', '3223 Project Manager: the value total still shows');
+select is((select count(*)::int from jsonb_array_elements(op_pg(null, false, null, null, 1, 25)->'rows') r where r ? 'value_on_hand' and r ? 'avg_cost'), 5, '3223 Project Manager: all five rows carry a value and an average cost');
+select is(op_pg(null, false, null, null, 1, 25), current_setting('op.open_page')::jsonb, '3223 Project Manager: the page equals the Admin''s page while prices were open');
+select op_as('28790000-0000-0000-0000-0000000000a2');
+select is(op_pg(null, false, null, null, 1, 25)->'total_value', 'null'::jsonb, '3223 the Engineer gets no value total with prices hidden');
+select is((select count(*)::int from jsonb_array_elements(op_pg(null, false, null, null, 1, 25)->'rows') r where r ? 'value_on_hand' or r ? 'avg_cost'), 0, '3223 nor a cost on any row');
+select is(op_pg(null, false, null, null, 1, 25)->>'total', '5', '3223 yet the same five balances');
 
 -- AC-STK-031 tenancy (mut:page_org)
 select op_as('28790000-0000-0000-0000-0000000000b1');

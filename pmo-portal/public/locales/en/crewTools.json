@@ -84,6 +84,16 @@
   "writtenOffHelp": "The crew now holds {{qty}} fewer.",
   "settingsError": "Coordinator settings could not be loaded.",
   "replacement": "Replacement",
+  "yourCrew": "Your crew",
+  "noOwnCrew": "No crew is yours yet. Showing {{crew}}.",
+  "usableOf": "{{usable}} usable of {{held}}",
+  "step": {
+    "with": "With {{name}}",
+    "someone": "Someone has this task",
+    "nobody": "Nobody has this task yet. Ask a Project Manager.",
+    "hidden": "You cannot see this task. Ask a Project Manager.",
+    "noTask": "No task was made. Ask a Project Manager."
+  },
   "noReplacement": "No task",
   "taskStatus": {
     "todo": "To do",

@@ -75,7 +75,7 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
       submitError={submitError}>
       <FormGrid>
         <CrewChoice label={t('crews:crew', 'Crew')} required value={crewId} onChange={setCrewId} placeholder={t('crews:pickCrew', 'Choose a crew')}
-          crews={crews.data ?? []} />
+          crews={crews.data ?? []} availableOn={{ from: start, to: end || null }} />
         <DateField label={t('crews:from', 'From')} required value={start} onChange={setStart} />
         <DateField label={t('crews:to', 'To')} value={end} onChange={setEnd} min={start} />
       </FormGrid>
@@ -225,6 +225,8 @@ export const WorkOrderRoster: React.FC = () => {
   const rosterAction = canManage && workOrderId
     ? <Button variant="outline" size="sm" onClick={() => setRostering(true)}><Icon name="plus" />{t('crews:rosterCrew', 'Roster a crew')}</Button>
     : undefined;
+  // #2956: with nothing rostered at all, the empty state carries the one button. An empty day of a rostered work order leaves it in the card's header.
+  const neverRostered = placements.data?.length === 0 && !placements.isError && roster.data?.length === 0 && !roster.isError;
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -242,7 +244,7 @@ export const WorkOrderRoster: React.FC = () => {
           empty={(
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-sm text-foreground">{t('crews:noCrewThatDay', 'No crew serves this work order that day')}</p>
-              {rosterAction}
+              {neverRostered && rosterAction}
             </div>
           )}
         >
@@ -258,7 +260,7 @@ export const WorkOrderRoster: React.FC = () => {
       )}
       {workOrderId && (
         <Card seam>
-          <CardHead actions={rosterAction}>{t('crews:placements', 'Roster placements')}</CardHead>
+          <CardHead actions={neverRostered ? undefined : rosterAction}>{t('crews:placements', 'Roster placements')}</CardHead>
           <ReadState
             query={placements}
             renderLoading={() => <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad>}

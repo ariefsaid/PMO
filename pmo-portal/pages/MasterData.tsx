@@ -1,6 +1,6 @@
 import { InsetSection } from '@/src/components/blocks/RecordSection';
 /** FR-ODC-111: the Odoo directory pages: items, units, warehouses and locations, cost accounts, and (Admin, Executive, Finance) accounts and taxes, read from PMO's mirror. */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams, Link } from 'react-router';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
@@ -19,6 +19,9 @@ import { missingForKind } from '@/src/lib/adapterSeam/odoo/kinds';
 import { formatDay, formatPercent } from '@/src/lib/format';
 
 import { DataTable, SearchMini, type Column } from '@/src/components/templates/table';
+import { SettledText } from '@/src/components/templates/table/SettledText';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { usePageSize } from '@/src/hooks/usePageSize';
 const PAGE_SIZE = 50;
 const LOCATION_CAP = 1000;   // the platform's max rows per read; more than this for one page of warehouses shows a notice
@@ -32,18 +35,13 @@ export default function MasterDataPage() {
   const may = useOdooCan();
   const { kind: param } = useParams();
   const kind = KINDS.includes(param as PageKind) ? (param as PageKind) : null;
-  const [typed, setTyped] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  // #2078: the search, page and Show inactive live in the address; defaults stay out of it.
+  const { values, setFilters } = useUrlFilters(['q', 'page', 'inactive']);
+  const search = values.q.trim();
+  const page = parsePageParam(values.page);
+  const setPage = (next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options);
   const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
-  const [includeInactive, setIncludeInactive] = useState(false);
-
-  // Search is applied 300 ms after the last keystroke; a new term or a new kind starts at page 1.
-  useEffect(() => {
-    const timer = setTimeout(() => { setSearch(typed.trim()); setPage(1); }, 300);
-    return () => clearTimeout(timer);
-  }, [typed]);
-  useEffect(() => { setPage(1); setTyped(''); setSearch(''); }, [kind]);
+  const includeInactive = values.inactive === '1';
 
   const conn = useOdooConnection(true, { poll: false }).data;
   // The mirror read runs whatever the connection state, as on dev: a disconnected org still holds its last-synced rows (see the report's carve-out evidence).
@@ -54,6 +52,7 @@ export default function MasterDataPage() {
   const enabled = Boolean(kind) && !blocked && reasons.length === 0;
   const isWarehouses = kind === 'warehouse';
   const list = useMasterRecords({ kind: kind ?? 'product', search: search || undefined, page, pageSize: pageSize, includeInactive }, enabled);
+  useClampPage(page, list.isPlaceholderData ? undefined : list.data?.total, pageSize, setPage);
   const rows = useMemo(() => list.data?.rows ?? [], [list.data]);
   // Units name the unit column of items and the parent of units; locations nest under warehouses. Both are read for the visible page only, so nothing is cut off by a row cap.
   const unitIds = useMemo(() => [...new Set(rows.map((r) => (kind === 'uom' ? r.parent_external_id : r.attrs.uom_id)).filter((v): v is string => typeof v === 'string' && v !== ''))], [rows, kind]);
@@ -109,12 +108,13 @@ export default function MasterDataPage() {
       title={showList ? t('administration:odoo.master.title', 'Odoo directories') : `${t('administration:odoo.master.title', 'Odoo directories')} · ${tabLabels[kind]}`}
       count={count}
       // The pager block under the list (#3478): one footer, padded like every list.
-      pagination={{ page, pageSize: pageSize, onPageChange: setPage, onPageSizeChange: (size: number) => { setPageSize(size); setPage(1); } }}
+      // The page size write also returns to page 1; a second write in the same event would drop it.
+      pagination={{ page, pageSize: pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
       paginationTotal={total}
       // A server page holds PAGE_SIZE rows, except the last one (the range the old pager read).
       paginationShown={Math.max(0, Math.min(pageSize, total - (page - 1) * pageSize))}
       sectionNavigation={showList ? (
-        <Tabs kind="section" items={tabs} value={kind} onChange={(k) => navigate(`/master-data/${k}`)} ariaLabel={t('administration:odoo.master.tabs', 'Directories')} idBase="odoo-master" />
+        <Tabs kind="section" items={tabs} value={kind} onChange={(k) => navigate(`/master-data/${k}${includeInactive ? '?inactive=1' : ''}`)} ariaLabel={t('administration:odoo.master.tabs', 'Directories')} idBase="odoo-master" />
       ) : undefined}
       banner={conn && (
         <OdooConnectionBanner connection={conn.connection} binding={{ status: conn.status, activated: conn.activated }}>
@@ -133,7 +133,9 @@ export default function MasterDataPage() {
         <>
           <div className="flex justify-end py-1.5">
             <div className="w-full shrink-0 sm:w-56">
-              <SearchMini aria-label={t('administration:odoo.master.search', 'Search code or name')} placeholder={t('administration:odoo.master.search', 'Search code or name')} value={typed} onChange={(e) => setTyped(e.target.value)} type="search" />
+              <SettledText key={kind} delayMs={300} value={values.q} onSettled={(q) => setFilters({ q, page: '' }, { replace: true })}>{(typed, setTyped) => (
+                <SearchMini aria-label={t('administration:odoo.master.search', 'Search code or name')} placeholder={t('administration:odoo.master.search', 'Search code or name')} value={typed} onChange={(e) => setTyped(e.target.value)} type="search" />
+              )}</SettledText>
             </div>
           </div>
 
@@ -154,7 +156,7 @@ export default function MasterDataPage() {
                     <>
                       <span>{t('administration:odoo.master.hidden', '{{inactive}} inactive · {{deleted}} deleted in Odoo', { inactive: summary.data.inactive, deleted: summary.data.tombstoned })}</span>
                       <label className="inline-flex min-h-11 items-center gap-1.5">
-                        <input type="checkbox" checked={includeInactive} onChange={(e) => { setIncludeInactive(e.target.checked); setPage(1); }} />
+                        <input type="checkbox" checked={includeInactive} onChange={(e) => setFilters({ inactive: e.target.checked ? '1' : '', page: '' })} />
                         {t('administration:odoo.master.showInactive', 'Show inactive and deleted')}
                       </label>
                     </>

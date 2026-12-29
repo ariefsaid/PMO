@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { MissingMaterialRequest } from './MissingMaterialRequest';
@@ -66,7 +67,7 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
   const units = useStockUnits(true);
   const unitCode = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, u.code])), [units.data]);
   // The unit tells two similar items apart, so it never silently drops out: a marker holds its place until the unit is known.
-  const unitOf = (unitId: string) => unitCode.get(unitId) ?? (units.isError ? t('form.unitUnavailable', 'unit unavailable') : '…');
+  const unitOf = (unitId: string) => (unitCode.has(unitId) ? stockUnitCode(unitCode.get(unitId)!, t) : undefined) ?? (units.isError ? t('form.unitUnavailable', 'unit unavailable') : '…');
   const emptyScope = scope?.tagIds?.length === 0;
   const scopeKnown = scope?.status === undefined || scope.status === 'ready';
   // An empty tag set, or an eligibility that is not final, is never searched: the hook is off and cannot fall back to every item.
@@ -74,7 +75,7 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
   const toOption = (r: { id: string; code: string; name: string; description: string | null; unit_id: string }) =>
     materialItemOption({ id: r.id, code: r.code, name: r.name, description: r.description, unit: unitOf(r.unit_id) });
   const offered = scopeKnown && !emptyScope; // nothing is offered from an eligibility that is empty or not final
-  const options = useMemo(() => (offered ? found.data?.pages.flatMap((p) => p.rows) ?? [] : []).map(toOption), [found.data, unitCode, units.isError, offered]); // eslint-disable-line react-hooks/exhaustive-deps -- toOption reads unitOf, which reads unitCode and units.isError, and both are listed
+  const options = useMemo(() => (offered ? found.data?.pages.flatMap((p) => p.rows) ?? [] : []).map(toOption), [found.data, unitCode, units.isError, offered, t]); // eslint-disable-line react-hooks/exhaustive-deps -- toOption reads unitOf, which reads unitCode and units.isError, and both are listed
   // The picked item keeps its label while the list changes under a new search.
   const [picked, setPicked] = useState<ComboboxOption | null>(null);
   const chosen = useStockItemsByIds(value && picked?.value !== value ? [value] : []);

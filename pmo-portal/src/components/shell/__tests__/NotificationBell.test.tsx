@@ -366,7 +366,10 @@ describe('NotificationBell', () => {
 
     // No menu role anywhere in the popover (F4) — aria-haspopup must not advertise 'menu' either.
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(bell).not.toHaveAttribute('aria-haspopup', 'menu');
+    // #2086: `true` means a menu too, so the bell only says whether its list is open.
+    expect(bell).not.toHaveAttribute('aria-haspopup');
+    expect(bell).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('group', { name: 'Notifications inbox' })).toBeInTheDocument();
 
     // Still a labelled, semantic list of items (kept from before).
     const list = await screen.findByRole('list', { name: /notifications/i });

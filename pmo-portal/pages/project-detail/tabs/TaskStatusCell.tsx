@@ -5,7 +5,7 @@
  * opens a native select of every status. The ADR-0056 pending-push badge rides alongside when the
  * write routes externally. Built from library parts: the ReUI Badge and the shadcn NativeSelect.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/src/components/reui/badge';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
@@ -49,6 +49,22 @@ export const TaskStatusCell: React.FC<TaskStatusCellProps> = ({ task, editable, 
     if (editing) selectRef.current?.focus();
   }, [editing]);
 
+  // #2084: a change or Esc removes the focused select, and the save then disables the button; a browser drops focus
+  // to the page both times. Give it back to the button, unless the person has moved to another control.
+  const returnFocus = useRef(false);
+  useLayoutEffect(() => {
+    const button = buttonRef.current;
+    if (editing || !button) return;
+    const active = document.activeElement;
+    if (disabled) {
+      if (active === button) returnFocus.current = true;
+      return;
+    }
+    if (!returnFocus.current) return;
+    returnFocus.current = false;
+    if (!active || active === document.body) button.focus();
+  }, [editing, disabled]);
+
   const status = !editable ? <TaskStatusBadge status={task.status} /> : editing ? (
     <NativeSelect
       ref={selectRef}
@@ -58,14 +74,15 @@ export const TaskStatusCell: React.FC<TaskStatusCellProps> = ({ task, editable, 
       disabled={disabled}
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => {
+        returnFocus.current = true;
         setEditing(false);
         onChange(task, event.target.value as TaskStatus);
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
+          returnFocus.current = true;
           setEditing(false);
-          buttonRef.current?.focus();
         }
       }}
       onBlur={() => setEditing(false)}
@@ -77,7 +94,7 @@ export const TaskStatusCell: React.FC<TaskStatusCellProps> = ({ task, editable, 
     <button
       ref={buttonRef}
       type="button"
-      aria-label={label}
+      aria-label={`${label}: ${statusLabel('task', task.status, tStatus)}`}
       disabled={disabled}
       onClick={(event) => { event.stopPropagation(); setEditing(true); }}
       className="inline-flex items-center rounded-sm outline-none max-md:min-h-11 focus-visible:ring-3 focus-visible:ring-ring/50"

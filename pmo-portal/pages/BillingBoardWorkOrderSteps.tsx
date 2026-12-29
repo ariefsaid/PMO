@@ -38,7 +38,7 @@ const Body: React.FC<{ projectId: string | null }> = ({ projectId }) => {
         return <FramedListItem key={id} inset radius="compact" surface className="text-control">
           <Link to={`/work-orders/${encodeURIComponent(id)}`} className="block min-h-11 font-medium text-primary-text hover:underline">
             {t('boardWorkOrder', 'Work order {{label}}', { label: first.workOrderLabel })}
-            <span className="ml-2 font-normal text-muted-foreground">{first.projectName}</span>
+            {first.projectName && <span className="font-normal text-muted-foreground">{' · '}{first.projectName}</span>}
           </Link>
           <ol className="mt-2 space-y-1" aria-label={first.workOrderLabel}>
             {steps.map((s) => {
@@ -46,7 +46,7 @@ const Body: React.FC<{ projectId: string | null }> = ({ projectId }) => {
               const over = stepDaysOver(s, today);
               return <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 truncate">
-                  <span className="mr-2 tabular-nums text-muted-foreground">{s.position}</span>{s.name}
+                  <span className="tabular-nums text-muted-foreground">{s.position}.</span>{' '}{s.name}
                   {status === 'current' && <span className="ml-2 text-muted-foreground">{s.assigneeName ?? (s.ownerRoleKey ? roleName(s.ownerRoleKey) : '')}</span>}
                 </span>
                 <span className="flex items-center gap-2">

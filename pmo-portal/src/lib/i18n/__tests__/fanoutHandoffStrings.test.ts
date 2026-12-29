@@ -76,7 +76,7 @@ const A9: Handoff[] = [
   ['common', 'financeCopy.ownerTeammate', 'A teammate', 'Rekan tim'],
   ['common', 'financeCopy.sharedWithOrg', 'shared with the organisation', 'dibagikan ke organisasi'],
   ['common', 'notFound.title', 'Page not found', 'Halaman tidak ditemukan'],
-  ['common', 'notFound.body', "The page you're looking for doesn't exist or has been moved.", 'Halaman yang Anda cari tidak ada atau sudah dipindahkan.'],
+  ['common', 'notFound.body', 'The page you’re looking for doesn’t exist or has been moved.', 'Halaman yang Anda cari tidak ada atau sudah dipindahkan.'],
   ['common', 'notFound.back', 'Back to Dashboard', 'Kembali ke Dasbor'],
 ];
 
@@ -93,7 +93,6 @@ const A3: Handoff[] = [
 
 /** A7 — imprest float record, procurement create currency, and the unknown-currency amount. */
 const A7: Handoff[] = [
-  ['imprest', 'detail.floatRef', 'Ref. {{id}}', 'Referensi {{id}}'],
   ['imprest', 'detail.archived', 'Archived', 'Diarsipkan'],
   // F2 (Director sitting 11-13): one sentence, no "read", and the Retry button stays — the copy
   // names what a person sees (no figure) and what is paused, instead of four sentences about a read.

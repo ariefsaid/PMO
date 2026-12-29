@@ -35,7 +35,7 @@ test('JOB-F23 an issue without the signed paper waits as a draft, and posts once
     await storekeeper.signIn(page);
     await page.goto('/stock/new/issue');
     await pickComboboxOption(page, page, /^Warehouse/, exactly(store.name));
-    await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME));
+    await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
     await pickComboboxOption(page, page, /^Work item/, exactly(`${work.item_code} - ${work.description}`));
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('4');

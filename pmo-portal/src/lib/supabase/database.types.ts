@@ -25780,6 +25780,7 @@ export type Database = {
           description: string | null
           end_date: string | null
           expense_claim_id: string | null
+          expiry_document_id: string | null
           id: string
           material_request_id: string | null
           meeting_id: string | null
@@ -25798,6 +25799,7 @@ export type Database = {
           status: Database["public"]["Enums"]["task_status"]
           task_group_id: string | null
           tombstoned_at: string | null
+          work_order_check: boolean
           work_order_id: string | null
         }
         Insert: {
@@ -25813,6 +25815,7 @@ export type Database = {
           description?: string | null
           end_date?: string | null
           expense_claim_id?: string | null
+          expiry_document_id?: string | null
           id?: string
           material_request_id?: string | null
           meeting_id?: string | null
@@ -25831,6 +25834,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["task_status"]
           task_group_id?: string | null
           tombstoned_at?: string | null
+          work_order_check?: boolean
           work_order_id?: string | null
         }
         Update: {
@@ -25846,6 +25850,7 @@ export type Database = {
           description?: string | null
           end_date?: string | null
           expense_claim_id?: string | null
+          expiry_document_id?: string | null
           id?: string
           material_request_id?: string | null
           meeting_id?: string | null
@@ -25864,6 +25869,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["task_status"]
           task_group_id?: string | null
           tombstoned_at?: string | null
+          work_order_check?: boolean
           work_order_id?: string | null
         }
         Relationships: [
@@ -25893,6 +25899,13 @@ export type Database = {
             columns: ["expense_claim_id"]
             isOneToOne: false
             referencedRelation: "expense_claims"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_expiry_document_id_fkey"
+            columns: ["expiry_document_id"]
+            isOneToOne: false
+            referencedRelation: "expiry_documents"
             referencedColumns: ["id"]
           },
           {
@@ -36079,6 +36092,11 @@ export type Database = {
           subject_id: string
           subject_kind: string
           subject_name: string
+          task_assignee_name: string
+          task_end_date: string
+          task_id: string
+          task_name: string
+          task_status: string
           type_name: string
         }[]
       }

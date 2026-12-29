@@ -1,6 +1,7 @@
 import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { supplyRiskLabel, supplyRiskPillVariant } from '@/src/lib/supplyRiskLabels';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -349,6 +350,7 @@ const Companies: React.FC = () => {
 
   return (
     <ListPage
+      firstContent={firstContentState({ isPending: state === 'loading' || (state === undefined && awaitingRows), isError: state === 'error' })}
       resultsPending={directory.isPlaceholderData}
       title={filter === 'Vendor' ? t('shell.nav.vendors', 'Suppliers') : t('companies.title', 'Companies')}
       count={directory.data ? matchCount : undefined}
@@ -561,10 +563,8 @@ const Companies: React.FC = () => {
             toast(t('companies.toast.updated', 'Company updated'), input.name, 'success');
             setFormTarget(null);
           }}
-          onError={(err) => {
-            const { headline, detail } = classifyMutationError(err);
-            toast(headline, detail, 'warning');
-          }}
+          // The form shows the reason (#3833): classifying here only records the one `save_failed` event.
+          onError={(err) => { classifyMutationError(err); }}
         />
       )}
 

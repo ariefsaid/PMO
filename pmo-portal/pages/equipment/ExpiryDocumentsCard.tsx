@@ -49,8 +49,8 @@ const empty = (d?: ExpiryDocumentRow): FormValues => ({
   location_note: d?.location_note ?? '', medical_status: d?.medical_status ?? '',
 });
 
-/** Add or edit one expiring document (#2542). Type and subject are fixed once saved; a medical type holds a status and dates only. */
-export const ExpiryDocumentForm: React.FC<{ kind: SubjectKind; subjectId: string; subjectName?: string; doc?: ExpiryDocumentRow; renew?: boolean; onClose: () => void }> = ({ kind, subjectId, subjectName, doc, renew = false, onClose }) => {
+/** Add or edit one expiring document (#2542). Type and subject are fixed once saved; a medical type holds a status and dates only. `newTypeId` fixes the type of a new one. */
+export const ExpiryDocumentForm: React.FC<{ kind: SubjectKind; subjectId: string; subjectName?: string; doc?: ExpiryDocumentRow; newTypeId?: string; renew?: boolean; onClose: () => void }> = ({ kind, subjectId, subjectName, doc, newTypeId, renew = false, onClose }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const types = useDocumentTypes(kind);
@@ -58,7 +58,7 @@ export const ExpiryDocumentForm: React.FC<{ kind: SubjectKind; subjectId: string
   const [file, setFile] = useState<File | null>(null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const form = useEntityForm<FormValues>({
-    initialValues: renew && doc ? { ...empty(doc), issued_on: '', expires_on: '' } : empty(doc), idPrefix: 'expiry-doc', requiredFields: ['type_id', 'expires_on'], module: 'expiry_documents',
+    initialValues: renew && doc ? { ...empty(doc), issued_on: '', expires_on: '' } : { ...empty(doc), ...(newTypeId ? { type_id: newTypeId } : {}) }, idPrefix: 'expiry-doc', requiredFields: ['type_id', 'expires_on'], module: 'expiry_documents',
     validate: (v) => {
       const e: Partial<Record<keyof FormValues, string>> = {};
       if (renew && doc && v.expires_on && v.expires_on <= doc.expires_on) e.expires_on = t('equipment:expiryEdit.errRenew', 'The new expiry date must be after the current one ({{date}})', { date: formatDay(doc.expires_on) });
@@ -75,7 +75,7 @@ export const ExpiryDocumentForm: React.FC<{ kind: SubjectKind; subjectId: string
   // a medical type is offered only to a role that may write medical status/date records
   const mayMedical = usePermission()('create', 'expiryDocument', { record: { kind, medical: true } });
   const typeOptions = (types.data ?? []).filter((x) => mayMedical || !x.is_medical).map((x) => ({ value: x.id, label: x.name }));
-  const typeLabel = doc ? (types.data ?? []).find((x) => x.id === doc.type_id)?.name : undefined;
+  const typeLabel = chosen?.name;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +106,7 @@ export const ExpiryDocumentForm: React.FC<{ kind: SubjectKind; subjectId: string
       <FormGrid>
         {/* Opened from a list of many people and units, the form says whose document it renews. */}
         {subjectName && <p className="col-span-full font-medium">{subjectName}</p>}
-        {doc
+        {doc || newTypeId
           ? <TextField label={t('equipment:expiryEdit.type', 'Document type')} value={typeLabel ?? ''} onChange={() => undefined} readOnly />
           : <SelectField label={t('equipment:expiryEdit.type', 'Document type')} required placeholder={t('equipment:expiryEdit.typePlaceholder', 'Choose a type')}
               options={typeOptions} {...form.fieldProps('type_id')} />}
@@ -178,7 +178,7 @@ export const ExpiryDocumentsCard: React.FC<{ kind: SubjectKind; subjectId: strin
     { key: 'file', header: t('equipment:expiryEdit.attachment', 'Attachment'),
       cell: (d) => d.attachment_path
         ? <Button variant="ghost" size="sm" onClick={() => void open(d.attachment_path as string)}>{t('equipment:expiryEdit.openFile', 'Open file')}</Button> : null },
-    { key: 'actions', header: <span className="sr-only">{t('equipment:expiryEdit.actions', 'Actions')}</span>,
+    { key: 'actions', stickyEnd: true, header: <span className="sr-only">{t('equipment:expiryEdit.actions', 'Actions')}</span>,
       cell: (d) => (canEdit(d) || canArchive(d)) ? (
         <span className="flex gap-1">
           {canEdit(d) && <Button variant="ghost" size="sm" aria-label={t('equipment:expiryEdit.editLabel', 'Edit {{name}}', { name: label(d) })} onClick={() => { safeTrack(() => { trackJobStarted('CF-EQ-5'); if (kind === 'person') trackJobStarted('CF-HR-2'); }); setEditing(d); }}>{t('equipment:expiryEdit.edit', 'Edit')}</Button>}

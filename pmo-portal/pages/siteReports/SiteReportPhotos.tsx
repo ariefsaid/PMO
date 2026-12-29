@@ -86,7 +86,7 @@ export const SiteReportPhotos: React.FC<{
           {editable && <Button variant="ghost" onClick={() => pick('other')} loading={uploadPhoto.isPending && kind === 'other'}>{t('photos.addOther', 'Other photo')}</Button>}
         </span>
       ) : undefined}>
-      {writable && <input ref={input} type="file" accept="image/*" capture="environment" className="sr-only" aria-label={t('photos.file', 'Photo file')}
+      {writable && <input ref={input} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-label={t('photos.file', 'Photo file')}
         data-testid="dsr-photo-input"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void send(f); }} />}
       {failed && (

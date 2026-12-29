@@ -752,6 +752,20 @@ describe('WorkOrdersTab — a claim is billed in PMO when no ERP owns revenue (#
     });
   });
 
+  it('#2474 a claim row shows its gross, recovery and net in the project currency', () => {
+    // Rupiah, not the platform default (USD), so a lost currency cannot pass.
+    h.projectBilling = { ...h.projectBilling, data: { ...FACTS, currency: 'IDR' } };
+    render(<MemoryRouter><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="IDR" clientId="c-1" showOrderList={false} /></ToastProvider></MemoryRouter>);
+
+    const claims = screen.getByRole('table', { name: 'Claims & down payment' });
+    const headers = within(claims).getAllByRole('columnheader');
+    const { cells } = within(claims).getAllByRole<HTMLTableRowElement>('row')[1];
+    const under = (name: string) => cells[headers.indexOf(within(claims).getByRole('columnheader', { name }))];
+    expect(under('Gross')).toHaveTextContent(/^IDR 10,000$/);
+    expect(under('DP recovery')).toHaveTextContent(/^IDR 2,000$/);
+    expect(under('Net')).toHaveTextContent(/^IDR 8,000$/);
+  });
+
   it('offers New claim, Attach evidence, Raise invoice and Withdraw to Finance with no ERP', async () => {
     const user = userEvent.setup();
     renderTab();

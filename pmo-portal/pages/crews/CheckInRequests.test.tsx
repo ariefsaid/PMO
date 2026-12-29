@@ -85,6 +85,16 @@ describe('AC-PCI-015 check-in decision queue', () => {
     expect(h.photoUrls).toHaveBeenCalledTimes(1);
     expect(h.photoUrls).toHaveBeenCalledWith(['o1/u1/a.jpg']);   // the next request has no photo: nothing more to sign, and the third is not signed
   });
+  it('#3861 the photo box says it is loading, so an empty box is not read as a failed photo', async () => {
+    let done: (urls: Record<string, string>) => void = () => undefined;
+    h.photoUrls.mockImplementation(() => new Promise((resolve) => { done = resolve; }));
+    h.requests.mockResolvedValue([row]);
+    mount();
+    expect(await screen.findByText('Loading photo…')).toBeInTheDocument();
+    done({ 'o1/u1/a.jpg': 'https://signed/o1/u1/a.jpg' });
+    expect(await screen.findByAltText(/Photo taken at clock-in by Sari Dewi/)).toBeInTheDocument();
+    expect(screen.queryByText('Loading photo…')).not.toBeInTheDocument();
+  });
   it('a request with no photo says so plainly', async () => {
     h.requests.mockResolvedValue([row2]);
     mount();

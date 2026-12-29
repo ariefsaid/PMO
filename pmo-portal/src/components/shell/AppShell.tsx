@@ -144,6 +144,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     const sameRecordBase =
       previousRecordBase?.[0] !== undefined &&
       previousRecordBase[0] === currentRecordBase?.[0];
+    const safetyDaySaved = previousPathname.current === '/safety-days/new' && pathname.startsWith('/safety-days/');
     previousPathname.current = pathname;
     const navFrom = drawerNavFromRef.current;
     drawerNavFromRef.current = null;
@@ -155,7 +156,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       mainRef.current?.scrollTo?.({ top: 0 });
       return;
     }
-    const sameRecordTabSwitch = isTabSwitchNavState(stateRef.current) && sameRecordBase;
+    const sameRecordTabSwitch = isTabSwitchNavState(stateRef.current) && (sameRecordBase || safetyDaySaved);
     if (sameRecordTabSwitch) return;
     mainRef.current?.focus();
     mainRef.current?.scrollTo?.({ top: 0 });
@@ -285,6 +286,17 @@ export const AppShell: React.FC<AppShellProps> = ({
           : '"rail header" "rail main"',
       }}
     >
+      {/* #2084: first in the DOM, so it is the first Tab stop with and without the persistent rail. */}
+      <div className="shell-skip contents print:hidden" inert={railOpen || undefined}>
+        <a
+          href="#main"
+          data-shell-skip-link
+          className="sr-only z-[1000] rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:absolute focus:left-3 focus:top-3"
+        >
+          {t('shell.skipLink.mainContent', 'Skip to main content')}
+        </a>
+      </div>
+
       {/* Persistent grid-area rail. Mount only above the breakpoint that zeroes
           --rail-w in index.css; the drawer copy below remains available on smaller screens.
           C3: inert while the mobile drawer is open so keyboard/screen-reader
@@ -305,13 +317,6 @@ export const AppShell: React.FC<AppShellProps> = ({
         style={{ gridArea: 'header' }}
         inert={railOpen || undefined}
       >
-        <a
-          href="#main"
-          data-shell-skip-link
-          className="sr-only z-[1000] rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:absolute focus:left-3 focus:top-3"
-        >
-          {t('shell.skipLink.mainContent', 'Skip to main content')}
-        </a>
         {header}
       </div>
 
@@ -325,7 +330,8 @@ export const AppShell: React.FC<AppShellProps> = ({
         // Companies toolbar search at 375px). min-w-0 lets the track constrain
         // the content so inner `overflow-x-auto` scrollers handle their own width.
         // C3: inert while the mobile drawer is open.
-        className={`${MAIN_SCROLL_CLASS} min-w-0 overflow-y-auto overflow-x-hidden bg-[hsl(var(--surface-canvas))] outline-none`}
+        // #2084: the scroll padding keeps a focused field above the docked phone bars.
+        className={`${MAIN_SCROLL_CLASS} scroll-pb-[calc(var(--phone-nav-height,0px)+var(--mobile-action-bar-height,0px))] min-w-0 overflow-y-auto overflow-x-hidden bg-[hsl(var(--surface-canvas))] outline-none`}
         style={{ gridArea: 'main' }}
         inert={railOpen || undefined}
       >

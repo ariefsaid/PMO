@@ -18,12 +18,12 @@ count with no difference at all can be posted by its own author.
 
 ## Where to find it
 
-**Stock → Documents**, then **New document → Stock count** (or **Adjustment**). A saved draft reopens
-from its document page with **Edit draft**.
+**Stock → On hand**, then **Count stock**. You can also use **Stock → Documents**, then **New document →
+Stock count** (or **Adjustment**). A saved draft reopens from its document page with **Edit draft**.
 
 ## Steps
 
-1. Open **Stock → Documents** and choose **New document → Stock count**.
+1. Open **Stock → On hand** and choose **Count stock**.
 2. Choose the **Warehouse** you are counting.
 3. On a site, yard or staging location that belongs to a project you may also pick a **Work order**
    (counts only; an adjustment has none). This is optional: the
@@ -42,7 +42,8 @@ from its document page with **Edit draft**.
 8. If **none differ from the book**, you can choose **Post count of ⟨n⟩ items** yourself (or **Save
    draft** to finish later).
 9. If **any line differs**, the page says *Another person must post this* and you can only choose **Save
-   draft**. Someone else — a Project Manager or above who did not write the sheet — opens the
+   draft**. Someone else — a Material Coordinator, or a Project Manager, Finance, Executive or Admin,
+   who did not write the sheet — opens the
    document from **Stock → Documents**, chooses **Post**, and confirms **Post this stock
    document?**. Nothing changes in stock until then.
 
@@ -66,9 +67,9 @@ from its document page with **Edit draft**.
 
 ## Common errors and what to do
 
-- **"Another person must post this: a Project Manager or above who did not write it."** — the
-  sheet is saved; ask a Project Manager, Finance, Executive or Admin who did not write it to post
-  it. You cannot post a difference yourself, and neither can the person who wrote it.
+- **"Another person must post this, not its author: …"** — the
+  sheet is saved; ask a Material Coordinator, Project Manager, Finance, Executive or Admin who did not write
+  it to post it. You cannot post a difference yourself, and neither can the person who wrote it.
 - **"Say why the stock changed."** — fill in **Reason**; a count with a difference, and every
   adjustment, needs it.
 - **"This item is already on the sheet."** — each item may appear once in a count. Put the total
@@ -108,12 +109,13 @@ diposting oleh pembuatnya sendiri.
 
 ## Di mana menemukannya
 
-**Stok → Dokumen**, lalu **Dokumen baru → Stok opname** (atau **Penyesuaian**). Draf tersimpan
-dibuka lagi dari halaman dokumennya dengan **Ubah draf**.
+**Stok → Persediaan**, lalu **Hitung stok**. Anda juga dapat memakai **Stok → Dokumen**, lalu **Dokumen
+baru → Stok opname** (atau **Penyesuaian**). Draf tersimpan dibuka lagi dari halaman dokumennya dengan
+**Ubah draf**.
 
 ## Langkah-langkah
 
-1. Buka **Stok → Dokumen** dan pilih **Dokumen baru → Stok opname**.
+1. Buka **Stok → Persediaan** dan pilih **Hitung stok**.
 2. Pilih **Gudang** yang Anda hitung.
 3. Di lokasi proyek, halaman proyek, atau area penyiapan, Anda juga boleh memilih **Perintah
    kerja**. Ini opsional: selisih hitungan dibebankan ke perintah kerja itu. Biarkan *Lokasi saja

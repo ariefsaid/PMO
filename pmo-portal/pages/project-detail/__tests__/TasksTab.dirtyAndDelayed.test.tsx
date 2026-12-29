@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
@@ -29,7 +29,9 @@ const { listState, milestoneState, mutations } = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   mutations: {
+    batch: <T,>(run: () => Promise<T>) => run(),
     create: { mutateAsync: vi.fn(), isPending: false },
+    createTree: { mutateAsync: vi.fn(), isPending: false },
     update: { mutateAsync: vi.fn(), isPending: false },
     updateStatus: { mutateAsync: vi.fn(), isPending: false },
     remove: { mutateAsync: vi.fn(), isPending: false },
@@ -110,7 +112,7 @@ const seedTasks: TaskWithRefs[] = [
     tombstoned_at: null,
     work_order_id: null,
     proof_required: false, section_id: null, task_group_id: null,
-    procurement_id: null, expense_claim_id: null, material_request_id: null,
+    procurement_id: null, expense_claim_id: null, material_request_id: null, expiry_document_id: null, work_order_check: false,
     closed_by_record_type: null, closed_by_record_status: null, closed_by_record_at: null,
     crew_tool_report_id: null,
     meeting_id: null,
@@ -138,7 +140,7 @@ const seedTasks: TaskWithRefs[] = [
     tombstoned_at: null,
     work_order_id: null,
     proof_required: false, section_id: null, task_group_id: null,
-    procurement_id: null, expense_claim_id: null, material_request_id: null,
+    procurement_id: null, expense_claim_id: null, material_request_id: null, expiry_document_id: null, work_order_check: false,
     closed_by_record_type: null, closed_by_record_status: null, closed_by_record_at: null,
     crew_tool_report_id: null,
     meeting_id: null,
@@ -251,6 +253,52 @@ describe('TasksTab legacy hash redirect (#3281) and phase/parent dirty warnings 
 
     // Confirmation dialog for unsaved changes must appear
     expect(await screen.findByText(/Discard your changes/i)).toBeInTheDocument();
+  });
+});
+
+describe('#3847 a dependency is set while the task is created', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    listState.data = seedTasks;
+    listState.isPending = false;
+    listState.isError = false;
+    realRole = 'Project Manager';
+  });
+
+  const createWithDependency = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getAllByRole('button', { name: /new task/i })[0]);
+    const dialog = await screen.findByRole('dialog', { name: /new task/i });
+    await user.type(within(dialog).getByLabelText(/task name/i), 'Follow-up');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Add a dependency' }));
+    await user.click(await screen.findByRole('option', { name: /Top task 1/ }));
+    await user.click(within(dialog).getByRole('button', { name: /create task/i }));
+  };
+
+  it('saves the edge from the id the new task was created with', async () => {
+    renderTab();
+    await createWithDependency(userEvent.setup());
+    await waitFor(() => expect(mutations.addDependency.mutateAsync).toHaveBeenCalledOnce());
+    const created = mutations.create.mutateAsync.mock.calls[0][0] as { id: string; name: string };
+    expect(created.name).toBe('Follow-up');
+    expect(created.id).toBeTruthy();
+    expect(mutations.addDependency.mutateAsync).toHaveBeenCalledWith({ taskId: created.id, dependsOnId: 'task-1' });
+  });
+
+  it('says the task was saved but its dependency was not, and closes so a second press cannot create it twice', async () => {
+    mutations.addDependency.mutateAsync.mockRejectedValueOnce(new Error('offline'));
+    renderTab();
+    await createWithDependency(userEvent.setup());
+    expect(await screen.findByText('Task created, but not every dependency was saved')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /new task/i })).not.toBeInTheDocument();
+    expect(mutations.create.mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it('an Engineer, whom the database refuses a dependency, is not offered one on a new task', async () => {
+    realRole = 'Engineer';
+    renderTab();
+    await userEvent.setup().click(screen.getAllByRole('button', { name: /new task/i })[0]);
+    const dialog = await screen.findByRole('dialog', { name: /new task/i });
+    expect(within(dialog).queryByRole('combobox', { name: 'Add a dependency' })).not.toBeInTheDocument();
   });
 });
 

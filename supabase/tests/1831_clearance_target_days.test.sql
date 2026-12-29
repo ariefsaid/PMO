@@ -287,8 +287,9 @@ insert into expiry_documents (id, org_id, subject_kind, person_id, type_id, issu
 select pg_temp.as_user('b02');
 select is(pg_temp.rows_for('28310000-0000-0000-0000-000000000e07', '28310000-0000-0000-0000-000000000c04'), 0,
   'AC-CTD-008 a manager sees a done medical item as done (not due, not overdue)');
-select is((select overdue from person_clearance_due() where person_id = '28310000-0000-0000-0000-000000000e08' and item_id = '28310000-0000-0000-0000-000000000c04'), true,
-  'AC-CTD-008 an item with no document stays overdue for the manager');
+-- 3121: a manager without the medical right gets no line for a medical item, so a line cannot tell whether a document exists.
+select is(pg_temp.rows_for('28310000-0000-0000-0000-000000000e08', '28310000-0000-0000-0000-000000000c04'), 0,
+  'AC-CTD-008 a medical item with no document gives that manager no line either');
 select is((select count(*)::int from expiry_documents where id = '28310000-0000-0000-0000-000000000f02'), 0,
   'AC-CTD-008 the manager still reads no medical document');
 reset role;
