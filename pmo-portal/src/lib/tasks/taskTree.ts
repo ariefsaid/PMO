@@ -1,4 +1,5 @@
 import type { ProjectTabTask } from '@/src/lib/db/tasks';
+import { leafPercent, planOf, type PlannedTask, type PlanSpan } from './taskBaseline';
 
 /** The fields the counting rule reads. */
 export interface CountableTask {
@@ -119,19 +120,17 @@ export function collectDescendants(taskId: string, tasks: ProjectTabTask[]): Set
 export interface TaskRollup {
   leafCount: number;
   doneCount: number;
-  /** Done leaves / leaves, 0-100. */
+  /** #1574: the plain average of the leaves' percents, 0-100. With no percent typed it is done leaves over leaves. */
   pct: number;
   start: string | null;
   end: string | null;
+  /** #1574: the span of the leaves' baselines. Absent when no leaf has one. */
+  plan?: PlanSpan;
   /** All leaves Done → Done; any Blocked → Blocked; any started → In Progress; else To Do. */
   status: 'To Do' | 'In Progress' | 'Blocked' | 'Done';
 }
 
-interface RollupInput extends CountableTask {
-  status: string;
-  start_date: string | null;
-  end_date: string | null;
-}
+type RollupInput = CountableTask & PlannedTask;
 
 /**
  * The roll-up of every task that has a live child, keyed by task id, over the project's WHOLE task list (never a
@@ -155,9 +154,10 @@ export function buildRollups<T extends RollupInput>(tasks: readonly T[]): Map<st
     out.set(id, {
       leafCount: leaves.length,
       doneCount: done,
-      pct: leaves.length ? (done * 100) / leaves.length : 0,
+      pct: leaves.length ? leaves.reduce((sum, l) => sum + leafPercent(l), 0) / leaves.length : 0,
       start: starts[0] ?? null,
       end: ends[ends.length - 1] ?? null,
+      plan: planOf(leaves),
       status: leaves.length > 0 && done === leaves.length ? 'Done'
         : leaves.some((l) => l.status === 'Blocked') ? 'Blocked'
           : leaves.some((l) => l.status === 'In Progress' || l.status === 'Done') ? 'In Progress' : 'To Do',

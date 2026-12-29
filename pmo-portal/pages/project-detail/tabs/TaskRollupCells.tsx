@@ -2,7 +2,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Progress } from '@/src/components/shadcn/progress';
-import { formatDay, formatDayRange } from '@/src/lib/format';
+import { formatDay, formatDayRange, formatDayRangeCompact } from '@/src/lib/format';
+import { leafPercent, planOfRow } from '@/src/lib/tasks/taskBaseline';
+import type { ProjectTabTask } from '@/src/lib/db/tasks';
 import type { TaskRollup } from '@/src/lib/tasks/taskTree';
 
 /** A parent's dates: the span of its leaves. */
@@ -22,7 +24,7 @@ export function ProgressMark({ value, label, title }: { value: number; label: st
   </span>;
 }
 
-/** A parent's progress: done subtasks out of all, never its own status. */
+/** A parent's progress: the average of its subtasks' percents (#1574), never its own status. */
 export function RollupProgress({ rollup }: { rollup: TaskRollup }) {
   const { t } = useTranslation('project');
   return <ProgressMark
@@ -30,4 +32,21 @@ export function RollupProgress({ rollup }: { rollup: TaskRollup }) {
     label={t('projectDetail.tasks.tree.progress', 'Subtask progress')}
     title={t('projectDetail.tasks.tree.progressTip', '{{done}} of {{total}} subtasks done. A task with subtasks takes its status from them.', { done: rollup.doneCount, total: rollup.leafCount })}
   />;
+}
+
+/** #1574, phone rows: the percent as a bar (a parent already shows its own), and under it the plan against now. */
+export function PhoneSchedule({ task, rollup }: { task: ProjectTabTask; rollup?: TaskRollup }) {
+  const { t } = useTranslation('project');
+  const plan = planOfRow(task, rollup);
+  const start = rollup ? rollup.start : task.start_date ?? task.end_date;
+  const end = rollup ? rollup.end : task.end_date ?? task.start_date;
+  return <>
+    {!rollup && <ProgressMark value={leafPercent(task)} label={t('projectDetail.baseline.complete', 'Complete')} />}
+    {plan && <span className="w-full text-muted-foreground tabular-nums">
+      {[
+        t('projectDetail.baseline.phonePlan', 'Plan {{range}}', { range: formatDayRangeCompact(plan.start, plan.end) }),
+        start && end && t('projectDetail.baseline.phoneNow', 'Now {{range}}', { range: formatDayRangeCompact(start, end) }),
+      ].filter(Boolean).join(' · ')}
+    </span>}
+  </>;
 }

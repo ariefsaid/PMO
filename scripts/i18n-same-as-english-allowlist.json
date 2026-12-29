@@ -7,6 +7,7 @@
   ],
   "values": [
     { "value": "Status", "reason": "an Indonesian word with the same spelling (KBBI: status)" },
+    { "value": "Baseline", "reason": "a term Indonesian planners use as written (approved text of #1574)" },
     { "value": "Email", "reason": "a term Indonesian uses as written (brief 11-13 allowlist)" },
     { "value": "Total", "reason": "an Indonesian word with the same spelling (KBBI: total)" },
     { "value": "Internal", "reason": "an Indonesian word with the same spelling (KBBI: internal)" },

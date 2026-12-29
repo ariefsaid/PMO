@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import {
   PLATFORM_CURRENCY, completionPct, currencySymbol, formatCompactCurrency, formatCurrency, parseMoneyInput, pct, formatDate, formatDayRange, formatDayRangeShort,
+  formatDayRangeCompact,
   formatCurrencyCents, formatCurrencyFine, formatNumber, formatNumberMax2, formatPercent,
   formatDateTime, formatDayMonth, formatExactMoney, formatMonthDay,
   formatMonthYear, formatUtcDayMonthYear, formatUtcMonthYear, formatUtcMonthYearFull, formatWeekday, formatWeekdayMonthDay,
@@ -337,5 +338,15 @@ describe('completionPct', () => {
     expect(completionPct(42.4)).toBe(42);
     expect(completionPct(100)).toBe(100);
     expect(completionPct(0)).toBe(0);
+  });
+});
+
+describe('formatDayRangeCompact (#1574)', () => {
+  const now = new Date('2027-05-01T00:00:00Z');
+  it('names a month once, one day once, and falls back to the short range over two months', () => {
+    expect(formatDayRangeCompact('2027-03-08', '2027-03-19', now)).toBe('8 – 19 Mar');
+    expect(formatDayRangeCompact('2027-03-08', '2027-03-08', now)).toBe('8 Mar');
+    expect(formatDayRangeCompact('2027-03-22', '2027-04-02', now)).toBe('22 Mar – 2 Apr');
+    expect(formatDayRangeCompact('2026-03-08', '2026-03-19', now)).toBe('8 – 19 Mar 2026');
   });
 });
