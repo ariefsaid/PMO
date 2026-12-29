@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
-import { BackBar } from '@/src/components/shell';
+import { CreateShell } from '@/src/components/templates/CreateShell';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
@@ -426,8 +426,7 @@ export default function ProcurementCreate() {
 
   if (!have) {
     return (
-      <div className="mx-auto w-full max-w-[880px] pb-6">
-        <BackBar label={backLabel} onBack={backToProcurement} />
+      <CreateShell backLabel={backLabel} onBack={backToProcurement}>
         <ProcurementIntake
           choices={choices}
           onChoose={choose}
@@ -443,7 +442,7 @@ export default function ProcurementCreate() {
           onDiscard={() => { const leave = pendingLeave; setPendingLeave(null); leave?.(); }}
           onKeepEditing={() => setPendingLeave(null)}
         />
-      </div>
+      </CreateShell>
     );
   }
 
@@ -487,13 +486,13 @@ export default function ProcurementCreate() {
   const cancelCreate = canCaptureDocuments && !readOrigin(location.search) ? changeType : backToProcurement;
 
   return (
-    <div className="mx-auto w-full max-w-[880px] pb-24 sm:pb-6">
-      <BackBar label={backLabel} onBack={backToProcurement} />
-      <form id="procurement-create-form" className="mx-auto w-full max-w-[880px]" onSubmit={submit} onKeyDown={showMissingOnEnter} noValidate>
-        <header className="mb-6 flex items-center justify-between gap-4 border-b border-border pb-4">
-          <h1 className="text-page font-bold tracking-[-0.02em]">{t('heading', 'New procurement')}</h1>
-          {canCaptureDocuments && <Button type="button" variant="outline" onClick={changeType}>{t('changeType', 'Change type')}</Button>}
-        </header>
+    <CreateShell
+      backLabel={backLabel}
+      onBack={backToProcurement}
+      title={t('heading', 'New procurement')}
+      action={canCaptureDocuments ? <Button type="button" variant="outline" onClick={changeType}>{t('changeType', 'Change type')}</Button> : undefined}
+    >
+      <form id="procurement-create-form" onSubmit={submit} onKeyDown={showMissingOnEnter} noValidate>
         {/* Both panels share the item table's cell inset, so every field, heading and cell starts on one edge. */}
         <Card className="mb-4 md:mb-6">
           <CardHead className="px-[var(--table-cell-inset)]!">{t('details', 'Procurement details')}</CardHead>
@@ -598,7 +597,7 @@ export default function ProcurementCreate() {
             if (lines.length === 0 || (!linePlanningOn && !showWorkOrders && messages.length === 0)) return null;
             const requestWo = attribution.workOrderId ? woOptions.find((wo) => wo.id === attribution.workOrderId) : undefined;
             return (
-              <Card data-testid="line-plan-section" className="mb-4">
+              <Card data-testid="line-plan-section" className="mb-4 md:mt-6">
                 <CardHead>{tp('linePlanning.heading', 'Line planning')}</CardHead>
                 <LinePlanTable
                   lines={lines}
@@ -640,6 +639,6 @@ export default function ProcurementCreate() {
         onDiscard={() => { const leave = pendingLeave; setPendingLeave(null); leave?.(); }}
         onKeepEditing={() => setPendingLeave(null)}
       />
-    </div>
+    </CreateShell>
   );
 }
