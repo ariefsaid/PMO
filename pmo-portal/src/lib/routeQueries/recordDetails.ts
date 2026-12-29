@@ -1,5 +1,6 @@
 import { repositories } from '@/src/lib/repositories';
 import { procurementDetailKey } from '@/src/hooks/procurementQueryKeys';
+import type { ActivityCursor } from '@/src/lib/db/crmActivities';
 
 /**
  * The first read of each detail page, built once so the route preload and the page hook share one key and one
@@ -90,6 +91,18 @@ export const contactMeetingsQuery = (orgId: string | undefined, contactId: strin
   queryKey: ['contact-meetings', orgId, contactId] as const,
   queryFn: ({ pageParam }: { pageParam: number }) => repositories.meeting.listForContact(contactId as string, pageParam),
   initialPageParam: 0,
+});
+
+export const contactActivitiesQuery = (orgId: string | undefined, contactId: string | null | undefined) => ({
+  queryKey: ['crm-activities', orgId, contactId] as const,
+  queryFn: ({ pageParam }: { pageParam: ActivityCursor | null }) => repositories.contact.listActivitiesPage(contactId as string, pageParam),
+  initialPageParam: null,
+});
+
+export const companyActivitiesQuery = (orgId: string | undefined, companyId: string | undefined) => ({
+  queryKey: ['crm-activities', 'by-company', orgId, companyId] as const,
+  queryFn: ({ pageParam }: { pageParam: ActivityCursor | null }) => repositories.contact.listActivitiesForCompanyPage(companyId as string, pageParam),
+  initialPageParam: null,
 });
 
 export const userViewQuery = (orgId: string | undefined, id: string | undefined) => ({
