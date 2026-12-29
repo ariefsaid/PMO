@@ -42,7 +42,8 @@ from its document page with **Edit draft**.
 8. If **none differ from the book**, you can choose **Post count of ⟨n⟩ items** yourself (or **Save
    draft** to finish later).
 9. If **any line differs**, the page says *Another person must post this* and you can only choose **Save
-   draft**. Someone else — a Project Manager or above who did not write the sheet — opens the
+   draft**. Someone else — a Material Coordinator, or a Project Manager, Finance, Executive or Admin,
+   who did not write the sheet — opens the
    document from **Stock → Documents**, chooses **Post**, and confirms **Post this stock
    document?**. Nothing changes in stock until then.
 
@@ -66,9 +67,9 @@ from its document page with **Edit draft**.
 
 ## Common errors and what to do
 
-- **"Another person must post this: a Project Manager or above who did not write it."** — the
-  sheet is saved; ask a Project Manager, Finance, Executive or Admin who did not write it to post
-  it. You cannot post a difference yourself, and neither can the person who wrote it.
+- **"Another person must post this, not its author: …"** — the
+  sheet is saved; ask a Material Coordinator, Project Manager, Finance, Executive or Admin who did not write
+  it to post it. You cannot post a difference yourself, and neither can the person who wrote it.
 - **"Say why the stock changed."** — fill in **Reason**; a count with a difference, and every
   adjustment, needs it.
 - **"This item is already on the sheet."** — each item may appear once in a count. Put the total

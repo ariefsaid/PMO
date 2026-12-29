@@ -74,9 +74,17 @@ test('JOB-W16 storekeeper drafts a work-order count variance and material coordi
     await expect(page.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: wo.number })).toBeVisible();
 
+    // #3852: the Storekeeper reads one holder line, and it names the roles that may post, not the author.
+    const holder = page.getByTestId('record-holder-line');
+    await expect(holder).toHaveCount(1);
+    await expect(holder).toContainText('Held by Material Coordinator');
+    await expect(holder).toContainText('Its author cannot post it.');
+    await expect(page.getByText(/Another person must post this/)).toHaveCount(0);
+
     // 2. Material coordinator posts the draft.
     await coordinator.signIn(page);
     await page.goto(documentUrl);
+    await expect(holder).toContainText('Held by Material Coordinator');
     await confirmPost(page);
 
     // 3. Goal: Material completion report for the work order shows -3 counted difference and balance 7.

@@ -230,11 +230,12 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     await waitFor(() => expect(documents.cancel).toHaveBeenCalledWith('d1'));
   });
 
-  it('FR-STK-062 the author of a draft count sees "Another person must post this", can reopen it, and has no Post', async () => {
+  it('FR-STK-062 the author of a draft count reads one line that names who posts it, can reopen it, and has no Post', async () => {
     master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
     documents.get.mockResolvedValue(countDraft());
     renderPage('Project Manager');
-    expect(await screen.findByText(/Another person must post this/)).toBeInTheDocument();
+    expect(await screen.findByText(/Its author cannot post it/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Held by|must post/)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
     // The keeper list is asked once the draft is known, so the draft's actions arrive a beat after the record.
     await userEvent.click(await screen.findByRole('button', { name: 'Edit draft' }));
@@ -251,7 +252,6 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(documents.post).toHaveBeenCalledWith('d1', 4));   // the revision on screen
     expect(screen.queryByRole('button', { name: 'Edit draft' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Another person must post this/)).not.toBeInTheDocument();
   });
 
   it('FR-STK-025 a posted count shows the counted quantity, the system quantity it stamped and the difference', async () => {
@@ -496,6 +496,27 @@ describe('StockDocumentDetail record header', () => {
     renderPage('Engineer');
     const header = await screen.findByTestId('record-header');
     expect(await within(header).findByTestId('record-holder-line')).toHaveTextContent('Held by Eka Engineer. Next: post this document.');
+  });
+
+  it('#3852 a count with a difference is held by the roles that may post it, not by its author', async () => {
+    documents.get.mockResolvedValue(countDraft());
+    renderPage('Engineer');
+    await waitFor(() => expect(screen.getByTestId('record-holder-line')).toHaveTextContent('Held by Material Coordinator, Finance, Project Manager or Executive. Next: post this document. Its author cannot post it.'));
+    expect(screen.queryByText(/Another person must post this/)).not.toBeInTheDocument();
+  });
+
+  it('#3852 a count with no difference stays with its author, who may post it', async () => {
+    documents.get.mockResolvedValue(countDraft({ lines: [{ ...countDraft().lines[0], counted_quantity: '0' }] }));
+    renderPage('Engineer');
+    await waitFor(() => expect(screen.getByTestId('record-holder-line')).toHaveTextContent('Held by Eka Engineer. Next: post this document.'));
+    expect(screen.queryByText(/cannot post it|Another person/)).not.toBeInTheDocument();
+  });
+
+  it('#3852 a count does not guess its holder when the stock on hand cannot be read', async () => {
+    documents.get.mockResolvedValue(countDraft());
+    reports.onHand.mockRejectedValue(new Error('down'));
+    renderPage('Engineer');
+    await waitFor(() => expect(screen.getByTestId('record-holder-line')).toHaveTextContent('Could not load who holds this record.'));
   });
 
   it('says nobody holds a posted document', async () => {
