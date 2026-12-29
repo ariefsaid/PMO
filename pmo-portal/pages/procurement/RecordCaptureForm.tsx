@@ -311,7 +311,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
   // A receipt on an Odoo-owned org: the quantity per line replaces the typed Partial/Complete (Odoo derives the status, FR-OPP-034).
   const odooReceipt = kind === 'goods_receipt' && odooProcurement && items.length > 0;
   const [receiptQty, setReceiptQty] = useState<Record<string, string>>({});
-  const [receiptInvalid, setReceiptInvalid] = useState<string | undefined>(undefined);
+  const [receiptInvalid, setReceiptInvalid] = useState<React.ComponentProps<typeof ReceiptQuantitiesWithUnits>['invalid']>(undefined);
   // Full is READY only when the resolved read landed with a literal true (loading/error/off are not on).
   const receiptFullReady = !orgFeaturesLoading && !orgFeaturesError && orgFeatureData?.procurement_full === true;
   // A typed partial draft (valid or not) is real user intent — it must never be silently discarded or
@@ -352,7 +352,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
       const refNum = referenceNumber.trim() || null;
       if (kind === 'goods_receipt') {
         const parsedQty = odooReceipt ? parseReceiptQuantities(items, receiptQty) : { lines: [] as ReceiptLine[] };
-        if ('invalid' in parsedQty) { setReceiptInvalid(parsedQty.invalid); return; }
+        if ('invalid' in parsedQty) { setReceiptInvalid({ name: parsedQty.invalid, reason: parsedQty.reason }); return; }
         onStage({
           kind: 'createGR',
           intent,
