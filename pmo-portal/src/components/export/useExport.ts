@@ -12,7 +12,7 @@
 import { useCallback, useState } from 'react';
 import { useToast } from '@/src/components/blocks/Toast';
 import { buildExportRows, exportFilename, toCsv, toWorkbookBuffer, type ExportTable } from '@/src/lib/export';
-import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { classifyMutationError, isGenericHeadline } from '@/src/lib/classifyMutationError';
 import { triggerBlobDownload } from '@/src/lib/download';
 
 import type { Column } from '@/src/components/templates/table';
@@ -28,7 +28,7 @@ export function useExport() {
       const { headline, detail } = classifyMutationError(err);
       // Re-classify the generic headline for exports so the user understands
       // it is specifically the export that failed (not a data mutation).
-      const exportHeadline = headline === 'Update failed' ? 'Export failed' : headline;
+      const exportHeadline = isGenericHeadline(headline) ? 'Export failed' : headline;
       toast(exportHeadline, detail, 'warning');
     },
     [toast],
