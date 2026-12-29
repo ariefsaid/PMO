@@ -1,8 +1,8 @@
 // @e2e-isolation: self-isolated — owns an organisation, its four logins (inspector, manager, Buyer, Admin), project, work order, inspection and the purchase raised from it.
 /**
  * JOB-BQ9 (#3095): a purchase raised from an inspection arrives with the test as its line, so the Buyer — who cannot edit a Draft —
- * finds what to order. The Quality Inspector raises it on the tracker and submits it, a manager approves it, and the Buyer opens
- * it, sees the test line and records the order on the screen.
+ * finds what to order. The Quality Inspector raises it on the tracker, opens it, finds the test line and the supplier, and submits
+ * it; a manager approves it, and the Buyer opens it, sees the test line and records the order on the screen.
  */
 import { test, expect } from '@playwright/test';
 import { need, ok, runId, serviceClient } from './support/jobFixtures';
@@ -61,6 +61,14 @@ test('JOB-BQ9 the Buyer finds the inspection’s test as the line of the raised 
   await expect(card.getByTestId('inspection-status')).toHaveText('Purchase raised', { timeout: 20_000 });
   const raised = need('raised inspection', await db.from('third_party_inspections').select('procurement_id').eq('id', inspection.id).single());
   const purchaseId = raised.procurement_id as string;
+
+  // The inspector opens the purchase from the tracker: it names the known supplier, and the test itself is its one line.
+  // The line is read inside the lines table, because the purchase title also holds the name of the test.
+  await card.getByTestId('inspection-cost').getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/procurement/${purchaseId}`));
+  await expect(page.getByRole('link', { name: `Open ${tag} Lab` }).first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('tab', { name: /^Line items/ }).click();
+  await expect(page.getByTestId('line-items-section').getByText(title, { exact: true })).toBeVisible();
 
   // The inspector (its requester) submits it and a manager approves it: the steps before the Buyer's.
   const asUser = async (u: { email: string; password: string }) => {
