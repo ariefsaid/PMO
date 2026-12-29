@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useTranslation } from 'react-i18next';
 import { CheckIcon, CircleAlertIcon, ClockIcon, InfoIcon } from 'lucide-react';
 import { FieldError } from '@/src/components/blocks/form';
@@ -14,7 +15,7 @@ import { formatInstantTime, formatNumberMax2 } from '@/src/lib/format';
 import { metresOutside } from '@/src/lib/position';
 
 // The form (camera, slide, position) loads when someone opens it, so the phone home does not carry it.
-const ClockInForm = React.lazy(() => import('./ClockInForm'));
+const ClockInForm = lazyWithPreload(() => import('./ClockInForm'));
 
 type Seen = MyHomeCheckIn & { distance_m?: number | null };
 

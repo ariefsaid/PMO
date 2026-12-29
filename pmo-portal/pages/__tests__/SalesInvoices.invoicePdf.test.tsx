@@ -13,7 +13,9 @@ import type { Role } from '@/src/auth/AuthContext';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import * as analytics from '@/src/lib/analytics';
 
-const { revenue, triggerBlobDownload } = vi.hoisted(() => ({
+const { revenue, triggerBlobDownload, customerOptions } = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   revenue: { listInvoices: vi.fn(), downloadInvoicePdf: vi.fn() },
   triggerBlobDownload: vi.fn(),
 }));
@@ -23,7 +25,7 @@ vi.mock('@/src/lib/repositories', async (orig) => {
 });
 vi.mock('@/src/lib/download', () => ({ triggerBlobDownload }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
   useProjectOptions: () => ({ data: [] }),
 }));

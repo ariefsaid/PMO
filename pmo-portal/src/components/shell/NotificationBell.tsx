@@ -19,6 +19,7 @@
  * (the ADR-0043/FR-AGP-021 resume path); neither present → selecting only marks read.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -29,7 +30,7 @@ import type { NotificationCursor, NotificationListItem as NotificationRow } from
 import { entityRoute, readMetadata } from './notificationEntity';
 import { useAfterFirstData } from './afterFirstDataContext';
 
-const NotificationItem = React.lazy(() => import('./NotificationItem').then((module) => ({ default: module.NotificationItem })));
+const NotificationItem = lazyWithPreload(() => import('./NotificationItem').then((module) => ({ default: module.NotificationItem })));
 
 type InboxState =
   | { status: 'idle' }

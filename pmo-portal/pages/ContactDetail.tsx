@@ -316,7 +316,8 @@ const ContactDetail: React.FC = () => {
             toast(t('contactDetail.toast.updated', 'Contact updated'), input.full_name, 'success');
             setEditOpen(false);
           }}
-          onError={onMutationError}
+          // The form shows the reason (#3833): classifying here only records the one `save_failed` event.
+          onError={(err) => { classifyMutationError(err); }}
         />
       )}
 

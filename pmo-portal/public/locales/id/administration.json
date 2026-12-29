@@ -1028,7 +1028,8 @@
   },
   "integrationStatus": {
     "connectedDateMissing": "Tanggal belum dicatat",
-    "noListLink": "Belum ada daftar yang ditautkan"
+    "noListLink": "Belum ada daftar yang ditautkan",
+    "membersUnavailable": "Pemilik tugas belum bisa dicocokkan karena anggota ClickUp tidak dapat dibaca. Aplikasi akan mencoba lagi secara otomatis."
   },
   "agentCost": {
     "noPromptTokens": "Tingkat cache hit memerlukan catatan token prompt.",

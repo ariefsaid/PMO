@@ -1,11 +1,20 @@
 import * as React from "react"
 import { cn } from "@/src/components/shadcn/cn"
 
-function Table({ className, containerClassName, ...props }: React.ComponentProps<"table"> & { containerClassName?: string }) {
+function Table({ className, containerClassName, scrollLabel, ...props }: React.ComponentProps<"table"> & {
+  containerClassName?: string
+  /** Names the scroll area and lets it take keyboard focus, for a table wider than its panel. */
+  scrollLabel?: string
+}) {
   return (
     <div
       data-slot="table-container"
-      className={cn("relative w-full overflow-x-auto", containerClassName)}
+      {...(scrollLabel ? { role: "region", "aria-label": scrollLabel, tabIndex: 0 } : undefined)}
+      className={cn(
+        "relative w-full overflow-x-auto",
+        scrollLabel && "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        containerClassName
+      )}
     >
       <table
         data-slot="table"

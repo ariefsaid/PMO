@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -206,5 +207,35 @@ describe('C4: the legal body stays in English under the Indonesian locale', () =
     expect(screen.getByRole('heading', { level: 1, name: 'Terms of Service' })).toBeInTheDocument();
     expect(screen.queryByText(ID_NOTICE)).toBeNull();
   });
-});
 
+  it.each([
+    ['en', 'On this page'],
+    ['id', 'Di halaman ini'],
+  ] as const)('#2563 under %s: the contents list links to every section, in page order', async (language, label) => {
+    await renderWithLanguage(language);
+
+    const links = within(screen.getByRole('list', { name: label })).getAllByRole('link');
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings).toHaveLength(8);
+    expect(links.map((link) => link.textContent)).toEqual(headings.map((heading) => heading.textContent));
+
+    links.forEach((link, index) => {
+      const targets = document.querySelectorAll(`[id="${link.getAttribute('href')?.replace(/^#/, '')}"]`);
+      expect(targets).toHaveLength(1);
+      expect(targets[0]).toBe(headings[index].closest('section'));
+      // Following the link moves the keyboard position to the section.
+      expect(targets[0]).toHaveAttribute('tabindex', '-1');
+    });
+  });
+
+  it('#2563: Tab reaches every contents link in order', async () => {
+    await renderWithLanguage('en');
+    const user = userEvent.setup();
+    const links = within(screen.getByRole('list', { name: 'On this page' })).getAllByRole('link');
+    screen.getByRole('link', { name: 'Contact support via WhatsApp' }).focus();
+    for (const link of links) {
+      await user.tab();
+      expect(link).toHaveFocus();
+    }
+  });
+});

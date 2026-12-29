@@ -12,7 +12,9 @@ import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
  * must then show exactly those records.
  */
 
-const { paymentsState, invoicesState } = vi.hoisted(() => ({
+const { paymentsState, invoicesState, customerOptions } = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   paymentsState: { data: [] as Array<Record<string, unknown>>, isPending: false, isError: false, refetch: vi.fn() },
   invoicesState: { data: [] as Array<Record<string, unknown>>, isPending: false, isError: false, refetch: vi.fn() },
 }));
@@ -28,7 +30,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'erp' }));

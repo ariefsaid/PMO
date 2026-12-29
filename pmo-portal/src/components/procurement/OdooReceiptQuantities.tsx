@@ -5,19 +5,22 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';
-import { FieldError } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
 
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
+import type { ReceiptQuantityProblem } from '@/src/lib/procurement/receiptQuantities';
 import type { ReceiptItemWithUnit } from '@/src/hooks/useReceiptLineUnits';
 
 export const OdooReceiptQuantities: React.FC<{
   items: readonly ReceiptItemWithUnit[];
   value: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
-  invalid?: string;
+  invalid?: { name: string; reason: ReceiptQuantityProblem };
 }> = ({ items, value, onChange, invalid }) => {
   const { t } = useTranslation('procurement');
+  const problem = invalid && (invalid.reason === 'format'
+    ? t('odoo.receipt.format', 'Enter the quantity in your number format, with at most 3 decimals.')
+    : t('odoo.receipt.invalid', 'Enter a quantity above zero and no more than was ordered for {{name}}.', { name: invalid.name }));
   return (
     <fieldset className="min-w-0 border-0 p-0">
       <legend className="mb-1 text-sm font-semibold text-muted-foreground">{t('odoo.receipt.title', 'Quantity received')}</legend>
@@ -30,17 +33,14 @@ export const OdooReceiptQuantities: React.FC<{
             <TextField
               key={item.name}
               label={t('odoo.receipt.line', '{{name}} (ordered {{qty}})', { name: item.name, qty: ordered })}
-              type="number"
               inputMode="decimal"
-              min={0}
-              step="any"
+              error={invalid?.name === item.name ? problem : undefined}
               value={value[item.name] ?? ''}
               onChange={(next) => onChange({ ...value, [item.name]: next })}
             />
           );
         })}
       </div>
-      {invalid && <FieldError>{t('odoo.receipt.invalid', 'Enter a quantity above zero and no more than was ordered for {{name}}.', { name: invalid })}</FieldError>}
     </fieldset>
   );
 };

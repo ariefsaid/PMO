@@ -59,13 +59,13 @@ import {
   type RowMenuItem,
   type SortState,
 } from '@/src/components/templates/table';
-const WorkOrderProjectPanels = React.lazy(() => import('./WorkOrderProjectPanels').then((m) => ({ default: m.WorkOrderProjectPanels })));
+const WorkOrderProjectPanels = lazyWithPreload(() => import('./WorkOrderProjectPanels').then((m) => ({ default: m.WorkOrderProjectPanels })));
 // The wide toolbar shows the filters at once, so their code comes with the page. Asked for only when drawn, they showed "Loading…" for
 // 0.45 s after the orders were ready (#3785). A phone opens them in a panel and loads them then.
 const ListFilterChips = lazyWithPreload(() => import('../lists/ListFilterChips').then((m) => ({ default: m.ListFilterChips })));
 if (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1280px)').matches) ListFilterChips.preload().catch(() => undefined);
-const WorkOrderImport = React.lazy(() => import('../project-detail/WorkOrderImport').then((m) => ({ default: m.WorkOrderImport })));
-const NewWorkOrderModal = React.lazy(() => import('./NewWorkOrderModal').then((m) => ({ default: m.NewWorkOrderModal })));
+const WorkOrderImport = lazyWithPreload(() => import('../project-detail/WorkOrderImport').then((m) => ({ default: m.WorkOrderImport })));
+const NewWorkOrderModal = lazyWithPreload(() => import('./NewWorkOrderModal').then((m) => ({ default: m.NewWorkOrderModal })));
 const ADDED_HIDDEN_COLUMNS = ['budget'] as const;
 /** The URL parameters this list owns (`q` is the search; `page` and `pageSize` persist the pager). */
 const FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo', 'groupBy', 'page', 'pageSize'] as const;

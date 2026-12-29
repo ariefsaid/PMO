@@ -199,7 +199,8 @@
     "amountOver": "{{amount}} melebihi anggaran"
   },
   "absence": {
-    "note": "— : {{reasons}}",
+    "note": "— berarti {{reasons}}",
+    "either": "{{first}} atau {{last}}",
     "internal": "proyek internal",
     "noSpending": "belum ada pengeluaran",
     "noPhases": "belum ada fase",

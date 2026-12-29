@@ -85,8 +85,9 @@ test('screen kinds say minimal means compose the library and require the approve
     const out = renderBrief([issue()], { kind: k });
     assert.match(out, /compose a vendored or shared component/);
     assert.doesNotMatch(out, /no owner reply|restructure/i);
-    for (const step of ['bmad-agent-ux-designer', 'owner-approved', 'bmad-build', 'bmad-review', 'docs/ux/lessons.md'])
+    for (const step of ['bmad-agent-ux-designer', 'owner-approved', 'bmad-agent-dev', 'bmad-review', 'docs/ux/lessons.md'])
       assert.ok(out.includes(step), step);
+    assert.ok(!out.includes('bmad-build'), 'names the retired build skill');
     assert.match(out, /removal/i);
   }
   const non = renderBrief([issue()], { kind: 'nonvisual' });

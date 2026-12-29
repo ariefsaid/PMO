@@ -36,11 +36,25 @@ describe('MeetingAttendees', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove attendee' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove attendee: Meeting attendee' }));
 
     const dialog = await screen.findByRole('alertdialog', { name: 'Remove attendee?' });
     expect(dialog).toHaveTextContent('Meeting attendee');
     expect(dialog).toHaveTextContent(/access to this meeting.s minutes/i);
     expect(h.remove).not.toHaveBeenCalled();
+  });
+
+  it('#2085 each Remove button names its attendee', () => {
+    const guest = { ...attendees[0], id: 'attendee-2', profile_id: null, profile: null, display_name: 'Guest Person' } as MeetingAttendeeWithRefs;
+    render(
+      <MeetingAttendees
+        meetingId="meeting-1"
+        canEdit
+        attendeesQuery={{ data: [...attendees, guest], isPending: false, isError: false, refetch: vi.fn() }}
+        onError={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByRole('button', { name: /^Remove attendee/ }).map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Remove attendee: Meeting attendee', 'Remove attendee: Guest Person']);
   });
 });

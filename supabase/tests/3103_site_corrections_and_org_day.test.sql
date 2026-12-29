@@ -68,11 +68,14 @@ select is((select coalesce(string_agg(c.conrelid::regclass::text, ', ' order by 
 -- ── REQ-29: a checkpoint late after midnight is reminded; a week-old one stays silent ──────────────────
 insert into site_checkpoint_templates (org_id, position, name, due_time, grace_minutes) values
   ('31030000-0000-0000-0000-0000000000a1', 1, 'Night rounds', '23:00', 90);
-select is(materialise_site_checkpoints('2026-03-03 15:00:00+00'), 1, 'a checkpoint is made a week earlier (due 23:00 on 3 March, Jakarta)');
-select is(materialise_site_checkpoints('2026-03-10 15:00:00+00'), 1, 'a checkpoint is made for 10 March');
+-- the job runs for every organisation, so the rows of this test's own organisation are counted, not the job's total
+do $$ begin perform materialise_site_checkpoints('2026-03-03 15:00:00+00'); end $$;
+select is((select count(*)::int from site_checkpoints where org_id = '31030000-0000-0000-0000-0000000000a1' and work_date = '2026-03-03'), 1, 'a checkpoint is made a week earlier (due 23:00 on 3 March, Jakarta)');
+do $$ begin perform materialise_site_checkpoints('2026-03-10 15:00:00+00'); end $$;
+select is((select count(*)::int from site_checkpoints where org_id = '31030000-0000-0000-0000-0000000000a1' and work_date = '2026-03-10'), 1, 'a checkpoint is made for 10 March');
 select is(remind_late_site_checkpoints('2026-03-10 16:30:00+00'), 0, 'before the grace time ends nothing is late');
 select is(remind_late_site_checkpoints('2026-03-10 17:45:00+00'), 1, 'REQ-29 at 00:45 Jakarta on 11 March the checkpoint of 10 March is reminded');
-select is((select count(*)::int from site_checkpoints where work_date = '2026-03-10' and late_notified_at is not null), 1, 'the 10 March checkpoint is marked reminded');
+select is((select count(*)::int from site_checkpoints where org_id = '31030000-0000-0000-0000-0000000000a1' and work_date = '2026-03-10' and late_notified_at is not null), 1, 'the 10 March checkpoint is marked reminded');
 select is((select count(*)::int from site_checkpoints where work_date = '2026-03-03' and late_notified_at is null), 1,
   'REQ-29 the week-old checkpoint stays silent');
 

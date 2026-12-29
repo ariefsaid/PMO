@@ -626,7 +626,7 @@ describe('Projects table — compact layout (#1)', () => {
     }
   });
 
-  it('RF-009: hides optional progress and budget columns when loaded data is absent', () => {
+  it('#3710: keeps the Progress and Budget used columns when loaded data is absent', () => {
     const priorDelivery = { p1: deliverySummaryState.p1, p2: deliverySummaryState.p2, p3: deliverySummaryState.p3 };
     const priorMoney = projectMoneyState.data;
     try {
@@ -636,8 +636,8 @@ describe('Projects table — compact layout (#1)', () => {
       projectMoneyState.data = {};
       projectMoneyState.isError = false;
       renderPage();
-      expect(screen.queryByRole('columnheader', { name: 'Progress' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('columnheader', { name: '% of budget used' })).not.toBeInTheDocument();
+      expect(screen.getByRole('columnheader', { name: 'Progress' })).toBeInTheDocument();
+      expect(screen.getByRole('columnheader', { name: '% of budget used' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /optional columns/i })).not.toBeInTheDocument();
     } finally {
       Object.assign(deliverySummaryState, priorDelivery);
@@ -1282,11 +1282,11 @@ describe('#758 — End customer column + filter on the Projects list (AC-EC-003)
     expect(screen.queryByRole('button', { name: /optional columns/i })).not.toBeInTheDocument();
   });
 
-  it('UX-021: columns with no data are omitted, with no restore control to click', () => {
+  it('UX-021: an End customer column with no data is omitted, with no restore control; Budget used keeps its place (#3710)', () => {
     projectsState.data = withEnd.map((project) => ({ ...project, end_client_id: null, end_client: null })) as unknown as ProjectWithRefs[];
     renderPage();
     expect(screen.queryByRole('columnheader', { name: /end customer/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: /^% of budget used$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /^% of budget used$/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /optional columns/i })).not.toBeInTheDocument();
   });
 

@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { rowActionName } from '@/src/lib/ui/rowActionName';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Combobox } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -281,6 +282,7 @@ export const EmployeeLinkConfirm: React.FC<EmployeeLinkConfirmProps> = ({
               <Button
                 variant="outline"
                 size="sm"
+                aria-label={rowActionName(t('administration:employeeLinkConfirm.confirm', 'Confirm'), erp, erpSupportingFacts(link)[0])}
                 onClick={() => openConfirmation(
                   link,
                   needsProfileChoice ? selectedProfile?.value ?? null : null,

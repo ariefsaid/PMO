@@ -211,6 +211,12 @@ describe('Admin view (write controls visible)', () => {
       await waitFor(() => expect(screen.getByLabelText(/API Secret/i)).toHaveAttribute('type', 'password'));
     });
 
+    it('starts the Connection options text on the card text edge (its hover inset hangs outside)', async () => {
+      wrapWithRole('Admin', <IntegrationsView />);
+      const summary = (await screen.findByText('Connection options')).closest('summary')!;
+      expect(summary).toHaveClass('px-2', '-ml-2');
+    });
+
     it('opens ConfirmDialog when Disconnect is clicked', async () => {
       wrapWithRole('Admin', <IntegrationsView />);
 

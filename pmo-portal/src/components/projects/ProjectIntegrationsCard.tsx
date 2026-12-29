@@ -12,6 +12,8 @@ import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { LinkClickUpProjectInput, ProjectBinding } from '@/src/lib/repositories/types';
 import { tierLabel } from '@/src/components/integrations/integrationLabels';
+import { MemberMapNotice } from '@/src/components/integrations/MemberMapNotice';
+import { memberMapUnavailable } from '@/src/components/integrations/memberMapUnavailable';
 import { TaskListMatchReview } from '@/src/components/integrations/TaskListMatchReview';
 import { proposeTaskListMatches } from '@/src/lib/repositories/taskListMatchReview';
 
@@ -157,6 +159,7 @@ export const ProjectIntegrationsCard: React.FC<{ projectId: string; projectName?
             </Button>
           </CanWrite>
         </p>
+        {memberMapUnavailable(binding) && <MemberMapNotice />}
         {isListsError && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>{t('uxs21.listReadUnavailable', 'List details could not be refreshed. The saved list link is retained.')}</span>

@@ -88,7 +88,9 @@
     "failed": "Sebagian perubahan belum disimpan. Coba lagi."
   },
   "errorBoundary": {
-    "more": "Pilihan pemulihan lain"
+    "more": "Pilihan pemulihan lain",
+    "downloadTitle": "Halaman ini tidak termuat",
+    "downloadBody": "Sebagian halaman tidak terunduh. Periksa koneksi Anda, lalu muat ulang halaman."
   },
   "recordShell": {
     "loading": "Memuat catatan ini…",

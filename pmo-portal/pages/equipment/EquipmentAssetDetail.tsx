@@ -168,7 +168,7 @@ const CostingCard: React.FC<{ asset: { id: string; name: string; default_unit: s
   };
   return (
     <RecordSection title={t('equipment:costing.title', 'Costing')} subline={t('equipment:recordFrame.costing', 'Current costing and its history.')} actions={<CanWrite entity="equipmentCosting" action="manage" ctx={{ record: { viewOnly: realRole !== effectiveRole } }}>
-        <span className="flex gap-2">
+        <span className="flex flex-wrap gap-2">
           {current && current.basis !== 'none' && <Button variant="outline" size="sm" onClick={() => setEnding(true)}>{t('equipment:costing.end', 'End costing')}</Button>}
           <Button variant="outline" size="sm" onClick={() => setChanging(true)}>{t('equipment:costing.change', 'Change costing')}</Button>
         </span>

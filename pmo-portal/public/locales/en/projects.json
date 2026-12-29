@@ -199,8 +199,9 @@
     "amountOver": "{{amount}} over budget"
   },
   "absence": {
-    "note": "— : {{reasons}}",
-    "internal": "internal",
+    "note": "— means {{reasons}}",
+    "either": "{{first}} or {{last}}",
+    "internal": "internal project",
     "noSpending": "no spending linked",
     "noPhases": "no phases",
     "noBudget": "no budget"

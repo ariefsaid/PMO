@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { buildCoverageReport, classifyEvidence } from './coverage.mjs';
 import { componentSourceRevision } from './componentRevision.mjs';
 
@@ -284,3 +289,47 @@ test('an explicitly accepted current exception counts separately and reconciles'
   assert.equal(report.entries[0].status, 'excepted');
   assert.deepEqual(report.summary, { eligible: 1, verified: 0, failed: 0, untested: 0, excepted: 1 });
 });
+
+const inventoryScript = fileURLToPath(new URL('./inventory.mjs', import.meta.url));
+const runInventory = (...args) => spawnSync(process.execPath, [inventoryScript, ...args], {
+  encoding: 'utf8',
+  maxBuffer: 64 * 1024 * 1024,
+});
+
+test('the inventory lists the signed-in routes from the current route table', () => {
+  const run = runInventory();
+  assert.equal(run.status, 0, run.stderr);
+  const { routes } = JSON.parse(run.stdout);
+  const signedIn = routes.filter(({ source }) => source === 'authenticated-route-table');
+  const projects = signedIn.find(({ path }) => path === '/projects');
+
+  assert.ok(projects, 'the signed-in /projects route is listed');
+  assert.equal(projects.sourceFile, 'pmo-portal/appRoutes.tsx');
+  assert.equal(projects.componentFile, 'pmo-portal/pages/Projects.tsx');
+  assert.equal(projects.status, 'untested');
+  assert.equal(signedIn.find(({ path }) => path === '/reports').routeKind, 'redirect');
+  assert.deepEqual(
+    signedIn.filter(({ routeKind, componentFile }) => routeKind !== 'redirect' && !componentFile.startsWith('pmo-portal/')).map(({ path }) => path),
+    [],
+    'every signed-in page resolves to its own source file',
+  );
+  assert.equal(routes.find(({ path }) => path === '/login').sourceFile, 'pmo-portal/App.tsx');
+});
+
+for (const [name, source] of [
+  ['has moved out of the file', 'export const somethingElse = [];'],
+  ['is empty', 'export const appRouteConfig = [];'],
+]) {
+  test(`the inventory fails when the signed-in route table ${name}`, (t) => {
+    const directory = mkdtempSync(join(tmpdir(), 'ux-coverage-'));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const routeTable = join(directory, 'appRoutes.tsx');
+    writeFileSync(routeTable, source);
+
+    const run = runInventory('--route-table', routeTable);
+
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /No signed-in route found/);
+    assert.equal(run.stdout, '');
+  });
+}

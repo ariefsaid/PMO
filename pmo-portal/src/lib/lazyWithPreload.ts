@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isChunkLoadError } from './chunkReload';
 
 /**
  * lazyWithPreload — `React.lazy` plus an idempotent `preload()` (#1834).
@@ -21,7 +22,28 @@ import * as React from 'react';
  * reload guard (`src/lib/chunkReload.ts`) through the void call sites, and a
  * failure React's own lazy payload already consumed (it caches rejections per
  * component) keeps that guard as its recovery.
+ *
+ * A failed download is first repeated twice, after a short delay (#3332). Every
+ * caller shares the same attempt, so only the last failure reaches the guard
+ * or the error screen, which then offers a reload.
  */
+
+/** The waits before the first and the second retry of a failed download. */
+const RETRY_DELAYS_MS = [300, 900];
+
+/** Runs `load` again when its download fails. Any other failure is thrown at once: a repeat cannot repair it. */
+async function importWithRetry<M>(load: () => Promise<M>): Promise<M> {
+  for (const delay of RETRY_DELAYS_MS) {
+    try {
+      return await load();
+    } catch (error) {
+      if (!isChunkLoadError(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return load();
+}
+
 // The `any` props bound mirrors React.lazy's own signature (<T extends
 // ComponentType<any>>); anything stricter breaks variance for concrete
 // forwardRef components and erases their props at usage sites.
@@ -45,7 +67,7 @@ export function lazyWithPreload<T extends React.ComponentType<any>>(
       // the next preload() or first render retries the import instead of
       // inheriting a flaky-connection failure forever. Nothing else can have
       // replaced the memo in between — it is only ever set here or nulled here.
-      importPromise = factory().then((module) => (loaded = module)).catch((error: unknown) => {
+      importPromise = importWithRetry(factory).then((module) => (loaded = module)).catch((error: unknown) => {
         importPromise = null;
         throw error;
       });

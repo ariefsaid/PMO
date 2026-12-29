@@ -1,6 +1,6 @@
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { LegalPageLayout, LegalSection } from '@/src/components/legal/LegalPageLayout';
+import { LegalContents, LegalPageLayout, LegalSection } from '@/src/components/legal/LegalPageLayout';
 import { LEGAL_ENTITY_NAME, DOMAIN, CONTACT_EMAIL } from '@/src/lib/legalConfig';
 
 /**
@@ -17,9 +17,22 @@ import { LEGAL_ENTITY_NAME, DOMAIN, CONTACT_EMAIL } from '@/src/lib/legalConfig'
 const Terms: React.FC = () => {
   const { t } = useTranslation('legal');
   const values = { entity: LEGAL_ENTITY_NAME, domain: DOMAIN };
+  // One source for each heading and its contents link. The ids are fixed, so a link works in every language.
+  const sections = {
+    acceptance: { id: 'acceptance-of-terms', title: t('terms.acceptance.title', 'Acceptance of Terms') },
+    services: { id: 'services', title: t('terms.services.title', 'Services') },
+    responsibilities: { id: 'user-responsibilities', title: t('terms.responsibilities.title', 'User Responsibilities') },
+    ownership: { id: 'data-ownership', title: t('terms.ownership.title', 'Data Ownership') },
+    confidentiality: { id: 'confidentiality', title: t('terms.confidentiality.title', 'Confidentiality') },
+    liability: { id: 'limitation-of-liability', title: t('terms.liability.title', 'Limitation of Liability') },
+    term: { id: 'term-and-termination', title: t('terms.term.title', 'Term and Termination') },
+    governing: { id: 'governing-law', title: t('terms.governing.title', 'Governing Law') },
+  };
   return (
     <LegalPageLayout title={t('terms.title', 'Terms of Service')} variant="terms">
-      <LegalSection title={t('terms.acceptance.title', 'Acceptance of Terms')}>
+      <LegalContents label={t('layout.contents', 'On this page')} sections={Object.values(sections)} />
+
+      <LegalSection {...sections.acceptance}>
         <p className="text-muted-foreground">
           {t(
             'terms.acceptance.body',
@@ -29,7 +42,7 @@ const Terms: React.FC = () => {
         </p>
       </LegalSection>
 
-      <LegalSection title={t('terms.services.title', 'Services')}>
+      <LegalSection {...sections.services}>
         <p className="text-muted-foreground">
           {t(
             'terms.services.body',
@@ -50,7 +63,7 @@ const Terms: React.FC = () => {
         </p>
       </LegalSection>
 
-      <LegalSection title={t('terms.responsibilities.title', 'User Responsibilities')}>
+      <LegalSection {...sections.responsibilities}>
         <p className="text-muted-foreground">
           {t(
             'terms.responsibilities.body',
@@ -59,7 +72,7 @@ const Terms: React.FC = () => {
         </p>
       </LegalSection>
 
-      <LegalSection title={t('terms.ownership.title', 'Data Ownership')}>
+      <LegalSection {...sections.ownership}>
         <p className="text-muted-foreground">
           {t(
             'terms.ownership.body',
@@ -69,7 +82,7 @@ const Terms: React.FC = () => {
         </p>
       </LegalSection>
 
-      <LegalSection title={t('terms.confidentiality.title', 'Confidentiality')}>
+      <LegalSection {...sections.confidentiality}>
         <p className="text-muted-foreground">
           {t(
             'terms.confidentiality.body',
@@ -78,7 +91,7 @@ const Terms: React.FC = () => {
         </p>
       </LegalSection>
 
-      <LegalSection title={t('terms.liability.title', 'Limitation of Liability')}>
+      <LegalSection {...sections.liability}>
         <p className="text-muted-foreground">
           {t(
             'terms.liability.body',
@@ -88,7 +101,7 @@ const Terms: React.FC = () => {
         </p>
       </LegalSection>
 
-      <LegalSection title={t('terms.term.title', 'Term and Termination')}>
+      <LegalSection {...sections.term}>
         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
           <li>
             <strong>{t('terms.term.initialLabel', 'Initial term')}:</strong>{' '}
@@ -122,7 +135,7 @@ const Terms: React.FC = () => {
           (Indonesia vs BANI arbitration vs district court) is a live counsel question
           (docs/legal/2026-07-04-msa-brief.md §8). The line below is a deferral marker,
           NOT a legal clause — clause text lands via counsel, not in code. */}
-      <LegalSection title={t('terms.governing.title', 'Governing Law')}>
+      <LegalSection {...sections.governing}>
         <p className="text-muted-foreground italic">
           {t('terms.governing.body', 'Governing law and dispute-resolution terms to be confirmed.')}
         </p>

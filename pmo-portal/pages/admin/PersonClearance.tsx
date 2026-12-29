@@ -116,7 +116,7 @@ const BulkForm: React.FC<{ personId: string; itemIds: string[]; onClose: (saved:
     setSubmitError(null); setDoneError(undefined); setExpiryError(undefined);
     if (!doneOn) { setDoneError(t('clearance.person.errDone', 'Enter the date it was done')); return; }
     if (expiresOn && expiresOn < doneOn) { setExpiryError(t('clearance.person.errExpiry', 'The expiry date cannot be before the date done')); return; }
-    saveMany.mutateAsync({ itemIds, input: { done_on: doneOn, expires_on: expiresOn || null, note: note.trim() || null } })
+    saveMany.mutateAsync({ itemIds, input: { done_on: doneOn, expires_on: expiresOn || null, note: note.trim() || null, expected_on: null } })
       .then(() => { toast(t('clearance.person.saved', 'Saved'), undefined, 'success'); onClose(true); })
       .catch((err: unknown) => { const c = classifyMutationError(err); setSubmitError({ headline: c.headline, detail: c.detail }); });
   };

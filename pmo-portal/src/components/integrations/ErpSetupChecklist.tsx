@@ -240,7 +240,7 @@ export function ErpSetupChecklist(
               <p className='mt-1 text-muted-foreground'>
                 {t('uxs07.setupUnavailableHelp', 'Readiness is unknown.')}
               </p>
-              <Button variant='ghost' size='sm' className='mt-1 px-2' onClick={() => void setup.refetch()}>
+              <Button variant='ghost' size='sm' className='-ml-2.25 mt-1 px-2' onClick={() => void setup.refetch()}>
                 {t('ui.listState.retry', 'Retry')}
               </Button>
             </div>
