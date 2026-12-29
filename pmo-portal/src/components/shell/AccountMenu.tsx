@@ -179,7 +179,7 @@ export const AccountMenu: React.FC<{
           render={(props) => <TriggerProps props={props} onProps={onTriggerProps} />}
         />
         <Menu.Portal container={portalContainer}>
-          <Menu.Positioner ref={positionerRef} side={inRail ? 'top' : 'bottom'} align={inRail ? 'start' : 'end'} sideOffset={8} collisionPadding={12} collisionAvoidance={{ align: 'shift' }} className="z-50">
+          <Menu.Positioner ref={positionerRef} side={inRail ? 'top' : 'bottom'} align={inRail ? 'start' : 'end'} sideOffset={8} collisionPadding={12} collisionAvoidance={{ side: 'none', align: 'shift' }} className="z-50">
             <Menu.Popup
               ref={menuRef}
               aria-label={t('shell.contextBar.accountMenu', 'Account menu')}
