@@ -441,6 +441,7 @@
   "form": {
     "saveDraft": "Simpan draf",
     "draftSaved": "Draf disimpan",
+    "issuedTo": "Dikeluarkan ke {{order}}",
     "unknownKind": "Jenis dokumen tidak dikenal",
     "unknownKindSub": "Gunakan Terima, Transfer stok, Keluarkan, Pengembalian stok, Hitung stok, atau Penyesuaian dari halaman Stok.",
     "submit": {
@@ -1200,6 +1201,8 @@
   },
   "workOrderTransfer": {
     "recorded": "Tercatat",
+    "items": "Material yang dipindahkan",
+    "itemsError": "Barang tidak dapat dimuat.",
     "title": "Pindahkan sisa material antar $t(common:terms.clientWorkOrder)",
     "detailTitle": "Transfer antar $t(common:terms.clientWorkOrder)",
     "intro": "Sisa material berpindah dari satu $t(common:terms.clientWorkOrder) ke $t(common:terms.clientWorkOrder) lain dalam satu dokumen. $t(common:terms.clientWorkOrder) pertama dikreditkan dan yang kedua dibebani; stok tetap di tempatnya.",

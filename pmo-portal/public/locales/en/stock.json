@@ -441,6 +441,7 @@
   "form": {
     "saveDraft": "Save draft",
     "draftSaved": "Draft saved",
+    "issuedTo": "Issued to {{order}}",
     "unknownKind": "Unknown document kind",
     "unknownKindSub": "Use Receive, Stock transfer, Issue, Stock return, Stock count or Adjustment from the Stock page.",
     "submit": {
@@ -1200,6 +1201,8 @@
   },
   "workOrderTransfer": {
     "recorded": "Recorded",
+    "items": "Material moved",
+    "itemsError": "The items could not be loaded.",
     "title": "Move leftover between work orders",
     "detailTitle": "Work-order transfer",
     "intro": "Leftover material moves from one work order to another as one document. The first work order is credited and the second is charged; the stock stays where it is.",

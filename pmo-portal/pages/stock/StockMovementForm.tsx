@@ -32,6 +32,7 @@ import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useIsTwoStep } from '@/src/hooks/useStockTransfers';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
+import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import {
   useIssuableWorkItems, useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
@@ -122,6 +123,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const [occurredOn, setOccurredOn] = useState('');
   const [note, setNote] = useState('');
   const [attribution, setAttribution] = useState<CostAttribution>(NO_ATTRIBUTION);
+  // The same read as the work-order picker, so the message after an issue can name the order it went to (#3854).
+  const issuedOrders = useProjectWorkOrders(projectId, kindNow === 'issue' && Boolean(attribution.workOrderId));
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
@@ -280,7 +283,9 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
     try {
       const id = await create.mutateAsync({ input, post, clientRequestId: requestId.current, ...(offersAttribution ? { attribution } : {}) });
       requestId.current = crypto.randomUUID(); // a success mints the next submit's id; a failure keeps it for the retry
-      toast(post ? t('form.posted') : t('form.draftSaved'), heading, 'success');
+      const order = post ? issuedOrders.data?.find((w) => w.id === attribution.workOrderId) : undefined;
+      toast(post ? t('form.posted') : t('form.draftSaved'), order
+        ? t('form.issuedTo', 'Issued to {{order}}', { order: [order.wo_number, order.title].filter(Boolean).join(' - ') }) : heading, 'success');
       setSaved(true);
       const doneIds = post && kind ? MOVEMENT_JOBS[kind] : undefined;
       if (doneIds) safeTrack(() => trackJobDone(...doneIds));

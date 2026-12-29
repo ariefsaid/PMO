@@ -1,10 +1,12 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
 
 const h = vi.hoisted(() => ({
   enabled: true,
+  document: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
+  documentId: vi.fn(),
   transfer: {
     id: 'x1', number: 'WOT-7', projectId: 'p1', warehouseId: 'w1', fromWorkOrderId: 'wa', toWorkOrderId: 'wb',
     note: 'Leftover rebar', occurredOn: '2026-11-20', createdBy: 'me', createdAt: '2026-11-20T00:00:00Z',
@@ -19,13 +21,20 @@ vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enab
 vi.mock('@/src/hooks/useStockWorkOrderTransfer', () => ({
   useWoTransfer: () => ({ data: h.transfer, isPending: false, isError: false, refetch: vi.fn() }),
 }));
+vi.mock('@/src/hooks/useStock', () => ({ useStockDocument: (id?: string) => { h.documentId(id); return h.document; } }));
 vi.mock('@/src/hooks/useWorkOrderRecord', () => ({
   useWorkOrder: (id?: string) => ({ data: { wo_number: id === 'wa' ? 'WO-1' : 'WO-2', title: 'Slab' } }),
 }));
 
 import StockWorkOrderTransferDetail from './StockWorkOrderTransferDetail';
 
-beforeEach(() => { h.enabled = true; });
+beforeEach(() => {
+  h.enabled = true;
+  h.document = { data: { lines: [
+    { id: 'l1', quantity: '4', item: { code: 'RB-12', name: 'Rebar 12 mm', unit: { code: 'pc', whole_only: true } } },
+    { id: 'l2', quantity: '1250.5', item: { code: 'CBL', name: 'Cable', unit: { code: 'm', whole_only: false } } },
+  ] }, isPending: false, isError: false, refetch: vi.fn() };
+});
 
 const mount = () => render(
   <MemoryRouter initialEntries={['/stock/work-order-transfer/x1']}>
@@ -47,6 +56,22 @@ describe('JOB-SPK-TRANSFER a keeper opens the transfer record', () => {
     expect(screen.getByText('Leftover rebar')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'SD-1' })).toHaveAttribute('href', '/stock/documents/d1');
     expect(screen.getByRole('link', { name: 'SD-2' })).toHaveAttribute('href', '/stock/documents/d2');
+  });
+
+  it('#3854 reads which items moved and how much of each', () => {
+    mount();
+    expect(h.documentId).toHaveBeenCalledWith('d2');
+    const moved = screen.getByTestId('work-order-transfer-items');
+    expect(moved).toHaveTextContent('Rebar 12 mm · RB-124 pc');
+    expect(moved).toHaveTextContent('Cable · CBL1,250.5 m');
+  });
+
+  it('#3854 items that cannot be read say so and can be tried again; the move itself stays', async () => {
+    h.document = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
+    mount();
+    expect(screen.getByText('WO-1 - Slab')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+    expect(h.document.refetch).toHaveBeenCalled();
   });
 
   it('T3 the transfer renders inside the record shell', () => {
