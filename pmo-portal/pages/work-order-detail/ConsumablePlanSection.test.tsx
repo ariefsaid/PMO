@@ -11,13 +11,14 @@ const h = vi.hoisted(() => ({
   can: { generate: true, adjust: true, approve: false } as Record<string, boolean>,
   seenCtx: null as unknown, stockOpts: [] as Array<unknown>,
   generate: { mutateAsync: vi.fn(), isPending: false }, adjust: { mutateAsync: vi.fn(), isPending: false }, approve: { mutateAsync: vi.fn(), isPending: false },
+  latest: undefined as unknown,
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, _e: string, ctx: unknown) => { h.seenCtx = ctx; return h.can[action] ?? true; } }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1' } }) }));
 vi.mock('@/src/hooks/useStock', () => ({ useStockItems: (_f: unknown, o?: unknown) => { h.stockOpts.push(o); return q([{ id: 'rod', code: 'ROD', name: 'Welding rod', unit_id: 'u1', archived_at: null }, { id: 'gas', code: 'GAS', name: 'Gas', unit_id: 'u1', archived_at: null }]); } }));
 vi.mock('@/src/hooks/useUsageStandards', () => ({
-  useConsumablePlan: () => h.plan, usePlanInputs: () => h.inputs, useConsumablePlanMutations: () => ({ generate: h.generate, adjust: h.adjust, approve: h.approve }),
+  useConsumablePlan: () => h.plan, usePlanInputs: () => h.inputs, useConsumablePlanMutations: () => ({ generate: h.generate, adjust: h.adjust, approve: h.approve, latestPlan: () => h.latest }),
 }));
 
 vi.mock('@/src/hooks/useMaterialRequests', () => ({ usePriorRequests: () => h.prior }));
@@ -35,7 +36,7 @@ const renderSection = (status = 'Issued') => render(<ToastProvider><ConsumablePl
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
-  h.plan = q(plan());
+  h.plan = q(plan()); h.latest = undefined;
   h.prior = q([{ requestId: 'r1', number: 'MR-1', quantity: 3, neededBy: '2026-11-20', status: 'approved' }]);
   h.inputs = q({ lines: [{ boqItemId: 'b1', code: 'WLD-01', unit: 'dia-inch', quantity: '120' }], standards: [{ id: 's1', itemId: 'rod', workUnit: 'dia-inch', boqCodePrefix: 'WLD', qtyPerUnit: '0.05', marginPct: '10' }] });
   h.can = { generate: true, adjust: true, approve: false };
@@ -106,6 +107,60 @@ describe('consumable plan section (#2577)', () => {
     h.plan = q(plan({ noStandard: [{ boqItemId: 'b3', itemCode: 'CIV-01', description: 'Concrete', unit: 'm3', quantity: '10.000' }] }));
     renderSection();
     expect(within(screen.getByTestId('consumable-no-standard')).getByText(/CIV-01: Concrete/)).toBeInTheDocument();
+  });
+
+  it('#3853 the contract lines without a standard wait closed behind their count, and none is dropped', async () => {
+    const gaps = Array.from({ length: 5 }, (_, i) => ({ boqItemId: `b${i}`, itemCode: `CIV-0${i}`, description: 'Concrete', unit: 'm3', quantity: '10.000' }));
+    h.plan = q(plan({ noStandard: gaps }));
+    renderSection();
+    const group = screen.getByTestId('consumable-no-standard') as HTMLDetailsElement;
+    expect(group.tagName).toBe('DETAILS');
+    expect(group.open).toBe(false);
+    const summary = within(group).getByText('5 contract lines without a usage standard');
+    expect(within(group).getByText('A gap in the standards, not a need of zero.')).toBeVisible();
+    await userEvent.click(summary);
+    expect(group.open).toBe(true);
+    expect(within(group).getAllByRole('listitem')).toHaveLength(5);
+  });
+
+  it('#3853 with every contract line covered there is no line about missing standards', () => {
+    renderSection();
+    expect(screen.queryByTestId('consumable-no-standard')).toBeNull();
+    expect(screen.queryByText(/without a usage standard/)).toBeNull();
+  });
+
+  describe('#3853 the message after Generate plan', () => {
+    const gap = { boqItemId: 'b3', itemCode: 'CIV-01', description: 'Concrete', unit: 'm3', quantity: '10.000' };
+    const generate = async (made: unknown) => {
+      h.plan = q(plan({ generatedAt: null, lines: [] }));
+      h.latest = made;
+      renderSection();
+      await userEvent.click(screen.getByRole('button', { name: 'Generate plan' }));
+    };
+
+    it('counts the items with a quantity and the lines without a standard, and names who approves', async () => {
+      await generate(plan({ lines: [line(), line({ itemId: 'gas', itemCode: 'GAS' }), line({ itemId: 'zero', itemCode: 'ZERO', plannedQty: '0.000' })], noStandard: [gap, { ...gap, boqItemId: 'b4' }] }));
+      expect(await screen.findByText('Plan made: 2 items have a quantity')).toBeInTheDocument();
+      expect(screen.getByText('2 contract lines have no standard yet. The plan waits for a Project Control Manager.')).toBeInTheDocument();
+    });
+
+    it("names the other approver for a Project Control Manager's own plan", async () => {
+      await generate(plan({ noStandard: [gap], approval: { authorId: 'pcm', authorIsPcm: true, approved: false, approvedBy: null, approvedAt: null } }));
+      expect(await screen.findByText('Plan made: 1 item has a quantity')).toBeInTheDocument();
+      expect(screen.getByText(/^1 contract line has no standard yet\. The plan waits for an Admin or this project.s Project Manager\.$/)).toBeInTheDocument();
+    });
+
+    it('with no gap says only who approves', async () => {
+      await generate(plan());
+      expect(await screen.findByText('Plan made: 1 item has a quantity')).toBeInTheDocument();
+      expect(screen.getByText('Waiting for a Project Control Manager.')).toBeInTheDocument();
+      expect(screen.queryByText(/no standard yet/)).toBeNull();
+    });
+
+    it('keeps the plain message when the new plan could not be read back', async () => {
+      await generate(undefined);
+      expect((await screen.findAllByText('Plan generated')).length).toBeGreaterThan(0);
+    });
   });
 
   it('AC-PEO-003 an out-of-date plan says material requests fall back until approval', () => {
