@@ -150,7 +150,11 @@ export class RouteRepositoryGraph {
   }
 }
 
-/** Route/section code and its implementation modules download in the SAME wave. */
+/**
+ * Route/section code and its implementation modules download in the SAME wave, and the route shows as soon as its own code
+ * is here (#3289). A repository file that is late keeps only the reads that need it in their loading state. One that fails
+ * is dropped here: `lazyRepository` asks for it again, and `queryClient` takes a read that still misses it to the reload message.
+ */
 export function transformRouteImports(code: string, file: string, graph: RouteRepositoryGraph): string | null {
   if (file.includes('/src/lib/repositories/') || file.includes('/src/lib/build/')) return null;
   // These two entry boundaries load code. Bulk implementation warming here queues unrelated
@@ -185,7 +189,7 @@ export function transformRouteImports(code: string, file: string, graph: RouteRe
       if (!loaders.has(module)) loaders.set(module, loaders.size);
       return loaders.get(module)!;
     });
-    edits.push({ from: node.getStart(source), to: node.getEnd(), code: 'Promise.all([' + node.getText(source) + ', ' + prefix + '(' + JSON.stringify(indices) + ')]).then(([module]) => module)' });
+    edits.push({ from: node.getStart(source), to: node.getEnd(), code: prefix + '(' + node.getText(source) + ', ' + JSON.stringify(indices) + ')' });
   });
   if (!edits.length) return null;
   for (const edit of edits.sort((a, b) => b.from - a.from)) code = code.slice(0, edit.from) + edit.code + code.slice(edit.to);
@@ -193,7 +197,7 @@ export function transformRouteImports(code: string, file: string, graph: RouteRe
   // routes share it. Repeating Vite's preload dependency arrays would inflate first load.
   const factories = [...loaders.keys()].map((module) => '() => import(' + JSON.stringify(module) + ')');
   return 'const ' + prefix + 'Loaders = [' + factories.join(',') + '];\n'
-    + 'const ' + prefix + ' = (ids) => Promise.all(ids.map((id) => ' + prefix + 'Loaders[id]()));\n' + code;
+    + 'const ' + prefix + ' = (route, ids) => { for (const id of ids) ' + prefix + 'Loaders[id]().catch(() => undefined); return route; };\n' + code;
 }
 
 export function routeRepositoryPreload(root: string): Plugin {

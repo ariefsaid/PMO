@@ -19,6 +19,22 @@ export function isChunkLoadError(error: unknown): boolean {
   return CHUNK_ERROR_PATTERN.test(message);
 }
 
+/** The waits before the first and the second retry of a failed download. */
+const RETRY_DELAYS_MS = [300, 900];
+
+/** Runs `load` again when its download fails. Any other failure is thrown at once: a repeat cannot repair it. */
+export async function importWithRetry<M>(load: () => Promise<M>): Promise<M> {
+  for (const delay of RETRY_DELAYS_MS) {
+    try {
+      return await load();
+    } catch (error) {
+      if (!isChunkLoadError(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return load();
+}
+
 /**
  * Pure predicate: true when `message` looks like a stale-chunk dynamic-import
  * failure AND this session hasn't already reloaded for one (the guard that

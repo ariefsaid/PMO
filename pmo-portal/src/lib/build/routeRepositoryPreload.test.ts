@@ -99,26 +99,46 @@ describe('route-owned repository loading', () => {
     expect(graph.modulesFor(path.join(root, 'pages/Own.tsx'), true)).toEqual(['/src/lib/repositories/alpha.ts']);
   });
 
-  it('starts the route and its own repository modules together and returns the route only when both are ready', async () => {
+  /** Opens the transformed route with a download that the test settles by hand. */
+  function openByHand() {
     const { root, graph } = fixture();
-    const source = "const open = () => import('./pages/Own');";
-    const transformed = transformRouteImports(source, path.join(root, 'App.tsx'), graph)!;
-    let pageReady!: (value: object) => void;
-    let dataReady!: (value: object) => void;
-    const load = vi.fn((file: string) => new Promise<object>((resolve) => {
-      if (file === './pages/Own') pageReady = resolve;
-      else dataReady = resolve;
-    }));
+    const transformed = transformRouteImports("const open = () => import('./pages/Own');", path.join(root, 'App.tsx'), graph)!;
+    const downloads = new Map<string, { resolve: (value: object) => void; reject: (error: Error) => void }>();
+    const load = vi.fn((file: string) => new Promise<object>((resolve, reject) => { downloads.set(file, { resolve, reject }); }));
     const open = new Function('load', transformed.replaceAll('import(', 'load(') + '; return open;')(load) as () => Promise<object>;
-    let settled = false;
-    const pending = open().then((page) => { settled = true; return page; });
+    return { open, load, page: () => downloads.get('./pages/Own')!, data: () => downloads.get('/src/lib/repositories/alpha.ts')! };
+  }
+
+  it('starts the route and its own repository modules together and returns the route while a repository file is still on its way (#3289)', async () => {
+    const { open, load, page, data } = openByHand();
+    const pending = open();
     expect(load.mock.calls.map(([file]) => file)).toEqual(['./pages/Own', '/src/lib/repositories/alpha.ts']);
-    const page = { default: 'Own route' };
-    pageReady(page);
-    await Promise.resolve();
-    expect(settled).toBe(false);
-    dataReady({});
-    await expect(pending).resolves.toBe(page);
+    const own = { default: 'Own route' };
+    page().resolve(own);
+    await expect(pending).resolves.toBe(own);
+    data().resolve({});
+  });
+
+  it('returns the route when a repository file fails, and leaves no unhandled rejection (#3289)', async () => {
+    const { open, page, data } = openByHand();
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const pending = open();
+    data().reject(new Error('Failed to fetch dynamically imported module'));
+    const own = { default: 'Own route' };
+    page().resolve(own);
+    await expect(pending).resolves.toBe(own);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it('still rejects when the route file itself fails (#3289)', async () => {
+    const { open, page, data } = openByHand();
+    const pending = open();
+    data().resolve({});
+    page().reject(new Error('Failed to fetch dynamically imported module: Own'));
+    await expect(pending).rejects.toThrow('dynamically imported module: Own');
   });
 
   it('also prepares an owned nested section, without adding shell dependencies to unrelated utility imports', () => {
