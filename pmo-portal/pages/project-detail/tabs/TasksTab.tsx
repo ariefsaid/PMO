@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useMemo, useState, useEffect, useRef } from 'react';
+import React, { useCallback, useDeferredValue, useMemo, useReducer, useState, useEffect, useRef } from 'react';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -208,7 +208,16 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const [bulkClearDueDate, setBulkClearDueDate] = useState(false);
   const [bulkPending, setBulkPending] = useState(false);
   const [toolbarMenuOpen, setToolbarMenuOpen] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  // #2079: Show archived and the search live in the address like the chips below.
+  const setListParam = useCallback((key: 'archived' | 'q', value: string) => {
+    setSearchParamsRef.current((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value); else next.delete(key);
+      return next;
+    }, { replace: true });
+  }, []);
+  const showArchived = searchParams.get('archived') === 'true';
+  const setShowArchived = useCallback((next: boolean) => setListParam('archived', next ? 'true' : ''), [setListParam]);
   // #3278/#3283: the three chips live in the address (?status= ?wo= ?assignee=), so a reload keeps
   // them and an SPK's task list can arrive filtered by `?wo=`.
   // Keyed by value: opening a task writes `?open=`, which must not look like a filter change (it
@@ -223,7 +232,9 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     clearSelection();
     setSearchParams(taskListViewToParams(next, searchParams), { replace: true });
   }, [clearSelection, searchParams, setSearchParams]);
-  const [searchText, setSearchText] = useState('');
+  const searchText = searchParams.get('q') ?? '';
+  const [searchResetKey, resetSearchBox] = useReducer((n: number) => n + 1, 0);
+  const onSearchText = useCallback((value: string) => { setListParam('q', value); clearSelection(); }, [clearSelection, setListParam]);
   const integrationsRef = useRef<HTMLDivElement>(null);
 
   // Structure write = the row's creator or a delivery manager. `canEditTask` is the per-row answer.
@@ -674,8 +685,10 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }, [assignableProfiles, t, workOrderId, workOrderLabels]);
   const clearFilters = useCallback(() => {
     clearSelection();
-    setSearchText('');
-    setSearchParams(taskListViewToParams(EMPTY_TASK_LIST_VIEW, searchParams), { replace: true });
+    resetSearchBox();
+    const next = taskListViewToParams(EMPTY_TASK_LIST_VIEW, searchParams);
+    next.delete('q');
+    setSearchParams(next, { replace: true });
   }, [clearSelection, searchParams, setSearchParams]);
   // The column chooser needs one stable column list; the tree changes the cells, never the four columns.
   const chooserColumns = useMemo(() => buildColumns(EMPTY_TREE), [buildColumns]);
@@ -692,7 +705,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       onFilter: setFilterState,
       filterDefs,
       searchText,
-      onSearchText: (value) => { setSearchText(value); clearSelection(); },
+      onSearchText,
+      searchResetKey,
       groupMode,
       onGroupMode: setGroupMode,
       columnsConfig: view === 'list' ? columnVisibility.columnsConfig : undefined,
@@ -703,7 +717,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     return workOrderId
       ? { ...config, groupConfig: { ...config.groupConfig, options: config.groupConfig.options.filter((option) => option.value !== 'workOrder') } }
       : config;
-  }, [clearSelection, columnVisibility.columnsConfig, effectiveFilterState, filterDefs, filteredTasks.length, groupMode, scopedTasks.length, scope, searchText, setFilterState, setGroupMode, setTaskScope, setTaskView, t, view, workOrderId]);
+  }, [onSearchText, searchResetKey, columnVisibility.columnsConfig, effectiveFilterState, filterDefs, filteredTasks.length, groupMode, scopedTasks.length, scope, searchText, setFilterState, setGroupMode, setTaskScope, setTaskView, t, view, workOrderId]);
   // #3194: the primary action is the split Create — the main part opens the task form, the menu
   // offers Create task and (with the apply right) Create from template; hidden when neither right.
   const canApplyTemplate = routeKnown && may('apply', 'taskTemplate');
@@ -826,7 +840,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         status={filterState.status}
         onStatus={(status) => setFilterState({ ...filterState, status })}
         search={searchText}
-        onSearch={(value) => { setSearchText(value); clearSelection(); }}
+        onSearch={onSearchText}
+        searchResetKey={searchResetKey}
         scope={scope}
         onScope={setTaskScope}
         filters={<ListFilterChips

@@ -4,7 +4,7 @@ import { hashKey, QueryClient, QueryClientProvider } from '@tanstack/react-query
 import { documentRegisterFirstPage } from '@/src/lib/documents/registerFirstPage';
 import { i18next } from '@/src/lib/i18n';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
@@ -185,8 +185,8 @@ describe('DocumentsTab floor', () => {
     renderTab();
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search documents' }), 'Steel');
+    await waitFor(() => expect(screen.queryByText('Site Plan')).not.toBeInTheDocument());
     expect(screen.getByText('Steel Spec')).toBeInTheDocument();
-    expect(screen.queryByText('Site Plan')).not.toBeInTheDocument();
     expect(screen.queryByText('Survey Report')).not.toBeInTheDocument();
   });
 

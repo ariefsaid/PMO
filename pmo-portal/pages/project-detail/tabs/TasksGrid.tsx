@@ -9,6 +9,7 @@ import { TableFrame } from '@/src/components/templates/table';
  */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { SettledText } from '@/src/components/templates/table/SettledText';
 import { SearchXIcon, Settings2Icon, UserIcon, UsersIcon } from 'lucide-react';
 import { Card } from '@/src/components/shadcn/card';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
@@ -43,7 +44,10 @@ export interface TasksGridProps {
   status: TaskStatus | 'all';
   onStatus: (status: TaskStatus | 'all') => void;
   search: string;
+  /** Runs once typing settles. */
   onSearch: (value: string) => void;
+  /** Change it to drop typed text that has not settled yet. */
+  searchResetKey?: number;
   scope: TaskScope;
   onScope: (scope: TaskScope) => void;
   /** The ReUI filter chips (work order, assignee, status). */
@@ -64,7 +68,7 @@ export interface TasksGridProps {
 }
 
 const TasksGrid: React.FC<TasksGridProps> = ({
-  title, loading = false, total, shown, actions, statusCounts, status, onStatus, search, onSearch, scope, onScope, filters,
+  title, loading = false, total, shown, actions, statusCounts, status, onStatus, search, onSearch, searchResetKey, scope, onScope, filters,
   groupMode, onGroupMode, columns, hiddenColumns, onToggleColumn, view, onView, bulkBar, onClearFilters, children,
 }) => {
   const { t } = useTranslation('project');
@@ -106,14 +110,14 @@ const TasksGrid: React.FC<TasksGridProps> = ({
             <ButtonGroup className="max-sm:w-full">
               {!phone && <ButtonGroupText className="bg-background">{t('projectDetail.tasks.column.task', 'Task')}</ButtonGroupText>}
               {!phone && <ButtonGroupText className="bg-background font-normal text-muted-foreground">{t('projectDetail.tasks.searchContains', 'contains')}</ButtonGroupText>}
-              <Input
+              <SettledText key={searchResetKey} value={search} onSettled={onSearch}>{(text, setText) => <Input
                 type="search"
                 aria-label={t('projectDetail.tasks.search', 'Search tasks')}
                 placeholder={t('projectDetail.tasks.searchPlaceholder', 'Search tasks…')}
-                value={search}
-                onChange={(e) => onSearch(e.target.value)}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
                 className="w-44 max-sm:w-auto"
-              />
+              />}</SettledText>
             </ButtonGroup>
             {phone ? <NativeSelect className="order-1 min-w-24 flex-1" aria-label={t('projectDetail.tasks.scopeAriaLabel', 'Task scope')} value={scope} onChange={(e) => onScope(e.target.value as TaskScope)}>
               <NativeSelectOption value="mine">{t('projectDetail.tasks.scope.mine', 'Mine')}</NativeSelectOption>
