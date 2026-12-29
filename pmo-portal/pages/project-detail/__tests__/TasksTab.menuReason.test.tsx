@@ -1,5 +1,5 @@
 /** #3845: a task menu with fewer actions than a delivery role gets says why, in every view that shows the menu. */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -46,6 +46,8 @@ const openMenu = async (view: string, locale: 'en' | 'id' = 'en') => {
   return screen.findByRole('menu');
 };
 
+// The timeline loads on demand. Its first load belongs to the setup, not to the time a test waits for the menu.
+beforeAll(() => import('../ProjectGantt'));
 beforeEach(() => { h.role = 'Engineer'; h.route = 'internal'; h.tasks.data = [task('someone')]; });
 
 describe('the task menu says why it holds fewer actions (#3845)', () => {
