@@ -89,6 +89,8 @@ export interface Column<Row> {
   exportType?: 'number' | 'date' | 'text';
   /** Pin this column to the left edge while the table scrolls sideways (header, cells and total rows). */
   stickyLeft?: boolean;
+  /** Last column of the library grid only: keep its buttons in view at the right edge while the table scrolls sideways. */
+  stickyEnd?: boolean;
   /** Carried on the column list for the export seam only; never rendered (header, cell or card line). */
   exportOnly?: boolean;
   /**

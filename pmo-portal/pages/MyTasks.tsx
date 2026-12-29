@@ -369,13 +369,15 @@ const MyTasks: React.FC = () => {
     },
     {
       key: 'status', header: tasksT('myTasks.columns.status', 'Status'), kind: 'status',
+      // The width reads only plain text, so the column states the room its status box needs.
+      size: 208, minSize: 176,
       cell: (task) => <SelectField hideLabel label={`${t('myTasks.changeStatusOf', 'Change status of')} ${task.name}`}
         value={task.status} disabled={updateStatus.isPending}
         onChange={(value) => updateStatus.mutate({ id: task.id, projectId: task.project_id, status: value as TaskStatus }, {
           onError: (error) => { const { headline, detail } = classifyMutationError(error); toast(headline, detail, 'warning'); },
         })}
         options={TASK_STATUS_OPTIONS.map((status) => ({ value: status, label: statusLabels[status] }))}
-        className="w-full min-w-[120px] sm:w-auto max-sm:[&_button]:min-h-11" />,
+        className="w-full min-w-0 max-sm:[&_button]:min-h-11" />,
       sortValue: (task) => task.status,
       exportValue: (task) => task.status,
     },

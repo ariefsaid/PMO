@@ -90,6 +90,7 @@ describe('BillingPlan', () => {
     expect(screen.getByTestId('billing-plan-picked').textContent).toMatch(/0/);
     fireEvent.click(screen.getByRole('checkbox', { name: /Pick I-1 Item one/ }));
     expect(screen.getByTestId('billing-plan-picked').textContent).toMatch(/7[.,]000/);
+    expect(screen.getByTestId('billing-plan-picked').querySelector('[title]')?.getAttribute('title')).toMatch(/7[.,]000/); // #3849: short figure, full amount on hover
     expect(screen.getByTestId('billing-plan-remaining').textContent).toMatch(/3[.,]000/);
     fireEvent.click(screen.getByRole('checkbox', { name: /Pick I-2 Item two/ }));
     expect(screen.getByText('Above target by')).toBeTruthy();

@@ -213,10 +213,12 @@ export function DataTableGrid<Row>({
   const fillIndex = Math.max(0, columns.findIndex((col) => col.kind === 'primary'));
   const hasRowMenu = Boolean(rowMenu);
   const hasSelection = Boolean(selection);
+  const lastColumn = columns.length > 1 ? columns[columns.length - 1] : undefined;
+  const endKey = lastColumn?.stickyEnd ? lastColumn.key : undefined;
   // The identity column is always pinned, with the tick box before it.
   const columnPinning = useMemo<ColumnPinningState>(
-    () => ({ start: [...(hasSelection ? [SELECT_COLUMN] : []), ...(primaryKey ? [primaryKey] : [])], end: hasRowMenu ? [ROW_MENU_COLUMN] : [] }),
-    [primaryKey, hasRowMenu, hasSelection],
+    () => ({ start: [...(hasSelection ? [SELECT_COLUMN] : []), ...(primaryKey ? [primaryKey] : [])], end: [...(endKey ? [endKey] : []), ...(hasRowMenu ? [ROW_MENU_COLUMN] : [])] }),
+    [primaryKey, endKey, hasRowMenu, hasSelection],
   );
 
   const firstRows = useFirstRows(rows.length, firstTableRows(columns), wholeRows);
@@ -421,7 +423,7 @@ export function DataTableGrid<Row>({
         id: col.key,
         accessorFn: (datum) => datum,
         enableSorting: sortable,
-        enablePinning: colIndex === 0,
+        enablePinning: colIndex === 0 || col.key === endKey,
         enableResizing: minimum === undefined || minimum !== columnMaxSize(col), // a fixed column has no handle
         size,
         minSize,
@@ -535,7 +537,7 @@ export function DataTableGrid<Row>({
       def.meta = { ...def.meta, plainCell: true };
     }
     return defs;
-  }, [instanceId, caveatId, hasSelection, columns, columnSizing, fittedSizing, sortableKeys, live, canActivate, hasRowMenu, hasRowExpander, hasRowDetail, onRowMenuOpenChange, t, cellCache, fillIndex, compactRows]);
+  }, [instanceId, caveatId, hasSelection, columns, endKey, columnSizing, fittedSizing, sortableKeys, live, canActivate, hasRowMenu, hasRowExpander, hasRowDetail, onRowMenuOpenChange, t, cellCache, fillIndex, compactRows]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,

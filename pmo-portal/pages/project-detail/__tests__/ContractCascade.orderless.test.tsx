@@ -108,6 +108,16 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(expected);
   });
 
+  it('shows each contract card figure short, with the full amount on hover and in the name (#3849)', () => {
+    h.billing = { ...h.billing, data: { contractLines: [], contractNet: 97_271_964_000, dpBilled: 0, dpRecovered: 0 } };
+    renderCascade('/', undefined, { ...project, contract_value: 97_271_964_000 });
+    const step = within(screen.getByRole('list', { name: 'Contract' })).getAllByRole('listitem')[0]!;
+    expect(within(step).getByText(/97\.3B/)).toHaveAttribute('title', expect.stringContaining('97,271,964,000'));
+    expect(step).toHaveAccessibleName(expect.stringContaining('97,271,964,000'));
+    expect(within(step).getByRole('button', { name: 'Contract value' })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Contract' })).getByText(/12\.3K/)).toHaveAttribute('title', expect.stringContaining('12,346'));
+  });
+
   it('mounts the lower sections with the contract summary, not after the page settles (#3757)', () => {
     const page = () => <MemoryRouter><FinanceI18nTestProvider>
       <AfterFirstDataContext.Provider value={false}>
@@ -426,11 +436,12 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     const figure = cascade.getByRole('listitem', { name: /Contract value IDR\s500,000/ });
 
     expect(within(figure).getByText('Contract value')).toBeVisible();
-    expect(within(figure).getByText('IDR 500,000')).toBeVisible();
-    expect(within(figure).getByText('IDR 500,000')).toHaveAttribute('data-figure-tier', 'tile');
-    // Each cue is one Tab stop (the help button); nothing inside it is focusable on its own.
+    expect(within(figure).getByText('IDR 500K')).toBeVisible();
+    expect(within(figure).getByText('IDR 500K').closest('[data-figure-tier]')).toHaveAttribute('data-figure-tier', 'tile');
+    // Two Tab stops: the label opens the source, the figure opens its full amount (#3849). Neither holds another.
     expect(figure.querySelectorAll('button [tabindex]')).toHaveLength(0);
-    expect(within(figure).getAllByRole('button')).toHaveLength(2);
+    expect(within(figure).getAllByRole('button')).toHaveLength(1);
+    expect(figure.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
     expect(within(figure).queryByRole('progressbar', { name: 'Contract' })).not.toBeInTheDocument();
   });
 

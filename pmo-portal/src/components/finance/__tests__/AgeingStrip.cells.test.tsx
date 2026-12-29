@@ -22,12 +22,21 @@ describe('AgeingStrip as bordered cells (the Finance hub look)', () => {
     expect(screen.getByText('Days past the due date, tax included')).toBeInTheDocument();
   });
 
+  it.each([['cells', { cells: true }], ['the list band', { band: true }]])('shows a short amount in %s, with the full amount on hover and in the text (#3849)', (_look, look) => {
+    render(<AgeingStrip kind="receivables" {...look} values={{ IDR: { notDue: 0, noDueDate: 0, d1_30: 0, d31_60: BIG, d61_90: 0, over90: 0 } }} />);
+    const cell = screen.getByTestId('ageing-bucket-IDR-d31_60');
+    const short = cell.querySelector('[title]')!;
+    expect(short).toHaveTextContent(/^\D*45\D*$/);
+    expect(short.getAttribute('title')).toMatch(/45[.,]000[.,]000[.,]000/);
+    expect(cell).toHaveTextContent(/45[.,]000[.,]000[.,]000/);
+  });
+
   it('draws four cells for payables, and a label never breaks inside a word', () => {
     render(<AgeingStrip kind="payables" cells heading="Payables by age" values={{ IDR: { d0_30: BIG, d31_60: BIG, d61_90: BIG, over90: BIG } }} />);
     expect(screen.getByTestId('ageing-legend-IDR').children).toHaveLength(4);
     const label = within(screen.getByTestId('ageing-bucket-IDR-d31_60')).getByText('31–60 days');
     expect(label.className).toContain('[overflow-wrap:normal]');
     expect(label.className).toContain('[word-break:normal]');
-    expect(within(screen.getByTestId('ageing-bucket-IDR-d31_60')).getByText(/45/).className).toContain('whitespace-nowrap');
+    expect(within(screen.getByTestId('ageing-bucket-IDR-d31_60')).getByText(/45/, { selector: '[title]' }).closest('[data-figure-tier]')!.className).toContain('whitespace-nowrap');
   });
 });

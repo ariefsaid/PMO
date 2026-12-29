@@ -180,7 +180,8 @@ describe('Payables page', () => {
     state.financePending = true;
     renderPage();
 
-    expect(screen.getByText('IDR 62.4M')).toBeInTheDocument();
+    // The balance figure; the invoice-age band shows the same short amount (#3849).
+    expect(within(screen.getByRole('region', { name: 'Payables figures' })).getByText('IDR 62.4M')).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Supplier invoices waiting to be paid' })).toBeInTheDocument();
   });
 

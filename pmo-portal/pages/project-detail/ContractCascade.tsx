@@ -1,7 +1,7 @@
 import { RetryButton } from './RetryButton';
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React from 'react';
-import { Figure } from '@/src/components/blocks/figures';
+import { Figure, FigureContent } from '@/src/components/blocks/figures';
 import { ListFigureBandFrame, LIST_BAND_CELL_CLASS } from '@/src/components/templates/ListFigureBand';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +28,7 @@ import { useSalesInvoices } from '@/src/hooks/useRevenue';
 import { useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
-import { formatNumberMax2, formatTableMoney } from '@/src/lib/format';
+import { cardMoney, formatNumberMax2, formatTableMoney } from '@/src/lib/format';
 import { selectContractInvoiceFigure } from '@/src/lib/projectFinances';
 import { contractBases, contractShare } from '@/src/lib/contractShares';
 import { outstandingIn, settlementFromFinanceBuckets, settlementIn, sumOutstanding } from '@/src/lib/invoiceSettlement';
@@ -269,20 +269,22 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
           {isCascadeError && <ListState variant="error" section={t('projectDetail.cascade.title', 'Contract')} holdClass="min-h-44" retrying={cascadeHold.retrying} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
           {showSummary && <React.Fragment key="contract-summary-content">
           <ListFigureBandFrame as="ol" framed aria-label={t('projectDetail.cascade.title', 'Contract')}>
-            <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={bases.itemsAreContract ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
+            <MoneyStep currency={project.currency} lead label={t('projectDetail.cascade.contract', 'Contract value')} amount={contractValue} caption={contractBasis} detail={bases.itemsAreContract ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
             {hasReadingLayer && hasCustomerOrders && <>
-              <MoneyStep label={t('projectDetail.cascade.ordered', 'Ordered')} value={tableMoney(ordered)} percentage={contractShare(ordered, bases.net)} detail={t('projectDetail.cascade.source.ordered', 'Source: contract allocation quantities × contract rates.')} />
-              <MoneyStep label={t('projectDetail.cascade.delivered', 'Delivered')} value={tableMoney(delivered)} percentage={contractShare(delivered, bases.net)} detail={t('projectDetail.cascade.source.delivered', 'Source: quantities accepted on confirmed BASTs × contract rates.')} />
+              <MoneyStep currency={project.currency} label={t('projectDetail.cascade.ordered', 'Ordered')} amount={ordered} percentage={contractShare(ordered, bases.net)} detail={t('projectDetail.cascade.source.ordered', 'Source: contract allocation quantities × contract rates.')} />
+              <MoneyStep currency={project.currency} label={t('projectDetail.cascade.delivered', 'Delivered')} amount={delivered} percentage={contractShare(delivered, bases.net)} detail={t('projectDetail.cascade.source.delivered', 'Source: quantities accepted on confirmed BASTs × contract rates.')} />
             </>}
             {canViewMoney && !projectFinances.isPending && <MoneyStep
+              currency={project.currency}
               label={t('projectDetail.cascade.invoiced', 'Invoiced')}
-              value={contractInvoiceFigure.amount === null ? '—' : tableMoney(Number(contractInvoiceFigure.amount))}
+              amount={contractInvoiceFigure.amount === null ? null : Number(contractInvoiceFigure.amount)}
               percentage={invoiceRows.length > 0 ? invoicedShare : null}
               detail={t('projectDetail.cascade.source.invoiced', 'Invoices under the signed contract, in the contract currency and tax basis. Shown as unknown when an invoice currency or tax basis differs from the contract. The percentage is of the signed contract value.')}
             />}
             {canViewMoney && settlementReading !== null && !projectFinances.isPending && (settlement === null || settlement.balancesKnown) && <MoneyStep
+              currency={project.currency}
               label={t('projectDetail.cascade.paid', 'Paid')}
-              value={settlement?.settled == null ? '—' : tableMoney(settlement.settled)}
+              amount={settlement?.settled ?? null}
               percentage={invoiceRows.length > 0 ? contractShare(settlement?.settled ?? null, bases.withTax) : null}
               caption={invoiceRows.length === 0 || settlement?.gross == null ? undefined : t('projectDetail.cascade.paidOfInvoiced', 'of {{amount}} invoiced, including tax', { amount: tableMoney(settlement.gross), interpolation: { escapeValue: false } })}
               detail={t('projectDetail.cascade.source.paid', 'Source: invoice amount including tax, less the accounting balance outstanding.')}
@@ -465,7 +467,9 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   );
 };
 
-const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | null; caption?: string; detail: string; lead?: boolean }> = ({ label, value, percentage, caption, detail, lead = false }) => {
+const MoneyStep: React.FC<{ label: string; amount: number | null; currency: string; percentage?: number | null; caption?: string; detail: string; lead?: boolean }> = ({ label, amount, currency, percentage, caption, detail, lead = false }) => {
+  const figure = cardMoney(amount, currency);
+  const value = figure.exactValue ?? '—';
   return (
     <li aria-label={`${label} ${value}${percentage == null ? '' : ` ${percentage}%`}${caption ? ` ${caption}` : ''}`} className={LIST_BAND_CELL_CLASS}>
       <div className="block">
@@ -474,7 +478,8 @@ const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | 
         </Tooltip>
       </div>
       <div className="block">
-        <Tooltip content={detail}><Figure tier={lead ? 'tile' : 'table'} className="block w-fit cursor-help text-foreground">{value}</Figure></Tooltip>
+        {/* The label opens the source; the figure itself opens its full amount. */}
+        <Figure tier={lead ? 'tile' : 'table'} className="block w-fit text-foreground"><FigureContent value={figure.value ?? '—'} exactValue={figure.exactValue} /></Figure>
       </div>
       {percentage != null && percentage >= 0 && <span className="block w-full max-w-36">
         <ProgressBar value={percentage} showValue compact aria-label={label} tone={percentage > 100 ? 'destructive' : 'neutral'} />

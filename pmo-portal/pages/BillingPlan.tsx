@@ -21,7 +21,7 @@ import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addMonths, doneNotClaimedAge, groupByProject, isOverLimit, monthOf, overClaimWarning, planTotals, resolveTarget, type PlanCandidate } from '@/src/lib/billingPlan';
 import { PLAN_LIMIT } from '@/src/lib/db/billingPlan';
-import { formatCurrency, formatMonthYearShort, formatNumberExact } from '@/src/lib/format';
+import { cardMoney, formatCurrency, formatMonthYearShort, formatNumberExact } from '@/src/lib/format';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
@@ -155,7 +155,7 @@ const BillingPlan: React.FC = () => {
     for (const k of keys) { if (on) next.add(k); else next.delete(k); }
     return next;
   });
-  const fmt = (n: number, cur: string | null) => formatCurrency(n, cur ?? orgCurrency);
+  const card = (n: number, cur: string | null) => cardMoney(n, cur ?? orgCurrency);
 
   return (
     <ListPage
@@ -182,9 +182,9 @@ const BillingPlan: React.FC = () => {
           <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())} disabled={picked.size === 0}>{t('billingPlan.clear', 'Clear picks')}</Button>
         </div>
         <ListFigureBand className="mt-2" items={[
-          { key: 'target', label: t('billingPlan.target', 'Target'), value: target ? fmt(target.amount, target.currency) : <span className="block min-w-0 whitespace-normal break-words text-base">{t('billingPlan.noTarget', 'No target set')}</span>, valueTestId: 'billing-plan-target' },
-          { key: 'picked', label: t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount }), value: fmt(totals.counted, totals.countedCurrency), valueTestId: 'billing-plan-picked' },
-          { key: 'remaining', label: totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target'), value: totals.remaining === null ? '—' : fmt(Math.abs(totals.remaining), totals.countedCurrency), valueTestId: 'billing-plan-remaining' },
+          { key: 'target', label: t('billingPlan.target', 'Target'), ...(target ? card(target.amount, target.currency) : { value: <span className="block min-w-0 whitespace-normal break-words text-base">{t('billingPlan.noTarget', 'No target set')}</span> }), valueTestId: 'billing-plan-target' },
+          { key: 'picked', label: t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount }), ...card(totals.counted, totals.countedCurrency), valueTestId: 'billing-plan-picked' },
+          { key: 'remaining', label: totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target'), ...(totals.remaining === null ? { value: '—' } : card(Math.abs(totals.remaining), totals.countedCurrency)), valueTestId: 'billing-plan-remaining' },
         ]} />
         {overCount > 0 && (
           <p data-testid="billing-plan-over-count" className="mt-2 text-control text-muted-foreground">

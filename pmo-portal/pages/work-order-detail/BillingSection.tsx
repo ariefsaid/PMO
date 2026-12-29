@@ -8,7 +8,7 @@ import { Figure, StatTiles } from '@/src/components/blocks/figures';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { formatDay, formatTableMoney, formatMonthYearShort, formatNumberExact } from '@/src/lib/format';
+import { cardMoney, formatDay, formatTableMoney, formatMonthYearShort, formatNumberExact } from '@/src/lib/format';
 import type { WorkOrderBilledMonths, WorkOrderBillingRow } from '@/src/lib/db/workOrderBilling';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
 
@@ -41,7 +41,7 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
   const pm = perMonth?.months;
   const monthsNewestFirst = pm ? [...pm.months].reverse() : [];
   // A real zero says why it is zero, so it never reads like an unknown figure.
-  const fig = (k: string, label: string, v: number, zeroWhy: string) => ({ label, value: formatTableMoney(v, row!.currency) ?? '—', testId: `billing-${k}`, ...(v === 0 ? { sub: zeroWhy } : {}) });
+  const fig = (k: string, label: string, v: number, zeroWhy: string) => ({ label, ...cardMoney(v, row!.currency), testId: `billing-${k}`, ...(v === 0 ? { sub: zeroWhy } : {}) });
   const link = contractHref
     ? <Link to={contractHref} className="text-control font-medium text-primary-text hover:underline" data-testid="wo-billing-contract-link">{t('billing.openContract', 'Claims and invoices')}</Link>
     : undefined;
