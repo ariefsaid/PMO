@@ -7,6 +7,7 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { formatDay } from '@/src/lib/format';
 import { recordLinkOf, type ProjectTabTask } from '@/src/lib/db/tasks';
+import { taskPriorityLabel } from '@/src/lib/tasks/taskPriorityLabel';
 import { orderedTasks } from '@/src/lib/tasks/taskTree';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { TaskLinkedRecord } from './TaskLinkedRecord';
@@ -110,7 +111,7 @@ export const TaskRecordBody: React.FC<TaskRecordBodyProps> = ({
       <dd>{task.end_date ? formatDay(task.end_date) : '—'}</dd>
 
       <dt className="text-muted-foreground">{t('projectDetail.tasks.form.priority', 'Priority')}</dt>
-      <dd>{task.priority ?? t('projectDetail.tasks.noPriority', 'No priority')}</dd>
+      <dd>{task.priority ? taskPriorityLabel(task.priority, tTasks) : t('projectDetail.tasks.noPriority', 'No priority')}</dd>
 
       {sourceIssueId && (
         <>

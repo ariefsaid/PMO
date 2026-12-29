@@ -24,6 +24,12 @@
       "project": "Project"
     }
   },
+  "priority": {
+    "urgent": "Urgent",
+    "high": "High",
+    "normal": "Normal",
+    "low": "Low"
+  },
   "push": {
     "pushing": "Pushing…",
     "pushingAria": "pushing to external system",
