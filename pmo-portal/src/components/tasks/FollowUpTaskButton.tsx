@@ -11,7 +11,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { TextField, DateField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { FormGrid } from '@/src/components/blocks/form';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
-import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
+import { personOption } from '@/src/lib/personLabel';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { useOptionalToast } from '@/src/components/blocks/Toast';
@@ -54,14 +54,17 @@ interface Props {
 const AssigneeField: React.FC<{ value: string; onChange: (id: string) => void }> = ({ value, onChange }) => {
   const { t } = useTranslation('tasks');
   const profiles = useAssignableProfiles();
+  const { currentUser } = useAuth();
   const options: ComboboxOption[] = (profiles.data ?? [])
     .filter((p) => p.status !== 'disabled' || p.id === value)
-    .map((p) => ({ value: p.id, label: personLabel(p), searchTerms: personSearchTerms(p) }));
+    .map(personOption);
   return (
     <Combobox searchSurface="person-picker" module="tasks"
       label={t('linkedRecord.followUp.assigneeLabel', 'Assigned to')}
       value={value || null}
-      selectedOption={options.find((o) => o.value === value) ?? null}
+      selectedOption={options.find((o) => o.value === value)
+        // The preset person is known before the people list loads, so the field never reads "Unassigned" for them.
+        ?? (currentUser && currentUser.id === value ? personOption(currentUser) : null)}
       loadOptions={async () => options}
       statusOverride={profiles.isPending ? 'loading' : profiles.isError ? 'error' : undefined}
       onRetry={() => void profiles.refetch()}

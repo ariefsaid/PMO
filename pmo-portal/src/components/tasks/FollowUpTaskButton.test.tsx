@@ -9,12 +9,13 @@ const h = vi.hoisted(() => ({
   findOpen: vi.fn(),
   create: vi.fn(),
   can: vi.fn(() => true),
+  peopleLoading: vi.fn(() => false),
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { task: { findOpenForRecord: h.findOpen, create: h.create } } }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1', full_name: 'Officer One', email: 'o1@example.com' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.can }));
 vi.mock('@/src/hooks/useTasks', () => ({
-  useAssignableProfiles: () => ({
+  useAssignableProfiles: () => (h.peopleLoading() ? { data: undefined, isPending: true, isError: false, refetch: vi.fn() } : {
     data: [
       { id: 'u1', full_name: 'Officer One', email: 'o1@example.com', role: 'Engineer', status: 'active' },
       { id: 'u2', full_name: 'Second Person', email: 'o2@example.com', role: 'Engineer', status: 'active' },
@@ -39,7 +40,7 @@ const renderIt = (props: Partial<React.ComponentProps<typeof FollowUpTaskButton>
     </QueryClientProvider>,
   );
 
-beforeEach(() => { vi.clearAllMocks(); h.can.mockReturnValue(true); h.findOpen.mockResolvedValue(null); h.create.mockResolvedValue({ id: 'new' }); });
+beforeEach(() => { vi.clearAllMocks(); h.can.mockReturnValue(true); h.peopleLoading.mockReturnValue(false); h.findOpen.mockResolvedValue(null); h.create.mockResolvedValue({ id: 'new' }); });
 
 describe('AC-RLT-015 create-from-record', () => {
   it('with an open task already present it opens that task and offers no second', async () => {
@@ -144,6 +145,14 @@ describe('#3850 expiry document follow-up', () => {
     expect(h.create).toHaveBeenCalledWith({
       project_id: null, name: 'Renew Road permit · Truck', status: 'To Do', assignee_id: 'u1', end_date: '2026-12-30', expiry_document_id: 'd1',
     });
+  });
+
+  it('names the signed-in officer as the assignee while the people list still loads, never "Unassigned"', async () => {
+    h.peopleLoading.mockReturnValue(true);
+    renderExpiry();
+    await userEvent.click(screen.getByRole('button', { name: 'Create task to renew Road permit of Truck' }));
+    expect(screen.getByLabelText(/Assigned to/)).toHaveTextContent('Officer One');
+    expect(screen.queryByText('Unassigned')).toBeNull();
   });
 
   it('stands the dialog fields apart with the app standard field spacing', async () => {
