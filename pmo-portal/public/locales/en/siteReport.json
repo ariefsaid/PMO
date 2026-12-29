@@ -92,6 +92,7 @@
     "restored": "Your unsaved changes were restored on this device.",
     "restoredStale": "Your unsaved changes were restored, but this report changed since you started. Check the values before you save.",
     "saveFailed": "Not saved. Your changes are kept on this device. Try again.",
+    "offline": "You are offline. Your changes are not on the server yet. They are kept on this device.",
     "retrySave": "Try again",
     "discard": "Discard changes",
     "discardTitle": "Discard unsaved changes",

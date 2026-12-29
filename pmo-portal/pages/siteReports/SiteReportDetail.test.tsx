@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
@@ -836,6 +836,34 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId('dsr-save-failed')).toBeNull();
     expect(window.localStorage.length).toBe(0);
+  });
+
+  it.each([
+    ['en', { menu: 'Report actions', save: 'Save draft', quantity: /^Quantity done/ }, 'You are offline. Your changes are not on the server yet. They are kept on this device.'],
+    ['id', { menu: 'Tindakan laporan', save: 'Simpan draf', quantity: /^Jumlah dikerjakan/ }, 'Anda sedang offline. Perubahan Anda belum ada di server. Perubahan itu tetap ada di perangkat ini.'],
+  ] as const)('#3590 Save draft while offline says so at once, before any reply, and the notice goes when the device is online (%s)', async (lng, label, words) => {
+    h.detail = make('draft');
+    // Offline, the save waits for the connection: no reply and no failure arrives.
+    let land!: (id: string) => void;
+    h.m.save.mutateAsync.mockReturnValue(new Promise<string>((resolve) => { land = resolve; }));
+    h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
+    const onLine = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      renderPage(lng);
+      const qty = screen.getAllByLabelText(label.quantity)[0];
+      await userEvent.clear(qty);
+      await userEvent.type(qty, '12');
+      expect(screen.queryByTestId('dsr-offline')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: label.menu }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: label.save }));
+      expect(within(screen.getByTestId('dsr-draft-notice')).getByRole('status').textContent).toBe(words);
+      expect(window.localStorage.getItem(KEY)).toContain('"quantity":"12"');
+      onLine.mockReturnValue(true);
+      act(() => { window.dispatchEvent(new Event('online')); land('r1'); });
+      await waitFor(() => expect(window.localStorage.getItem(KEY)).toBeNull());
+      expect(screen.queryByTestId('dsr-offline')).toBeNull();
+      expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+    } finally { onLine.mockRestore(); }
   });
 
   it('closing and reopening the report restores the unsaved text, and photos stay on the server record', async () => {

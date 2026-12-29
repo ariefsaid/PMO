@@ -18,6 +18,7 @@ import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
@@ -280,6 +281,13 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const { form, update, dirty, restored, revision, markSaved, discard, rebase } = useSiteReportDraft({ orgId: currentUser?.org_id, userId, reportId: report.id, editable, detail });
   const [showErrors, setShowErrors] = useState(false);
   const [saveFailed, setSaveFailed] = useState<string | null>(null);
+  /** A save was asked for with no connection. It waits for the connection, so no reply or failure comes to say so. */
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    const online = () => setOffline(false);
+    window.addEventListener('online', online);
+    return () => window.removeEventListener('online', online);
+  }, []);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   /** The server's newer version when a save was refused because the report changed since the draft began. */
   const [conflict, setConflict] = useState<{ theirs: SiteReportForm; revision: string | null; keys: SiteReportDiffKey[] } | null>(null);
@@ -407,6 +415,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
       return false;
     }
     setSaveFailed(null);
+    setOffline(navigator.onLine === false);
     staleHit.current = false;
     const sent = form;
     // Without a known revision no write is made: read the report first. Contents equal to this form mean an earlier save already landed;
@@ -592,7 +601,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
       {seeRevenue && revenue.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void revenue.refetch()} />}
       <RecordStack>
-        {editable && (restored || saveFailed || dirty || conflict) && (
+        {editable && (restored || saveFailed || dirty || conflict || offline) && (
           <div className="space-y-2" data-testid="dsr-draft-notice">
             {conflict && (
               <div role="alert" className="space-y-2" data-testid="dsr-conflict">
@@ -613,6 +622,11 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
                   ? t('detail.restoredStale', 'Your unsaved changes were restored, but this report changed since you started. Check the values before you save.')
                   : t('detail.restored', 'Your unsaved changes were restored on this device.')}
               </p>
+            )}
+            {offline && (
+              <StatusNotice tone="warning" role="status" data-testid="dsr-offline">
+                {t('detail.offline', 'You are offline. Your changes are not on the server yet. They are kept on this device.')}
+              </StatusNotice>
             )}
             {saveFailed && (
               <p role="alert" className="flex flex-wrap items-center gap-2 text-destructive-text" data-testid="dsr-save-failed">
@@ -833,7 +847,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         description={t('detail.discardBody', 'The changes you made since the last save are removed from this device. The saved draft and its photos stay.')}
         confirmLabel={t('detail.discardConfirm', 'Discard')}
         tone="destructive"
-        onConfirm={() => { discard(); setShowErrors(false); setSaveFailed(null); setConfirmDiscard(false); }}
+        onConfirm={() => { discard(); setShowErrors(false); setSaveFailed(null); setOffline(false); setConfirmDiscard(false); }}
         onCancel={() => setConfirmDiscard(false)}
       />
       <ReasonDialog
