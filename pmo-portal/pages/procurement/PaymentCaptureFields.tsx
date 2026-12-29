@@ -20,11 +20,13 @@ export interface PaymentCaptureFieldsProps {
   onSelect: (invoiceId: string) => void;
   /** DD-VPAY-10: the picked bill's ERP outstanding, formatted, as the default amount. */
   onOutstandingAmount: (formatted: string) => void;
+  /** #3864: the picked bill's unpaid amount with tax, the default amount while the bank is not the source of it. Null = unknown. */
+  billUnpaid?: (invoiceId: string) => number | null;
 }
 
 /** The payment form's bill selection: which supplier invoice the payment closes, and its outstanding amount. */
 export const PaymentCaptureFields: React.FC<PaymentCaptureFieldsProps> = ({
-  formId, invoices, invoiceIdentityContext, paymentBillRequired, odooProcurement, invoiceId, billError, onSelect, onOutstandingAmount,
+  formId, invoices, invoiceIdentityContext, paymentBillRequired, odooProcurement, invoiceId, billError, onSelect, onOutstandingAmount, billUnpaid,
 }) => {
   const { t } = useTranslation();
   // The same eligible bills, labels and the not-payable rule as before; only the control is the shared searchable picker.
@@ -66,6 +68,10 @@ export const PaymentCaptureFields: React.FC<PaymentCaptureFieldsProps> = ({
               if (typeof outstanding === 'number' && Number.isFinite(outstanding)) {
                 onOutstandingAmount(formatMoneyInputValue(outstanding));
               }
+            } else if (billUnpaid) {
+              // #3864: a PMO bill starts the amount at what it still owes with its tax (the person can change it).
+              const unpaid = next ? billUnpaid(next) : null;
+              if (unpaid !== null && unpaid > 0) onOutstandingAmount(formatMoneyInputValue(unpaid));
             }
           }}
           clearable

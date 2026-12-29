@@ -12,7 +12,7 @@ import { useClientCompanyOptions } from '@/src/hooks/useFkOptions';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOrgBusinessTimezone } from '@/src/hooks/useResolvedLocale';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { currencySymbol, formatCurrency, formatMoneyInputDraft, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
+import { currencySymbol, formatCurrency, formatMoneyInputDraft, formatMoneyInputValue, parseMoneyInput, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import { nativeRevenueHeadlines } from '@/src/lib/revenue/nativeRevenueErrors';
@@ -36,9 +36,11 @@ interface FormValues {
   withholdingArticle: '' | 'pph23' | 'pph4_2';
   date: string;
   journalId: string;
+  /** #3864: the bank reference of a PMO payment (optional, at most 64 characters). */
+  referenceNumber: string;
 }
 
-type ReceiptInput = { customerId: string; salesInvoiceId: string | null; paidAmount: number; receivedAmount: number; withheldAmount?: number; withholdingSlipNumber?: string | null; withholdingArticle?: 'pph23' | 'pph4_2'; journalId?: string; date: string };
+type ReceiptInput = { customerId: string; salesInvoiceId: string | null; paidAmount: number; receivedAmount: number; withheldAmount?: number; withholdingSlipNumber?: string | null; withholdingArticle?: 'pph23' | 'pph4_2'; journalId?: string; referenceNumber?: string; date: string };
 
 /**
  * #684 (AC-PLC-009): both payment amounts are stored as numeric(14,2). This ONE locale-aware
@@ -48,6 +50,13 @@ type ReceiptInput = { customerId: string; salesInvoiceId: string | null; paidAmo
 function parsePaymentAmount(raw: string): number | null {
   const n = parseMoneyInputAtScale(raw, 2);
   return n !== null && n > 0 ? n : null;
+}
+
+/** #3864: the amount settled is blank, zero or negative, so the payment cannot be recorded yet. A malformed amount is left to `validate`, which says what is wrong. */
+function amountSettledBlocksSubmit(raw: string): boolean {
+  if (!raw.trim()) return true;
+  const n = parseMoneyInput(raw);
+  return n !== null && n <= 0;
 }
 
 const validate = (
@@ -154,6 +163,7 @@ interface IncomingPaymentFormModalProps {
       withholdingSlipNumber?: string | null;
       withholdingArticle?: 'pph23' | 'pph4_2';
       journalId?: string;
+      referenceNumber?: string;
       date: string;
     },
     intent: CommandIntent,
@@ -202,6 +212,7 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
       withholdingSlipNumber: '',
       withholdingArticle: initialInvoice?.project_receipt_withholding_article ?? '',
       journalId: '',
+      referenceNumber: '',
       // #784 (DD-NAR-17): a PMO receipt's payment date starts at today in the org's time zone.
       date: today,
     },
@@ -271,6 +282,8 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
   const articlePicked = React.useRef(false);
   const dateField = form.fieldProps('date');
   const journalField = form.fieldProps('journalId');
+  const referenceField = form.fieldProps('referenceNumber');
+  const amountNeeded = amountSettledBlocksSubmit(form.values.paidAmount);
   const withholdingPanelId = React.useId();
   const [withholdingExpanded, setWithholdingExpanded] = useState(false);
   const withheldForSummary = form.values.withheldAmount.trim()
@@ -361,6 +374,8 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
           ...(!native && !odoo && values.withholdingArticle ? { withholdingArticle: values.withholdingArticle } : {}),
         } : {}),
         ...(values.journalId ? { journalId: values.journalId } : {}),
+        // #3864: PMO receipts only; the accounting-system receipt path does not carry it yet.
+        ...(native && values.referenceNumber.trim() ? { referenceNumber: values.referenceNumber.trim() } : {}),
         date: values.date,
       };
       if (odoo) setConfirmInput(input);
@@ -380,7 +395,8 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
       loading={form.isSubmitting}
       dirty={form.isDirty}
       appValidates
-      submitDisabled={!form.isComplete || (odoo && unreachable)}
+      submitDisabled={!form.isComplete || amountNeeded || (odoo && unreachable)}
+      disabledReason={amountNeeded ? t('finance:financeCopy.amountNeeded', 'Enter an amount settled above 0.') : undefined}
       errorSummary={errorSummary}
     >
       {!native && pendingPush.status !== 'idle' && (
@@ -536,7 +552,24 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
             error={dateField.error}
             className="w-48"
           />
+          {native && (
+            <TextField
+              id={referenceField.id}
+              label={t('finance:financeCopy.bankReference', 'Bank reference (optional)')}
+              value={referenceField.value}
+              onChange={referenceField.onChange}
+              onBlur={referenceField.onBlur}
+              maxLength={64}
+              helper={t('finance:financeCopy.bankReferenceHelper', 'Shown in the payments list and searchable.')}
+            />
+          )}
         </FormGrid>
+        {/* #3864: why the button is off. It sits at the end of the form, just above the footer buttons. */}
+        {amountNeeded && (
+          <p role="status" className="mt-3 text-sm text-muted-foreground">
+            {t('finance:financeCopy.amountNeeded', 'Enter an amount settled above 0.')}
+          </p>
+        )}
       </FormSection>
       <ConfirmDialog
         open={confirmInput !== null}
