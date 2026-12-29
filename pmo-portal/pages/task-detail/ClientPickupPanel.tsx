@@ -7,7 +7,7 @@ import { usePickupTaskRequisition } from '@/src/hooks/useClientRequisitions';
 import type { ClientRequisitionStatus } from '@/src/lib/repositories/clientRequisitions';
 
 /** #3853: the client material request a pickup task was made for, with the way to it. Any other task shows nothing; so does a read that failed. */
-export const ClientPickupPanel: React.FC<{ taskId: string; workOrderId: string }> = ({ taskId, workOrderId }) => {
+export const ClientPickupPanel: React.FC<{ taskId: string; workOrderId: string; asRecordSection?: boolean }> = ({ taskId, workOrderId, asRecordSection = true }) => {
   const { t } = useTranslation('workOrders');
   const { data: request } = usePickupTaskRequisition(taskId, workOrderId);
   if (!request) return null;
@@ -16,8 +16,8 @@ export const ClientPickupPanel: React.FC<{ taskId: string; workOrderId: string }
     open: { variant: 'progress', label: t('clientMaterial.status.open', 'Open') },
     cancelled: { variant: 'neutral', label: t('clientMaterial.status.cancelled', 'Cancelled') },
   };
-  return (
-    <RecordSection title={t('clientMaterial.taskPanel.title', 'Client material request')} data-testid="task-client-request">
+  const title = t('clientMaterial.taskPanel.title', 'Client material request');
+  const body = <>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium tabular-nums">{request.number}</span>
         {request.clientReference && <span className="text-control text-muted-foreground">{t('clientMaterial.clientReference', 'Client reference {{ref}}', { ref: request.clientReference })}</span>}
@@ -27,6 +27,11 @@ export const ClientPickupPanel: React.FC<{ taskId: string; workOrderId: string }
       <Link className="touch-target mt-2 inline-flex min-h-11 items-center text-control font-medium text-primary-text hover:underline" to={`/work-orders/${request.workOrderId}/material?csr=${request.id}`}>
         {t('clientMaterial.taskPanel.open', 'Open request')}<span aria-hidden="true">&nbsp;→</span>
       </Link>
-    </RecordSection>
-  );
+  </>;
+  // The side panel draws its sections as plain headings, like the proof panel.
+  if (!asRecordSection) return <section aria-labelledby="task-drawer-client-request" className="space-y-2" data-testid="task-client-request">
+    <h2 id="task-drawer-client-request" className="text-sm font-semibold">{title}</h2>
+    {body}
+  </section>;
+  return <RecordSection title={title} data-testid="task-client-request">{body}</RecordSection>;
 };

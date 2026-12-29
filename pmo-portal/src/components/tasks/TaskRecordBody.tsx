@@ -35,7 +35,7 @@ export interface TaskRecordBodyProps {
   };
   relatedError?: boolean;
   onRetryRelated?: () => void;
-  /** Page layout only: a panel that says more about what the task asks for, right under its description (#3853). */
+  /** A panel that says more about what the task asks for, right under its description (#3853). */
   afterDescription?: React.ReactNode;
 }
 
@@ -274,6 +274,7 @@ export const TaskRecordBody: React.FC<TaskRecordBodyProps> = ({
         </h2>
         {descriptionContent}
       </section>
+      {afterDescription}
       <section aria-labelledby="task-drawer-details" className="space-y-2">
         <h2 id="task-drawer-details" className="text-sm font-semibold">
           {t('projectDetail.tasks.drawer.details', 'Details')}
