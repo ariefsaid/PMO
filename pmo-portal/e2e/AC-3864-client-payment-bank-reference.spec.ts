@@ -25,7 +25,7 @@ test('AC-3864 a Finance login records a client payment with a bank reference', a
     }));
 
     await finance.signIn(page);
-    await page.goto('/finance/incoming-payments');
+    await page.goto('/incoming-payments');
     await page.getByRole('button', { name: /Receive payment/i }).first().click();
 
     const submit = page.getByRole('button', { name: 'Record payment' });
