@@ -358,9 +358,9 @@ describe('AC-A11Y-001 — axe-clean composed /administration surface', () => {
         const { container } = renderComposed('/administration/exchange-rates');
         await waitFor(() => expect(container.querySelector('[data-testid="administration-panel-exchange-rates"]')).not.toBeNull());
         expect(await screen.findByRole('table')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Upload rates' })).toBeInTheDocument();
-        if (role === 'Admin') expect(screen.getByRole('button', { name: 'New rate' })).toBeInTheDocument();
-        else expect(screen.queryByRole('button', { name: 'New rate' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Upload file' })).toBeInTheDocument();
+        if (role === 'Admin') expect(screen.getByRole('button', { name: 'Add one rate' })).toBeInTheDocument();
+        else expect(screen.queryByRole('button', { name: 'Add one rate' })).not.toBeInTheDocument();
         await expectNoBlockingViolations(document.body);
       });
     }
@@ -374,15 +374,15 @@ describe('AC-A11Y-001 — axe-clean composed /administration surface', () => {
     await screen.findByRole('table');
     await expectNoBlockingViolations(document.body);
 
-    await userEvent.click(screen.getByRole('button', { name: 'New rate' }));
-    await screen.findByRole('dialog', { name: 'New rate' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add one rate' }));
+    await screen.findByRole('dialog', { name: 'Add one rate' });
     expect(screen.getByLabelText(/Publication date/, { selector: 'input, select, textarea' })).toBeInTheDocument();
     expect(screen.getByLabelText(/IDR per USD/, { selector: 'input, select, textarea' })).toBeInTheDocument();
     await expectNoBlockingViolations(document.body);
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New rate' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add one rate' })).not.toBeInTheDocument());
 
-    await userEvent.click(screen.getByRole('button', { name: 'Upload rates' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
     const fileInput = screen.getByLabelText('Choose BI Excel or date,rate CSV');
     fireEvent.change(fileInput, { target: { files: [new File(['date,rate\n2026-10-12,16300'], 'rates.csv', { type: 'text/csv' })] } });
     await screen.findByText('1 new');
@@ -405,14 +405,14 @@ describe('AC-A11Y-001 — axe-clean composed /administration surface', () => {
   it('AC-FX-013: upload Cancel and Escape return focus to the Upload opener', async () => {
     roleState.value = 'Admin';
     renderComposed('/administration/exchange-rates');
-    const opener = await screen.findByRole('button', { name: 'Upload rates' });
+    const opener = await screen.findByRole('button', { name: 'Upload file' });
     await userEvent.click(opener);
-    await screen.findByRole('dialog', { name: 'Upload rates' });
+    await screen.findByRole('dialog', { name: 'Upload file' });
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(document.activeElement).toBe(opener));
 
     await userEvent.click(opener);
-    await screen.findByRole('dialog', { name: 'Upload rates' });
+    await screen.findByRole('dialog', { name: 'Upload file' });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });

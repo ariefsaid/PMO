@@ -1,4 +1,5 @@
 import type { StatusVariant } from '@/src/components/blocks/StatusPill';
+import { statusLabel, type StatusTranslate } from '@/src/lib/status/statusMap';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
@@ -65,10 +66,9 @@ const STATUS_TO_STAGE: Record<string, number> = {
 
 // ---------------------------------------------------------------------------
 // AC-IXD-PROC-001 — ONE canonical user-facing label per state (IxD #13).
-// The badge, the success toast, and the button verb that reaches a state all
-// read from this single map, so they can never drift: the verb the user clicks
-// names the state, the resulting badge shows that same state, and the toast
-// confirms that same state.
+// The badge and the success toast read the translated status vocabulary
+// (`src/lib/status/statusMap.ts`), so they can never drift. This map is the
+// English fallback for `stageLabelForStatus`.
 // ---------------------------------------------------------------------------
 
 /** The single canonical noun shown for each `procurements.status`. */
@@ -87,11 +87,11 @@ export const STATUS_LABEL: Record<string, string> = {
 };
 
 /**
- * The state noun used in a success toast after a transition — the SAME canonical
- * label the badge shows, not the raw enum value (AC-IXD-PROC-001).
+ * The state noun used in a success toast after a transition — the SAME word the badge
+ * shows, in the screen language, not the raw enum value (AC-IXD-PROC-001, #3090).
  */
-export function toastStateLabel(to: ProcurementStatus): string {
-  return STATUS_LABEL[to as string] ?? (to as string);
+export function toastStateLabel(to: ProcurementStatus, t: StatusTranslate): string {
+  return statusLabel('procurement', to, t);
 }
 
 /** Terminal off-track statuses — no stage position (the lifecycle was abandoned). */

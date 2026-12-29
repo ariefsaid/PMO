@@ -8,7 +8,7 @@ import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 /**
  * Display label for a project status. The enum value ('Quotation Submitted', 'Won, Pending KoM', …)
  * is DATA and never changes; only what the user reads is translated. English defaults equal the
- * enum text, so the English UI is unchanged. Unknown values fall through untouched.
+ * English locale text. Unknown values fall through untouched.
  */
 export function useProjectStatusLabel(): (status: string) => string {
   const { t } = useTranslation();
@@ -18,7 +18,7 @@ export function useProjectStatusLabel(): (status: string) => string {
     'Quotation Submitted': t('projects.status.quotationSubmitted', 'Quotation Submitted'),
     'Tender Submitted': t('projects.status.tenderSubmitted', 'Tender Submitted'),
     'Negotiation': t('projects.status.negotiation', 'Negotiation'),
-    'Won, Pending KoM': t('projects.status.wonPendingKom', 'Won, Pending KoM'),
+    'Won, Pending KoM': t('projects.status.wonPendingKom', 'Won, pending kickoff'),
     'Ongoing Project': t('projects.status.ongoingProject', 'Ongoing Project'),
     'On Hold': t('projects.status.onHold', 'On Hold'),
     'Close Out': t('projects.status.closeOut', 'Close Out'),
@@ -61,13 +61,13 @@ export function useProcurementStatusLabel(): (status: string) => string {
   // re-renders once per query settle; rebuilding an export-column list each time is pure waste).
   const labels: Record<string, string> = useMemo(() => ({
     Draft: t('uxs19.status.draft', 'Draft'),
-    Requested: t('uxs19.status.requested', 'Purchase Request'),
+    Requested: t('uxs19.status.requested', 'Requested'),
     Approved: t('uxs19.status.approved', 'Approved'),
-    'Vendor Quoted': t('uxs19.status.vendorQuoted', 'Supplier quote'),
+    'Vendor Quoted': t('uxs19.status.vendorQuoted', 'Supplier Quote'),
     'Quote Selected': t('uxs19.status.quoteSelected', 'Quote Selected'),
     Ordered: t('uxs19.status.ordered', 'Purchase Order'),
     Received: t('uxs19.status.received', 'Goods Receipt'),
-    'Vendor Invoiced': t('uxs19.status.vendorInvoiced', 'Supplier invoice'),
+    'Vendor Invoiced': t('uxs19.status.vendorInvoiced', 'Supplier Invoice'),
     Paid: t('uxs19.status.paid', 'Paid'),
     Rejected: t('uxs19.status.rejected', 'Rejected'),
     Cancelled: t('uxs19.status.cancelled', 'Cancelled'),

@@ -202,7 +202,7 @@ export const ClosingTimeReport: React.FC = () => {
             <Icon name="reports" className="mx-auto h-10 w-10 text-muted-foreground" />
             <h2 className="text-base font-semibold">{t('closingReport.title', 'Issue closing-time report')}</h2>
             <p className="max-w-md mx-auto text-control text-muted-foreground">
-              {t('closingReport.disabledMessage', 'The closing-time report is not enabled for this organisation. An administrator can enable it in Administration.')}
+              {t('closingReport.disabledMessage', 'The closing-time report is not enabled for this organisation.')}
             </p>
             <div>
               <Button variant="primary" onClick={() => navigate('/incidents')}>

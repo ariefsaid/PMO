@@ -64,7 +64,7 @@ describe('ProjectStatusControl popover a11y (W2-6)', () => {
     // After open the trigger is not visible (open && !pendingTarget hides it),
     // but we want to check aria-expanded was true before it unmounted.
     // Instead check the popover appeared.
-    expect(screen.getByRole('button', { name: /Won, Pending KoM/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Won, pending kickoff/i })).toBeInTheDocument();
   });
 
   it('AC-W2-6-02: Escape closes the popover and returns focus to the trigger', async () => {
@@ -75,7 +75,7 @@ describe('ProjectStatusControl popover a11y (W2-6)', () => {
     await user.click(trigger);
 
     // Popover is open
-    expect(screen.getByRole('button', { name: /Won, Pending KoM/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Won, pending kickoff/i })).toBeInTheDocument();
 
     // Press Escape
     await user.keyboard('{Escape}');
@@ -93,12 +93,12 @@ describe('ProjectStatusControl popover a11y (W2-6)', () => {
     const trigger = screen.getByRole('button', { name: /change status/i });
     await user.click(trigger);
 
-    expect(screen.getByRole('button', { name: /Won, Pending KoM/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Won, pending kickoff/i })).toBeInTheDocument();
 
     // mousedown outside
     fireEvent.mouseDown(document.body);
 
-    expect(screen.queryByRole('button', { name: /Won, Pending KoM/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Won, pending kickoff/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /change status/i })).toBeInTheDocument();
   });
 

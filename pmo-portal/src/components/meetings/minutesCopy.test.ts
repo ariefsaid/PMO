@@ -27,14 +27,14 @@ describe('meeting minutes copy', () => {
     expect(en.minutes.slash.actionAliases.split(',').map((a: string) => a.trim())).toContain('action');
   });
 
-  // One Bahasa term: the section heading, the slash entry, the modal and the toast all say "Action item".
+  // One Bahasa term: the section heading, the slash entry, the modal and the toast all say "Tindak lanjut" (#3090).
   it('AC-MTG-025 Bahasa uses ONE term for an action item — the slash entry matches the section heading', () => {
     expect(id.minutes.slash.actionTitle).toBe(id.actionItems.title);
-    expect(id.minutes.slash.actionTitle).toBe('Action item');
+    expect(id.minutes.slash.actionTitle).toBe('Tindak lanjut');
   });
 
-  it('AC-MTG-025 no Bahasa meeting string calls an action item "butir tindakan"', () => {
-    const offenders = strings(id).filter((s) => /butir tindakan/i.test(s));
+  it('AC-MTG-025 no Bahasa meeting string calls an action item "butir tindakan" or keeps it in English', () => {
+    const offenders = strings(id).filter((s) => /butir tindakan|action item/i.test(s));
     expect(offenders).toEqual([]);
   });
 });
