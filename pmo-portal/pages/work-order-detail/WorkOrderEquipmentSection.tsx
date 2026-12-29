@@ -114,7 +114,7 @@ export const WorkOrderEquipmentSection: React.FC<{
                     <Badge variant={clientPassBadgeVariant(pass)} size="sm">{clientPassLabel(t, pass)}</Badge>
                   </span>
                   {(costHref || canWrite) && (
-                    <span className="flex flex-wrap items-center justify-end gap-x-2 justify-self-end">
+                    <span className="flex items-center gap-x-2 justify-self-end max-sm:flex-col max-sm:items-end">
                       {costHref && (
                         <Link id={`${headingId}-${row.id}-days`} aria-labelledby={`${headingId}-${row.id}-days ${headingId}-${row.id}`}
                           className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'text-primary-text')} to={`${costHref}?machine=${encodeURIComponent(row.asset_id)}`}>

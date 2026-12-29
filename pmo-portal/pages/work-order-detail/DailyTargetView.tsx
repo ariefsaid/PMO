@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { DataTable, type Column } from '@/src/components/templates/table';
-import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { InsetSection, RecordSection } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Figure, chartTheme } from '@/src/components/blocks/figures';
@@ -15,7 +16,7 @@ import { asOfForMonth, shiftMonth, visibleDays } from '@/src/lib/dailyTarget';
 import { buildDailyCost, DAY_CATEGORIES, type SourceGroup } from '@/src/lib/workOrderCostView';
 import { useAreaHelp } from './useAreaHelp';
 import { RevenuePlanModal } from './RevenuePlanModal';
-import { usePlanFigureReport, type PlanFigureEntry } from './PlanFiguresContext';
+import { usePlanFigureReport, usePlanFigures, type PlanFigureEntry } from './PlanFiguresContext';
 
 interface Props {
   workOrderId: string;
@@ -77,6 +78,8 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   ] : [];
   const inStrip = usePlanFigureReport('daily', summaryEntries, () => void q.refetch());
 
+  const todaySlot = usePlanFigures()?.todaySlot ?? null;
+
   const nav = (
     <div className="flex items-center gap-1.5">
       <Button variant="outline" size="sm" aria-label={t('daily.prevMonth', 'Previous month')} onClick={() => setMonth(shiftMonth(month, -1))}>‹</Button>
@@ -116,11 +119,12 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   const none = t('daily.noTarget', 'No target entered');
   const closure = (d: { nonWorkingLabel: string | null }) => d.nonWorkingLabel ? t('daily.nonWorkingLabelled', 'Non-working day: {{label}}', { label: d.nonWorkingLabel }) : t('daily.nonWorking', 'Non-working day');
   // #3873: today in one line, from the row this read already holds. A listed closure stands in place of the gap.
+  // On the work-order page it sits in the plan and targets strip: in the card it falls below a 1280 by 720 screen.
   const now = month === currentMonth ? data.days.find((d) => d.date === today) : undefined;
   const nowGap = !now || !now.hasTarget || waiting(now) ? null : revenueGap(now.gap).state;
   const nowClosed = now && (now.listed || (!now.working && !now.hasTarget));
-  const todayLine = now && (
-    <p data-testid="wo-daily-today" className="mb-3 flex flex-col gap-x-2 gap-y-1 rounded-md border border-border px-3 py-2 text-control text-foreground sm:flex-row sm:flex-wrap sm:items-baseline sm:[&>span+span]:before:mr-2 sm:[&>span+span]:before:text-muted-foreground sm:[&>span+span]:before:content-['·']">
+  const line = now && (
+    <InsetSection as="div" variant="surface" radius="compact" compact data-testid="wo-daily-today" className="mb-3 flex flex-col gap-x-2 gap-y-1 py-2 text-control text-foreground sm:flex-row sm:flex-wrap sm:items-baseline sm:[&>span+span]:before:mr-2 sm:[&>span+span]:before:text-muted-foreground sm:[&>span+span]:before:content-['·']">
       <span className="font-semibold">{t('daily.today', 'Today, {{date}}', { date: formatDay(now.date) })}</span>
       {now.hasTarget ? <>
         <span>{t('daily.target', 'Target')} <strong className="font-semibold">{money(now.target)}</strong></span>
@@ -129,8 +133,9 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
       {nowClosed ? <span className="text-muted-foreground">{closure(now)}</span>
         : nowGap && <span className={nowGap === 'behind' ? 'text-warning-foreground' : nowGap === 'ahead' ? 'text-success-text' : undefined}>{gapWords(now.gap)}</span>}
       {!now.hasTarget && plan && <span><button type="button" className="text-primary-text underline underline-offset-4" onClick={() => setEntering(true)}>{t('enter', 'Enter plan')}</button></span>}
-    </p>
+    </InsetSection>
   );
+  const todayLine = line && todaySlot ? createPortal(line, todaySlot) : line;
   const summary = t('daily.chartSummary', 'Daily revenue for {{month}}: target against actual per day.', { month: monthLabel });
   const undated = typeof daily?.undated?.total === 'number' ? daily.undated.total : null;
 

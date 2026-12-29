@@ -12,6 +12,8 @@ import type { DailyTarget, DailyTargetDay } from '@/src/lib/dailyTarget';
 import { buildCostView } from '@/src/lib/workOrderCostView';
 import type { CostSource, WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
 import { DailyTargetView } from './DailyTargetView';
+import { PlanFiguresProvider } from './PlanFiguresProvider';
+import { PlanFiguresStrip } from './PlanFiguresStrip';
 
 const state = vi.hoisted(() => ({ query: {} as Record<string, unknown>, asked: [] as unknown[] }));
 vi.mock('@/src/hooks/useWorkOrderDailyTarget', () => ({
@@ -247,6 +249,14 @@ describe('DailyTargetView (#2672)', () => {
       today({});
       render(<DailyTargetView workOrderId="w" />);
       expect(line()).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+      expect(screen.queryByTestId('wo-daily-today')).toBeNull();
+    });
+    it('sits in the plan and targets strip on the work order page, once', async () => {
+      today({});
+      render(<PlanFiguresProvider><PlanFiguresStrip /><DailyTargetView workOrderId="w" monthOnly /></PlanFiguresProvider>);
+      expect(within(await screen.findByTestId('wo-plan-figures')).getByTestId('wo-daily-today')).toBeVisible();
+      expect(within(screen.getByTestId('wo-page-daily-target')).queryByTestId('wo-daily-today')).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
       expect(screen.queryByTestId('wo-daily-today')).toBeNull();
     });

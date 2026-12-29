@@ -1512,8 +1512,8 @@ describe('#3873 the daily target and the machine days are close at hand', () => 
   const loadCost = async () => {
     const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
     const workOrders = [{ id: 'w1', woNumber: 'WO-1', title: 'One', status: 'Issued', currency: 'IDR', revenue: '100.00', revenueComplete: true }];
-    const use = (id: string, reference: string, quantity: number) => ({ ...ln('equipment_usage', id, null), reference, quantity, quantityUnit: 'hours', currency: 'IDR', amount: '10.00', reason: 'counted', personId: null });
-    const lines = [use('eq1', 'Welder', 8), use('eq2', 'Welder', 6), use('eq3', 'Crane', 5)];
+    const usage = (id: string, reference: string, quantity: number) => ({ ...ln('equipment_usage', id, null), reference, quantity, quantityUnit: 'hours', currency: 'IDR', amount: '10.00', reason: 'counted', personId: null });
+    const lines = [usage('eq1', 'Welder', 8), usage('eq2', 'Welder', 6), usage('eq3', 'Crane', 5)];
     h.pva = q({ workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines, plans: [], split: null, restricted: false } as never) });
     h.lines = q({ equipment_usage: lines });
     h.links = q({ 'equipment_usage:eq1': '/equipment/assets/a', 'equipment_usage:eq2': '/equipment/assets/a', 'equipment_usage:eq3': '/equipment/assets/b' });
