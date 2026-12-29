@@ -14,7 +14,7 @@ import { statusLabel } from '@/src/lib/status/statusMap';
 
 import { Toolbar, SearchMini } from '@/src/components/templates/table';
 import { SettledText } from '@/src/components/templates/table/SettledText';
-export const DOC_STATUSES: readonly DocStatus[] = ['Draft', 'Issued', 'Approved', 'Rejected', 'Closed', 'Superseded'];
+import { DOC_STATUSES } from './documentUtils';
 
 /** Register rows, register rows grouped by category, or the linked Microsoft folder as a tree. */
 export type DocumentsView = 'register' | 'grouped' | 'folders';
