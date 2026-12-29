@@ -24,18 +24,33 @@ function shippedPulls({ from, to }, { gh, git }) {
   if (git(['rev-parse', '--is-shallow-repository']).trim() === 'true') {
     throw new Error('This clone has no full history. Run: git fetch --unshallow --tags origin');
   }
-  const commits = git(['log', '--format=%H %ct', `${from}..${to}`, '--']).trim().split('\n').filter(Boolean).map((line) => line.split(' '));
-  if (commits.length === 0) throw new Error(`No commits from ${from} to ${to}. Is the older release first?`);
-  const shas = new Set(commits.map(([sha]) => sha));
-  const oldest = commits.reduce((min, [, seconds]) => Math.min(min, seconds * 1000), Infinity);
+  const shas = new Set();
+  let oldest = Infinity;
+  const addCommits = (tip) => {
+    for (const line of git(['log', '--format=%H %ct', `${from}..${tip}`, '--']).split('\n').filter(Boolean)) {
+      const [sha, seconds] = line.split(' ');
+      shas.add(sha);
+      oldest = Math.min(oldest, seconds * 1000);
+    }
+  };
+  addCommits(to);
+  if (shas.size === 0) throw new Error(`No commits from ${from} to ${to}. Is the older release first?`);
 
   const pulls = [];
   for (let page = 1; ; page += 1) {
     const batch = JSON.parse(gh(['api', `repos/{owner}/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=${PAGE}&page=${page}`]));
-    pulls.push(...batch.filter((pull) => pull.merged_at && pull.user?.type !== 'Bot' && shas.has(pull.merge_commit_sha)));
+    const merged = batch.filter((pull) => pull.merged_at);
+    pulls.push(...merged);
+    // A release squashed into main leaves the dev merges out of the range. Its own branch still has them.
+    for (const { number, base, head, merge_commit_sha: sha } of merged) {
+      if (base?.ref !== 'main' || !shas.has(sha) || shas.has(head.sha)) continue;
+      git(['fetch', '--quiet', 'origin', `refs/pull/${number}/head`]);
+      addCommits(head.sha);
+    }
     // A merge updates the pull request, so one last updated before the range cannot be in it.
-    if (batch.length < PAGE || Date.parse(batch.at(-1).updated_at) < oldest) return pulls;
+    if (batch.length < PAGE || Date.parse(batch.at(-1).updated_at) < oldest) break;
   }
+  return pulls.filter((pull) => pull.user?.type !== 'Bot' && shas.has(pull.merge_commit_sha));
 }
 
 function readIssue(number, gh) {

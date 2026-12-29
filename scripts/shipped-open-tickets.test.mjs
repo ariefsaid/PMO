@@ -7,9 +7,10 @@ const pr = (number, sha, body, extra = {}) => ({
 });
 
 /** A GitHub and a git that answer from memory and record every write. */
-function world({ pages, issues, commits = ['a1', 'b2'], shallow = false }) {
+function world({ pages, issues, commits = ['a1', 'b2'], shallow = false, squashed = {} }) {
   const writes = [];
   const reads = [];
+  const fetched = [];
   const gh = (args) => {
     if (args.includes('-X')) { writes.push(args); return '{}'; }
     reads.push(args[1]);
@@ -21,11 +22,13 @@ function world({ pages, issues, commits = ['a1', 'b2'], shallow = false }) {
   };
   const git = (args) => {
     if (args[0] === 'rev-parse') return `${shallow}\n`;
-    assert.deepEqual(args, ['log', '--format=%H %ct', 'v1..v2', '--']);
-    return commits.map((sha) => `${sha} ${Date.parse('2026-01-05T00:00:00Z') / 1000}\n`).join('');
+    if (args[0] === 'fetch') { fetched.push(args.at(-1)); return ''; }
+    assert.deepEqual(args.toSpliced(2, 1), ['log', '--format=%H %ct', '--']);
+    const [, tip] = args[2].split('v1..');
+    return (tip === 'v2' ? commits : squashed[tip]).map((sha) => `${sha} ${Date.parse('2026-01-05T00:00:00Z') / 1000}\n`).join('');
   };
   const lines = [];
-  return { gh, git, log: (line) => lines.push(line), lines, writes, reads };
+  return { gh, git, log: (line) => lines.push(line), lines, writes, reads, fetched };
 }
 const open = (title) => ({ state: 'open', title });
 const example = () => world({
@@ -67,6 +70,20 @@ test('reads further pages until they are older than the release range', () => {
   });
   assert.deepEqual(run(['v1', 'v2'], w).map((t) => t.number), [1]);
   assert.equal(w.reads.filter((path) => path.includes('pulls?')).length, 2);
+});
+
+test('looks inside a release pull request that was squashed into main', () => {
+  const w = world({
+    pages: [[
+      pr(10, 'dev1', 'Closes #1.'),
+      pr(30, 'a1', 'A release', { base: { ref: 'main' }, head: { sha: 'tip' } }),
+      pr(31, 'b2', 'A merged release', { base: { ref: 'main' }, head: { sha: 'a1' } }),
+    ]],
+    issues: { 1: open('Shipped in a squash') },
+    squashed: { tip: ['dev1', 'tip'] },
+  });
+  assert.deepEqual(run(['v1', 'v2'], w).map((t) => t.number), [1]);
+  assert.deepEqual(w.fetched, ['refs/pull/30/head']);
 });
 
 test('stops on a shallow clone, an empty range and another GitHub error', () => {
