@@ -119,7 +119,10 @@ const SiteCheckpointTemplate: React.FC = () => {
         )}
         addLabel={t('admin.siteCheckpoints.add', 'Add checkpoint')}
         onAdd={() => draft.add((key) => ({ key, name: '', time: '', grace: '0', photo: true, start: false }))}
-        actions={!shared && <Button variant="primary" onClick={() => void onSave()} loading={save.isPending} disabled={!dirty || changed}>{t('admin.siteCheckpoints.save', 'Save checkpoints')}</Button>}
+        actions={<>
+          {!shared && <Button variant="primary" onClick={() => void onSave()} loading={save.isPending} disabled={!dirty || changed}>{t('admin.siteCheckpoints.save', 'Save checkpoints')}</Button>}
+          {draft.full && <span className="text-sm text-muted-foreground">{t('admin.siteCheckpoints.limit', 'At most 12 checkpoints.')}</span>}
+        </>}
       />
     </section>
   );

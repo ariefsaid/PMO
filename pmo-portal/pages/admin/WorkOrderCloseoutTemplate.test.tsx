@@ -261,5 +261,16 @@ describe('#2750 a background refetch never discards typed close-out items', () =
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     expect(screen.getByRole('button', { name: 'Add item' })).toBeDisabled();
     expect(screen.getByText('At most 20 items.')).toBeVisible();
+    expect(screen.getAllByLabelText('Item name')[19]).toHaveFocus();
+  });
+
+  it('#3546 keeps the keyboard in the list after an item is removed', async () => {
+    h.data = Array.from({ length: 2 }, (_, n) => ({ name: `Item ${n}`, required: true, targetDays: null }));
+    setup();
+    screen.getByRole('button', { name: 'Remove Item 0' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove Item 1' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Add item' })).toHaveFocus();
   });
 });

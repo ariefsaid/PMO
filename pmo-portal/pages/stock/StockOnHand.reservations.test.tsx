@@ -15,6 +15,8 @@ const h = vi.hoisted(() => ({
   reports: { onHand: vi.fn() },
   reorder: { worklist: vi.fn() },
   state: { on: false, figs: [] as unknown[] },
+  setting: null as null | Record<string, unknown>,
+  wo: null as null | Record<string, unknown>,
 }));
 vi.mock('@/src/lib/repositories', async () => {
   const { onHandPageOver } = await import('./onHandPageDouble');
@@ -25,7 +27,11 @@ vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/hooks/useStockReservations', async (orig) => ({
   ...(await orig<typeof import('@/src/hooks/useStockReservations')>()),
   useReservationsEnabled: () => h.state.on,
+  useReservationSettings: () => h.setting ?? { data: { enabled: h.state.on } },
   useFreeReserved: () => ({ data: h.state.figs }),
+}));
+vi.mock('@/src/hooks/useOrgSwitch', async (orig) => ({
+  ...(await orig<typeof import('@/src/hooks/useOrgSwitch')>()), useOrgSwitch: () => h.wo ?? { data: true },
 }));
 let realRole: Role = 'Project Manager';
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole: realRole }) }));
@@ -48,6 +54,7 @@ beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true);
 beforeEach(() => {
   vi.clearAllMocks();
   h.state.on = true;
+  h.setting = h.wo = null;
   h.state.figs = [figure];
   h.master.listWarehouses.mockResolvedValue([{ id: 'w1', code: 'SITE-A', name: 'Site A', kind: 'site', archived_at: null }]);
   h.master.listKeepers.mockResolvedValue([]);
@@ -119,5 +126,48 @@ describe('AC-RSV-017 stock reads x free + y reserved', () => {
     renderPage('Engineer');
     await expectFreeReserved('50', '20');
     expect(screen.queryByRole('button', { name: 'Reserve' })).not.toBeInTheDocument();
+  });
+});
+
+const pendingRead = { data: undefined, isPending: true, isError: false, isFetching: true };
+const failedRead = { data: undefined, isPending: false, isError: true, isFetching: false };
+describe('#3546 stock on hand while an organisation setting is read, or its read failed', () => {
+  it('a failed reservation setting is named above the balances, and Retry reads it only', async () => {
+    const refetch = vi.fn();
+    h.state.on = false; h.setting = { ...failedRead, refetch };
+    renderPage('Project Manager');
+    await screen.findByRole('table');
+    expect(screen.getByText('The reservation setting could not be loaded, so free and reserved quantities are not shown.')).toBeInTheDocument();
+    const reads = h.reports.onHand.mock.calls.length;
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(h.reports.onHand.mock.calls.length).toBe(reads);
+  });
+  it('says the reservation setting is loading while the balances already show', async () => {
+    h.state.on = false; h.setting = { ...pendingRead, refetch: vi.fn() };
+    renderPage('Project Manager');
+    await screen.findByRole('table');
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+  });
+  it('says nothing about reservations once the setting has answered off', async () => {
+    h.state.on = false;
+    renderPage('Project Manager');
+    await screen.findByRole('table');
+    expect(screen.queryByTestId('liststate-loading')).not.toBeInTheDocument();
+    expect(screen.queryByText(/reservation setting/)).not.toBeInTheDocument();
+  });
+  it('the More menu says the move between work orders is loading, never leaves it out', async () => {
+    h.wo = { ...pendingRead, refetch: vi.fn() };
+    renderPage('Admin');
+    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    expect(await screen.findByRole('menuitem', { name: 'Loading the work-order transfer setting…' })).toHaveAttribute('aria-disabled', 'true');
+  });
+  it('the More menu names a failed work-order transfer setting and reads it again', async () => {
+    const refetch = vi.fn();
+    h.wo = { ...failedRead, refetch };
+    renderPage('Admin');
+    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'The work-order transfer setting could not be loaded. Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 });

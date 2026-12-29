@@ -8,6 +8,7 @@ import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { ReadState } from '@/src/components/blocks/ReadState';
 import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -96,6 +97,15 @@ const TypeList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const types = usePurchaseTypes();
   // An empty list shows one add button. The form opens only when it is chosen.
   const [adding, setAdding] = useState(false);
+  if (enabled.data === undefined) return (
+    <SettingsSection
+      id="types"
+      title={t('settings.listTitle', 'Types')}
+      notice={<ReadState query={enabled} errorTitle={t('settings.loadError', 'Purchase types could not be loaded.')} loading={{ rows: 3 }}>{() => null}</ReadState>}
+    >
+      {null}
+    </SettingsSection>
+  );
   if (!enabled.data) return null;
   const list = types.data ?? [];
   const showForm = canManage && (list.length > 0 || adding);

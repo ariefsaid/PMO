@@ -5,10 +5,10 @@ import { Link, MemoryRouter } from 'react-router';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ role: 'Engineer', enabled: true, empty: false, remote: null as null | object[], upsert: vi.fn(), setActive: vi.fn(), setEnabled: vi.fn() }));
+const h = vi.hoisted(() => ({ role: 'Engineer', enabled: true, empty: false, remote: null as null | object[], read: null as null | Record<string, unknown>, upsert: vi.fn(), setActive: vi.fn(), setEnabled: vi.fn() }));
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/usePurchaseTypes', () => ({
-  usePurchaseTypesEnabled: () => ({ ...ok, data: h.enabled }),
+  usePurchaseTypesEnabled: () => h.read ?? { ...ok, data: h.enabled },
   usePurchaseTypes: () => ({ ...ok, data: h.remote ?? (h.empty ? [] : [
     { id: 't1', name: 'Goods', nameId: 'Barang', isRental: false, position: 1, active: true },
     { id: 't2', name: 'Hire', nameId: null, isRental: true, position: 2, active: false },
@@ -26,7 +26,7 @@ import PurchaseTypeSettingsPage, { PurchaseTypeSettingsContent } from './Purchas
 const renderPage = () => render(<MemoryRouter><ToastProvider><PurchaseTypeSettingsPage /></ToastProvider></MemoryRouter>);
 
 describe('purchase type settings (#2697)', () => {
-  beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.empty = false; h.remote = null; h.upsert.mockReset(); h.setActive.mockReset(); h.setEnabled.mockReset(); });
+  beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.empty = false; h.remote = null; h.read = null; h.upsert.mockReset(); h.setActive.mockReset(); h.setEnabled.mockReset(); });
 
   it('AC-PTR-016 a non-Admin sees no save, add or retire control', () => {
     h.role = 'Engineer';
@@ -34,6 +34,34 @@ describe('purchase type settings (#2697)', () => {
     expect(screen.getByText('Only an Admin can change purchase types.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add type' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retire' })).not.toBeInTheDocument();
+  });
+
+  it('#3546 the Types section shows loading while its setting is read', () => {
+    h.read = { data: undefined, isPending: true, isError: false, isFetching: true, refetch: vi.fn() };
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'Types' })).toBeInTheDocument();
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('purchase-type-row')).not.toBeInTheDocument();
+    expect(screen.queryByText('No purchase types yet.')).not.toBeInTheDocument();
+  });
+
+  it('#3546 the Types section stays and offers Retry of the setting alone when its read fails', async () => {
+    const refetch = vi.fn();
+    ok.refetch.mockClear();
+    h.read = { data: undefined, isPending: false, isError: true, isFetching: false, refetch };
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'Types' })).toBeInTheDocument();
+    expect(screen.getByText('Purchase types could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByTestId('purchase-type-new')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(ok.refetch).not.toHaveBeenCalled();
+  });
+
+  it('shows no Types section while purchase types are off', () => {
+    h.enabled = false;
+    renderPage();
+    expect(screen.queryByRole('heading', { name: 'Types' })).not.toBeInTheDocument();
   });
 
   it('an empty list says there are no purchase types yet and offers one add button, not an open form', async () => {

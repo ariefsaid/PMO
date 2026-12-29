@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 import { Tabs as LibraryTabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
@@ -122,14 +122,16 @@ export function Tabs<V extends string = string>({
   const tabKind = kind ?? (variant === 'pill' ? 'view' : 'section');
   const listRef = useRef<HTMLDivElement>(null);
   const stripWidth = useRef<number | null>(null);
-  const revealActive = useRef<() => void>(() => {});
+  const revealActive = useRef<(behavior?: ScrollBehavior) => void>(() => {});
+  const shownValue = useRef(value);
   const [overflow, setOverflow] = useState({ left: false, right: false });
   // The cue covers the whole tab it overlaps, so no tab shows as a half-word beside an arrow.
   const [cueWidths, setCueWidths] = useState({ left: 44, right: 44, leftCut: false, rightCut: false });
   // Base UI scrolls the initial composite item while registering it. Select after
   // registration, leaving this strip's own targeted reveal to handle deep links.
+  // Both happen before the first paint, so a deep link never draws the strip twice (#3495).
   const [registered, setRegistered] = useState(false);
-  useEffect(() => setRegistered(true), []);
+  useLayoutEffect(() => setRegistered(true), []);
 
   const syncOverflow = useCallback(() => {
     const list = listRef.current;
@@ -153,7 +155,7 @@ export function Tabs<V extends string = string>({
     }
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return undefined;
     const resize = () => {
@@ -178,7 +180,7 @@ export function Tabs<V extends string = string>({
   const mounted = useRef(false);
   // Translated labels and arriving counts/details can widen tabs without resizing the strip.
   const widths = items.map((item) => `${item.label}\u0000${item.count ?? ''}\u0000${item.detail ?? ''}`).join('|');
-  revealActive.current = () => {
+  revealActive.current = (behavior = 'instant') => {
     const list = listRef.current;
     if (!list) return;
     const active = list.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -195,15 +197,19 @@ export function Tabs<V extends string = string>({
     const safeRight = strip.right - (list.scrollLeft + list.clientWidth < list.scrollWidth - 2 ? fadeInset : 0);
     const offset = left < safeLeft ? left - safeLeft : right > safeRight ? right - safeRight : 0;
     if (!offset) return;
-    list.scrollBy({ left: offset, behavior: scrollBehavior() });
+    list.scrollBy({ left: offset, behavior });
   };
-  useEffect(() => {
+  // Before the paint: only a change of tab glides; a first draw, a new width or a longer label puts the strip in place at once.
+  useLayoutEffect(() => {
     if (!registered) return;
     syncOverflow();
     const first = !mounted.current;
     mounted.current = true;
+    const changed = shownValue.current !== value;
+    shownValue.current = value;
     if (first && value === items[0]?.value) return;
-    revealActive.current();
+    revealActive.current(changed ? scrollBehavior() : 'instant');
+    if (first) syncOverflow(); // the arrow of the side it scrolled away from is part of the first draw
   }, [registered, value, widths, syncOverflow]); // eslint-disable-line react-hooks/exhaustive-deps -- items only matter on first mount
 
   const nudge = (dir: -1 | 1) => {
