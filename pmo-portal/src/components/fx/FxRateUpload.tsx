@@ -350,7 +350,6 @@ const FxRateUpload: React.FC<FxRateUploadProps> = ({ today, onClose, onCommitted
                   role="region"
                   tabIndex={0}
                   className="max-h-72 overflow-auto rounded-md border border-border"
-                  role="group"
                   aria-label={t('fx.previewRows', 'Normalized rate preview')}
                 >
                   <DataTable<FxRateInput>
