@@ -41,7 +41,7 @@ import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRou
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { deriveScopeProgress } from '@/src/lib/workOrderProgress';
 import { buildCostView } from '@/src/lib/workOrderCostView';
-import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
+import { formatDay, formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { missingStepsFromSource } from '@/src/lib/workOrderMissing';
 import { useWorkOrderSteps } from '@/src/hooks/useBillingSteps';
 import { workOrderStepsQuery } from '@/src/lib/routeQueries/useBillingSteps';
@@ -483,6 +483,8 @@ const WorkOrderDetail: React.FC = () => {
                   : progress?.overallPercent == null
                     ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
                     : { label: t('headerFacts.progress', 'Progress'), figure: true, value: <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span>, caption: progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress accepted yet') : t('headerFacts.progressBasis', 'Weighted by contract line value') },
+              { label: t('headerFacts.start', 'Start'), value: <span data-testid="wo-start-date">{row.start_date ? formatDay(row.start_date) : '—'}</span> },
+              { label: t('headerFacts.end', 'End'), value: <span data-testid="wo-end-date">{row.end_date ? formatDay(row.end_date) : '—'}</span> },
             ]}></RecordHeader></div>
         }
         beforeTabs={
@@ -514,7 +516,8 @@ const WorkOrderDetail: React.FC = () => {
             </React.Suspense>
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />
             <WhenNearViewport rootMargin="0px" minHeight={0} force={location.hash === '#site-location'}>
-              <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
+              <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null}
+                areaId={row.area_id} groupId={row.group_id} checkInRadius={row.area_radius_m} status={row.status} />
             </WhenNearViewport>
             <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} responsiblePerson={row.responsible_person} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}

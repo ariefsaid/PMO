@@ -1,3 +1,4 @@
+import { formatDay } from '@/src/lib/format';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
@@ -410,6 +411,19 @@ describe('WorkOrderDetail', () => {
     const header = screen.getByTestId('record-header');
     expect(within(header).queryByTestId('wo-complete')).toBeNull();
     expect(within(header).getByText('Could not load')).toBeVisible();
+  });
+
+  it.each([
+    ['both dates in the one date format', '2026-01-05', '2026-03-20'],
+    ['a dash for a date that is not set', null, null],
+  ])('#3846 the header shows %s after the progress', async (_name, start, end) => {
+    h.wo = q({ ...WO, start_date: start, end_date: end });
+    await renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByText('Progress').compareDocumentPosition(header.getByText('Start'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(header.getByText('Start').compareDocumentPosition(header.getByText('End'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(header.getByTestId('wo-start-date').textContent).toBe(start ? formatDay(start) : '—');
+    expect(header.getByTestId('wo-end-date').textContent).toBe(end ? formatDay(end) : '—');
   });
 
   it('#3088 waits to read site-location settings until the section approaches the viewport', async () => {
@@ -1147,7 +1161,9 @@ describe('WorkOrderDetail', () => {
     expect(Object.keys(id).sort()).toEqual(Object.keys(en).sort());
     expect(Object.entries(id).filter(([, v]) => v.trim() === '')).toEqual([]);
     // Every page string is translated: no key whose Bahasa text is still the English sentence (placeholders-only strings excepted).
-    expect(Object.keys(en).filter((k) => /[a-z]{4,}/i.test(en[k].replace(/\{\{.*?\}\}/g, '')) && en[k] === id[k])).toEqual([]);
+    // #3846: the approved Bahasa text of these two is the same word as in English.
+    const sameWord = ['scope.area', 'scope.radius'];
+    expect(Object.keys(en).filter((k) => /[a-z]{4,}/i.test(en[k].replace(/\{\{.*?\}\}/g, '')) && en[k] === id[k] && !sameWord.includes(k))).toEqual([]);
   });
   // #3282: Issues and Tasks tabs render the full scoped lists (IncidentsList and TasksTab).
   it('#3282 Issues tab renders the scoped IncidentsList and hides the tab when the incidents module is off', async () => {
