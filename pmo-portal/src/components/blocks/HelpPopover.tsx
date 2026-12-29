@@ -35,11 +35,11 @@ export const HelpPopover: React.FC<HelpPopoverProps> = ({ subject, ariaLabel, ch
 const textHelpClass = 'touch-target inline-flex min-w-0 cursor-help text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
 
 /** An existing value or label that reveals its explanation when pressed. */
-export const TextHelp: React.FC<{ content: React.ReactNode; children: React.ReactNode }> = ({ content, children }) => {
+export const TextHelp: React.FC<{ content: React.ReactNode; children: React.ReactNode; /** Told when the popover opens or closes. */ onOpenChange?: (open: boolean) => void }> = ({ content, children, onOpenChange }) => {
   const triggerId = React.useId();
   return (
   <MenuOnDemand aria-haspopup="dialog" data-slot="popover-trigger" className={textHelpClass} menu={(ref) => (
-    <Popover>
+    <Popover onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}>
       <PopoverTrigger id={triggerId} ref={ref} onClick={(event) => event.stopPropagation()} className={textHelpClass}>{children}</PopoverTrigger>
       <PopoverContent aria-labelledby={triggerId} align="start" className="max-w-[min(20rem,calc(100vw-2rem))] text-control leading-snug">{content}</PopoverContent>
     </Popover>

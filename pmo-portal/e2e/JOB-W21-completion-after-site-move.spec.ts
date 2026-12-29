@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
-import { pickComboboxOption, exactly } from './helpers';
+import { pickComboboxOption, exactly, waitForFonts } from './helpers';
 import { need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { chooseItem, chooseWorkOrder } from './support/jobStock';
 import { roleJobUser } from './support/roleJobUser';
@@ -65,8 +65,8 @@ test('JOB-W21 after a move to the site store the completion page reads issued 8,
       await p.goto(`/work-orders/${workOrderId}/material-completion`);
       const cells = completionRow(p).getByRole('cell');
       await expect(completionRow(p)).toBeVisible({ timeout: 20_000 });
-      await expect(cells.nth(2)).toHaveText(issued);
-      await expect(cells.nth(3)).toHaveText(used);
+      await expect(cells.nth(1)).toHaveText(issued);
+      await expect(cells.nth(2)).toHaveText(used);
       await expect(cells.last()).toHaveText(left);
     };
     await reads(page, '8', '0', '8');
@@ -87,6 +87,13 @@ test('JOB-W21 after a move to the site store the completion page reads issued 8,
 
     // 3. Goal: the storekeeper and the coordinator both read issued 8, used 3, left 5.
     await reads(page, '8', '3', '5');
+    // The storekeeper reads the whole report at 1280 x 720: every column inside the table, nothing cut off.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await waitForFonts(page);
+    const table = page.getByTestId('material-completion-page').getByTestId('print-table');
+    await expect(table.getByRole('columnheader')).toHaveText(['Material', 'Issued', '− Used', '+ Returned', '± Count difference', '= Left']);
+    for (const header of await table.getByRole('columnheader').all()) await expect(header).toBeInViewport({ ratio: 1 });
+    expect(await table.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await coordinator.signIn(page);
     await reads(page, '8', '3', '5');
   } finally {

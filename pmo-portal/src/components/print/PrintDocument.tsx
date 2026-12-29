@@ -5,6 +5,8 @@ export interface PrintDocumentProps {
   children: React.ReactNode;
   className?: string;
   testId?: string;
+  /** On screen, drop the paper margin, border and width limit so a wide table uses the whole card. Print is unchanged. */
+  flush?: boolean;
 }
 
 /**
@@ -17,13 +19,14 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   children,
   className,
   testId = 'print-document',
+  flush = false,
 }) => {
   return (
     <div
       data-testid={testId}
       className={cn(
-        'mx-auto w-full max-w-4xl bg-card text-foreground',
-        'p-6 sm:p-10 my-4 sm:my-8 rounded-lg border border-border shadow-sm',
+        'w-full bg-card text-foreground',
+        flush ? 'max-w-none' : 'mx-auto max-w-4xl p-6 sm:p-10 my-4 sm:my-8 rounded-lg border border-border shadow-sm',
         'print:my-0 print:p-0 print:border-none print:shadow-none print:max-w-none print:w-full print:bg-transparent',
         className,
       )}

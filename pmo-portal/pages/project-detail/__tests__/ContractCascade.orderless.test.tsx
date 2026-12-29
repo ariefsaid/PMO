@@ -99,13 +99,15 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
   });
 
   it.each([
-    ['below the approved value: the approved value', 100, '500,000'],
-    ['above the approved value: the item total', 6_000, '600,000'],
-  ])('states the contract value with items %s', (_case, rate, expected) => {
+    ['below the approved value: the approved value', 100, '500,000', 'IDR 500K'],
+    ['above the approved value: the item total', 6_000, '600,000', 'IDR 600K'],
+  ])('states the contract value with items %s', (_case, rate, expected, short) => {
     h.boq = { ...h.boq, data: [{ id: 'boq-1', quantity: 100, rate }] };
     renderCascade();
     const list = screen.getByRole('list', { name: 'Contract' });
-    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(expected);
+    // The card draws the short amount; the exact one is its accessible name (#3849).
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(short);
+    expect(within(list).getAllByRole('listitem')[0]).toHaveAccessibleName(new RegExp(`Contract value IDR\\s${expected}`));
   });
 
   it('mounts the lower sections with the contract summary, not after the page settles (#3757)', () => {
@@ -279,7 +281,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     h.finances = { contract_invoiced: '12345.60', remaining_to_invoice: '487654.40', invoices: [orphanBucket] };
     renderCascade();
     const summary = screen.getByRole('list', { name: 'Contract' });
-    expect(within(summary).getByRole('listitem', { name: /^Paid / })).toHaveTextContent('IDR 10,000');
+    expect(within(summary).getByRole('listitem', { name: /^Paid IDR\s10,000/ })).toHaveTextContent('IDR 10K');
     expect(screen.queryByTestId('contract-mixed-currency')).not.toBeInTheDocument();
   });
 
@@ -367,10 +369,12 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     const heading = screen.getByRole('heading', { name: 'Contract' });
     const section = heading.closest('section')!;
     expect(section).toHaveTextContent('IDR');
-    // Each figure names its currency and reads in full (owner ruling: whole units, no compact form).
-    expect(within(section).getByText('IDR 500,000')).toBeInTheDocument();
-    expect(within(section).getByText('IDR 12,346')).toBeInTheDocument();
-    expect(within(section).getByText('IDR 10,000')).toBeInTheDocument();
+    // Each card figure names its currency and reads short; its exact amount is the card's accessible name (#3849, owner: every card figure).
+    expect(within(section).getByText('IDR 500K')).toBeInTheDocument();
+    expect(within(section).getByText('IDR 12.3K')).toBeInTheDocument();
+    expect(within(section).getByText('IDR 10K')).toBeInTheDocument();
+    expect(within(section).getByRole('listitem', { name: /^Invoiced IDR\s12,346/ })).toBeInTheDocument();
+    expect(within(section).getByRole('listitem', { name: /^Paid IDR\s10,000/ })).toBeInTheDocument();
     expect(within(section).getByText('Invoiced')).toBeInTheDocument();
     expect(within(section).getByText('Paid')).toBeInTheDocument();
   });
@@ -401,7 +405,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     await user.type(screen.getByLabelText('Contract reference'), 'typed contract note');
     const contractPanel = screen.getByRole('heading', { name: 'Contract' }).closest('section');
     expect(contractPanel).not.toBeNull();
-    expect(within(contractPanel!).getByText('IDR 500,000')).toBeVisible();
+    expect(within(contractPanel!).getByText('IDR 500K')).toBeVisible();
 
     h.boq = { data: undefined, isPending: false, isError: true, refetch: refetchBoq };
     h.billing = { data: undefined, isPending: false, isError: false, refetch: refetchBilling };
@@ -426,8 +430,8 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     const figure = cascade.getByRole('listitem', { name: /Contract value IDR\s500,000/ });
 
     expect(within(figure).getByText('Contract value')).toBeVisible();
-    expect(within(figure).getByText('IDR 500,000')).toBeVisible();
-    expect(within(figure).getByText('IDR 500,000')).toHaveAttribute('data-figure-tier', 'tile');
+    expect(within(figure).getByText('IDR 500K')).toBeVisible();
+    expect(within(figure).getByText('IDR 500K').closest('[data-figure-tier]')).toHaveAttribute('data-figure-tier', 'tile');
     // Each cue is one Tab stop (the help button); nothing inside it is focusable on its own.
     expect(figure.querySelectorAll('button [tabindex]')).toHaveLength(0);
     expect(within(figure).getAllByRole('button')).toHaveLength(2);

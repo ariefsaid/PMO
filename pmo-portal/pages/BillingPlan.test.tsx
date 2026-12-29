@@ -91,6 +91,11 @@ describe('BillingPlan', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Pick I-1 Item one/ }));
     expect(screen.getByTestId('billing-plan-picked').textContent).toMatch(/7[.,]000/);
     expect(screen.getByTestId('billing-plan-remaining').textContent).toMatch(/3[.,]000/);
+    // #3849: the card draws the short amount, and the exact one is the control's name (no native title).
+    const picked = screen.getByTestId('billing-plan-picked');
+    expect(picked.querySelector('[aria-hidden="true"]')!.textContent).toMatch(/7K$/);
+    expect(within(picked).getByRole('button', { name: /7[.,]000/ })).toBeInTheDocument();
+    expect(picked.querySelector('[title]')).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: /Pick I-2 Item two/ }));
     expect(screen.getByText('Above target by')).toBeTruthy();
     expect(state.mutate).not.toHaveBeenCalled();

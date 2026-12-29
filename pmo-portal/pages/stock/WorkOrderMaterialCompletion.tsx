@@ -11,6 +11,7 @@ import { useWorkOrderMaterialCompletion } from '@/src/hooks/useStockSiteWork';
 import { PrintDocument, PrintActionBar, PrintHeader, PrintTable, PrintSignatureBlocks, type PrintTableColumn } from '@/src/components/print';
 import type { MaterialCompletionRow } from '@/src/lib/repositories/stockSiteWork';
 import { formatQuantity, formatStockValue } from '@/src/lib/stockFormat';
+import { cn } from '@/src/lib/ui/cn';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 /**
@@ -18,6 +19,8 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
  * with totals. Read-only, one database read that also carries the issued-ahead-of-progress warning above it (#3344); print it to PDF and attach it
  * to the close-out item as its document. Cost figures show only when the database sent them (roles without cost access never receive them).
  */
+const isNegative = (r: MaterialCompletionRow) => Number(r.balance) < 0;
+
 const WorkOrderMaterialCompletion: React.FC = () => {
   const { t } = useTranslation('stock');
   const { id } = useParams<{ id: string }>();
@@ -64,16 +67,21 @@ const WorkOrderMaterialCompletion: React.FC = () => {
   const num = (v: string) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(v, loc)}</span>;
   const money = (v: string | undefined) => (v === undefined ? '' : <span className="whitespace-nowrap tabular-nums">{formatStockValue(v, currency, loc)}</span>);
   const title = t('materialCompletion.title');
+  const cell = 'py-2 px-2 sm:px-3 text-sm text-right';
   const columns: PrintTableColumn<MaterialCompletionRow>[] = [
-    { key: 'item', header: t('materialCompletion.item'), render: (r) => <span><span className="font-mono font-medium">{r.itemCode}</span> {r.itemName}</span> },
-    { key: 'unit', header: t('materialCompletion.unit'), width: '60px', render: (r) => <span className="text-muted-foreground">{r.unitCode}</span> },
+    { key: 'item', header: t('materialCompletion.item'), render: (r) => (
+      <span>
+        <span className="font-mono font-medium">{r.itemCode}</span> {r.itemName}
+        <span className="block text-xs text-muted-foreground">
+          {r.unitCode}
+          {(Number(r.movedIn) !== 0 || Number(r.movedOut) !== 0) && <> · {t('materialCompletion.moves', { in: formatQuantity(r.movedIn, loc), out: formatQuantity(r.movedOut, loc) })}</>}
+        </span>
+      </span>) },
     { key: 'issued', header: t('materialCompletion.issued'), align: 'right', render: (r) => num(r.issued) },
-    { key: 'used', header: t('materialCompletion.used'), align: 'right', render: (r) => num(r.used) },
-    { key: 'returned', header: t('materialCompletion.returned'), align: 'right', render: (r) => num(r.returned) },
-    { key: 'movedIn', header: t('materialCompletion.movedIn'), align: 'right', render: (r) => num(r.movedIn) },
-    { key: 'movedOut', header: t('materialCompletion.movedOut'), align: 'right', render: (r) => num(r.movedOut) },
-    { key: 'counted', header: t('materialCompletion.counted'), align: 'right', render: (r) => num(r.countedDifference) },
-    { key: 'balance', header: t('materialCompletion.balance'), align: 'right', render: (r) => <span className="font-semibold">{num(r.balance)}</span> },
+    { key: 'used', header: `− ${t('materialCompletion.used')}`, align: 'right', render: (r) => num(r.used) },
+    { key: 'returned', header: `+ ${t('materialCompletion.returned')}`, align: 'right', render: (r) => num(r.returned) },
+    { key: 'counted', header: `± ${t('materialCompletion.counted')}`, align: 'right', render: (r) => num(r.countedDifference) },
+    { key: 'balance', header: `= ${t('materialCompletion.balance')}`, align: 'right', render: (r) => <span className={cn('font-semibold', isNegative(r) && 'text-destructive')}>{num(r.balance)}</span> },
     ...(showValue ? [
       { key: 'issuedValue', header: t('materialCompletion.issuedValue'), align: 'right' as const, render: (r: MaterialCompletionRow) => money(r.issuedValue) },
       { key: 'balanceValue', header: t('materialCompletion.balanceValue'), align: 'right' as const, render: (r: MaterialCompletionRow) => money(r.balanceValue) },
@@ -89,26 +97,25 @@ const WorkOrderMaterialCompletion: React.FC = () => {
           banner={<div className="print:hidden"><MaterialProgressBanner progress={data.progress} /></div>}
         >
         <div className="p-3 print:p-0">
-        <PrintDocument>
+        <PrintDocument flush>
           <PrintHeader orgName={orgName} documentTitle={title} documentNumber={row.wo_number ?? ''} metaItems={[
             { label: t('materialCompletion.workOrder'), value: row.title ?? '' },
           ]} />
           {data.rows.length === 0
             ? <p className="py-6 text-sm text-muted-foreground">{t('materialCompletion.empty')}</p>
             : <PrintTable<MaterialCompletionRow> columns={columns} data={data.rows} keyExtractor={(r) => r.itemId}
+              rowNote={(r) => isNegative(r) ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-destructive-text" data-testid="material-completion-negative">{t('materialCompletion.negativeLeft')}</p> : null}
               footer={<>
                 {data.totals.map((x, i) => (
                   <tr key={x.unitCode} className="break-inside-avoid" data-testid="material-completion-total">
-                    <th scope="row" className="py-2 px-3 text-left text-sm font-semibold">{i === 0 ? t('materialCompletion.totals') : ''}</th>
-                    <td className="py-2 px-3 text-sm text-muted-foreground">{x.unitCode}</td>
-                    <td className="py-2 px-3 text-sm text-right">{num(x.issued)}</td><td className="py-2 px-3 text-sm text-right">{num(x.used)}</td><td className="py-2 px-3 text-sm text-right">{num(x.returned)}</td>
-                    <td className="py-2 px-3 text-sm text-right">{num(x.movedIn)}</td><td className="py-2 px-3 text-sm text-right">{num(x.movedOut)}</td>
-                    <td className="py-2 px-3 text-sm text-right">{num(x.countedDifference)}</td><td className="py-2 px-3 text-sm text-right font-semibold">{num(x.balance)}</td>
+                    <th scope="row" className="py-2 px-2 sm:px-3 text-left text-sm font-semibold">{i === 0 ? t('materialCompletion.totals') : ''} <span className="font-normal text-muted-foreground">{x.unitCode}</span></th>
+                    <td className={cell}>{num(x.issued)}</td><td className={cell}>{num(x.used)}</td><td className={cell}>{num(x.returned)}</td>
+                    <td className={cell}>{num(x.countedDifference)}</td><td className={cn(cell, 'font-semibold')}>{num(x.balance)}</td>
                     {showValue && <><td /><td /></>}
                   </tr>))}
                 {data.valueTotals && (
                   <tr className="border-t border-border break-inside-avoid" data-testid="material-completion-value-totals">
-                    <th scope="row" colSpan={9} className="py-2 px-3 text-left text-sm font-semibold">{t('materialCompletion.valueTotal')}</th>
+                    <th scope="row" colSpan={6} className="py-2 px-3 text-left text-sm font-semibold">{t('materialCompletion.valueTotal')}</th>
                     <td className="py-2 px-3 text-sm text-right font-semibold">{money(data.valueTotals.issued)}</td>
                     <td className="py-2 px-3 text-sm text-right font-semibold">{money(data.valueTotals.balance)}</td>
                   </tr>)}
