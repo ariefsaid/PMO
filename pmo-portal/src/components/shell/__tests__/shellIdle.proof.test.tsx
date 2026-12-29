@@ -13,11 +13,11 @@ import { Breadcrumb } from '../Breadcrumb';
 import { CommandPaletteHost } from '../CommandPaletteHost';
 import { UserRole } from '@/types';
 
-it('observes the page content rather than the document, on a narrow screen', () => {
+it('watches neither the document nor the page content on a narrow screen', () => {
   stubNarrow(true);
   const observe = vi.spyOn(MutationObserver.prototype, 'observe');
-  const view = render(<><Breadcrumb parts={[{ label: 'Projects' }]} /><main /></>);
-  expect(observe.mock.calls.map(([target]) => target)).toEqual([view.container.querySelector('main')]);
+  render(<><Breadcrumb parts={[{ label: 'Projects' }]} /><main /></>);
+  expect(observe).not.toHaveBeenCalled();
   observe.mockRestore();
   vi.unstubAllGlobals();
 });
@@ -41,25 +41,13 @@ function stubNarrow(initial: boolean) {
   return (next: boolean) => { matches = next; listeners.forEach((fn) => fn()); };
 }
 
-it('does not watch the page on a wide screen, and starts when the width turns narrow', () => {
+it('does not start watching the page when the width changes', () => {
   const setNarrow = stubNarrow(false);
   const observe = vi.spyOn(MutationObserver.prototype, 'observe');
   render(<><Breadcrumb parts={[{ label: 'Projects' }]} /><main /></>);
-  const onMain = () => observe.mock.calls.filter(([t]) => (t as Element).tagName === 'MAIN').length;
-  expect(onMain()).toBe(0);
   act(() => setNarrow(true));
-  expect(onMain()).toBe(1);
-  observe.mockRestore();
-  vi.unstubAllGlobals();
-});
-
-it('stops watching the page when the width turns wide', () => {
-  const setNarrow = stubNarrow(true);
-  const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
-  render(<><Breadcrumb parts={[{ label: 'Projects' }]} /><main /></>);
-  disconnect.mockClear();
   act(() => setNarrow(false));
-  expect(disconnect).toHaveBeenCalled();
-  disconnect.mockRestore();
+  expect(observe).not.toHaveBeenCalled();
+  observe.mockRestore();
   vi.unstubAllGlobals();
 });
