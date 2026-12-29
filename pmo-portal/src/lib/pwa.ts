@@ -32,6 +32,10 @@ export const INITIAL_CHECK_DELAY_MS = 3_000;
  * file and then takes over each file request, so it must not compete with the first screen.
  */
 export const FIRST_INSTALL_DELAY_MS = 6_000;
+/** After the notice first shows, a switch without a tap waits this long, so the notice's text request goes out first (#3423). */
+export const NOTICE_SETTLE_MS = 1_000;
+/** A page that is still here this long after a switch without a tap shows the notice after all. */
+export const LATE_NOTICE_MS = 5_000;
 export const VERSION_SIGNAL_URL = '/version.json';
 export const APP_CACHE_PREFIX = 'pmo-app-';
 
@@ -41,13 +45,17 @@ let registration: ServiceWorkerRegistration | null = null;
 let applying = false;
 let required = false;
 let lastCheck = 0;
+let noticeShownAt = 0;
 const pageOpenedAt = Date.now();
+
+const announce = (): void => listeners.forEach((l) => l());
 
 function setState(next: Partial<AppUpdateState>): void {
   const merged = { ...state, ...next };
   if (merged.status === state.status && merged.blockedByEdits === state.blockedByEdits) return;
+  if (state.status === 'none') noticeShownAt = Date.now();
   state = merged;
-  listeners.forEach((l) => l());
+  announce();
 }
 
 export function subscribeAppUpdate(listener: () => void): () => void {
@@ -111,10 +119,27 @@ function refreshStatus(): void {
       setState({ status: 'none' });
       return;
     }
-    setState({ status: required ? 'required' : 'ready' });
     // Next open: a required update on a freshly opened page switches on without a tap; nothing is being entered yet.
-    if (required && Date.now() - pageOpenedAt < JUST_OPENED_MS && !hasUnsavedWork()) applyAppUpdate();
+    if (required && Date.now() - pageOpenedAt < JUST_OPENED_MS && !hasUnsavedWork()) switchWithoutTap();
+    else setState({ status: required ? 'required' : 'ready' });
   });
+}
+
+/**
+ * The notice first shows and the switch goes out at different moments (#3423). A notice that shows for the first time
+ * loads its text through the old worker, and the browser drops the switch for good when that request arrives just after
+ * SKIP_WAITING: the page then stays on the old release, and asking again does not help.
+ */
+function switchWithoutTap(): void {
+  const settling = noticeShownAt + NOTICE_SETTLE_MS - Date.now();
+  if (settling > 0) {
+    setState({ status: 'required' });
+    setTimeout(refreshStatus, settling); // decides again: typing may have begun
+    return;
+  }
+  state = { ...state, status: 'required' }; // not announced: this page is about to reload
+  setTimeout(announce, LATE_NOTICE_MS);
+  applyAppUpdate();
 }
 
 /**
@@ -279,4 +304,5 @@ export function resetAppUpdateForTests(): void {
   applying = false;
   required = false;
   lastCheck = 0;
+  noticeShownAt = 0;
 }
