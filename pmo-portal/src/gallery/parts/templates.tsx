@@ -6,6 +6,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { CreateShell } from '@/src/components/templates/CreateShell';
 import { DashboardPage, DashboardPair } from '@/src/components/templates/DashboardPage';
 import { Drawer, DrawerSection, DrawerTotals } from '@/src/components/templates/Drawer';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -43,6 +44,7 @@ const formModal = (s: Sample, more: { loading?: boolean; dirty?: boolean; disabl
 const decisions = (s: Sample) => [{ key: 'back', label: s.w.sendBack, onSelect: s.noop, variant: 'outline' as const }, { key: 'approve', label: s.w.approve, onSelect: s.noop }];
 
 export const templateParts: GalleryPart[] = [
+  { id: 'templates/CreateShell', states: [{ state: 'long', draw: (s) => <CreateShell backLabel={s.w.item} onBack={s.noop}><Card><CardPad>{s.long}</CardPad></Card></CreateShell> }] },
   { id: 'templates/DashboardPage', states: [{ state: 'long', draw: (s) => (
     <DashboardPage header={<PageHeader headingLevel={2} title={s.w.item} />} figuresLabel={s.w.total} main={<Card><CardPad>{s.long}</CardPad></Card>} aside={<Card><CardPad>{s.w.note}</CardPad></Card>}
       tiles={[<KPITile key="a" tone="blue" label={s.w.plan} value={s.money} />, <KPITile key="b" tone="green" label={s.w.actual} value={s.money} />, <KPITile key="c" tone="red" label={s.w.late} value="3" />]}>

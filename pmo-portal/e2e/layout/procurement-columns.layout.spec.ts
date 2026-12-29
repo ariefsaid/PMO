@@ -56,7 +56,9 @@ for (const width of [1440, 1280]) for (const locale of ['en', 'id'] as const) te
       // A pill stays left of the next step's text, and a cut pill gives its whole word in the title.
       pillFaults: rowEls.filter((tr) => {
         const pill = tr.children[col('stage')].querySelector<HTMLElement>('[data-slot="status-badge"]')!;
-        const next = tr.children[col('next-step')].firstElementChild as HTMLElement;
+        // Measure what the cell draws: its first element is a wrapper without a box of its own.
+        const next = document.createRange();
+        next.selectNodeContents(tr.children[col('next-step')]);
         const touches = pill.getBoundingClientRect().right >= next.getBoundingClientRect().left;
         return touches || pill.closest('[title]')?.getAttribute('title') !== pill.textContent;
       }).length,

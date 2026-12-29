@@ -25,9 +25,9 @@ test('JOB-3865 the quantity surveyor reads on the claim that the work order\'s l
     workOrderId = order.id;
     // The work order's list still stands at its second step; the claim has already passed the step of the same name.
     ok('work order steps', await db.from('work_order_billing_steps').insert([
-      { org_id: ORG_ID, work_order_id: order.id, project_id: projectId, position: 1, name: `${run} Submit`, started_on: inDays(-6), done_on: inDays(-4) },
-      { org_id: ORG_ID, work_order_id: order.id, project_id: projectId, position: 2, name: `${run} QS check`, started_on: inDays(-4), done_on: null },
-      { org_id: ORG_ID, work_order_id: order.id, project_id: projectId, position: 3, name: `${run} Tax papers`, started_on: null, done_on: null },
+      { org_id: ORG_ID, work_order_id: order.id, project_id: projectId, position: 1, name: `${run} Submit`, started_on: inDays(-6), done_on: inDays(-4), done_by: PM_ID },
+      { org_id: ORG_ID, work_order_id: order.id, project_id: projectId, position: 2, name: `${run} QS check`, started_on: inDays(-4), done_on: null, done_by: null },
+      { org_id: ORG_ID, work_order_id: order.id, project_id: projectId, position: 3, name: `${run} Tax papers`, started_on: null, done_on: null, done_by: null },
     ]));
     claimId = need('claim', await db.from('progress_claims').insert({
       org_id: ORG_ID, project_id: projectId, work_order_id: order.id, kind: 'progress', currency: 'USD', gross_amount: 1000, created_by: PM_ID,
