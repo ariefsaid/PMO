@@ -328,7 +328,8 @@ async function receiptPushCommands(paymentIds: string[]): Promise<Map<string, {
   // Bound PostgREST URL size even when the incoming-payment list spans many pages. The groups hold different ids, so they
   // read together: the result is the same as reading them one after another.
   const groups: string[][] = [];
-  for (let i = 0; i < paymentIds.length; i += 500) groups.push(paymentIds.slice(i, i + 500));
+  // 100 ids make an address of about 4,000 characters; 196 ids (8,241 characters) were refused by the gateway.
+  for (let i = 0; i < paymentIds.length; i += 100) groups.push(paymentIds.slice(i, i + 100));
   await Promise.all(groups.map(async (ids) => {
     for (let from = 0; ; from += 500) {
       const { data, error } = await supabase

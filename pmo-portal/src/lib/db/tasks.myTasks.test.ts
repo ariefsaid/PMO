@@ -19,7 +19,7 @@ const h = vi.hoisted(() => {
             id: 't1', name: 'Pour slab', status: 'To Do', assignee_id: 'u1', project_id: 'p1',
             work_order_id: 'wo1', work_order: { wo_number: 'WO-1', title: 'Site work' },
             meeting_id: null, start_date: null, end_date: '2026-11-12',
-            priority: state.nullFacts ? null : 'High',
+            priority: state.nullFacts ? null : 'High', proof_required: true,
             archived_at: state.nullFacts ? null : '2026-10-01T00:00:00Z',
             project: { name: 'Tower A', short_name: null },
           }], error: null }),
@@ -42,6 +42,8 @@ describe('listMyTasks — C13 facts on the row', () => {
     expect(h.state.select).toContain('work_order:work_orders');
     expect(h.state.select).toContain('priority');
     expect(h.state.select).toContain('archived_at');
+    expect(h.state.select).toContain('proof_required');
+    expect(task.proof_required).toBe(true);
     expect(h.state.eq).toEqual([['eq', 'assignee_id', 'u1']]);
     expect(task).toMatchObject({
       id: 't1',

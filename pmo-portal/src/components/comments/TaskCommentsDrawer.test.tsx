@@ -20,4 +20,11 @@ describe('AC-WOC-004 a check owner closes it with a note and proof from My tasks
     expect(screen.getByTestId('comments').textContent).toBe('t1');
     expect(screen.queryByTestId('proof-document-input')).toBeNull();
   });
+  it('says that proof is required when the step asks for it', () => {
+    const { rerender } = render(<TaskCommentsDrawer task={{ id: 't1', name: 'Drawings checked', status: 'To Do', proofRequired: true }} onClose={() => undefined} />);
+    const required = screen.getByTestId('comments').ownerDocument.body.textContent;
+    rerender(<TaskCommentsDrawer task={{ id: 't1', name: 'Drawings checked', status: 'To Do' }} onClose={() => undefined} />);
+    expect(required).toContain('proof.missing');
+    expect(document.body.textContent).not.toContain('proof.missing');
+  });
 });

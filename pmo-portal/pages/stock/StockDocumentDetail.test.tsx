@@ -146,6 +146,17 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     expect(await screen.findByRole('button', { name: 'Post' })).toBeInTheDocument();
     expect(screen.queryByTestId('draft-action-space')).not.toBeInTheDocument();
   });
+  it('a post refused for a missing paper opens the upload and says what to attach', async () => {
+    master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    documents.get.mockResolvedValue(detail({ status: 'Draft', posted_at: null, posted_by: null }));
+    documents.post.mockRejectedValueOnce(new AppError('STK_PAPER_REQUIRED: attach the paper', 'P0001'));
+    renderPage('Project Manager');
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    const posts = await screen.findAllByRole('button', { name: 'Post', hidden: true });
+    await userEvent.click(posts[posts.length - 1]);
+    expect((await screen.findAllByText('The draft is saved. Attach the paper')).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Attachments', hidden: true })).toHaveAttribute('aria-expanded', 'true'));
+  });
   it('1201 opening the files panel on a posted record reads the keepers once, for the upload right', async () => {
     master.listKeepers.mockResolvedValue([]);
     renderPage('Engineer');

@@ -319,7 +319,7 @@
   "STK_NOT_RECEIVER": "You do not keep the destination and this transfer is not addressed to you.",
   "STK_OWNED_BY_ERP": "Stock is managed in your accounting system, so it cannot be changed here.",
   "STK_OWNERSHIP": "Stock is not managed in Odoo for this organisation.",
-  "STK_PAPER_REQUIRED": "Attach the required paper before posting this transfer.",
+  "STK_PAPER_REQUIRED": "Attach the required paper before posting this stock document.",
   "STK_PENDING": "This document is being posted in Odoo, so it cannot change right now.",
   "STK_PROJECT_NOT_ACTIVE": "The project is not active, so stock cannot be issued to it.",
   "STK_PROOF_MODE": "A handover confirmation can only be required when transfers are two-step.",

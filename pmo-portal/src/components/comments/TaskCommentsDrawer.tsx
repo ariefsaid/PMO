@@ -6,7 +6,7 @@ import { CommentsSection } from './CommentsSection';
 
 export interface TaskCommentsDrawerProps {
   /** `status` is given where the reader is the task's owner (My tasks): they may then attach proof here too (#2898). */
-  task: { id: string; name: string; status?: TaskStatus } | null;
+  task: { id: string; name: string; status?: TaskStatus; proofRequired?: boolean } | null;
   onClose: () => void;
 }
 
@@ -19,7 +19,7 @@ export const TaskCommentsDrawer: React.FC<TaskCommentsDrawerProps> = ({ task, on
   <Drawer open={task !== null} title={task?.name ?? ''} onClose={onClose}>
     {task?.status && (
       <div className="mb-6">
-        <TaskProofPanel taskId={task.id} status={task.status} proofRequired={false} canAttach canSetStatus={false} onMarkDone={() => undefined} />
+        <TaskProofPanel taskId={task.id} status={task.status} proofRequired={task.proofRequired ?? false} canAttach canSetStatus={false} onMarkDone={() => undefined} />
       </div>
     )}
     {task && <CommentsSection entityType="task" entityId={task.id} />}
