@@ -96,6 +96,12 @@ const EquipmentAvailabilityScreen: React.FC = () => {
       if (retry) setRetryInProgress(false);
     }
   };
+  /** From the invoice check to the status view, on the page that holds the machine when it is loaded. */
+  const openStatusFor = (assetId: string) => {
+    const at = loaded.findIndex((a) => a.id === assetId);
+    if (at >= 0) { setAssetPage(Math.floor(at / pageSize)); setMetricAssets([]); }
+    setView('status');
+  };
   const goToPage = async (next: number) => {
     const index = next - 1;
     if (dirty || retrying.current || assets.isFetchingNextPage) return;
@@ -202,7 +208,7 @@ const EquipmentAvailabilityScreen: React.FC = () => {
         </RecordSection>
       )}
 
-      {view === 'check' && canCheck && <RentalInvoiceCheck assets={pages.flatMap((p) => p.rows).filter((a) => (a as { ownership?: string }).ownership === 'rented')} today={today} monthFrom={monthFrom} canIncludeUnproven={canIncludeUnproven} statusLabel={(value) => statusLabel(t, value)} />}
+      {view === 'check' && canCheck && <RentalInvoiceCheck assets={pages.flatMap((p) => p.rows).filter((a) => (a as { ownership?: string }).ownership === 'rented')} today={today} monthFrom={monthFrom} canIncludeUnproven={canIncludeUnproven} onOpenStatus={openStatusFor} statusLabel={(value) => statusLabel(t, value)} />}
       </RecordStack>
       {/* Organisation settings for the figures above: working hours (utilisation) and the targets (#2701). */}
       {canConfigure && <Drawer open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t('equipment:availability.settings', 'Targets and hours')}>
