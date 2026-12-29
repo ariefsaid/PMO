@@ -53,6 +53,12 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   const requesterText = item.own ? t('approvalInbox:row.ownClaim', 'You submitted this claim') : item.requester
     ?? (item.kind === 'procurement' ? t('approvalInbox:row.unknownRequester', 'Unknown requester') : null);
 
+  const budgetText = item.budget && [
+    item.budget.known ? t('approvalInbox:row.budget', 'Budget: {{name}}', { name: item.budget.label }) : item.budget.label,
+    item.projectName,
+  ].filter(Boolean).join(' · ');
+  const recipient = item.next?.state === 'goesTo' ? item.next.name : null;
+
   const rowButton = (
     <SelectableTile
       fullWidth
@@ -81,6 +87,12 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
           {ageText}
         </span>
       </div>
+      {(budgetText || recipient) && (
+        <div data-testid="queue-row-next" className="mt-0.5 flex min-w-0 flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
+          {budgetText && <span data-testid="queue-row-budget" className="min-w-0 truncate" title={budgetText}>{budgetText}</span>}
+          {recipient && <span data-testid="queue-row-goes-to" className="min-w-0 break-words">{t('approvalInbox:row.goesTo', 'Goes to {{name}}', { name: recipient })}</span>}
+        </div>
+      )}
     </SelectableTile>
   );
 

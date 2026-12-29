@@ -379,8 +379,12 @@ export async function listAllMaterialRequests(f: MaterialRequestPageFilter = {})
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
 }
 
-/** A waiting request's header with its work order's number and title, as the approvals inbox lists it. */
-export type MaterialRequestHeaderRow = MaterialRequestRow & { workOrder: { wo_number: string | null; title: string } | null };
+/** A step as the approvals inbox needs it to name who decides next (#3568). */
+export type MaterialRequestHeaderStep = Pick<MaterialRequestStep, 'round' | 'position' | 'role' | 'jobRole' | 'label' | 'status'>;
+type HeaderStepDbRow = Omit<MaterialRequestHeaderStep, 'jobRole'> & { job_role: string | null };
+
+/** A waiting request's header with its work order's number and title and its steps, as the approvals inbox lists it. */
+export type MaterialRequestHeaderRow = MaterialRequestRow & { workOrder: { wo_number: string | null; title: string } | null; steps?: MaterialRequestHeaderStep[] };
 
 /** The headers of many requests in one read per 100 ids (the approvals inbox; one read per row was 4 calls a row). The chunks are
  *  asked for together: a person with 300 waiting requests used to wait for three reads one after another. */
@@ -388,10 +392,14 @@ export async function listMaterialRequestHeaders(ids: string[]): Promise<Materia
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += BY_IDS_CHUNK) chunks.push(ids.slice(i, i + BY_IDS_CHUNK));
   const pages = await Promise.all(chunks.map(async (chunk) => {
-    const { data, error } = await (supabase.from('material_requests').select(`${REQUEST_COLUMNS}, work_order:work_orders(wo_number, title)`)
-      .in('id', chunk).limit(BY_IDS_CHUNK) as DbResult<Array<RequestDbRow & { work_order: MaterialRequestHeaderRow['workOrder'] }>>);
+    const { data, error } = await (supabase.from('material_requests').select(`${REQUEST_COLUMNS}, work_order:work_orders(wo_number, title), `
+        + 'steps:material_request_steps!material_request_steps_request_id_fkey(round, position, role, job_role, label, status)')
+      .in('id', chunk).limit(BY_IDS_CHUNK) as DbResult<Array<RequestDbRow & { work_order: MaterialRequestHeaderRow['workOrder']; steps?: HeaderStepDbRow[] | null }>>);
     if (error) fail(error);
-    return (data ?? []).map((r) => ({ ...toRow(r), workOrder: r.work_order ?? null }));
+    return (data ?? []).map((r) => ({
+      ...toRow(r), workOrder: r.work_order ?? null,
+      steps: (r.steps ?? []).map(({ job_role, ...step }) => ({ ...step, jobRole: job_role ?? null })),
+    }));
   }));
   return pages.flat();
 }
