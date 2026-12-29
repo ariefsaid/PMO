@@ -19,6 +19,7 @@ const translate = (_key: string, fallback: unknown, vars?: Record<string, unknow
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: translate, i18n: { language: 'en' } }) }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-06-01', orgDayNow: () => '2026-06-01' }));
 import RateCatalogue from './RateCatalogue';
+import { setPricesHidden } from '@/src/lib/priceReadPath';
 const EMPTY = { items: [], rates: [], total: 0, hasMoreItems: false, hasMoreRates: false, itemsWithMoreRates: [] };
 describe('Rate catalogue', () => {
   beforeEach(() => { vi.clearAllMocks(); api.listPage.mockResolvedValue(EMPTY); api.listItems.mockResolvedValue([]); api.listRates.mockResolvedValue([]); api.listVariants.mockResolvedValue([]); });
@@ -38,6 +39,14 @@ describe('Rate catalogue', () => {
     expect(screen.getByText(/120/)).toBeInTheDocument();
     expect(screen.getByText(/1 Jan 2026/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument();
+  });
+  it('says prices are hidden, not that no rate is set, to a reader who may not see prices (#2789)', async () => {
+    setPricesHidden(true);
+    api.listPage.mockResolvedValue({ ...EMPTY, items: [{ id: 'i', item_code: 'A', description: 'Weld', unit: 'm' }], total: 1 });
+    render(<RateCatalogue projectId="p1" currency="USD" canWrite={false} />);
+    expect(await screen.findByText(/Weld/)).toBeInTheDocument();
+    expect(screen.getByText('Prices are hidden from requesters.')).toBeInTheDocument();
+    expect(screen.queryByText('No rate yet')).not.toBeInTheDocument();
   });
   it('requests the next item page and the older rates of an item on demand', async () => {
     api.listPage.mockImplementation(async (_project, itemPage, ratePage) => ({
