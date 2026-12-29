@@ -12,6 +12,7 @@
     "focused": "Focused",
     "help": "Applied immediately on this device."
   },
+  "viewAsJobRole": "Job role",
   "navLabel": "On this page",
   "sections": {
     "language": "Language and format",

@@ -13,6 +13,7 @@ import { useClearanceMenuOn } from '@/src/hooks/useClearanceMenuOn';
 import { useSafetyMenuOn } from '@/src/hooks/useSafetyMenuOn';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
+import { useMenuPermission } from '@/src/auth/viewAsJobRoles';
 import { roleHasCapability } from '@/src/auth/builtInRoles';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { useOverdueInvoiceCount } from '@/src/hooks/useOverdueInvoiceCount';
@@ -193,11 +194,12 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const [financeFocused, setFinanceFocused] = useState(false);
   const financeCountEnabled = useAfterFirstData() && (location.pathname.startsWith('/finance') || financeHovered || financeFocused);
   const inDrawer = useContext(RailDrawerContext);
-  const { effectiveRole, realRole } = useEffectiveRole();
+  const { effectiveRole, realRole, effectiveJobRole } = useEffectiveRole();
   const role = toUserRole(effectiveRole);
   const realRoleValue = toUserRole(realRole);
   const may = usePermission();
-  const canViewStatements = may('view', 'financialStatements');
+  const mayMenu = useMenuPermission();
+  const canViewStatements = mayMenu('view', 'financialStatements');
 
   // Must call hooks unconditionally BEFORE early returns (rules-of-hooks).
   // ops-admin-surface S6: resolve per-org entitlements ONCE. `data` is undefined while loading;
@@ -224,7 +226,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const terms = useTerms();
   // The person's function (HR, safety, stock…) orders the menu by what they do daily; absent for a legacy account.
   const authCtx = useContext(AuthContext);
-  const functionKey = BUILT_IN_ROLES.find((r) => r.key === authCtx?.currentUser?.built_in_role)?.functionKey ?? null;
+  // #2794: a viewed job role orders the menu as it does for the person who holds it.
+  const functionKey = BUILT_IN_ROLES.find((r) => r.key === (effectiveJobRole ?? authCtx?.currentUser?.built_in_role))?.functionKey ?? null;
 
   // AC-ADMIA-002: a REAL server-confirmed platform Operator (any base role) can reach
   // /administration by URL, so the rail's Administration footer must be discoverable for them.
@@ -232,7 +235,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   // a plain Engineer stays hidden while a genuine Operator gains the entry. Fail-closed (false).
   const isOperator = useIsOperator();
   // The people-documents capability reaches the People register (the person list and their documents) from an officer level too.
-  const holdsPersonDocuments = roleHasCapability(useBuiltInRoleKey(), 'people_documents_view');
+  const ownRoleKey = useBuiltInRoleKey();
+  const holdsPersonDocuments = roleHasCapability(effectiveJobRole ?? ownRoleKey, 'people_documents_view');
   // A Project Administrator manages scheduled reports and no other Administration section.
   const managesReportsOnly = role === UserRole.Engineer && may('manage', 'scheduledReport', { record: { viewOnly: realRole !== effectiveRole } });
   const mayOrderPurchases = useMayOrderPurchases(afterFirstData);
@@ -281,7 +285,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     };
   }, []);
 
-  const items = role ? visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may }) : [];
+  const items = role ? visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may: mayMenu }) : [];
   // An item can arrive after its entitlement read, so a page's group falls back to the full list: a late item is not a new landing.
   const holdsPage = (item: NavItem) =>
     item.group && (pathInItem(location.pathname, item.to) || railParentForPath(location.pathname) === item.to);

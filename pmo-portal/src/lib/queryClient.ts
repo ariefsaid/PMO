@@ -1,7 +1,8 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryClient } from '@tanstack/react-query';
 import { LIST_STALE_TIME } from './queryPolicies';
 import { isReadTimeout } from '@/src/lib/supabase/readTimeoutFetch';
 import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
+import { viewOnlyGate } from '@/src/auth/viewOnlyGate';
 
 // A read the database refused (permission denied, expired/invalid token, 401/403) answers the same again: ask once.
 // PGRST116 (a single-row read found no row) is the final not-found/no-access answer, not a transient failure.
@@ -17,6 +18,8 @@ export function retryUnlessRefused(failureCount: number, error: unknown): boolea
 
 // Shared singleton (ADR-0005, target-arch §9): lists are fresh 45s, kept 5m, retry once unless refused.
 export const queryClient = new QueryClient({
+  // #2794: runs before the mutation function, so a save is refused unsent while an Admin views as a job role.
+  mutationCache: new MutationCache({ onMutate: () => viewOnlyGate.assertMayWrite() }),
   defaultOptions: {
     queries: { staleTime: LIST_STALE_TIME, gcTime: 300_000, retry: retryUnlessRefused, refetchOnWindowFocus: false },
   },
