@@ -92,6 +92,7 @@
     "restored": "Perubahan Anda yang belum disimpan dipulihkan di perangkat ini.",
     "restoredStale": "Perubahan Anda yang belum disimpan dipulihkan, tetapi laporan ini berubah sejak Anda mulai. Periksa nilainya sebelum menyimpan.",
     "saveFailed": "Belum tersimpan. Perubahan Anda tetap ada di perangkat ini. Coba lagi.",
+    "offline": "Anda sedang offline. Perubahan Anda belum ada di server. Perubahan itu tetap ada di perangkat ini.",
     "retrySave": "Coba lagi",
     "discard": "Buang perubahan",
     "discardTitle": "Buang perubahan yang belum disimpan",
