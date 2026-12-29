@@ -221,7 +221,8 @@
   --hl-badge-positive: var(--scale-emerald-500) / 10%;
   --hl-badge-positive-line: var(--scale-emerald-500) / 15%;
   --hl-badge-positive-ink: var(--scale-emerald-700);
-  --hl-badge-warning: var(--scale-amber-500) / 10%;
+  /* Solid, not see-through: over a hovered row a see-through fill drops the amber ink below 4.5 to 1. */
+  --hl-badge-warning: var(--scale-amber-50);
   --hl-badge-warning-line: var(--scale-amber-500) / 15%;
   --hl-badge-warning-ink: var(--scale-amber-700);
   --hl-badge-danger: var(--scale-red-500) / 10%;
