@@ -35169,6 +35169,10 @@ export type Database = {
         Args: { p_project_ids: string[] }
         Returns: Json
       }
+      get_purchase_bill_matches: {
+        Args: { p_procurement_id: string }
+        Returns: Json
+      }
       get_purchase_line_planning: { Args: never; Returns: boolean }
       get_reorder_suggestions: {
         Args: { p_item_id: string; p_warehouse_id: string }

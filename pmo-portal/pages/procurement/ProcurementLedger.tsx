@@ -445,7 +445,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
   const canViewMatch = may('view', 'billMatch', { mayOrderPurchases });
   const matchOn = useThreeWayMatchOn(canViewMatch).on;
   const matchedBills = useMemo(() => invoices.filter((invoice) => !invoice.voided_at), [invoices]);
-  const billMatches = useBillMatches(matchedBills.map((invoice) => invoice.id), canViewMatch && matchOn);
+  const billMatches = useBillMatches(matchedBills.map((invoice) => invoice.id), canViewMatch && matchOn, procurementId);
   const heldBills = matchedBills.filter((_, i) => billMatches[i]?.data?.status === 'held');
   const [matchFor, setMatchFor] = useState<{ id: string; label: string } | null>(null);
   // #2634: the receipt-lines and bill-lines editors (mounted only when opened). The database decides who may write and
