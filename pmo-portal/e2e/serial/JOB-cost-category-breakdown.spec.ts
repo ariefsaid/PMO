@@ -1,9 +1,10 @@
-// @e2e-isolation: serial — temporarily changes the seed organisation price setting and restores it; owns and cleans its users, project, work order and costs.
+// @e2e-isolation: serial — temporarily changes the seed organisation price setting and ERP link and restores them; owns and cleans its users, project, work order and costs.
 import { test, expect, type Page } from '@playwright/test';
 import { waitForFonts } from '../helpers';
 import { ORG_ID, need, ok, cleanupAll, cleanupEquipment, equipmentCost, seedPostedCategoryClaim, projectWithWorkOrders, runId, serviceClient, type EquipmentCostFixture } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
 import { openWorkOrderArea } from '../support/workOrderArea';
+import { captureErpLink, linkBenchLikeSeed, restoreErpLink } from './_erpLinkState';
 
 test.setTimeout(120_000);
 
@@ -28,6 +29,7 @@ test('a project manager reads two actual cost categories on desktop and phone, w
   const admin = serviceClient('JOB-cost-category-breakdown');
   const run = runId('COSTCAT');
   const previous = need('read price visibility setting', await admin.from('organizations').select('hide_prices_from_requesters').eq('id', ORG_ID).single()).hide_prices_from_requesters;
+  const priorLink = await captureErpLink(admin);
   const pm = await roleJobUser(admin, 'project_manager', `${run}-pm`);
   const engineer = await roleJobUser(admin, 'engineer', `${run}-eng`);
   let projectId = '';
@@ -36,6 +38,8 @@ test('a project manager reads two actual cost categories on desktop and phone, w
   let unpostedClaimId = '';
   let equipment: EquipmentCostFixture | undefined;
   try {
+    // The journey is about an organisation that reads the ERP ledger, so it sets that link itself.
+    await linkBenchLikeSeed(admin);
     const fx = await projectWithWorkOrders(admin, run, ['Equipment'], { managerId: pm.id });
     projectId = fx.projectId;
     woId = fx.workOrders[0].id;
@@ -104,6 +108,7 @@ test('a project manager reads two actual cost categories on desktop and phone, w
   } finally {
     try {
       ok('restore price visibility setting', await admin.from('organizations').update({ hide_prices_from_requesters: previous }).eq('id', ORG_ID));
+      await restoreErpLink(admin, priorLink);
     } finally {
       await cleanupEquipment(admin, equipment);
       await cleanupAll(admin, [['expense_claims', 'id', [claimId, unpostedClaimId].filter(Boolean)], ['work_orders', 'id', woId ? [woId] : []], ['projects', 'id', projectId ? [projectId] : []]]);
