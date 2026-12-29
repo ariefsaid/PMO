@@ -42,10 +42,6 @@ export interface OrgSwitch {
   writers: readonly Role[];
   /** Query roots refetched after a change (what the switch's old mutation refreshed). */
   refreshes?: readonly string[];
-  /** The query root the feature's own hook already keeps this same boolean under, so both share one cached read. */
-  cacheRoot?: string;
-  /** A failed read is final at once: the price shield must close on the first failure, not after the retries. */
-  retry?: false;
 }
 
 export const ORG_SWITCHES = {
@@ -59,9 +55,9 @@ export const ORG_SWITCHES = {
   safetyRecords: { source: { read: () => safetyDays().then((r) => r.isEnabled()), write: (on) => safetyDays().then((r) => r.setEnabled(on)) }, module: 'moduleSiteDay', manage: 'safetyLists', writers: ['Admin'], refreshes: ['safety-days'] },
   stockWoTransfers: { source: { read: () => stockWoTransfer().then((r) => r.enabled()), write: (on) => stockWoTransfer().then((r) => r.setEnabled(on)) }, module: 'moduleStock', pmoStockOnly: true, manage: 'warehouse', writers: ['Admin'] },
   workOrderChecklist: { source: { read: () => readColumn('work_order_checklist_enabled'), write: (on) => billingStages().then((r) => r.setWorkOrderChecklistEnabled(on)) }, manage: 'orgAccounting', writers: ['Admin'] },
-  hidePrices: { source: { read: () => hidePrices().then((r) => r.getEnabled()), write: (on) => hidePrices().then((r) => r.setEnabled(on)) }, manage: 'orgAccounting', writers: ['Admin'], cacheRoot: 'org-hide-prices-enabled', retry: false },
+  hidePrices: { source: { read: () => hidePrices().then((r) => r.getEnabled()), write: (on) => hidePrices().then((r) => r.setEnabled(on)) }, manage: 'orgAccounting', writers: ['Admin'] },
   // Not stored as a boolean: the date it was turned on, and a mode. The setter of each keeps its own rule and refusal.
-  orderNeededBy: { source: { read: () => readStored('po_needed_by_required_from', Boolean), write: (on) => procurement().then((r) => r.setPoNeededByRequired(on)) }, manage: 'orgAccounting', writers: ['Admin'], cacheRoot: 'org-po-needed-by-required' },
+  orderNeededBy: { source: { read: () => readStored('po_needed_by_required_from', Boolean), write: (on) => procurement().then((r) => r.setPoNeededByRequired(on)) }, manage: 'orgAccounting', writers: ['Admin'] },
   claimOverCap: { source: { read: () => readStored('claim_quantity_over_cap', (mode) => mode === 'block'), write: (on) => claimOverCap().then((r) => r.set(on ? 'block' : 'warn')) }, manage: 'orgAccounting', writers: ['Admin'], refreshes: ['org-claim-over-cap'] },
   // The five modules (#2746): UI only, one check per module; no database guard reads them.
   modulePeopleCrews: { source: { column: 'module_people_crews' }, manage: 'orgAccounting', writers: ['Admin'] },
