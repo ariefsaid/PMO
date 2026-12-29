@@ -35,6 +35,11 @@ test('JOB-3201 the frame opens with no connection, waits, and shows the data whe
   try {
     await pm.signIn(page);
     await goOffline(page, '/projects');
+    // The usual case: the access token ran out while the app was closed, and only the server can renew it.
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k))!;
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), expires_at: 1 }));
+    });
     await page.reload();
     // The old wait was 8.5 seconds, ending on the profile error page.
     await expect(frame(page)).toBeVisible({ timeout: 5_000 });
