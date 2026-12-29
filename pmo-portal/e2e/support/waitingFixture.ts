@@ -1,12 +1,13 @@
 // A material request that waits at the first approval step, for the fix-waiting journeys (JOB-WAIT-*). Self-isolated: its own project, work order,
-// allowance and stock item under a unique run name; the organisation's approval chain is replaced for the run and put back in `restore`.
+// allowance and stock item under a unique run name; the organisation's approval chain is replaced for the run,
+// and the spec puts it back with `captureMaterialRequestApproval` in its hooks, so a fixture that fails half-way is covered too (#3336).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { makeItem, runSuffix, userClient } from './stockFixture';
 import { cleanupAll, need, ok, ORG_ID, projectWithWorkOrders, serviceClient } from './jobFixtures';
 import { inDays } from './jobJourney';
 
 export interface WaitingFixture {
-  sfx: string; projectId: string; woIds: string[]; boqId: string; requestId: string; requestNumber: string; chainBefore: unknown[];
+  sfx: string; projectId: string; woIds: string[]; boqId: string; requestId: string; requestNumber: string;
   workOrderLabel: string; project: string; itemLabel: string;
   restore: () => Promise<void>;
 }
@@ -23,7 +24,6 @@ export async function submittedOverPlanRequest(who: string, stepRole: 'Engineer'
   const boqId = need('line', await admin.from('boq_items').insert({ org_id: ORG_ID, project_id: fx.projectId, item_code: 'CONC', description: 'Concrete', unit: 'm3', quantity: 100, rate: 10 }).select('id').single()).id as string;
   ok('allocation', await admin.from('work_order_lines').insert({ org_id: ORG_ID, work_order_id: wo.id, boq_item_id: boqId, quantity: 100 }));
   ok('allowance', await admin.from('boq_material_allowances').insert({ org_id: ORG_ID, boq_item_id: boqId, item_id: item.id, planned_quantity: 100 }));
-  const before = need('chain', await admin.from('approval_chain_steps').select('role, label, only_over_plan').eq('org_id', ORG_ID).order('position', { ascending: true }));
   ok('set chain', await adminUser.rpc('mrq_set_chain', { p_steps: [{ role: stepRole, label: 'Site check', only_over_plan: false }] }));
 
   const user = await userClient(requester);
@@ -37,7 +37,7 @@ export async function submittedOverPlanRequest(who: string, stepRole: 'Engineer'
   const number = need('number', await admin.from('material_requests').select('number').eq('id', id).single()).number as string;
 
   return {
-    sfx, projectId: fx.projectId, woIds: fx.workOrders.map((w) => w.id), boqId, requestId: id, requestNumber: number, chainBefore: before,
+    sfx, projectId: fx.projectId, woIds: fx.workOrders.map((w) => w.id), boqId, requestId: id, requestNumber: number,
     workOrderLabel: `${wo.number} · ${wo.title}`, project: `${who}-${sfx} project`, itemLabel: `${item.name} · ${item.code}`,
     restore: async () => {
       // A request's history is append-only, so it cannot be deleted: withdraw it so it leaves every approver's waiting list.
@@ -46,8 +46,6 @@ export async function submittedOverPlanRequest(who: string, stepRole: 'Engineer'
         ['boq_material_allowances', 'boq_item_id', [boqId]], ['work_order_lines', 'work_order_id', fx.workOrders.map((w) => w.id)],
         ['boq_items', 'id', [boqId]], ['work_orders', 'id', fx.workOrders.map((w) => w.id)], ['projects', 'id', [fx.projectId]],
       ]).catch(() => undefined);
-      const steps = (before as Array<{ role: string; label: string; only_over_plan: boolean }>).map((s) => ({ role: s.role, label: s.label, only_over_plan: s.only_over_plan }));
-      if (steps.length > 0) await adminUser.rpc('mrq_set_chain', { p_steps: steps });
     },
   };
 }

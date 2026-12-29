@@ -1,10 +1,18 @@
-// @e2e-isolation: serial — replaces the organisation's material-request approval chain for the run (an org-global singleton) and puts it back in finally.
+// @e2e-isolation: serial — replaces the organisation's material-request approval chain for the run (an org-global singleton) and puts it back in afterEach.
 // JOB-WAIT-2 (Finance): the home, the Finance page and the approvals inbox answer "what waits for me" with the same list and the same number.
 import { test, expect } from '@playwright/test';
 import { signIn } from '../helpers';
+import { userClient } from '../support/stockFixture';
+import { ORG_ID } from '../support/jobFixtures';
+import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
 import { submittedOverPlanRequest, type WaitingFixture } from '../support/waitingFixture';
 
 test.setTimeout(180_000);
+
+// The chain is org-wide and decides who has the Approvals inbox (#3336): put the prior chain back, an empty one too.
+let restoreChain: (() => Promise<void>) | undefined;
+test.beforeEach(async () => { restoreChain = await captureMaterialRequestApproval(await userClient('admin@acme.test'), ORG_ID); });
+test.afterEach(async () => { await restoreChain?.(); restoreChain = undefined; });
 
 test('JOB-WAIT-2 Finance sees the same waiting request on the home, the Finance page and the inbox, with one count', async ({ page }) => {
   let fx: WaitingFixture | null = null;
