@@ -531,6 +531,11 @@ jobs:
         env:
           REQUIRE_BUILD: '1'
         run: npx vitest run src/lib/build/pageFiles.test.ts src/lib/build/chunkCount.test.ts
+      # #3534: the shared shell and each route stay under their script ceiling or recorded size. Reads the build above.
+      - name: Script size per route
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        working-directory: .
+        run: node scripts/check-route-size.mjs
       - name: Lock wrapper process tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         working-directory: .

@@ -1,0 +1,444 @@
+{
+  "shell": {
+    "bytes": 447817
+  },
+  "/projects/:projectId/orders": {
+    "bytes": 738651,
+    "scripts": 77
+  },
+  "/projects/:projectId/budget": {
+    "bytes": 742757,
+    "scripts": 73
+  },
+  "/projects/:projectId/procurement": {
+    "bytes": 770733,
+    "scripts": 89
+  },
+  "/projects/:projectId/materials": {
+    "bytes": 722422,
+    "scripts": 70
+  },
+  "/projects/:projectId/tasks": {
+    "bytes": 771494,
+    "scripts": 77
+  },
+  "/projects/:projectId/issues": {
+    "bytes": 720733,
+    "scripts": 71
+  },
+  "/projects/:projectId/documents": {
+    "bytes": 758937,
+    "scripts": 82
+  },
+  "/projects/:projectId/contract": {
+    "bytes": 898577,
+    "scripts": 145
+  },
+  "/projects/:projectId/billing": {
+    "bytes": 898577,
+    "scripts": 145
+  },
+  "/projects/:projectId/work-orders": {
+    "bytes": 898577,
+    "scripts": 145
+  },
+  "/projects/:projectId/activity": {
+    "bytes": 777087,
+    "scripts": 94
+  },
+  "/projects/:projectId/history": {
+    "bytes": 777087,
+    "scripts": 94
+  },
+  "/": {
+    "bytes": 513160
+  },
+  "/projects": {
+    "bytes": 693950
+  },
+  "/projects/new": {
+    "bytes": 696600,
+    "scripts": 48
+  },
+  "/projects/work-in-hand": {
+    "bytes": 671400
+  },
+  "/projects/:projectId/overview": {
+    "bytes": 777087,
+    "scripts": 94
+  },
+  "/projects/:projectId/:tab": {
+    "bytes": 777087,
+    "scripts": 94
+  },
+  "/projects/:projectId": {
+    "bytes": 777087,
+    "scripts": 94
+  },
+  "/sales": {
+    "bytes": 711235
+  },
+  "/sales/:opportunityId": {
+    "bytes": 777087,
+    "scripts": 94
+  },
+  "/procurement": {
+    "bytes": 729423,
+    "scripts": 59
+  },
+  "/procurement/new": {
+    "bytes": 687578
+  },
+  "/procurement/:procurementId/purchase-orders/:orderId/print": {
+    "bytes": 621400
+  },
+  "/procurement/:procurementId/:tab": {
+    "bytes": 857271,
+    "scripts": 121
+  },
+  "/procurement/:procurementId": {
+    "bytes": 857271,
+    "scripts": 121
+  },
+  "/purchase-types/settings": {
+    "bytes": 609736
+  },
+  "/equipment-plans": {
+    "bytes": 663097
+  },
+  "/equipment-plans/settings": {
+    "bytes": 610358
+  },
+  "/timesheets/review": {
+    "bytes": 672717
+  },
+  "/timesheets": {
+    "bytes": 686426
+  },
+  "/approvals": {
+    "bytes": 765786,
+    "scripts": 82
+  },
+  "/companies": {
+    "bytes": 704233
+  },
+  "/master-data/:kind": {
+    "bytes": 662819
+  },
+  "/companies/:companyId/:tab": {
+    "bytes": 698270
+  },
+  "/companies/:companyId": {
+    "bytes": 698270
+  },
+  "/contacts": {
+    "bytes": 703008
+  },
+  "/contacts/:contactId/:tab": {
+    "bytes": 683699
+  },
+  "/contacts/:contactId": {
+    "bytes": 683699
+  },
+  "/incidents": {
+    "bytes": 666424
+  },
+  "/incidents/closing-time": {
+    "bytes": 670012
+  },
+  "/incidents/:incidentId/:tab": {
+    "bytes": 681788
+  },
+  "/incidents/:incidentId": {
+    "bytes": 681788
+  },
+  "/my-tasks": {
+    "bytes": 705480
+  },
+  "/tasks/:id": {
+    "bytes": 658403,
+    "scripts": 55
+  },
+  "/calendar": {
+    "bytes": 652328
+  },
+  "/meetings": {
+    "bytes": 659606
+  },
+  "/meetings/new": {
+    "bytes": 607484
+  },
+  "/meetings/:meetingId/:tab": {
+    "bytes": 678995
+  },
+  "/meetings/:meetingId": {
+    "bytes": 678995
+  },
+  "/expenses": {
+    "bytes": 675338
+  },
+  "/expenses/new": {
+    "bytes": 631276
+  },
+  "/expenses/:claimId": {
+    "bytes": 705999,
+    "scripts": 50
+  },
+  "/material-requests/settings": {
+    "bytes": 619376
+  },
+  "/material-requests/new": {
+    "bytes": 628476
+  },
+  "/material-requests/:requestId/edit": {
+    "bytes": 628476
+  },
+  "/material-requests/:requestId": {
+    "bytes": 688078
+  },
+  "/material-requests": {
+    "bytes": 676104
+  },
+  "/work-orders": {
+    "bytes": 689025
+  },
+  "/work-orders/:id/material-completion": {
+    "bytes": 663235
+  },
+  "/work-orders/:id/:area": {
+    "bytes": 648069
+  },
+  "/work-orders/:id": {
+    "bytes": 648069
+  },
+  "/safety-days/:dayId": {
+    "bytes": 614666
+  },
+  "/safety": {
+    "bytes": 680324
+  },
+  "/imprest": {
+    "bytes": 677401
+  },
+  "/imprest/:floatId": {
+    "bytes": 691563
+  },
+  "/equipment": {
+    "bytes": 747054,
+    "scripts": 60
+  },
+  "/equipment/assets": {
+    "bytes": 718638,
+    "scripts": 46
+  },
+  "/equipment/expiring": {
+    "bytes": 674331
+  },
+  "/expiring-documents": {
+    "bytes": 674331
+  },
+  "/people": {
+    "bytes": 711282
+  },
+  "/clearance": {
+    "bytes": 662613
+  },
+  "/stock/materials": {
+    "bytes": 712817
+  },
+  "/equipment/availability": {
+    "bytes": 687859
+  },
+  "/equipment/assets/:assetId": {
+    "bytes": 798698
+  },
+  "/site-reports": {
+    "bytes": 674186
+  },
+  "/site-reports/crews": {
+    "bytes": 659571
+  },
+  "/site-reports/:reportId": {
+    "bytes": 711722,
+    "scripts": 47
+  },
+  "/quantity-changes": {
+    "bytes": 676180
+  },
+  "/quantity-changes/:requestId": {
+    "bytes": 620444
+  },
+  "/crews": {
+    "bytes": 762348,
+    "scripts": 56
+  },
+  "/subcontract-certificates": {
+    "bytes": 662804
+  },
+  "/subcontract-certificates/:certificateId": {
+    "bytes": 673904
+  },
+  "/leave": {
+    "bytes": 664808
+  },
+  "/reports": {
+    "bytes": 678575
+  },
+  "/clearance/:personId": {
+    "bytes": 665925
+  },
+  "/administration/clearance/:personId": {
+    "bytes": 665925
+  },
+  "/administration/all-settings": {
+    "bytes": 637924
+  },
+  "/administration/scheduled-reports": {
+    "bytes": 614942
+  },
+  "/administration/:section": {
+    "bytes": 614942
+  },
+  "/administration": {
+    "bytes": 614942
+  },
+  "/finance": {
+    "bytes": 700840,
+    "scripts": 49
+  },
+  "/finance/receivables": {
+    "bytes": 775378,
+    "scripts": 82
+  },
+  "/finance/receivables/invoices": {
+    "bytes": 775378,
+    "scripts": 82
+  },
+  "/finance/receivables/payments": {
+    "bytes": 775378,
+    "scripts": 82
+  },
+  "/finance/billing-board": {
+    "bytes": 673344
+  },
+  "/finance/billing-plan": {
+    "bytes": 676992
+  },
+  "/finance/payables": {
+    "bytes": 688206
+  },
+  "/finance/reports": {
+    "bytes": 687249
+  },
+  "/finance/work-in-hand": {
+    "bytes": 671400
+  },
+  "/finance/opening-balances": {
+    "bytes": 658841
+  },
+  "/finance/statements": {
+    "bytes": 677707
+  },
+  "/journals": {
+    "bytes": 674580
+  },
+  "/sales-invoices/:invoiceId": {
+    "bytes": 744634,
+    "scripts": 69
+  },
+  "/sales-invoices": {
+    "bytes": 769211,
+    "scripts": 75
+  },
+  "/incoming-payments/:receiptId": {
+    "bytes": 696433,
+    "scripts": 46
+  },
+  "/incoming-payments": {
+    "bytes": 769211,
+    "scripts": 75
+  },
+  "/revenue-by-project": {
+    "bytes": 678575
+  },
+  "/erp-purchases": {
+    "bytes": 729629,
+    "scripts": 60
+  },
+  "/financial-statements": {
+    "bytes": 677707
+  },
+  "/integrations": {
+    "bytes": 608604
+  },
+  "/views": {
+    "bytes": 673879
+  },
+  "/views/new": {
+    "bytes": 782811
+  },
+  "/views/:viewId/edit": {
+    "bytes": 782811
+  },
+  "/views/:viewId": {
+    "bytes": 783051
+  },
+  "/settings/profile": {
+    "bytes": 611915
+  },
+  "/stock/setup": {
+    "bytes": 725258,
+    "scripts": 51
+  },
+  "/stock/documents/:documentId/edit": {
+    "bytes": 618443
+  },
+  "/stock/documents/:documentId": {
+    "bytes": 675983
+  },
+  "/stock/documents": {
+    "bytes": 668669
+  },
+  "/stock/ledger": {
+    "bytes": 669568
+  },
+  "/stock/reorder": {
+    "bytes": 675936
+  },
+  "/stock/transfers/new": {
+    "bytes": 616213
+  },
+  "/stock/transfers/:transferId": {
+    "bytes": 678242
+  },
+  "/stock/transfers": {
+    "bytes": 667698
+  },
+  "/stock/work-order-transfer/:transferId": {
+    "bytes": 606159
+  },
+  "/stock/work-order-transfer": {
+    "bytes": 668534
+  },
+  "/stock/usage-standards": {
+    "bytes": 675099
+  },
+  "/stock/at-risk": {
+    "bytes": 668030
+  },
+  "/stock/opening": {
+    "bytes": 689585
+  },
+  "/stock/new/:kind": {
+    "bytes": 694465
+  },
+  "/stock": {
+    "bytes": 670614
+  },
+  "/people/:personId": {
+    "bytes": 664357
+  },
+  "/equipment/people/:personId": {
+    "bytes": 664357
+  }
+}
