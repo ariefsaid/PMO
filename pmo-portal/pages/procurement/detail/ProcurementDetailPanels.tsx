@@ -16,6 +16,7 @@ import type { LedgerRow } from '@/src/lib/db/procurementLedger';
 import type { ErpPurchaseRow } from '@/src/lib/repositories/erpPurchases';
 import { useProjectBudget } from '@/src/hooks/useBudget';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
+import { useOrderReceiving } from '@/src/hooks/useOrderReceiving';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { wholeBudgetInputs } from '@/src/lib/budget/wholeBudgetInputs';
 import { useProjectCommittedSpend, useProjectReservedSpend } from '@/src/hooks/useProcurements';
@@ -65,9 +66,11 @@ export interface ProcurementStageTrackerProps {
   linkedDocuments: readonly ErpPurchaseRow[];
   /** Invoices and payments are Finance's: an engineer sees the pay stage's count, never its amount. */
   isEngineer?: boolean;
+  /** The received quantities cover every ordered line. Counted receipts are always stored as Partial, so their status cannot say it (#3090). */
+  receivedInFull?: boolean;
 }
 
-export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = ({ procurement, linkedDocuments, isEngineer = false }) => {
+export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = ({ procurement, linkedDocuments, isEngineer = false, receivedInFull = false }) => {
   const { t } = useTranslation('procurementRecord');
   const maySeePrices = useMaySeePrices(); // #2699
   const dates = stageDates(procurement, linkedDocuments.map((doc) => ({ doctype: doc.doctype, docDate: doc.docDate })));
@@ -108,7 +111,7 @@ export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = (
     const stamp = `${receipt.receipt_date ?? ''}|${receipt.created_at ?? ''}`;
     if (!held || stamp.localeCompare(`${held.receipt_date ?? ''}|${held.created_at ?? ''}`) >= 0) latestByOrder.set(key, receipt);
   }
-  const partialReceive = [...latestByOrder.values()].some((receipt) => receipt.status === 'Partial');
+  const partialReceive = !receivedInFull && [...latestByOrder.values()].some((receipt) => receipt.status === 'Partial');
 
   return (
     // Header band content: it sits on the header panel's inset, so it has no frame of its own.
@@ -133,7 +136,9 @@ export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = (
                     if (stage.key === 'pay') {
                       return [
                         invoices.length > 0 ? `${invoices.length} ${invoices.length === 1 ? t('stage.invoice', 'invoice') : t('stage.invoices', 'invoices')}` : null,
-                        payments.length > 0 ? `${payments.length} ${payments.length === 1 ? t('stage.payment', 'payment') : t('stage.payments', 'payments')}` : null,
+                        // #3090: under "Payments" a lone invoice reads as paid, so the missing payment is said. Not to an engineer,
+                        // who cannot read payments, and not on a purchase already marked Paid.
+                        payments.length > 0 || (!isEngineer && procurement.status !== 'Paid') ? `${payments.length} ${payments.length === 1 ? t('stage.payment', 'payment') : t('stage.payments', 'payments')}` : null,
                       ].filter(Boolean).join(' · ');
                     }
                     const document = stage.key === 'request'
@@ -174,6 +179,22 @@ export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = (
         </ol>
     </section>
   );
+};
+
+type StageTrackerWithReceivedProps = Omit<ProcurementStageTrackerProps, 'receivedInFull'> & {
+  /** The database returns quantities to purchasing users only; anyone else reads the latest receipt. */
+  mayReadQuantities: boolean;
+};
+
+/** The tracker with the received quantities behind it, read only for a counted receipt: the one kind that names its order. */
+export const StageTrackerWithReceived: React.FC<StageTrackerWithReceivedProps> = ({ mayReadQuantities, ...props }) => {
+  const orderId = props.procurement.receipts.find((receipt) => receipt.status === 'Partial' && receipt.po_id)?.po_id;
+  return mayReadQuantities && orderId ? <StageTrackerFromQuantities {...props} orderId={orderId} /> : <ProcurementStageTracker {...props} />;
+};
+const StageTrackerFromQuantities: React.FC<ProcurementStageTrackerProps & { orderId: string }> = ({ orderId, ...props }) => {
+  // One order's read returns every line of the purchase, whichever order it was received on; nothing while counted receiving is off.
+  const lines = useOrderReceiving(orderId).data?.lines ?? [];
+  return <ProcurementStageTracker {...props} receivedInFull={lines.length > 0 && lines.every((line) => line.status === 'fully_received')} />;
 };
 
 export interface ProcurementMoneySummaryProps {
