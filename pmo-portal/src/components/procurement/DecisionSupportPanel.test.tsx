@@ -1039,7 +1039,7 @@ describe('AC-RB-017 — unknown figures are not drawn', () => {
     positionState.reading = undefined;
     positionState.isPending = true;
     renderPanel(asked());
-    expect(screen.getByLabelText('Loading budget impact')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Loading budget impact' })).toBeInTheDocument();
     expect(screen.queryByText(/left after this purchase/i)).not.toBeInTheDocument();
   });
 
@@ -1047,7 +1047,7 @@ describe('AC-RB-017 — unknown figures are not drawn', () => {
     budgetState.data = 1000;
     committedState.ownershipPending = true;
     renderPanel(asked());
-    expect(screen.getByLabelText('Loading budget impact')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Loading budget impact' })).toBeInTheDocument();
   });
 
   it('keeps the approval note focused while the budget impact finishes loading', () => {

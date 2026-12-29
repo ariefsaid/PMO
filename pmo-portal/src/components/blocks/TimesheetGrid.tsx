@@ -334,6 +334,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
     const filled = h > 0;
     return (
       <div
+        role="group"
         aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: d.label })}
         className={cn(
           'mx-auto grid h-9 min-w-[44px] place-items-center rounded-md text-control tabular',
@@ -663,6 +664,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                   </div>
                 ) : (
                   <div
+                    role="group"
                     aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: day?.label })}
                     className="flex min-h-11 items-start justify-end text-control tabular text-foreground"
                   >
