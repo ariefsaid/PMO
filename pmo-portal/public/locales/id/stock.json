@@ -446,6 +446,8 @@
   "form": {
     "saveDraft": "Simpan draf",
     "draftSaved": "Draf disimpan",
+    "restored": "Isian Anda yang belum disimpan dari {{time}} dipulihkan.",
+    "startOver": "Mulai ulang",
     "issuedTo": "Dikeluarkan ke {{order}}",
     "unknownKind": "Jenis dokumen tidak dikenal",
     "unknownKindSub": "Gunakan Terima, Transfer stok, Keluarkan, Pengembalian stok, Hitung stok, atau Penyesuaian dari halaman Stok.",
