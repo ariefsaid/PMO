@@ -163,10 +163,10 @@ const renderAs = async (realRole: Role, path: string) => {
   // #1344: the old wait named project-detail-panel-loading, an id the demand-loading change
   // (#1469) retired — it asserted nothing and returned before the panel's Suspense fallback
   // cleared, racing the skeleton on a loaded machine (#1198 fixed the defaultTab fixture;
-  // same binding here). Tab surfaces are stubbed modules, so once the record lands the
-  // fallback clears in microtasks — the wait just refuses to assert before it has.
+  // same binding here). The Overview's own code is not stubbed: the first
+  // test loads it cold, which takes longer than the default one-second wait (#3206).
   const panel = screen.getByRole('tabpanel');
-  await waitFor(() => expect(within(panel).queryByTestId('project-detail-panel-loading')).not.toBeInTheDocument());
+  await waitFor(() => expect(within(panel).queryByTestId('project-detail-panel-loading')).not.toBeInTheDocument(), { timeout: 10_000 });
   return view;
 };
 

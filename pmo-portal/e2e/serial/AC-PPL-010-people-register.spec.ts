@@ -82,7 +82,7 @@ test('AC-PPL-010: an Admin creates a person document type and warning days, then
   const row = page.getByRole('row', { name: new RegExp(personName) });
   await expect(row.locator('.record-id')).toHaveText(/^P-\d{4,}$/);
   await row.getByRole('link', { name: personName }).click();
-  await expect(page).toHaveURL(/\/equipment\/people\//);
+  await expect(page).toHaveURL(/\/people\//);
 
   await page.getByRole('button', { name: 'Add document' }).click();
   const documentForm = page.getByRole('dialog');
