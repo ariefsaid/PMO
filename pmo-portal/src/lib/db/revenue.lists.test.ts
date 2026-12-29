@@ -19,6 +19,7 @@ interface Call {
   neq: Array<[string, unknown]>;
   is: Array<[string, unknown]>;
   in: Array<[string, unknown[]]>;
+  gt: Array<[string, unknown]>;
 }
 
 const h = vi.hoisted(() => {
@@ -29,13 +30,14 @@ const h = vi.hoisted(() => {
   };
 
   function builder(table: string) {
-    const call: Call = { table, columns: '', orders: [], range: null, eq: [], or: [], neq: [], is: [], in: [] };
+    const call: Call = { table, columns: '', orders: [], range: null, eq: [], or: [], neq: [], is: [], in: [], gt: [] };
     const b = {
       select(columns: string) { call.columns = columns; return b; },
       eq(column: string, value: unknown) { call.eq.push([column, value]); return b; },
       or(filters: string) { call.or.push(filters); return b; },
       neq(column: string, value: unknown) { call.neq.push([column, value]); return b; },
       is(column: string, value: unknown) { call.is.push([column, value]); return b; },
+      gt(column: string, value: unknown) { call.gt.push([column, value]); return b; },
       in(column: string, values: unknown[]) { call.in.push([column, values]); return b; },
       order(column: string, opts?: { ascending?: boolean }) {
         call.orders.push({ column, ascending: opts?.ascending });
@@ -89,7 +91,8 @@ describe('db/revenue listSalesInvoices — the list must not silently stop at Po
     expect(rows).toHaveLength(1500);
     // The oldest invoice — the one an unpaged read would silently drop — is present.
     expect(rows.some((r) => r.si_number === 'ACC-SINV-1499')).toBe(true);
-    expect(h.state.calls.map((c) => c.range)).toEqual([[0, 999], [1000, 1999]]);
+    // #2480: a page starts after the last id of the page before it, never at a row number that a new invoice can move.
+    expect(h.state.calls.map((c) => [c.gt, c.range])).toEqual([[[], [0, 999]], [[['id', 'si-999']], [0, 999]]]);
   });
 
   it('pages on a STABLE order (an id tiebreaker) so a concurrent write cannot duplicate or skip a row', async () => {
