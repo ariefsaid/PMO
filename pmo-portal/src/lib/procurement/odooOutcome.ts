@@ -29,6 +29,12 @@ export function matchRefusalReasonKey(raw: string | null | undefined): string | 
   return null;
 }
 
+/** #2290: the two dates of a document the ledger posted on another day than the one sent (`otherLedgerDate`'s words), else null. */
+export function ledgerDateDifference(raw: string | null | undefined): { ledger: string; sent: string } | null {
+  const m = /posted in the ledger on (\d{4}-\d{2}-\d{2}), not (\d{4}-\d{2}-\d{2})/.exec(raw ?? '');
+  return m ? { ledger: m[1], sent: m[2] } : null;
+}
+
 export function odooOutcome(i: OdooOutcomeInput): OdooOutcome | null {
   const sent = i.outboxUpdatedAt ?? null;
   // Whatever PMO has sent and not yet seen settled comes first: it is what a person must act on.
