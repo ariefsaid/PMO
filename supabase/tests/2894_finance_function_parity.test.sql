@@ -1116,6 +1116,13 @@ from (values('28940000-0000-0000-0000-000000000001'::uuid,md5('s26-asset')::uuid
  ('28940000-0000-0000-0000-000000000002'::uuid,md5('s26-asset-foreign')::uuid,md5('s26-foreign-project')::uuid,'2026-09-11'::date,5))v(o,a,p,d,q);
 
 set local session_replication_role=origin;
+-- Fresh statistics for the fixture (#3254). Without them the planner keeps whatever the shared database last recorded, often
+-- 0 rows after an earlier file rolled back, and the finance reads become several times slower.
+analyze public.organizations, public.profiles, public.projects, public.budget_versions, public.budget_line_items,
+  public.budget_category_account_map, public.procurements, public.payments, public.sales_invoices, public.incoming_payments,
+  public.incoming_payment_allocations, public.erp_actuals_snapshot, public.erp_account_mirror, public.erp_gl_entry_mirror,
+  public.cost_attribution_rules, public.cost_attribution_rule_targets, public.equipment_assets,
+  public.equipment_costing_settings, public.equipment_usage_entries;
 
 -- Invoker throughout: the collector must not turn the client into a definer caller.
 create function pg_temp.s26_capture(q text) returns jsonb language plpgsql as $$
@@ -1131,6 +1138,9 @@ grant select on s26_callers, s26_matrix_representatives to authenticated;
 create temp table s26_results(label text,old_result jsonb,new_result jsonb);
 grant all on s26_results to authenticated;
 
+-- auth_org_id() runs hundreds of thousands of times below. On a profiles table this small the planner prefers a full scan,
+-- which costs about 46 us a call here against 8 us for the index. This changes plans only, never a result.
+set local enable_seqscan=off;
 do $test$
 declare u record; ledger boolean; prices boolean; n int; q text; oldq text; label text; fy text; fn text; pid uuid;
 begin
@@ -1180,6 +1190,7 @@ end loop;
 end loop;
 end loop;
 end $test$;
+set local enable_seqscan=on;
 select is(new_result,old_result,'AC-S26-PARITY '||label) from s26_results;
 select ok(not exists (
   select 1 from s26_callers u where 32 <> (select count(*) from s26_results r
