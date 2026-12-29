@@ -32,10 +32,6 @@ const ARGUMENT_SETS: unknown[][] = [
   [ID, [ID], [ID], {}, {}, {}],
 ];
 
-// These files still rebuild the error in their own way (a domain error class, a refusal-code mapper, an upload).
-// ponytail: listed per file, so a new drop inside a listed file is not caught; the list only shrinks (#2984).
-const PENDING = ['adminUsers'].map((name) => `../${name}.ts`);
-
 const modules = import.meta.glob<Record<string, unknown>>(['../*.ts', '!../*.test.ts']);
 
 describe('data helpers pass a database refusal on with its detail', () => {
@@ -58,7 +54,7 @@ describe('data helpers pass a database refusal on with its detail', () => {
           if (e?.message !== REFUSAL.message) continue;
           // A helper may move a machine-key DETAIL into `code` (its own `fail()`); either place keeps it.
           if (e.details === REFUSAL.details || e.code === REFUSAL.details) kept += 1;
-          else if (!PENDING.includes(path)) dropped.push(`${path} ${name}`);
+          else dropped.push(`${path} ${name}`);
           break;
         }
       }
