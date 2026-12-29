@@ -90,3 +90,19 @@ export async function setBoqItemAreaRate(boqItemId: string, areaId: string, rate
   const { error } = await supabase.rpc('set_boq_item_area_rate', rate === null ? { p_boq_item: boqItemId, p_area: areaId } : { p_boq_item: boqItemId, p_area: areaId, p_rate: asNumericRate(rate) });
   if (error) throw toAppError(error);
 }
+
+/** The two rates one work order line can be priced at, as exact decimal text. */
+export interface ScopeLineRates { areaRate: string | null; contractRate: string }
+
+/**
+ * #3191: both rates of each line on ONE work order, keyed by contract line: the rate for the work order's own area and the contract rate.
+ * Money: `work_order_scope_rates` (migration 3141) answers only a person the price gate admits; anyone else receives an empty list.
+ */
+export async function listWorkOrderScopeRates(workOrderId: string): Promise<Record<string, ScopeLineRates>> {
+  const rows = await fetchAllPages((from, to) => supabase.rpc('work_order_scope_rates', { p_work_order: workOrderId }).order('boq_item_id').range(from, to));
+  const exact = (rate: string) => {
+    const units = parseDecimal(rate, 8);
+    return units === null ? rate : formatDecimal(units, 8, { trim: true });
+  };
+  return Object.fromEntries(rows.map((r) => [r.boq_item_id, { areaRate: r.area_rate === null ? null : exact(r.area_rate), contractRate: exact(r.contract_rate) }]));
+}
