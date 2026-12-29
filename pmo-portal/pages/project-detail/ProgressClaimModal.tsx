@@ -14,6 +14,7 @@ import { prefillForWorkOrder } from '@/src/lib/contractQuantityPrefill';
 import type { BoqItemRow, ProgressClaimInput } from '@/src/lib/db/progressBilling';
 import type { WorkOrderRow } from '@/src/lib/db/workOrders';
 import type { WorkOrderLineRow } from '@/src/lib/db/workOrderAcceptances';
+import { quantityText } from '@/src/lib/stockFormat';
 
 /**
  * Create a BILLING claim (#766, DD-PBL-7). Finance states the quantities; "start from the latest assessment" is a
@@ -176,7 +177,7 @@ const ProgressClaimModal: React.FC<ProgressClaimModalProps> = ({
       }
       const quantity = parseMoneyInputAtScale(raw, 3);
       if (quantity === null || quantity <= 0) {
-        errs[line.id] = t('projectDetail.billing.claimForm.errors.quantity', 'Each quantity must be above 0 with at most 3 decimal places');
+        errs[line.id] = t('projectDetail.billing.claimForm.errors.quantity', { example: quantityText('225.9'), defaultValue: 'Each quantity must be above 0 with at most 3 decimal places, for example {{example}}' });
       } else {
         lines.push({ boqItemId: line.id, quantity });
       }

@@ -95,7 +95,7 @@
             "date": "Enter the BAST date",
             "finalComplete": "A final BAST states every ordered line. Enter a quantity, even 0",
             "noLines": "Enter an accepted quantity for at least one line",
-            "quantity": "Each accepted quantity must be 0 or more with at most 3 decimal places"
+            "quantity": "Each accepted quantity must be 0 or more with at most 3 decimal places, for example {{example}}"
           },
           "final": "This is the final BAST",
           "finalHelp": "Confirming a final BAST closes the work order at the accepted quantities.",
@@ -162,7 +162,7 @@
         "errors": {
           "belowAccepted": "A confirmed BAST already accepted {{qty}} {{unit}}. The allocation cannot go below it.",
           "removeAccepted": "A confirmed BAST already accepted {{qty}} {{unit}}, so this allocation cannot be removed.",
-          "quantity": "Enter a quantity above 0 with at most 3 decimal places"
+          "quantity": "Enter a quantity above 0 with at most 3 decimal places, for example {{example}}"
         },
         "frozen": "This work order is {{status}}: its allocations are frozen.",
         "heading": "Contract lines",

@@ -39,7 +39,7 @@ describe('ProgressAssessmentModal', () => {
     const { onSave, user } = renderModal();
     await user.type(screen.getByLabelText(/STATION/), value);
     await user.click(screen.getByRole('button', { name: 'Save progress' }));
-    expect((await screen.findAllByText('Each quantity done to date must be 0 or more with at most 3 decimal places')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Each quantity done to date must be 0 or more with at most 3 decimal places, for example 225.9')).length).toBeGreaterThan(0);
     expect(onSave).not.toHaveBeenCalled();
   });
 

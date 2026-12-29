@@ -95,7 +95,7 @@
             "date": "Isi tanggal BAST",
             "finalComplete": "BAST final mencantumkan setiap baris yang dipesan. Isi kuantitas, walaupun 0",
             "noLines": "Isi kuantitas yang diterima untuk setidaknya satu baris",
-            "quantity": "Setiap kuantitas yang diterima harus 0 atau lebih dengan paling banyak 3 angka desimal"
+            "quantity": "Setiap kuantitas yang diterima harus 0 atau lebih dengan paling banyak 3 angka desimal, contohnya {{example}}"
           },
           "final": "Ini BAST final",
           "finalHelp": "Mengonfirmasi BAST final menutup $t(common:terms.clientWorkOrder) pada kuantitas yang diterima.",
@@ -162,7 +162,7 @@
         "errors": {
           "belowAccepted": "BAST yang sudah dikonfirmasi telah menerima {{qty}} {{unit}}. Alokasi tidak boleh lebih rendah.",
           "removeAccepted": "BAST yang dikonfirmasi telah menerima {{qty}} {{unit}}, jadi alokasi ini tidak dapat dihapus.",
-          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal"
+          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal, contohnya {{example}}"
         },
         "frozen": "$t(common:terms.clientWorkOrder) ini berstatus {{status}}: alokasinya dibekukan.",
         "heading": "Baris kontrak",

@@ -282,7 +282,7 @@ describe('AC-CQ-014 WorkOrderLinesModal allocation editor', () => {
     await user.click(screen.getByRole('button', { name: 'Add STATION' }));
     // An empty field stages nothing. Any other text is checked when everything is saved.
     if (value) await user.click(await screen.findByRole('button', { name: 'Save 1 change' }));
-    expect(await screen.findByText('Enter a quantity above 0 with at most 3 decimal places')).toBeInTheDocument();
+    expect(await screen.findByText('Enter a quantity above 0 with at most 3 decimal places, for example 225.9')).toBeInTheDocument();
     expect(onCreate).not.toHaveBeenCalled();
     expect(onUpdate).not.toHaveBeenCalled();
   });
@@ -392,7 +392,7 @@ describe('AC-CQ-014 WorkOrderAcceptanceModal (BAST preparation)', () => {
     const { onSave, user } = renderModal();
     await user.type(screen.getByLabelText(/SURVEY/), value);
     await submit(user);
-    expect((await screen.findAllByText('Each accepted quantity must be 0 or more with at most 3 decimal places')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Each accepted quantity must be 0 or more with at most 3 decimal places, for example 225.9')).length).toBeGreaterThan(0);
     expect(onSave).not.toHaveBeenCalled();
   });
 
