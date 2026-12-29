@@ -1,26 +1,32 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/blocks/fields';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
-import { FieldError, FormSection, type SubmitError } from '@/src/components/blocks/form';
+import { FormSection, type SubmitError } from '@/src/components/blocks/form';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { SearchMini, PaginationFooter } from '@/src/components/templates/table';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatMoneyInputValue, formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
+import { formatMoneyInputValue, formatNumberExact, formatNumberWhole, parseMoneyInputAtScale } from '@/src/lib/format';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { useLocalSearch } from '@/src/hooks/useLocalSearch';
 import type { BoqItemRow } from '@/src/lib/db/progressBilling';
 import type { WorkOrderLineRow } from '@/src/lib/db/workOrderAcceptances';
 import { milli, type ContractLineFacts } from '@/src/lib/progressBilling';
+import { AddRow, OrderRow, type LineStatus } from './WorkOrderLineRows';
 
 /**
- * Contract lines ordered on one work order (ADR-0091, OD-CQ-2). Each BoQ line is allocated, changed or removed
- * on its own — the table API offers no atomic multi-row save, so none is promised: every operation persists
- * alone and the caller refetches the authoritative list. Over-ordering is shown in words, never blocked.
+ * Contract lines ordered on one work order (ADR-0091, OD-CQ-2, #3851). Two tabs: search the contract and add a line,
+ * or check what is on the order. Adding and editing only stage a line here. One Save sends every changed line, one call
+ * each: the table API offers no atomic multi-row save, so none is promised. Lines that were sent stay saved, a line
+ * that failed stays staged, and "save again" sends only those. The caller refetches the authoritative list after each
+ * call. Over-ordering is shown in words, never blocked. No row is drawn for a line that is not on the screen's page.
  */
 interface WorkOrderLinesModalProps {
   workOrder: { id: string; wo_number: string | null; title: string; status: string };
   boqItems: BoqItemRow[];
-  /** Server facts per BoQ line — the contract balance not yet ordered. */
+  /** Server facts per BoQ line: the contract balance not yet ordered. */
   contractLines: ContractLineFacts[];
   /** This work order's allocation rows. */
   allocations: WorkOrderLineRow[];
@@ -34,40 +40,80 @@ interface WorkOrderLinesModalProps {
   onError: (err: unknown) => void;
 }
 
+type Tab = 'add' | 'order';
+const PAGE_SIZE = 8;
+const PAGE_SIZE_NARROW = 6;
+const SEARCH_FIELDS = { code: (item: BoqItemRow) => item.item_code, text: (item: BoqItemRow) => item.description };
+const without = <V,>(record: Record<string, V>, id: string): Record<string, V> => {
+  if (!(id in record)) return record;
+  const next = { ...record };
+  delete next[id];
+  return next;
+};
+const withId = (set: ReadonlySet<string>, id: string): ReadonlySet<string> => (set.has(id) ? set : new Set(set).add(id));
+const withoutId = (set: ReadonlySet<string>, id: string): ReadonlySet<string> => {
+  if (!set.has(id)) return set;
+  const next = new Set(set);
+  next.delete(id);
+  return next;
+};
 
 const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
   workOrder, boqItems, contractLines, allocations, canEdit, sources = [], onClose, onCreate, onUpdate, onDelete, onError,
 }) => {
   const { t } = useTranslation('project');
-  const own = new Map(allocations.map((row) => [row.boq_item_id, row]));
-  const facts = new Map(contractLines.map((row) => [row.boqItemId, row]));
-  const initialValues = () => Object.fromEntries(
-    allocations.map((row) => [row.boq_item_id, formatMoneyInputValue(Number(row.quantity))]),
-  );
-  const [values, setValues] = useState<Record<string, string>>(initialValues);
-  const [persistedValues, setPersistedValues] = useState<Record<string, string>>(initialValues);
+  const pageSize = useIsDesktop() ? PAGE_SIZE : PAGE_SIZE_NARROW;
+  const editable = canEdit && (workOrder.status === 'Draft' || workOrder.status === 'Issued');
+  const sourcesReady = sources.every((source) => !source.pending && !source.error);
+
+  const [tab, setTab] = useState<Tab>(editable ? 'add' : 'order');
+  const [page, setPage] = useState(1);
+  // The text of a line that is on the order or staged for it. Absent = the saved quantity shows.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // The text typed into a result row's field before Add.
+  const [addText, setAddText] = useState<Record<string, string>>({});
+  // The text last sent for a line. It stands until the caller's refetch brings the same quantity.
+  const [sentText, setSentText] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  const [doneConfirmOpen, setDoneConfirmOpen] = useState(false);
+  const [savedIds, setSavedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(() => new Set());
+  // Lines created in this window. Until the refetch lists them, a second Save would create them twice, so they wait.
+  const [createdIds, setCreatedIds] = useState<ReadonlySet<string>>(() => new Set());
+  // Allocation rows removed here. The list may still carry them until the refetch lands.
+  const [removedRows, setRemovedRows] = useState<ReadonlySet<string>>(() => new Set());
+  const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
   // A rejected save/remove is shown in the dialog's own persistent error region (focus returns there).
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   const [removeFor, setRemoveFor] = useState<{ item: BoqItemRow; row: WorkOrderLineRow } | null>(null);
+  const inFlight = useRef(false);
 
-  const sourcesReady = sources.every((source) => !source.pending && !source.error);
-  const editable = canEdit && (workOrder.status === 'Draft' || workOrder.status === 'Issued');
-  const dirty = [...new Set([...Object.keys(values), ...boqItems.map((item) => item.id)])]
-    .some((id) => (values[id] ?? '') !== (persistedValues[id] ?? ''));
+  const search = useLocalSearch(boqItems, SEARCH_FIELDS);
+  useEffect(() => { setPage(1); }, [search.applied]);
+
+  const itemById = useMemo(() => new Map(boqItems.map((item) => [item.id, item])), [boqItems]);
+  const indexOf = useMemo(() => new Map(boqItems.map((item, index) => [item.id, index])), [boqItems]);
+  const own = useMemo(
+    () => new Map(allocations.filter((row) => !removedRows.has(row.id)).map((row) => [row.boq_item_id, row])),
+    [allocations, removedRows],
+  );
+  const facts = useMemo(() => new Map(contractLines.map((row) => [row.boqItemId, row])), [contractLines]);
   const woLabel = workOrder.wo_number ? `${workOrder.wo_number} — ${workOrder.title}` : workOrder.title;
-  const setError = (id: string, message: string | null) =>
-    setErrors((current) => {
-      const next = { ...current };
-      if (message === null) delete next[id]; else next[id] = message;
-      return next;
-    });
-  const fail = (item: BoqItemRow, err: unknown) => {
-    const { headline, detail } = classifyMutationError(err, undefined, { suppressCapture: true });
-    setSaveError({ headline: `${item.item_code}: ${headline}`, detail });
-    onError(err);
+
+  const savedText = (id: string): string | undefined => sentText[id] ?? (own.has(id) ? formatMoneyInputValue(Number(own.get(id)?.quantity)) : undefined);
+  const valueOf = (id: string): string => drafts[id] ?? savedText(id) ?? '';
+  const waiting = (id: string) => createdIds.has(id) && !own.has(id);
+  const isPending = (id: string) => drafts[id] !== undefined && itemById.has(id) && !waiting(id) && drafts[id] !== savedText(id);
+  const pendingIds = Object.keys(drafts).filter(isPending).sort((a, b) => (indexOf.get(a) ?? 0) - (indexOf.get(b) ?? 0));
+  const failedPending = pendingIds.filter((id) => failedIds.has(id)).length;
+  const dirty = pendingIds.length > 0;
+  const busy = saving || removing !== null;
+
+  const statusOf = (id: string): LineStatus => {
+    if (waiting(id)) return 'waiting';
+    if (isPending(id)) return failedIds.has(id) ? 'failed' : savedText(id) === undefined ? 'new' : 'edited';
+    return savedIds.has(id) ? 'saved' : null;
   };
 
   /** Quantity open to this order: the balance, plus this order's own Issued allocation (it is already netted). */
@@ -77,35 +123,81 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
     const mine = workOrder.status === 'Issued' ? Number(own.get(item.id)?.quantity ?? 0) : 0;
     return (milli(balance) + milli(mine)) / 1000;
   };
-
+  const overOf = (item: BoqItemRow, text: string): number | null => {
+    const typed = parseMoneyInputAtScale(text.trim(), 3);
+    return typed !== null && typed > 0 && milli(typed) > milli(availableTo(item)) ? (milli(typed) - milli(availableTo(item))) / 1000 : null;
+  };
   /** Latest confirmed BAST quantity on this order's allocation; null = none confirmed (or no fact yet: the server still guards). */
   const acceptedOn = (item: BoqItemRow): number | null =>
     facts.get(item.id)?.allocations.find((a) => a.workOrderId === workOrder.id)?.acceptedQuantity ?? null;
 
-  const save = async (item: BoqItemRow) => {
-    if (!sourcesReady) return;
-    const quantity = parseMoneyInputAtScale((values[item.id] ?? '').trim(), 3);
+  /** The message that stops a save for this line, or null. */
+  const problemWith = (item: BoqItemRow, text: string): string | null => {
+    const quantity = parseMoneyInputAtScale(text.trim(), 3);
     if (quantity === null || quantity <= 0) {
-      setError(item.id, t('projectTabs:contractQuantities.workOrders.contractLines.errors.quantity', 'Enter a quantity above 0 with at most 3 decimal places'));
-      return;
+      return t('projectTabs:contractQuantities.workOrders.contractLines.errors.quantity', 'Enter a quantity above 0 with at most 3 decimal places');
     }
     const accepted = acceptedOn(item);
     if (accepted !== null && milli(quantity) < milli(accepted)) {
-      setError(item.id, t('projectTabs:contractQuantities.workOrders.contractLines.errors.belowAccepted', 'A confirmed BAST already accepted {{qty}} {{unit}}. The allocation cannot go below it.', { qty: formatNumberExact(accepted), unit: item.unit }));
+      return t('projectTabs:contractQuantities.workOrders.contractLines.errors.belowAccepted', 'A confirmed BAST already accepted {{qty}} {{unit}}. The allocation cannot go below it.', { qty: formatNumberExact(accepted), unit: item.unit });
+    }
+    return null;
+  };
+
+  const saveIds = async (ids: string[]) => {
+    if (!sourcesReady || inFlight.current || ids.length === 0) return;
+    // Check every line first. One wrong line saves nothing, and the window opens on it.
+    const wrong: Record<string, string> = {};
+    for (const id of ids) {
+      const item = itemById.get(id);
+      const message = item ? problemWith(item, drafts[id] ?? '') : null;
+      if (message) wrong[id] = message;
+    }
+    const firstWrong = ids.find((id) => wrong[id]);
+    if (firstWrong) {
+      setErrors((current) => ({ ...current, ...wrong }));
+      setTab('order');
+      setFocusId(firstWrong);
       return;
     }
-    setError(item.id, null);
+    inFlight.current = true;
+    setSaving(true);
     setSaveError(null);
-    setBusy(item.id);
-    const submittedValue = values[item.id] ?? '';
+    setErrors((current) => ids.reduce((next, id) => without(next, id), current));
+    const failures: Array<{ item: BoqItemRow; err: unknown }> = [];
     try {
-      const row = own.get(item.id);
-      if (row) await onUpdate(row.id, quantity); else await onCreate(item.id, quantity);
-      setPersistedValues((current) => ({ ...current, [item.id]: submittedValue }));
-    } catch (err) {
-      fail(item, err);
+      for (const id of ids) {
+        const item = itemById.get(id)!;
+        const text = drafts[id] ?? '';
+        const quantity = parseMoneyInputAtScale(text.trim(), 3)!;
+        const row = own.get(id);
+        try {
+          if (row) await onUpdate(row.id, quantity); else await onCreate(id, quantity);
+          setSentText((current) => ({ ...current, [id]: text }));
+          if (!row) setCreatedIds((current) => withId(current, id));
+          setSavedIds((current) => withId(current, id));
+          setFailedIds((current) => withoutId(current, id));
+        } catch (err) {
+          failures.push({ item, err });
+          setFailedIds((current) => withId(current, id));
+        }
+      }
     } finally {
-      setBusy(null);
+      inFlight.current = false;
+      setSaving(false);
+    }
+    if (failures.length > 0) {
+      setTab('order');
+      const parts = failures.map(({ item, err }) => ({ item, ...classifyMutationError(err, undefined, { suppressCapture: true }) }));
+      if (ids.length === 1) {
+        setSaveError({ headline: `${parts[0].item.item_code}: ${parts[0].headline}`, detail: parts[0].detail });
+      } else {
+        setSaveError({
+          headline: t('projectTabs:contractQuantities.workOrders.contractLines.partial', '{{ok}} of {{all}} lines saved. {{bad}} not saved.', { ok: ids.length - failures.length, all: ids.length, bad: failures.length }),
+          detail: parts.map((part) => `${part.item.item_code}: ${part.headline}${part.detail ? `. ${part.detail}` : ''}`).join(' '),
+        });
+      }
+      for (const { err } of failures) onError(err);
     }
   };
 
@@ -113,36 +205,120 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
     if (!removeFor || !sourcesReady) return;
     const { item, row } = removeFor;
     setSaveError(null);
-    setBusy(item.id);
+    setRemoving(item.id);
     try {
       await onDelete(row.id);
-      setValues((current) => { const next = { ...current }; delete next[item.id]; return next; });
-      setPersistedValues((current) => { const next = { ...current }; delete next[item.id]; return next; });
-      setError(item.id, null);
+      setRemovedRows((current) => withId(current, row.id));
+      setDrafts((current) => without(current, item.id));
+      setSentText((current) => without(current, item.id));
+      setCreatedIds((current) => withoutId(current, item.id));
+      setSavedIds((current) => withoutId(current, item.id));
+      setFailedIds((current) => withoutId(current, item.id));
+      setErrors((current) => without(current, item.id));
     } catch (err) {
-      fail(item, err);
+      const { headline, detail } = classifyMutationError(err, undefined, { suppressCapture: true });
+      setSaveError({ headline: `${item.item_code}: ${headline}`, detail });
+      onError(err);
     } finally {
-      setBusy(null);
+      setRemoving(null);
       setRemoveFor(null);
     }
   };
+
+  // The handlers the rows get keep one identity, so a keystroke draws the row it is typed in.
+  const live = useRef({ addText, drafts, own, itemById, sentText });
+  live.current = { addText, drafts, own, itemById, sentText };
+  const saveRef = useRef(saveIds);
+  saveRef.current = saveIds;
+  const changeAdd = useCallback((id: string, value: string) => {
+    setAddText((current) => ({ ...current, [id]: value }));
+    setErrors((current) => without(current, id));
+  }, []);
+  const changeOrder = useCallback((id: string, value: string) => {
+    setDrafts((current) => ({ ...current, [id]: value }));
+    setErrors((current) => without(current, id));
+    setSavedIds((current) => withoutId(current, id));
+  }, []);
+  const stage = useCallback((id: string) => {
+    const text = (live.current.addText[id] ?? '').trim();
+    const message = text === ''
+      ? t('projectTabs:contractQuantities.workOrders.contractLines.errors.quantity', 'Enter a quantity above 0 with at most 3 decimal places')
+      : null;
+    if (message) { setErrors((current) => ({ ...current, [id]: message })); return; }
+    setDrafts((current) => ({ ...current, [id]: text }));
+    setAddText((current) => without(current, id));
+    setErrors((current) => without(current, id));
+    setSavedIds((current) => withoutId(current, id));
+  }, [t]);
+  const viewLine = useCallback((id: string) => { setTab('order'); setFocusId(id); }, []);
+  const enterOrder = useCallback((id: string) => {
+    const { drafts: now, own: mine, sentText: sent } = live.current;
+    const saved = sent[id] ?? (mine.has(id) ? formatMoneyInputValue(Number(mine.get(id)?.quantity)) : undefined);
+    if (now[id] !== undefined && now[id] !== saved) void saveRef.current([id]);
+  }, []);
+  const askRemove = useCallback((id: string) => {
+    const item = live.current.itemById.get(id);
+    const row = live.current.own.get(id);
+    if (item && row) setRemoveFor({ item, row });
+  }, []);
+  const release = useCallback((id: string) => {
+    setDrafts((current) => without(current, id));
+    setErrors((current) => without(current, id));
+    setFailedIds((current) => withoutId(current, id));
+  }, []);
+  const retry = useCallback((id: string) => { void saveRef.current([id]); }, []);
+
+  useEffect(() => {
+    if (!focusId || tab !== 'order') return;
+    document.getElementById(`wo-line-${focusId}`)?.focus();
+    setFocusId(null);
+  }, [focusId, tab]);
+
+  const matchCount = search.matches.length;
+  const lastPage = Math.max(1, Math.ceil(matchCount / pageSize));
+  const shownPage = Math.min(page, lastPage);
+  const pageItems = search.matches.slice((shownPage - 1) * pageSize, shownPage * pageSize);
+
+  const orderIds = [...new Set([...own.keys(), ...Object.keys(drafts)])]
+    .filter((id) => itemById.has(id))
+    .sort((a, b) => (Number(failedIds.has(b) && isPending(b)) - Number(failedIds.has(a) && isPending(a))) || ((indexOf.get(a) ?? 0) - (indexOf.get(b) ?? 0)));
+
+  const sentence = (key: 'readOnly' | 'frozen') => key === 'readOnly'
+    ? t('projectTabs:contractQuantities.workOrders.contractLines.readOnly', 'You can view these allocations but not change them.')
+    : t('projectTabs:contractQuantities.workOrders.contractLines.frozen', 'This work order is {{status}}: its allocations are frozen.', { status: workOrder.status });
+
+  const submitLabel = !editable || !dirty
+    ? t('projectTabs:contractQuantities.workOrders.contractLines.done', 'Done')
+    : failedPending === pendingIds.length
+      ? t('projectTabs:contractQuantities.workOrders.contractLines.saveAgain', { defaultValue_one: 'Save {{count}} line again', defaultValue_other: 'Save {{count}} lines again', count: pendingIds.length })
+      : t('projectTabs:contractQuantities.workOrders.contractLines.saveAll', { defaultValue_one: 'Save {{count}} change', defaultValue_other: 'Save {{count}} changes', count: pendingIds.length });
+  const waitingFor = sources.filter((source) => source.pending || source.error).map((source) => source.name).join(', ');
 
   return (
     <EntityFormModal
       open
       width="lg"
       title={t('projectTabs:contractQuantities.workOrders.contractLines.title', 'Contract lines: {{wo}}', { wo: woLabel })}
-      submitLabel={t('projectTabs:contractQuantities.workOrders.contractLines.done', 'Done')}
-      loading={busy !== null}
+      submitLabel={submitLabel}
+      loading={busy}
+      submitDisabled={dirty && !sourcesReady}
+      disabledReason={t('projectDetail.billing.sources.loading', 'Loading {{source}}…', { source: waitingFor })}
       onSubmit={(e) => {
         e.preventDefault();
-        if (busy !== null) return;
-        if (dirty) setDoneConfirmOpen(true);
+        if (busy) return;
+        if (editable && dirty) void saveIds(pendingIds);
         else onClose();
       }}
       submitError={saveError}
       onClose={onClose}
       dirty={dirty}
+      extraActions={editable ? (
+        <span role="status" className="mr-auto text-sm text-muted-foreground">
+          {dirty
+            ? t('projectTabs:contractQuantities.workOrders.contractLines.pending', { defaultValue_one: '{{count}} unsaved change', defaultValue_other: '{{count}} unsaved changes', count: pendingIds.length })
+            : t('projectTabs:contractQuantities.workOrders.contractLines.noPending', 'No unsaved changes')}
+        </span>
+      ) : undefined}
       discardCopy={{
         title: t('projectTabs:contractQuantities.workOrders.contractLines.discard.title', 'Discard unsaved line changes?'),
         description: t('projectTabs:contractQuantities.workOrders.contractLines.discard.description', 'Allocation quantities that have not been saved will be lost.'),
@@ -156,80 +332,123 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
       <FormSection legend={t('projectTabs:contractQuantities.workOrders.contractLines.legend', 'Bill of quantities lines')}>
         {!editable && (
           <p className="mb-3 text-sm text-muted-foreground">
-            {workOrder.status === 'Draft' || workOrder.status === 'Issued'
-              ? t('projectTabs:contractQuantities.workOrders.contractLines.readOnly', 'You can view these allocations but not change them.')
-              : t('projectTabs:contractQuantities.workOrders.contractLines.frozen', 'This work order is {{status}}: its allocations are frozen.', { status: workOrder.status })}
+            {sentence(workOrder.status === 'Draft' || workOrder.status === 'Issued' ? 'readOnly' : 'frozen')}
           </p>
         )}
         {boqItems.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('projectTabs:contractQuantities.workOrders.contractLines.noBoq', 'This project has no bill of quantities lines yet.')}</p>
         ) : (
-          <ul className="flex flex-col gap-4">
-            {boqItems.map((item) => {
-              const row = own.get(item.id);
-              const label = `${item.item_code} — ${item.description} (${item.unit})`;
-              const balance = facts.get(item.id)?.contractBalance;
-              const typed = parseMoneyInputAtScale((values[item.id] ?? '').trim(), 3);
-              const over = typed !== null && typed > 0 && milli(typed) > milli(availableTo(item))
-                ? (milli(typed) - milli(availableTo(item))) / 1000 : null;
-              return (
-                <li key={item.id} className="flex flex-col gap-1.5 border-b border-border pb-3 last:border-b-0">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-muted-foreground">
-                    <span>{t('projectTabs:contractQuantities.workOrders.contractLines.contractQty', 'Contract {{qty}} {{unit}}', { qty: formatNumberExact(Number(item.quantity)), unit: item.unit })}</span>
-                    <span data-testid={`lines-balance-${item.id}`}>
-                      {balance === undefined
-                        ? t('projectTabs:contractQuantities.workOrders.contractLines.balanceUnknown', 'Balance unavailable')
-                        : t('projectTabs:contractQuantities.workOrders.contractLines.balance', 'Not yet ordered {{qty}} {{unit}}', { qty: formatNumberExact(balance), unit: item.unit })}
-                    </span>
+          <>
+            {editable && (
+              <ViewToggle<Tab>
+                variant="segmented"
+                wrap
+                className="mb-3"
+                ariaLabel={t('projectTabs:contractQuantities.workOrders.contractLines.tabsLabel', 'Contract lines view')}
+                value={tab}
+                onChange={setTab}
+                showZeroCounts
+                options={[
+                  { value: 'add', label: t('projectTabs:contractQuantities.workOrders.contractLines.tabAdd', 'Add from contract') },
+                  { value: 'order', label: t('projectTabs:contractQuantities.workOrders.contractLines.tabOrder', 'On this work order'), count: orderIds.length },
+                ]}
+              />
+            )}
+            {editable && tab === 'add' ? (
+              <div role="tabpanel" aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.tabAdd', 'Add from contract')}>
+                <SearchMini
+                  value={search.query}
+                  onChange={(e) => search.setQuery(e.target.value)}
+                  aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.searchLabel', 'Search by item code or description')}
+                  placeholder={t('projectTabs:contractQuantities.workOrders.contractLines.searchLabel', 'Search by item code or description')}
+                  containerClassName="mb-3 w-full"
+                  // Enter in the search field never submits the window (#2080).
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                />
+                {matchCount === 0 ? (
+                  <div role="status" className="flex flex-col items-start gap-1 py-4 text-sm">
+                    <p className="font-medium">{t('projectTabs:contractQuantities.workOrders.contractLines.noMatch', 'No contract line for “{{q}}”', { q: search.applied })}</p>
+                    <p className="text-muted-foreground">{t('projectTabs:contractQuantities.workOrders.contractLines.noMatchHint', 'Check the spelling, or search by part of the code, for example “A.2.1”.')}</p>
+                    <Button type="button" variant="outline" size="sm" onClick={search.clear}>
+                      {t('projectTabs:contractQuantities.workOrders.contractLines.clearSearch', 'Clear search')}
+                    </Button>
                   </div>
-                  {editable ? (
-                    <div className="flex flex-wrap items-end gap-2">
-                      <div className="min-w-[10rem] flex-1">
-                        <NumberField id={`wo-line-${item.id}`} label={label} value={values[item.id] ?? ''}
-                          onChange={(value) => { setValues((current) => ({ ...current, [item.id]: value })); setError(item.id, null); }}
-                          // Enter saves this row; it never submits the dialog, whose submit is Done (#2080).
-                          onKeyDown={(e) => {
-                            if (e.key !== 'Enter') return;
-                            e.preventDefault();
-                            if (busy === null && (values[item.id] ?? '') !== (persistedValues[item.id] ?? '')) void save(item);
-                          }}
-                          localeAware />
-                      </div>
-                      <Button type="button" variant="outline" size="sm" loading={busy === item.id} disabled={busy !== null || !sourcesReady}
-                        aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.saveRow', 'Save {{item}}', { item: item.item_code })}
-                        onClick={() => void save(item)}>
-                        {t('projectTabs:contractQuantities.workOrders.contractLines.save', 'Save')}
-                      </Button>
-                      {row && (
-                        <span className="flex min-w-0 flex-col items-start gap-1">
-                          <Button type="button" variant="ghost" size="sm" disabled={busy !== null || !sourcesReady || acceptedOn(item) !== null}
-                            className="text-destructive-text hover:bg-destructive/10 hover:text-destructive-text"
-                            aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.removeRow', 'Remove {{item}}', { item: item.item_code })}
-                            onClick={() => setRemoveFor({ item, row })}>
-                            {t('projectTabs:contractQuantities.workOrders.contractLines.remove', 'Remove')}
-                          </Button>
-                          {acceptedOn(item) !== null && <FieldError>{t('projectTabs:contractQuantities.workOrders.contractLines.errors.removeAccepted', 'A confirmed BAST already accepted {{qty}} {{unit}}, so this allocation cannot be removed.', { qty: formatNumberExact(acceptedOn(item) ?? 0), unit: item.unit })}</FieldError>}
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="text-sm">
-                      <span>{label}</span>{' '}
-                      <span className="tabular font-semibold" data-testid={`lines-readonly-${item.id}`}>
-                        {row ? formatNumberExact(Number(row.quantity)) : '—'}
-                      </span>
-                    </div>
-                  )}
-                  {over !== null && (
-                    <p className="text-sm font-medium text-warning-foreground" data-testid={`lines-over-${item.id}`}>
-                      {t('projectTabs:contractQuantities.workOrders.contractLines.overOrdered', 'Over-ordered by {{qty}} {{unit}}, more than the contract balance.', { qty: formatNumberExact(over), unit: item.unit })}
-                    </p>
-                  )}
-                  {errors[item.id] && <FieldError>{errors[item.id]}</FieldError>}
-                </li>
-              );
-            })}
-          </ul>
+                ) : (
+                  <ul className="flex flex-col gap-3">
+                    {pageItems.map((item) => {
+                      const onOrder = own.has(item.id) || drafts[item.id] !== undefined ? valueOf(item.id) : null;
+                      return (
+                        <AddRow
+                          key={item.id}
+                          item={item}
+                          balance={facts.get(item.id)?.contractBalance}
+                          value={addText[item.id] ?? ''}
+                          over={overOf(item, addText[item.id] ?? '')}
+                          error={errors[item.id]}
+                          onOrder={onOrder}
+                          codeParts={search.highlightCode(item.item_code)}
+                          textParts={search.highlightText(item.description)}
+                          disabled={busy || !sourcesReady}
+                          onChange={changeAdd}
+                          onAdd={stage}
+                          onView={viewLine}
+                        />
+                      );
+                    })}
+                  </ul>
+                )}
+                <PaginationFooter
+                  total={matchCount}
+                  shown={pageItems.length}
+                  pagination={{
+                    page: shownPage,
+                    pageSize,
+                    onPageChange: setPage,
+                    rangeLabel: ({ from, to }) => search.searching
+                      ? t('projectTabs:contractQuantities.workOrders.contractLines.count', '{{n}} lines match of {{total}} · showing {{from}}–{{to}}', { n: formatNumberWhole(matchCount), total: formatNumberWhole(boqItems.length), from, to })
+                      : t('projectTabs:contractQuantities.workOrders.contractLines.countAll', '{{total}} lines · showing {{from}}–{{to}}', { total: formatNumberWhole(boqItems.length), from, to }),
+                  }}
+                />
+              </div>
+            ) : (
+              <div role={editable ? 'tabpanel' : undefined} aria-label={editable ? t('projectTabs:contractQuantities.workOrders.contractLines.tabOrder', 'On this work order') : undefined}>
+                {orderIds.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {editable
+                      ? t('projectTabs:contractQuantities.workOrders.contractLines.orderEmpty', 'Nothing is on this work order yet. Add lines from the contract.')
+                      : t('projectTabs:contractQuantities.workOrders.contractLines.orderTabEmpty', 'No contract lines are on this work order.')}
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-3">
+                    {orderIds.map((id) => {
+                      const item = itemById.get(id)!;
+                      const text = valueOf(id);
+                      return (
+                        <OrderRow
+                          key={id}
+                          item={item}
+                          balance={facts.get(id)?.contractBalance}
+                          value={editable ? text : formatNumberExact(Number(own.get(id)?.quantity ?? 0))}
+                          readOnly={!editable}
+                          status={statusOf(id)}
+                          over={overOf(item, text)}
+                          error={errors[id]}
+                          accepted={acceptedOn(item)}
+                          onServer={own.has(id)}
+                          disabled={busy || !sourcesReady}
+                          onChange={changeOrder}
+                          onEnter={enterOrder}
+                          onRemove={askRemove}
+                          onRelease={release}
+                          onRetry={retry}
+                        />
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>
         )}
       </FormSection>
       {removeFor && (
@@ -239,23 +458,13 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
           title={t('projectTabs:contractQuantities.workOrders.contractLines.confirmRemove.title', 'Remove this allocation?')}
           description={t('projectTabs:contractQuantities.workOrders.contractLines.confirmRemove.body', '{{item}} returns to the contract balance. A line already accepted by a confirmed BAST cannot be removed.', { item: removeFor.item.item_code })}
           confirmLabel={t('projectTabs:contractQuantities.workOrders.contractLines.confirmRemove.confirm', 'Remove allocation')}
-          loading={busy === removeFor.item.id}
+          loading={removing === removeFor.item.id}
           confirmDisabled={!sourcesReady}
           onConfirm={() => void runRemove()}
           onCancel={() => setRemoveFor(null)}
         />
       )}
-      <ConfirmDialog
-        open={doneConfirmOpen}
-        tone="destructive"
-        title={t('projectTabs:contractQuantities.workOrders.contractLines.discard.title', 'Discard unsaved line changes?')}
-        description={t('projectTabs:contractQuantities.workOrders.contractLines.discard.description', 'Allocation quantities that have not been saved will be lost.')}
-        confirmLabel={t('projectTabs:contractQuantities.workOrders.contractLines.discard.confirm', 'Discard')}
-        cancelLabel={t('projectTabs:contractQuantities.workOrders.contractLines.discard.cancel', 'Keep editing')}
-        onConfirm={() => { setDoneConfirmOpen(false); onClose(); }}
-        onCancel={() => setDoneConfirmOpen(false)}
-      />
-      <p className="mt-3 text-sm text-muted-foreground">{t('projectTabs:contractQuantities.workOrders.contractLines.subtitle', 'Quantities this order takes from the contract. Each line saves on its own; ordering more than the balance is allowed and flagged.')}</p>
+      {editable && <p className="mt-3 text-sm text-muted-foreground">{t('projectTabs:contractQuantities.workOrders.contractLines.footNote', 'Lines save one by one.')}</p>}
     </EntityFormModal>
   );
 };

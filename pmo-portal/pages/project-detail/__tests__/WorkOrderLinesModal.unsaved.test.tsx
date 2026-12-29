@@ -39,26 +39,34 @@ function renderLines(onClose = vi.fn(), onUpdate = vi.fn().mockResolvedValue(und
   return { onClose, onUpdate };
 }
 
+/** The window opens on the search tab; the order's own lines are on the second tab. */
+const openOrderTab = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('tab', { name: /On this work order/ }));
+
 describe('WorkOrderLinesModal unsaved line quantities', () => {
-  it('C1: explains beside a disabled Remove that a confirmed BAST accepted the allocation', () => {
+  it('C1: explains beside a disabled Remove that a confirmed BAST accepted the allocation', async () => {
     renderLines(undefined, undefined, {
       ...contractLine,
       allocations: [{ workOrderId: 'wo-1', boqItemId: 'boq-1', quantity: 10, claimedQuantity: 0, acceptedQuantity: 5, final: false }],
     });
 
+    await openOrderTab(userEvent.setup());
     const remove = screen.getByRole('button', { name: /Remove SURVEY/ });
     expect(remove).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent(/A confirmed BAST already accepted 5 km/);
+    expect(screen.getByText(/A confirmed BAST accepted 5 km: the lower limit/)).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
-  it('CMP-005: Done asks before dropping an edited allocation and Keep editing retains it', async () => {
+  it('CMP-005: Cancel asks before dropping an edited allocation and Keep editing retains it; the primary button saves, it is not Done', async () => {
     const user = userEvent.setup();
     const { onClose } = renderLines();
+    await openOrderTab(user);
     const quantity = screen.getByRole('textbox', { name: /SURVEY — Survey route/i });
     await user.clear(quantity);
     await user.type(quantity, '12.5');
-    await user.click(screen.getByRole('button', { name: /^Done$/i }));
+    expect(screen.queryByRole('button', { name: /^Done$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save 1 change' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
     const discard = await screen.findByRole('alertdialog', { name: /unsaved line changes/i });
     await user.click(within(discard).getByRole('button', { name: /keep editing/i }));
@@ -70,6 +78,7 @@ describe('WorkOrderLinesModal unsaved line quantities', () => {
   it('CMP-012: the modal close action confirms a changed quantity and Keep editing retains it', async () => {
     const user = userEvent.setup();
     const { onClose } = renderLines();
+    await openOrderTab(user);
     const quantity = screen.getByRole('textbox', { name: /SURVEY — Survey route/i });
     await user.clear(quantity);
     await user.type(quantity, '12.5');
@@ -84,12 +93,13 @@ describe('WorkOrderLinesModal unsaved line quantities', () => {
   it('CMP-006: a successfully saved allocation is clean and can close without a discard prompt', async () => {
     const user = userEvent.setup();
     const { onClose, onUpdate } = renderLines();
+    await openOrderTab(user);
     const quantity = screen.getByRole('textbox', { name: /SURVEY — Survey route/i });
     await user.clear(quantity);
     await user.type(quantity, '12.5');
-    await user.click(screen.getByRole('button', { name: /save SURVEY/i }));
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
     await waitFor(() => expect(onUpdate).toHaveBeenCalledWith('line-1', 12.5));
-    await user.click(screen.getByRole('button', { name: /^Done$/i }));
+    await user.click(await screen.findByRole('button', { name: /^Done$/i }));
 
     expect(screen.queryByRole('dialog', { name: /unsaved line changes/i })).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -98,6 +108,7 @@ describe('WorkOrderLinesModal unsaved line quantities', () => {
   it('#2080: Enter in a changed quantity saves that row, and the dialog stays open without a question', async () => {
     const user = userEvent.setup();
     const { onClose, onUpdate } = renderLines();
+    await openOrderTab(user);
     const quantity = screen.getByRole('textbox', { name: /SURVEY — Survey route/i });
     await user.clear(quantity);
     await user.type(quantity, '12.5{Enter}');
@@ -115,6 +126,7 @@ describe('WorkOrderLinesModal unsaved line quantities', () => {
   it('#2080: Enter in an unchanged quantity neither saves nor closes', async () => {
     const user = userEvent.setup();
     const { onClose, onUpdate } = renderLines();
+    await openOrderTab(user);
     await user.click(screen.getByRole('textbox', { name: /SURVEY — Survey route/i }));
     await user.keyboard('{Enter}');
 

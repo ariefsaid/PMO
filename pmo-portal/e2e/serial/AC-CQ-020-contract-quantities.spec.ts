@@ -105,8 +105,10 @@ test('AC-CQ-020 PM allocates 1,000 and prepares final BAST 997; distinct Finance
     await openOrderAction(page, projectId, workOrderId, woNumber, 'Allocate contract lines');
     const linesDialog = page.getByRole('dialog', { name: new RegExp(`Contract lines: ${woNumber}`) });
     await expect(linesDialog).toBeVisible();
+    // The window opens on the search tab: add the line with its quantity, then one Save sends it.
     await linesDialog.getByLabel(new RegExp(`${itemCode} — ${itemDescription}`)).fill('1000');
-    await linesDialog.getByRole('button', { name: `Save ${itemCode}` }).click();
+    await linesDialog.getByRole('button', { name: `Add ${itemCode}` }).click();
+    await linesDialog.getByRole('button', { name: 'Save 1 change' }).click();
     // 1,900 contract − 1,000 ordered: the dialog itself says 900 km are not yet ordered.
     await expect(linesDialog.getByTestId(`lines-balance-${boqItemId}`)).toContainText(/900\s*km/, { timeout: 30_000 });
     await linesDialog.getByRole('button', { name: 'Done' }).click();
