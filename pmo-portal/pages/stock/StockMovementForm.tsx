@@ -9,11 +9,12 @@ import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
-import { Combobox, NumberField, TextArea } from '@/src/components/blocks/fields';
+import { NumberField, TextArea } from '@/src/components/blocks/fields';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 import { StockReturnSourcePicker } from './StockReturnSourcePicker';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
+import { WorkItemSelect } from '@/src/components/stock/WorkItemSelect';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -34,7 +35,7 @@ import { useIsTwoStep } from '@/src/hooks/useStockTransfers';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import {
-  useIssuableWorkItems, useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
+  useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
 import { AppError } from '@/src/lib/appError';
@@ -58,28 +59,6 @@ const isMovement = (k: string | undefined): k is MovementKind => (KINDS as reado
 
 interface LineState { key: number; itemId: string | null; quantity: string; unitCost: string; boqItemId: string; sourceLineId: string; quality: QualityValue }
 const blankLine = (key: number): LineState => ({ key, itemId: null, quantity: '', unitCost: '', boqItemId: '', sourceLineId: '', quality: NO_QUALITY });
-
-/** Work-item picker for one issue line; its own component so the query is keyed by the chosen project. */
-const WorkItemSelect: React.FC<{ projectId: string; value: string; onChange: (v: string) => void; label: string; error?: string }> = ({ projectId, value, onChange, label, error }) => {
-  const { t } = useTranslation('stock');
-  const q = useIssuableWorkItems(projectId || undefined);
-  const options = (q.data ?? []).map((w) => ({ value: w.id, label: `${w.item_code} - ${w.description}`, wrapLabel: true }));
-  return (
-    <Combobox searchSurface="work-item-picker" module="stock"
-      label={label}
-      noun="work item"
-      required
-      value={value || null}
-      selectedOption={options.find((o) => o.value === value) ?? null}
-      onChange={onChange}
-      loadOptions={() => Promise.resolve(options)}
-      placeholder={q.isPending && projectId ? t('form.loading') : t('form.workItemPlaceholder')}
-      disabled={!projectId}
-      error={error ?? (q.isError ? t('form.loadFailed') : undefined)}
-    />
-
-  );
-};
 
 /** `aboveLines` is a receive-only setting row shown inside the form, above the Lines section. */
 const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLines }) => {
