@@ -25,7 +25,7 @@ const page = (rows: unknown[], total = rows.length) => ({ data: { rows, total },
 const CONN = { status: 'active', activated: true, capabilities: { missing: [] }, connection: { state: 'healthy', failures: 0, last_ok_at: null, last_checked_at: new Date().toISOString(), error_class: null, missing: [] }, config: {} };
 const DISCONNECTED = { ...CONN, status: 'disconnected', activated: false, connection: { ...CONN.connection, state: 'disconnected', last_ok_at: null, error_class: null } };
 
-function Where() { const l = useLocation(); return <div data-testid="where">{l.pathname}</div>; }
+function Where() { const l = useLocation(); return <><div data-testid="where">{l.pathname}</div><div data-testid="search">{l.search}</div></>; }
 function view(role: string, path = '/master-data/product') {
   return (
     <ImpersonationProvider realRole={role as never}>
@@ -261,4 +261,20 @@ it('FR-ODC-111 a connected directory offers no Connect Odoo link', () => {
   expect(screen.queryByRole('link', { name: 'Connect Odoo' })).not.toBeInTheDocument();
 });
 
-
+it('#2078 search, page and Show inactive reopen from the address; defaults stay out and a bad page is page 1', () => {
+  vi.useFakeTimers();
+  mount('Admin', '/master-data/product?q=sem&page=3&inactive=1');
+  expect(h.records).toHaveBeenCalledWith(expect.objectContaining({ kind: 'product', search: 'sem', page: 3, includeInactive: true }), true);
+  // Every read the page made was for the linked view: no default page is read first.
+  expect(h.records.mock.calls.filter(([input]) => input.kind === 'product').every(([input]) => input.page === 3)).toBe(true);
+  expect(screen.getByRole('searchbox')).toHaveValue('sem');
+  fireEvent.click(screen.getByRole('checkbox'));
+  expect(screen.getByTestId('search')).toHaveTextContent(/^\?q=sem$/);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+  act(() => { vi.advanceTimersByTime(300); });
+  expect(screen.getByTestId('search')).toBeEmptyDOMElement();
+  cleanup();
+  h.records.mockClear();
+  mount('Admin', '/master-data/product?page=abc&inactive=maybe');
+  expect(h.records).toHaveBeenCalledWith(expect.objectContaining({ kind: 'product', page: 1, includeInactive: false }), true);
+});
