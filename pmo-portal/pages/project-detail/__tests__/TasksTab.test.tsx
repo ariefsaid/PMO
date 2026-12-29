@@ -347,6 +347,8 @@ describe('TasksTab — list (AC-TASK-001)', () => {
     // Status stays quiet until activated, then opens the existing native select.
     const t1Status = screen.getByRole('button', { name: /status for survey the site/i });
     expect(t1Status).toHaveTextContent('To do');
+    // #2086: the name carries the status the control shows.
+    expect(t1Status).toHaveAccessibleName('Status for Survey the site: To do');
     expect(screen.queryByRole('combobox', { name: /status for survey the site/i })).not.toBeInTheDocument();
     await userEvent.click(t1Status);
     expect(screen.getByRole('combobox', { name: /status for survey the site/i })).toHaveValue('To Do');
@@ -607,7 +609,7 @@ describe('TasksTab — Mine / All list scope', () => {
     // F6 moved the field onto the shared list-toolbar search (<input type="search">), whose
     // explicit role is searchbox; the behaviour this test pins (typing narrows the list) is unchanged.
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'no match');
-    expect(screen.getByText('No tasks match these filters.')).toBeInTheDocument();
+    expect(await screen.findByText('No tasks match these filters.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
   });
@@ -776,4 +778,25 @@ it('preserves other query parameters and the hash when changing task views', asy
   renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?keep=here&view=list#notes', true);
   await userEvent.click(screen.getByRole('button', { name: /^Board$/i }));
   expect(screen.getByTestId('location-probe')).toHaveTextContent('?keep=here&view=board&scope=all|REPLACE|#notes');
+});
+
+describe('#2079 the search and Show archived live in the address', () => {
+  it('a link reopens both, and turning them off empties the address', async () => {
+    renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?q=work&archived=true', true);
+    expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toHaveValue('work');
+    expect(screen.getByText('Archived obsolete work')).toBeInTheDocument();
+    expect(screen.queryByText('Survey the site')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More task options' }));
+    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Hide archived' }));
+    expect(screen.queryByText('Archived obsolete work')).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Search tasks' }));
+    expect(await screen.findByText('Survey the site')).toBeInTheDocument();
+    expect(screen.getByTestId('location-probe')).toHaveTextContent(/^\|REPLACE/);
+  });
+
+  it('an unknown archived value keeps archived tasks hidden', () => {
+    renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?archived=maybe');
+    expect(screen.getByText('Survey the site')).toBeInTheDocument();
+    expect(screen.queryByText('Archived obsolete work')).not.toBeInTheDocument();
+  });
 });

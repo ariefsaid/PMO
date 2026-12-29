@@ -23,7 +23,7 @@ test(`AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/
     groupId = need('group', await svc.from('work_order_groups').insert({org_id: ORG_ID, code: run, name: run + ' group'}).select('id').single()).id;
     await actor.signIn(page);
     await page.goto('/work-orders');
-    await page.getByTestId('list-page-header').getByRole('button', {name: 'New work order', exact: true}).click();
+    await page.getByRole('button', {name: 'New work order', exact: true}).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('combobox', {name: /Project/}).click();
     await page.getByRole('option', {name: run, exact: true}).click();

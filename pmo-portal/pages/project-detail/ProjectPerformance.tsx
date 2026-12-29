@@ -81,7 +81,7 @@ const ProjectPerformancePanel: React.FC<{ projectId: string; fold: boolean }> = 
     const summary = [index(t('performance.cpiShort', 'cost index'), project.cpi), index(t('performance.spiShort', 'schedule index'), project.spi)].filter(Boolean).join(' · ');
     return (
       <section aria-label={title} data-testid="project-performance">
-        <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="touch-target flex w-full flex-wrap items-center gap-x-2 text-left text-sm font-semibold text-foreground">
+        <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="hit-target touch-target flex w-full flex-wrap items-center gap-x-2 text-left text-sm font-semibold text-foreground">
           <Icon name="chev" className={cn('size-3.5 transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
           {title}
           {summary && <span className="font-normal tabular-nums text-muted-foreground">{summary}</span>}

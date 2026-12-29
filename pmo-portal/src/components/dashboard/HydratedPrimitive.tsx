@@ -212,7 +212,7 @@ export function HydratedPrimitive({
       // Interim JSON fallback for any primitive not yet given a hydration case.
       // (All registry primitives are now wired; this guards future additions.)
       return (
-        <pre className="overflow-auto rounded p-3 text-[12px]">
+        <pre role="region" tabIndex={0} aria-label={(props['aria-label'] as string | undefined) ?? panel.id} className="overflow-auto rounded p-3 text-[12px]">
           {JSON.stringify(data, null, 2)}
         </pre>
       );

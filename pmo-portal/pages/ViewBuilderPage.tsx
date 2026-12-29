@@ -12,10 +12,10 @@ import { StatusNotice } from '@/src/components/blocks/StatusNotice';
  *   - Compile-before-save invariant (FR-VB-040, NFR-VB-SEC-004)
  *   - Create/update via useUserViewMutations (FR-VB-041)
  *   - Dirty-discard via the shared in-app navigation guard (OD-VB-8)
- *   - Error classification via classifyMutationError (FR-VB-062)
+ *   - Error classification via useSaveErrorLine, which wraps classifyMutationError (FR-VB-062)
  *
  * Layering (NFR-VB-LAYER-001): imports from src/lib/viewspec/, src/hooks/useUserViews,
- * src/auth/, src/components/ui/, src/lib/classifyMutationError, react-router.
+ * src/auth/, src/components/ui/, src/hooks/useSaveErrorLine, react-router.
  * Does NOT import from src/lib/db/* or src/lib/supabase/client.
  *
  */
@@ -36,7 +36,8 @@ import { compileCompositionSpec } from '@/src/lib/viewspec/compiler';
 import { ValidationError } from '@/src/lib/viewspec/types';
 import type { ValidationErrorCode } from '@/src/lib/viewspec/types';
 import { MAX_PANELS_PER_VIEW } from '@/src/lib/viewspec/types';
-import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { useSaveErrorLine } from '@/src/hooks/useSaveErrorLine';
+import { panelLabels } from '@/src/lib/viewspec/panelLabels';
 import type { PanelSpec, CompositionSpec } from '@/src/lib/viewspec/types';
 import { isFeatureEnabled } from '@/src/lib/features';
 import PanelEditorForm from '@/src/components/builder/PanelEditorForm';
@@ -56,6 +57,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
   const may = usePermission();
   const { toast } = useToast();
   const { create, update } = useUserViewMutations();
+  const saveErrorLine = useSaveErrorLine();
 
   const structurallyEqual = (left: unknown, right: unknown): boolean => {
     if (Object.is(left, right)) return true;
@@ -288,6 +290,26 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
     }
   };
 
+  /** Puts the panel the refusal is about, as the panel list shows it, in front of the remedy. */
+  const namePanel = (code: ValidationErrorCode, problem: string): string => {
+    if (!currentUser || code === 'UNSUPPORTED_VERSION') return problem;
+    const ctx = { userId: currentUser.id, orgId: currentUser.org_id };
+    const index = panels.findIndex((panel) => {
+      try {
+        compileCompositionSpec({ ...spec, panels: [panel] }, ctx, 'write');
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    if (index < 0) return problem;
+    const number = index + 1;
+    // A panel type the app does not have has no name to show.
+    if (code === 'UNKNOWN_PRIMITIVE') return t('viewBuilder:validation.panel', 'Check panel {{number}}. {{problem}}', { number, problem });
+    const type = t('viewBuilder:panelLabels.' + panels[index].primitive, panelLabels[panels[index].primitive] ?? '');
+    return t('viewBuilder:validation.panelNamed', 'Check panel {{number}} ({{type}}). {{problem}}', { number, type, problem });
+  };
+
   const handleSave = async () => {
     if (!currentUser || (mode === 'edit' && !canEditView)) return;
     setSaveError(null);
@@ -306,7 +328,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
       // status' — which is implementation terms, in English, where the author needs a remedy. The code
       // chooses a sentence from the catalogue; `detail` (a column or table name) stays out of it.
       if (err instanceof ValidationError) {
-        setSaveError(validationRemedy(err.code));
+        setSaveError(namePanel(err.code, validationRemedy(err.code)));
       } else {
         setSaveError(t('viewBuilder:validation.generic', 'The view is not valid yet. Review the panels and save again.'));
       }
@@ -336,8 +358,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
         navigate(`/views/${viewId}`);
       }
     } catch (err) {
-      const { headline, detail } = classifyMutationError(err);
-      setSaveError(`${headline} — ${detail}`);
+      setSaveError(saveErrorLine(err));
     } finally {
       setIsSaving(false);
     }

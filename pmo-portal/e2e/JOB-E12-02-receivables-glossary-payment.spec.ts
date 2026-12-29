@@ -7,9 +7,10 @@
  * glossary wording, record a payment from "Catat pembayaran", and verify the client-first row.
  */
 import { expect, test } from '@playwright/test';
-import { pickComboboxOption } from './helpers';
+import { pickComboboxOption, waitForFonts } from './helpers';
 import { need, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
+import { expectShortCardMoney } from './support/cardFigure';
 import { orgDay } from './support/orgDay';
 import { localePatch, overrideProfile } from './support/profile-override';
 
@@ -86,11 +87,21 @@ test('E12-REQ-06..09 Finance reads Invoice and Pembayaran tabs in Indonesian and
     await expect(invoiceRow).toBeVisible();
     await expect(invoiceRow).toContainText('Terlambat 5 hari');
 
+    // #3849: at 1280 px the age card shows its amount short and whole, with the full amount on focus.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expectShortCardMoney(page.getByTestId('ageing-bucket-IDR-d1_30'), /1\s*jt/, /1\.000\.000/);
+
     // 2. Record a payment from the "Catat pembayaran" header action.
     await page.getByTestId('receivables-header-receive-payment').getByRole('button', { name: 'Catat pembayaran' }).click();
     const form = page.getByRole('dialog');
     await expect(form.getByRole('heading', { name: 'Catat pembayaran' })).toBeVisible();
 
+    // #3849: the narrow panel holds one column, so its fields share both edges and end inside the panel.
+    await waitForFonts(page);
+    const [panelBox, clientBox, invoiceBox] = [await form.boundingBox(), await form.getByRole('combobox', { name: /^Klien/ }).boundingBox(), await form.getByRole('combobox', { name: /^Invoice Penjualan/ }).boundingBox()];
+    expect(invoiceBox!.x).toBeCloseTo(clientBox!.x, 0);
+    expect(invoiceBox!.width).toBeCloseTo(clientBox!.width, 0);
+    expect(clientBox!.x + clientBox!.width).toBeLessThan(panelBox!.x + panelBox!.width);
     await pickComboboxOption(form, page, /^Klien/, new RegExp(clientName));
     await pickComboboxOption(form, page, /^Invoice Penjualan/, new RegExp(invoiceCode));
     await form.getByRole('button', { name: 'Catat pembayaran' }).click();

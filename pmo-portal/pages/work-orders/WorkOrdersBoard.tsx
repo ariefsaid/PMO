@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '@/src/components/blocks/figures';
@@ -121,7 +122,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           {ts('ui.listState.retry', 'Retry')}
         </Button>
       )}
-      <Button variant="ghost" size="sm" onClick={() => { setCreating(false); newOrderRef.current?.focus(); }}>
+      <Button variant="ghost" size="sm" onClick={() => { setCreating(false); (newOrderRef.current ?? document.querySelector<HTMLElement>('[data-list-return-focus="work-orders:new"]'))?.focus(); }}>
         {t('new.cancel', 'Cancel')}
       </Button>
     </div>
@@ -564,6 +565,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   return (
     <ListPage
+      firstContent={firstContentState({ isPending: state === 'loading', isError: state === 'error' })}
       sectionNavigation={sectionNavigation}
       embedded={Boolean(projectId)}
       title={terms.clientWorkOrder}
@@ -705,10 +707,10 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         onRetry={() => { if (filterError) all.retryFigures(); else all.refetch(); }}
         errorSub={isReadTimeout(all.error) ? t('all.errorTimeout', { seconds: READ_TIMEOUT_MS / 1000, defaultValue: 'No answer in {{seconds}} seconds.' }) : t('all.errorReason', 'The list did not arrive. Try again.')}
         errorTitle={t('all.error', "Work orders couldn't load.")}
-        emptyAction={rows.length === 0 && canCreate ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true) } : undefined}
-        emptyTitle={rows.length > 0 ? t('all.noMatch', 'No work order matches these filters.') : t('all.empty', 'No work orders yet.')}
+        emptyAction={rows.length === 0 && !anyFilterActive && canCreate ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true), create: true, returnFocus: 'work-orders:new' } : undefined}
+        emptyTitle={rows.length > 0 || anyFilterActive ? t('all.noMatch', 'No work order matches these filters.') : t('all.empty', 'No work orders yet.')}
         cardValuesEnd
-        filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches these filters.'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: () => { setSearch(''); clear(); } } : undefined}
+        filteredEmpty={rows.length > 0 || anyFilterActive ? { message: t('all.noMatch', 'No work order matches these filters.'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: () => { setSearch(''); clear(); } } : undefined}
       />
       {selectedOrder && (
         <Drawer open title={selectedOrder.title} subtitle={selectedOrder.wo_number} onClose={() => setSelectedOrderId(null)}

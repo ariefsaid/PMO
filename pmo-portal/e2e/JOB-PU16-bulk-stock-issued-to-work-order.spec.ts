@@ -49,7 +49,7 @@ test('JOB-PU16 issuing 20 of a bulk stock to a work order charges it 20 units at
     await storekeeper.signIn(page);
     await page.goto('/stock/new/issue');
     await pickComboboxOption(page, page, /^Warehouse/, exactly(central.name));
-    await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME));
+    await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
     await pickComboboxOption(page, page, /^Work item/, exactly(`${work.item_code} - ${work.description}`));
     await chooseWorkOrder(page, number);
     await chooseItem(page, item.code);

@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Input } from '@/src/components/shadcn/input';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useBudgetArchiveTargets, useBudgetMutations, useBudgetActivationPrecheck } from '@/src/hooks/useBudget';
+import { useSaveErrorLine } from '@/src/hooks/useSaveErrorLine';
 import { repositories } from '@/src/lib/repositories';
 import type { BudgetArchiveTarget, BudgetVersionWithItems } from '@/src/lib/db/budgets';
 
@@ -75,6 +76,7 @@ export function budgetArchiveConfirmFromTargets(
 export function useBudgetVersionActions({ projectId, versions, draftVersion, canActivate, canReturn, canConfirmActivation, hasOpenLineBuffers, soleOperator, activateBlockedReason, readinessMessages, activationPrecheckQuery, mutations, setSelectedVersionId, setDraftEditorOpen, setBudgetView }: VersionActionsOptions) {
   const { t } = useTranslation('finance');
   const { toast } = useToast();
+  const saveErrorLine = useSaveErrorLine();
   const queryClient = useQueryClient();
   const [newVersionName, setNewVersionName] = useState('');
   const [showNewVersionForm, setShowNewVersionForm] = useState(false);
@@ -111,7 +113,7 @@ export function useBudgetVersionActions({ projectId, versions, draftVersion, can
       const targets = await repositories.budget.listArchiveTargets(id);
       setPendingConfirm(budgetArchiveConfirmFromTargets(id, versionLabel(id), targets));
     } catch (error) {
-      toast(t('financeCopy.actionFailed', 'Action failed'), error instanceof Error ? error.message : undefined, 'warning');
+      toast(t('financeCopy.actionFailed', 'Action failed'), saveErrorLine(error, { read: true }), 'warning');
     }
   };
   const requestDeleteDraft = (id: string) => {
@@ -215,7 +217,7 @@ export function useBudgetVersionActions({ projectId, versions, draftVersion, can
       // #1462 — a refused cancellation keeps the dialog OPEN with the actionable message, so the
       // operator can switch to "archive without cancellation" instead of losing the decision context.
       if (confirm.kind !== 'archive') setPendingConfirm(null);
-      toast(t('financeCopy.actionFailed', 'Action failed'), error instanceof Error ? error.message : undefined, 'warning');
+      toast(t('financeCopy.actionFailed', 'Action failed'), saveErrorLine(error, { module: 'projects' }), 'warning');
     }
   };
 

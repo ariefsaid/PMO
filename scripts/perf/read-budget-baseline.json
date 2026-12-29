@@ -1658,7 +1658,7 @@
       "total": 13
     },
     {
-      "route": "/equipment/people/:personId",
+      "route": "/people/:personId",
       "role": "pm",
       "first": 5,
       "total": 7
@@ -1754,7 +1754,7 @@
       "total": 9
     },
     {
-      "route": "/equipment/people/:personId",
+      "route": "/people/:personId",
       "role": "finance",
       "first": 5,
       "total": 7
@@ -1784,7 +1784,7 @@
       "total": 9
     },
     {
-      "route": "/equipment/people/:personId",
+      "route": "/people/:personId",
       "role": "executive",
       "first": 5,
       "total": 7
@@ -1874,7 +1874,7 @@
       "total": 7
     },
     {
-      "route": "/equipment/people/:personId",
+      "route": "/people/:personId",
       "role": "admin",
       "first": 5,
       "total": 7

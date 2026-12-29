@@ -3,10 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const h = vi.hoisted(() => {
   const queue: Array<{ data: unknown; error: unknown }> = [];
   const rpc = vi.fn(async () => queue.shift() ?? { data: null, error: null });
-  const calls: Record<string, unknown[]> = { from: [], select: [], eq: [], order: [], limit: [], maybeSingle: [] };
+  const calls: Record<string, unknown[]> = { from: [], select: [], eq: [], order: [], limit: [], in: [], maybeSingle: [] };
   const builder: Record<string, unknown> = {};
   const next = () => queue.shift() ?? { data: null, error: null };
-  for (const m of ['select', 'eq', 'order', 'limit'] as const) builder[m] = (...a: unknown[]) => { calls[m].push(a.length <= 1 ? a[0] : a); return builder; };
+  for (const m of ['select', 'eq', 'order', 'limit', 'in'] as const) builder[m] = (...a: unknown[]) => { calls[m].push(a.length <= 1 ? a[0] : a); return builder; };
   builder.maybeSingle = () => { calls.maybeSingle.push(true); return Promise.resolve(next()); };
   builder.then = (res: (v: { data: unknown; error: unknown }) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(next()).then(res, rej);
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
@@ -20,7 +20,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
   },
 }));
 
-import { buildCheckpointPhotoPath, checkpointPhotoUrl, getCheckpointList, getCrewPunctuality, getCheckpointRecordRefs, getLostTimeByCause, listDayCheckpoints, recordCheckpoint, setCheckpointList } from './siteCheckpoints';
+import { buildCheckpointPhotoPath, checkpointPhotoUrl, getCheckpointList, getCrewPunctuality, getCheckpointRecordRefs, getLostTimeByCause, listDayCheckpoints, listPunctualityWorkOrders, recordCheckpoint, setCheckpointList } from './siteCheckpoints';
 
 beforeEach(() => {
   h.queue.length = 0; h.rpc.mockClear(); h.upload.mockReset(); h.remove.mockReset(); h.from.mockClear();
@@ -111,6 +111,18 @@ describe('siteCheckpoints template list, flag, photo and record refs', () => {
     expect(h.calls.eq).toContainEqual(['id', 'c1']);
     h.queue.push({ data: null, error: null });
     await expect(getCheckpointRecordRefs('c1')).rejects.toThrow(/Unexpected/);
+  });
+
+  it('names each work order once, in bounded reads, and asks for nothing when there is none', async () => {
+    await expect(listPunctualityWorkOrders([])).resolves.toEqual([]);
+    expect(h.calls.from).toEqual([]);
+    h.queue.push({ data: [{ id: 'w1', wo_number: 'WO-1', title: 'Slab' }], error: null }, { data: [{ id: 'w100', wo_number: null, title: null }], error: null });
+    const ids = Array.from({ length: 101 }, (_, i) => `w${i}`);
+    await expect(listPunctualityWorkOrders([...ids, 'w0'])).resolves.toEqual([{ id: 'w1', number: 'WO-1', title: 'Slab' }, { id: 'w100', number: null, title: null }]);
+    expect(h.calls.from).toEqual(['work_orders', 'work_orders']);
+    expect(h.calls.limit).toEqual([100, 1]);
+    h.queue.push({ data: null, error: { message: 'x', code: '42501' } });
+    await expect(listPunctualityWorkOrders(['w1'])).rejects.toThrow();
   });
 
   it('punctuality maps minutes late as a number or null, and refuses an unknown status', async () => {

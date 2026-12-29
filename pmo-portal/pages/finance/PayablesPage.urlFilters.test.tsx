@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -152,11 +152,12 @@ describe('R2 — payables search lives in the URL', () => {
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=inspection');
   });
 
-  it('typing in the search box writes the query into the URL', () => {
+  it('typing in the search box writes the query into the URL once typing settles', async () => {
     renderPage('/finance/payables');
     const search = screen.getByRole('searchbox', { name: 'Search payables' });
     fireEvent.change(search, { target: { value: 'sinar' } });
-    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=sinar');
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '');
+    await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=sinar'));
   });
 
   it('keeps the URL search when opening procurement and returning with Back', async () => {
@@ -200,7 +201,7 @@ describe('R2 — payables search lives in the URL', () => {
 
     await user.type(screen.getByRole('searchbox', { name: 'Search payables' }), 'Bumi');
     expect(new URLSearchParams(screen.getByTestId('location-probe').getAttribute('data-search') ?? '').get('overdue')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Overdue only · 0' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Overdue only · 0' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('No supplier invoices over 90 days match the current filters.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Overdue only · 0' }));

@@ -10,6 +10,9 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
 import { useIsOperator } from '@/src/auth/useIsOperator';
 import { useUsersPage, useActiveAdminCounts, useUserFocusPage, useManagerChoices, useUserMutations } from '@/src/hooks/useUsers';
+import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { parsePageParam } from '@/src/hooks/usePageParam';
+import { ALL_ROLES } from '@/src/auth/coarseRoles';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { USER_DIRECTORY_PAGE_SIZE } from '@/src/lib/db/adminUsers';
 import type { UserDirectoryRow, UserRole } from '@/src/lib/db/adminUsers';
@@ -46,6 +49,9 @@ const ManagerFormModal = lazyWithPreload(() => import('./admin-users/UserForms')
  * the other destinations so unrelated queries and panels stay unmounted.
  */
 
+/** Page 1 is the default, so it stays out of the address. */
+const pageParam = (page: number) => (page > 1 ? String(page) : '');
+
 const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { t } = useTranslation();
   const roleNames = useRoleLabels();
@@ -55,13 +61,16 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { toast } = useToast();
   // The directory reads ONE server page (exact total, server search). The whole list is only
   // read lazily when the manager picker opens — a picker must offer everyone, not one page.
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
+  // #2078: the page, search, access levels and status live in the address; defaults and unknown values stay out.
+  const { values: view, setFilters: setView } = useUrlFilters(['page', 'q', 'role', 'status']);
+  const page = parsePageParam(view.page);
+  const search = view.q;
   const [pageSize, setPageSize] = useState<number>(USER_DIRECTORY_PAGE_SIZE);
-  const [roleFilter, setRoleFilter] = useState<UserRole[]>([]);
-  const [statusFilter, setStatusFilter] = useState<'active' | 'disabled' | undefined>(undefined);
+  const requestedRoles = view.role.split(',');
+  const roleFilter: UserRole[] = ALL_ROLES.filter((role) => requestedRoles.includes(role));
+  const statusFilter = view.status === 'active' || view.status === 'disabled' ? view.status : undefined;
   const filtered = roleFilter.length > 0 || statusFilter !== undefined;
-  const directory = useUsersPage({ page, pageSize, search, ...(roleFilter.length ? { roles: roleFilter } : {}), ...(statusFilter ? { status: statusFilter } : {}) });
+  const directory = useUsersPage({ page, pageSize, search: search.trim(), ...(roleFilter.length ? { roles: roleFilter } : {}), ...(statusFilter ? { status: statusFilter } : {}) });
   const { updateRole, assignManager, invite, setStatus } = useUserMutations();
   const updateBuiltInRole = useBuiltInRoleMutation();
   // #2709: the built-in role picker is offered only once the organization has turned the set on (default off = screen unchanged).
@@ -149,35 +158,29 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
     if (!focus || focusState !== 'located' || !focusLocation.data) return;
     if (appliedJumpRef.current === focus.seq) return;
     appliedJumpRef.current = focus.seq;
-    if (search !== '') setSearch('');
     // The person's page is counted over the whole directory, so the filters come off too.
-    if (roleFilter.length) setRoleFilter([]);
-    if (statusFilter) setStatusFilter(undefined);
-    if (page !== focusLocation.data.page) setPage(focusLocation.data.page);
-  }, [focus, focusState, focusLocation.data, page, search, roleFilter, statusFilter]);
+    setView({ q: '', role: '', status: '', page: pageParam(focusLocation.data.page) });
+  }, [focus, focusState, focusLocation.data, setView]);
   const onJumpToUser = (userId: string, name: string) => {
     jumpSeqRef.current += 1;
     setFocus({ userId, name, fromPage: page, fromSearch: search, seq: jumpSeqRef.current });
   };
   const onReturnFromFocus = () => {
     if (!focus) return;
-    setPage(focus.fromPage);
-    setSearch(focus.fromSearch);
+    setView({ page: pageParam(focus.fromPage), q: focus.fromSearch });
     setFocus(null);
   };
 
   // Out-of-range correction: a deep link or a shrinking result set can point past the last page.
   useEffect(() => {
     if (directory.isFetching || directory.isPlaceholderData || !directory.data) return;
-    if (directory.data.rows.length > 0 || directory.data.total === 0 || page <= 1) return;
-    setPage(Math.max(1, Math.ceil(directory.data.total / pageSize)));
-  }, [directory.data, directory.isFetching, directory.isPlaceholderData, page, pageSize]);
+    const last = Math.max(1, Math.ceil(directory.data.total / pageSize));
+    if (directory.data.rows.length > 0 || directory.data.total === 0 || page <= last) return;
+    setView({ page: pageParam(last) }, { replace: true });
+  }, [directory.data, directory.isFetching, directory.isPlaceholderData, page, pageSize, setView]);
 
   // A search change always returns to page 1 (page 7 of the old result set is meaningless).
-  const onSearchChange = (next: string) => {
-    setSearch(next);
-    setPage(1);
-  };
+  const onSearchChange = (next: string) => setView({ q: next, page: '' }, { replace: true });
 
   const state: 'loading' | 'empty' | 'error' | undefined = directory.isPending
     ? 'loading'
@@ -460,14 +463,15 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
         total={total}
         page={page}
         pageSize={pageSize}
-        onPageSizeChange={(n) => { setPageSize(n); setPage(1); }}
+        onPageSizeChange={(n) => { setPageSize(n); setView({ page: '' }); }}
         roleFilter={roleFilter}
-        onRoleFilterChange={(next) => { setRoleFilter(next); setPage(1); }}
+        onRoleFilterChange={(next) => setView({ role: next.join(','), page: '' })}
         statusFilter={statusFilter}
-        onStatusFilterChange={(next) => { setStatusFilter(next); setPage(1); }}
+        onStatusFilterChange={(next) => setView({ status: next ?? '', page: '' })}
         search={search}
         onSearchChange={onSearchChange}
-        onPageChange={setPage}
+        onClearFilters={() => setView({ q: '', role: '', status: '', page: '' })}
+        onPageChange={(next) => setView({ page: pageParam(next) })}
         state={state}
         onRetry={() => void directory.refetch()}
         busy={directory.isFetching}

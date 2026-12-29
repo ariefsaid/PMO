@@ -1,14 +1,16 @@
-import React, { useMemo } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import React, { useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { Drawer } from '@/src/components/templates/Drawer';
 import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { usePermission } from '@/src/auth/usePermission';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 import { usePeoplePage } from '@/src/hooks/usePeople';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import {
   useClearanceDue, useClearanceItems, useClearanceSummary,
 } from '@/src/hooks/useClearance';
@@ -17,14 +19,23 @@ import { clearanceOverdueByPerson } from '@/src/lib/checklistDue';
 import { usePageSize } from '@/src/hooks/usePageSize';
 import { useClampPage } from '@/src/hooks/usePageParam';
 
-const ItemsSection: React.FC = () => {
+/** The checklist items every person shares, in a side panel behind a button in the page header (#3856). An Admin gets the link to the setup page. */
+export const ChecklistItemsButton: React.FC = () => {
   const { t } = useTranslation('administration');
   const canManage = usePermission()('manage', 'clearanceItem');
-  const q = useClearanceItems();
+  const enabled = useOrgSwitch('clearance').data === true;
+  const [open, setOpen] = useState(false);
+  // The people come first; the items load after them, or at once when the panel is opened.
+  const afterFirstData = useAfterFirstData();
+  const q = useClearanceItems(enabled && (afterFirstData || open));
+  if (!enabled) return null;
+  const heading = t('clearance.items.heading', 'Checklist items');
   return (
-      <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('clearance.items.heading', 'Checklist items')} headingId="clearance-items-heading">
-        {canManage && <Link className="text-primary-text underline" to="/administration/site-clearance">{t('clearance.items.manage', 'Set the checklist items')}</Link>}
-        {!canManage && <SettingsReadOnlyNotice className="mb-3">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        {q.data ? t('clearance.items.openCount', 'Checklist items ({{total}})', { total: q.data.length }) : heading}
+      </Button>
+      <Drawer open={open} title={heading} onClose={() => setOpen(false)}>
         {q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'The checklist items could not be loaded.')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={3} />
           : q.data.length === 0 ? (
@@ -45,13 +56,20 @@ const ItemsSection: React.FC = () => {
               ))}
             </ul>
           )}
-      </RecordSection>
+        <div className="mt-3 border-t border-border pt-3">
+          {canManage
+            ? <Link className="text-primary-text underline" to="/administration/site-clearance">{t('clearance.items.manage', 'Set the checklist items')}</Link>
+            : <SettingsReadOnlyNotice>{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
+        </div>
+      </Drawer>
+    </>
   );
 };
 
 const PeopleSection: React.FC = () => {
   const { t } = useTranslation('administration');
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [pageSize, setPageSize] = usePageSize(50);
   const requestedPage = Number(params.get('page'));
@@ -73,12 +91,14 @@ const PeopleSection: React.FC = () => {
     setParams(next, options);
   };
   useClampPage(page, people.isPlaceholderData ? undefined : people.data?.total, pageSize, setPage);
+  const firstContent = firstContentState({ isPending: people.isPending || (total > 0 && (summary.isPending || due.isPending)), isError: failed });
   return (
-    <RecordSection className="rounded-none border-0 border-t bg-transparent shadow-none ring-0 first:border-t-0" title={t('clearance.people.heading', 'Who is cleared')} headingId="clearance-people-heading">
+    <section data-first-content={firstContent} aria-label={t('clearance.people.heading', 'Who is cleared')} className="px-[var(--space-content-inset)] py-2">
       {failed ? <ListState variant="error" title={t('clearance.people.loadError', 'The people could not be loaded.')} onRetry={() => { void people.refetch(); if (personIds?.length) { void summary.refetch(); void due.refetch(); } }} />
         : people.isPending ? <ListState variant="loading" rows={4} />
         : total === 0 ? (
-          <ListState variant="empty" title={t('clearance.people.emptyTitle', 'No people in the register')} sub={t('clearance.people.emptySub', 'Add people under People first; then their checklist appears here.')} />
+          <ListState variant="empty" title={t('clearance.people.emptyTitle', 'No people in the register')} sub={t('clearance.people.emptySub', 'Add people under People first. Then their checklist appears here.')}
+            action={{ label: t('clearance.people.openPeople', 'Open People'), onClick: () => navigate('/people') }} actionVariant="outline" />
         ) : summary.isPending || due.isPending ? <ListState variant="loading" rows={4} /> : (
           <>
           <ul className="divide-y divide-border">
@@ -106,27 +126,21 @@ const PeopleSection: React.FC = () => {
           <PaginationFooter pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }} total={total} shown={visiblePeople.length} />
           </>
         )}
-    </RecordSection>
+    </section>
   );
 };
 
-/** The Administration "Clearance" section (#2707): items, then who is cleared. A not-enabled state while the setting is off. */
+/** The Clearance list (#2707): who is cleared. A not-enabled state while the setting is off. */
 export default function Clearance() {
   const { t } = useTranslation('administration');
   const enabled = useOrgSwitch('clearance');
-  const afterFirstData = useAfterFirstData();
   if (enabled.isError) return <ListState variant="error" title={t('clearance.setting.loadError', 'This setting could not be loaded.')} onRetry={() => void enabled.refetch()} />;
-  if (enabled.isPending) return <ListState variant="loading" rows={3} />;
+  if (enabled.isPending) return <div data-first-content="pending"><ListState variant="loading" rows={3} /></div>;
   if (!enabled.data) {
     return (
-      <ListState variant="empty" title={t('clearance.off.title', 'The clearance checklist is not turned on')}
-        sub={t('clearance.off.sub', 'An Admin can turn it on under Modules, in People and crews.')} />
+      <div data-first-content="ready"><ListState variant="empty" title={t('clearance.off.title', 'The clearance checklist is not turned on')}
+        sub={t('clearance.off.sub', 'An Admin can turn it on under Modules, in People and crews.')} /></div>
     );
   }
-  return (
-    <RecordStack className="min-w-0 gap-0">
-      <ItemsSection />
-      {afterFirstData && <PeopleSection />}
-    </RecordStack>
-  );
+  return <PeopleSection />;
 }

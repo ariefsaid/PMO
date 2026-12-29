@@ -232,7 +232,7 @@ describe('C4: the legal body stays in English under the Indonesian locale', () =
     await renderWithLanguage('en');
     const user = userEvent.setup();
     const links = within(screen.getByRole('list', { name: 'On this page' })).getAllByRole('link');
-    screen.getByRole('link', { name: 'Contact support via WhatsApp' }).focus();
+    screen.getByRole('link', { name: 'Help, contact support via WhatsApp' }).focus();
     for (const link of links) {
       await user.tab();
       expect(link).toHaveFocus();

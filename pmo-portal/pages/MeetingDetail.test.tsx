@@ -808,6 +808,7 @@ describe('MeetingDetail — the share panel (FR-MTG-032..034)', () => {
     const list = screen.getByTestId('grants-list');
     expect(within(list).getByText('Paula PM')).toBeInTheDocument();
     await userEvent.click(screen.getByTestId('grant-revoke-g2'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Revoke access' }));
     await waitFor(() => expect(mutations.revokeGrant.mutateAsync).toHaveBeenCalledWith('g2'));
   });
 });

@@ -38,7 +38,7 @@
     "anyItem": "Not named",
     "item": "Stock item",
     "pickItem": "Choose an item",
-    "quantity": "Quantity",
+    "quantity": "Quantity used",
     "title": "Consumables used",
     "workItem": "Used on contract item"
   },
@@ -313,7 +313,7 @@
     "savedItemsError": "Saved contract items could not be loaded.",
     "itemNoun": "contract item",
     "pickItem": "Choose an item",
-    "quantity": "Quantity",
+    "quantity": "Quantity done",
     "stage": "Sub-stage",
     "title": "Progress",
     "unrated_one": "{{count}} line without a rate",

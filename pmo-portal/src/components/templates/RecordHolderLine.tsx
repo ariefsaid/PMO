@@ -30,7 +30,7 @@ export interface RecordHolderLineProps {
 export const RecordHolderLine: React.FC<RecordHolderLineProps> = ({ holder, role, noHolder, unavailable, next, state = 'ready', onRetry, whoCanAct, onHistory, testId = 'record-holder-line' }) => {
   const { t } = useTranslation('ui');
   const history = onHistory && (
-    <Button type="button" variant="link" onClick={onHistory} className="touch-target h-auto shrink-0 gap-1.5 p-0 text-primary-text max-sm:min-h-11">
+    <Button type="button" variant="link" onClick={onHistory} className="hit-target touch-target h-auto shrink-0 gap-1.5 p-0 text-primary-text max-sm:min-h-11">
       <Icon name="clock" className="size-3.5" aria-hidden />{t('recordHeader.history', 'History')}
     </Button>
   );

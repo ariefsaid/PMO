@@ -15,8 +15,8 @@ import { cn } from '@/src/lib/ui/cn';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 /**
- * Material completion of one work order (1124d): per material what was issued, returned, moved in and out, the counted difference and the balance,
- * with totals. Read-only, one database read that also carries the issued-ahead-of-progress warning above it (#3344); print it to PDF and attach it
+ * Material completion of one work order (1124d), read as one sum (#3848): issued, minus used, plus returned, plus or minus the count difference,
+ * equals left, with totals. Moves are not part of the sum, so they stand under the material name. Read-only, one database read that also carries the issued-ahead-of-progress warning above it (#3344); print it to PDF and attach it
  * to the close-out item as its document. Cost figures show only when the database sent them (roles without cost access never receive them).
  */
 const isNegative = (r: MaterialCompletionRow) => Number(r.balance) < 0;
@@ -67,6 +67,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
   const num = (v: string) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(v, loc)}</span>;
   const money = (v: string | undefined) => (v === undefined ? '' : <span className="whitespace-nowrap tabular-nums">{formatStockValue(v, currency, loc)}</span>);
   const title = t('materialCompletion.title');
+  const moves = (r: Pick<MaterialCompletionRow, 'movedIn' | 'movedOut'>) => (Number(r.movedIn) !== 0 || Number(r.movedOut) !== 0) && <> · {t('materialCompletion.moves', { in: formatQuantity(r.movedIn, loc), out: formatQuantity(r.movedOut, loc) })}</>;
   const cell = 'py-2 px-2 sm:px-3 text-sm text-right';
   const columns: PrintTableColumn<MaterialCompletionRow>[] = [
     { key: 'item', header: t('materialCompletion.item'), render: (r) => (
@@ -74,7 +75,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
         <span className="font-mono font-medium">{r.itemCode}</span> {r.itemName}
         <span className="block text-xs text-muted-foreground">
           {r.unitCode}
-          {(Number(r.movedIn) !== 0 || Number(r.movedOut) !== 0) && <> · {t('materialCompletion.moves', { in: formatQuantity(r.movedIn, loc), out: formatQuantity(r.movedOut, loc) })}</>}
+          {moves(r)}
         </span>
       </span>) },
     { key: 'issued', header: t('materialCompletion.issued'), align: 'right', render: (r) => num(r.issued) },
@@ -108,7 +109,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
               footer={<>
                 {data.totals.map((x, i) => (
                   <tr key={x.unitCode} className="break-inside-avoid" data-testid="material-completion-total">
-                    <th scope="row" className="py-2 px-2 sm:px-3 text-left text-sm font-semibold">{i === 0 ? t('materialCompletion.totals') : ''} <span className="font-normal text-muted-foreground">{x.unitCode}</span></th>
+                    <th scope="row" className="py-2 px-2 sm:px-3 text-left text-sm font-semibold">{i === 0 ? t('materialCompletion.totals') : ''} <span className="font-normal text-muted-foreground">{x.unitCode}{moves(x)}</span></th>
                     <td className={cell}>{num(x.issued)}</td><td className={cell}>{num(x.used)}</td><td className={cell}>{num(x.returned)}</td>
                     <td className={cell}>{num(x.countedDifference)}</td><td className={cn(cell, 'font-semibold')}>{num(x.balance)}</td>
                     {showValue && <><td /><td /></>}

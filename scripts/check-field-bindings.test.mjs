@@ -406,7 +406,10 @@ test('a wrong renderer or unsupported editor override leaves the declared config
 
 test('declared read filters detect lost options, a different source and a label used instead of an ID', () => {
   for (const [file, from, to, status, rule] of [
-    [ON_HAND, 'options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} · ${w.code}` }))', '', 'unknown', 'filter-options-unresolved'],
+    [ON_HAND, 'loadOptions: loadWarehouseOptions,', '', 'invalid', 'wrong-filter-source'],
+    [ON_HAND, 'loadOptions: loadWarehouseOptions,', 'loadOptions: loadProjects,', 'invalid', 'wrong-filter-source'],
+    [ON_HAND, 'value: w.id, label: w.name', 'value: w.name, label: w.name', 'invalid', 'wrong-filter-value'],
+    [FLOATS, "kind: 'select', options: projectOptions", "kind: 'select', loadOptions: loadProjects, options: projectOptions", 'invalid', 'wrong-filter-source'],
     [MATERIALS, "useAllWorkOrders(view === 'all' && (filterMenuTouched || Boolean(workOrderId)))", 'useProjectPickerOptions()', 'invalid', 'wrong-filter-source'],
     [REVIEW, 'value: p.id, label: projectDisplayName(p)', 'value: p.name, label: projectDisplayName(p)', 'invalid', 'wrong-filter-value'],
     [REVIEW, "project: next.project ?? ''", "project: next.person ?? ''", 'invalid', 'wrong-filter-value'],
@@ -423,7 +426,7 @@ test('a declared code-based read filter can coexist with an invalid code written
   const { readFilter } = loadMeanings().bindings.find((b) => b.file === ON_HAND && b.readFilter);
   const declared = loadMeanings();
   declared.bindings.push({ file, key: 'warehouse', readFilter: {
-    ...readFilter, owner: 'ReadFilterFixture', local: 'warehouseCode', options, stores: 'label',
+    ...readFilter, loadOptions: undefined, optionFlow: undefined, owner: 'ReadFilterFixture', local: 'warehouseCode', options, stores: 'label',
     read: ['rows.filter((row) => row.warehouseCode === warehouseCode)'],
   } });
   const fixture = `import { ListPage } from '@/src/components/templates/ListPage';

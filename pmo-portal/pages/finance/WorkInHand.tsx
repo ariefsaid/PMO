@@ -15,7 +15,7 @@ import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { usePermission } from '@/src/auth/usePermission';
 import { useWorkInHand } from '@/src/hooks/useWorkInHand';
 import { formatExactCents } from '@/src/lib/exactDecimal';
-import { formatDay, formatExactMoney, formatMonthYearShort } from '@/src/lib/format';
+import { cardFigure, formatDay, formatExactMoney, formatMonthYearShort } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import {
   formatBacklogTenths, hiddenFigures, rankWorkInHand, workInHandSummary,
@@ -54,16 +54,15 @@ const HiddenReport: React.FC<{ figures: HiddenFigure[] }> = ({ figures }) => {
 /** The per-currency figures as list-page summary tiles. With more than one currency the label names it, so no two tiles read alike. */
 function useTotalsTiles(groups: WipCurrencyGroup[], orgCurrency?: string): StatTile[] {
   const { t } = useTranslation('workInHand');
-  const money = useMoney();
   return groups.flatMap((group) => {
     const tot: WipTotals = group.totals;
     const ratePresent = tot.ratePerMonthCents > 0n;
     const suffix = groups.length > 1 ? ` (${group.currency})` : '';
     return [
-      { label: `${t('tile.left', 'Left to bill')}${suffix}`, value: money(tot.leftToBillCents, group.currency), valueTestId: group.currency === orgCurrency ? 'wih-capacity-summary-value' : undefined, sub: t('tile.acrossContracts', { count: tot.rowCount, defaultValue_one: 'Across {{count}} contract', defaultValue_other: 'Across {{count}} contracts' }) },
+      { label: `${t('tile.left', 'Left to bill')}${suffix}`, ...cardFigure(formatExactCents(tot.leftToBillCents), group.currency), valueTestId: group.currency === orgCurrency ? 'wih-capacity-summary-value' : undefined, sub: t('tile.acrossContracts', { count: tot.rowCount, defaultValue_one: 'Across {{count}} contract', defaultValue_other: 'Across {{count}} contracts' }) },
       {
         label: `${t('tile.rate', 'Billing rate per month')}${suffix}`,
-        value: ratePresent ? money(tot.ratePerMonthCents, group.currency) : null,
+        ...cardFigure(ratePresent ? formatExactCents(tot.ratePerMonthCents) : null, group.currency),
         sub: t('tile.acrossContracts', { count: group.contracts.filter(({ contract }) => contract.rate?.state === 'rate').length, defaultValue_one: 'Across {{count}} contract', defaultValue_other: 'Across {{count}} contracts' }),
         unavailableReason: ratePresent ? undefined : t('tile.rateUnknown', 'no row has a billing rate'),
       },

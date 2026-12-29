@@ -63,7 +63,11 @@
   "sharing": {
     "loadError": "Sharing details could not be loaded. Retry to check who has access.",
     "loading": "Loading shares…",
-    "retry": "Retry sharing"
+    "retry": "Retry sharing",
+    "revokeTitle": "Revoke access to this meeting?",
+    "revokeBody": "The share with {{name}} is removed. {{name}} can no longer read this meeting, unless they are its author or an attendee.",
+    "revokeConfirm": "Revoke access",
+    "revoked": "Access revoked"
   },
   "states": {
     "emptySub": "Meetings appear here when scheduled.",

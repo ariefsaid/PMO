@@ -128,7 +128,9 @@ it('AC-TH-001 debounced invoice search retains the analytics facade export', asy
   try {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search sales invoices' }),
       { target: { value: 'ACC-SINV-2026-00001' } });
-    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    // The search settles into the address first (250 ms), then the count it reports is the filtered one.
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
     expect(analytics.trackSearchUsed).toHaveBeenCalledWith('sales-invoices-list', 1, 'salesInvoices');
   } finally {
     cleanup();
@@ -168,7 +170,10 @@ describe('SalesInvoices — Download PDF is offered only where it can succeed', 
 
   it('AC-PDF-003 an Engineer is not offered it — the invoice list itself is closed to them', async () => {
     renderPage('Engineer');
-    expect(await screen.findByText("You don't have access to Sales Invoices")).toBeInTheDocument();
+    const refusal = await screen.findByRole('heading', { level: 1, name: "You don't have access to Sales Invoices" });
+    expect(refusal).toBeInTheDocument();
+    // #2093: the dynamic viewport height, so a phone's browser bar does not push the message down.
+    expect(refusal.closest('[class*="100dvh"]')).not.toBeNull();
     expect(screen.queryByText('ACC-SINV-2026-00001')).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Download PDF' })).not.toBeInTheDocument();
     expect(revenue.downloadInvoicePdf).not.toHaveBeenCalled();

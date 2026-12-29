@@ -101,7 +101,7 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
   return <li aria-label={step.name} className="py-3" data-testid="wo-billing-step">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="font-medium">
-        <span className="mr-2 tabular-nums text-muted-foreground">{index + 1}</span>{step.name}
+        <span className="tabular-nums text-muted-foreground">{index + 1}.</span>{' '}{step.name}
         {step.optional && <span className="ml-2 text-control font-normal text-muted-foreground">{t('optional', 'optional')}</span>}
       </span>
       <span className="flex items-center gap-2 text-control">

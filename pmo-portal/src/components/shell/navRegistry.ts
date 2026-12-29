@@ -181,7 +181,8 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
   { path: '/site-reports', module: 'site-reports', icon: 'reports', label: 'Site reports', labelKey: 'shell.nav.siteReports', placement: 'Delivery', audience: 'everyone',
     detail: { pattern: '/site-reports/:reportId', param: 'reportId' } },
   // #3275: the HR group. Leave and Clearance show only where the organisation switched them on.
-  { path: '/people', module: 'people', icon: 'user', label: 'People', labelKey: 'shell.nav.people', placement: 'HR', audience: 'everyone' },
+  { path: '/people', module: 'people', icon: 'user', label: 'People', labelKey: 'shell.nav.people', placement: 'HR', audience: 'everyone',
+    detail: { pattern: '/people/:personId', param: 'personId' } },
   { path: '/crews', module: 'crews', icon: 'grid', label: 'Crews', labelKey: 'shell.nav.crews', placement: 'HR', audience: 'everyone' },
   { path: '/leave', module: 'leave', icon: 'clock', label: 'Leave', labelKey: 'shell.nav.leave', placement: 'HR', audience: 'everyone' },
   { path: '/clearance', module: 'clearance', icon: 'lock', label: 'Clearance', labelKey: 'shell.nav.clearance', placement: 'HR', audience: ALL_ROLES,

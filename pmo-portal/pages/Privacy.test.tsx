@@ -120,7 +120,7 @@ describe('Privacy page', () => {
     const heading = screen.getByRole('heading', { level: 2, name: /Contact Us/ });
     const section = heading.closest('section') ?? heading.parentElement!;
     expect(within(section).getByRole('link', { name: /legal@acme\.test\.example/i })).toBeInTheDocument();
-    const help = within(section).getByRole('link', { name: /contact support via whatsapp/i });
+    const help = within(section).getByRole('link', { name: 'contact us on WhatsApp' });
     expect(help).toHaveAttribute('href', 'https://wa.me/6281234567890');
   });
 

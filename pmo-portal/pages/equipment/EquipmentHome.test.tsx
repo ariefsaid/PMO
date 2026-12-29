@@ -83,7 +83,7 @@ describe('Equipment home', () => {
       renderAt();
       expect(screen.getByText('No machines registered')).toBeInTheDocument();
       expect(screen.getByText('Rows per page')).toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: 'New equipment' })).toHaveLength(2);
+      expect(screen.getAllByRole('button', { name: 'New equipment' })).toHaveLength(1);
     } finally { h.assetRows = rows; }
   });
   it('AC-EQM-001 opens on the machines, each with today\'s status, not on the weekly hours log', async () => {

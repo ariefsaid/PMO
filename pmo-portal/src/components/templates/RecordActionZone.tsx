@@ -38,6 +38,7 @@ export const RecordActionZone: React.FC<RecordActionZoneProps> = ({
 }) => (
   <div
     data-testid="record-action-zone"
+    role={ariaLabel ? 'group' : undefined}
     aria-label={ariaLabel}
     className={cn(
       // Desktop: sticky bottom so advance actions never scroll below the fold.

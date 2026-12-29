@@ -383,6 +383,10 @@ describe('E12-REQ-06..09: Receivables Indonesian glossary and client-first payme
     expect(within(dialog).getByRole('heading', { name: 'Catat pembayaran' })).toBeInTheDocument();
     expect(within(dialog).getByRole('combobox', { name: 'Klien' })).toBeInTheDocument();
     expect(within(dialog).queryByRole('combobox', { name: 'Pelanggan' })).toBeNull();
+    // #3849: a full-width row must not ask for a second column that the narrow panel has no room for.
+    const spans = [...dialog.querySelectorAll('[class*="col-span"]')].map((element) => element.className);
+    expect(spans.length).toBeGreaterThan(0);
+    for (const span of spans) expect(span).not.toMatch(/col-span-2/);
     paymentForm.unmount();
 
     // Invoice form modal: client picker reads Klien

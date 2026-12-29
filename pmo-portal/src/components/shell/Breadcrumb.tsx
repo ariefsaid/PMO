@@ -177,7 +177,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
                   }}
                   aria-label={part.ariaLabel}
                   title={part.title ?? label}
-                  className={cn(parentTruncation, 'text-muted-foreground hover:text-foreground')}
+                  className={cn(parentTruncation, 'py-1 text-muted-foreground hover:text-foreground')}
                 >
                   {label}
                 </a>
@@ -188,7 +188,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
                   onClick={part.onClick}
                   aria-label={part.ariaLabel}
                   title={part.title ?? label}
-                  className={cn(parentTruncation, 'text-muted-foreground hover:text-foreground')}
+                  className={cn(parentTruncation, 'py-1 text-muted-foreground hover:text-foreground')}
                 >
                   {label}
                 </button>

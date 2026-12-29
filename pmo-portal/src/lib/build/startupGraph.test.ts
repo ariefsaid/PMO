@@ -20,6 +20,16 @@ describe('#3428 startup graph', () => {
     expect(isStartupModule('/app/pages/Lazy.tsx')).toBe(false);
   });
 
+  it('takes a small shared helper along, but not one that needs code outside the startup file', () => {
+    run({
+      '/app/startupApp.tsx': { importedIds: [] },
+      '/app/src/lib/personLabel.ts': { importedIds: [] },
+      '/app/src/lib/ui/listCount.ts': { importedIds: ['/app/src/heavy.ts'] },
+      '/app/src/heavy.ts': { importedIds: [] },
+    });
+    expect([...startupModules].sort()).toEqual(['/app/src/lib/personLabel.ts', '/app/startupApp.tsx']);
+  });
+
   it('is empty when the build has no startupApp', () => {
     run({ '/app/other.ts': { importedIds: [] } });
     expect(startupModules.size).toBe(0);

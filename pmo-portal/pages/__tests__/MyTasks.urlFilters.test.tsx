@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -104,6 +104,29 @@ describe('R2 — the My Tasks queue and search live in the URL', () => {
     renderMyTasks('/my-tasks');
     const search = screen.getByRole('searchbox', { name: 'Search your tasks' });
     await user.type(search, 'agenda');
-    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=agenda');
+    await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=agenda'));
+  });
+});
+
+describe('#2078 the My Tasks filters live in the URL', () => {
+  it('a shared link reopens project, status and priority together', () => {
+    tasksState.data = [
+      { ...seed[0], id: 'a', name: 'Pour slab', priority: 'High' },
+      { ...seed[0], id: 'b', name: 'Order rebar', priority: 'Low' },
+      { ...seed[0], id: 'c', name: 'Other project work', project_id: 'p2', project_name: 'South', priority: 'High' },
+      { ...seed[2], id: 'd', name: 'Started already', priority: 'High' },
+    ];
+    renderMyTasks('/my-tasks?project=p1&status=To+Do&priority=High');
+    expect(screen.getByText('Pour slab')).toBeInTheDocument();
+    for (const hidden of ['Order rebar', 'Other project work', 'Started already']) expect(screen.queryByText(hidden)).not.toBeInTheDocument();
+  });
+
+  it('unknown values show every open task, and Clear all filters empties the address', async () => {
+    const user = userEvent.setup();
+    renderMyTasks('/my-tasks?project=gone&status=Nope&priority=Huge&q=agenda');
+    expect(screen.getByText('Prepare the agenda')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear all filters' }));
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '');
+    expect(screen.getByText('Review design specs')).toBeInTheDocument();
   });
 });

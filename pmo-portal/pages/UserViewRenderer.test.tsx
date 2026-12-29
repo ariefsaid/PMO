@@ -165,6 +165,14 @@ describe('UserViewRenderer — guard states', () => {
     expect(screen.queryByText(/this view was not found/i)).not.toBeInTheDocument();
   });
 
+  it('#2091: Retry on a failed view reads the view again without reloading the page', async () => {
+    const refetch = vi.fn();
+    mockUseUserView.mockReturnValue({ data: undefined, isPending: false, isError: true, refetch });
+    renderRenderer();
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
   it('AC-VR-020: dev-disclosure <details> is absent when VITE_APP_ENV is "prod"', async () => {
     vi.stubEnv('VITE_APP_ENV', 'prod');
     mockUseUserView.mockReturnValue({

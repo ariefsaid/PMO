@@ -734,7 +734,7 @@
     "listLabel": "{{nounPlural}}",
     "moreHidden": "Type to narrow ({{count}} more)",
     "empty": {
-      "withQuery": "No {{noun}} matches \"{{query}}\". Try a different search.",
+      "withQuery": "No {{noun}} matches “{{query}}”. Try a different search.",
       "bare": "Nothing is available to select yet. Check this field’s prerequisites or ask an administrator to add an option."
     },
     "clear": "Clear {{noun}}",
@@ -2541,7 +2541,7 @@
     "contextBar": {
       "accountMenu": "Account menu",
       "help": "Help",
-      "helpWhatsApp": "Contact support via WhatsApp",
+      "helpWhatsApp": "Help, contact support via WhatsApp",
       "legalAndSupport": "Legal & support",
       "openCommandPalette": "Open command palette",
       "privacy": "Privacy",
@@ -3153,7 +3153,6 @@
     "name": "Name",
     "updated": "Updated",
     "myViews": "My Views",
-    "composeViewWithAI": "Compose view with AI",
     "composeWithAI": "Compose with AI",
     "newView": "New View",
     "couldNotLoadViews": "Views could not be loaded.",
@@ -3612,7 +3611,7 @@
   },
   "notFound": {
     "title": "Page not found",
-    "body": "The page you're looking for doesn't exist or has been moved.",
+    "body": "The page you’re looking for doesn’t exist or has been moved.",
     "back": "Back to Dashboard"
   }
 }

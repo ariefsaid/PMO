@@ -73,8 +73,7 @@ describe('Imprest float list floor', () => {
   it('floor: empty-state Set up site cash opens the form and navigates to the new float', async () => {
     h.floats = { ...h.floats, data: { rows: [], truncated: false } };
     renderPage();
-    const establishButtons = screen.getAllByRole('button', { name: 'Set up site cash' });
-    await userEvent.click(establishButtons[1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Set up site cash' }));
     const dialog = await screen.findByRole('dialog');
 
     await userEvent.click(within(dialog).getByRole('combobox', { name: /Project/ }));

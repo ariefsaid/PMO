@@ -1,7 +1,7 @@
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/src/components/reui/badge';
 import { timelineTone, type TimelineTone } from './timelineTone';
@@ -403,7 +403,14 @@ const NO_PARENTS: readonly ProcurementFileParent[] = [];
 export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procurement, ledgerRows, linkedDocuments, isEngineer, canWriteFiles, canWriteRequestFiles = false, uploadedById, onFullHistory, focusedRecordId, workOrderLinks = {}, variant = 'section' }) => {
   const { t } = useTranslation('procurementRecord');
   const maySeePrices = useMaySeePrices(); // #2699
-  const [filter, setFilter] = useState<'all' | 'financial' | 'has-file'>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedFilter = searchParams.get('timeline');
+  const filter: 'all' | 'financial' | 'has-file' = requestedFilter === 'financial' || requestedFilter === 'has-file' ? requestedFilter : 'all';
+  const setFilter = (value: 'all' | 'financial' | 'has-file') => setSearchParams((current) => {
+    const next = new URLSearchParams(current);
+    if (value === 'all') next.delete('timeline'); else next.set('timeline', value);
+    return next;
+  }, { replace: true });
   useEffect(() => { if (focusedRecordId) document.getElementById(`cost-${focusedRecordId}`)?.scrollIntoView?.({ block: 'center' }); }, [focusedRecordId]);
   const entries = useMemo(() => {
     const raisedEntry: TimelineEntry = {

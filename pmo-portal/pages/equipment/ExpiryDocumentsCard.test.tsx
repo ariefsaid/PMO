@@ -89,6 +89,12 @@ describe('ExpiryDocumentsCard (#2542)', () => {
     });
   });
 
+  it('keeps Edit and Archive in view while the table scrolls sideways (#3849)', () => {
+    renderCard();
+    expect(screen.getByRole('button', { name: 'Archive EC-1' }).closest('td')).toHaveAttribute('data-pinned', 'end');
+    expect(screen.getByRole('button', { name: 'Edit EC-1' }).closest('td')).toHaveAttribute('data-pinned', 'end');
+  });
+
   it('AC-DEE-003 archives only after confirmation', async () => {
     const user = userEvent.setup();
     renderCard();

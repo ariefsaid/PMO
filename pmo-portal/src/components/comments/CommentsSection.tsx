@@ -22,6 +22,8 @@ export interface CommentsSectionProps {
   firstContent?: boolean;
   /** The record activity card places its composer in the fixed footer. */
   hideComposer?: boolean;
+  /** Tells the host that a typed comment is not posted yet, so it can ask before it closes. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -35,7 +37,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = (props) => {
   return <CommentThread key={key} {...props} />;
 };
 
-const CommentThread: React.FC<CommentsSectionProps> = ({ entityType, entityId, hideTitle = false, hideComposer = false, firstContent = false }) => {
+const CommentThread: React.FC<CommentsSectionProps> = ({ entityType, entityId, hideTitle = false, hideComposer = false, firstContent = false, onDirtyChange }) => {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const comments = useComments(entityType, entityId);
@@ -101,7 +103,7 @@ const CommentThread: React.FC<CommentsSectionProps> = ({ entityType, entityId, h
       )}
       {keptAfterFailure && <ListState variant="error" quiet title={loadError} onRetry={retry} />}
 
-      {hideComposer ? remove.isError && <p role="alert" className="text-sm text-destructive-text">{t('comments.deleteError', "Couldn't delete the comment.")}</p> : <CommentComposer entityType={entityType} entityId={entityId} deleteError={remove.isError} />}
+      {hideComposer ? remove.isError && <p role="alert" className="text-sm text-destructive-text">{t('comments.deleteError', "Couldn't delete the comment.")}</p> : <CommentComposer entityType={entityType} entityId={entityId} deleteError={remove.isError} onDirtyChange={onDirtyChange} />}
 
       <ConfirmDialog
         open={confirmId !== null}

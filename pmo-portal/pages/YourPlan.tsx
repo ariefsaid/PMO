@@ -148,7 +148,7 @@ export const YourPlan: React.FC = () => {
       </Card>
 
       <section aria-labelledby="your-plan-limits" className="min-w-0">
-        <SectionHeader title={t('yourPlan.limitsHeading', 'Limits')} />
+        <SectionHeader id="your-plan-limits" title={t('yourPlan.limitsHeading', 'Limits')} />
         <Card className="px-4 py-3">
           {row.seatLimit === null && row.projectLimit === null && row.aiMonthlyMessages === null ? (
             // Identical on all three: said once.
@@ -204,7 +204,7 @@ export const YourPlan: React.FC = () => {
     <div className="min-w-0 space-y-6">
       {planRegion}
       <section aria-labelledby="your-plan-switches" className="min-w-0">
-        <SectionHeader title={t('yourPlan.switchesHeading', 'Features on this plan')} />
+        <SectionHeader id="your-plan-switches" title={t('yourPlan.switchesHeading', 'Features on this plan')} />
         {featuresRegion}
       </section>
     </div>

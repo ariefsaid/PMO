@@ -1,5 +1,6 @@
 /** AC-CLR-010 — the clearance screens read as Bahasa Indonesia under the real `id` catalogue. */
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
@@ -23,9 +24,11 @@ vi.mock('@/src/lib/repositories', () => ({
   },
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true, CanWrite: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'o' } }) }));
 
-import Clearance from './Clearance';
+import { clearanceRepository } from '@/src/lib/repositories/clearance';
+import ClearancePage from '../people/Clearance';
 import PersonClearance from './PersonClearance';
 
 const wrap = (ui: React.ReactNode, path = '/') => render(
@@ -34,21 +37,24 @@ const wrap = (ui: React.ReactNode, path = '/') => render(
 );
 
 describe('Clearance in Bahasa', () => {
-  it('loads checklist items before the people section', async () => {
-    vi.mocked(repositories.people.listPage).mockClear();
+  it('#3856 loads the people first and the checklist items after them', async () => {
+    vi.mocked(clearanceRepository.items).mockClear();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const page = (ready: boolean) => <BahasaProvider><QueryClientProvider client={client}><ToastProvider><MemoryRouter>
-      <AfterFirstDataContext.Provider value={ready}><Clearance /></AfterFirstDataContext.Provider>
+      <AfterFirstDataContext.Provider value={ready}><ClearancePage /></AfterFirstDataContext.Provider>
     </MemoryRouter></ToastProvider></QueryClientProvider></BahasaProvider>;
     const view = render(page(false));
-    expect(await screen.findByText('Belum ada butir daftar periksa')).toBeInTheDocument();
-    expect(repositories.people.listPage).not.toHaveBeenCalled();
-    view.rerender(page(true));
     expect(await screen.findByText('Belum ada orang di daftar')).toBeInTheDocument();
     expect(repositories.people.listPage).toHaveBeenCalled();
+    expect(clearanceRepository.items).not.toHaveBeenCalled();
+    view.rerender(page(true));
+    expect(await screen.findByRole('button', { name: 'Butir daftar periksa (0)' })).toBeInTheDocument();
+    expect(clearanceRepository.items).toHaveBeenCalled();
   });
   it('translates the section', async () => {
-    wrap(<Clearance />);
+    wrap(<ClearancePage />);
+    expect(await screen.findByText('Tambahkan orang di Personel terlebih dahulu. Daftar periksanya lalu muncul di sini.')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: /Butir daftar periksa/ }));
     expect(await screen.findByText('Belum ada butir daftar periksa')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Atur butir daftar periksa' })).toHaveAttribute('href', '/administration/site-clearance');
     expect(screen.queryByText('Tambah butir')).not.toBeInTheDocument();

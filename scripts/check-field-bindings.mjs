@@ -797,7 +797,12 @@ function classifyReadFilter(binding, n, props, opt, info, ctx) {
   }
   if (!searched) return result('advisory', 'filter-search-disabled', 'the configured filter explicitly resolves to search off');
 
-  if (opt.source !== expect.source || !importedFrom(info, expect.source, expect.source, expect.sourceFile, ctx.reader) ||
+  // Choices loaded on demand: the declared loader takes the place of the list, and `optionFlow` proves its source and stored value.
+  const loader = props.get('loadOptions');
+  const sourced = expect.loadOptions
+    ? matchesExpression(loader, expect.loadOptions) && matchesExpression(property(shared.field, 'loadOptions'), 'def.loadOptions') && expect.optionFlow?.length > 0
+    : !loader && opt.source === expect.source;
+  if (!sourced || !importedFrom(info, expect.source, expect.source, expect.sourceFile, ctx.reader) ||
       !hasStatement(owner.body, expect.sourceCall)) {
     return result('invalid', 'wrong-filter-source', 'the filter choices do not come from the declared read source');
   }
@@ -815,7 +820,7 @@ function classifyReadFilter(binding, n, props, opt, info, ctx) {
   const state = nodes(attrs.values?.expression, (p) => ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p));
   const valueWired = state.some((p) => ident(p.name) === key &&
     matchesExpression(ts.isPropertyAssignment(p) ? p.initializer : p.name, expect.local));
-  if (opt.valueKind !== expect.stores || !matchesExpression(props.get('options'), expect.options) ||
+  if ((!expect.loadOptions && opt.valueKind !== expect.stores) || !matchesExpression(props.get('options'), expect.options) ||
       !(expect.optionFlow ?? []).every((statement) => hasStatement(owner.body, statement)) ||
       !['useUrlFilters', 'useDebouncedUrlFilters'].includes(urlHook) || !importedFrom(info, urlHook, urlHook, urlFile, ctx.reader) ||
       !literalChoices(unwrap(url.arguments[0]), false)?.includes(key) ||

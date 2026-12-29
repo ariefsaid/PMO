@@ -28,7 +28,7 @@ function num(v: string): number { return parseMoneyInputAtScale(v, 2) ?? 0; }
 function describeFormatError(label: string, locale = getNumberLocale()): string {
   const { decimal, group } = numberSymbols(locale);
   const example = formatMoneyInputValue(1234.56, locale);
-  return `${label} must use "${group}" to group thousands and "${decimal}" for decimals — for example ${example}.`;
+  return `${label} must use “${group}” to group thousands and “${decimal}” for decimals — for example ${example}.`;
 }
 interface LineNumMessages {
   required: (label: string) => string;
@@ -169,7 +169,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       format: (label) => {
         const { decimal, group } = numberSymbols(getNumberLocale());
         const example = formatMoneyInputValue(1234.56, getNumberLocale());
-        return t('lineItems.validation.format', '{{label}} must use "{{group}}" to group thousands and "{{decimal}}" for decimals — for example {{example}}.', { label, group, decimal, example });
+        return t('lineItems.validation.format', '{{label}} must use “{{group}}” to group thousands and “{{decimal}}” for decimals — for example {{example}}.', { label, group, decimal, example });
       },
     };
     const nameError = pending.name.trim() ? undefined : t('lineItems.validation.itemRequired', 'Item is required.');
@@ -303,7 +303,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       return editable && editingId === it.id ? <div className="space-y-1"><CellInput disabled={!valuesEditable} numeric aria-label={`Edit unit price for ${it.name}`} ref={editRateMask.ref} value={editDraft.rate} onChange={editRateMask.onChange} /><FieldError>{editErrors.rate}</FieldError></div> : !maySeePrices ? unknownAmount : it.rate == null ? '—' : currencyKnown ? formatCurrency(Number(it.rate), currency) : unknownAmount;
     } }] as Column<LineTableRow>[]),
     ...(!maySeePrices ? [] : [{ key: 'amount', header: t('lineItems.lineTotal', 'Line total'), kind: 'money', keepWhenBlank: true, align: 'num', size: createFormLayout ? 146 : 150, cell: (row) => {
-      if (row.kind === 'add') return <span data-add-cell aria-label={t('lineItems.newLineTotal', 'New line total')} className="tabular inline-flex h-[var(--control-height)] items-center text-muted-foreground">{addLineAmountLabel}</span>;
+      if (row.kind === 'add') return <span data-add-cell role="group" aria-label={t('lineItems.newLineTotal', 'New line total')} className="tabular inline-flex h-[var(--control-height)] items-center text-muted-foreground">{addLineAmountLabel}</span>;
       const it = row.item;
       const amount = editable && editingId === it.id
         ? itemsNetTotal([{ quantity: parseMoneyInputAtScale(editDraft.quantity, 2), rate: parseMoneyInputAtScale(editDraft.rate, 2) }])
@@ -350,7 +350,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
         <div>{erpItems ? <div className="space-y-2"><Combobox searchSurface="erp-item-picker" module="procurement" label={t('lineItems.erpItem', 'ERP item')} value={draft.name || null} selectedOption={draft.name ? { value: draft.name, label: draft.name } : null} onChange={(name) => { updateAddDraft({ name }); setAddErrors((p) => ({ ...p, name: undefined })); }} loadOptions={erpItems.loadOptions} noun="ERP item" placeholder={t('lineItems.selectItem', 'Select or search item…')} searchPlaceholder={t('lineItems.searchItem', 'Search item code or name…')} required compact error={addErrors.name} /><CellInput aria-label={t('lineItems.newItemDescription', 'New item description')} placeholder={t('lineItems.describeItem', 'Describe the work or goods…')} value={draft.description ?? ''} onChange={(e) => updateAddDraft({ description: e.target.value })} /></div> : <div className="space-y-1">{standardPicker(draft, updateAddDraft, t('lineItems.newItemDescription', 'New item description'))}<FieldError>{addErrors.name}</FieldError></div>}</div>
         <div><CellInput numeric aria-label={t('lineItems.newItemQuantity', 'New item quantity')} placeholder="0" value={draft.quantity} onChange={(e) => { updateAddDraft({ quantity: e.target.value }); setAddErrors((p) => ({ ...p, quantity: undefined })); }} /><FieldError>{addErrors.quantity}</FieldError></div>
         {maySeePrices && <div><CellInput numeric aria-label={t('lineItems.newItemUnitPrice', 'New item unit price')} placeholder="0" ref={addRateMask.ref} value={draft.rate} onChange={addRateMask.onChange} /><FieldError>{addErrors.rate}</FieldError></div>}
-        <div className="flex items-center gap-3"><span aria-label={t('lineItems.newLineTotal', 'New line total')} className="tabular text-muted-foreground">{(() => { const qty = parseMoneyInputAtScale(draft.quantity, 2); const rate = parseMoneyInputAtScale(draft.rate, 2); const amount = itemsNetTotal([{ quantity: qty, rate }]); return amount === null ? '—' : currencyKnown ? formatCurrencyCents(amount, currency) : unknownAmount; })()}</span><Button size="sm" variant="outline" aria-label={t('lineItems.addLineItem', 'Add line item')} disabled={!draft.name.trim()} loading={busy} onClick={() => void submitAdd()}><Icon name="plus" />{t('lineItems.add', 'Add')}</Button></div>
+        <div className="flex items-center gap-3"><span role="group" aria-label={t('lineItems.newLineTotal', 'New line total')} className="tabular text-muted-foreground">{(() => { const qty = parseMoneyInputAtScale(draft.quantity, 2); const rate = parseMoneyInputAtScale(draft.rate, 2); const amount = itemsNetTotal([{ quantity: qty, rate }]); return amount === null ? '—' : currencyKnown ? formatCurrencyCents(amount, currency) : unknownAmount; })()}</span><Button size="sm" variant="outline" aria-label={t('lineItems.addLineItem', 'Add line item')} disabled={!draft.name.trim()} loading={busy} onClick={() => void submitAdd()}><Icon name="plus" />{t('lineItems.add', 'Add')}</Button></div>
       </div>
       {addMutationError && <p role="alert" className="mt-2 text-sm text-destructive-text">{addMutationError.headline}. {addMutationError.detail}</p>}
     </CardPad>}

@@ -4,9 +4,10 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
+import stockId from '@/public/locales/id/stock.json';
 
 const h = vi.hoisted(() => ({
-  withCost: false, examples: false, empty: false, warnAhead: false, missing: false, completionError: false, woPending: false, enabledArgs: [] as unknown[],
+  row: {} as Record<string, string>, withCost: false, examples: false, empty: false, warnAhead: false, missing: false, completionError: false, woPending: false, enabledArgs: [] as unknown[],
   woError: false, woFetching: false, completionFetching: false, woRefetch: vi.fn(), completionRefetch: vi.fn(),
 }));
 const EXAMPLES = [
@@ -16,7 +17,7 @@ const EXAMPLES = [
   { itemId: 'i4', itemCode: 'CONF', itemName: 'Plain row', unitCode: 'PCS', issued: '2', used: '1', returned: '0', movedIn: '0', movedOut: '0', countedDifference: '0', balance: '1' },
 ];
 const completion = () => ({
-  rows: h.empty ? [] : h.examples ? EXAMPLES : [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Steel pipe', unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3',
+  rows: h.empty ? [] : h.examples ? EXAMPLES : [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Steel pipe', unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3', ...h.row,
     ...(h.withCost ? { issuedValue: '40.0000', returnedValue: '8', balanceValue: '12.0000' } : {}) }],
   totals: h.empty ? [] : h.examples ? [{ unitCode: 'PCS', issued: '61', used: '58', returned: '3', movedIn: '13', movedOut: '3', countedDifference: '-1', balance: '5' }] : [{ unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3' }],
   valueTotals: h.withCost ? { issued: '40.0000', returned: '8', balance: '12.0000' } : null,
@@ -32,7 +33,7 @@ import WorkOrderMaterialCompletion from './WorkOrderMaterialCompletion';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => {
-  h.withCost = false; h.examples = false; h.empty = false; h.warnAhead = false; h.missing = false; h.completionError = false; h.woPending = false; h.enabledArgs = [];
+  h.row = {}; h.withCost = false; h.examples = false; h.empty = false; h.warnAhead = false; h.missing = false; h.completionError = false; h.woPending = false; h.enabledArgs = [];
   h.woError = false; h.woFetching = false; h.completionFetching = false;
   h.woRefetch.mockReset(); h.completionRefetch.mockReset();
 });
@@ -147,6 +148,49 @@ describe('WorkOrderMaterialCompletion (1124d)', () => {
     h.empty = true;
     renderPage();
     expect(screen.getByText('No material has moved on this work order.')).toBeInTheDocument();
+  });
+});
+
+describe('WorkOrderMaterialCompletion reads as one sum (#3848)', () => {
+  const text = (el: Element) => (el.textContent ?? '').replace(/\u00a0/g, ' ');
+  const headers = () => screen.getAllByRole('columnheader').map(text);
+  const materialRow = () => screen.getByText('PIPE').closest('tr')!;
+  it('orders the columns as the sum, with the sign of each step in its header', () => {
+    renderPage();
+    expect(headers()).toEqual(['Material', 'Issued', '− Used', '+ Returned', '± Count difference', '= Left']);
+    expect(within(materialRow()).getAllByRole('cell').slice(1).map(text)).toEqual(['10', '6', '2', '-1', '3']);
+  });
+  it('adds the two value columns after Left for a role that sees cost', () => {
+    h.withCost = true;
+    renderPage();
+    expect(headers().slice(5)).toEqual(['= Left', 'Issued value', 'Left value']);
+    const totals = within(screen.getByTestId('material-completion-value-totals'));
+    expect(totals.getByRole('rowheader')).toHaveAttribute('colspan', '6');
+    expect(totals.getAllByRole('cell')).toHaveLength(2);
+  });
+  it('puts moved in and moved out under the material name with the unit, in the row and in the unit total', () => {
+    renderPage();
+    expect(text(within(materialRow()).getAllByRole('cell')[0])).toContain('m · Moved in 5 · out 1');
+    const total = screen.getByTestId('material-completion-total');
+    expect(text(within(total).getByRole('rowheader'))).toContain('m · Moved in 5 · out 1');
+    expect(within(total).getAllByRole('cell')).toHaveLength(5);
+  });
+  it('leaves out a move of zero and keeps the unit', () => {
+    h.row = { movedIn: '0', movedOut: '0' };
+    renderPage();
+    expect(text(within(materialRow()).getAllByRole('cell')[0])).toMatch(/Steel pipe\s*m$/);
+  });
+  it.each(['0', '3'])('shows no explanation when Left is %s', (balance) => {
+    h.row = { balance };
+    renderPage();
+    expect(screen.queryByText(/exceed what was recorded/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Issued on the report and on the Material tab (#3848)', () => {
+  it.each([['en', stockEn], ['id', stockId]])('two definitions carry two labels (%s)', (_lang, stock) => {
+    expect(stock.siteWork.balance.issued).not.toBe(stock.materialCompletion.issued);
+    expect(stock.siteWork.balance.issuedValue).not.toBe(stock.materialCompletion.issuedValue);
   });
 });
 

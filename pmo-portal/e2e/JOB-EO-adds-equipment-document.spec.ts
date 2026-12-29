@@ -5,6 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { inDays, need, ORG_ID, serviceClient } from './support/jobJourney';
+import { signIn, waitForFonts } from './helpers';
 import { roleJobUser } from './support/roleJobUser';
 import { runId } from './support/jobFixtures';
 
@@ -27,7 +28,7 @@ test.afterEach(async () => {
   await officer.cleanup();
 });
 
-test('AC-EO-ADD-001 the equipment officer adds a document with an expiry date to a unit', async ({ page }) => {
+test('AC-EO-ADD-001 the equipment officer adds a document with an expiry date to a unit', async ({ page, browser }) => {
   await officer.signIn(page);
   await page.goto(`/equipment/assets/${assetId}`);
   await expect(page.getByText('No documents on this record', { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -43,6 +44,20 @@ test('AC-EO-ADD-001 the equipment officer adds a document with an expiry date to
   await expect(form).not.toBeVisible();
   await page.reload();
   await expect(page.getByRole('row', { name: new RegExp(`${run} permit.*PRM-77`) })).toBeVisible({ timeout: 20_000 });
+  // #3849: at 1280 px Archive is on screen without a sideways scroll, and it opens its confirmation. The officer may
+  // edit but not archive, so the Admin's page is the one with the widest Actions column.
+  const adminContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const adminPage = await adminContext.newPage();
+  await signIn(adminPage, 'admin@acme.test');
+  await adminPage.goto(`/equipment/assets/${assetId}`);
+  const archive = adminPage.getByRole('button', { name: 'Archive PRM-77' });
+  await expect(archive).toBeVisible({ timeout: 20_000 });
+  await waitForFonts(adminPage);
+  const [archiveBox, tableBox] = [await archive.boundingBox(), await adminPage.locator('[data-slot="data-grid-table"]').filter({ has: archive }).locator('xpath=..').boundingBox()];
+  expect(archiveBox!.x + archiveBox!.width).toBeLessThanOrEqual(tableBox!.x + tableBox!.width);
+  await archive.click();
+  await adminPage.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+  await adminContext.close();
   const doc = await db.from('expiry_documents').select('number, expires_on, subject_kind, archived_at').eq('asset_id', assetId).single();
   expect(doc.data).toMatchObject({ number: 'PRM-77', expires_on: inDays(300), subject_kind: 'equipment', archived_at: null });
 });

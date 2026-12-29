@@ -17,6 +17,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
+import { holdersBeforeAdmin } from '@/src/hooks/useGateRoles';
 import { useAuth } from '@/src/auth/useAuth';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
@@ -25,6 +26,9 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
 import { useModuleOn, useStoredOrgSwitch } from '@/src/hooks/useOrgSwitch';
+import { useWorkOrderCloseoutItems } from '@/src/hooks/useCloseoutChecklist';
+import { closeoutNextItem } from '@/src/lib/closeoutChecklist';
+import { stepStatus } from '@/src/lib/workOrderBillingSteps';
 import { useWorkOrderAcceptanceMutations, useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
@@ -190,7 +194,12 @@ const WorkOrderDetail: React.FC = () => {
   const siteDaySwitch = useStoredOrgSwitch('moduleSiteDay', siteDayModuleNeeded);
   // Other areas keep their route-ID reads with the record; Checks starts its secondary reads after paint.
   // Project-scoped reads also need the record's `project_id`.
-  const woSteps = useWorkOrderSteps(id, area === 'checks' && checksReady);
+  // Who holds an Issued order: the close-out items the close guard counts, then the billing step that is current (#3852).
+  const issuedReady = wo.data?.status === 'Issued' && checksReady;
+  const closeoutItems = useWorkOrderCloseoutItems(issuedReady ? id : undefined);
+  const nextCloseout = closeoutItems.data ? closeoutNextItem(closeoutItems.data) : null;
+  const stepsHold = issuedReady && Boolean(closeoutItems.data) && !nextCloseout;
+  const woSteps = useWorkOrderSteps(id, (area === 'checks' && checksReady) || stepsHold);
   const roleName = useBuiltInRoleName();
   // The route owns assignment rules, including when the viewer cannot read the price.
   const issueWaitingApplies = wo.data?.status === 'Draft';
@@ -341,31 +350,40 @@ const WorkOrderDetail: React.FC = () => {
   });
   const billingRow = (billing.data ?? []).find((b) => b.workOrderId === row.id) ?? null;
   const waitingPeople = issueWaiting.data?.approvers ?? [];
-  const waitingNames = [...new Set(waitingPeople.map((person) => person.name.trim()).filter(Boolean))];
-  const waitingRoles = [...new Set(waitingPeople.map((person) => roleLabel(person.role)).filter(Boolean))];
+  // An Admin may issue any order, so the Admin is named only when nobody else can. More than two people read as their roles.
+  const holders = holdersBeforeAdmin(waitingPeople);
+  const waitingNames = [...new Set(holders.map((person) => person.name.trim()).filter(Boolean))];
+  const waitingRoles = [...new Set(holders.map((person) => roleLabel(person.role)).filter(Boolean))];
   const separator = t('waitingList:waitingFor.or', ' or ');
-  const waitingHolder = waitingNames.length ? [waitingNames.join(separator), waitingRoles.join(separator)].filter(Boolean).join(', ') : '';
+  const waitingHolder = waitingNames.length ? [waitingNames.length > 2 && waitingRoles.length ? '' : waitingNames.join(separator), waitingRoles.join(separator)].filter(Boolean).join(', ') : '';
   // A missing embedded profile is not proof that the assigned person is absent.
-  const issuedHolderName = row.responsible_person_id
-    ? row.responsible_person?.full_name?.trim()
-    : project?.pm?.full_name?.trim();
-  const closeoutNext = t('holder.nextCloseout', 'complete close-out checks.');
-  const canIssue = may('transition', 'workOrder');
-  // Who can act is read from the people the database names for the issue step, never from a fixed list.
-  const whoCanAct = !canIssue && waitingNames.length ? [waitingNames.join(separator), waitingRoles.join(separator)].filter(Boolean).join(', ') : null;
+  const currentStep = nextCloseout ? undefined : woSteps.data?.find((step) => stepStatus(step) === 'current');
+  const stepOwner = currentStep ? currentStep.assigneeName ?? (currentStep.ownerRoleKey ? roleName(currentStep.ownerRoleKey) : null) : null;
+  const checklistDone = !nextCloseout && Boolean(closeoutItems.data?.length);
   let holderProps: RecordHolderLineProps | null = null;
   if (row.status === 'Issued') {
-    holderProps = issuedHolderName
-      ? { holder: issuedHolderName, role: row.responsible_person_id ? t('holder.roleEngineer', 'site engineer') : t('holder.roleManager', 'project manager'), next: closeoutNext }
-      : { next: closeoutNext, unavailable: row.responsible_person_id
-        ? t('holder.engineerUnavailable', 'Assigned site engineer is not available to show.')
-        : !project || project.project_manager_id
-          ? t('holder.managerUnavailable', 'Project manager is not available to show.')
-          : t('holder.none', 'No site engineer or project manager is assigned.') };
+    const held = closeoutItems.isError ? closeoutItems : nextCloseout ? null : woSteps.isError ? woSteps : null;
+    // Closing and an unowned item belong to the project's manager; the work itself belongs to the responsible engineer.
+    const byManager = Boolean(nextCloseout || currentStep || checklistDone) || !row.responsible_person_id;
+    const name = byManager ? project?.pm?.full_name?.trim() : row.responsible_person?.full_name?.trim();
+    const next = nextCloseout ? t('holder.nextCloseoutItem', 'complete the close-out item “{{item}}”.', { item: nextCloseout.name })
+      : currentStep ? t('holder.nextBillingStep', 'complete the billing step “{{step}}”.', { step: currentStep.name })
+        : checklistDone ? t('holder.nextClose', 'close this work order.')
+          : t('holder.nextWork', 'finish the work.');
+    const owner = nextCloseout ? (nextCloseout.ownerJobRole ? roleName(nextCloseout.ownerJobRole) : null) : stepOwner;
+    holderProps = held ? { state: 'failed', onRetry: () => void held.refetch() }
+      : closeoutItems.isPending || (!nextCloseout && woSteps.isPending) ? { state: 'loading' }
+        : owner ? { holder: owner, next }
+          : name ? { holder: name, role: byManager ? t('holder.roleManager', 'project manager') : t('holder.roleEngineer', 'site engineer'), next }
+            : { next, unavailable: !byManager
+              ? t('holder.engineerUnavailable', 'Assigned site engineer is not available to show.')
+              : !project || project.project_manager_id
+                ? t('holder.managerUnavailable', 'Project manager is not available to show.')
+                : t('holder.none', 'No site engineer or project manager is assigned.') };
   } else if (issueWaitingApplies) {
     holderProps = issueWaiting.isError ? { state: 'failed', onRetry: () => void issueWaiting.refetch() }
       : issueWaiting.isPending || !checksReady ? { state: 'loading' }
-        : { holder: waitingHolder || project?.pm?.full_name?.trim() || undefined, role: waitingHolder || !project?.pm?.full_name?.trim() ? undefined : t('holder.roleManager', 'project manager'), next: t('holder.nextIssue', 'issue work order.'), whoCanAct };
+        : { holder: waitingHolder || project?.pm?.full_name?.trim() || undefined, role: waitingHolder || !project?.pm?.full_name?.trim() ? undefined : t('holder.roleManager', 'project manager'), next: t('holder.nextIssue', 'issue work order.') };
   } else if (row.status === 'Closed' || row.status === 'Cancelled') {
     holderProps = row.status === 'Cancelled' && may('create', 'workOrder')
       ? { noHolder: true, next: t('holder.nextReplace', 'create a replacement work order if the work continues.') }
@@ -581,7 +599,10 @@ const WorkOrderDetail: React.FC = () => {
             {/* #2885: quantities for the stock roles, who have no Contract area; value shows only where the server sends it. */}
             {/* What is on site for it, framed like its siblings: the table flush to the panel, a message or link on the inset. */}
             {stockOn && (
-              <RecordSection title={t('stock:siteWork.balance.open', 'Stock for this work order')} actions={<Link to="/stock" className="text-control text-primary-text hover:underline">{t('stockOpen', 'Open stock')}</Link>} flush data-testid="wo-stock"
+              <RecordSection title={t('stock:siteWork.balance.open', 'Stock for this work order')} actions={<span className="flex flex-wrap gap-x-4 gap-y-2">
+                  <Link to={`/work-orders/${encodeURIComponent(row.id)}/material-completion`} className="text-control text-primary-text hover:underline">{t('stock:materialCompletion.title', 'Material completion')}</Link>
+                  <Link to="/stock" className="text-control text-primary-text hover:underline">{t('stockOpen', 'Open stock')}</Link>
+                </span>} flush data-testid="wo-stock"
                 bodyClassName="pb-[var(--panel-inset)] [&>section>p]:px-[var(--panel-inset)]">
                 <WorkOrderStockBalance workOrderId={row.id} currency={row.currency} />
               </RecordSection>

@@ -77,8 +77,17 @@ test('AC-TPI-015 request, purchase, invitation, execution and report show the in
     });
     if (po.error) throw new Error('AC-TPI-015 fixture order: ' + po.error.message);
 
+    // #3854: the raised purchase opens from the inspection, and a recorded invitation shows its values and can be corrected.
+    await expect(card.getByTestId('inspection-cost').getByRole('link')).toHaveAttribute('href', `/procurement/${inspection.data.procurement_id}`);
+    await card.getByLabel('Who was invited').fill('Test Lab');
+    await card.getByLabel('How', { exact: true }).fill('Email');
     await card.getByRole('button', { name: 'Record invitation' }).click();
     await expect(card.getByTestId('inspection-status')).toHaveText('Invited');
+    await expect(card.getByTestId('inspection-invitation')).toContainText('Test Lab · Email');
+    await card.getByRole('button', { name: 'Correct invitation' }).click();
+    await card.getByLabel('Who was invited').fill('Second Lab');
+    await card.getByRole('button', { name: 'Save correction' }).click();
+    await expect(card.getByTestId('inspection-invitation')).toContainText('Second Lab · Email');
     await card.getByRole('button', { name: 'Record execution' }).click();
     await expect(card.getByTestId('inspection-status')).toHaveText('Executed');
 

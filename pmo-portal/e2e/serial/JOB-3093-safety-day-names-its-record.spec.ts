@@ -35,14 +35,22 @@ test('JOB-3093 the safety officer opens a safety day and sees the work order num
     await page.goto(`/work-orders/${workOrderId}`);
     await openWorkOrderArea(page, 'documents');
     await page.getByTestId('safety-section').getByTestId('safety-new-day').click();
-    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/safety-days\/new\?/, { timeout: 15_000 });
 
     await expect(page.getByTestId('safety-day-status')).toBeVisible({ timeout: 20_000 });
     const crumbs = page.getByRole('navigation', { name: /breadcrumb/i });
-    await expect(crumbs).toContainText('Safety day', { timeout: 15_000 });
-    await expect(crumbs).not.toContainText('Not found');
-    await expect(crumbs.getByRole('link', { name: label })).toBeVisible();
-    await expect(page.getByRole('main').getByRole('link', { name: label })).toHaveAttribute('href', `/work-orders/${workOrderId}`);
+    const expectNamed = async () => {
+      await expect(crumbs).toContainText('Safety day', { timeout: 15_000 });
+      await expect(crumbs).not.toContainText('Not found');
+      await expect(crumbs.getByRole('link', { name: label })).toBeVisible();
+      await expect(page.getByRole('main').getByRole('link', { name: label })).toHaveAttribute('href', `/work-orders/${workOrderId}`);
+    };
+    await expectNamed();
+    // The first entry saves the day: the saved record is named the same way.
+    await page.getByTestId('safety-officer').getByRole('textbox', { name: /^Report/ }).fill(`${run} briefing held`);
+    await page.getByTestId('safety-officer-add').click();
+    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+    await expectNamed();
   } finally {
     if (workOrderId) ok('safety days cleanup', await svc.from('safety_days').delete().eq('work_order_id', workOrderId));
     if (workOrderId) ok('work order cleanup', await svc.from('work_orders').delete().eq('id', workOrderId));

@@ -94,4 +94,31 @@ describe('WorkOrderLinesModal unsaved line quantities', () => {
     expect(screen.queryByRole('dialog', { name: /unsaved line changes/i })).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('#2080: Enter in a changed quantity saves that row, and the dialog stays open without a question', async () => {
+    const user = userEvent.setup();
+    const { onClose, onUpdate } = renderLines();
+    const quantity = screen.getByRole('textbox', { name: /SURVEY — Survey route/i });
+    await user.clear(quantity);
+    await user.type(quantity, '12.5{Enter}');
+
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith('line-1', 12.5));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(quantity).toHaveValue('12.5');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('#2080: Enter in an unchanged quantity neither saves nor closes', async () => {
+    const user = userEvent.setup();
+    const { onClose, onUpdate } = renderLines();
+    await user.click(screen.getByRole('textbox', { name: /SURVEY — Survey route/i }));
+    await user.keyboard('{Enter}');
+
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

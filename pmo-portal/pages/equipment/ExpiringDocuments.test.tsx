@@ -43,9 +43,9 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
     const user = userEvent.setup();
     expect(screen.getByRole('button', { name: 'Subject filter options' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByRole('link', { name: 'Open the record of Journey person 50' })).toHaveAttribute('href', '/equipment/people/p50');
+    expect(screen.getByRole('link', { name: 'Open the record of Journey person 50' })).toHaveAttribute('href', '/people/p50');
     await user.click(screen.getByRole('button', { name: 'Previous page' }));
-    expect(screen.getByRole('link', { name: 'Open the record of Journey person 00' })).toHaveAttribute('href', '/equipment/people/p0');
+    expect(screen.getByRole('link', { name: 'Open the record of Journey person 00' })).toHaveAttribute('href', '/people/p0');
   });
 
   it('shows the matching and total document counts in the list toolbar', () => {
@@ -127,7 +127,7 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
   it('AC-EQM-007 each row opens its record and offers a renew action to someone who may edit', async () => {
     h.q.data = [row()];
     renderPage();
-    expect(screen.getAllByRole('link', { name: 'Open the record of Person One' })[0]).toHaveAttribute('href', '/equipment/people/p1');
+    expect(screen.getAllByRole('link', { name: 'Open the record of Person One' })[0]).toHaveAttribute('href', '/people/p1');
     await userEvent.click(screen.getAllByRole('button', { name: 'Renew Work permit of Person One' })[0]);
     expect(await screen.findByRole('heading', { name: 'Renew document' })).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toHaveTextContent('Person One');

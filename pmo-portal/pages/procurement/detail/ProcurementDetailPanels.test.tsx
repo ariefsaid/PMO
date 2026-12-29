@@ -112,7 +112,7 @@ describe('procurement record panels', () => {
       <>
         <ProcurementMoneySummary procurement={procurement} linkedDocuments={[overdueInvoice]} isEngineer={false} budgetSignal={null} />
         <ProcurementTimeline procurement={procurement} ledgerRows={[]} linkedDocuments={[overdueInvoice]} isEngineer={false} canWriteFiles={false} uploadedById={null} onFullHistory={vi.fn()} />
-      </>,
+      </>, { wrapper: MemoryRouter },
     );
 
     const money = screen.getByTestId('procurement-money-summary');
@@ -135,7 +135,7 @@ describe('procurement record panels', () => {
   });
   it('opens the requested cost record on arrival from its work order', () => {
     const row = { id: 'Invoice-bill', recordId: 'bill', type: 'Invoice', date: '2026-01-01', systemNumber: 'INV-1', amount: 25, currency: 'USD', status: 'Received', fileCount: 0 } as import('@/src/lib/db/procurementLedger').LedgerRow;
-    render(<ProcurementTimeline procurement={procurement} ledgerRows={[row]} linkedDocuments={[]} isEngineer={false} canWriteFiles={false} uploadedById={null} onFullHistory={vi.fn()} focusedRecordId="bill" />);
+    render(<ProcurementTimeline procurement={procurement} ledgerRows={[row]} linkedDocuments={[]} isEngineer={false} canWriteFiles={false} uploadedById={null} onFullHistory={vi.fn()} focusedRecordId="bill" />, { wrapper: MemoryRouter });
     expect(screen.getByText('INV-1').closest('details')).toHaveAttribute('open');
   });
   it('#3183 a payment that settles a tax-exclusive bill says how much of it is tax', () => {
@@ -202,7 +202,7 @@ describe('procurement record panels', () => {
 
   it('P5: the timeline note and the Full history link are both reachable and the link still works', async () => {
     const onFullHistory = vi.fn();
-    render(<ProcurementTimeline procurement={procurement} ledgerRows={[]} linkedDocuments={[]} isEngineer={false} canWriteFiles={false} uploadedById={null} onFullHistory={onFullHistory} />);
+    render(<ProcurementTimeline procurement={procurement} ledgerRows={[]} linkedDocuments={[]} isEngineer={false} canWriteFiles={false} uploadedById={null} onFullHistory={onFullHistory} />, { wrapper: MemoryRouter });
 
     await userEvent.click(screen.getByRole('button', { name: 'Full history' }));
     expect(onFullHistory).toHaveBeenCalledTimes(1);

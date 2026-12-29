@@ -659,6 +659,30 @@ describe('ViewBuilderPage — compile-before-save', () => {
   });
 });
 
+describe('ViewBuilderPage — a refused save (#2091)', () => {
+  it('names the panel that has the problem', async () => {
+    const { compileCompositionSpec } = await vi.importActual<typeof import('@/src/lib/viewspec/compiler')>('@/src/lib/viewspec/compiler');
+    mockCompile.mockImplementation(compileCompositionSpec);
+    renderCreate([PANEL_B, { ...PANEL_C, querySpec: { entity: 'companies', select: ['no_such_column'] } }]);
+    await userEvent.type(screen.getByRole('textbox', { name: /view name/i }), 'My View');
+    await userEvent.click(screen.getByRole('button', { name: /save view/i }));
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/^Check panel 2 \(Table\)\. .*choose an existing column/i);
+    expect(alert).not.toHaveTextContent(/UNKNOWN_COLUMN|no_such_column/);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('shows a next step instead of the raw text when the save itself fails', async () => {
+    mockCreate.mockRejectedValue(Object.assign(new Error('upstream connect error'), { code: '502' }));
+    renderCreate([PANEL_A]);
+    await userEvent.type(screen.getByRole('textbox', { name: /view name/i }), 'My View');
+    await userEvent.click(screen.getByRole('button', { name: /save view/i }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/did not go through\. Try again/i);
+    expect(alert).not.toHaveTextContent(/upstream/i);
+  });
+});
+
 describe('ViewBuilderPage — panel reorder and remove', () => {
   it('AC-VB-014: Move down on A gives [B,A,C]; then Move up on C gives [B,C,A]', async () => {
     const user = userEvent.setup();

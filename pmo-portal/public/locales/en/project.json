@@ -1425,7 +1425,9 @@
         "moveUp": "Move up"
       },
       "toast": {
-        "moved": "Task moved"
+        "moved": "Task moved",
+        "createdWithoutDependencies": "Task created, but not every dependency was saved",
+        "addDependenciesAgain": "Open \"{{task}}\", choose Edit and add them again."
       },
       "addGrouping": "Add group",
       "groupBy": {

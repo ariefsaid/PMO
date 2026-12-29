@@ -41,3 +41,15 @@ export function closeoutItemActionable(items: ReadonlyArray<CloseoutItemLike>, i
   if (!item || item.doneOn) return false;
   return closeoutItemBlocker(items, index) === null;
 }
+
+/** The item that must be done next before the work order can close: the first open required item, or the open item it waits for. Null when no required item is open. */
+export function closeoutNextItem<T extends CloseoutItemLike>(items: readonly T[]): T | null {
+  let next = items.find((i) => i.required && !i.doneOn) ?? null;
+  for (let hops = 0; next && hops < items.length; hops += 1) {
+    const blocker = closeoutItemBlocker(items, items.indexOf(next));
+    const waitsFor = items.find((i) => i.id === blocker);
+    if (!blocker || !waitsFor) break;
+    next = waitsFor;
+  }
+  return next;
+}

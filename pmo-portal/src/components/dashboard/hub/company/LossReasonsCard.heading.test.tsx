@@ -32,6 +32,13 @@ describe('Loss block heading', () => {
     expect(headingIn({ data: withReasons })).toBe(loading);
   });
 
+  it('#3861 draws the headings inside the block quieter than its title, so two in a row do not read as one', () => {
+    state.current = { data: withReasons, isPending: false, isError: false, refetch: vi.fn() };
+    render(<MemoryRouter><LossReasonsCard embedded range={range} /></MemoryRouter>);
+    expect(screen.getByRole('heading', { level: 3, name: 'Wins and losses' })).not.toHaveClass('text-muted-foreground');
+    for (const heading of screen.getAllByRole('heading', { level: 4 })) expect(heading).toHaveClass('text-muted-foreground');
+  });
+
   it('says that the client list holds only the clients with the most decided deals when the read is full', () => {
     const clients = (count: number) => Array.from({ length: count }, (_, index) => ({ client_id: `c${index}`, client_name: `Client ${index}`, wins_count: 1, losses_count: 1 }));
     const show = (count: number) => {

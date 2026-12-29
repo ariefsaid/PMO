@@ -184,18 +184,18 @@ describe('ExpenseClaims page', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
-  it('ruling 1: keeps New claim in the header and in the empty state (quiet outline pending)', async () => {
+  it('#2956 an empty list offers New claim once, in its empty state; a filter with no match leaves it in the header', async () => {
     h.list.data = { rows: [], truncated: false };
-    renderRoutedPage();
-    const headerAction = screen.getByRole('link', { name: 'New claim' });
-    expect(headerAction).toHaveAttribute('href', '/expenses/new');
-    const emptyAction = screen.getByRole('button', { name: 'New claim' });
-    // The header remains the filled link; the empty-state action remains an independent button.
-    await userEvent.click(headerAction);
-    expect(screen.getByTestId('current-path')).toHaveTextContent('/expenses/new');
-    await userEvent.click(emptyAction);
+    const { unmount } = renderPage();
+    expect(screen.queryByRole('link', { name: 'New claim' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'New claim' }));
     expect(mockNavigate).toHaveBeenCalledOnce();
     expect(mockNavigate).toHaveBeenCalledWith('/expenses/new');
+    unmount();
+
+    renderPage('/expenses?status=Rejected');
+    expect(screen.getByRole('link', { name: 'New claim' })).toHaveAttribute('href', '/expenses/new');
+    expect(screen.queryByRole('button', { name: 'New claim' })).toBeNull();
   });
 
   it('ruling 2: keeps the empty state inside the expense list card surface', () => {

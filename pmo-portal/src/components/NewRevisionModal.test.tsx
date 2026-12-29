@@ -157,3 +157,26 @@ describe('NewRevisionModal', () => {
     expect(screen.getByText('Create the next revision of this document. It links to the latest Microsoft file, so there is nothing to upload.')).toBeInTheDocument();
   });
 });
+
+describe('NewRevisionModal unsaved work (#2080)', () => {
+  const open = () => {
+    const onClose = vi.fn();
+    render(<NewRevisionModal parent={baseDoc} onSubmit={vi.fn()} onClose={onClose} loading={false} />);
+    return onClose;
+  };
+
+  it('closes an untouched form on Escape without a question', async () => {
+    const onClose = open();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before a changed form is dropped', async () => {
+    const onClose = open();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), ' rev');
+    await userEvent.keyboard('{Escape}');
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

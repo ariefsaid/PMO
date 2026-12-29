@@ -85,7 +85,7 @@ describe('JOB-HR-PEOPLE: the HR officer opens HR › People', () => {
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: 'People' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Staff status' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Budi Santoso' })).toHaveAttribute('href', '/equipment/people/p1');
+    expect(await screen.findByRole('link', { name: 'Budi Santoso' })).toHaveAttribute('href', '/people/p1');
   });
 
   it('#3278 groups the register by staff status from the toolbar Group control', async () => {

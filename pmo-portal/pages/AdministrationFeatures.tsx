@@ -1,6 +1,6 @@
 import { Table } from '@/src/components/shadcn/table';
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
-import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -127,6 +127,9 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
   const stage = (id: string, value: boolean | string, apply: () => Promise<unknown>) => { setValues((v) => ({ ...v, [id]: value })); setQueued((q) => ({ ...q, [id]: apply })); };
   const shown = (id: string, fallback: boolean): boolean => typeof values[id] === 'boolean' ? values[id] as boolean : fallback;
   const [pendingGlobalOff, setPendingGlobalOff] = useState<OrgFeatureKey | null>(null);
+  /** Plan awaiting confirmation: a plan can switch modules off for everyone in the organisation. */
+  const [pendingPlanId, setPendingPlanId] = useState<string | null>(null);
+  const stagePlan = (planId: string) => stage(`org-plan:${selectedOrgId}`, planId, () => planMutation.mutateAsync({ orgId: selectedOrgId, planId }));
 
   const plans = useMemo(() => catalogue.data?.plans ?? [], [catalogue.data?.plans]);
   const planEditor: PlanRow | undefined =
@@ -241,6 +244,8 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
     planFeatureMutation.isPending ||
     planLimitsMutation.isPending;
 
+  // The page save runs its writes one by one; holding the notice for the whole save announces it once (#2087).
+  const pageSaving = useSettingsSaveBusy();
   const pageSave = useSettingsSaveEntry({
     dirty: Object.keys(queued).length > 0 || limitDraft !== null, busy: anyPending,
     reset: () => { setQueued({}); setValues({}); setLimitDraft(null); },
@@ -303,7 +308,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
       <ViewToggle semantics="toggle" ariaLabel={t('console.viewLabel', 'Feature settings view')} value={view} onChange={setView} options={[{ value: 'organisation', label: t('console.orgView', 'This organisation') }, { value: 'plans', label: t('console.planDefaultsHeading', 'Plan defaults and limits') }]} />
       {view === 'organisation' && <div data-testid="console-header"><SettingsSection
         title={t('console.organisationHeading', 'Organisation and plan')}
-        notice={anyPending ? <span className="text-control text-muted-foreground">{t('console.saving', 'Saving…')}</span> : undefined}
+        notice={anyPending || pageSaving ? <span role="status" className="text-control text-muted-foreground">{t('console.saving', 'Saving…')}</span> : undefined}
       >
         <SettingRow label={t('console.organisation', 'Organisation')} help={t('console.organisationHelper', 'Effective state shows saved settings. Changes apply when you select Save.')}>
           <Combobox
@@ -338,7 +343,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
             value={values[`org-plan:${selectedOrgId}`] as string ?? (orgPlan.isSuccess ? effectivePlanId : '')}
             options={planOptions}
             placeholder={orgPlan.isError ? t('console.planUnknown', 'Plan unavailable') : t('console.planLoading', 'Loading plan…')}
-            onChange={(value) => stage(`org-plan:${selectedOrgId}`, value, () => planMutation.mutateAsync({ orgId: selectedOrgId, planId: value }))}
+            onChange={(value) => value === effectivePlanId ? stagePlan(value) : setPendingPlanId(value)}
             disabled={anyPending || bodyPending || bodyError}
             fullWidth
           />
@@ -672,6 +677,22 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
       </section>}
         </>
       )}
+
+      <ConfirmDialog
+        open={pendingPlanId !== null}
+        title={t('console.planConfirmTitle', 'Change the plan for {{organisation}}?', { organisation: selectedOrg?.name ?? '' })}
+        description={t(
+          'console.planConfirmBody',
+          'The plan changes from {{from}} to {{to}} when you select Save. Modules that {{to}} leaves out switch off for everyone in the organisation, unless an override keeps them on.',
+          { from: orgPlanRow?.name ?? effectivePlanId, to: plans.find((plan) => plan.planId === pendingPlanId)?.name ?? '' },
+        )}
+        confirmLabel={t('console.planConfirmAction', 'Change plan')}
+        onConfirm={() => {
+          if (pendingPlanId) stagePlan(pendingPlanId);
+          setPendingPlanId(null);
+        }}
+        onCancel={() => setPendingPlanId(null)}
+      />
 
       <ConfirmDialog
         open={pendingGlobalOff !== null}

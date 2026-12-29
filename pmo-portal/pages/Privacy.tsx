@@ -25,7 +25,6 @@ const Privacy: React.FC = () => {
     href: HELP_URL,
     target: '_blank',
     rel: 'noopener noreferrer',
-    'aria-label': t('layout.helpAria', 'Contact support via WhatsApp'),
     className: 'text-primary-text underline',
   } as const;
   return (

@@ -24,19 +24,17 @@ describe('RecordActionZone — component (Part 1 enforcement guard)', () => {
     );
     const zone = screen.getByTestId('record-action-zone');
     expect(zone).toBeInTheDocument();
+    expect(zone).not.toHaveAttribute('role');
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
   });
 
-  it('accepts an optional aria-label for the zone landmark', () => {
+  it('accepts an optional aria-label for the zone', () => {
     render(
       <RecordActionZone aria-label="Project actions">
         <button>Advance</button>
       </RecordActionZone>,
     );
-    // The zone renders with the given aria-label.
-    expect(screen.getByTestId('record-action-zone')).toHaveAttribute(
-      'aria-label',
-      'Project actions',
-    );
+    // #2086: the label needs a role, or a screen reader skips it.
+    expect(screen.getByRole('group', { name: 'Project actions' })).toBe(screen.getByTestId('record-action-zone'));
   });
 });

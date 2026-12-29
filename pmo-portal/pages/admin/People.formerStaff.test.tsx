@@ -83,7 +83,7 @@ describe('People register former-staff filter (#2703)', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Former staff' }));
-    expect(screen.getByRole('link', { name: 'Ayu Lestari' })).toHaveAttribute('href', '/equipment/people/p2');
+    expect(screen.getByRole('link', { name: 'Ayu Lestari' })).toHaveAttribute('href', '/people/p2');
     expect(screen.queryByRole('button', { name: /Edit Ayu Lestari/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Mark Ayu Lestari as left/ })).toBeNull();
   });

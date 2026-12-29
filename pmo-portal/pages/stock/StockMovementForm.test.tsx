@@ -29,7 +29,9 @@ let realRole: Role = 'Engineer';
 let effectiveRole: Role = 'Engineer';
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole }) }));
 
-vi.mock('@/src/components/workOrders/CostAttributionFields', () => ({ CostAttributionFields: ({ projectId, value }: { projectId: string | null; value?: { workOrderId: string | null } }) => <div data-testid="cost-attribution-stub" data-project={projectId ?? ''} data-wo={value?.workOrderId ?? ''} /> }));
+vi.mock('@/src/components/workOrders/CostAttributionFields', () => ({ CostAttributionFields: ({ projectId, value, onChange }: { projectId: string | null; value?: { workOrderId: string | null }; onChange?: (v: unknown) => void }) => <div data-testid="cost-attribution-stub" data-project={projectId ?? ''} data-wo={value?.workOrderId ?? ''} onClick={() => onChange?.({ ...value, workOrderId: 'wo-1' })} /> }));
+const orders = vi.hoisted(() => ({ read: vi.fn() }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: (projectId: string, enabled: boolean) => { orders.read(projectId, enabled); return { data: enabled ? [{ id: 'wo-1', wo_number: 'WO-7', title: 'Slab repair' }] : undefined }; } }));
 const tagState = vi.hoisted(() => ({ tags: [] as unknown[] }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ({ data: tagState.tags }) }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-11-01' }) }));
@@ -728,6 +730,25 @@ describe('E13 stock movement job events', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(jobTap().filter((e) => e.startsWith('user_job_done'))).toEqual(['user_job_done:ENG-7', 'user_job_done:STO-2', 'user_job_done:CF-SK-2']));
+  });
+
+  it('#3854 the message after an issue names the work order it went to', async () => {
+    renderForm('issue');
+    await fillIssue();
+    fireEvent.click(screen.getByTestId('cost-attribution-stub'));
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    expect((await screen.findAllByText(/Issued to WO-7 - Slab repair/)).length).toBeGreaterThan(0);
+  });
+
+  it('#3854 an issue without a work order keeps the plain message and reads no work orders', async () => {
+    renderForm('issue');
+    await fillIssue();
+    await userEvent.click(screen.getByRole('button', { name: /^Post issue/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    await screen.findByText('document page');
+    expect(screen.queryByText(/Issued to/)).not.toBeInTheDocument();
+    expect(orders.read.mock.calls.every(([, enabled]) => enabled === false)).toBe(true);
   });
 
   it('a rejected post sends no done', async () => {

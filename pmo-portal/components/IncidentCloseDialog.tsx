@@ -5,6 +5,7 @@ import { TextArea } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { FileInput } from '@/src/components/blocks/FileInput';
+import { incidentSubject } from '@/src/lib/incidents/subject';
 import { needsCloseProof } from '@/src/lib/incidents/overdue';
 import { INCIDENT_FILE_ACCEPT, type IncidentRow } from '@/src/lib/db/incidents';
 import { useIncidentEvidenceMutations } from '@/src/hooks/useIncidents';
@@ -55,7 +56,7 @@ export const IncidentCloseDialog: React.FC<{
   return (
     <EntityFormModal
       open
-      title={t('transition.Closed.title', 'Close {{type}}?', { type: incident.type })}
+      title={t('transition.Closed.title', 'Close {{type}}?', { type: incidentSubject(t(`type.${incident.type}`, incident.type), incident.description) })}
       submitLabel={t('transition.Closed.action', 'Close incident')}
       onSubmit={submit}
       onClose={onCancel}

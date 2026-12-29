@@ -40,6 +40,17 @@ function hideTrailingColumnWithCss() {
 }
 
 describe('DataTable column resizing', () => {
+  it('#2093: a mouse resize selects no text until release, and the handle shows and takes the drag on a touch screen', () => {
+    desktop();
+    renderTable({ rows, columns, rowKey: (row) => row.id, tableId: 'resize-select' });
+    const handle = screen.getByRole('separator', { name: 'Resize Project column' });
+    expect(handle).toHaveClass('touch-none', 'pointer-coarse:opacity-100');
+    fireEvent.mouseDown(handle, { clientX: 100 });
+    expect(document.documentElement.style.userSelect).toBe('none');
+    fireEvent.mouseUp(window);
+    expect(document.documentElement.style.userSelect).toBe('');
+  });
+
   it('preserves existing table content, sorting controls, and row activation when resize support is added', () => {
     desktop();
     const onActivate = vi.fn();

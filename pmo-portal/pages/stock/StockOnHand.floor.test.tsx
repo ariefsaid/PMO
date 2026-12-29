@@ -161,7 +161,6 @@ describe('stock on hand floor controls', () => {
     ['Issue to project', 'issue'],
     ['Stock transfer', 'transfer'],
     ['Stock return from project', 'return'],
-    ['Stock count', 'count'],
     ['Adjustment', 'adjustment'],
   ])('floor: More menu %s opens its movement form', async (label, kind) => {
     renderRouted();

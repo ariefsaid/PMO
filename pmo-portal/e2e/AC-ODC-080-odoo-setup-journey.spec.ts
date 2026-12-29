@@ -103,7 +103,7 @@ test('AC-ODC-080: a new org reaches a complete Odoo setup, with the pilot projec
   const sendState = JSON.stringify(await setup(token, { setupAction: 'connect-status' }));
   for (const step of ['Odoo connected', 'Company chosen', 'Odoo apps available', 'Map once', 'Sends finished', 'Vendors and clients managed in Odoo']) {
     // soft: a step that stays To do is reported with the saved config, and the remaining steps and the goal oracle still run
-    await expect.soft(checklist.getByRole('listitem', { name: step }), `${step}: saved config ${saved}; send state ${sendState}`).toContainText('Done', { timeout: 30_000 });
+    await expect.soft(checklist.getByRole('listitem').filter({ has: page.getByText(step, { exact: true }) }), `${step}: saved config ${saved}; send state ${sendState}`).toContainText('Done', { timeout: 30_000 });
   }
 
   // Goal oracle: the project is linked to the one cost account the bed holds, and its code is the PMO project number (FR-ODC-072), not the client code.

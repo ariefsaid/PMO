@@ -44,7 +44,7 @@ describe('People register screen', () => {
 
   it('AC-PPL-008 each row links to the person record, where documents are added', () => {
     renderPage();
-    expect(screen.getByRole('link', { name: 'Budi Santoso' })).toHaveAttribute('href', '/equipment/people/p1');
+    expect(screen.getByRole('link', { name: 'Budi Santoso' })).toHaveAttribute('href', '/people/p1');
   });
 
   it('AC-IMT-013 the Import entry shows for the Admin who may add people, and not otherwise', () => {

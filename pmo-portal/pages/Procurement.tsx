@@ -760,7 +760,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       desktopToolbarTestId="procurement-toolbar-row"
       mobileCountTestId="procurement-mobile-count"
     >
-      <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending && !initialHeadline) ? 'loading' : 'ready'}>
+      <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending && !initialHeadline) ? 'pending' : 'ready'}>
         <FigureHiddenLine />
         {/* #2497: one filter row for all three views — now the block's own toolbar above. */}
         {tab !== 'orphans' && ready && selectedStageLabel && currentView !== 'table' && (
@@ -797,7 +797,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               icon="cart"
               title={ownRequestsOnly ? t('empty.engineer.title', "You haven't raised any procurements yet") : copy.empty(tProcurement('recordPlural', 'procurements'))}
               sub={t('procurement:procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.')}
-              action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: () => navigate(newProcurementPath) } : undefined}
+              action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: () => navigate(newProcurementPath), create: true } : undefined}
             />
           )}
 

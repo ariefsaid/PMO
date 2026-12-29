@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { useCommentMutations } from '@/src/hooks/useComments';
@@ -63,7 +63,7 @@ function reconcileMentions(prevBody: string, nextBody: string, slots: MentionSlo
  * The draft lives here, not in the thread, so each keystroke re-renders only the composer: a long thread's items
  * stay put (#2115). The org's profile list is read when the composer gets focus, so it is there by the time `@` is typed.
  */
-export const CommentComposer: React.FC<{ entityType: CommentEntityType; entityId: string; deleteError?: boolean }> = ({ entityType, entityId, deleteError = false }) => {
+export const CommentComposer: React.FC<{ entityType: CommentEntityType; entityId: string; deleteError?: boolean; onDirtyChange?: (dirty: boolean) => void }> = ({ entityType, entityId, deleteError = false, onDirtyChange }) => {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const { post } = useCommentMutations(entityType, entityId);
@@ -101,6 +101,11 @@ export const CommentComposer: React.FC<{ entityType: CommentEntityType; entityId
   const tooLong = body.length > MAX_LEN;
   const canPost = body.trim().length > 0 && !tooLong && !post.isPending;
   const dirty = body.length > 0 || mentions.length > 0;
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   useUnsavedChangesGuard({
     dirty,

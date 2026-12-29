@@ -75,6 +75,14 @@ describe('DistributionGrid (#1472 B1)', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('#2087 the sideways-scrolling grid is a named region the keyboard can reach', () => {
+    setActiveLocale(EN);
+    renderGrid();
+    const region = screen.getByRole('region', { name: 'Category fiscal-year distribution' });
+    expect(region).toHaveAttribute('tabindex', '0');
+    expect(region).toContainElement(screen.getByRole('table', { name: 'Category fiscal-year distribution' }));
+  });
+
   it('keeps category totals and editable year allocations in stacked phone rows', async () => {
     setActiveLocale(EN);
     renderGrid();

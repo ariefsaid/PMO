@@ -25,6 +25,7 @@ import { isOpenClientInvoiceStatus } from '@/src/lib/revenue/clientInvoiceStatus
 import SalesInvoices from '@/pages/SalesInvoices';
 import IncomingPayments from '@/pages/IncomingPayments';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 
 type ReceivablesView = 'invoices' | 'payments';
 
@@ -170,6 +171,7 @@ export default function ReceivablesPage() {
   return (
     <FigureScope>
     <ListPage
+      firstContent={firstContentState(view === 'invoices' ? { isPending: receivablesPending, isError: receivablesError } : { isPending: cashPending, isError: cashError })}
       forceFrame
       bodyInset={false}
       embeddedExportToHeader

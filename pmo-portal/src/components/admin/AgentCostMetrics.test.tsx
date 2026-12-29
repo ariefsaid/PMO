@@ -151,6 +151,11 @@ describe('AgentCostMetrics', () => {
     expect(tiles.getByText(/Latency \(p95/i)).toBeVisible();
   });
 
+  it('#2087 the chart name carries each month and its value', () => {
+    render(<AgentCostMetrics {...defaultProps} />);
+    expect(screen.getByRole('img', { name: /^Cache hit-rate by month, 2 months\. May 26: 20%, Jun 26: 40%$/ })).toBeInTheDocument();
+  });
+
   // ── Loading / error / empty states ────────────────────────────────────────
 
   it('loading state renders ListState loading skeleton', () => {

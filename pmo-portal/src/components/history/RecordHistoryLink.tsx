@@ -29,7 +29,7 @@ export const RecordHistoryLink: React.FC<{ entityType: string; entityId: string;
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" variant="link" onClick={() => setOpen(true)} className="touch-target h-auto shrink-0 gap-1.5 p-0 text-primary-text max-sm:min-h-11">
+      <Button type="button" variant="link" onClick={() => setOpen(true)} className="hit-target touch-target h-auto shrink-0 gap-1.5 p-0 text-primary-text max-sm:min-h-11">
         <Icon name="clock" className="size-3.5" aria-hidden />{t('recordHeader.history', 'History')}
       </Button>
       {open && <RecordHistoryDrawer entityType={entityType} entityId={entityId} hideAmounts={hideAmounts} includeChildren={includeChildren} onClose={() => setOpen(false)} />}

@@ -924,7 +924,10 @@
   background: hsl(var(--secondary));
   border-radius: 6px;
 }
-.skel::after {
+/* The command palette rows share this highlight but keep their own fill and corners.
+   The global prefers-reduced-motion rule stops it (animation-duration → 0). */
+.cmdk-skeleton { position: relative; overflow: hidden; }
+.skel::after, .cmdk-skeleton::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -971,7 +974,6 @@
 .kcol-head-sticky {
   position: sticky; top: 0;
   background: hsl(var(--secondary) / 0.95);
-  backdrop-filter: blur(4px);
   border-radius: var(--radius) var(--radius) 0 0;
   z-index: 1;
 }
@@ -1109,6 +1111,23 @@
   .cmdk-row { padding-top: 11px; padding-bottom: 11px; }
 }
 
+/* ---------- Hit target (WCAG 2.2 AA 2.5.8 Target Size Minimum, #2135) ----------
+   A small text link or button keeps its text size and row height; a centered transparent ::before
+   widens its HIT AREA to >=24x24px on every pointer. With `.touch-target` too, a touch screen still
+   gets 44px (the rule below comes later). An `overflow: hidden` element clips the overlay: pad it instead. */
+.hit-target { position: relative; }
+.hit-target::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 24px;
+  min-height: 24px;
+  width: 100%;
+  height: 100%;
+}
+
 /* ---------- Touch target (WCAG 2.5.5 Target Size, AA) ----------
    On a coarse pointer (touch), grow the HIT AREA of compact controls (32px
    header icon buttons, 28px segmented-control buttons, the 15px KPI help "?")
@@ -1178,17 +1197,6 @@
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
   mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
 }
-
-/* Skeleton fill for loading record rows. The shimmer is auto-disabled by the
-   global prefers-reduced-motion rule (animation-duration → 0). */
-.cmdk-skeleton { position: relative; overflow: hidden; }
-.cmdk-skeleton::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent, hsl(240 5% 100% / 0.6), transparent);
-  transform: translateX(-100%);
-  animation: cmdkShimmer 1.2s ease-in-out infinite;
-}
-@keyframes cmdkShimmer { to { transform: translateX(100%); } }
 
 /* =============================================================================
    PROSE-PMO — react-markdown styling for agent responses (ADR-0054).

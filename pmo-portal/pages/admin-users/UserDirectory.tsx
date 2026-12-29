@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useReducer, useRef } from 'react';
 import { Link } from 'react-router';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
@@ -41,7 +41,7 @@ export interface UserDirectoryProps {
   total: number;
   page: number;
   pageSize: number;
-  /** The committed (debounced) search term the current page was read with. */
+  /** The settled search text the current page was read with (the read trims it). */
   search: string;
   onSearchChange: (search: string) => void;
   onPageChange: (page: number) => void;
@@ -79,6 +79,8 @@ export interface UserDirectoryProps {
   onRoleFilterChange?: (roles: UserRole[]) => void;
   statusFilter?: 'active' | 'disabled';
   onStatusFilterChange?: (status: 'active' | 'disabled' | undefined) => void;
+  /** Clears the search and both filters in one step. */
+  onClearFilters?: () => void;
   /** The card's title band: the screen name, a line under the count, and the header action. */
   title?: string;
   note?: string;
@@ -124,6 +126,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
   onRoleFilterChange = noop,
   statusFilter,
   onStatusFilterChange = noop,
+  onClearFilters = noop,
   title,
   note,
   actions,
@@ -150,16 +153,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
     return inCrew ? null : 'noCrew';
   };
   const tableRef = useRef<HTMLDivElement>(null);
-  // The input stays local and responsive; the SERVER query is only issued after the person stops
-  // typing (300 ms), so one keystroke never becomes one whole-org read.
-  const [typed, setTyped] = useState(search);
-  useEffect(() => { setTyped(search); }, [search]);
-  useEffect(() => {
-    const next = typed.trim();
-    if (next === search) return;
-    const timer = setTimeout(() => onSearchChange(next), 300);
-    return () => clearTimeout(timer);
-  }, [typed, search, onSearchChange]);
+  const [searchResetKey, resetSearchBox] = useReducer((n: number) => n + 1, 0);
 
   const byId = useMemo(() => {
     const m = new Map<string, UserDirectoryRow>();
@@ -328,8 +322,8 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      {(filterCount > 0 || statusFilter !== undefined || typed !== '') && (
-        <Button variant="outline" size="sm" onClick={() => { setTyped(''); onRoleFilterChange([]); onStatusFilterChange(undefined); }}>
+      {(filterCount > 0 || statusFilter !== undefined || search !== '') && (
+        <Button variant="outline" size="sm" onClick={() => { resetSearchBox(); onClearFilters(); }}>
           <FunnelXIcon aria-hidden />{t('administration:admin.users.filters.clear', 'Clear')}
         </Button>
       )}
@@ -347,8 +341,11 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       primaryAction={actions}
       banner={state === undefined && note ? <SettingsReadOnlyNotice>{note}</SettingsReadOnlyNotice> : undefined}
       searchConfig={{
-        value: typed,
-        onChange: setTyped,
+        value: search,
+        onChange: onSearchChange,
+        // The SERVER query is only issued after the person stops typing, so one keystroke never becomes one whole-org read.
+        settled: true,
+        resetKey: searchResetKey,
         pending: state === 'loading',
         placeholder: t('admin.users.search.placeholder', 'Search by name or email…'),
         ariaLabel: t('admin.users.search.label', 'Search users'),

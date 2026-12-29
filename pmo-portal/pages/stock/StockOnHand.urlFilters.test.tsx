@@ -82,7 +82,7 @@ describe('R2 — on-hand filters live in the URL', () => {
     expect(search).toHaveFocus();
     expect(screen.getByTestId('list-page-summary')).not.toHaveTextContent(/[0-9]/);
     expect(screen.getByTestId('list-page-summary')).toHaveTextContent('Items');
-    expect(screen.getByRole('button', { name: 'Site balances' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Site stock lines' })).toBeEnabled();
     expect(screen.getByText('Updating results…')).toBeInTheDocument();
     expect(screen.queryByText(/^Showing /)).toBeNull();
     release([{ ...row, itemCode: 'PIPE', itemName: 'Pipe' }]);

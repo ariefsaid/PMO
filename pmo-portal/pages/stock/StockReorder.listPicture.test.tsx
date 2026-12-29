@@ -57,7 +57,7 @@ describe('Stock reorder list picture', () => {
   it('names the filters when a search matches nothing and clears the search in one step', async () => {
     render(page());
     await userEvent.type(await screen.findByRole('searchbox', { name: 'Item' }), 'zzz');
-    expect(screen.getByText('No items match these filters.')).toBeInTheDocument();
+    expect(await screen.findByText('No items match these filters.')).toBeInTheDocument();
     expect(screen.queryByText('Nothing is below its reorder level')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(await screen.findByRole('row', { name: /Cable 4mm/ })).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe('Stock reorder list picture', () => {
   it('reads the no-match line in Indonesian', async () => {
     render(<BahasaProvider namespaces={['ui', 'stock']}>{page()}</BahasaProvider>);
     await userEvent.type(await screen.findByRole('searchbox'), 'zzz');
-    expect(screen.getByText('Tidak ada barang yang cocok dengan filter ini.')).toBeInTheDocument();
+    expect(await screen.findByText('Tidak ada barang yang cocok dengan filter ini.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hapus semua filter' })).toBeInTheDocument();
   });
 });

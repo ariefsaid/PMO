@@ -1,11 +1,12 @@
 import { READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { InsideListCard } from './insideListCard';
+import { EmptyCreateContext } from './emptyCreate';
 import { fillCopy, loadingCopy } from '@/src/lib/i18n/loading';
 
 /** A compact empty message inside an existing activity panel. */
@@ -19,10 +20,15 @@ export type ListStateIcon = IconName;
 /** The action button looks: the app button's variants. */
 export type ListStateActionVariant = ButtonVariant;
 
-interface ActionSpec {
+export interface ActionSpec {
   label: string;
   onClick: () => void;
   loading?: boolean;
+  /** Empty only: the list's own create action. The `ListPage` header hides its copy while this one is on screen. Set it
+   *  only when the list is truly empty (no rows and no filter or search). */
+  create?: boolean;
+  /** The `data-list-return-focus` key of this button, for a create form that opens on its own page. */
+  returnFocus?: string;
 }
 
 /** Loading silhouettes shaped like the content they stand in for. */
@@ -44,7 +50,7 @@ interface ListStateBaseProps {
   icon?: ListStateIcon;
   /** Empty-state populating action (empty-states guideline). */
   action?: ActionSpec;
-  /** Use an outline action when the page header already carries the create action. */
+  /** Use an outline action when the page around it already carries a filled one. */
   actionVariant?: ListStateActionVariant;
   /** Override the retry label for the current locale. */
   retryLabel?: string;
@@ -400,6 +406,11 @@ export const ListState: React.FC<ListStateProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the empty_state_seen event fires once on mount by design
   }, []);
 
+  // Before paint, so the header copy never flashes beside this one.
+  const registerEmptyCreate = useContext(EmptyCreateContext);
+  const offersCreate = variant === 'empty' && Boolean(action?.create);
+  useLayoutEffect(() => (offersCreate ? registerEmptyCreate?.() : undefined), [offersCreate, registerEmptyCreate]);
+
   // Bars start on the text edge of the card around them, not on its border.
   const insideListCard = useContext(InsideListCard);
 
@@ -528,7 +539,7 @@ export const ListState: React.FC<ListStateProps> = ({
       {title && (titleAsPageHeading ? <h1 className="text-group font-semibold">{title}</h1> : <div className="text-group font-semibold">{title}</div>)}
       {sub && <div className="max-w-[44ch] text-control text-muted-foreground">{sub}</div>}
       {action && (
-        <Button variant={actionVariant} onClick={action.onClick} className="mt-1">
+        <Button variant={actionVariant} onClick={action.onClick} data-list-return-focus={action.returnFocus} className="mt-1">
           {action.label}
         </Button>
       )}

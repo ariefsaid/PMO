@@ -108,5 +108,10 @@
     "failed": "{{count}} failed",
     "held": "{{count}} held"
   },
-  "reopenCut": "Only the newest {{count}} approved weeks are listed. Older weeks in this period are not shown."
+  "reopenCut": "Only the newest {{count}} approved weeks are listed. Older weeks in this period are not shown.",
+  "reopenConfirm": {
+    "title": "Re-open this approved week?",
+    "body": "{{person}}, {{week}}. This approved timesheet goes back to Draft. It must be submitted and approved again.",
+    "confirm": "Re-open week"
+  }
 }

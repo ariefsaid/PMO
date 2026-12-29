@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { InsideListCard } from '@/src/components/blocks/insideListCard';
+import { EmptyCreateContext } from '@/src/components/blocks/emptyCreate';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SearchMini, Toolbar } from '@/src/components/templates/table/DataTable';
+import { SettledText } from '@/src/components/templates/table/SettledText';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { Card } from '@/src/components/shadcn/card';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
@@ -24,6 +26,7 @@ import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from 
 import type { ListColumnsConfig } from '@/src/components/templates/table/useColumnVisibility';
 import type { IconName } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
+import type { FirstContentState } from '@/src/components/shell/firstContentState';
 
 const Drawer = lazyWithPreload(() => import('./Drawer').then((module) => ({ default: module.Drawer })));
 
@@ -45,6 +48,10 @@ export interface ListLayoutConfig<L extends string = string> {
 export interface ListSearchConfig {
   value: string;
   onChange: (value: string) => void;
+  /** An address-owned search: the box holds the typed text, and `onChange` runs once typing settles. */
+  settled?: boolean;
+  /** With `settled`: change it to drop typed text that has not settled yet (a Clear button). */
+  resetKey?: number;
   /** Keep the search slot present but inert while its owning list is loading. */
   pending?: boolean;
   placeholder?: string;
@@ -173,9 +180,12 @@ export interface ListPageProps {
   total?: number | string;
   /**
    * The single per-screen primary CTA ("New <Entity>" / "Raise request" / …),
-   * gated by the consumer. Lives top-right in the header row.
+   * gated by the consumer. Lives top-right in the header row. It is hidden while the list's empty state offers the
+   * same create action (`action.create`), so pass only that action here.
    */
   primaryAction?: React.ReactNode;
+  /** Controls drawn just before the primary action (an import, a settings link). They stay when the list is empty. */
+  besidePrimaryAction?: React.ReactNode;
   /** Route navigation directly below the page header and outside the list card. */
   sectionNavigation?: React.ReactNode;
 
@@ -281,6 +291,8 @@ export interface ListPageProps {
   keepBodyHeight?: boolean;
   /** Body — the table / board / cards / calendar render + list states. */
   children?: React.ReactNode;
+  /** Marks this page as the screen's first content, for the reads that wait for it. Give it `firstContentState(query)`. */
+  firstContent?: FirstContentState;
   /** Optional inset for a non-table body, such as a form in the page frame. */
   bodyClassName?: string;
   className?: string;
@@ -316,7 +328,8 @@ export const ListPage: React.FC<ListPageProps> = ({
   countLine,
   resultsPending = false,
   total,
-  primaryAction,
+  primaryAction: createAction,
+  besidePrimaryAction,
   sectionNavigation,
   layouts,
   exportImport,
@@ -371,6 +384,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   children,
   bodyClassName,
   className,
+  firstContent,
 }) => {
   const { t } = useTranslation(['common', 'ui']);
   const count = resultsPending ? undefined : resultCount;
@@ -378,6 +392,17 @@ export const ListPage: React.FC<ListPageProps> = ({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterDrawerRequested, setFilterDrawerRequested] = useState(false);
   const [tableFooters, setTableFooters] = useState(0);
+  const [emptyCreates, setEmptyCreates] = useState(0);
+  const parentEmptyCreate = React.useContext(EmptyCreateContext);
+  const registerEmptyCreate = React.useCallback(() => {
+    setEmptyCreates((count) => count + 1);
+    return () => setEmptyCreates((count) => count - 1);
+  }, []);
+  // One create action (#2956): the empty state's button stands in for the header's.
+  const shownCreate = emptyCreates > 0 ? undefined : createAction;
+  const primaryAction = besidePrimaryAction
+    ? <span className="flex flex-wrap items-center gap-2">{besidePrimaryAction}{shownCreate}</span>
+    : shownCreate;
   const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
   const parentExportTarget = React.useContext(EmbeddedExportTarget);
   // A list inside another list's card draws no card of its own: its square, white corners would show over the outer card's rounded ones.
@@ -454,21 +479,26 @@ export const ListPage: React.FC<ListPageProps> = ({
     />
   ) : null;
 
-  const renderSearchField = (containerClassName: string) =>
-    searchConfig ? (
+  const renderSearchField = (containerClassName: string) => {
+    if (!searchConfig) return null;
+    const field = (value: string, onChange: (value: string) => void) => (
       <SearchMini
         placeholder={searchConfig.placeholder ?? searchConfig.ariaLabel}
         aria-label={searchConfig.ariaLabel}
         disabled={searchConfig.pending}
         aria-busy={searchConfig.pending ? 'true' : undefined}
-        value={searchConfig.value}
-        onChange={(e) => searchConfig.onChange(e.target.value)}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
         searchSurface={searchConfig.searchSurface}
         module={searchConfig.module}
         resultCount={resultsPending ? undefined : searchConfig.resultCount}
         containerClassName={containerClassName}
       />
-    ) : null;
+    );
+    return searchConfig.settled
+      ? <SettledText key={searchConfig.resetKey} value={searchConfig.value} onSettled={searchConfig.onChange}>{field}</SettledText>
+      : field(searchConfig.value, searchConfig.onChange);
+  };
 
   // On a wide screen the layout switch rides the toolbar row's far end; the title band keeps the page actions.
   const layoutInHeader = Boolean(layoutsInHeader && layoutSwitch && isWideAssembled && !hideHeader);
@@ -880,6 +910,8 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         {bulkBar}
 
+        {/* A list without its own header reports to the page that draws the button. */}
+        <EmptyCreateContext.Provider value={hideHeader && parentEmptyCreate ? parentEmptyCreate : registerEmptyCreate}>
         <ListFooterContext.Provider value={{ frameHasPager: hasPager || resultsPending, registerTableFooter }}>
           <EmbeddedExportTarget.Provider value={exportTarget}>
           <InsideListCard.Provider value={hasListChrome || insideListCard}>
@@ -887,6 +919,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           </InsideListCard.Provider>
           </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>
+        </EmptyCreateContext.Provider>
 
         {!resultsPending && showingFooterText && (
           <p
@@ -915,7 +948,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   );
 
   return (
-    <div className={cnMerge('min-w-0', className)}>
+    <div className={cnMerge('min-w-0', className)} data-first-content={firstContent}>
       {hideHeader && parentExportTarget && exportImport && createPortal(parentExportTarget.hasAttribute('data-export-inline') ? exportImport.content : exportImportMenu, parentExportTarget)}
       {dashboard ? (
         <DashboardPage

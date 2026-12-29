@@ -74,6 +74,13 @@ describe('AC-MPN-008 manpower needs', () => {
     expect(screen.queryByRole('button', { name: /Record a need/ })).not.toBeInTheDocument();
   });
 
+  it('#2956 an empty list offers Record a need once', () => {
+    h.needs = { data: [], isPending: false, isError: false, refetch: vi.fn() };
+    h.canManage = true;
+    view();
+    expect(screen.getAllByRole('button', { name: /Record a need/ })).toHaveLength(1);
+  });
+
   it('requests people and their links only when a row opens, keeping progress independent', async () => {
     h.linksPending = true;
     view(false);

@@ -171,8 +171,9 @@ export function LinkExistingRecordFolders({ defaultAvailable, readFailed = false
         </p>
       )}
       <div role="status" className="min-w-0 space-y-1 text-control text-muted-foreground">
+        {/* The count changes with every batch; only the result below is announced (#2087). */}
         {busy && (
-          <p>
+          <p aria-live="off">
             {t('backfill.progress', { count: counts.scanned, defaultValue: 'Checked {{count}} so far…' })}{' '}
             {phase.name === 'stopping'
               ? t('backfill.stopping', 'Stopping after the current batch…')

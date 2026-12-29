@@ -125,7 +125,7 @@ describe('Procurement list floors', () => {
   it('floor: Grouped view replaces the procurement table with grouped sections', async () => {
     renderPage();
     await userEvent.click(screen.getByRole('tab', { name: 'Grouped' }));
-    expect(screen.getByLabelText('Procurements grouped by next step')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Procurements grouped by next step' })).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Procurement' })).not.toBeInTheDocument();
   });
 

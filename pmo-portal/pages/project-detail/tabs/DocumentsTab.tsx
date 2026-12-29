@@ -1,6 +1,6 @@
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { isMicrosoftFolder } from './documentUtils';
+import { DOC_STATUSES, isMicrosoftFolder } from './documentUtils';
 import { mapBoundedSettled } from '@/src/lib/pagedRead';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -71,7 +71,12 @@ export interface DocumentsTabProps {
 const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = null, onCountChange }) => {
   // ENG-12 (partly): the tab showing starts the job; the first preview or download finishes it.
   useEffect(() => { safeTrack(() => trackJobStarted('ENG-12')); }, []);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, routerSetSearchParams] = useSearchParams();
+  // The router's setter changes identity with every address write. The columns depend on callbacks that use it, so
+  // they go through one stable setter: a settled search must not rebuild the columns and repaint rows that stay (#2478).
+  const latestSetSearchParams = useRef(routerSetSearchParams);
+  useEffect(() => { latestSetSearchParams.current = routerSetSearchParams; }, [routerSetSearchParams]);
+  const setSearchParams = useCallback<typeof routerSetSearchParams>((...args) => latestSetSearchParams.current(...args), []);
   const { t } = useTranslation('project');
   const may = usePermission();
   const documentLinkPermissions = useDocumentLinkPermissions();
@@ -81,11 +86,14 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const { create, update, transition, bulkTransition, refresh, remove, discard, link, unlink } = useDocumentMutations(projectId);
   const { createRevision } = useRevision(projectId);
 
-  const [search, setSearchValue] = useState('');
+  // #2079: the search and the three filters live in the address with the page; unknown values keep everything.
+  const search = searchParams.get('q') ?? '';
   const deferredSearch = useDeferredValue(search);
-  const [categoryFilter, setCategoryValue] = useState('');
-  const [statusFilter, setStatusValue] = useState<DocStatus | ''>('');
-  const [sourceFilter, setSourceValue] = useState<'upload' | 'onedrive' | ''>('');
+  const requestedCategory = searchParams.get('category') ?? '';
+  const requestedStatus = searchParams.get('status');
+  const statusFilter: DocStatus | '' = DOC_STATUSES.find((status) => status === requestedStatus) ?? '';
+  const requestedSource = searchParams.get('source');
+  const sourceFilter = requestedSource === 'upload' || requestedSource === 'onedrive' ? requestedSource : '';
   // The register pages 50 a page; the page lives in the address (?page=) like the other lists (#843).
   const page = parsePageParam(searchParams.get('page') ?? '');
   const [pageSize, setPageSize] = usePageSize(DOCUMENT_PAGE_SIZE);
@@ -97,10 +105,14 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
     }, { replace: options?.replace ?? false });
   }, [setSearchParams]);
   // A changed search or filter is a different result set: it starts again at page 1.
-  const setSearch = (v: string) => { setSearchValue(v); setPage(1, { replace: true }); };
-  const setCategoryFilter = (v: string) => { setCategoryValue(v); setPage(1, { replace: true }); };
-  const setStatusFilter = (v: DocStatus | '') => { setStatusValue(v); setPage(1, { replace: true }); };
-  const setSourceFilter = (v: 'upload' | 'onedrive' | '') => { setSourceValue(v); setPage(1, { replace: true }); };
+  const setRegisterFilter = useCallback((key: 'q' | 'category' | 'status' | 'source', value: string) => {
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      if (value) params.set(key, value); else params.delete(key);
+      params.delete('page');
+      return params;
+    }, { replace: true });
+  }, [setSearchParams]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [sort, setSort] = useState<SortState>({ key: 'title', dir: 'asc' });
   const [bulkStatus, setBulkStatus] = useState<DocStatus | ''>('');
@@ -133,13 +145,17 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const categoryLabels = useMemo(() => documentCategoryNames(t), [t]);
   const translatedStatuses = useMemo(() => documentStatusNames(t), [t]);
   const viewParam = searchParams.get('documentsView');
-  const rawCategory = Object.entries(categoryLabels).find(([, label]) => label === categoryFilter)?.[0] ?? categoryFilter;
   const { data, isPending, isError, refetch } = useDocumentRegisterPage(projectId, {
-    page, pageSize, search: deferredSearch, category: rawCategory, status: statusFilter,
+    page, pageSize, search: deferredSearch, category: requestedCategory, status: statusFilter,
     source: sourceFilter, sortKey: sort.key, sortDirection: sort.dir, grouped: viewParam === 'grouped',
     drawerId: drawerLookupId, categoryLabels, statusLabels: translatedStatuses,
     revisionLabel: t('projectDetail.documents.revLabel', 'Rev'),
   });
+  // The register read names every category it holds; a link to one it does not hold drops back to all.
+  const unknownCategory = Boolean(requestedCategory && data && !data.categories.includes(requestedCategory));
+  useEffect(() => {
+    if (unknownCategory) setRegisterFilter('category', '');
+  }, [unknownCategory, setRegisterFilter]);
   useEffect(() => {
     onCountChange?.(isPending || isError || data == null ? null : data.registerTotal);
   }, [data, isError, isPending, onCountChange]);
@@ -608,14 +624,15 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
       <div className="min-w-0" data-testid="documents-register-assembly">
         <DocumentsToolbar
           search={search}
-          setSearch={setSearch}
+          setSearch={(value) => setRegisterFilter('q', value)}
           categories={categories}
-          categoryFilter={categoryFilter}
-          setCategoryFilter={setCategoryFilter}
+          categoryFilter={requestedCategory && documentCategoryLabel(t, requestedCategory)}
+          // The address keeps the stored name, so a shared link works in either language.
+          setCategoryFilter={(label) => setRegisterFilter('category', data?.categories.find((name) => documentCategoryLabel(t, name) === label) ?? '')}
           statusFilter={statusFilter}
-          setStatusFilter={setStatusFilter}
+          setStatusFilter={(value) => setRegisterFilter('status', value)}
           sourceFilter={sourceFilter}
-          setSourceFilter={setSourceFilter}
+          setSourceFilter={(value) => setRegisterFilter('source', value)}
           documentsView={documentsView}
           setDocumentsView={setDocumentsView}
           addOptions={addOptions}

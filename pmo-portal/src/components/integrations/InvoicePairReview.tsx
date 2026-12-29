@@ -127,7 +127,7 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
     setNotice(null);
     try {
       await repositories.revenue.compareAndUnpairInvoice(reviewed);
-      setNotice(t('invoicePairs.undoDone', '{{number}} counts on its own again.', { number: reviewed.pmoNumber ?? '-' }));
+      setNotice(t('invoicePairs.undoDone', '{{number}} counts on its own again.', { number: reviewed.pmoNumber ?? '—' }));
     } catch (e) {
       setError(e instanceof AppError && e.details === 'pair-changed'
         ? t('invoicePairs.undoChanged', 'The pair or ERP status changed. Review the refreshed information and try again.')
@@ -160,13 +160,13 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
 
       {clear.length > 0 && (
         <div>
-          <Table containerClassName="contents" className='w-full border-collapse text-[length:inherit]'>
+          <Table scrollLabel={countLabel(clear.length)} className='w-full border-collapse text-[length:inherit]'>
             <thead>
               <tr>
-                <th className={th}>{t('invoicePairs.col.pmo', 'PMO invoice')}</th>
-                <th className={th}>{t('invoicePairs.col.erp', 'ERP invoice')}</th>
-                <th className={th}>{t('invoicePairs.col.customer', 'Customer')}</th>
-                <th className={`${th} text-right tabular tabular-nums`}>{t('invoicePairs.col.amount', 'Amount')}</th>
+                <th scope="col" className={th}>{t('invoicePairs.col.pmo', 'PMO invoice')}</th>
+                <th scope="col" className={th}>{t('invoicePairs.col.erp', 'ERP invoice')}</th>
+                <th scope="col" className={th}>{t('invoicePairs.col.customer', 'Customer')}</th>
+                <th scope="col" className={`${th} text-right tabular tabular-nums`}>{t('invoicePairs.col.amount', 'Amount')}</th>
               </tr>
             </thead>
             <tbody>
@@ -190,7 +190,7 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
           <ul className='mt-2 divide-y divide-border'>
             {ambiguous.map((r) => (
               <li key={`${r.pmoInvoiceId}:${r.erpInvoiceId}`} className='py-1.5'>
-                {r.pmoNumber ?? '-'} → {r.erpNumber ?? '-'} · {money(r.amount, r.currency)}
+                {r.pmoNumber ?? '—'} → {r.erpNumber ?? '—'} · {money(r.amount, r.currency)}
               </li>
             ))}
           </ul>
@@ -203,7 +203,7 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
           <ul className='mt-2 divide-y divide-border'>
             {stillPmo.map((u) => (
               <li key={u.invoiceId} className='flex flex-wrap justify-between gap-2 py-1.5'>
-                <span>{u.pmoNumber ?? '-'} · {u.customerName ?? '-'} · {u.invoiceDate ? formatDay(u.invoiceDate) : '-'} · {money(u.amount, u.currency)}</span>
+                <span>{u.pmoNumber ?? '—'} · {u.customerName ?? '—'} · {u.invoiceDate ? formatDay(u.invoiceDate) : '—'} · {money(u.amount, u.currency)}</span>
                 <span className='text-muted-foreground'>{reasonText[u.reason]}</span>
               </li>
             ))}
@@ -221,15 +221,15 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
             {cancelledPairs.map((d) => (
               <li key={d.pmoInvoiceId} className='flex flex-wrap items-center justify-between gap-2 py-1.5'>
                 <span>
-                  <span>{d.pmoNumber ?? '-'}</span>
+                  <span>{d.pmoNumber ?? '—'}</span>
                   <span className='text-muted-foreground'>
-                    {' · '}{t('invoicePairs.erpCancelled.row', 'ERP invoice {{number}} was cancelled', { number: d.erpNumber ?? '-' })}
+                    {' · '}{t('invoicePairs.erpCancelled.row', 'ERP invoice {{number}} was cancelled', { number: d.erpNumber ?? '—' })}
                     {' · '}{money(d.amount, d.currency)}
                   </span>
                 </span>
                 <Button
                   size='sm' variant='outline'
-                  aria-label={t('invoicePairs.undoFor', 'Undo {{number}}', { number: d.pmoNumber ?? '-' })}
+                  aria-label={t('invoicePairs.undoFor', 'Undo {{number}}', { number: d.pmoNumber ?? '—' })}
                   onClick={() => setUndoing(d)}
                 >
                   {t('invoicePairs.undo', 'Undo')}
@@ -247,8 +247,8 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
           <ul className='mt-2 divide-y divide-border'>
             {unknownPairs.map((d) => (
               <li key={d.pmoInvoiceId} className='flex flex-wrap items-center justify-between gap-2 py-1.5'>
-                <span>{d.pmoNumber ?? '-'} · {d.erpNumber ?? '-'} · {money(d.amount, d.currency)}</span>
-                <Button size='sm' variant='outline' aria-label={t('invoicePairs.undoFor', 'Undo {{number}}', { number: d.pmoNumber ?? '-' })} onClick={() => setUndoing(d)}>{t('invoicePairs.undo', 'Undo')}</Button>
+                <span>{d.pmoNumber ?? '—'} · {d.erpNumber ?? '—'} · {money(d.amount, d.currency)}</span>
+                <Button size='sm' variant='outline' aria-label={t('invoicePairs.undoFor', 'Undo {{number}}', { number: d.pmoNumber ?? '—' })} onClick={() => setUndoing(d)}>{t('invoicePairs.undo', 'Undo')}</Button>
               </li>
             ))}
           </ul>
@@ -266,12 +266,12 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
             {done.map((d) => (
               <li key={d.pmoInvoiceId} className='flex flex-wrap items-center justify-between gap-2 py-1.5'>
                 <span>
-                  <span>{d.pmoNumber ?? '-'}</span>
-                  <span className='text-muted-foreground'> · {t('invoicePairs.countedAs', 'counted as ERP invoice {{number}}', { number: d.erpNumber ?? '-' })} · {money(d.amount, d.currency)}</span>
+                  <span>{d.pmoNumber ?? '—'}</span>
+                  <span className='text-muted-foreground'> · {t('invoicePairs.countedAs', 'counted as ERP invoice {{number}}', { number: d.erpNumber ?? '—' })} · {money(d.amount, d.currency)}</span>
                 </span>
                 <Button
                   size='sm' variant='ghost'
-                  aria-label={t('invoicePairs.undoFor', 'Undo {{number}}', { number: d.pmoNumber ?? '-' })}
+                  aria-label={t('invoicePairs.undoFor', 'Undo {{number}}', { number: d.pmoNumber ?? '—' })}
                   onClick={() => setUndoing(d)}
                 >
                   {t('invoicePairs.undo', 'Undo')}
@@ -284,14 +284,14 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
 
       <ConfirmDialog
         open={currentUndoing !== null}
-        title={t('invoicePairs.undoTitle', 'Count {{number}} on its own again?', { number: currentUndoing?.pmoNumber ?? '-' })}
+        title={t('invoicePairs.undoTitle', 'Count {{number}} on its own again?', { number: currentUndoing?.pmoNumber ?? '—' })}
         description={currentUndoing != null && !currentUndoing.erpLifecycle
           ? t('invoicePairs.undoNeedsLifecycle', 'Retry loading the ERP invoice status before undoing this pair.')
           : currentUndoing != null && currentUndoing.erpCancelled == null
-          ? t('invoicePairs.undoBodyUnknown', 'The ERP invoice status could not be confirmed. Undo may restore {{number}} while the ERP copy is still counted, so the sale may be counted twice.', { number: currentUndoing.pmoNumber ?? '-' })
+          ? t('invoicePairs.undoBodyUnknown', 'The ERP invoice status could not be confirmed. Undo may restore {{number}} while the ERP copy is still counted, so the sale may be counted twice.', { number: currentUndoing.pmoNumber ?? '—' })
           : currentUndoing?.erpCancelled
-          ? t('invoicePairs.undoBodyCancelled', 'ERP invoice {{erp}} is cancelled. Undo the pair to count {{number}} on its own again.', { number: currentUndoing.pmoNumber ?? '-', erp: currentUndoing.erpNumber ?? '-' })
-          : t('invoicePairs.undoBody', 'The PMO invoice goes back into revenue and receivables. The ERP invoice {{erp}} stays, so if both count, the sale shows twice until you pair them again.', { erp: currentUndoing?.erpNumber ?? '-' })}
+          ? t('invoicePairs.undoBodyCancelled', 'ERP invoice {{erp}} is cancelled. Undo the pair to count {{number}} on its own again.', { number: currentUndoing.pmoNumber ?? '—', erp: currentUndoing.erpNumber ?? '—' })
+          : t('invoicePairs.undoBody', 'The PMO invoice goes back into revenue and receivables. The ERP invoice {{erp}} stays, so if both count, the sale shows twice until you pair them again.', { erp: currentUndoing?.erpNumber ?? '—' })}
         confirmLabel={t('invoicePairs.undo', 'Undo')}
         confirmDisabled={!currentUndoing?.erpLifecycle}
         loading={saving}
@@ -315,9 +315,9 @@ export function InvoicePairReview({ orgId }: { orgId?: string }) {
 function PairRow({ row, money, td }: { row: InvoicePairProposal; money: (a: number, c: string) => string; td: string }) {
   return (
     <tr className='border-t border-border'>
-      <td className={td}>{row.pmoNumber ?? '-'}</td>
-      <td className={td}>{row.erpNumber ?? '-'}</td>
-      <td className={td}>{row.customerName ?? '-'}</td>
+      <td className={td}>{row.pmoNumber ?? '—'}</td>
+      <td className={td}>{row.erpNumber ?? '—'}</td>
+      <td className={td}>{row.customerName ?? '—'}</td>
       <td className={`${td} text-right tabular-nums`}>{money(row.amount, row.currency)}</td>
     </tr>
   );

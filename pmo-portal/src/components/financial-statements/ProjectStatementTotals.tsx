@@ -26,12 +26,16 @@ interface ProjectTotalRow {
   readonly label: string;
 }
 
+function periodRange(period: Pick<StatementReportPeriod, 'fromDate' | 'toDate'>): string {
+  return `${formatDayYear(period.fromDate)} – ${formatDayYear(period.toDate)}`;
+}
+
 function periodCaption(
   sideLabel: string,
   period: Pick<StatementReportPeriod, 'fromDate' | 'toDate'>,
   currency: NativeProjectStatementTotals['currency'],
 ): string {
-  return `${sideLabel} · ${formatDayYear(period.fromDate)} – ${formatDayYear(period.toDate)} · ${currency}`;
+  return `${sideLabel} · ${periodRange(period)} · ${currency}`;
 }
 
 function responsivePeriodCaption(
@@ -41,7 +45,9 @@ function responsivePeriodCaption(
 ) {
   return (
     <>
-      <span data-period-caption="mobile" className="md:hidden">{sideLabel}</span>
+      <span data-period-caption="mobile" className="md:hidden">
+        {sideLabel}<span className="block text-label font-normal">{periodRange(period)}</span>
+      </span>
       <span data-period-caption="desktop" className="hidden md:inline">
         {periodCaption(sideLabel, period, currency)}
       </span>

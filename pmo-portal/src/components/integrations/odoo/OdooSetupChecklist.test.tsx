@@ -58,13 +58,21 @@ beforeEach(() => {
 const WH = KIND_SPECS.warehouse.model;
 const TAX = KIND_SPECS.tax.model;
 const read = (config: Record<string, unknown>, over: Record<string, unknown> = {}) => ({ status: 'active', activated: true, capabilities: { missing: [] }, config, connection: null, ...over });
-const item = (name: string) => screen.getByRole('listitem', { name });
+// #2086: a step has no label of its own (one would hide its hint and state), so it is found by its visible name.
+const findItem = (name: string) => screen.getAllByRole('listitem').find((li) => within(li).queryAllByText(name).length > 0);
+const item = (name: string) => {
+  const found = findItem(name);
+  if (!found) throw new Error(`No checklist step named "${name}"`);
+  return found;
+};
 const doneOf = (name: string) => within(item(name)).queryByText('Done') !== null;
 
 it('FR-ODC-110 an Odoo org lists the Odoo steps and none of ERPNext\'s activity-type or budget-category items', () => {
   h.conn.data = read({});
   render(<OdooSetupChecklist />);
-  const names = screen.getAllByRole('listitem').map((li) => li.getAttribute('aria-label'));
+  const steps = screen.getAllByRole('listitem');
+  steps.forEach((li) => expect(li).not.toHaveAttribute('aria-label'));
+  const names = steps.map((li) => li.querySelector('.font-medium')?.textContent);
   expect(names).toEqual(['Odoo connected', 'Company chosen', 'Odoo apps available', 'Map once', 'Payment journal', 'Desk journal', 'Customer-advance account', 'Tax-prepaid account', 'Add PPh 23 withholding tax', 'Add PPh 4(2) withholding tax', 'Sends finished', 'Vendors and clients managed in Odoo', 'Purchases go to Odoo']);
   expect(screen.queryByText(/activity type/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/budget categor/i)).not.toBeInTheDocument();
@@ -118,8 +126,8 @@ it('FR-ODC-113 Finance (may set values, may not manage) is not shown the Admin-o
   h.can.manage = false;
   try {
     render(<OdooSetupChecklist />);
-    expect(screen.queryByRole('listitem', { name: 'Sends finished' })).not.toBeInTheDocument();
-    expect(screen.getByRole('listitem', { name: 'Payment journal' })).toBeInTheDocument();
+    expect(findItem('Sends finished')).toBeUndefined();
+    expect(item('Payment journal')).toBeInTheDocument();
   } finally { h.can.manage = true; }
 });
 
@@ -446,6 +454,6 @@ describe('#895 owner ruling 4: an Admin chooses the Odoo journal for desk entrie
     h.conn.data = read({});
     h.can = { setValue: true, manage: false };
     render(<OdooSetupChecklist />);
-    expect(screen.queryByRole('listitem', { name: 'Desk journal' })).toBeNull();
+    expect(findItem('Desk journal')).toBeUndefined();
   });
 });

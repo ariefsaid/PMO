@@ -116,6 +116,12 @@
     "hiddenFigures_other": "{{count}} figures hidden for your role: {{figures}}",
     "heldByNoneShort": "Held by no one."
   },
+  "saveError": {
+    "failed": "The change did not go through. Try again. If it fails again, ask an administrator for help.",
+    "unconfirmed": "The server did not reply, so the change may or may not have been saved. Check the record before you try again.",
+    "read": "The information could not be loaded. Check your connection and try again.",
+    "askAdmin": "Ask an administrator if your role should allow it."
+  },
   "listState": {
     "noMatch": "No {{record}} match these filters.",
     "noMatchDefault": "Nothing matches these filters.",

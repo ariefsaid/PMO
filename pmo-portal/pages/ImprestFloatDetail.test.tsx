@@ -397,6 +397,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.position = ok({ ...POSITION, float_amount: 6000000, gap: 1000000 });
     renderPage();
     expect(within(screen.getByTestId('figure-gap')).getByText(/1,000,000/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('figure-gap')).getByText(/1M/)).toHaveAttribute('title', expect.stringContaining('1,000,000')); // #3849
     expect(screen.queryByText('Books do not balance')).toBeNull();
   });
 

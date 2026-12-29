@@ -4,7 +4,7 @@ import ClearancePage from './Clearance';
 
 const gate = vi.hoisted(() => ({ allowed: true }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => gate.allowed }));
-vi.mock('@/pages/admin/Clearance', () => ({ default: () => <p>People clearance list</p> }));
+vi.mock('@/pages/admin/Clearance', () => ({ default: () => <p>People clearance list</p>, ChecklistItemsButton: () => <button type="button">Checklist items</button> }));
 
 describe('Clearance list frame', () => {
   it('keeps the people list in the shared frame', () => {
@@ -19,5 +19,6 @@ describe('Clearance list frame', () => {
     render(<ClearancePage />);
     expect(screen.queryByText('People clearance list')).not.toBeInTheDocument();
     expect(screen.getByText(/You do not have access/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Checklist items' })).not.toBeInTheDocument();
   });
 });

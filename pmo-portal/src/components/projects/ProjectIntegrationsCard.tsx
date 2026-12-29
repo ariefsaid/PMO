@@ -239,6 +239,8 @@ export const ProjectIntegrationsCard: React.FC<{ projectId: string; projectName?
 
     // Error state for project bindings query
     if (isBindingsError && !projectClickUpBinding) {
+      // Human copy only, as for the lists error above.
+      if (import.meta.env.DEV) console.debug('[clickup-bindings-error]', bindingsError);
       return (
         <Card key="clickup" className={cardClass} data-tier="clickup">
           <div className="flex items-center gap-2">
@@ -249,7 +251,7 @@ export const ProjectIntegrationsCard: React.FC<{ projectId: string; projectName?
             </StatusPill>
           </div>
           <div className="mt-3 flex items-center gap-2">
-            <p className="text-sm text-destructive">{bindingsError?.message ?? t('administration:projectIntegrations.bindingsFailedDetail', 'Project bindings could not be loaded.')}</p>
+            <p className="text-sm text-destructive">{t('administration:projectIntegrations.bindingsFailedDetail', 'Project bindings could not be loaded. Check your connection, then retry.')}</p>
             <Button variant="outline" size="sm" onClick={() => refetchBindings()}>
               <Icon name="refresh" className="size-3.55" aria-hidden="true" />
               {t('ui.listState.retry', 'Retry')}

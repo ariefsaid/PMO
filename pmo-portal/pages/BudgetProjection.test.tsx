@@ -10,7 +10,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { BudgetProjectionCellRow } from '@/src/lib/repositories/budgetProjection';
@@ -84,9 +84,10 @@ const setTwoYearCurrentCalendar = (names: [string, string] = ['FY-A', 'FY-B']) =
 };
 
 type ForecastRenderOptions = { committedByCategory?: Record<string, number | null>; ledgerBasis?: 'erp' | 'pmo' | null; canEdit?: boolean; budgetCurrency?: string; onExport?: (payload: BudgetProjectionExport) => void; orgId?: string; projectId?: string; budgetVersionId?: string; budgetMode?: string; approvedBudgetYears?: string[]; projectStartDate?: string; projectEndDate?: string | null };
-const forecastTree = (options: Required<ForecastRenderOptions>, queryClient: QueryClient) => (
+const forecastTree = (options: Required<ForecastRenderOptions>, queryClient: QueryClient, address = '/', extra: React.ReactNode = null) => (
   <FinanceI18nTestProvider>
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[address]}>
+      {extra}
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
           <BudgetProjection
@@ -111,7 +112,7 @@ const forecastTree = (options: Required<ForecastRenderOptions>, queryClient: Que
     </MemoryRouter>
   </FinanceI18nTestProvider>
 );
-const renderForecast = (input: ForecastRenderOptions = {}) => {
+const renderForecast = (input: ForecastRenderOptions = {}, address = '/', extra: React.ReactNode = null) => {
   const options: Required<ForecastRenderOptions> = {
     committedByCategory: input.committedByCategory ?? {},
     ledgerBasis: input.ledgerBasis ?? null,
@@ -127,11 +128,11 @@ const renderForecast = (input: ForecastRenderOptions = {}) => {
     projectEndDate: input.projectEndDate === undefined ? '2026-03-31' : input.projectEndDate,
   };
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const view = render(forecastTree(options, queryClient));
+  const view = render(forecastTree(options, queryClient, address, extra));
   return {
     ...view,
     queryClient,
-    rerenderForecast: (next: ForecastRenderOptions) => view.rerender(forecastTree({ ...options, ...next }, queryClient)),
+    rerenderForecast: (next: ForecastRenderOptions) => view.rerender(forecastTree({ ...options, ...next }, queryClient, address, extra)),
   };
 };
 
@@ -1544,5 +1545,33 @@ describe('BudgetProjection — PMO fiscal calendar (#2329)', () => {
     await userEvent.selectOptions(select, JSON.stringify({ kind: 'year', year: 'FY26' }));
     expect(await screen.findByTestId('forecast-incomplete')).toHaveTextContent(
       'FY26 bukan tahun fiskal dalam kalender Anda, sehingga pengeluaran tidak dapat ditempatkan di dalamnya.');
+  });
+});
+
+describe('#2078 the fiscal-year scope lives in the address', () => {
+  const Search = () => <div data-testid="address">{useLocation().search}</div>;
+  const twoYears = () => {
+    setTwoYearCurrentCalendar();
+    yearsMock.mockResolvedValue([]);
+  };
+
+  it('a link opens on its year with no read of the default scope first; choosing the default leaves the address', async () => {
+    twoYears();
+    renderForecast(TWO_YEAR_PROJECT, '/?budgetView=forecast&fiscalYear=FY-B', <Search />);
+    await rowFor('Labor');
+    const select = screen.getByRole('combobox', { name: 'Fiscal year' });
+    expect(select).toHaveValue(JSON.stringify({ kind: 'year', year: 'FY-B' }));
+    expect(comparisonMock.mock.calls.map(([, year]) => year)).toEqual(['FY-B']);
+    await userEvent.selectOptions(select, JSON.stringify({ kind: 'year', year: 'FY-A' }));
+    expect(screen.getByTestId('address')).toHaveTextContent('?budgetView=forecast&fiscalYear=FY-A');
+    await userEvent.selectOptions(select, JSON.stringify({ kind: 'all' }));
+    expect(screen.getByTestId('address')).toHaveTextContent(/^\?budgetView=forecast$/);
+  });
+
+  it('a year the project does not have opens on the default scope', async () => {
+    twoYears();
+    renderForecast(TWO_YEAR_PROJECT, '/?fiscalYear=FY-unknown');
+    await rowFor('Labor');
+    expect(screen.getByRole('combobox', { name: 'Fiscal year' })).toHaveValue(JSON.stringify({ kind: 'all' }));
   });
 });

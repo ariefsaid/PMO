@@ -203,3 +203,45 @@ describe('TaskFormModal clears its optional links (FIX-TASK-OPTIONAL-CLEAR)', ()
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('TaskFormModal dependencies (#3847)', () => {
+  const siblings = [
+    { id: 't1', name: 'Material check', work_order_id: 'wo-1', dependencies: [] },
+    { id: 't2', name: 'Material check', work_order_id: 'wo-2', dependencies: [] },
+    { id: 't3', name: 'Mobilise', work_order_id: null, dependencies: [] },
+  ] as never;
+  const orders = [
+    { id: 'wo-1', title: 'Pump skid', wo_number: 'WO-001', status: 'Issued' },
+    { id: 'wo-2', title: 'Site works', wo_number: null, status: 'Draft' },
+  ];
+  beforeEach(() => { h.profiles = { data: [], isPending: false, isError: false }; });
+
+  it('names the work order beside each same-named task, in the picker and in the chosen list', async () => {
+    const user = userEvent.setup();
+    render(<TaskFormModal task={{ id: 't9', name: 'Pour', dependencies: [] } as never} projectId="project-1" allTasks={siblings}
+      workOrders={orders} onClose={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onError={vi.fn()} />);
+    await user.click(screen.getByRole('combobox', { name: 'Add a dependency' }));
+    expect(await screen.findByRole('option', { name: /Material check.*WO-001 · Pump skid/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Mobilise/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /Material check.*Site works/ }));
+    expect(screen.getByRole('listitem')).toHaveTextContent(/Material check.*Site works/);
+  });
+
+  it('sends the dependencies picked while creating a task', async () => {
+    const user = userEvent.setup();
+    const create = vi.fn(async () => undefined);
+    render(<TaskFormModal task={null} projectId="project-1" allTasks={siblings} workOrders={orders} canSetDependencies
+      onClose={vi.fn()} onCreate={create} onUpdate={vi.fn()} onError={vi.fn()} />);
+    await user.type(screen.getByLabelText(/Task name/), 'Pour');
+    await user.click(screen.getByRole('combobox', { name: 'Add a dependency' }));
+    await user.click(await screen.findByRole('option', { name: /Pump skid/ }));
+    await user.click(screen.getByRole('button', { name: /create task/i }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Pour' }), [], ['t1']);
+  });
+
+  it('offers no dependency on a new task to someone the database refuses one', () => {
+    render(<TaskFormModal task={null} projectId="project-1" allTasks={siblings}
+      onClose={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onError={vi.fn()} />);
+    expect(screen.queryByRole('combobox', { name: 'Add a dependency' })).not.toBeInTheDocument();
+  });
+});

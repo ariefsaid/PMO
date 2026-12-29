@@ -360,7 +360,13 @@ describe('ImportWizard', () => {
     await user.click(await screen.findByRole('button', { name: /import 1 companies/i }));
     // Mid-write: the wizard shows progress and must not be dismissible.
     expect(await screen.findByRole('heading', { name: /importing/i })).toBeInTheDocument();
-    expect(screen.getByText(/importing 0 \/ 1/i)).toBeInTheDocument();
+    const counter = screen.getByText(/importing 0 \/ 1/i);
+    expect(counter).toBeInTheDocument();
+    // #2087: the row counter is not live; one region announces the start and then the result.
+    expect(counter.closest('[role="status"], [aria-live]')).toBeNull();
+    const announcer = screen.getByTestId('import-announcer');
+    expect(announcer).toHaveAttribute('role', 'status');
+    expect(announcer).toHaveTextContent('Importing…');
 
     await user.keyboard('{Escape}');
     await user.click(screen.getByTestId('import-scrim'));
@@ -370,6 +376,7 @@ describe('ImportWizard', () => {
     // The write finishes; the wizard completes normally.
     release();
     expect(await screen.findByTestId('import-result-summary')).toHaveTextContent('1 created');
+    expect(announcer).toHaveTextContent('Some lines were not imported');
   });
 });
 

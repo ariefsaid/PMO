@@ -49,6 +49,12 @@ export function useCrewPunctuality(filter: PunctualityFilter, enabled = true) {
   return useOrgQuery(['site-checkpoints', 'punctuality', filter], () => repo.punctuality(filter), { enabled });
 }
 
+/** Names for the links of the missed days on screen; `ids` is sorted here so one set of orders is one cache entry. */
+export function usePunctualityWorkOrders(ids: string[]) {
+  const key = [...new Set(ids)].sort();
+  return useOrgQuery(['site-checkpoints', 'punctuality-work-orders', key], () => repo.punctualityWorkOrders(key), { enabled: key.length > 0 });
+}
+
 export function useLostTimeByCause(filter: PunctualityFilter, enabled = true) {
   return useOrgQuery(['site-checkpoints', 'lost-time', filter], () => repo.lostTime(filter), { enabled });
 }

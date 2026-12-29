@@ -22,7 +22,7 @@ test('JOB-WO-tax the PM creates a work order and its tax is calculated from the 
 
     await pcm.signIn(page);
     await page.goto(`/projects/${projectId}/orders`);
-    await page.getByRole('button', { name: 'New work order' }).first().click();
+    await page.getByRole('button', { name: 'New work order' }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel(/^Title/).fill(`${run} site works`);
     await form.getByTestId('wo-order-value').fill('150000000');

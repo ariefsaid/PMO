@@ -108,6 +108,8 @@ describe('AC-FX-007 JISDOR upload preview', () => {
     expect(screen.getAllByText(/Correct rejected rows and upload again/i)).toHaveLength(1);
     expect(screen.getByText(/1 new/i)).toBeInTheDocument();
     expect(screen.getByText(/1 identical duplicate/i)).toBeInTheDocument();
+    // #2087: the preview scrolls, so the keyboard must be able to land on it.
+    expect(screen.getByRole('region', { name: 'Normalized rate preview' })).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
     expect(h.upsert).not.toHaveBeenCalled();
   });

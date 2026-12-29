@@ -26,7 +26,8 @@ const disabledBeforeFirstPickable = () => {
 export async function latestPickableDay(user: UserEvent, field: HTMLElement): Promise<string | null> {
   await user.click(calendarButton(field));
   await waitFor(() => expect(document.querySelector('[data-slot="popover-content"]')).not.toBeNull());
-  // The calendar loads when the popover first opens: wait for its days before paging.
+  // The calendar's code loads when the popover first opens. Load it here, so the wait does not time a cold import.
+  await import('@/src/components/blocks/fields/DateFieldCalendar');
   await waitFor(() => expect(dayButtons().length).toBeGreaterThan(0));
   for (let i = 0; i < 48 && !disabledAfterLastPickable(); i += 1) {
     await user.click(screen.getByRole('button', { name: /next month/i }));
@@ -40,7 +41,8 @@ export async function latestPickableDay(user: UserEvent, field: HTMLElement): Pr
 export async function earliestPickableDay(user: UserEvent, field: HTMLElement): Promise<string | null> {
   await user.click(calendarButton(field));
   await waitFor(() => expect(document.querySelector('[data-slot="popover-content"]')).not.toBeNull());
-  // The calendar loads when the popover first opens: wait for its days before paging.
+  // The calendar's code loads when the popover first opens. Load it here, so the wait does not time a cold import.
+  await import('@/src/components/blocks/fields/DateFieldCalendar');
   await waitFor(() => expect(dayButtons().length).toBeGreaterThan(0));
   for (let i = 0; i < 48 && !disabledBeforeFirstPickable(); i += 1) {
     await user.click(screen.getByRole('button', { name: /previous month/i }));

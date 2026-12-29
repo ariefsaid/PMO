@@ -414,7 +414,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
             </p>
           )}
 
-          <TableFrame inset className="hidden max-w-full overflow-x-auto sm:block">
+          <TableFrame inset role="region" tabIndex={0} aria-label={t('projectDetail.budget.distributionGridLabel', 'Category fiscal-year distribution')} className="hidden max-w-full overflow-x-auto sm:block">
             <Table containerClassName="contents" className="min-w-[42rem] w-full border-collapse text-sm" aria-label={t('projectDetail.budget.distributionGridLabel', 'Category fiscal-year distribution')}>
               <thead className="bg-muted text-sm text-muted-foreground">
                 <tr>

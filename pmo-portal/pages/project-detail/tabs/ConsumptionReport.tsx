@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { breakdownTotals } from '@/src/lib/breakdownTotals';
 import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { DataTable, type Column } from '@/src/components/templates/table';
@@ -61,7 +62,8 @@ const ConsumptionReport: React.FC<{ projectId: string }> = ({ projectId }) => {
   const maySeePrices = useMaySeePrices();
   const loc = getNumberLocale();
   const currency = useOrgCurrency();
-  const orgDay = useFxOrgDay(true).day;
+  const organizationDay = useFxOrgDay(true);
+  const orgDay = organizationDay.day;
   const [picked, setRange] = useState<{ fromMonth: string; toMonth: string } | null>(null);
   const range = picked ?? (orgDay ? defaultMonthRange(orgDay) : null);
   const { from, to } = range ? monthRangeDates(range.fromMonth, range.toMonth) : { from: '', to: '' };
@@ -121,8 +123,13 @@ const ConsumptionReport: React.FC<{ projectId: string }> = ({ projectId }) => {
     { key: 'usedToDate', header: t('consumption.columns.usedToDate'), align: 'num', cell: (u) => qty(u.netToDate, u.unitCode) },
   ];
 
+  // With no organization day there is no range to read: a failed day is a failed report, not one still loading.
+  const firstContent = firstContentState({
+    isPending: range ? !reversed && q.isPending : !organizationDay.isError,
+    isError: !range || (!reversed && q.isError),
+  });
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4" data-first-content={firstContent}>
       {!maySeePrices && q.isSuccess && <WithheldPrice />}
       {range && <div className="grid grid-cols-2 items-end gap-3">
         <SelectField label={t('consumption.from')} value={range.fromMonth} options={monthOptions} onChange={(value) => value && setRange({ ...range, fromMonth: value })} />

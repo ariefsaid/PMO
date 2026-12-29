@@ -24,7 +24,7 @@ test('AC-WOT-018 a keeper moves 4 leftover from one work order to another on a p
     const wo = await service.from('work_orders').insert({ id, org_id: project.data.org_id, project_id: SEED_PROJECT_ID, title: `Move ${tag} ${sfx}`, wo_number: `WO-${tag}${sfx}`,
       status: 'Issued', issued_at: new Date().toISOString(), order_value: 10000, tax_treatment: 'exclusive', tax_amount: 0, currency: project.data.currency });
     if (wo.error) throw wo.error;
-    return { id, label: `WO-${tag}${sfx} - Move ${tag} ${sfx}` };
+    return { id, label: `WO-${tag}${sfx} · Move ${tag} ${sfx}` };
   };
   const a = await mkWo('A');
   const b = await mkWo('B');

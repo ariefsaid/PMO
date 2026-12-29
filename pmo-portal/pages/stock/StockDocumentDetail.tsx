@@ -19,6 +19,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockFailureNotice } from '@/src/components/stock/useStockErrorText';
+import { useGateRoles } from '@/src/hooks/useGateRoles';
 import { usePermission } from '@/src/auth/usePermission';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -222,8 +223,16 @@ const StockDocumentDetail: React.FC = () => {
   }, [t, loc, currency, showCost]);
 
   // Held line: a Draft is held by its author until it is posted. A posted or cancelled document is held by no one.
+  // FR-STK-062: an adjustment, or a count with a difference, is posted by another person, so the roles of the Post gate hold it (#3852).
+  const gateRoles = useGateRoles();
+  const countUnread = liveDraft && d?.kind === 'count' && !onHand.data;
+  const othersPost = liveDraft && (d?.kind === 'adjustment' || d?.lines.some((l) => varianceOf(l) !== '0'));
   let holderProps: RecordHolderLineProps | undefined;
-  if (d?.status === 'Draft') {
+  if (countUnread && !held && !settling) {
+    holderProps = onHand.isError ? { state: 'failed', onRetry: () => void onHand.refetch() } : { state: 'loading' };
+  } else if (othersPost && !held && !settling) {
+    holderProps = { holder: gateRoles('post', 'stockDocument', { kind: d?.kind }, { holder: true }), next: t('detail.holder.nextPostOther', 'post this document. Its author cannot post it.') };
+  } else if (d?.status === 'Draft') {
     holderProps = {
       holder: d.author?.full_name,
       next: held ? (canRelease ? t('detail.holder.nextRelease', 'release the hold.') : t('detail.holder.nextAskAdmin', 'ask an Admin to check it.')) : settling ? t('detail.holder.nextSettle', 'wait for the posting to finish.') : t('detail.holder.nextPost', 'post this document.'),
@@ -232,10 +241,10 @@ const StockDocumentDetail: React.FC = () => {
     holderProps = {};
   }
 
-  const run = async (fn: () => Promise<unknown>, okKey: string): Promise<boolean> => {
+  const run = async (fn: () => Promise<unknown>, okKey: string, okSub?: string): Promise<boolean> => {
     try {
       await fn();
-      toast(t(okKey), undefined, 'success');
+      toast(t(okKey), okSub, 'success');
       return true;
     } catch (err) {
       notify(err);
@@ -316,7 +325,6 @@ const StockDocumentDetail: React.FC = () => {
             onRetry={() => void mine.refetch()}
           />}
           {d.kind === 'issue' && d.status === 'Posted' && d.project_id && <OverAllowanceNotice projectId={d.project_id} on={d.occurred_on} lines={d.lines} />}
-          {writeOff && d.status === 'Draft' && isAuthor && <p className="text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
           <FigureFrame surface className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <div><dt className="text-sm text-muted-foreground">{t('detail.fields.author')}</dt><dd>{d.author?.full_name ?? ''}</dd></div>
             <div><dt className="text-sm text-muted-foreground">{t('detail.fields.created')}</dt><dd className="tabular-nums">{formatDay(d.created_at)}</dd></div>
@@ -363,7 +371,8 @@ const StockDocumentDetail: React.FC = () => {
         confirmLabel={t('detail.post')}
         loading={m.post.isPending}
         onConfirm={() => {
-          if (d) void run(() => m.post.mutateAsync({ id: d.id, revision: d.revision }), 'detail.posted').then((succeeded) => {
+          if (d) void run(() => m.post.mutateAsync({ id: d.id, revision: d.revision }), 'detail.posted',
+            d.kind === 'issue' && d.work_order ? t('form.issuedTo', 'Issued to {{order}}', { order: [d.work_order.wo_number, d.work_order.title].filter(Boolean).join(' - ') }) : undefined).then((succeeded) => {
             if (succeeded) setConfirmPost(false);
           });
         }}

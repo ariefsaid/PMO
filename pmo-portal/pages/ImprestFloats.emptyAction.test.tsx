@@ -65,17 +65,15 @@ beforeEach(() => {
 });
 
 describe('Imprest float list empty state', () => {
-  it('C21 the empty state repeats Set up site cash as the only outline action; one filled remains', async () => {
+  it('#2956 the empty state carries the one Set up site cash action, filled', async () => {
     renderPage();
     await screen.findByText('No site cash yet');
 
-    const buttons = screen.getAllByRole('button', { name: 'Set up site cash' });
-    expect(buttons).toHaveLength(2);
-    expect(buttons.filter((b) => b.getAttribute('data-variant') === 'primary')).toHaveLength(1);
-    const outline = buttons.filter((b) => b.getAttribute('data-variant') === 'outline');
-    expect(outline).toHaveLength(1);
+    const create = screen.getByRole('button', { name: 'Set up site cash' });
+    expect(create).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByTestId('list-page-header')).not.toContainElement(create);
 
-    await userEvent.click(outline[0]);
+    await userEvent.click(create);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });

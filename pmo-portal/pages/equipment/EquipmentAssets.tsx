@@ -180,9 +180,9 @@ const EquipmentAssetsPage: React.FC = () => {
             emptyAction={partialMiss
               ? { label: t('equipment:assets.loadMore', 'Load more'), onClick: () => { if (!isFetchingNextPage) void fetchNextPage(); } }
               : !filtering && may('create', 'equipmentAsset', writeCtx)
-                ? { label: t('equipment:assets.new', 'New asset'), onClick: () => setCreating(true) }
+                ? { label: t('equipment:assets.new', 'New asset'), onClick: () => setCreating(true), create: true }
                 : undefined}
-            emptyActionVariant="outline" />
+            emptyActionVariant={partialMiss ? 'outline' : undefined} />
           <VendorResponseSummaryCard assets={rows} />
         </>
       )}

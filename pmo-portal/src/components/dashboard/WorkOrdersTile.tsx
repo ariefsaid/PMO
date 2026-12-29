@@ -38,7 +38,7 @@ export const WorkOrdersTile: React.FC<{ /** False until the tile is near the scr
                   ))}
                 </ul>
               )}
-        <Link to="/work-orders" className="touch-target inline-flex items-center text-control font-medium text-primary-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+        <Link to="/work-orders" className="hit-target touch-target inline-flex items-center text-control font-medium text-primary-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           {t('all.seeAll', 'See all')}
         </Link>
       </CardPad>

@@ -2,7 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 
 export type FigureKey = 'revenueToDate' | 'revenueTotal' | 'scheduled' | 'targetToDate' | 'targetMonth';
 type FigureState = 'value' | 'loading' | 'error';
-export interface PlanFigureEntry { key: FigureKey; label: string; value: string | null; caption: string; reason?: string; state: FigureState }
+export interface PlanFigureEntry { key: FigureKey; label: string; value: string | null; exactValue?: string; caption: string; reason?: string; state: FigureState }
 export type Group = { entries: PlanFigureEntry[]; retry: () => void };
 type ContextValue = { groups: Record<string, Group>; setGroup: (owner: string, group: Group | null) => void };
 export const PlanFiguresContext = createContext<ContextValue | null>(null);

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -38,6 +38,22 @@ beforeEach(() => {
   h.org.current = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
 });
 afterEach(() => vi.useRealTimers());
+
+describe('#2087 EquipmentCostingForm preview announcement', () => {
+  it.each([
+    ['rows', [{ project_id: 'p1', month: '2026-11-01', category: 'Equipment', basis: 'hire_rate', amount: 600, driver_total: 8, entry_count: 3 }], 'Preview ready. Allocations listed: 1'],
+    ['no rows', [], 'Nothing would be allocated yet'],
+  ])('announces a preview with %s in a region that was there before it arrived', async (_name, rows, words) => {
+    h.preview.mutateAsync.mockResolvedValue(rows);
+    const user = userEvent.setup({ advanceTimers: () => {} });
+    mount(existing);
+    const region = screen.getByTestId('costing-preview-status');
+    expect(region).toHaveAttribute('role', 'status');
+    expect(region).toBeEmptyDOMElement();
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await waitFor(() => expect(region).toHaveTextContent(words));
+  });
+});
 
 describe('#2544 EquipmentCostingForm payloads', () => {
   it("asks before discarding a changed rental rate", async () => { const close = mount(existing); const user = userEvent.setup(); const rate = screen.getByRole("textbox", {name: /work rate/i}); await user.clear(rate); await user.type(rate, "321"); await user.click(screen.getByRole("button", {name: "Cancel"})); expect(close).not.toHaveBeenCalled(); expect(screen.getByRole("button", {name: /keep editing/i})).toBeInTheDocument(); });

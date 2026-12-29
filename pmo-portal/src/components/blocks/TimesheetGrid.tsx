@@ -334,6 +334,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
     const filled = h > 0;
     return (
       <div
+        role="group"
         aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: d.label })}
         className={cn(
           'mx-auto grid h-9 min-w-[44px] place-items-center rounded-md text-control tabular',
@@ -663,6 +664,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                   </div>
                 ) : (
                   <div
+                    role="group"
                     aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: day?.label })}
                     className="flex min-h-11 items-start justify-end text-control tabular text-foreground"
                   >
@@ -807,16 +809,17 @@ const NoteCell: React.FC<{
   }
 
   return (
-    <div className="group relative flex min-w-0 flex-1 basis-32 items-baseline gap-1.5">
+    <div className="group flex min-w-0 flex-1 basis-32 items-baseline gap-1.5">
     <span className="shrink-0 text-control text-muted-foreground">{t('timesheets.note', 'Note')}:</span>
-    <span aria-hidden="true" title={value} className="pointer-events-none absolute inset-y-0 start-[3.5rem] end-0 truncate py-0.5 text-control leading-5 text-foreground group-focus-within:hidden max-sm:line-clamp-2 max-sm:whitespace-normal">{value}</span>
+    {/* The text at rest is placed from the box of the field, so the label's length in either language never matters (#2440). */}
+    <div className="relative min-w-0 flex-1">
+    <span aria-hidden="true" title={value} className="pointer-events-none absolute inset-y-0 start-0 end-0 truncate py-0.5 text-control leading-5 text-foreground group-focus-within:hidden max-sm:line-clamp-2 max-sm:whitespace-normal">{value}</span>
     <TextArea
       ref={noteRef}
       rows={1}
       wrap="off"
       label=""
       hideLabel
-      wrapperClassName="min-w-0 flex-1"
       unstyled
       // #2092 (WIG, Forms): free-text note, never an identity field — no browser saved-value dropdown.
       autoComplete="off"
@@ -829,6 +832,7 @@ const NoteCell: React.FC<{
       // quieter than the bordered hour cells; touch-target keeps a ≥44px hit-area.
       className="min-h-6 w-full resize-none overflow-hidden whitespace-nowrap max-sm:min-h-10 not-focus:text-transparent rounded-none border-0 border-b border-border bg-transparent px-0 py-0.5 text-control leading-5 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring"
     />
+    </div>
     </div>
   );
 };

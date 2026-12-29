@@ -53,9 +53,9 @@ const MachinesView: React.FC = () => {
       pagination={!assets.isPending && !assets.isError && rows.length === 0 ? { page: 1, pageSize: 50, onPageChange: () => {}, allowEmpty: true } : undefined}
       paginationTotal={!assets.isPending && !assets.isError && rows.length === 0 ? 0 : undefined}
       paginationShown={0}
+      besidePrimaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}><EquipmentAssetImport onImported={() => void assets.refetch()} /></CanWrite>}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
-        <span className="flex flex-wrap items-center gap-2"><EquipmentAssetImport onImported={() => void assets.refetch()} />
-        <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:home.newEquipment', 'New equipment')}</Button></span>
+        <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:home.newEquipment', 'New equipment')}</Button>
       </CanWrite>}
     >
       {problem && <p role="alert" className="px-3 pt-3 text-destructive-text">{problem}</p>}
@@ -64,7 +64,7 @@ const MachinesView: React.FC = () => {
       {!assets.isPending && !assets.isError && rows.length === 0 && (
         <ListState variant="empty" title={t('equipment:usage.noMachines', 'No machines registered')}
           sub={may('create', 'equipmentAsset', writeCtx) ? t('equipment:home.emptyCan', 'Add the first machine with New equipment.') : t('equipment:usage.noMachinesSub', 'An Admin or Project Manager adds the machines.')}
-          action={may('create', 'equipmentAsset', writeCtx) ? { label: t('equipment:home.newEquipment', 'New equipment'), onClick: () => setCreating(true) } : undefined} />
+          action={may('create', 'equipmentAsset', writeCtx) ? { label: t('equipment:home.newEquipment', 'New equipment'), onClick: () => setCreating(true), create: true } : undefined} />
       )}
       {!assets.isError && rows.length > 0 && <MachineStatusSection embedded partial={Boolean(firstPage?.truncated || rows.length >= LIST_LIMIT)} rows={rows} onProblem={setProblem} />}
       {!assets.isError && <div className="mt-[var(--space-panel-gap)]"><GroupLabel id="position">{t('equipment:home.groupPosition', 'Position')}</GroupLabel>

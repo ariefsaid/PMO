@@ -67,7 +67,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
   const actions = showLink ? (
     <Link
       to="/projects/work-in-hand"
-      className="touch-target touch-target-overlay inline-flex items-center text-control font-medium text-primary-text underline-offset-4 hover:underline"
+      className="hit-target touch-target touch-target-overlay inline-flex items-center text-control font-medium text-primary-text underline-offset-4 hover:underline"
       data-testid={`${testId}-link`}
     >
       {t('summary.openLink', 'Open work in hand')}

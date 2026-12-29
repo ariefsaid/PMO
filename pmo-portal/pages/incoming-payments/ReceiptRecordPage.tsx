@@ -36,7 +36,7 @@ export const ReceiptRecordPage: React.FC<{ receiptId: string; embedded?: boolean
     return (
       <div className="flex h-[calc(100vh-var(--header-h))] items-center justify-center px-4">
         <div className="text-center">
-          <h2 className="text-heading font-semibold">{t('financeCopy.youDonTHaveAccessToIncomingPayments', "You don't have access to Incoming Payments")}</h2>
+          <h1 className="text-heading font-semibold">{t('financeCopy.youDonTHaveAccessToIncomingPayments', "You don't have access to Incoming Payments")}</h1>
           <p className="mt-2 text-muted-foreground">
             {t('financeCopy.theIncomingPaymentsListIsAvailableToFinanceProjectManagersAndExecutives', "The incoming payments list is available to Finance, Project Managers, and Executives.")}</p>
           <Button variant="outline" onClick={() => navigate('/')} className="mt-4">
@@ -46,7 +46,7 @@ export const ReceiptRecordPage: React.FC<{ receiptId: string; embedded?: boolean
       </div>
     );
   }
-  if (isPending) return <main className={shell}><ListState variant="loading" shape="table" rows={3} /></main>;
+  if (isPending) return <div className={shell}><ListState variant="loading" shape="table" rows={3} /></div>;
   const back = (
     <Button variant="ghost" onClick={recordContext.closeRecord} className="mb-4 -ml-3">
       <Icon name="back" className="size-4" />
@@ -55,18 +55,18 @@ export const ReceiptRecordPage: React.FC<{ receiptId: string; embedded?: boolean
   );
   if (isError) {
     return (
-      <main className={shell}>
+      <div className={shell}>
         {back}
         <ListState variant="error" title={t('financeCopy.incomingPaymentsLoadFailed', 'Incoming payments could not be loaded.')} onRetry={() => void refetch()} retryLabel={t('ui.listState.retry', 'Retry')} />
-      </main>
+      </div>
     );
   }
   if (!record) {
     return (
-      <main className={shell}>
+      <div className={shell}>
         {back}
         <ListState variant="empty" icon="doc" title={t('uxs06.receiptNotFound', "We couldn't find this receipt")} sub={t('uxs06.receiptNotFoundBody', 'It may have been removed, or you may not have access to it.')} />
-      </main>
+      </div>
     );
   }
   return <ReceiptRecord receipt={record} allocations={displayAllocations(record, (id) => numbers.get(id) ?? null)} onBack={recordContext.closeRecord} odoo={odoo} />;

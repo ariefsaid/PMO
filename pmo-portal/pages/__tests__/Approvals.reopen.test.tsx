@@ -22,6 +22,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { AppError } from '@/src/lib/appError';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 
@@ -124,6 +125,12 @@ beforeEach(() => {
   reopenableData.length = 0;
 });
 
+/** #2083: the row action opens a confirmation; the write happens on its confirm button. */
+async function confirmReopen(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /re-open for correction/i }));
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Re-open week' }));
+}
+
 /** A fenced sheet whose ERP outcome is unknown (the witness is set) — the row the attestation targets. */
 function unknownWitnessSheet(id: string, owner: string): Record<string, unknown> {
   return sheet(id, owner, {
@@ -158,7 +165,7 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
     reopenMutate.mockImplementation((_vars: unknown, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.());
     renderPage('Admin');
 
-    await user.click(screen.getByRole('button', { name: /re-open for correction/i }));
+    await confirmReopen(user);
 
     expect(reopenMutate).toHaveBeenCalledWith(
       { id: 'ts-reopen' },
@@ -169,6 +176,22 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
     );
   });
 
+  it('#2083: "Re-open for correction" first names the person and the week, and Cancel changes nothing', async () => {
+    const user = userEvent.setup();
+    reopenableData.push(sheet('ts-other', 'Other Owner', null), sheet('ts-named', 'Named Owner', null));
+    renderPage('Admin');
+
+    await user.click(screen.getAllByRole('button', { name: /re-open for correction/i })[1]);
+    const dialog = await screen.findByRole('dialog', { name: 'Re-open this approved week?' });
+    expect(dialog).toHaveTextContent(/Named Owner, Week of 13 Jul/);
+    expect(dialog).toHaveTextContent(/back to Draft/);
+    expect(reopenMutate).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(reopenMutate).not.toHaveBeenCalled();
+  });
+
   it('AC-TSC-R3: a refusal (reopen-erp-document-held) toasts the honest reason — not a generic failure', async () => {
     const user = userEvent.setup();
     reopenableData.push(sheet('ts-refuse', 'Refuse Owner', null));
@@ -177,9 +200,23 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
     });
     renderPage('Admin');
 
-    await user.click(screen.getByRole('button', { name: /re-open for correction/i }));
+    await confirmReopen(user);
 
     expect(await findToastAnnouncement('alert', /already in erp|pushed to erp|cannot be re-opened/i)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['an unrecognised failure', new AppError('upstream connect error', '502'), /did not go through\. Try again/i, /upstream/i],
+    ['a claimed week', new AppError('timesheet hours are in time-and-materials claim TM-4', '55000'), /claim TM-4/i, /55000/],
+  ])('#2091: %s says why or what to do next when a re-open fails', async (_case, error, shown, hidden) => {
+    const user = userEvent.setup();
+    reopenableData.push(sheet('ts-unpushed', 'Unpushed Owner', null));
+    reopenMutate.mockImplementation((_vars: unknown, opts?: { onError?: (e: unknown) => void }) => opts?.onError?.(error));
+    renderPage('Admin');
+    await confirmReopen(user);
+    const announcement = await findToastAnnouncement('alert', shown);
+    expect(announcement).toHaveTextContent('Could not re-open');
+    expect(announcement).not.toHaveTextContent(hidden);
   });
 
   it('AC-TSC-R5: an unknown-outcome refusal (reopen-push-outcome-unknown) says an administrator must CONFIRM what ERPNext holds — not a raw error code, and not "released"', async () => {
@@ -195,7 +232,7 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
     });
     renderPage('Admin');
 
-    await user.click(screen.getByRole('button', { name: /re-open for correction/i }));
+    await confirmReopen(user);
 
     expect(await findToastAnnouncement('alert', /administrator must confirm what ERPNext holds/i)).toBeInTheDocument();
   });
@@ -338,7 +375,7 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
       const user = userEvent.setup();
       reopenableData.push(unknownWitnessSheet('ts-unknown-erp', 'Unknown Outcome Owner'));
       attestMutate.mockImplementation((_vars: unknown, opts?: { onError?: (e: unknown) => void }) =>
-        opts?.onError?.(new Error('not authorized')),
+        opts?.onError?.(new AppError('timesheet has no unknown ERP outcome to attest', 'P0001')),
       );
       renderPage('Admin');
 
@@ -347,7 +384,25 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
       await user.type(within(dialog).getByRole('textbox'), 'Checked ERPNext');
       await user.click(within(dialog).getByRole('button', { name: /confirm|attest/i }));
 
-      expect(await findToastAnnouncement('alert', /not authorized/i)).toBeInTheDocument();
+      expect(await findToastAnnouncement('alert', /no unknown ERP outcome to attest/i)).toBeInTheDocument();
+    });
+
+    it('#2091: an unrecognised attest failure says what to do next, with no raw error text', async () => {
+      const user = userEvent.setup();
+      reopenableData.push(unknownWitnessSheet('ts-unknown-erp', 'Unknown Outcome Owner'));
+      attestMutate.mockImplementation((_vars: unknown, opts?: { onError?: (e: unknown) => void }) =>
+        opts?.onError?.(new AppError('upstream connect error', '502')),
+      );
+      renderPage('Admin');
+
+      await user.click(screen.getByRole('button', { name: /confirm what erpnext holds/i }));
+      const dialog = await screen.findByRole('dialog');
+      await user.type(within(dialog).getByRole('textbox'), 'Checked ERPNext');
+      await user.click(within(dialog).getByRole('button', { name: /confirm|attest/i }));
+
+      const announcement = await findToastAnnouncement('alert', /did not go through\. Try again/i);
+      expect(announcement).toHaveTextContent('Could not confirm the ERP result');
+      expect(announcement).not.toHaveTextContent(/upstream/i);
     });
   });
 

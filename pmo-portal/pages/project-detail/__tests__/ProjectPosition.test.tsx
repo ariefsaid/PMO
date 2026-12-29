@@ -668,6 +668,7 @@ describe('contract billing block', () => {
     renderWithQueryClient(<MemoryRouter><MoneyBlock project={project()} /></MemoryRouter>);
 
     const details = screen.getByRole('button', { name: 'Details' });
+    expect(details).toHaveClass('hit-target'); // #2135: 24px hit area on a mouse
     expect(details).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('Project finances')).not.toBeInTheDocument();
 
@@ -750,7 +751,7 @@ describe('contract billing block', () => {
     state.billing = { contractNet, contractLines: [] };
     state.finances = { contract_invoiced: '250', invoices: [usdBucket()], cash_received: null, actuals: null };
     renderMoneyPosition(project({ contract_value: contractValue }));
-    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent(share ?? /^Invoiced\$250\$250$/);
+    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent(share ?? /^Invoiced\$250$/);
     if (note) expect(screen.getByText(note)).toBeInTheDocument();
     else expect(screen.queryByText(/Contract items add up to/)).not.toBeInTheDocument();
   });

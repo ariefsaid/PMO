@@ -40,7 +40,7 @@ test('JOB-H3 HR officer adds a person and finds a former employee under the Form
     await expect(row.locator('.record-id')).toHaveText(/^P-\d{4,}$/);
     await expect(row.getByText('Welder')).toBeVisible();
     await row.getByRole('link', { name: `${run} Dewi` }).click();
-    await expect(page).toHaveURL(/\/equipment\/people\//);
+    await expect(page).toHaveURL(/\/people\//);
 
     // 3. Former staff: the person who has left is out of the Active view and shows under Former staff.
     await page.goto('/people');

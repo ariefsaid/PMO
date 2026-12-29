@@ -10,7 +10,8 @@
     "downPaymentRecovered": "Ada klaim yang sudah memotong uang muka ini. Tarik klaim tersebut, atau batalkan invoice-nya, terlebih dahulu.",
     "holder": {
       "none": "Tidak dipegang siapa pun.",
-      "nextPayment": "tunggu pembayaran."
+      "nextPayment": "tunggu pembayaran.",
+      "nextDelivery": "catat pengiriman ke klien."
     },
     "waiting": {
       "nobody": "Saat ini tidak ada Keuangan atau Admin lain yang dapat menyetujui invoice ini.",
@@ -331,6 +332,8 @@
       "receiptNotApplicable": "Pembayaran ini tidak bisa diterapkan lagi. Mungkin sudah dibatalkan.",
       "requestIdReused": "Permintaan ini sudah dipakai untuk pembayaran lain. Tutup jendela ini dan mulai lagi."
     },
+    "claimMoved_one": "Klaim ini tidak lagi ada di papan penagihan. {{count}} langkah yang belum selesai ada pada klaim, di tab Kontrak proyek.",
+    "claimMoved_other": "Klaim ini tidak lagi ada di papan penagihan. {{count}} langkah yang belum selesai ada pada klaim, di tab Kontrak proyek.",
     "createdOnInvoice": "Pembayaran diterima. {{invoice}} kini berstatus {{status}}."
   },
   "statements": {
@@ -784,6 +787,7 @@
       "reviewCurrentLines": "Tinjau baris terbaru",
       "modeCalendarUnavailable": "Kalender tahun fiskal terbaru diperlukan sebelum menetapkan baris.",
       "modeAssignmentsRequired": "Semua baris harus mendapat alokasi tahun fiskal sebelum mode diubah.",
+      "modeInvalidAmount": "Jumlah pada “{{description}}” tidak valid. Perbaiki di draf, lalu ubah mode lagi.",
       "modeLineReview": "Tinjauan baris anggaran",
       "description": "Deskripsi",
       "fiscalYearForLine": "Tahun fiskal untuk {{description}}",

@@ -30,7 +30,8 @@ import { severityVariant } from '@/src/lib/status/statusVariants';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { NEXT_STATUS, transitionCopy as getTransitionCopy, severityLabel, type AdvanceStatus } from '@/src/lib/incidents/transitions';
 import type { IncidentInput } from '@/src/lib/db/incidents';
-import { formatDay } from '@/src/lib/format';
+import { incidentSubject } from '@/src/lib/incidents/subject';
+import { formatDateTime, formatDay } from '@/src/lib/format';
 import { isIncidentOverdue } from '@/src/lib/incidents/overdue';
 import { IncidentFormModal } from '@/components/IncidentFormModal';
 import { IncidentCloseDialog } from '@/components/IncidentCloseDialog';
@@ -133,6 +134,7 @@ const IncidentDetail: React.FC = () => {
     );
   }
 
+  const subject = incidentSubject(t(`type.${incident.type}`, incident.type), incident.description);
   const next = NEXT_STATUS[incident.status];
   const overdue = isIncidentOverdue(incident);
   const assigneeName = incident.assignee_id ? (incident.assignee ? personLabel(incident.assignee) || '…' : '…') : null;
@@ -228,11 +230,11 @@ const IncidentDetail: React.FC = () => {
       headerCard
       sidePanel={<RecordDateActivity title={t('recordActivity.title')} description={t('recordActivity.description')} label={t('recordActivity.reported')} date={formatDay(incident.incident_date)} />}
       parentInBreadcrumb
-      trail={[{ label: t('title', 'Incidents'), href: '/incidents' }, { label: t(`type.${incident.type}`, incident.type) }]}
+      trail={[{ label: t('title', 'Incidents'), href: '/incidents' }, { label: subject }]}
       back={{ label: t('title', 'Incidents'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
         statusBelowMetaOnMobile
-        name={t(`type.${incident.type}`, incident.type)}
+        name={subject}
         iconColor="hsl(var(--primary-text))"
         icon={<Icon name="alert" />}
         status={
@@ -316,7 +318,7 @@ const IncidentDetail: React.FC = () => {
             <Field label={t('col.status', 'Status')} value={statusLabel('incident', incident.status, tStatus)} />
             <Field label={t('form.workOrder', 'Work order')} value={workOrderValue} />
             <Field label={t('form.action', 'What must be done')} value={incident.action || '—'} />
-            {incident.closed_at && <Field label={t('detail.closedOn', 'Closed on')} value={formatDay(incident.closed_at)} />}
+            {incident.closed_at && <Field label={t('detail.closedOn', 'Closed on')} value={formatDateTime(new Date(incident.closed_at))} />}
             {incident.close_note && <Field label={t('close.note', 'Close note')} value={incident.close_note} />}
             {taskLines.length === 0 && (
               <Field
@@ -407,7 +409,7 @@ const IncidentDetail: React.FC = () => {
       <ConfirmDialog
         open={transitionTo === 'Investigating'}
         tone="default"
-        title={transitionCopy ? transitionCopy.title(incident.type) : t('transition.advance', 'Advance incident?')}
+        title={transitionCopy ? transitionCopy.title(subject) : t('transition.advance', 'Advance incident?')}
         description={transitionCopy?.body ?? ''}
         confirmLabel={transitionCopy?.confirm ?? t('transition.confirm', 'Confirm')}
         loading={transition.isPending}

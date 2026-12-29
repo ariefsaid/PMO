@@ -114,7 +114,7 @@ export const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; /** The co
         <span className="inline-flex flex-wrap items-baseline gap-x-2">
           <span data-testid="contract-value-amount" className="tabular-nums">{project.contract_value == null ? '—'
             : <FigureContent value={formatTileMoney(project.contract_value, project.currency) ?? '—'} exactValue={formatTableMoney(project.contract_value, project.currency) ?? undefined} />}</span>
-          {onEditValue && <button type="button" onClick={onEditValue} className="touch-target text-sm font-medium text-primary-text hover:underline max-sm:hidden">{t('projectDetail.header.changeValueShort', 'Change value')}</button>}
+          {onEditValue && <button type="button" onClick={onEditValue} className="hit-target touch-target text-sm font-medium text-primary-text hover:underline max-sm:hidden">{t('projectDetail.header.changeValueShort', 'Change value')}</button>}
         </span>
       </HeaderFact>
     ),

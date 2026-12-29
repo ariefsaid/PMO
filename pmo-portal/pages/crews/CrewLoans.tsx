@@ -112,7 +112,7 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
       <FormGrid>
         <CrewChoice label={t('crews:loans.homeCrew', 'Home crew')} required value={form.values.home}
           onChange={(v) => { form.setValue('home', v); form.setValue('worker', ''); if (form.values.host === v) form.setValue('host', ''); }}
-          crews={live} placeholder={t('crews:loans.chooseCrew', 'Choose a crew')} id="crew-loan-home-crew" />
+          crews={live} availableOn={{ from: form.values.from, to: form.values.to || null }} placeholder={t('crews:loans.chooseCrew', 'Choose a crew')} id="crew-loan-home-crew" />
         {crews.isLoading && <LookupNote testId="loan-crews-status" tone="status" text={t('crews:loans.crewsLoading', 'Loading crews…')} focusId="crew-loan-home-crew" />}
         {crews.isError && <LookupNote testId="loan-crews-status" tone="alert" text={t('crews:loans.crewsError', 'Crews could not be loaded.')} retry={crews} focusId="crew-loan-home-crew" />}
         {!crews.isLoading && !crews.isError && crews.data && live.length === 0 && (
@@ -130,7 +130,7 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
         {form.values.home && !members.isLoading && !members.isError && members.data && people.length === 0 && (
           <LookupNote testId="loan-people-status" tone="status" text={t('crews:loans.membersNone', 'No one is on this crew right now')} focusId="crew-loan-person" />)}
         <CrewChoice label={t('crews:loans.hostCrew', 'Host crew')} required value={form.values.host} onChange={(v) => form.setValue('host', v)}
-          crews={live.filter((c) => c.id !== form.values.home)} placeholder={t('crews:loans.chooseCrew', 'Choose a crew')} id="crew-loan-host-crew" />
+          crews={live.filter((c) => c.id !== form.values.home)} availableOn={{ from: form.values.from, to: form.values.to || null }} placeholder={t('crews:loans.chooseCrew', 'Choose a crew')} id="crew-loan-host-crew" />
         {form.values.host && hostSchedule.isLoading && <LookupNote testId="loan-schedule-status" tone="status" text={t('crews:loans.scheduleLoading', 'Checking the host crew’s work orders…')} focusId="crew-loan-host-crew" />}
         {form.values.host && hostSchedule.isError && <LookupNote testId="loan-schedule-status" tone="alert" text={t('crews:loans.scheduleError', "The host crew's work orders couldn't be checked, so days without cover can't be shown.")} retry={hostSchedule} focusId="crew-loan-host-crew" />}
         {uncovered.length > 0 && (
@@ -188,6 +188,8 @@ export const CrewLoans: React.FC = () => {
       toast(t('crews:loans.ended', 'Loan ended'), undefined, 'success');
     } catch (err) { setProblem(writeError(err)); }
   };
+  // #2956: the empty state carries the one Lend worker button.
+  const noLoans = !loans.isPending && !loans.isError && (loans.data ?? []).length === 0;
   const columns: Column<CrewLoanRow>[] = [
     { key: 'person', header: t('crews:person', 'Person'), kind: 'primary', rowHeader: true, cell: (l) => workerName(l.worker_id) },
     { key: 'home', header: t('crews:loans.homeCrew', 'Home crew'), cell: (l) => crewName(l.home_crew_id) },
@@ -197,7 +199,7 @@ export const CrewLoans: React.FC = () => {
   ];
   return (
     <Card seam className="mt-6" data-testid="crew-loans">
-      <CardHead actions={canManage ? <Button variant="outline" size="sm" onClick={() => setLending(true)}><Icon name="plus" />{t('crews:loans.lend', 'Lend worker')}</Button> : undefined}>
+      <CardHead actions={canManage && !noLoans ? <Button variant="outline" size="sm" onClick={() => setLending(true)}><Icon name="plus" />{t('crews:loans.lend', 'Lend worker')}</Button> : undefined}>
         {t('crews:loans.title', 'Crew loans')}
       </CardHead>
         {!canManage && (

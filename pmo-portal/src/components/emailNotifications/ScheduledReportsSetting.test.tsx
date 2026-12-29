@@ -85,6 +85,30 @@ describe('AC-SCH-011 scheduled reports in the email card', () => {
     await waitFor(() => expect(sched.setEnabled).toHaveBeenCalledWith('r1', false));
   });
 
+  it.each(['card', 'page'] as const)('#3854 the row names who gets the report, on the %s', async (place) => {
+    sched.list.mockResolvedValue([{ ...REPORT, recipientRoles: ['Finance', 'Executive'], recipientUserIds: ['u1', 'gone'] }]);
+    if (place === 'card') renderUi();
+    else render(
+      <I18nextProvider i18n={i18n('en')}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <ImpersonationProvider realRole="Admin"><ToastProvider><ScheduledReportsSetting standalone /></ToastProvider></ImpersonationProvider>
+        </QueryClientProvider>
+      </I18nextProvider>,
+    );
+    expect(await screen.findByText('Sent to: Finance, Executive, Sari, 1 person')).toBeInTheDocument();
+  });
+
+  it('#3854 a report sent to roles only shows them without reading the people', async () => {
+    renderUi();
+    expect(await screen.findByText('Sent to: Finance')).toBeInTheDocument();
+    expect(sched.recipientOptions).not.toHaveBeenCalled();
+  });
+
+  it('#3854 in Bahasa Indonesia the row names the readers', async () => {
+    renderUi('Admin', 'id');
+    expect(await screen.findByText('Dikirim ke: Finance')).toBeInTheDocument();
+  });
+
   it('lists an hourly schedule with its time window', async () => {
     sched.list.mockResolvedValue([{ ...REPORT, frequency: 'hourly', intervalHours: 1, endTime: '17:00' }]);
     renderUi();

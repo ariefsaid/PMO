@@ -31,7 +31,8 @@ describe('TimesheetGrid', () => {
   it('renders per-cell aria-labels "{project}, {day} hours" so cells are screen-reader addressable', () => {
     render(<TimesheetGrid days={days} rows={rows} />);
     // r1 Mon = 8 hours
-    const cell = screen.getByLabelText('Eastfield Logistics Park, Project level, No discipline, Mon hours');
+    // #2086: a label on an element with no role is not announced, so the cell is a named group.
+    const cell = screen.getByRole('group', { name: 'Eastfield Logistics Park, Project level, No discipline, Mon hours' });
     expect(cell).toHaveTextContent('8');
   });
 

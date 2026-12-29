@@ -209,6 +209,15 @@ describe('project procurement tab', () => {
     expect(screen.getByText('1 for you')).toBeInTheDocument();
   });
 
+  it('#2135: the row title keeps its text and has a 24px hit area that the title line does not clip', () => {
+    procState.data = [procurement('proc-1', 'Requested', { title: 'ultrasonic probes' })];
+    renderTab('Project Manager');
+    const open = screen.getByRole('button', { name: 'Open ultrasonic probes' });
+    expect(open).toHaveClass('hit-target');
+    expect(open.className).not.toMatch(/line-clamp|truncate|overflow-hidden/);
+    expect(open.closest('div')).toHaveClass('[&>span:first-child]:py-1', '[&>span:first-child]:-my-1');
+  });
+
   it('opens the shared drawer from a row and shows the category, budget position, timeline, and documents', async () => {
     procState.data = [procurement('proc-1', 'Requested', { title: 'ultrasonic probes' })];
     detailState.data = {

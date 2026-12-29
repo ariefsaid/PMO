@@ -96,6 +96,9 @@ describe('StockSetup screen states (AC-STK-032)', () => {
     renderPage();
     expect(await screen.findByText('No units yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add the first unit' })).toBeInTheDocument();
+    // #2956: one create action; the page's Options menu stays.
+    expect(screen.queryByRole('button', { name: 'New unit' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Options' })).toBeInTheDocument();
   });
 
   it('AC-STK-032 an error shows a retry and no zero rows', async () => {
