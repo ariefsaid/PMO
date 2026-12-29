@@ -323,7 +323,7 @@ const MyTasks: React.FC = () => {
   const sourceTaskIds = openTaskId && !pageTaskIds.includes(openTaskId) ? [...pageTaskIds, openTaskId] : pageTaskIds;
   const { data: sourceIssues } = useTaskSourceIssues(sourceTaskIds);
   const { data: linkedRecords } = useTaskLinkedRecords(
-    pageRows.filter((task) => recordLinkOf({ procurement_id: task.procurement_id ?? null, expense_claim_id: task.expense_claim_id ?? null, material_request_id: task.material_request_id ?? null })).map((task) => task.id),
+    pageRows.filter((task) => recordLinkOf({ procurement_id: task.procurement_id ?? null, expense_claim_id: task.expense_claim_id ?? null, material_request_id: task.material_request_id ?? null, expiry_document_id: task.expiry_document_id ?? null })).map((task) => task.id),
   );
 
   const columns = React.useMemo<Column<MyTask>[]>(() => [

@@ -12,7 +12,7 @@ export type TaskStatus = Enums<'task_status'>;
 export type TaskPriority = Enums<'task_priority'>;
 export type TaskDependencyRow = Tables<'task_dependencies'>;
 
-type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order';
+type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order' | 'expiry_document_id';
 
 /** The project tab shares task components with full reads but omits three source fields. */
 export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
@@ -68,6 +68,8 @@ export interface TaskInput {
   procurement_id?: string | null;
   expense_claim_id?: string | null;
   material_request_id?: string | null;
+  /** #3850: the expiry document the task follows (one open task per document). */
+  expiry_document_id?: string | null;
 }
 
 /** The structure fields an edit (PM/Exec/Admin) supplies. project_id/org_id are never patched. */
@@ -95,6 +97,7 @@ export interface TaskPatch {
   procurement_id?: string | null;
   expense_claim_id?: string | null;
   material_request_id?: string | null;
+  expiry_document_id?: string | null;
 }
 
 /** Shape of a PostgREST/Postgres error we surface (only the fields we read). */
@@ -413,6 +416,7 @@ export async function createTask(input: TaskInput): Promise<TaskRow> {
       ...(input.procurement_id ? { procurement_id: input.procurement_id } : {}),
       ...(input.expense_claim_id ? { expense_claim_id: input.expense_claim_id } : {}),
       ...(input.material_request_id ? { material_request_id: input.material_request_id } : {}),
+      ...(input.expiry_document_id ? { expiry_document_id: input.expiry_document_id } : {}),
     })
     .select()
     .single();
@@ -546,6 +550,7 @@ export async function updateTask(id: string, patch: TaskPatch, projectId?: strin
   if (patch.procurement_id !== undefined) next.procurement_id = patch.procurement_id; // null clears (#2587)
   if (patch.expense_claim_id !== undefined) next.expense_claim_id = patch.expense_claim_id;
   if (patch.material_request_id !== undefined) next.material_request_id = patch.material_request_id;
+  if (patch.expiry_document_id !== undefined) next.expiry_document_id = patch.expiry_document_id;
   const { data, error } = await supabase.from('tasks').update(next).eq('id', id).select('id');
   if (error) throwWrite(error);
   assertWriteLanded(data, 'Task not found or you do not have permission to edit it.');
@@ -684,6 +689,7 @@ export interface MyTask {
   procurement_id?: string | null;
   expense_claim_id?: string | null;
   material_request_id?: string | null;
+  expiry_document_id?: string | null;
   closed_by_record_type?: string | null;
   closed_by_record_status?: string | null;
 }
@@ -699,7 +705,7 @@ export interface MyTask {
 export async function listMyTasks(userId: string, client: typeof supabase = supabase, signal?: AbortSignal): Promise<MyTask[]> {
   const data = await fetchAllPages((from, to) => client
     .from('tasks')
-    .select('id, name, status, proof_required, assignee_id, project_id, meeting_id, work_order_id, start_date, end_date, priority, archived_at, procurement_id, expense_claim_id, material_request_id, closed_by_record_type, closed_by_record_status, work_order:work_orders!tasks_work_order_id_fkey(wo_number,title), project:projects!tasks_project_id_fkey(name, short_name)')
+    .select('id, name, status, proof_required, assignee_id, project_id, meeting_id, work_order_id, start_date, end_date, priority, archived_at, procurement_id, expense_claim_id, material_request_id, expiry_document_id, closed_by_record_type, closed_by_record_status, work_order:work_orders!tasks_work_order_id_fkey(wo_number,title), project:projects!tasks_project_id_fkey(name, short_name)')
     .eq('assignee_id', userId)
     .is('tombstoned_at', null)
     .order('created_at', { ascending: true })
@@ -723,6 +729,7 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     procurement_id?: string | null;
     expense_claim_id?: string | null;
     material_request_id?: string | null;
+    expiry_document_id?: string | null;
     closed_by_record_type?: string | null;
     closed_by_record_status?: string | null;
     project: { name: string; short_name?: string | null } | null;
@@ -748,27 +755,30 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     procurement_id: t.procurement_id ?? null,
     expense_claim_id: t.expense_claim_id ?? null,
     material_request_id: t.material_request_id ?? null,
+    expiry_document_id: t.expiry_document_id ?? null,
     closed_by_record_type: t.closed_by_record_type ?? null,
     closed_by_record_status: t.closed_by_record_status ?? null,
   }));
 }
 
 // ── #2587: tasks that follow a linked record ─────────────────────────────────────────────────────────────────
-export type RecordLinkType = 'procurement' | 'expense_claim' | 'material_request';
+export type RecordLinkType = 'procurement' | 'expense_claim' | 'material_request' | 'expiry_document';
 
-const LINK_COLUMN: Record<RecordLinkType, 'procurement_id' | 'expense_claim_id' | 'material_request_id'> = {
+const LINK_COLUMN: Record<RecordLinkType, 'procurement_id' | 'expense_claim_id' | 'material_request_id' | 'expiry_document_id'> = {
   procurement: 'procurement_id',
   expense_claim: 'expense_claim_id',
   material_request: 'material_request_id',
+  expiry_document: 'expiry_document_id',
 };
 
 /** The single record a task row follows, or null. */
 export function recordLinkOf(
-  t: Pick<TaskRow, 'procurement_id' | 'expense_claim_id' | 'material_request_id'>,
+  t: Pick<TaskRow, 'procurement_id' | 'expense_claim_id' | 'material_request_id'> & { expiry_document_id?: string | null },
 ): { type: RecordLinkType; id: string } | null {
   if (t.procurement_id) return { type: 'procurement', id: t.procurement_id };
   if (t.expense_claim_id) return { type: 'expense_claim', id: t.expense_claim_id };
   if (t.material_request_id) return { type: 'material_request', id: t.material_request_id };
+  if (t.expiry_document_id) return { type: 'expiry_document', id: t.expiry_document_id };
   return null;
 }
 

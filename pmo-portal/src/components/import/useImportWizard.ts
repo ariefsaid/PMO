@@ -164,7 +164,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
   const parseGeneration = useRef(0);
   // Its own counter: a parse starting or finishing never drops the existing-keys read, nor the read a parse.
   const existingGeneration = useRef(0);
-  useEffect(() => () => { parseGeneration.current++; }, []);
+  useEffect(() => () => { parseGeneration.current++; existingGeneration.current++; }, []);
   const [progress, setProgress] = useState<CommitProgress>({ done: 0, total: 0 });
   const [result, setResult] = useState<ImportResult | null>(null);
 

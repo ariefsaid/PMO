@@ -96,6 +96,7 @@ describe('useMyTasks excludes tombstoned rows (C5c)', () => {
         // #2587: an ordinary task carries no record link and no closing reason.
         procurement_id: null,
         expense_claim_id: null,
+        expiry_document_id: null,
         material_request_id: null,
         closed_by_record_type: null,
         closed_by_record_status: null,
