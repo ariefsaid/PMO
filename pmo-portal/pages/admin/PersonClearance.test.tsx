@@ -197,7 +197,7 @@ describe('#3159 several items in one action', () => {
     await userEvent.clear(within(dialog).getByLabelText(/Date done/));
     await userEvent.type(within(dialog).getByLabelText(/Date done/), '2026-11-02');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(h.saveStates).toHaveBeenCalledWith('p1', ['i1', 'i3'], { done_on: '2026-11-02', expires_on: null, note: null }));
+    await waitFor(() => expect(h.saveStates).toHaveBeenCalledWith('p1', ['i1', 'i3'], { done_on: '2026-11-02', expires_on: null, note: null, expected_on: null }));
     expect(h.saveState).not.toHaveBeenCalled();
   });
   it('AC-CLR-020 selects every open item at once, and leaves a done item and a document-tied item out', async () => {
@@ -212,6 +212,26 @@ describe('#3159 several items in one action', () => {
     expect(screen.getByRole('button', { name: 'Record 2 selected' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Select Item C' })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Select Item D' })).toBeNull();
+  });
+  it('#3870 recording waiting items as done together clears their expected dates, and the done rows no longer show one', async () => {
+    let rows = [
+      row({ item_id: 'i1', name: 'Item A', state: 'waiting', expected_on: '2026-12-10' }),
+      row({ item_id: 'i2', name: 'Item B', state: 'waiting', expected_on: '2026-12-12' }),
+    ];
+    h.checklist.mockImplementation(async () => rows);
+    // Like the database update, only the fields that are sent change; the rest keep their old value.
+    h.saveStates.mockImplementation(async (_person: string, ids: string[], input: Record<string, unknown>) => {
+      rows = rows.map((r) => (ids.includes(r.item_id) ? { ...r, ...input, state: 'done' } : r));
+    });
+    renderAt(<PersonClearance />);
+    expect(await screen.findByText('Expected 10 Dec 2026')).toBeInTheDocument();
+    expect(screen.getByText('Expected 12 Dec 2026')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all open items' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Record 2 selected' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }));
+    expect(await screen.findAllByText('Done')).toHaveLength(2);
+    expect(screen.queryByText(/^Expected /)).toBeNull();
+    expect(h.saveStates).toHaveBeenCalledWith('p1', ['i1', 'i2'], expect.objectContaining({ expected_on: null }));
   });
   it('AC-CLR-020 a read-only role sees no checkboxes', async () => {
     h.canEdit = false;
