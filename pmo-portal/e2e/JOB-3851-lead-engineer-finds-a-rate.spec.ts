@@ -33,6 +33,11 @@ test('JOB-3851 the lead engineer finds one rate by name on a later page and clea
       org_id: org.id, item_id: target.id, variant_id: variant.id, rate: 100 + i * 10, effective_from: '2026-01-01',
     }))));
 
+    // RC-001 has twelve yearly rates at one location: two more than the list shows first.
+    ok('yearly rates', await db.from('rate_catalogue_rates').insert(Array.from({ length: 12 }, (_, i) => ({
+      org_id: org.id, item_id: items.find((item) => item.item_code === code(1))!.id, variant_id: variants[0].id, rate: 200 + i, effective_from: `${2014 + i}-01-01`,
+    }))));
+
     await lead.signIn(page);
     await page.goto(`/projects/${project.id}/contract`);
     await page.getByRole('button', { name: 'Rate catalogue', exact: true }).click();
@@ -54,5 +59,14 @@ test('JOB-3851 the lead engineer finds one rate by name on a later page and clea
     await catalogue.getByRole('searchbox', { name: 'Search by item code or name' }).fill('');
     await expect(catalogue.getByText('45 items · showing 1–20')).toBeVisible({ timeout: 30_000 });
     await expect(catalogue.getByRole('rowheader', { name: /RC-001/ })).toBeVisible();
+
+    // The newest rate shows first. The older ones open with "Older rates", and "Newest rates" goes back.
+    await expect(catalogue.getByTestId('rate-line')).toHaveCount(10);
+    await expect(catalogue.getByTestId('rate-line').first()).toContainText('$211.00');
+    await catalogue.getByRole('button', { name: 'Older rates' }).click();
+    await expect(catalogue.getByTestId('rate-line')).toHaveCount(2, { timeout: 30_000 });
+    await expect(catalogue.getByTestId('rate-line').last()).toContainText('$200.00');
+    await catalogue.getByRole('button', { name: 'Newest rates' }).click();
+    await expect(catalogue.getByTestId('rate-line').first()).toContainText('$211.00', { timeout: 30_000 });
   } finally { removeJobOrganization(org.id); await lead.remove(); await manager.remove(); }
 });
