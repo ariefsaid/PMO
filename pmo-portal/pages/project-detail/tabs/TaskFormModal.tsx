@@ -99,13 +99,15 @@ interface TaskFormModalProps {
   onRetryWorkOrders?: () => void;
   /** 2879: the Project Administrator may require proof on a NEW work-order task (the database admits it on insert only). */
   canRequireProof?: boolean;
+  /** #3847: may the viewer add a dependency to a NEW task (the database refuses other creators one). */
+  canSetDependencies?: boolean;
   /** FR-CUA-070 breadth (review fix #4): the edit-modal save is an external write origin — its
    *  pending-push state surfaces in the modal (pushing while saving / push-failed when the save is
    *  rejected and the modal stays open). Idle for create + PMO-owned. */
   pendingPushState?: PendingPushState;
   onClose: () => void;
-  /** `subtasks`: the named subtask rows typed in the form, saved with the task in one request (#2807). */
-  onCreate: (input: TaskInput, subtasks: SubtaskDraft[]) => Promise<void>;
+  /** `subtasks`: the named subtask rows typed in the form, saved with the task in one request (#2807). `dependsOn`: the tasks it waits for, when any were picked (#3847). */
+  onCreate: (input: TaskInput, subtasks: SubtaskDraft[], dependsOn?: string[]) => Promise<void>;
   onUpdate: (id: string, patch: TaskPatch, deps: DepDelta, subtasks: SubtaskDraft[]) => Promise<void>;
   onError: (err: unknown) => void;
 }
@@ -127,6 +129,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   canStructure = false,
   canLinkWorkOrder = false,
   canRequireProof = false,
+  canSetDependencies = false,
   pendingPushState = IDLE_PENDING_PUSH,
   onClose,
   onCreate,
@@ -227,10 +230,15 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   }));
   const selectedMilestone = milestoneOptions.find((o) => o.value === milestoneId) ?? null;
 
+  // #3847: many tasks share one name (the standard checks), so each is told apart by its work order.
+  const taskWorkOrder = (id: string) => {
+    const order = workOrders.find((w) => w.id === allTasks.find((x) => x.id === id)?.work_order_id);
+    return order && (order.wo_number ? `${order.wo_number} · ${order.title}` : order.title);
+  };
   // Dependency candidates: other tasks on this project, not already a dependency, not self.
   const depCandidates: ComboboxOption[] = allTasks
     .filter((t) => t.id !== task?.id && !deps.includes(t.id))
-    .map((t) => ({ value: t.id, label: t.name }));
+    .map((t) => ({ value: t.id, label: t.name, sub: taskWorkOrder(t.id) }));
   const taskName = (id: string) => allTasks.find((t) => t.id === id)?.name ?? id;
 
   const errorSummary = [
@@ -286,7 +294,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             namedDrafts(drafts),
           );
         } else {
-          await onCreate({
+          const input: TaskInput = {
             project_id: projectId,
             ...base,
             milestone_id: milestoneId,
@@ -294,7 +302,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             ...((canStructure || canLinkWorkOrder || fixedWorkOrderId) && workOrderId ? { work_order_id: workOrderId } : {}),
             ...((canStructure || canRequireProof) && proofRequired ? { proof_required: true } : {}),
             ...(canStructure && taskGroupId ? { task_group_id: taskGroupId } : {}),
-          }, namedDrafts(drafts));
+          };
+          await (deps.length ? onCreate(input, namedDrafts(drafts), deps) : onCreate(input, namedDrafts(drafts)));
         }
         safeTrack(() => trackJobDone('PM-9'));
       } catch (err) {
@@ -501,8 +510,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
         />
       </FormSection>
 
-      {/* Dependencies — only when editing an existing task (need its id + the sibling list). */}
-      {isEdit && (
+      {/* Dependencies — on an existing task, and on a new one for whoever may add them (#3847). */}
+      {(isEdit || canSetDependencies) && (
         <FormSection legend={t('projectDetail.tasks.form.dependsOnLegend', 'Depends on')}>
           {deps.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -515,7 +524,10 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             <ul className="flex flex-col gap-1.5">
               {deps.map((d) => (
                 <RemovableListItem key={d}>
-                  <span className="min-w-0 flex-1 truncate">{taskName(d)}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {taskName(d)}
+                    {taskWorkOrder(d) && <span className="text-muted-foreground">{` · ${taskWorkOrder(d)}`}</span>}
+                  </span>
                   <Button
                     type="button"
                     variant="ghost"

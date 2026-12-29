@@ -50,8 +50,8 @@ const { listState, drawdownState, mutations, lineState, boqState, quantityMutati
 
 // #1457: the invoice-overdue figure is bounded by the org's business day (fixed here per test file).
 vi.mock('@/src/components/tasks/WorkOrderOpenTasks', () => ({ WorkOrderOpenTasks: () => null }));
-const checksState = vi.hoisted(() => ({ data: [] as { name: string; status: string }[] }));
-vi.mock('@/src/hooks/useWorkOrderChecks', () => ({ useWorkOrderChecks: () => ({ data: checksState.data }) }));
+const checksState = vi.hoisted(() => ({ data: [] as { name: string; status: string }[], isPending: false }));
+vi.mock('@/src/hooks/useWorkOrderChecks', () => ({ useWorkOrderChecks: () => ({ data: checksState.isPending ? undefined : checksState.data, isPending: checksState.isPending }) }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({
   useFxOrgDay: () => ({ day: '2026-06-01', isPending: false, isError: false, retry: vi.fn() }),
 }));
@@ -160,7 +160,7 @@ const renderTab = (role: Role = 'Project Manager', initialEntry = '/') => {
 };
 
 beforeEach(() => {
-  checksState.data = [];
+  checksState.data = []; checksState.isPending = false;
   listState.data = [];
   listState.isPending = false;
   listState.isFetching = false;
@@ -446,6 +446,16 @@ describe('authorization (UX gate; the RPCs are the authority)', () => {
     expect(screen.getByTestId('wo-issue-open-checks')).toHaveTextContent('Still open: Permit checked');
     await user.click(screen.getByRole('button', { name: /Issue work order/i }));
     expect(mutations.transition.mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it('#3847 the list\'s Issue confirm stays disabled with a loading line until the checks have loaded', async () => {
+    listState.data = [row()];
+    checksState.isPending = true;
+    const user = userEvent.setup();
+    renderTab();
+    await user.click(screen.getByRole('button', { name: /^Issue$/i }));
+    expect(screen.getByText('Loading the checks…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Issue work order/i })).toBeDisabled();
   });
 
   it('requires a current decision while an issue confirmation is open', async () => {

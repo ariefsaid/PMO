@@ -633,6 +633,7 @@
   "checks": {
     "title": "Pemeriksaan sebelum terbit",
     "error": "Pemeriksaan tidak dapat dimuat.",
+    "loading": "Memuat pemeriksaan…",
     "empty": "Belum ada pemeriksaan.",
     "allDone": "Semua {{count}} selesai",
     "openCount": "{{open}} dari {{count}} terbuka",

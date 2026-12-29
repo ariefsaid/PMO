@@ -677,6 +677,14 @@ describe('createTaskTree', () => {
     expect(rows.slice(1).every((r) => r.milestone_id === 'm1' && r.task_group_id === 'g1')).toBe(true);
   });
 
+  it('#3847: keeps the id the caller chose for the root, so a dependency can be added to it', async () => {
+    h.result.value = { data: null, error: null };
+    await createTaskTree({ ...root, id: 'chosen' }, null, [d('A')], place);
+    const rows = h.calls.insert[0] as { id: string; parent_task_id: string | null }[];
+    expect(rows[0].id).toBe('chosen');
+    expect(rows[1].parent_task_id).toBe('chosen');
+  });
+
   it('AC-TREE-U05: an externally-owned project writes parent first and reports how many landed when one fails', async () => {
     ext.route = 'external';
     ext.dispatch.mockResolvedValueOnce({ externalRecordId: 'x', canonical: { id: 'x', name: 'A', status: 'To Do' } }).mockRejectedValueOnce(new AppError('boom', '500'));

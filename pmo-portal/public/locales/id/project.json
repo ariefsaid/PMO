@@ -1425,7 +1425,9 @@
         "moveUp": "Naikkan"
       },
       "toast": {
-        "moved": "Tugas dipindahkan"
+        "moved": "Tugas dipindahkan",
+        "createdWithoutDependencies": "Tugas dibuat, tetapi tidak semua dependensi tersimpan",
+        "addDependenciesAgain": "Buka \"{{task}}\", pilih Ubah, lalu tambahkan lagi."
       },
       "addGrouping": "Tambah grup",
       "groupBy": {

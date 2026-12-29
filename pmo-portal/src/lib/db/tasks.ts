@@ -452,7 +452,7 @@ export async function createTaskTree(
   place: { project_id: string; milestone_id: string | null; task_group_id?: string | null },
 ): Promise<void> {
   const rows: TaskInput[] = [];
-  const rootId = root ? crypto.randomUUID() : parentId;
+  const rootId = root ? root.id ?? crypto.randomUUID() : parentId;
   if (root) rows.push({ ...root, id: rootId! });
   const walk = (list: SubtaskDraft[], parent: string | null) => {
     for (const d of list) {
