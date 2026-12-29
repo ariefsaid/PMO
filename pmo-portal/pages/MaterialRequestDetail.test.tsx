@@ -48,8 +48,8 @@ vi.mock('@/src/hooks/useStock', () => ({
 // The record carries its work order and project names; these list reads must not be asked for them.
 vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: (id?: string) => ({ data: id ? { id: 'w', wo_number: 'WO-WRONG', title: 'list read' } : undefined }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: (on = true) => ({ data: on ? [{ id: 'p', name: 'List read', short_name: null, code: null }] : undefined }) }));
-vi.mock('@/src/hooks/useUsers', () => ({
-  useUsers: () => ({ data: [{ id: 'u-author', full_name: 'Eli Engineer' }, { id: 'u-approver', full_name: 'Pia Manager' }, { id: 'u-away', full_name: 'Finn Away' }] }),
+vi.mock('@/src/hooks/useProfileNames', () => ({
+  useProfileNames: () => ({ data: [{ id: 'u-author', full_name: 'Eli Engineer' }, { id: 'u-approver', full_name: 'Pia Manager' }, { id: 'u-away', full_name: 'Finn Away' }] }),
 }));
 vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: undefined }), useProjectIdentitiesByIds: () => ({ data: undefined }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1' } }) }));

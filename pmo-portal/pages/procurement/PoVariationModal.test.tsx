@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   users: { data: [{ id: 'u2', full_name: 'Project approver' }] },
 }));
 vi.mock('@/src/hooks/useSubcontract', () => ({ useVariationRoute: () => h.route }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => h.users }));
 
 import PoVariationModal from './PoVariationModal';
 

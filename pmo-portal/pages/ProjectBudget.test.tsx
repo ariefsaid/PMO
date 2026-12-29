@@ -130,7 +130,7 @@ vi.mock('@/src/hooks/useBudget', () => ({
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => procurementsState }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => positionState }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: (opts?: { enabled?: boolean }) => { userReadGate.enabled = opts?.enabled !== false; return { data: [], isPending: false }; } }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: (enabled = true) => { userReadGate.enabled = enabled; return { data: [], isPending: false }; } }));
 vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false }) }));
 vi.mock('@/src/lib/repositories/budgetProjection', () => ({
   fetchActiveBudgetCategoryPhasing: vi.fn().mockResolvedValue({ years: {}, unphased: {} }),

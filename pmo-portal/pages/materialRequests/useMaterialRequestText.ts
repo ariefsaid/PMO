@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { formatDay } from '@/src/lib/format';
-import { useUsers } from '@/src/hooks/useUsers';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { materialRequestRefusal, type MaterialRequestRefusal, type MaterialRequestStatus, type StepStatus } from '@/src/lib/repositories/materialRequests';
 
 /** Static label maps (no computed keys, so the catalogue extractor sees every string). */
@@ -32,7 +32,7 @@ export function useLabels() {
 
 /** id -> display name from the org directory; an unknown id shows an em dash, never a raw uuid. */
 export function useUserNames(): (id: string | null | undefined) => string {
-  const { data } = useUsers();
+  const { data } = useProfileNames();
   const byId = useMemo(() => new Map((data ?? []).map((u) => [u.id, u.full_name])), [data]);
   return (id) => (id ? byId.get(id) ?? '—' : '—');
 }
