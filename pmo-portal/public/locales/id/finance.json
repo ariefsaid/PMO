@@ -1342,5 +1342,27 @@
     "overview": "Ringkasan",
     "invoiceSections": "Bagian invoice",
     "receiptSections": "Bagian penerimaan"
+  },
+  "budgetRecords": {
+    "loadFailed": "Catatan tidak dapat dibaca",
+    "ledgerNote": "Angka Terpakai berasal dari buku besar akuntansi. Buku besar dapat memuat jumlah tanpa catatan di sini, sehingga total catatan ini bisa berbeda dari Terpakai.",
+    "unlisted": "{{amount}} dari Terpakai tidak memiliki catatan yang dapat Anda buka di sini, misalnya biaya alat.",
+    "none": "Belum ada pengeluaran di kategori ini.",
+    "doNotAddUp": "Total catatan ini tidak sama dengan Terpakai.",
+    "table": "Catatan sumber pengeluaran {{category}}",
+    "timeTitle": "Biaya waktu per perintah kerja",
+    "timeNote": "Biaya waktu dihitung dari jam kerja yang dicatat. Biaya ini tidak ditambahkan ke Terpakai.",
+    "kind": {
+      "claim": "Klaim biaya",
+      "invoice": "Faktur pemasok",
+      "purchase": "Pembelian",
+      "stock": "Dokumen stok",
+      "time": "Perintah kerja"
+    },
+    "record": "Catatan",
+    "amount": "Jumlah",
+    "showAll": "Tampilkan semua catatan",
+    "allYears": "Catatan ditampilkan untuk semua tahun sekaligus.",
+    "open": "Lihat catatan"
   }
 }

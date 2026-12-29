@@ -65,6 +65,7 @@ export const LinkedRecordLine: React.FC<LinkedRecordLineProps> = ({ task, linked
       {linked?.label && linked.recordId ? (
         <Link
           to={recordPath(link.type, linked.recordId)}
+          data-return-open="linked-record"
           className="font-medium text-primary-text underline-offset-2 hover:underline"
           aria-label={t('linkedRecord.open', 'Open {{type}} {{label}}', { type: typeLabel, label: linked.label })}
         >

@@ -1339,5 +1339,27 @@
     "overview": "Overview",
     "invoiceSections": "Invoice sections",
     "receiptSections": "Receipt sections"
+  },
+  "budgetRecords": {
+    "loadFailed": "The records could not be read",
+    "ledgerNote": "Spent comes from the accounting ledger. The ledger can hold amounts with no record here, so these records may not add up to Spent.",
+    "unlisted": "{{amount}} of Spent has no record you can open here, such as an equipment charge.",
+    "none": "Nothing is spent in this category yet.",
+    "doNotAddUp": "These records do not add up to Spent.",
+    "table": "Records behind the {{category}} spending",
+    "timeTitle": "Time cost by work order",
+    "timeNote": "Time cost comes from recorded hours. It is not added to Spent.",
+    "kind": {
+      "claim": "Expense claim",
+      "invoice": "Supplier invoice",
+      "purchase": "Purchase",
+      "stock": "Stock document",
+      "time": "Work order"
+    },
+    "record": "Record",
+    "amount": "Amount",
+    "showAll": "Show all records",
+    "allYears": "The records are listed for all years together.",
+    "open": "See the records"
   }
 }
