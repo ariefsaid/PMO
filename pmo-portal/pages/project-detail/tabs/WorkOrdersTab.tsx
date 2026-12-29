@@ -1,8 +1,9 @@
 import { BillingReconciliation } from './BillingReconciliation';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Figure, TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Combobox, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -16,6 +17,7 @@ import { formatCurrency, formatNumberExact, formatNumberWhole, currencySymbol } 
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import {
   isOverCommitmentRefusal,
+  type WorkOrderPatch,
   type WorkOrderRow,
   type WorkOrderStatus,
 } from '@/src/lib/db/workOrders';
@@ -108,11 +110,31 @@ export interface WorkOrdersTabProps {
   projectStatus?: string | null;
 }
 
+/** What a message calls a work order: our number, or its title until it has one. */
+const orderName = (row: Pick<WorkOrderRow, 'wo_number' | 'title'>): string => row.wo_number ?? row.title;
+
+/** The labels of the fields an edit changed, as one phrase: "End date, client reference". Undefined when none changed. */
+function changedFields(row: WorkOrderRow, patch: WorkOrderPatch, t: TFunction): string | undefined {
+  const fields: [unknown, unknown, string][] = [
+    [row.title, patch.title, t('projectDetail.workOrderForm.title', 'Title')],
+    [row.client_po_number, patch.clientPoNumber, t('projectDetail.workOrderForm.clientPoNumber', 'Client reference')],
+    [row.description, patch.description, t('projectDetail.workOrderForm.description', 'Scope')],
+    [row.order_date, patch.orderDate, t('projectDetail.workOrderForm.orderDate', 'Order date')],
+    [row.start_date, patch.startDate, t('projectDetail.workOrderForm.startDate', 'Start date')],
+    [row.end_date, patch.endDate, t('projectDetail.workOrderForm.endDate', 'End date')],
+    [row.area_id, patch.areaId, t('projectDetail.workOrderForm.area', 'Area')],
+    [row.group_id, patch.groupId, t('projectDetail.workOrderForm.group', 'Group')],
+  ];
+  const labels = fields.filter(([before, after]) => after !== undefined && (before ?? null) !== (after ?? null)).map(([, , label]) => label);
+  return labels.length === 0 ? undefined : labels.map((label, index) => (index === 0 ? label : label.charAt(0).toLocaleLowerCase() + label.slice(1))).join(', ');
+}
+
 const ORDER_STATUSES: readonly WorkOrderStatus[] = ['Draft', 'Issued', 'Closed', 'Cancelled'];
 
 const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => void }> = ({ projectId, currency, clientId = null, focusWorkOrderId = null, autoInvoiceWorkOrderId = null, projectManagerId = null, projectName = '', projectStatus = null, showOrderList = true, onNeedLists }) => {
   const { t } = useTranslation('project');
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const may = usePermission();
   const { currentUser } = useAuth();
   const { toast } = useToast();
@@ -360,6 +382,16 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   const requestedActionOrderId = searchParams.get('wo');
   const requestedActionAcceptanceId = searchParams.get('acceptance');
   const actionHandled = useRef(false);
+  // #3846: an action that started on the order list or on the work order's page goes back there once its last dialog closes.
+  // The customer-PO drawer lives in the address, so `held` keeps the trip waiting until that drawer is closed by hand.
+  const [returnTo, setReturnTo] = useState<{ path: string; held: boolean } | null>(null);
+  const releaseReturn = () => setReturnTo((current) => current && { ...current, held: false });
+  const actionOpen = Boolean(formFor || valueFor || pending || overCommit || linesFor || bastFor || withdrawFor || confirmFor || claimFor || evidenceFor);
+  useEffect(() => {
+    if (!returnTo || returnTo.held || actionOpen) return;
+    setReturnTo(null);
+    navigate(returnTo.path, { replace: true });
+  }, [returnTo, actionOpen, navigate]);
   useEffect(() => {
     if (!requestedOrderAction || !requestedActionOrderId || actionHandled.current || isPending) return;
     if (requestedOrderAction === 'issue' && isFetching) return;
@@ -371,6 +403,8 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     actionHandled.current = true;
     const next = new URLSearchParams(searchParams);
     next.delete('action');
+    next.delete('from');
+    if (requestedOrderAction === 'po' && row && !isError) { next.set('open', row.id); next.set('openType', 'workOrder'); }
     setSearchParams(next, { replace: true });
     if (!row || isError) {
       setAutoInvoiceNote(t('projectDetail.workOrders.actionUnavailable', 'This work order action is unavailable here.'));
@@ -419,10 +453,14 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
       setClaimFor(row);
       opened = true;
     } else if (requestedOrderAction === 'po') {
-      openPoDrawer(row);
+      setPoDrawerFor(row);
       opened = true;
     }
 
+    const from = searchParams.get('from');
+    const id = encodeURIComponent(row.id);
+    const path = from === 'orders' ? `/projects/${encodeURIComponent(projectId)}/orders?wo=${id}` : from === 'wo' ? `/work-orders/${id}` : null;
+    if (opened && path) setReturnTo({ path, held: requestedOrderAction === 'po' });
     if (!opened) setAutoInvoiceNote(t('projectDetail.workOrders.actionUnavailable', 'This work order action is unavailable here.'));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot entry point; the selected row and gates are read together.
   }, [requestedOrderAction, requestedActionOrderId, requestedActionAcceptanceId, isPending, isFetching, isError, rows, lines.isPending, lines.isError, boq.isPending, boq.isError, projectBilling.isPending, projectBilling.isError, claimsQuery.isPending, acceptancesQuery.isPending]);
@@ -435,15 +473,37 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   };
 
   const runUpdate = async (id: string, patch: Parameters<typeof update.mutateAsync>[0]['patch']) => {
+    const before = rows.find((candidate) => candidate.id === id);
     await update.mutateAsync({ id, patch });
-    toast(t('projectDetail.workOrders.toast.updated', 'Work order updated'), patch.title, 'success');
+    toast(t('projectDetail.workOrders.toast.edited', '{{number}} changed', { number: before?.wo_number ?? patch.title ?? before?.title }),
+      before ? changedFields(before, patch, t) : undefined, 'success');
     setFormFor(undefined);
   };
 
   const runSetValue = async (input: Parameters<typeof setValue.mutateAsync>[0]) => {
     await setValue.mutateAsync(input);
-    toast(t('projectDetail.workOrders.toast.valueSet', 'Work order value set'), formatCurrency(input.value, currency), 'success');
+    toast(t('projectDetail.workOrders.toast.valueSet', 'Value of {{number}} set', { number: valueFor ? orderName(valueFor) : '' }), formatCurrency(input.value, currency), 'success');
     setValueFor(null);
+  };
+
+  /** Our number is given when the order is issued, so the message reads the row again after the move. */
+  const issuedName = async (row: WorkOrderRow) => {
+    const fresh = (await refetch({ cancelRefetch: false }))?.data;
+    return orderName(fresh?.find((candidate) => candidate.id === row.id) ?? row);
+  };
+
+  // The lines window saves line by line and stays open, so its message waits for the close and counts each saved line once.
+  const savedLines = useRef(new Set<string>());
+  const boqItemOfLine = (id: string) => (lines.data ?? []).find((line) => line.id === id)?.boq_item_id ?? id;
+  const closeLines = () => {
+    if (linesFor && savedLines.current.size > 0) {
+      toast(t('projectDetail.workOrders.toast.allocated', {
+        number: orderName(linesFor), count: savedLines.current.size,
+        defaultValue_one: '{{number}}: {{count}} contract line allocated', defaultValue_other: '{{number}}: {{count}} contract lines allocated',
+      }), undefined, 'success');
+    }
+    savedLines.current.clear();
+    setLinesFor(null);
   };
 
   /** The confirmed status move. An over-ceiling refusal is re-offered; it is never retried automatically. */
@@ -451,11 +511,16 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     if (to === 'Issued' && (!may('transition', 'workOrder') || !canIssue(row.id))) return;
     try {
       await transition.mutateAsync({ id: row.id, to });
-      toast(t('projectDetail.workOrders.toast.transitioned', 'Work order updated'), row.title, 'success');
       setPending(null);
+      if (to === 'Issued') {
+        toast(t('projectDetail.workOrders.toast.issued', '{{number}} issued', { number: await issuedName(row) }), t('projectDetail.workOrders.toast.issuedSub', 'Status: Draft → Issued'), 'success');
+      } else {
+        toast(t('projectDetail.workOrders.toast.transitioned', 'Work order updated'), orderName(row), 'success');
+      }
     } catch (err) {
-      setPending(null);
-      if (to === 'Issued' && isOverCommitmentRefusal(err)) {
+      const overCeiling = to === 'Issued' && isOverCommitmentRefusal(err);
+      if (overCeiling || !returnTo) setPending(null);
+      if (overCeiling) {
         setOverCommit({ row, message: err instanceof Error ? err.message : '' });
         return;
       }
@@ -467,11 +532,11 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     if (!may('transition', 'workOrder') || !canIssue(row.id)) return;
     try {
       await transition.mutateAsync({ id: row.id, to: 'Issued', overCommitAck: true });
-      toast(t('projectDetail.workOrders.toast.issuedOverCeiling', 'Work order issued over the ceiling'), t('projectDetail.workOrders.toast.issuedOverCeilingSub', 'Your acknowledgement is recorded against this work order.'), 'success');
-    } catch (err) {
-      fail(err);
-    } finally {
       setOverCommit(null);
+      toast(t('projectDetail.workOrders.toast.issuedOver', '{{number}} issued over the ceiling', { number: await issuedName(row) }), t('projectDetail.workOrders.toast.issuedOverCeilingSub', 'Your acknowledgement is recorded against this work order.'), 'success');
+    } catch (err) {
+      if (!returnTo) setOverCommit(null);
+      fail(err);
     }
   };
 
@@ -493,10 +558,10 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     try {
       await quantityMutations.withdraw.mutateAsync(withdrawFor.id);
       toast(t('projectTabs:contractQuantities.workOrders.acceptances.toast.withdrawn', 'BAST withdrawn'), undefined, 'success');
-    } catch (err) {
-      fail(err);
-    } finally {
       setWithdrawFor(null);
+    } catch (err) {
+      if (!returnTo) setWithdrawFor(null);
+      fail(err);
     }
   };
 
@@ -918,8 +983,8 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
         canViewBilling={canViewBilling}
         currency={currency}
         projectId={projectId}
-        onClose={() => closeOpenRecord(poDrawerFor.id, 'workOrder')}
-        onEdit={(row) => { closeOpenRecord(row.id, 'workOrder'); setFormFor(row); }}
+        onClose={() => { closeOpenRecord(poDrawerFor.id, 'workOrder'); releaseReturn(); }}
+        onEdit={(row) => { closeOpenRecord(row.id, 'workOrder'); setFormFor(row); releaseReturn(); }}
       />}
 
       {invoiceDrawerFor && <WorkOrderInvoiceDrawer
@@ -1004,10 +1069,10 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
         onClosePercent={() => setPercentOpen(false)}
         onCloseForm={() => setFormFor(undefined)}
         onUpdateOrder={runUpdate}
-        onCloseLines={() => setLinesFor(null)}
-        onCreateLine={async (workOrderId, boqItemId, quantity) => { await quantityMutations.createLine.mutateAsync({ workOrderId, boqItemId, quantity }); }}
-        onUpdateLine={async (id, quantity) => { await quantityMutations.updateLine.mutateAsync({ id, quantity }); }}
-        onDeleteLine={async (id) => { await quantityMutations.deleteLine.mutateAsync(id); }}
+        onCloseLines={closeLines}
+        onCreateLine={async (workOrderId, boqItemId, quantity) => { await quantityMutations.createLine.mutateAsync({ workOrderId, boqItemId, quantity }); savedLines.current.add(boqItemId); }}
+        onUpdateLine={async (id, quantity) => { await quantityMutations.updateLine.mutateAsync({ id, quantity }); savedLines.current.add(boqItemOfLine(id)); }}
+        onDeleteLine={async (id) => { const boqItemId = boqItemOfLine(id); await quantityMutations.deleteLine.mutateAsync(id); savedLines.current.delete(boqItemId); }}
         onCloseBast={() => setBastFor(null)}
         onSaveBast={runPrepare}
         onWithdrawBast={runWithdrawBast}

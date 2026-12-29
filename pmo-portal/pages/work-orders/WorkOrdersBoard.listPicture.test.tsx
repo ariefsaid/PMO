@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 
-const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], canBilling: true, costState: 'shown' as 'shown' | 'hidden', listError: false, error: undefined as unknown, create: true, loading: false }));
+const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], canBilling: true, costState: 'shown' as 'shown' | 'hidden', listError: false, error: undefined as unknown, create: true, loading: false, steps: true }));
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
@@ -28,7 +28,7 @@ vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
   useWorkOrderAcceptances: () => ({ data: [], isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => action !== 'create' || h.create }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, entity: string) => entity === 'billingStage' ? h.steps : action !== 'create' || h.create }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'viewer-1', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => false }));
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false, isFetching: false, refetch: vi.fn() }) }));
@@ -37,6 +37,7 @@ vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => null }));
 
 import { READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
+import { formatDay } from '@/src/lib/format';
 import { WorkOrdersBoard } from './WorkOrdersBoard';
 
 const row = (id: string, title: string, status: DashboardRow['status'], late = 0): DashboardRow => ({
@@ -48,7 +49,7 @@ const renderBoard = (url = '/work-orders') => render(<MemoryRouter initialEntrie
 
 beforeEach(() => {
   window.localStorage.clear();
-  h.canBilling = true; h.costState = 'shown'; h.listError = false; h.error = undefined; h.create = true; h.loading = false;
+  h.canBilling = true; h.costState = 'shown'; h.listError = false; h.error = undefined; h.create = true; h.loading = false; h.steps = true;
   h.rows = [row('wo-1', 'Bridge work', 'Draft', 2), row('wo-2', 'Pump work', 'Issued', 0), row('wo-3', 'Road work', 'Issued', 0)];
 });
 afterEach(() => { window.localStorage.clear(); });
@@ -150,6 +151,51 @@ describe('the drawer', () => {
     expect(within(next).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/work-orders/wo-2');
     await userEvent.click(within(next).getByRole('button', { name: 'Previous row' }));
     expect(await screen.findByRole('dialog', { name: 'Bridge work' })).toBeInTheDocument();
+  });
+});
+
+describe('#3846 the drawer facts: dates and open billing steps', () => {
+  const openDrawer = async (over: Partial<DashboardRow>) => {
+    h.rows = [{ ...row('wo-1', 'Bridge work', 'Issued'), ...over }];
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: /open WO-1.*Bridge work/i }));
+    return within(await screen.findByTestId('work-orders-drawer-facts'));
+  };
+  const fact = (facts: Awaited<ReturnType<typeof openDrawer>>, label: string) => facts.getByText(label).parentElement!.querySelector('dd')!;
+
+  it('puts Start and End after Billed and before Still missing, in the one date format', async () => {
+    const facts = await openDrawer({ start_date: '2026-11-02' });
+    const terms = facts.getAllByRole('term').map((term) => term.textContent);
+    expect(terms.slice(terms.indexOf('Billed'), terms.indexOf('Still missing') + 1)).toEqual(['Billed', 'Start', 'End', 'Still missing']);
+    expect(fact(facts, 'Start')).toHaveTextContent(formatDay('2026-11-02'));
+    expect(fact(facts, 'End')).toHaveTextContent(formatDay('2026-12-10'));
+  });
+  it('shows a dash for a date that is not set', async () => {
+    const facts = await openDrawer({ start_date: null, end_date: null });
+    expect(fact(facts, 'Start')).toHaveTextContent(/^—$/);
+    expect(fact(facts, 'End')).toHaveTextContent(/^—$/);
+  });
+  it('links the open steps to the billing steps of the work order', async () => {
+    const facts = await openDrawer({ openSteps: 3, late: 2 });
+    expect(fact(facts, 'Still missing')).toHaveTextContent('2 late·3 billing steps open');
+    expect(facts.getByRole('link', { name: '3 billing steps open' })).toHaveAttribute('href', '/work-orders/wo-1/billing#billing-steps');
+  });
+  it('says None, without a link, when no step is open', async () => {
+    const facts = await openDrawer({ openSteps: 0, late: 0 });
+    expect(fact(facts, 'Still missing')).toHaveTextContent(/^None$/);
+    expect(facts.queryByRole('link')).toBeNull();
+  });
+  it('leaves the count as it was, without a link, for a role that may not read billing steps', async () => {
+    h.steps = false;
+    const facts = await openDrawer({ openSteps: 3, late: 0 });
+    expect(fact(facts, 'Still missing')).toHaveTextContent(/^3 open$/);
+    expect(facts.queryByRole('link')).toBeNull();
+  });
+  it('gives the link to a role that reads billing steps but no invoices, and still draws it no column', async () => {
+    h.canBilling = false;
+    const facts = await openDrawer({ openSteps: 3, late: 0 });
+    expect(facts.getByRole('link', { name: '3 billing steps open' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /still missing/i, hidden: true })).toBeNull();
   });
 });
 

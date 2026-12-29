@@ -112,6 +112,7 @@ const WorkOrdersTabInClient = (props: React.ComponentProps<typeof WorkOrdersTab>
 );
 
 import { formatDay } from '@/src/lib/format';
+import { findToastAnnouncement, queryToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -148,7 +149,7 @@ const row = (over: Partial<WorkOrderRow> = {}): WorkOrderRow =>
     ...over,
   }) as WorkOrderRow;
 
-const Address = () => <div data-testid="address">{useLocation().search}</div>;
+const Address = () => { const { pathname, search } = useLocation(); return <><div data-testid="address">{search}</div><div data-testid="route">{pathname}{search}</div></>; };
 const renderTab = (role: Role = 'Project Manager', initialEntry = '/') => {
   realRole = role;
   return render(
@@ -784,5 +785,136 @@ describe('#2079 the order and status filters live in the address', () => {
     renderTab('Project Manager', '/?status=Nope&order=gone');
     expect(screen.getByTestId('customer-order-wo-1')).toBeInTheDocument();
     expect(screen.getByTestId('customer-order-wo-2')).toBeInTheDocument();
+  });
+});
+
+describe('#3846 an action from the list returns to where it started and names the work order', () => {
+  const ORDERS = '/projects/p1/orders?wo=wo-1';
+  const arrive = (action: string, from = 'orders') => renderTab('Project Manager', `/projects/p1/contract?wo=wo-1&action=${action}&from=${from}`);
+  const route = () => screen.getByTestId('route').textContent;
+  const LINE = { id: 'line-1', work_order_id: 'wo-1', boq_item_id: 'boq-1', quantity: 5 };
+
+  it('issues, returns to the list, and says the number the order just got', async () => {
+    listState.data = [row()];
+    listState.refetch.mockResolvedValueOnce({ data: [row({ status: 'Issued', wo_number: 'WO-0042' })] });
+    arrive('issue');
+    await userEvent.click(await screen.findByRole('button', { name: 'Issue work order' }));
+    await waitFor(() => expect(route()).toBe(ORDERS));
+    expect(await findToastAnnouncement('status', 'WO-0042 issued')).toHaveTextContent('Status: Draft → Issued');
+  });
+
+  it('uses the title when the order has no number', async () => {
+    listState.data = [row()];
+    arrive('issue');
+    await userEvent.click(await screen.findByRole('button', { name: 'Issue work order' }));
+    await findToastAnnouncement('status', 'Phase 1 fabrication issued');
+  });
+
+  it.each([['orders', ORDERS], ['wo', '/work-orders/wo-1']])('a cancelled action from "%s" returns there without a message', async (from, back) => {
+    listState.data = [row()];
+    arrive('issue', from);
+    const dialog = await screen.findByRole('dialog');
+    expect(route()).toBe('/projects/p1/contract?wo=wo-1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(route()).toBe(back));
+    queryToastAnnouncement('status', /\S/);
+    expect(mutations.transition.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('stays on the Contract tab with the dialog open when the action fails', async () => {
+    listState.data = [row()];
+    mutations.transition.mutateAsync.mockRejectedValueOnce(new AppError('no', '42501'));
+    arrive('issue');
+    await userEvent.click(await screen.findByRole('button', { name: 'Issue work order' }));
+    await findToastAnnouncement('alert', /\S/);
+    expect(screen.getByRole('button', { name: 'Issue work order' })).toBeInTheDocument();
+    expect(route()).toBe('/projects/p1/contract?wo=wo-1');
+  });
+
+  it('waits for the over-ceiling answer before it returns', async () => {
+    listState.data = [row()];
+    listState.refetch.mockResolvedValueOnce({ data: [row({ status: 'Issued', wo_number: 'WO-0042' })] });
+    mutations.transition.mutateAsync.mockRejectedValueOnce(OVER_COMMIT_REFUSAL);
+    arrive('issue');
+    await userEvent.click(await screen.findByRole('button', { name: 'Issue work order' }));
+    const acknowledge = await screen.findByRole('button', { name: 'Acknowledge and issue' });
+    expect(route()).toBe('/projects/p1/contract?wo=wo-1');
+    await userEvent.click(acknowledge);
+    await waitFor(() => expect(route()).toBe(ORDERS));
+    await findToastAnnouncement('status', 'WO-0042 issued over the ceiling');
+  });
+
+  it('edits, returns to the list, and names the fields that changed', async () => {
+    listState.data = [row({ wo_number: 'WO-0042' })];
+    arrive('edit');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(await within(dialog).findByLabelText(/^Title/), ' B');
+    await userEvent.clear(within(dialog).getByLabelText(/^Client reference/));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save work order' }));
+    await waitFor(() => expect(route()).toBe(ORDERS));
+    expect(await findToastAnnouncement('status', 'WO-0042 changed')).toHaveTextContent('Title, client reference');
+  });
+
+  it('keeps the edit window open after a failed save', async () => {
+    listState.data = [row()];
+    mutations.update.mutateAsync.mockRejectedValueOnce(new Error('no'));
+    arrive('edit');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(await within(dialog).findByLabelText(/^Title/), ' B');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save work order' }));
+    await within(dialog).findByTestId('entity-modal-save-error');
+    expect(route()).toBe('/projects/p1/contract?wo=wo-1');
+  });
+
+  it('allocates, returns on Done, and counts the lines that were saved', async () => {
+    listState.data = [row({ wo_number: 'WO-0042' })];
+    boqState.data = [{ id: 'boq-1', item_code: 'A1', description: 'Steel', unit: 'kg', quantity: 100, rate: 10, sort_order: 1 }];
+    lineState.data = [LINE];
+    arrive('allocate');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(await within(dialog).findByRole('tab', { name: /On this/i }));
+    const field = within(dialog).getByRole('textbox', { name: /Steel|A1/ });
+    await userEvent.clear(field);
+    await userEvent.type(field, '7');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(quantityMutations.updateLine.mutateAsync).toHaveBeenCalledWith({ id: 'line-1', quantity: 7 }));
+    expect(route()).toBe('/projects/p1/contract?wo=wo-1');
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(route()).toBe(ORDERS));
+    await findToastAnnouncement('status', 'WO-0042: 1 contract line allocated');
+  });
+
+  it('returns without a message when the lines window closes with nothing saved', async () => {
+    listState.data = [row()];
+    boqState.data = [{ id: 'boq-1', item_code: 'A1', description: 'Steel', unit: 'kg', quantity: 100, rate: 10, sort_order: 1 }];
+    arrive('allocate');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(route()).toBe(ORDERS));
+    queryToastAnnouncement('status', /\S/);
+  });
+
+  it('returns after the customer PO is closed', async () => {
+    listState.data = [row()];
+    arrive('po');
+    const dialog = await screen.findByRole('dialog', { name: 'View customer PO' });
+    expect(route()).toContain('openType=workOrder');
+    await userEvent.click(within(dialog).getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(route()).toBe(ORDERS));
+  });
+
+  it('without a return place the action ends on the Contract tab, as before', async () => {
+    listState.data = [row()];
+    renderTab('Project Manager', '/projects/p1/contract?wo=wo-1&action=issue');
+    await userEvent.click(await screen.findByRole('button', { name: 'Issue work order' }));
+    await findToastAnnouncement('status', 'Phase 1 fabrication issued');
+    expect(route()).toBe('/projects/p1/contract?wo=wo-1');
+  });
+
+  it('says so and stays when the action is not available', async () => {
+    listState.data = [row({ status: 'Issued' })];
+    arrive('edit');
+    expect(await screen.findByText('This work order action is unavailable here.')).toBeInTheDocument();
+    expect(route()).toBe('/projects/p1/contract?wo=wo-1');
   });
 });

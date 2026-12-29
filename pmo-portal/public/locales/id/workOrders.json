@@ -29,10 +29,17 @@
     "hiddenValue": "Nilai pesanan disembunyikan untuk peran Anda. Minta akses kepada administrator.",
     "hiddenFix": "Minta akses kepada administrator",
     "progress": "Kemajuan",
+    "start": "Mulai",
+    "end": "Selesai",
     "helpProgressTitle": "Kemajuan",
     "helpProgressBody": "Bagian baris kontrak yang sudah diterima, berbobot nilai tiap baris.",
     "helpValueTitle": "Nilai pesanan",
     "helpValueBody": "Nilai yang disepakati untuk SPK ini. Disembunyikan untuk peran yang tidak boleh melihat harga."
+  },
+  "drawer": {
+    "stepsLink_one": "{{count}} langkah penagihan terbuka",
+    "stepsLink_other": "{{count}} langkah penagihan terbuka",
+    "none": "Tidak ada"
   },
   "recordFrame": {
     "reports": "Laporan harian untuk perintah kerja ini.",
@@ -75,7 +82,15 @@
       "planned": "Rencana",
       "actual": "Aktual",
       "summary": "Kurva kemajuan perintah kerja: aktual {{actual}}, rencana {{planned}} pada {{date}}."
-    }
+    },
+    "placement": "Lokasi dan penempatan",
+    "area": "Area",
+    "group": "Grup",
+    "checkIn": "Area check-in",
+    "notSet": "Belum diatur",
+    "radius": "Radius {{m}} m",
+    "change": "Ubah",
+    "setUp": "Atur"
   },
   "costs": {
     "title": "Biaya",

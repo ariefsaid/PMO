@@ -29,10 +29,17 @@
     "hiddenValue": "Order value is hidden for your role. Ask an administrator for access.",
     "hiddenFix": "Ask an administrator for access",
     "progress": "Progress",
+    "start": "Start",
+    "end": "End",
     "helpProgressTitle": "Progress",
     "helpProgressBody": "The share of contract lines accepted so far, weighted by the value of each line.",
     "helpValueTitle": "Order value",
     "helpValueBody": "The agreed value of this work order. It is hidden for roles that may not see prices."
+  },
+  "drawer": {
+    "stepsLink_one": "{{count}} billing step open",
+    "stepsLink_other": "{{count}} billing steps open",
+    "none": "None"
   },
   "recordFrame": {
     "reports": "Daily reports for this work order.",
@@ -75,7 +82,15 @@
       "planned": "Planned",
       "actual": "Actual",
       "summary": "Work-order progress curve: actual {{actual}}, planned {{planned}} on {{date}}."
-    }
+    },
+    "placement": "Site and placement",
+    "area": "Area",
+    "group": "Group",
+    "checkIn": "Check-in area",
+    "notSet": "Not set",
+    "radius": "Radius {{m}} m",
+    "change": "Change",
+    "setUp": "Set up"
   },
   "costs": {
     "title": "Costs",

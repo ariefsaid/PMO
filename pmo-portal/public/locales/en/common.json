@@ -2211,11 +2211,8 @@
       },
       "toast": {
         "created": "Draft work order created",
-        "issuedOverCeiling": "Work order issued over the ceiling",
         "issuedOverCeilingSub": "Your acknowledgement is recorded against this work order.",
-        "transitioned": "Work order updated",
-        "updated": "Work order updated",
-        "valueSet": "Work order value set"
+        "transitioned": "Work order updated"
       }
     },
     "loadError": {
