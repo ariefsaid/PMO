@@ -2,9 +2,9 @@
 -- AC-MJE-020: the three journal tables are read-only to clients, Finance-or-above only, own org only.
 -- AC-MJE-001 (server half), AC-MJE-002: balance and account refusals at submit; a second approver who did not
 -- write the journal (owner ruling: every journal, any Finance-or-above non-author).
--- FR-MJE-020/-021/-022/-023/-024/-025/-116; desk-journal setup refusal (owner ruling 4).
+-- FR-MJE-020/-021/-022/-023/-025/-031/-032/-116; desk-journal setup refusal (owner ruling 4).
 begin;
-select plan(78);
+select plan(84);
 
 -- ── Fixtures (table owner) ──────────────────────────────────────────────────────────────────────
 insert into organizations (id, name) values
@@ -169,6 +169,24 @@ select lives_ok($$ select submit_journal((select id from j)) $$, 'FR-MJE-021 a b
 select pg_temp.owner();
 select is((select status::text from journal_entries where id = (select id from j)), 'submitted', 'FR-MJE-021 the journal is submitted');
 
+-- ── FR-MJE-031: the approver question is answered for the signed-in user only ───────────────────
+select pg_temp.act('08950000-0000-0000-0000-0000000000a1');
+select is(may_approve_journal((select id from j)), false, 'FR-MJE-031 the maker asks and is told no');
+select throws_ok($$ select journal_approver_allows((select id from j), '08950000-0000-0000-0000-0000000000a3') $$, '42501', null,
+  'FR-MJE-031 a signed-in user cannot ask the approver question about another member');
+select throws_ok($$ select journal_org_sole_member('08950000-0000-0000-0000-000000000001', '08950000-0000-0000-0000-0000000000a1') $$, '42501', null,
+  'FR-MJE-031 a signed-in user cannot call the sole-member count');
+select pg_temp.act('08950000-0000-0000-0000-0000000000a3');
+select is(may_approve_journal((select id from j)), true, 'FR-MJE-031 the same question from Finance C, who did not write it, is answered yes');
+select pg_temp.owner();
+select results_eq($$ select pg_get_function_identity_arguments(oid) from pg_proc
+                      where proname = 'may_approve_journal' and pronamespace = 'public'::regnamespace $$,
+  $$ values ('p_journal_id uuid'::text) $$, 'FR-MJE-031 may_approve_journal has one form, and it takes no approver id');
+select is((select count(*)::int from (values ('anon'), ('authenticated')) r(role),
+             (values ('public.journal_approver_allows(uuid,uuid)'), ('public.journal_org_sole_member(uuid,uuid)')) f(fn)
+            where has_function_privilege(r.role, f.fn, 'execute')), 0,
+  'FR-MJE-031 neither client role holds execute on the approver predicate or the sole-member count');
+
 -- ── AC-MJE-002: a second approver who did not write it ─────────────────────────────────────────
 select pg_temp.act('08950000-0000-0000-0000-0000000000a1');
 select throws_ok($$ select approve_journal((select id from j)) $$, '42501', null, 'AC-MJE-002 the maker cannot approve their journal');
@@ -177,13 +195,13 @@ select throws_ok($$ select approve_journal((select id from j)) $$, '42501', null
 select pg_temp.act('08950000-0000-0000-0000-0000000000a4');
 select throws_ok($$ select approve_journal((select id from j)) $$, '42501', null, 'AC-MJE-002 a Project Manager cannot approve');
 select pg_temp.act('08950000-0000-0000-0000-0000000000a3');
-select throws_ok($$ select return_journal((select id from j), '  ') $$, '22023', null, 'FR-MJE-022 a return needs a reason');
-select lives_ok($$ select return_journal((select id from j), 'Wrong account') $$, 'FR-MJE-022 a non-author returns the journal with a reason');
+select throws_ok($$ select return_journal((select id from j), '  ') $$, '22023', null, 'FR-MJE-032 a return needs a reason');
+select lives_ok($$ select return_journal((select id from j), 'Wrong account') $$, 'FR-MJE-032 a non-author returns the journal with a reason');
 select pg_temp.owner();
 select results_eq($$ select status::text, return_reason from journal_entries where id = (select id from j) $$,
-  $$ values ('draft'::text, 'Wrong account'::text) $$, 'FR-MJE-022 a returned journal is a draft and keeps the reason');
+  $$ values ('draft'::text, 'Wrong account'::text) $$, 'FR-MJE-032 a returned journal is a draft and keeps the reason');
 select pg_temp.act('08950000-0000-0000-0000-0000000000a1');
-select lives_ok($$ select submit_journal((select id from j)) $$, 'FR-MJE-022 the maker resubmits');
+select lives_ok($$ select submit_journal((select id from j)) $$, 'FR-MJE-032 the maker resubmits');
 select pg_temp.act('08950000-0000-0000-0000-0000000000a3');
 select lives_ok($$ select approve_journal((select id from j)) $$, 'AC-MJE-002 Finance C, who did not write it, approves');
 select pg_temp.owner();
@@ -239,10 +257,10 @@ select pg_temp.owner();
 select is((select held_reason from journal_entries where memo = 'Unlinked project'), 'posted in the ledger on 2026-12-01, not 2026-11-15',
   'FR-MJE-116 a held journal keeps the reason');
 
--- ── FR-MJE-024/-025: reversal ───────────────────────────────────────────────────────────────────
+-- ── FR-MJE-025: reversal ───────────────────────────────────────────────────────────────────
 select pg_temp.act('08950000-0000-0000-0000-0000000000a2');
 select throws_like($$ select request_journal_reversal(id, '2026-11-20', 'x') from journal_entries where memo = 'Unbalanced' $$,
-  '%only a posted journal%', 'FR-MJE-024 a draft cannot be reversed');
+  '%only a posted journal%', 'FR-MJE-025 a draft cannot be reversed');
 create temp table r (id uuid) on commit drop;
 grant all on r to authenticated, service_role;
 insert into r select request_journal_reversal((select id from j), '2026-11-20', 'Charged twice');
