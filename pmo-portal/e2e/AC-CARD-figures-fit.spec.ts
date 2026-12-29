@@ -38,13 +38,17 @@ async function invoices() {
     ...base, id: `00000000-0000-4000-8000-00000000a0${i}`, amount, erp_outstanding_amount: amount, invoice_date: await orgDay(due - 30), erp_due_date: await orgDay(due), si_number: `SYN-${key}`,
   })));
 }
-/** Supplier invoices ready to pay for the supplier age cards, aged by the day the supplier invoice was recorded. */
+/**
+ * Supplier invoices ready to pay for the supplier age cards. The Payables page ages a purchase by the earliest `invoice_date` of its
+ * non-voided `procurement_invoices` rows (`supplierInvoiceDate`), and owes the sum of their `amount`. A purchase with no invoice date has
+ * no age, so the page draws no bucket for it: the first version of this fixture set only `vendor_invoiced_at`, which the page never reads.
+ */
 async function procurements() {
   const base = { project_id: null, vendor_id: null, currency: 'IDR', status: 'Vendor Invoiced', title: 'Synthetic supplier invoice', payments: [], project: null, vendor: null, requested_by: null };
   const cases = [[-10, AMOUNTS.notDue], [-45, AMOUNTS.d1_30], [-75, AMOUNTS.d31_60], [-120, AMOUNTS.over90]] as const;
   return Promise.all(cases.map(async ([age, amount], i) => {
     const at = `${await orgDay(age)}T00:00:00Z`;
-    return { ...base, id: `00000000-0000-4000-8000-00000000b0${i}`, total_value: amount, vendor_invoiced_at: at, updated_at: at, procurement_invoices: [{ amount }] };
+    return { ...base, id: `00000000-0000-4000-8000-00000000b0${i}`, total_value: amount, vendor_invoiced_at: at, updated_at: at, procurement_invoices: [{ amount, invoice_date: await orgDay(age), voided_at: null }] };
   }));
 }
 
