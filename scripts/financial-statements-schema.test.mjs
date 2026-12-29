@@ -192,10 +192,10 @@ test('#2978 a report digest is calculated once, in the shared validator', () => 
   assert.ok(validated > 0 && stage.indexOf("v_hash := v_report->'provenance'->>'rawSha256'") > validated,
     'staging reads the digest only after the validator proved it');
 
-  const handler = publish.match(/\n    exception when others then\n[\s\S]*?\n    end;/)?.[0] ?? '';
+  const handler = publish.match(/\n {4}exception when others then\n[\s\S]*?\n {4}end;/)?.[0] ?? '';
   assert.equal(digests(publish), 1, 'publication holds one digest call of its own');
   assert.equal(digests(handler), 1, 'and it runs only after a refusal');
-  assert.match(handler, /'staged native report integrity check failed' using errcode='55000';\n      end if;\n      raise;/,
+  assert.match(handler, /'staged native report integrity check failed' using errcode='55000';\n {6}end if;\n {6}raise;/,
     'an altered report keeps its own refusal; every other refusal is raised again unchanged');
   assert.equal((publish.match(/public\._erp_statement_report_validate\(/g) ?? []).length, 2,
     'fresh and retained reports both pass the validator');
