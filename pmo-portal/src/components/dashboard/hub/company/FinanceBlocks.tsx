@@ -12,8 +12,9 @@ import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import { useCompanyCollections } from '@/src/hooks/useCompanyCollections';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useFinancePosition } from '@/src/hooks/useFinancePosition';
-import { usePayablesPosition } from '@/src/lib/finance/payablesPosition';
+import { currencyAmountsText, usePayablesPosition } from '@/src/lib/finance/payablesPosition';
 import { AccountingSnapshotsSection } from '@/src/components/dashboard/AccountingSnapshotsSection';
+import { CurrencyAmounts } from '@/src/components/finance/CurrencyAmounts';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
 import { formatTableMoney } from '@/src/lib/format';
 import { budgetSpendKnown } from './financeData';
@@ -22,14 +23,14 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { BudgetReviewRow } from '@/src/lib/db/dashboard';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 
-import { calendarAgeDays, supplierInvoiceDate } from '@/src/lib/finance/financePosition';
+import { calendarAgeDays, supplierInvoiceDate, type CurrencyTotals } from '@/src/lib/finance/financePosition';
 
 /** Supplier invoices ready to pay: supplier · procurement · unpaid · invoice age. Blank columns drop out by themselves. */
 /** On a phone a finance table's rows stack as cards (about 600px for a few rows): loading holds that height. */
 import { PHONE_TABLE_HOLD } from './phoneTableHold';
 export { PHONE_TABLE_HOLD };
 
-export function ReadyToPayCard({ rows, pending, error, retry, unpaidOf, today }: { rows: ProcurementWithRefs[]; pending: boolean; error: boolean; retry: () => void; unpaidOf: (row: ProcurementWithRefs) => number | null; today: string | null }) {
+export function ReadyToPayCard({ rows, pending, error, retry, unpaidOf, today }: { rows: ProcurementWithRefs[]; pending: boolean; error: boolean; retry: () => void; unpaidOf: (row: ProcurementWithRefs) => number | CurrencyTotals | null; today: string | null }) {
   const { t } = useTranslation('dashboard');
   // Invoice age is the Payables page's: days since the supplier's invoice date, on the organisation's day (unknown stays blank).
   const invoiceAgeDays = (row: ProcurementWithRefs) => calendarAgeDays(supplierInvoiceDate(row), today);
@@ -38,7 +39,7 @@ export function ReadyToPayCard({ rows, pending, error, retry, unpaidOf, today }:
   const columns: Column<ProcurementWithRefs>[] = [
     { key: 'procurement', header: t('dashboard:hub.company.procurement', 'Procurement'), rowHeader: true, cell: (row) => <span className="font-medium">{row.title}</span>, exportValue: (row) => row.title },
     { key: 'supplier', header: t('dashboard:hub.company.supplier', 'Supplier'), cell: (row) => row.vendor?.name ?? null, exportValue: (row) => row.vendor?.name ?? '' },
-    { key: 'amount', header: t('dashboard:hub.company.unpaid', 'Unpaid'), kind: 'money', align: 'num', cell: (row) => { const unpaid = unpaidOf(row); return unpaid === null ? null : formatTableMoney(unpaid, row.currency); }, exportValue: (row) => unpaidOf(row) ?? '' },
+    { key: 'amount', header: t('dashboard:hub.company.unpaid', 'Unpaid'), kind: 'money', align: 'num', cell: (row) => { const unpaid = unpaidOf(row); return unpaid === null ? null : typeof unpaid === 'number' ? formatTableMoney(unpaid, row.currency) : <CurrencyAmounts cents={unpaid} />; }, exportValue: (row) => { const unpaid = unpaidOf(row); return unpaid === null ? '' : typeof unpaid === 'number' ? unpaid : currencyAmountsText(unpaid); } },
     { key: 'age', header: t('home.invoiceAge', 'Invoice age'), align: 'num', cell: (row) => { const days = invoiceAgeDays(row); return days === null ? null : t('home.days', { count: days, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' }); }, exportValue: (row) => invoiceAgeDays(row) ?? '' },
   ];
   return (

@@ -29,8 +29,8 @@ describe('S14 home supplier figures', () => {
         { id: 'paid', status: 'Paid', currency: 'USD' },
       ] as ProcurementWithRefs[];
       state.documents = [
-        { procurementId: 'linked', doctype: 'Purchase Invoice', grandTotal: amount(200), outstanding: amount(120) },
-        { procurementId: 'mixed', doctype: 'Purchase Invoice', grandTotal: amount(30), outstanding: amount(10) },
+        { procurementId: 'linked', doctype: 'Purchase Invoice', grandTotal: amount(200), outstanding: amount(120), currency: 'EUR' },
+        { procurementId: 'mixed', doctype: 'Purchase Invoice', grandTotal: amount(30), outstanding: amount(10), currency: 'USD' },
       ];
       const old = withLinkedSupplierInvoices(buildFinancePosition({ invoices: [], payments: [], procurements: rows, today: '2026-11-30', canApproveDraft: () => false }), state.documents as ErpPurchaseRow[]);
       const homeRows = rows.filter((row) => row.status === 'Vendor Invoiced').map(({ id, title, status, currency, vendor, procurement_invoices, payments }) => ({
@@ -48,4 +48,10 @@ describe('S14 home supplier figures', () => {
       expect(result.current(homeRows[4])).toBe(hidden ? null : 0);
     });
   }
+  it('#2191: gives a linked invoice in another currency per currency, in cents, not as a figure in the purchase currency', () => {
+    const row = { id: 'drifted', status: 'Vendor Invoiced', currency: 'USD', procurement_invoices: [], payments: [] } as unknown as ProcurementWithRefs;
+    state.documents = [{ procurementId: 'drifted', doctype: 'Purchase Invoice', grandTotal: 200, outstanding: 120, currency: 'EUR' }];
+    const { result } = renderHook(() => useSupplierUnpaid(true, [row]));
+    expect(result.current(row)).toEqual({ EUR: 12_000 });
+  });
 });

@@ -53,6 +53,14 @@ describe('#2544 ReadyToPayCard export rows', () => {
     ]);
   });
 
+  it('#2191 a balance in another currency than the purchase shows and exports under its own currency', async () => {
+    withRouter(<ReadyToPayCard rows={[proc('a')]} pending={false} error={false} retry={() => {}} unpaidOf={() => ({ USD: 6_200_000 })} today="2026-10-27" />);
+    expect(screen.getByText('$62,000')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const [exported, columns] = exportXlsx.mock.calls[0] as [ProcurementWithRefs[], ExportCol[]];
+    expect(columns.find((column) => column.key === 'amount')!.exportValue!(exported[0])).toBe('USD 62000');
+  });
+
   it('#2544 an erroring or loading card offers no export', () => {
     const { unmount } = withRouter(<ReadyToPayCard rows={[proc('a')]} pending={false} error retry={() => {}} unpaidOf={() => 1} today="2026-10-27" />);
     expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
