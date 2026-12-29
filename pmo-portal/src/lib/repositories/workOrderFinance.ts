@@ -19,9 +19,9 @@ import {
 } from '@/src/lib/db/workOrderFinance';
 import { listProjectWorkOrders } from '@/src/lib/db/workOrders';
 import { parseBillingRows, listWorkOrderBilling, type WorkOrderBillingRow } from '@/src/lib/db/workOrderBilling';
+import { readPackEarnedBilled, type PackEarnedRow } from '@/src/lib/db/earnedBilled';
 import { parseProjectFinances, getProjectFinances } from '@/src/lib/db/revenue';
 import { rollupProject, type CostAmountLine, type PlanLine, type ProjectRollup, type PvaWorkOrder, type SplitPercent } from '@/src/lib/workOrderPlanVsActual';
-import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { wrap } from './repositoryErrors';
 
@@ -104,11 +104,7 @@ export function assemble(
 }
 
 /** Independent source failures retain the single-project read contract. */
-async function loadMany(ids: readonly string[]): Promise<Record<string, ProjectPlanVsActual | Error>> {
-  if (ids.length === 0) return {};
-  const { data, error } = await supabase.rpc('get_projects_plan_actual_sources', { p_project_ids: [...ids] });
-  if (error) throw toAppError(error);
-  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new AppError('Malformed project sources', 'malformed-response');
+async function assembleMany(ids: readonly string[], data: Record<string, unknown>): Promise<Record<string, ProjectPlanVsActual | Error>> {
   const result: Record<string, ProjectPlanVsActual | Error> = {};
   for (const id of ids) {
     try {
@@ -139,13 +135,25 @@ async function loadMany(ids: readonly string[]): Promise<Record<string, ProjectP
   return result;
 }
 
+/** The Finance report's earned rows, project names and the roll-up of each project (#3356). */
+export interface PackEarnedBilled {
+  rows: PackEarnedRow[];
+  names: Record<string, string>;
+  /** A project whose own sources failed holds the error, so the other projects keep their figures. */
+  rollups: Record<string, ProjectPlanVsActual | Error>;
+}
+
 export const workOrderFinanceRepository = {
   /** The project's cost records as the money read returns them; none when the database refuses the caller. */
   projectCostLines: (projectId: string): Promise<CostAmountLine[]> => wrap(() => listProjectCostAmounts(projectId).catch((err) => {
     if (isRefused(err)) return [];
     throw err;
   })),
-  projectsPlanVsActual: (ids: readonly string[]) => wrap(() => loadMany(ids)),
+  /** One request; every project still uses the project tab's parsers and rollup. */
+  packEarnedBilled: (): Promise<PackEarnedBilled> => wrap(async () => {
+    const { rows, names, sources } = await readPackEarnedBilled();
+    return { rows, names, rollups: await assembleMany([...new Set(rows.map((r) => r.projectId))], sources) };
+  }),
   dashboardCosts: (projectIds: readonly string[] | null) => wrap(async () => {
     try {
       return await getDashboardWorkOrderCosts(projectIds);
