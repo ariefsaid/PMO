@@ -34717,6 +34717,13 @@
           "ordinal": 21,
           "description": "The number and title of the reference document when the transfer was sent.",
           "select": true
+        },
+        {
+          "name": "material_request_id",
+          "udt_name": "uuid",
+          "ordinal": 22,
+          "description": "The approved material request of the same work order that this transfer answers; null = none named.",
+          "select": true
         }
       ]
     },
@@ -44093,6 +44100,16 @@
         "p_rate",
         "p_numerator",
         "p_denominator"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "calendar_phases",
+      "arguments": "p_from date, p_to date",
+      "argumentNames": [
+        "p_from",
+        "p_to"
       ],
       "execute": true
     },
