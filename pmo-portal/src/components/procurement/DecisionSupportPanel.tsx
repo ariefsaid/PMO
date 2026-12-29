@@ -37,7 +37,7 @@ import { useProjectBudget } from '@/src/hooks/useBudget';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { PIPELINE_STATUSES } from '@/src/lib/db/projectTransitions';
 import { projectBudgetUsedPercent } from '@/src/lib/projectFinances';
-import { wholeBudgetInputs } from '@/src/lib/budget/wholeBudgetInputs';
+import { readingInCents, wholeBudgetInputs } from '@/src/lib/budget/wholeBudgetInputs';
 import { useProjectCommittedSpend, useProjectReservedSpend } from '@/src/hooks/useProcurements';
 import { usePermission } from '@/src/auth/usePermission';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
@@ -263,7 +263,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
     .join(', ');
   const reserved = reservedQ.data ?? 0; // TOTAL reserved (incl. this case if applicable)
   // ONE reading feeds Left and Budget used, so a failed refetch never shows a Budget used number beside "Not known".
-  const reading = positions.isError ? undefined : positions.data?.[scopedProjectId];
+  const reading = positions.isError ? undefined : readingInCents(positions.data?.[scopedProjectId]);
   const inputs = wholeBudgetInputs(reading, committed, projectCurrency);
   // null = open orders not known; spent null = only spending not known.
   const spendingKnown = inputs !== null && inputs.spent !== null;
@@ -298,7 +298,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   const leftLabel = t('decisionSupport.leftAfterPurchase', 'Left after this purchase');
   const leftTooltip = t('decisionSupport.leftAfterPurchaseTooltip', 'Budget minus recorded spending, open orders, reserved requests and this purchase, each counted once, before tax.');
   // The figures Left is made of, in the order it subtracts them (plain-string labels; each layout dresses them).
-  type Part = { key: string; label: string; value: string; sub?: string; exactValue?: string; failed?: boolean };
+  type Part = { key: string; label: string; value: React.ReactNode; sub?: string; exactValue?: string; failed?: boolean };
   const procurementPart: Part = {
     key: 'procurement',
     label: t('decisionSupport.thisProcurement', 'Procurement total'),
@@ -325,7 +325,12 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   const budgetUsedPart: Part | null = budgetUsedPct !== null ? {
     key: 'budgetUsed',
     label: t('decisionSupport.budgetUsed', 'Budget used'),
-    value: `${formatNumberExact(budgetUsedPct)}%`,
+    // The percent is rounded, so the spent amount sits beside it and the figures add up. The pair wraps between the two.
+    value: (
+      <span className="inline-flex flex-wrap gap-x-2">
+        <span>{formatNumberExact(budgetUsedPct)}%</span>{' '}<span>{formatCurrency(Number(reading?.spent), budgetCurrency)}</span>
+      </span>
+    ),
     sub: t('decisionSupport.budgetUsedBasis', 'Recorded spending, before tax'),
   } : budgetUsedReadFailed ? {
     key: 'budgetUsed',
@@ -405,8 +410,9 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   ) : null;
   // The parts Left is made of, as one row of figures in the money block's style (label, amount, one caption).
   const partsList = (
-    // Narrow (phone, drawer): ledger rows, label left and amount right. Wide: five figures in one row.
-    <dl data-testid="budget-impact-parts" className="grid grid-cols-1 @3xl:grid-cols-5 @3xl:gap-x-6">
+    // Narrow (phone, drawer): ledger rows, label left and amount right. Wide: one row with a column for each figure shown.
+    <dl data-testid="budget-impact-parts" style={{ '--parts': recordParts.length } as React.CSSProperties}
+      className="grid grid-cols-1 @3xl:grid-cols-[repeat(var(--parts),minmax(0,1fr))] @3xl:gap-x-6">
       {recordParts.map((part) => (
         <div key={part.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-baseline gap-x-6 border-b border-border py-2 first:pt-0 last:border-b-0 last:pb-0 @3xl:grid-cols-1 @3xl:border-b-0 @3xl:py-0">
           <dt className="text-control font-medium text-foreground">{part.label}</dt>

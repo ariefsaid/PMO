@@ -227,7 +227,7 @@ describe('AC-IXD-PROC-W5-2b — loading state', () => {
     budgetState.isPending = true;
     renderPanel({ projectId: 'proj-1', totalValue: 48000, projectName: 'HQ Fit-Out' });
     expect(screen.getByText(/budget impact/i)).toBeInTheDocument();
-    expect(document.querySelectorAll('.skel').length).toBeGreaterThan(0);
+    expect(screen.getByRole('img', { name: 'Loading budget impact' })).toBeInTheDocument();
     expect(screen.queryByText(/this procurement/i)).not.toBeInTheDocument();
   });
 
@@ -235,7 +235,7 @@ describe('AC-IXD-PROC-W5-2b — loading state', () => {
     budgetState.data = 1200000;
     committedState.isPending = true;
     renderPanel({ projectId: 'proj-1', totalValue: 48000, projectName: 'HQ Fit-Out' });
-    expect(document.querySelectorAll('.skel').length).toBeGreaterThan(0);
+    expect(screen.getByRole('img', { name: 'Loading budget impact' })).toBeInTheDocument();
     expect(screen.queryByText(/this procurement/i)).not.toBeInTheDocument();
   });
 
@@ -423,14 +423,15 @@ describe('AC-IXD-PROC-W5-2f — heading + the one budget bar', () => {
     expect(tileValue(/^left after this purchase$/i).textContent).toMatch(/\$321\b/);
   });
 
-  it('2057: past the budget the bar is full and carries the destructive tone', () => {
+  it('2057: past the budget the bar is full and the panel says by how much', () => {
     budgetState.data = 1000;
     orders(900);
     reservedState.data = 0;
     renderPanel({ projectId: 'proj-1', totalValue: 300, projectName: 'HQ Fit-Out', status: 'Requested' });
     const bar = screen.getByRole('progressbar');
     expect(bar).toHaveAttribute('aria-valuenow', '100');
-    expect(bar.querySelector('.bg-destructive')).not.toBeNull();
+    expect(screen.getByText('Committed, including this purchase: 120%')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Over budget.*\$200 over the budget after this purchase/);
   });
 });
 
@@ -512,14 +513,14 @@ describe('AC-RB-004 — Left = Budget − Spending − Open orders − Reserved'
     renderPanel({ projectId: 'p1', totalValue: 0, projectName: 'X', status: 'Requested' });
     expect(screen.queryByText(/other currencies/)).not.toBeInTheDocument();
   });
-  it('AC-RB-004: Left tile uses neg tone when negative', () => {
+  it('AC-RB-004: a negative Left reads as a minus amount and as over budget', () => {
     budgetState.data = 1000;
     orders(800);
     reservedState.data = 400; // left = -200
     renderPanel({ projectId: 'p1', totalValue: 0, projectName: 'X', status: 'Requested' });
     const neg = tileValue(/^left after this purchase$/i);
-    expect(neg.textContent).toMatch(/-?\$200/);
-    expect(neg.className).toMatch(/destructive/);
+    expect(neg.textContent).toBe('-$200');
+    expect(screen.getByRole('status')).toHaveTextContent(/Over budget.*\$200 over the budget/);
   });
 
   it('FR-L10N-020: every figure renders in the passed-in currency, not USD', () => {
@@ -615,7 +616,7 @@ describe('AC-RB-010 — loading state (reserved read pending)', () => {
     orders(0);
     reservedState.isPending = true;
     renderPanel({ projectId: 'p1', totalValue: 10, projectName: 'X', status: 'Requested' });
-    expect(document.querySelectorAll('.skel').length).toBeGreaterThan(0);
+    expect(screen.getByRole('img', { name: 'Loading budget impact' })).toBeInTheDocument();
     expect(screen.queryByText(/this procurement/i)).not.toBeInTheDocument();
   });
 });
@@ -785,7 +786,7 @@ describe('AC-RB-015 — Left after this purchase counts the whole budget', () =>
     renderPanel({ ...primary(), captionInTooltip: true });
     const tile = tileOf(/^left after this purchase/i);
     expect(within(tile).getByText('After spending, orders and reserved')).toBeInTheDocument();
-    expect(tile.querySelector('.sr-only')?.textContent).toMatch(/each counted once/);
+    expect(tile).toHaveTextContent(/each counted once/);
     expect(within(tile).getByText('$25')).toBeInTheDocument();
   });
 
@@ -890,11 +891,10 @@ describe('AC-RB-015 — over budget (the Cascade case)', () => {
     return { projectId: 'p1', totalValue: 440, projectName: 'Cascade', status: 'Requested' as const };
   };
 
-  it('en: Left −$980 in the neg tone, one advisory with $980, caption 198% never saying "Budget used"; the tile keeps the header 104%', () => {
+  it('en: Left −$980, one advisory with $980, caption 198% never saying "Budget used"; the tile keeps the header 104%', () => {
     renderPanel(cascade());
     const left = tileValue(/^left after this purchase$/i);
     expect(left.textContent).toMatch(/-\$980\b/);
-    expect(left.className).toMatch(/destructive/);
     expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(screen.getByRole('status').textContent).toMatch(/Over budget.*\$980 over the budget after this purchase/);
     const bar = screen.getByRole('progressbar');
@@ -1191,6 +1191,63 @@ describe('quality 1+2 — one reading, one strip', () => {
   });
 
 
+});
+
+describe('#2457 — the panel shows figures an approver can use', () => {
+  const asked = { projectId: 'p1', totalValue: 25, projectName: 'X', status: 'Requested' as const };
+  const usedPart = () => screen.getByText('Budget used').parentElement as HTMLElement;
+
+  it('recorded spending with fractions of a cent is rounded, and every figure is still shown', () => {
+    primary();
+    positionState.reading = reading({ spent: '500.004', openCommitment: '400.0049' });
+    renderPanel(asked);
+    expect(screen.queryByText(/comparison unavailable/i)).not.toBeInTheDocument();
+    expect(within(tileOf(/^left after this purchase$/i)).getByText('$25')).toBeInTheDocument();
+    expect(within(tileOf(/^budget used$/i)).getByText('50%')).toBeInTheDocument();
+    expect(within(tileOf(/^budget used$/i)).getByText('$500')).toBeInTheDocument();
+    expect(within(tileOf(/^open orders$/i)).getByText('$400')).toBeInTheDocument();
+  });
+
+  it.each(['', 'NaN', 'n/a'])('spending that cannot be read (%j) still shows no budget figure', (spent) => {
+    primary();
+    positionState.reading = reading({ spent });
+    renderPanel(asked);
+    expect(screen.getByText('Budget comparison unavailable for these amounts.')).toBeInTheDocument();
+    expect(screen.queryByText(/[$%]/)).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])('a fractional percent has the spent amount beside it, so the figures add up (record page=%s)', (bare) => {
+    budgetState.data = 1000;
+    orders(400, 504);
+    reservedState.data = 50;
+    renderPanel({ ...asked, bare });
+    // 50.4% of the budget reads 50%; 1,000 − 504 − 400 − 50 − 25 = 21
+    const used = usedPart();
+    expect(within(used).getByText('50%')).toBeInTheDocument();
+    expect(within(used).getByText('$504')).toBeInTheDocument();
+    expect(within(used).getByText('Recorded spending, before tax')).toBeInTheDocument();
+    expect(screen.getByText('$21')).toBeInTheDocument();
+  });
+
+  it('the spent amount still shows when open orders are not known', () => {
+    primary();
+    committedState.commitmentSource = 'not-tracked';
+    renderPanel(asked);
+    expect(within(usedPart()).getByText('$500')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['every figure known', () => {}, 5],
+    ['spending not known to the viewer', () => { positionState.reading = undefined; }, 4],
+    ['spending and open orders not known', () => { positionState.reading = undefined; committedState.commitmentSource = 'not-tracked'; }, 3],
+  ] as const)('record page, %s: the row has one column for each figure shown, so none is empty', (_name, setup, count) => {
+    primary();
+    setup();
+    renderPanel({ ...asked, bare: true });
+    const row = screen.getByTestId('budget-impact-parts');
+    expect(within(row).getAllByRole('term')).toHaveLength(count);
+    expect(row.style.getPropertyValue('--parts')).toBe(String(count));
+  });
 });
 
 describe('S05 — the tender stage is visible where the decision is made', () => {
