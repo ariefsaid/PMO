@@ -34,6 +34,7 @@ const SalesInvoicePanelDrawer: React.FC<{
   onOpenFullInvoice: () => void;
   nestedOpen: boolean;
   loading: boolean;
+  finalFocus?: React.ComponentProps<typeof Drawer>['finalFocus'];
 }> = ({
   panelInvoice,
   panelPayments,
@@ -49,6 +50,7 @@ const SalesInvoicePanelDrawer: React.FC<{
   onOpenFullInvoice,
   nestedOpen,
   loading,
+  finalFocus,
 }) => {
   const { t } = useTranslation();
   return (
@@ -71,6 +73,7 @@ const SalesInvoicePanelDrawer: React.FC<{
       width="lg"
       loading={loading}
       nestedOpen={nestedOpen}
+      finalFocus={finalFocus}
     >
       {panelInvoice && <SalesInvoicePanelContent invoice={panelInvoice} paymentsForTimeline={panelPayments} profileRows={profileRows}
         projectManagerNameOf={projectManagerNameOf} deliveryLabelOf={deliveryLabelOf} odoo={odoo} />}

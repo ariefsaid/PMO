@@ -54,6 +54,9 @@ export interface DrawerProps {
   /** Where focus lands when the drawer opens (default: the first tabbable). A caller returning from a flow that
    *  closed the drawer uses it to land back on the control that started that flow. */
   initialFocus?: React.ComponentProps<typeof BaseDrawer.Popup>['initialFocus'];
+  /** Where focus lands when the drawer closes (default: the control that had it before). A drawer that a return from
+   *  another page opened has no such control. */
+  finalFocus?: React.ComponentProps<typeof BaseDrawer.Popup>['finalFocus'];
   /**
    * CW-3a: record-header anatomy. When `icon` or `status` is provided, the drawer
    * header renders the shared `RecordHeader` (name + status pill + a top-right
@@ -93,6 +96,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   width = 'sm',
   footer,
   initialFocus,
+  finalFocus,
   icon,
   status,
   headerActions,
@@ -168,6 +172,7 @@ export const Drawer: React.FC<DrawerProps> = ({
             // there). Every drawer built on this component inherits the rule.
             data-drawer-panel
             initialFocus={initialFocus}
+            finalFocus={finalFocus}
             aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={subtitle ? subId : undefined}
