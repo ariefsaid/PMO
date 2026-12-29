@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { bindCall, OdooError } from './client.ts';
+import { bindCall, OdooError, type OdooCall } from './client.ts';
 import { createFakeOdoo } from './fakeOdoo.ts';
-import { ASSET_MODELS, discoverCapabilities, LATER_MODELS, O1_MODELS, versionPolicy } from './discovery.ts';
+import { ASSET_MODELS, discoverCapabilities, journalsOffBankAccount, LATER_MODELS, O1_MODELS, versionPolicy } from './discovery.ts';
 
 describe('odoo/discovery — AC-ODC-012 version policy', () => {
   it.each([
@@ -148,5 +148,57 @@ describe('odoo/discovery — discovery deadline', () => {
     await expect(discoverCapabilities(slow, { versionMajor: 20, now: NOW, deadlineAt: Date.now() + 40 }))
       .rejects.toMatchObject({ errorClass: 'timeout' });
     expect(calls).toBeLessThan(10);
+  });
+});
+
+/** #2291: a bank or cash journal whose payments do not reach its own account is named; nothing is written and nothing is blocked. */
+describe('odoo/discovery — #2291 where bank and cash payments post', () => {
+  const BANK = 101, OUTSTANDING = 102, CASH = 103;
+  function rig() {
+    const { fake } = stockFake();
+    const call = bindCall({ baseUrl: 'https://odoo.example.test', apiKey: 'k', database: 'db1', fetchImpl: fake.fetch });
+    return { fake, call, discover: () => discoverCapabilities(call, { versionMajor: 20, now: NOW, companyId: 1 }) };
+  }
+  const journal = (id: number, name: string, account: number, over: Record<string, unknown> = {}) =>
+    ({ id, name, type: 'bank', active: true, company_id: [1, 'Main Co'], default_account_id: [account, `#${account}`], ...over });
+  const line = (id: number, journalId: number, account: number | false) =>
+    ({ id, name: 'Manual', journal_id: [journalId, `#${journalId}`], payment_account_id: account === false ? false : [account, `#${account}`] });
+
+  it('names the journal with a line on an outstanding account or on no account, and not the one that posts straight', async () => {
+    const { fake, discover } = rig();
+    fake.seed('account.journal', [journal(7, 'Bank A', BANK), journal(8, 'Bank B', BANK), journal(9, 'Cash', CASH, { type: 'cash' })]);
+    // Bank A: money in posts straight, money out does not. One line is enough to name it, once.
+    fake.seed('account.payment.method.line', [line(1, 7, BANK), line(2, 7, OUTSTANDING), line(3, 7, OUTSTANDING), line(4, 8, BANK), line(5, 9, false)]);
+    expect((await discover()).outstanding_journals).toEqual(['Bank A', 'Cash']);
+  });
+
+  it('is a warning only: it adds nothing to what is missing', async () => {
+    const { fake, discover } = rig();
+    fake.seed('account.journal', [journal(7, 'Bank A', BANK)]);
+    fake.seed('account.payment.method.line', [line(1, 7, OUTSTANDING)]);
+    expect((await discover()).missing).toEqual([]);
+  });
+
+  it('looks only at bank and cash journals in use in the connected company', async () => {
+    const { fake, discover } = rig();
+    fake.seed('account.journal', [journal(7, 'Archived', BANK, { active: false }), journal(8, 'Other company', BANK, { company_id: [2, 'Branch'] }), journal(9, 'Sales', BANK, { type: 'sale' }), journal(10, 'No payment lines', BANK)]);
+    fake.seed('account.payment.method.line', [line(1, 7, OUTSTANDING), line(2, 8, OUTSTANDING), line(3, 9, OUTSTANDING)]);
+    expect((await discover()).outstanding_journals).toBeUndefined();
+  });
+
+  it('only reads from Odoo', async () => {
+    const { fake, call } = rig();
+    fake.seed('account.journal', [journal(7, 'Bank A', BANK)]);
+    fake.seed('account.payment.method.line', [line(1, 7, OUTSTANDING)]);
+    expect(await journalsOffBankAccount(call, 1)).toEqual(['Bank A']);
+    expect(fake.calls).toEqual([{ model: 'account.journal', method: 'search_read' }, { model: 'account.payment.method.line', method: 'search_read' }]);
+  });
+
+  it('a key that cannot read the payment lines still connects: no warning, nothing missing', async () => {
+    const { fake, call } = rig();
+    fake.seed('account.journal', [journal(7, 'Bank A', BANK)]);
+    const refusing: OdooCall = (model, method, body) => (model === 'account.payment.method.line' ? Promise.reject(new OdooError('access-denied', 403)) : call(model, method, body));
+    const snap = await discoverCapabilities(refusing, { versionMajor: 20, now: NOW, companyId: 1 });
+    expect([snap.outstanding_journals, snap.missing]).toEqual([undefined, []]);
   });
 });

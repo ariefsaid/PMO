@@ -125,6 +125,7 @@
       "capability": "Aplikasi Odoo tersedia",
       "capabilityMissing": "Belum tersedia: {{missing}}",
       "capabilityHint": "Dicek saat perusahaan dipilih dan pada setiap cek ulang.",
+      "outstandingJournals": "Jurnal berikut tidak memposting pembayaran langsung ke akun bank atau kasnya sendiri: {{journals}}. Pembayaran belum masuk ke saldo bank atau kas sampai ada yang merekonsiliasi rekening koran di Odoo. Jika Anda merekonsiliasi rekening koran di Odoo, pertahankan pengaturan ini.",
       "mapOnce": "Petakan sekali",
       "mapOnceHint": "Akun, satuan, dan gudang bawaan diusulkan bersamaan dan diterima dalam satu langkah.",
       "sends": "Pengiriman selesai",

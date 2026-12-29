@@ -125,6 +125,7 @@
       "capability": "Odoo apps available",
       "capabilityMissing": "Missing: {{missing}}",
       "capabilityHint": "Checked when the company is chosen and on every re-check.",
+      "outstandingJournals": "These journals do not post payments straight to their own bank or cash account: {{journals}}. A payment then stays out of the bank or cash balance until someone reconciles the bank statement in Odoo. If you reconcile bank statements in Odoo, keep this setting.",
       "mapOnce": "Map once",
       "mapOnceHint": "Accounts, units and the default warehouse, proposed together and accepted in one step.",
       "sends": "Sends finished",
