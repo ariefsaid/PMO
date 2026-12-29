@@ -10,8 +10,9 @@ import { daysInPeriod, fromIso } from './equipmentWeek';
 /** The longest period `equipment_metrics` answers day by day. */
 const MAX_DAYS = 93;
 
-/** The days of a checked rental period that have no status, which the check counts as rented (#3862). Display only. */
-export function UnrecordedDays({ assetId, from, to, onOpenStatus }: { assetId: string; from: string; to: string; onOpenStatus?: (assetId: string) => void }) {
+/** The days of a checked rental period that have no status, which the check counts as rented (#3862). Display only.
+ *  A day still to come is left out: nobody can record its status yet. */
+export function UnrecordedDays({ assetId, from, to, today, onOpenStatus }: { assetId: string; from: string; to: string; today: string; onOpenStatus?: (assetId: string) => void }) {
   const { t } = useTranslation();
   const headingId = React.useId();
   const tooLong = daysInPeriod(from, to) > MAX_DAYS;
@@ -19,7 +20,7 @@ export function UnrecordedDays({ assetId, from, to, onOpenStatus }: { assetId: s
   if (tooLong) return <p className="mt-3 text-muted-foreground">{t('equipment:availability.unrecordedTooLong', 'The list of days without a status is shown for periods up to 93 days')}</p>;
   if (metrics.isError) return <ListState quiet variant="error" className="mt-3" title={t('equipment:availability.unrecordedError', 'The days without a status could not be loaded.')}
     retrying={metrics.isFetching} onRetry={() => void metrics.refetch()} />;
-  const days = (metrics.data ?? []).filter((m) => m.unrecorded_days === 1).map((m) => m.bucket_start);
+  const days = (metrics.data ?? []).filter((m) => m.unrecorded_days === 1 && m.bucket_start <= today).map((m) => m.bucket_start);
   if (days.length === 0) return null;
   return <div className="mt-4">
     <h3 id={headingId} className="font-semibold">{t('equipment:availability.unrecordedList', { count: days.length, defaultValue_one: '{{count}} day with no status, counted as a rented day', defaultValue_other: '{{count}} days with no status, counted as rented days' })}</h3>

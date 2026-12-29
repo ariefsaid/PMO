@@ -109,7 +109,7 @@ export default function RentalInvoiceCheck({ assets, today, monthFrom, statusLab
           : diff < 0 ? t('equipment:availability.underBilled', 'Under-billed by {{amount}}', { amount })
             : t('equipment:availability.invoiceMatches', 'The invoice matches the expected amount')}</p>;
       })()}
-      <UnrecordedDays assetId={asset} from={from} to={to} onOpenStatus={onOpenStatus} />
+      <UnrecordedDays assetId={asset} from={from} to={to} today={today} onOpenStatus={onOpenStatus} />
       <p className="mt-1 text-muted-foreground">{t('equipment:availability.unrecordedRented', 'Days with no status recorded are counted as rented; only recorded down days are deducted.')}</p>
       <h3 className="mt-6 mb-2 font-semibold">{t('equipment:availability.days', 'Down days')}</h3>
       {check.data.days.length === 0 && <p className="text-muted-foreground">{t('equipment:availability.noDownDays', 'No down days in this period')}</p>}

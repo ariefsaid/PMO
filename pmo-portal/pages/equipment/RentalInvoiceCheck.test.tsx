@@ -285,6 +285,12 @@ describe('#3862 the days without a status', () => {
     expect(onOpenStatus).toHaveBeenCalledWith('a');
   });
 
+  it('leaves out the days still to come: nobody can record them yet', async () => {
+    h.metricsState.data = [day('2026-09-29', 1), day('2026-09-30', 1), day('2026-10-01', 1), day('2026-10-02', 1)];
+    await open();
+    expect(within(screen.getByRole('list', { name: /2 days with no status/ })).getAllByRole('listitem')).toHaveLength(2);
+  });
+
   it('shows nothing when every day has a status', async () => {
     h.metricsState.data = [day('2026-09-04', 0)];
     await open();
