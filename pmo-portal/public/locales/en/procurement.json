@@ -1190,7 +1190,8 @@
     "planningChange": "category and line date",
     "dateChange": "Order and line dates: {{lines}}",
     "attributionChange": "work order and discipline",
-    "partialSave": "Saved: {{saved}}. Save not confirmed: {{unconfirmed}}. Not attempted: {{unattempted}}. {{reason}}"
+    "partialSave": "Saved: {{saved}}. Save not confirmed: {{unconfirmed}}. Not attempted: {{unattempted}}. {{reason}}",
+    "nothingSaved": "Nothing was saved. {{reason}}"
   },
   "linkedDocuments": {
     "error": "Linked accounting documents could not be loaded."
