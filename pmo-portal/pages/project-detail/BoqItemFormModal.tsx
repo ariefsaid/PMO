@@ -10,6 +10,7 @@ import { useErpItemOptions } from '@/src/hooks/useErpItemOptions';
 import type { BoqItemInput, BoqItemRow } from '@/src/lib/db/progressBilling';
 import type { EarningBasis } from '@/src/lib/progressBilling';
 import RatePicker, { type PricingChoice } from './RatePicker';
+import { quantityText } from '@/src/lib/stockFormat';
 
 /**
  * Add or edit one bill-of-quantities line (#766). Rates exclude tax (DD-PBL-6). A lump-sum line is one lot earned by percent; its quantity is fixed at 1 (ADR-0091). When ERPNext owns the revenue
@@ -58,7 +59,7 @@ const BoqItemFormModal: React.FC<BoqItemFormModalProps> = ({ item, currencySymbo
     if (!v.description.trim()) errors.description = required;
     if (!v.unit.trim()) errors.unit = required;
     const quantity = parseMoneyInputAtScale(v.quantity, 3);
-    if (effectiveBasis(v) !== 'lump_sum' && (quantity === null || quantity <= 0)) errors.quantity = t('projectDetail.billing.boqForm.errors.quantity', 'Enter a quantity above 0 with at most 3 decimal places');
+    if (effectiveBasis(v) !== 'lump_sum' && (quantity === null || quantity <= 0)) errors.quantity = t('projectDetail.billing.boqForm.errors.quantity', { example: quantityText('225.9'), defaultValue: 'Enter a quantity above 0 with at most 3 decimal places, for example {{example}}' });
     const rate = parseMoneyInputAtScale(v.rate, 2);
     if (rate === null || rate < 0) errors.rate = t('projectDetail.billing.boqForm.errors.rate', 'Enter a rate of 0 or more with at most 2 decimal places');
     if (v.lineNo.trim() !== '' && !/^\d{1,9}$/.test(v.lineNo.trim())) {

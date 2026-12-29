@@ -1450,7 +1450,7 @@
       "assessment": {
         "errors": {
           "month": "Choose a month",
-          "quantity": "Each quantity done to date must be 0 or more with at most 3 decimal places"
+          "quantity": "Each quantity done to date must be 0 or more with at most 3 decimal places, for example {{example}}"
         },
         "month": "Month",
         "note": "Note (optional)",
@@ -1494,7 +1494,7 @@
       "boqForm": {
         "description": "Description",
         "errors": {
-          "quantity": "Enter a quantity above 0 with at most 3 decimal places",
+          "quantity": "Enter a quantity above 0 with at most 3 decimal places, for example {{example}}",
           "rate": "Enter a rate of 0 or more with at most 2 decimal places",
           "required": "Required"
         },
@@ -1513,7 +1513,7 @@
         "errors": {
           "dpAmount": "Enter a down payment above 0 with at most 2 decimal places",
           "noQuantity": "Enter a quantity for at least one line",
-          "quantity": "Each quantity must be above 0 with at most 3 decimal places",
+          "quantity": "Each quantity must be above 0 with at most 3 decimal places, for example {{example}}",
           "recoveryPct": "Enter a percentage above 0 and at most 100, with at most 3 decimal places"
         },
         "kind": "Claim type",

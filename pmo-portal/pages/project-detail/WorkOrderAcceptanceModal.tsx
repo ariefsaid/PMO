@@ -14,6 +14,7 @@ import type {
   PrepareWorkOrderAcceptanceInput, WorkOrderAcceptanceWithLines, WorkOrderLineRow,
 } from '@/src/lib/db/workOrderAcceptances';
 import { DateField } from '@/src/components/blocks/fields';
+import { quantityText } from '@/src/lib/stockFormat';
 
 /**
  * Prepare (or re-record a Draft of) a BAST — the client's acceptance of work on one work order (ADR-0091, OD-CQ-2).
@@ -104,7 +105,7 @@ const WorkOrderAcceptanceModal: React.FC<WorkOrderAcceptanceModalProps> = ({
       }
       const quantity = parseMoneyInputAtScale(raw, 3);
       if (quantity === null || quantity < 0) {
-        errs[item.id] = t('projectTabs:contractQuantities.workOrders.acceptances.form.errors.quantity', 'Each accepted quantity must be 0 or more with at most 3 decimal places');
+        errs[item.id] = t('projectTabs:contractQuantities.workOrders.acceptances.form.errors.quantity', { example: quantityText('225.9'), defaultValue: 'Each accepted quantity must be 0 or more with at most 3 decimal places, for example {{example}}' });
       } else {
         lines.push({ boqItemId: item.id, quantity });
       }

@@ -431,6 +431,7 @@
     },
     "loadMoreFailed": "More entries could not be loaded.",
     "lookupFailed": "The item and warehouse choices could not be loaded.",
+    "search": "Search document or item",
     "searchNoneLoaded_one": "No match in this entry",
     "searchNoneLoaded_other": "No matches in the {{count}} entries loaded so far",
     "searchNoneLoadedSub": "Older entries are available."

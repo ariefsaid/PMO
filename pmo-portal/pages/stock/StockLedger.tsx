@@ -285,8 +285,8 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
         defaultValue: ledger.hasNextPage ? '{{count}} ledger entries loaded' : '{{count}} ledger entries' }) : undefined}
       searchConfig={{
         value: search, onChange: setSearch,
-        placeholder: t('ledger.columns.document'),
-        ariaLabel: t('ledger.columns.document'),
+        placeholder: t('ledger.search', 'Search document or item'),
+        ariaLabel: t('ledger.search', 'Search document or item'),
         module: 'stock', searchSurface: 'stock-ledger', resultCount: total,
       }}
       filterBuilder={<ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => { if (next.item && next.item !== filterValues.item) safeTrack(() => trackJobDone('STO-6', 'CF-SK-4')); setParams((p) => {
