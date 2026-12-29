@@ -78,6 +78,7 @@ const redirectBudgetRenames = new Map([
   ['/administration/clearance', '/clearance'],
   ['/administration/clearance/:personId', '/clearance/:personId'],
   ['/equipment/expiring', '/expiring-documents'],
+  ['/equipment/people/:personId', '/people/:personId'],
 ]);
 
 export function validateRatchet(before, after) {
