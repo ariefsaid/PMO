@@ -60,6 +60,10 @@ import { RecordOrderDialog } from './procurement/RecordOrderDialog';
 import { PaymentCeilingNotice } from './procurement/PaymentCeilingNotice';
 import { ProcurementHeaderEdit } from './procurement/ProcurementHeaderEdit';
 import { ProcurementLedger } from './procurement/ProcurementLedger';
+import { PayBlockNote } from './procurement/PayBlockNote';
+import { BillMatchDrawer } from './procurement/BillMatchDrawer';
+import { MatchLinesEditor } from './procurement/MatchLinesEditor';
+import { usePayBlock } from '@/src/hooks/usePayBlock';
 import { OdooCaseStatus } from './procurement/OdooCaseStatus';
 import { useProcurementGates } from '@/src/hooks/useProcurementGates';
 import { usePurchaseOrderSettings } from '@/src/hooks/usePurchaseOrderSettings';
@@ -211,6 +215,9 @@ const ProcurementDetails: React.FC = () => {
   const ownership = useDomainOwnershipMode('procurement', { orgBinding: tab === 'files' && may('void', 'procurementInvoice') });
   const itemEligibility = useProcurementItemEligibility(procurementId, ownership.mode === 'external');
   const detailQuery = useProcurementDetail(procurementId);
+  // #3864: with the three-way match on, a bill with no lines (or held for another reason) turns the pay buttons off and says why.
+  const payGate = usePayBlock(detailQuery.data, mayOrderByRole);
+  const [payDialog, setPayDialog] = useState<{ kind: 'lines' | 'match'; billId: string; label: string } | null>(null);
   // A saved check is keyed by the route id, so it need not wait for the purchase's invoice list.
   // The same query is consumed by RentalCheckHistory after the record becomes visible.
   useSavedRentalChecks(undefined, may('transition', 'equipmentAvailability') ? procurementId : undefined);
@@ -765,6 +772,7 @@ const ProcurementDetails: React.FC = () => {
               : false;
   const clickMainAction = () => {
     if (!mainAction) return;
+    if (mainAction.to === 'Paid' && payGate.block) return; // #3864: the same stop as the off button, for the list hand-off
     if (mainAction.to === 'Received') {
       setShowCreateGR(true);
       return;
@@ -833,12 +841,28 @@ const ProcurementDetails: React.FC = () => {
   const decidesHere = mainAction?.to === 'Approved';
   const decisionLine = [approverLimitLine, budgetUsedLine, decisionContextNote].filter(Boolean);
   const approvalNote = mainAction?.to === 'Approved' && <TextArea key="approval-note" label={t('procurementRecord:approval.note', 'Approval note (optional)')} data-testid="procurement-notes-input" value={notesInput} onChange={setNotesInput} rows={2} wrapperClassName="max-w-xl" />;
+  const payBillLabel = (id: string | undefined) => {
+    const bill = p.invoices?.find((invoice) => invoice.id === id);
+    return bill?.vi_number ?? bill?.reference_number ?? t('procurement:threeWayMatch.menu', 'Three-way match');
+  };
+  const payNote = (payGate.block || payGate.readFailed) ? (
+    <PayBlockNote
+      block={payGate.block}
+      readFailed={payGate.readFailed}
+      billLabel={payBillLabel(payGate.block?.billId)}
+      canFill={may('edit', 'billMatch')}
+      onFill={() => payGate.block && setPayDialog({ kind: 'lines', billId: payGate.block.billId, label: payBillLabel(payGate.block.billId) })}
+      onView={() => payGate.block && setPayDialog({ kind: 'match', billId: payGate.block.billId, label: payBillLabel(payGate.block.billId) })}
+      onRetry={payGate.retry}
+    />
+  ) : null;
   const headerNotes = [
     mutationError && <StatusNotice tone="error" subtle role="alert" key="error" data-testid="procurement-mutation-error">{mutationError}</StatusNotice>,
     !decidesHere && approverLimitLine && <p key="limit" className="font-medium">{approverLimitLine}</p>,
     !decidesHere && decisionContextNote && <p key="sod" data-testid="sod-ready-hint">{decisionContextNote}</p>,
     isDraft && p.items.length === 0 && mainAction?.to === 'Requested' && <p key="gate" data-testid="line-items-gate">{t('procurementRecord:gate.addLineItem', 'Add at least one line item before submitting.')}</p>,
     isDraft && isRequester && <p key="pre-announce" data-testid="sod-pre-announce">{t('procurementRecord:sod.preAnnounce', "Submitting hands this to another approver. You can't approve your own procurement case.")}</p>,
+    payNote && <div key="pay-block">{payNote}</div>,
     routeNote && !(showVICapture || showCreateGR || showCreateVI) && <p key="route" data-testid="approval-route-note">{routeNote}</p>,
     ceilingNotice && <div key="ceiling">{ceilingNotice}</div>,
   ].filter(Boolean);
@@ -951,7 +975,7 @@ const ProcurementDetails: React.FC = () => {
         name={p.title}
         status={<span data-testid="procurement-status-badge" data-status={p.status}><ProcurementStatusPill status={p.status} /></span>}
         meta={metaLine([p.code && <span className="record-id">{p.code}</span>, ...meta], 'record-meta')}
-        primaryAction={mainAction ? <Button variant="primary" size="sm" disabled={mainAction.to === 'Requested' && p.items.length === 0} onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
+        primaryAction={mainAction ? <Button variant="primary" size="sm" disabled={(mainAction.to === 'Requested' && p.items.length === 0) || (mainAction.to === 'Paid' && payGate.block !== null)} onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
           : poPrintEnabled && primaryPo ? <Button variant="primary" size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button> : undefined}
         menuItems={[...moreMenuItems.filter((item) => !item.danger), ...(followUp ? [{ key: 'follow-up', ...followUp }] : []), ...moreMenuItems.filter((item) => item.danger)]}
         menuLabel={t('procurementRecord:moreActions', 'More procurement actions')}
@@ -1232,6 +1256,9 @@ const ProcurementDetails: React.FC = () => {
         onActionClick={onActionClick}
         mutations={mutations}
       />}
+
+      {payDialog?.kind === 'match' && <BillMatchDrawer invoiceId={payDialog.billId} billLabel={payDialog.label} rental={p.rental_from != null} requestedById={p.requested_by_id} onClose={() => setPayDialog(null)} />}
+      {payDialog?.kind === 'lines' && <MatchLinesEditor kind="bill" targetId={payDialog.billId} procurementId={p.id} label={payDialog.label} onClose={() => setPayDialog(null)} />}
 
       {linkDialogOpen && <Suspense fallback={null}><LinkErpDocumentsDialog
         docs={(erpOrphanQuery.data ?? []) as ErpPurchaseRow[]}
