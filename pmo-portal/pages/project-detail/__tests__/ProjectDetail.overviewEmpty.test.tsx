@@ -20,8 +20,8 @@ const project = {
   client: { name: 'Synthetic Client' }, pm: { full_name: 'Synthetic PM' },
 } as unknown as ProjectWithRefs;
 
-const h = vi.hoisted(() => ({ role: 'Admin' }));
-vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: () => ({ isLoading: false }) }));
+const h = vi.hoisted(() => ({ role: 'Admin', overviewLoading: false, attention: { isPending: false, error: null as null | { what: string; retry: () => void } } }));
+vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: () => ({ isLoading: h.overviewLoading }) }));
 vi.mock('../BillingMilestonesBlock', () => ({ BillingMilestonesBlock: () => null }));
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => ({ data: [project], isPending: false, isError: false, refetch: vi.fn() }),
@@ -73,7 +73,7 @@ vi.mock('@/src/hooks/useTasks', () => ({
 }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({
   useOverdueReceivables: () => ({ data: null, isPending: false, isError: false, refetch: vi.fn() }),
-  useProjectAttention: () => ({ items: [], isPending: false, error: null, myVisibleTaskKeys: new Set() }),
+  useProjectAttention: () => ({ items: [], pendingSources: [], ...h.attention, myVisibleTaskKeys: new Set() }),
   useBudgetPosition: () => ({ isPending: false, isError: false, refetch: vi.fn(), hasBudget: false, canSeeActual: true, rows: [], unknown: 0 }),
 }));
 vi.mock('@/src/lib/db/opportunity', () => ({ useOpportunity: () => ({ data: undefined, isPending: false, isError: false }) }));
@@ -115,5 +115,24 @@ describe('PD-B active Overview renders the approved money and delivery compositi
     const budget = within(panel).getByRole('region', { name: 'Budget' });
     expect(budget).toHaveTextContent('No active budget yet, so spending can’t be compared.');
     expect(budget).not.toHaveTextContent(/\$0(?:\.00)?|0%/);
+  });
+});
+
+describe('#3541 first content of the project Overview', () => {
+  it.each([
+    ['slow summary', true, { isPending: false, error: null }, 'pending'],
+    ['slow first section', false, { isPending: true, error: null }, 'pending'],
+    ['empty', false, { isPending: false, error: null }, 'ready'],
+    ['failed', false, { isPending: false, error: { what: 'phases', retry: vi.fn() } }, undefined],
+  ])('%s', async (_name, overviewLoading, attention, expected) => {
+    Object.assign(h, { overviewLoading, attention });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/projects/p1/overview']}><ToastProvider>
+        <Routes><Route path="/projects/:projectId/:tab" element={<ProjectDetail />} /></Routes>
+      </ToastProvider></MemoryRouter>
+    </QueryClientProvider>);
+    await waitFor(() => expect(document.querySelector('[data-first-content]')?.getAttribute('data-first-content')).toBe(expected));
+    expect(screen.getByRole('tabpanel')).toBeInTheDocument();
+    Object.assign(h, { overviewLoading: false, attention: { isPending: false, error: null } });
   });
 });

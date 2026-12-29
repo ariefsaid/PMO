@@ -19,6 +19,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import { useBoqItems, useProjectBilling } from '@/src/hooks/useProgressBilling';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
@@ -246,7 +247,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]">
+    <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]" data-first-content={firstContentState({ isPending: isCascadePending, isError: isCascadeError })}>
       {isCascadePending && (
         <section aria-label={t('projectDetail.cascade.title', 'Contract')} className="min-w-0">
           <ListState variant="loading" rows={6} section={t('projectDetail.cascade.title', 'Contract')} holdClass="min-h-44" />
