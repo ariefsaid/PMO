@@ -71,7 +71,7 @@ describe('CommentsSection floor', () => {
     renderIt();
     await screen.findAllByTestId('comment-item');
 
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: /^Delete: My note/ }));
     expect(archive).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
