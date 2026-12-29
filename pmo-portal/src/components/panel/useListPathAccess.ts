@@ -6,7 +6,7 @@
 import { useMemo } from 'react';
 import type { UserRole } from '@/types';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { usePermission } from '@/src/auth/usePermission';
+import { useMenuPermission } from '@/src/auth/viewAsJobRoles';
 import { useFeature } from '@/src/auth/useFeature';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
 import { useLeaveEnabled } from '@/src/hooks/useLeaveEnabled';
@@ -18,7 +18,7 @@ import { visibleNavItems } from '@/src/components/shell/navVisibility';
 
 export function useListPathAccess(): ReadonlySet<string> {
   const { effectiveRole, realRole } = useEffectiveRole();
-  const may = usePermission();
+  const may = useMenuPermission();
   const { data: orgFeatures } = useOrgFeatures();
   const userViewsEnabled = useFeature('user_views');
   const leaveEnabled = useLeaveEnabled();
