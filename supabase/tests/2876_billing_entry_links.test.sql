@@ -1,11 +1,11 @@
 -- 2876_billing_entry_links.test.sql — billing_entry_links() answers "does the link show?" for the Billing plan and the Billing board.
 -- It must equal "the full read returns at least one row" for every role and state (same answer as before the speed build), and the
 -- role gates are the full reads' own. Ids 28760000-… (synthetic). Fixture: the 1376 plan fixture plus claims with steps.
--- Org a1: b1 finance, b2 admin, b3 executive, b6 engineer, b7 project manager. Org a2 (foreign): b9 finance.
+-- Org a1: b1 finance, b2 admin, b3 executive, b5 project manager who manages no project, b6 engineer, b7 project manager. Org a2 (foreign): b9 finance.
 -- Org a3: b8 finance; only excluded cases (an archived project's order, an invoiced claim, a withdrawn claim, a claim with no steps).
 begin;
 create extension if not exists pgtap;
-select plan(28);
+select plan(33);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('28760000-0000-0000-0000-0000000000a1', 'BEL Org A', 'IDR', 'UTC'), ('28760000-0000-0000-0000-0000000000a2', 'BEL Org B', 'IDR', 'UTC'), ('28760000-0000-0000-0000-0000000000a3', 'BEL Org C', 'IDR', 'UTC');
@@ -50,10 +50,11 @@ insert into progress_claim_lines (org_id, claim_id, boq_item_id, item_code, desc
 -- More people: admin, executive, project manager (org a1), finance of org a3.
 insert into auth.users (id, email) values
   ('28760000-0000-0000-0000-0000000000b2', 'bel-admin@example.invalid'), ('28760000-0000-0000-0000-0000000000b3', 'bel-exec@example.invalid'),
-  ('28760000-0000-0000-0000-0000000000b7', 'bel-pm@example.invalid'), ('28760000-0000-0000-0000-0000000000b8', 'bel-cfin@example.invalid');
+  ('28760000-0000-0000-0000-0000000000b5', 'bel-pm-none@example.invalid'), ('28760000-0000-0000-0000-0000000000b7', 'bel-pm@example.invalid'), ('28760000-0000-0000-0000-0000000000b8', 'bel-cfin@example.invalid');
 insert into profiles (id, org_id, full_name, email, role, status) values
   ('28760000-0000-0000-0000-0000000000b2', '28760000-0000-0000-0000-0000000000a1', 'BEL Admin', 'bel-admin@example.invalid', 'Admin', 'active'),
   ('28760000-0000-0000-0000-0000000000b3', '28760000-0000-0000-0000-0000000000a1', 'BEL Executive', 'bel-exec@example.invalid', 'Executive', 'active'),
+  ('28760000-0000-0000-0000-0000000000b5', '28760000-0000-0000-0000-0000000000a1', 'BEL PM no project', 'bel-pm-none@example.invalid', 'Project Manager', 'active'),
   ('28760000-0000-0000-0000-0000000000b7', '28760000-0000-0000-0000-0000000000a1', 'BEL PM', 'bel-pm@example.invalid', 'Project Manager', 'active'),
   ('28760000-0000-0000-0000-0000000000b8', '28760000-0000-0000-0000-0000000000a3', 'BEL Org C Finance', 'bel-cfin@example.invalid', 'Finance', 'active');
 -- The Project Manager manages project one (a PM reads money only on the projects they manage).
@@ -111,6 +112,13 @@ select is((select has_plan_candidates from billing_entry_links()), true, 'Projec
 select is((select has_board_claims from billing_entry_links()), false, 'Project Manager: no board link');
 select is((select has_plan_candidates from billing_entry_links()), exists (select 1 from billing_plan_candidates()), 'Project Manager: plan equals the full read');
 select is((select has_board_claims from billing_entry_links()), exists (select 1 from billing_board()), 'Project Manager: board equals the full read (none)');
+-- A Project Manager who manages no project: the project is there to read, but its money is outside their scope, so neither link shows.
+select pg_temp.as_user('b5');
+select is((select count(*)::int from projects where id = '28760000-0000-0000-0000-0000000000c1'), 1, 'Project Manager with no project: project one itself is readable');
+select is((select has_plan_candidates from billing_entry_links()), false, 'Project Manager with no project: no plan link');
+select is((select has_board_claims from billing_entry_links()), false, 'Project Manager with no project: no board link');
+select is((select has_plan_candidates from billing_entry_links()), exists (select 1 from billing_plan_candidates()), 'Project Manager with no project: plan equals the full read (none)');
+select is((select has_board_claims from billing_entry_links()), exists (select 1 from billing_board()), 'Project Manager with no project: board equals the full read (none)');
 -- Engineer: neither.
 select pg_temp.as_user('b6');
 select is((select has_plan_candidates from billing_entry_links()), false, 'Engineer: no plan link');
