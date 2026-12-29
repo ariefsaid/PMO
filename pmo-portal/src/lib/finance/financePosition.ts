@@ -48,8 +48,11 @@ export interface FinancePosition {
   toSend: SalesInvoiceRow[];
   unappliedPayments: Array<{ payment: IncomingPaymentRow; amount: number }>;
   unappliedTotals: CurrencyTotals;
-  /** Unpaid supplier balance in cents; null when the balance is unknown. */
-  payables: Array<{ procurement: ProcurementWithRefs; ageDays: number | null; amount: number | null }>;
+  /**
+   * Unpaid supplier balance in cents, in the purchase's currency; null when the balance is unknown. When a linked
+   * accounting invoice is in another currency (#2191), `amounts` holds the balance per currency and `amount` is null.
+   */
+  payables: Array<{ procurement: ProcurementWithRefs; ageDays: number | null; amount: number | null; amounts?: CurrencyTotals }>;
   /** Known unpaid balances only; `payablesUnknownCount` counts the rest. */
   payablesTotals: CurrencyTotals;
   payablesUnknownCount: number;
