@@ -17,7 +17,7 @@ function Screen({ engine, marked }: { engine: 'grid' | 'table'; marked: boolean 
   return (
     <>
       <DataTable<Row> engine={engine} rows={rows} columns={columns} rowKey={(row) => row.id} rowLabel={(row) => `Open ${row.name}`}
-        onActivate={setOpen} selectedKey={marked ? open?.id ?? null : undefined} />
+        onActivate={setOpen} selectedKey={marked ? open?.id ?? '' : undefined} />
       {open && <Drawer open title={open.name} onClose={() => setOpen(null)}><button type="button">Inside</button></Drawer>}
     </>
   );

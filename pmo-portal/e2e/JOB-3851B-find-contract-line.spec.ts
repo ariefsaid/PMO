@@ -71,7 +71,7 @@ test('JOB-3851B the project control manager finds one contract line by words amo
 
     // #3887: the details return the focus to the row, opened by a click on another cell and by the keyboard.
     const details = page.getByRole('dialog', { name: 'Rare zebra crossing paint' });
-    for (const open of [() => rowOf().getByText('175 m3').click(), () => page.keyboard.press('Enter')]) {
+    for (const open of [() => rowOf().getByText('175 m3').first().click(), () => page.keyboard.press('Enter')]) {
       await open();
       await expect(details).toBeVisible();
       await page.keyboard.press('Escape');
