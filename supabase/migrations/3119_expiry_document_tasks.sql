@@ -330,7 +330,7 @@ AS $$
               else 'material_request' end,
          coalesce(p.id, e.id, m.id, x.id),
          coalesce(coalesce(p.po_number, p.pr_number, p.code, p.title), coalesce(e.claim_number, e.title), m.number, dt.name || ' · ' || coalesce(xp.name, xa.name)),
-         coalesce(p.status::text, e.status::text, m.status, case when x.archived_at is not null then 'archived' else 'current' end),
+         coalesce(p.status::text, e.status::text, m.status, case when x.id is null then null when x.archived_at is not null then 'archived' else 'current' end),
          case when p.id is not null then public.record_status_is_end('procurement', p.status::text)
               when e.id is not null then public.record_status_is_end('expense_claim', e.status::text)
               when m.id is not null then public.record_status_is_end('material_request', m.status)

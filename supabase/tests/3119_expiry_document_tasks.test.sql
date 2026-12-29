@@ -94,7 +94,7 @@ set local role authenticated;
 select pg_temp.act_as('31190000-0000-0000-0000-0000000000a1');
 select throws_ok($$insert into tasks (org_id, project_id, name, status, created_by, expiry_document_id) values
   ('31190000-0000-0000-0000-00000000000a', null, 'Late', 'To Do', '31190000-0000-0000-0000-0000000000a1', '31190000-0000-0000-0000-000000000052')$$,
-  '42501', 'choose a record you can open', 'AC-EDT-011 an archived document takes no new task (the officer cannot read it any more)');
+  '23514', 'this record is already finished', 'AC-EDT-011 an archived document takes no new task (the officer can still read it, and it is finished)');
 select lives_ok($$insert into tasks (id, org_id, project_id, name, status, created_by, expiry_document_id) values
   ('31190000-0000-0000-0000-000000000103', '31190000-0000-0000-0000-00000000000a', null, 'After done', 'To Do', '31190000-0000-0000-0000-0000000000a1', '31190000-0000-0000-0000-000000000051')$$,
   'AC-EDT-012 a document whose last task is Done takes a new task');
