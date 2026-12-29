@@ -20,7 +20,10 @@ draft. Everyone can read stock.
      to receive against a purchase order instead of typing the lines.
    - **Stock transfer**: the **From warehouse** and a different **To warehouse**. A transfer into a
      site, yard or staging location of a project may also name that project's **Work order**
-     (and a **Discipline**).
+     (and a **Discipline**). If your organisation uses two-step transfers, open
+     **Stock → Stock transfers** and send the transfer there. Under **Details** you may choose the **Work order** and then one of
+     its approved requests in **Material request**. Both are optional. The receiver sees both on the
+     transfer and does not type them again.
    - **Issue to project**: the **Warehouse** and the **Project**. You may also choose a **Work order**
      and a **Discipline**. Then choose the **Work item** the material is used on in each line.
    - **Stock return from project**: the **Warehouse** and the **Project**, then pick the original
@@ -98,7 +101,10 @@ oleh orang yang menulis drafnya. Semua orang dapat membaca stok.
      untuk menerima sesuai pesanan pembelian, tanpa mengetik barisnya.
    - **Transfer stok**: **Dari gudang** dan **Ke gudang** yang berbeda. Transfer ke lokasi proyek,
      halaman proyek, atau area penyiapan sebuah proyek juga boleh menyebut **Perintah kerja**
-     proyek itu (dan **Disiplin**).
+     proyek itu (dan **Disiplin**). Bila organisasi Anda memakai transfer dua langkah, buka **Stok →
+     Transfer stok** dan kirim transfernya di sana. Di bagian **Detail** Anda boleh memilih **Perintah
+     kerja**, lalu salah satu permintaannya yang disetujui di **Permintaan material**. Keduanya
+     opsional. Penerima melihat keduanya di halaman transfer dan tidak mengetiknya lagi.
    - **Pengeluaran ke proyek**: **Gudang** dan **Proyek**. Anda juga boleh memilih **Perintah kerja**
      dan **Disiplin**. Lalu pilih **Item pekerjaan** tempat material dipakai pada setiap baris.
    - **Pengembalian stok dari proyek**: **Gudang** dan **Proyek**, lalu pilih **Pengeluaran yang
