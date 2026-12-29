@@ -1244,6 +1244,7 @@
       "title": "Transfer antar $t(common:terms.clientWorkOrder) nonaktif",
       "sub": "Admin dapat mengaktifkannya di Modul, pada Stok. Fitur ini tetap mati selama ERP memegang stok."
     },
+    "settingError": "Pengaturan transfer antar $t(common:terms.clientWorkOrder) tidak dapat dimuat.",
     "project": "Proyek",
     "projectPlaceholder": "Pilih proyek",
     "from": "Dari $t(common:terms.clientWorkOrder)",

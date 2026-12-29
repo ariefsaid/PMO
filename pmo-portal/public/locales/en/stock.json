@@ -1244,6 +1244,7 @@
       "title": "Work-order transfers are off",
       "sub": "An Admin can turn them on under Modules, in Stock. They stay off while an ERP owns the stock."
     },
+    "settingError": "The work-order transfer setting could not be loaded.",
     "project": "Project",
     "projectPlaceholder": "Choose a project",
     "from": "From work order",
