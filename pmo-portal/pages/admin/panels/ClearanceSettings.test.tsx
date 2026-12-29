@@ -1,18 +1,19 @@
 import React from 'react';
 import { beforeEach, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), allowed: true, itemsPending: false, itemsError: false, refetch: vi.fn(),
-  items: [] as Array<{ id: string; name: string; is_required: boolean; sort_order: number; document_type_id: string | null; target_days: number | null }> }));
+  items: [] as Array<{ id: string; name: string; is_required: boolean; sort_order: number; document_type_id: string | null; target_days: number | null }>,
+  types: [] as Array<{ id: string; name: string; applies_to: 'person'; is_medical: boolean }> }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: true, isPending: false, isError: false }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.allowed }));
 vi.mock('@/src/hooks/useClearance', () => ({
   useClearanceItems: () => ({ data: h.items, isPending: h.itemsPending, isError: h.itemsError, refetch: h.refetch }),
   useClearanceItemMutations: () => ({ create: { mutateAsync: h.create }, update: { mutateAsync: h.update } }),
 }));
-vi.mock('@/src/hooks/useDocumentExpiry', () => ({ useDocumentTypes: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useDocumentExpiry', () => ({ useDocumentTypes: () => ({ data: h.types }) }));
 import ClearanceSettings from './ClearanceSettings';
 
 beforeEach(() => {
@@ -23,6 +24,7 @@ beforeEach(() => {
   h.itemsPending = false;
   h.itemsError = false;
   h.items = [];
+  h.types = [];
 });
 
 function deferred() {
@@ -144,4 +146,16 @@ it('marks an edited checklist item and clears the mark on Reset without writing'
  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
  expect(name).toHaveValue('Induction');
  expect(h.update).not.toHaveBeenCalled();
+});
+
+it('#3856 an Admin links an item to a medical document type, listed beside the others', async () => {
+ h.items = [{ id: 'i1', name: 'Medical', is_required: true, sort_order: 1, document_type_id: null, target_days: null }];
+ h.types = [{ id: 't1', name: 'Site pass', applies_to: 'person', is_medical: false }, { id: 't2', name: 'Medical check', applies_to: 'person', is_medical: true }];
+ h.update.mockResolvedValue(undefined);
+ render(<Harness />);
+ const link = screen.getByLabelText('Takes its dates from this document');
+ expect(within(link).getAllByRole('option').map((o) => o.textContent)).toEqual(['None: record the date on the checklist', 'Site pass', 'Medical check']);
+ await userEvent.selectOptions(link, 't2');
+ await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+ await waitFor(() => expect(h.update).toHaveBeenCalledWith({ id: 'i1', patch: expect.objectContaining({ document_type_id: 't2' }) }));
 });
