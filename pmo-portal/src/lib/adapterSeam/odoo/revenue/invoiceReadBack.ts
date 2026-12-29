@@ -14,7 +14,7 @@ type Amount = number | string;
 export interface InvoiceRead {
   move: {
     name: unknown; state: string; amount_untaxed?: Amount; amount_tax?: Amount; amount_total?: Amount; amount_residual?: Amount;
-    ref?: unknown; invoice_date?: unknown; currency_id?: unknown; write_date: string;
+    ref?: unknown; invoice_date?: unknown; date?: unknown; currency_id?: unknown; write_date: string;
   };
   /** The posted product lines (`account.move.line`, display_type product); null when they could not be read. */
   productLines: ReadonlyArray<{
@@ -27,6 +27,8 @@ export interface InvoiceRead {
 export interface InvoiceExpect {
   /** The total PMO expected Odoo to answer: the figure the command sent. */
   total: string;
+  /** The invoice date the command sent; absent on a command frozen before #2290, when Odoo's own copy of it is used. */
+  date?: string;
   /** The project's cost account id, or null when the invoice has no project. */
   costAccountId: number | null;
   /** A down-payment or recovery product and the configured customer-advance liability account it must post to. */
@@ -75,7 +77,7 @@ export function readBackInvoice(pmoId: string, read: InvoiceRead, expect: Invoic
   return {
     id: pmoId,
     si_number: text(move.name),
-    invoice_date: text(move.invoice_date),
+    invoice_date: text(move.date) ?? text(move.invoice_date),   // the ledger's day: Odoo moves only `date` out of a closed period (#2290)
     reference_number: text(move.ref),
     ...(currency ? { currency } : {}),
     ...(sane ? { amount: header.total, tax_amount: header.tax, erp_outstanding_amount: header.outstanding } : {}),
