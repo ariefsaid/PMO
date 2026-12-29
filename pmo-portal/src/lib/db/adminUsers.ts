@@ -319,13 +319,18 @@ export async function inviteUser(input: InviteUserInput): Promise<InviteOutcome>
         // non-JSON body — fall through with no code.
       }
     }
-    const message = (error as { message?: string } | null)?.message;
-    throw new AppError(code ?? message ?? 'Invite failed', code);
+    // `code` is only the edge function's own: a timeout's `external-unreachable` must not read as a refusal (the screen would
+    // say the invitation was not sent).
+    const { message, details } = error as { message?: string; details?: unknown };
+    throw toAppError({ message: code ?? message ?? 'Invite failed', code, details });
   }
-  if (data?.error) throw new AppError(data.error, data.error);
+  if (data?.error) throw toAppError({ message: data.error, code: data.error });
   if (input.builtInRole) await setInvitedBuiltInRole(input.email, input.builtInRole);
   return data?.invite_resent ? 'resent' : data?.already_invited ? 'already_invited' : 'sent';
 }
+
+const roleNotSet = (cause: unknown) =>
+  toAppError({ message: 'INVITE_ROLE_NOT_SET', code: 'INVITE_ROLE_NOT_SET', details: (cause as { details?: unknown } | null)?.details });
 
 /** The invitation is out; give the new profile its built-in role. A failure here is its own code so the screen can say the
  *  invitation was sent and only the job role still needs setting (Change job role on the row). */
@@ -333,11 +338,11 @@ async function setInvitedBuiltInRole(email: string, key: string): Promise<void> 
   const escaped = email.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
   const found = await supabase.from('profiles').select('id').ilike('email', escaped).limit(1);
   const id = found.data?.[0]?.id as string | undefined;
-  if (found.error || !id) throw new AppError('INVITE_ROLE_NOT_SET', 'INVITE_ROLE_NOT_SET');
+  if (found.error || !id) throw roleNotSet(found.error);
   try {
     await updateUserBuiltInRole(id, key);
-  } catch {
-    throw new AppError('INVITE_ROLE_NOT_SET', 'INVITE_ROLE_NOT_SET');
+  } catch (err) {
+    throw roleNotSet(err);
   }
 }
 

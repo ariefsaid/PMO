@@ -171,3 +171,29 @@ describe('inviteUser with a built-in role (fix/walk-people item 3)', () => {
     await expect(inviteUser({ fullName: 'Ana Bell', email: 'a@b.co', role: 'Engineer', builtInRole: 'storekeeper' })).rejects.toMatchObject({ code: 'INVITE_ROLE_NOT_SET' });
   });
 });
+
+// #2984: the refusal keeps the database detail. Its code and message stay as the Users screen reads them.
+describe('inviteUser keeps the database detail', () => {
+  const input = { fullName: 'Ana Bell', email: 'a@b.co', role: 'Engineer' as const };
+  const invited = { ...input, builtInRole: 'storekeeper' };
+  const refusalOf = (run: Promise<unknown>) => run.then(() => null, (e: AppError) => ({ code: e.code, message: e.message, details: e.details }));
+
+  it('a refusal that names no code keeps its message and detail', async () => {
+    h.invoke.mockResolvedValueOnce({ data: null, error: { message: 'refused', details: 'kept-detail' } });
+    expect(await refusalOf(inviteUser(input))).toEqual({ code: undefined, message: 'refused', details: 'kept-detail' });
+  });
+  it('a timeout still carries no code, so the screen says the outcome is not confirmed', async () => {
+    h.invoke.mockResolvedValueOnce({ data: null, error: { message: 'The request timed out', code: 'external-unreachable' } });
+    expect(await refusalOf(inviteUser(input))).toEqual({ code: undefined, message: 'The request timed out', details: undefined });
+  });
+  it('a refused profile lookup after the invitation keeps its detail', async () => {
+    h.invoke.mockResolvedValueOnce({ data: { ok: true }, error: null });
+    h.pages.push({ data: null, error: { message: 'refused', code: '42501', details: 'kept-detail' } });
+    expect(await refusalOf(inviteUser(invited))).toEqual({ code: 'INVITE_ROLE_NOT_SET', message: 'INVITE_ROLE_NOT_SET', details: 'kept-detail' });
+  });
+  it('a refused job role write after the invitation keeps its detail', async () => {
+    h.invoke.mockResolvedValueOnce({ data: { ok: true }, error: null });
+    h.pages.push({ data: [{ id: 'u9' }], error: null }, { data: null, error: { message: 'refused', code: '42501', details: 'kept-detail' } });
+    expect(await refusalOf(inviteUser(invited))).toEqual({ code: 'INVITE_ROLE_NOT_SET', message: 'INVITE_ROLE_NOT_SET', details: 'kept-detail' });
+  });
+});
