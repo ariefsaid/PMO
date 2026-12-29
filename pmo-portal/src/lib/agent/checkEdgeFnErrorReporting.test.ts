@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import {
   checkFunctionSource,
@@ -154,18 +154,13 @@ describe('the CLI itself CAN go red (not just its pure helpers) — DoD: prove i
     tmpDirs.push(dir);
     const fnDir = resolve(dir, 'erpnext-sweep');
     mkdirSync(fnDir);
-    const indexPath = resolve(fnDir, 'index.ts');
-    writeFileSync(indexPath, `serveWithErrorReporting('erpnext-sweep', handler);`);
-    chmodSync(indexPath, 0o000); // unreadable
+    // A folder in place of the file: no user can read it as text, root included (cloud sessions run as root).
+    mkdirSync(resolve(fnDir, 'index.ts'));
 
-    try {
-      const { status, output } = runCli(dir);
-      expect(status).toBe(1);
-      expect(output).toMatch(/erpnext-sweep\/index\.ts/);
-      expect(output).toMatch(/could not read this file/);
-    } finally {
-      chmodSync(indexPath, 0o644); // restore so rmSync in afterEach can delete it
-    }
+    const { status, output } = runCli(dir);
+    expect(status).toBe(1);
+    expect(output).toMatch(/erpnext-sweep\/index\.ts/);
+    expect(output).toMatch(/could not read this file/);
   });
 
   it('exits 0 and reports N/N when every function in the (isolated) dir is correctly wired', () => {
