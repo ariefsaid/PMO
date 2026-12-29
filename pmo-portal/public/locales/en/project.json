@@ -1465,6 +1465,15 @@
       "acceptanceAgeSource": "Counted from the earliest confirmed BAST not yet followed by a submitted invoice.",
       "cannotInvoiceHere": "This work order can't be invoiced from here right now.",
       "actionUnavailable": "This work order action is unavailable here.",
+      "toast": {
+        "issued": "{{number}} issued",
+        "issuedSub": "Status: Draft → Issued",
+        "issuedOver": "{{number}} issued over the ceiling",
+        "edited": "{{number}} changed",
+        "valueSet": "Value of {{number}} set",
+        "allocated_one": "{{number}}: {{count}} contract line allocated",
+        "allocated_other": "{{number}}: {{count}} contract lines allocated"
+      },
       "export": {
         "number": "Work order",
         "title": "Title",

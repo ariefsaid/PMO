@@ -2211,11 +2211,8 @@
       },
       "toast": {
         "created": "Draft $t(common:terms.clientWorkOrder) dibuat",
-        "issuedOverCeiling": "$t(common:terms.clientWorkOrder) diterbitkan melebihi pagu",
         "issuedOverCeilingSub": "Pengakuan Anda tercatat pada $t(common:terms.clientWorkOrder) ini.",
-        "transitioned": "$t(common:terms.clientWorkOrder) diperbarui",
-        "updated": "$t(common:terms.clientWorkOrder) diperbarui",
-        "valueSet": "Nilai $t(common:terms.clientWorkOrder) ditetapkan"
+        "transitioned": "$t(common:terms.clientWorkOrder) diperbarui"
       }
     },
     "loadError": {

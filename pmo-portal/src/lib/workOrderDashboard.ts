@@ -18,6 +18,8 @@ export interface DashboardWorkOrder {
   status: WorkOrderStatus;
   project_id: string;
   project_name: string | null;
+  /** Absent on a project's Orders tab: its table read has no start date, the order list beside it does. */
+  start_date?: string | null;
   end_date: string | null;
 }
 

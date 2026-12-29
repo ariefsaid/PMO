@@ -1465,6 +1465,15 @@
       "acceptanceAgeSource": "Dihitung dari BAST terkonfirmasi paling awal yang belum diikuti invoice terkirim.",
       "cannotInvoiceHere": "$t(common:terms.clientWorkOrder) ini belum bisa ditagih dari sini.",
       "actionUnavailable": "Tindakan SPK ini tidak tersedia di sini.",
+      "toast": {
+        "issued": "{{number}} diterbitkan",
+        "issuedSub": "Status: Draf → Terbit",
+        "issuedOver": "{{number}} diterbitkan melewati batas",
+        "edited": "{{number}} diubah",
+        "valueSet": "Nilai {{number}} ditetapkan",
+        "allocated_one": "{{number}}: {{count}} baris kontrak dialokasikan",
+        "allocated_other": "{{number}}: {{count}} baris kontrak dialokasikan"
+      },
       "export": {
         "number": "$t(common:terms.clientWorkOrder)",
         "title": "Judul",
