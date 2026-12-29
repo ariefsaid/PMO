@@ -23,12 +23,9 @@ test.beforeEach(async () => {
   name = `E2E-Baseline-${crypto.randomUUID()}`;
   projectId = (await projectWithWorkOrders(serviceClient('Baseline fixture'), name, [])).projectId;
   const pm = await seedSession('pm@acme.test');
-  const rows = [
-    { project_id: projectId, name: `${name} dated`, status: 'In Progress' as const, start_date: iso(0), end_date: iso(3) },
-    { project_id: projectId, name: `${name} undated`, status: 'To Do' as const, start_date: null, end_date: null },
-  ];
-  taskIds = [];
-  for (const row of rows) taskIds.push(need('task', await pm.from('tasks').insert(row).select('id').single()).id);
+  const add = async (label: string, start_date: string | null, end_date: string | null) =>
+    need('task', await pm.from('tasks').insert({ project_id: projectId, name: `${name} ${label}`, status: 'In Progress', start_date, end_date }).select('id').single()).id;
+  taskIds = [await add('dated', iso(0), iso(3)), await add('undated', null, null)];
 });
 
 test.afterEach(async () => {
