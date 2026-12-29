@@ -266,7 +266,7 @@ export function ErpSetupChecklist(
               </div>
             )}
             <ul className='divide-y divide-border text-sm'>
-              <li id='erp-setup-domains' hidden={!incomplete?.domains} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+              <li id='erp-setup-domains' tabIndex={-1} hidden={!incomplete?.domains} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
                 <div className='min-w-0'>
                   <p className='font-medium'>
                     {t('uxs08.domainsLabel', 'Information updated from ERPNext')}
@@ -283,7 +283,7 @@ export function ErpSetupChecklist(
                   {t('uxs08.domainsAction', 'Choose information to keep updated')}
                 </Button>
               </li>
-              <li id='erp-setup-company-defaults' hidden={!incomplete?.company} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+              <li id='erp-setup-company-defaults' tabIndex={-1} hidden={!incomplete?.company} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
                 <div>
                   <p className='font-medium'>
                     {t(
@@ -318,7 +318,7 @@ export function ErpSetupChecklist(
                   )}
                 </div>
               </li>
-              <li id='erp-setup-activity-defaults' hidden={!incomplete?.activity} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+              <li id='erp-setup-activity-defaults' tabIndex={-1} hidden={!incomplete?.activity} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
                 <div className='min-w-0'>
                   <p className='font-medium'>
                     {t(
@@ -345,7 +345,7 @@ export function ErpSetupChecklist(
                   )}
                 </Button>
               </li>
-              <li id='erp-setup-budget-map' hidden={!incomplete?.budget && accountLinkNotes.length === 0} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+              <li id='erp-setup-budget-map' tabIndex={-1} hidden={!incomplete?.budget && accountLinkNotes.length === 0} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
                 <div>
                   <p className='font-medium'>
                     {t('uxs08.budgetLabel', 'Budget account setup')}
@@ -371,7 +371,7 @@ export function ErpSetupChecklist(
                 </Link>
               </li>
               <ErpSendStates enabled={Boolean(orgId)} />
-              <li id='erp-setup-employee-links' hidden={!incomplete?.employees} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+              <li id='erp-setup-employee-links' tabIndex={-1} hidden={!incomplete?.employees} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
                 <div>
                   <p className='font-medium'>
                     {t('uxs08.employeeLabel', 'Team members who record time')}
@@ -410,7 +410,7 @@ export function ErpSetupChecklist(
                     : null}
                 </p>
               </li>
-              <li id='erp-setup-project-links' hidden={!incomplete?.projects} className='py-3'>
+              <li id='erp-setup-project-links' tabIndex={-1} hidden={!incomplete?.projects} className='py-3'>
                 <p className='font-medium'>
                   {t('uxs08.projectLabel', 'Project connections')}
                 </p>

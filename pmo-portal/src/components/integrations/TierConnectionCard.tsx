@@ -127,7 +127,12 @@ export const TierConnectionCard: React.FC<TierConnectionCardProps> = ({
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <span className="text-sm text-muted-foreground">{t('integrations.organization.readiness.connected', 'Connected')}</span>
           <CanWrite entity="integration" action="manage">
-            <a className={buttonClasses('primary', 'sm')} href={`#erp-setup-${firstMissingSetupStep}`}>
+            <a
+              className={buttonClasses('primary', 'sm')}
+              href={`#erp-setup-${firstMissingSetupStep}`}
+              // #2084: the next Tab continues from the step, not from this link.
+              onClick={() => document.getElementById(`erp-setup-${firstMissingSetupStep}`)?.focus()}
+            >
               {t('uxs07.finishSetup', 'Finish setup')}
             </a>
           </CanWrite>
