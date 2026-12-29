@@ -222,7 +222,7 @@ export const TierConnectionCard: React.FC<TierConnectionCardProps> = ({
             )}
             {showDisconnect && (
               <details className="text-sm">
-                <summary className="cursor-pointer list-none rounded-md px-2 py-1 text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <summary className="-ml-2 cursor-pointer list-none rounded-md px-2 py-1 text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {t('uxs07.connectionOptions', 'Connection options')}
                 </summary>
                 <div className="absolute z-10 mt-1 rounded-md border border-border bg-card p-2 shadow-sm">
