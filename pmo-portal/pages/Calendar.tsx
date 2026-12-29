@@ -9,6 +9,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { WorkCalendar } from '@/src/components/calendar/WorkCalendar';
 import { useAuth } from '@/src/auth/useAuth';
+import { useOfflineFrame } from '@/src/auth/offlineFrame';
 import { usePermission } from '@/src/auth/usePermission';
 import { useCalendarPhases, useCalendarTasks, useMoveCalendarTask } from '@/src/hooks/useWorkCalendar';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
@@ -57,6 +58,7 @@ const CalendarPage: React.FC = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { currentUser } = useAuth();
+  const noConnection = useOfflineFrame();
   const may = usePermission();
   const synced = useOwnershipCacheSynced();
   // View, date and filters live in the address, so Back and Forward step through them and a link
@@ -278,6 +280,9 @@ const CalendarPage: React.FC = () => {
           sub={t('error.sub', 'Check your connection and try again.')}
           onRetry={() => void tasks.refetch()}
         />
+      ) : noConnection && !tasks.data ? (
+        // #3201: an empty grid would read as a month with nothing due.
+        <ListState variant="loading" shape="table" columns={7} />
       ) : (
         <WorkCalendar
           tasks={shownTasks}

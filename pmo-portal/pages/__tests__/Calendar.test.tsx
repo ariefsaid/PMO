@@ -11,6 +11,7 @@ import enCalendar from '../../public/locales/en/calendar.json';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatDay } from '@/src/lib/format';
 import CalendarPage from '../Calendar';
+import { offlineFrame } from '@/src/auth/offlineFrame';
 import type { CalendarTask } from '@/src/lib/db/tasks';
 
 const { track } = vi.hoisted(() => ({ track: { started: vi.fn(), done: vi.fn(), cancel: vi.fn() } }));
@@ -47,6 +48,8 @@ const { moveTask, calendarState } = vi.hoisted(() => {
       /** Every window the phase read was rendered with, so a test can count the request keys. */
       phaseWindows: [] as { from: string; to: string }[],
       tasksError: false,
+      /** The first task read has no answer yet. */
+      tasksPending: false,
       tasksFetching: false,
       /** Every argument `useCalendarTasks` was rendered with, so a test can count the request keys. */
       taskWindows: [] as Array<{ from: string; to: string } | null>,
@@ -73,7 +76,7 @@ vi.mock('@/src/hooks/useWorkCalendar', () => ({
   useCalendarTasks: (window: { from: string; to: string } | null) => {
     calendarState.taskWindows.push(window);
     return {
-      data: calendarState.tasksError ? undefined : calendarState.tasks,
+      data: calendarState.tasksError || calendarState.tasksPending ? undefined : calendarState.tasks,
       isError: calendarState.tasksError,
       isFetching: calendarState.tasksFetching,
       refetch: calendarState.refetch,
@@ -122,6 +125,7 @@ const EXPLAINER = 'Shows tasks and phases that have a date. Meetings are not sho
 /** Per-test reset of the read state + the request log (a stale refetch would hide a new request). */
 const resetReads = () => {
   calendarState.tasksError = false;
+  calendarState.tasksPending = false;
   calendarState.tasksFetching = false;
   calendarState.taskWindows.length = 0;
   calendarState.refetch.mockClear();
@@ -161,6 +165,17 @@ describe('Calendar page (#1982)', () => {
     expect(screen.getByRole('heading', { name: 'Calendar' })).toBeInTheDocument();
     expect(screen.getByText('Pour slab')).toBeInTheDocument();
     expect(screen.getByText('Handover')).toBeInTheDocument();
+  });
+
+  it('#3201 with no connection it says that it waits, and never shows an empty month', () => {
+    calendarState.tasksPending = true;
+    renderPage();
+    act(() => offlineFrame.start());
+    expect(screen.getByRole('heading', { name: 'Calendar' })).toBeInTheDocument();
+    expect(screen.getAllByText('Waiting for a connection…').length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('work-calendar')).toBeNull();
+    act(() => offlineFrame.end());
+    expect(screen.getByTestId('work-calendar')).toBeInTheDocument();
   });
 
   it('asks the real-role edit gate for the task before it can be dragged', () => {
