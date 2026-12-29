@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
+import type { StockOnHandRow } from '@/src/lib/db/stockReports';
 import { tableCell } from '@/src/test/tableCell';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { addBuilderFilter } from '@/pages/__tests__/projectFilterBuilder.helpers';
@@ -35,7 +36,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 
 import StockOnHand from './StockOnHand';
 
-const at = (warehouseId: string, warehouseCode: string, warehouseName: string, warehouseKind: string, itemCode = 'CEM') => ({
+const at = (warehouseId: string, warehouseCode: string, warehouseName: string, warehouseKind: StockOnHandRow['warehouseKind'], itemCode = 'CEM') => ({
   itemId: itemCode, itemCode, itemName: `Item ${itemCode}`, unitCode: 'bag', wholeOnly: true, warehouseId, warehouseCode, warehouseName, warehouseKind, qtyOnHand: '40',
 });
 const STORES = [at('w1', 'CEN-01', 'Central store', 'central'), at('w2', 'SA-01', 'Site A store', 'site'), at('w3', 'YD-02', 'Harbour yard', 'yard'),
@@ -118,32 +119,32 @@ describe('#3860 goods in transit are not free', () => {
     expect(within(central).getByRole('button', { name: 'Reserve' })).toBeInTheDocument();
     expect(tableCell('Stock', 'CEM', 'Free')).toHaveTextContent(/^40 bag$/);
   });
-  it('Site balances counts site, yard and staging only', async () => {
+  it('Site stock lines counts site, yard and staging only', async () => {
     renderPage();
     await screen.findByRole('table');
-    expect(tile('Site balances')).toHaveTextContent('3');
+    expect(tile('Site stock lines')).toHaveTextContent('3');
     expect(h.onHand).not.toHaveBeenCalled();
   });
-  it('Site balances counts the other pages too when transfers are open', async () => {
+  it('Site stock lines counts the other pages too when transfers are open', async () => {
     ROWS = [...STORES, ...Array.from({ length: 30 }, (_, n) => at('w2', 'SA-01', 'Site A store', 'site', `ITM-${n}`))];
     renderPage();
     await screen.findByRole('table');
-    await waitFor(() => expect(tile('Site balances')).toHaveTextContent('33'));
+    await waitFor(() => expect(tile('Site stock lines')).toHaveTextContent('33'));
   });
-  it('Site balances leaves out a received transfer that shows as a zero balance', async () => {
+  it('Site stock lines leaves out a received transfer that shows as a zero balance', async () => {
     h.master.listWarehouses.mockResolvedValue([{ id: 't1', code: 'TRN-0012', name: 'In transit 0012', kind: 'transit', project_id: null, archived_at: '2026-12-01' }]);
     ROWS = [...STORES, ...Array.from({ length: 30 }, (_, n) => at('w2', 'SA-01', 'Site A store', 'site', `ITM-${n}`))];
     renderPage('/stock?zero=1');
     await screen.findByRole('table');
-    await waitFor(() => expect(tile('Site balances')).toHaveTextContent('33'));
+    await waitFor(() => expect(tile('Site stock lines')).toHaveTextContent('33'));
   });
-  it('says the Site balances are not known when the count cannot be read, never a wrong figure', async () => {
+  it('says the Site stock lines are not known when the count cannot be read, never a wrong figure', async () => {
     ROWS = [...STORES, ...Array.from({ length: 30 }, (_, n) => at('w2', 'SA-01', 'Site A store', 'site', `ITM-${n}`))];
     h.onHand.mockRejectedValue(new Error('down'));
     renderPage();
     await screen.findByRole('table');
     await waitFor(() => expect(h.onHand).toHaveBeenCalled());
-    expect(tile('Site balances')).toHaveTextContent('—');
+    expect(tile('Site stock lines')).toHaveTextContent('—');
   });
 });
 
