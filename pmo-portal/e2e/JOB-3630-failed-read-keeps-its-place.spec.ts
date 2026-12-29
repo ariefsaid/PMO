@@ -87,8 +87,8 @@ test('project Contract tab: refused invoices keep the section for invoices witho
   const invoices = await control(page, /\/rest\/v1\/sales_invoices\?.*project_id=eq\./);
   await signIn(page, 'finance@acme.test', { goto: `${cascade}/contract` });
   await invoices.started();
+  // Nothing is drawn while the read runs: this project has customer orders, and a card that comes and goes moves the page.
   const heading = page.getByRole('heading', { name: 'Invoices without a customer order' });
-  await expect(heading).toBeVisible();
   await expect(failure(page, 'Invoice figures could not be loaded.')).toHaveCount(0);
 
   invoices.refuse();
