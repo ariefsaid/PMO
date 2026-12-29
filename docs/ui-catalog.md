@@ -194,3 +194,5 @@ until their move lands.
 | `SelectField` | Block | A labelled native select with validation | A form offers a short fixed list | `pages/Companies.tsx` |
 | `Combobox` | Block | A searchable picker with asynchronously loaded options. The chosen record keeps its distinguishing line in the field. Its intent and states are in [`record-selection.md`](ux/record-selection.md) | A form selects a record | `pages/MaterialRequestNew.tsx` |
 | `DateField` | Block | A locale-aware date entry with a calendar | A form collects a date | `pages/Companies.tsx` |
+| `TimeField` | Block | A locale-aware 24-hour time entry with a clock | A form collects a time | `pages/safetyDays/PermitsPart.tsx` |
+| `MonthField` | Block | A locale-aware month entry with a month grid | A form collects a month | `pages/subcontractCertificates/SubcontractCertificates.tsx` |

@@ -32,7 +32,7 @@ describe('AC-MMP-014 Record progress', () => {
 
   it('AC-MMP-014: pre-fills the as-at month and offers the milestone delivery % as a suggestion', () => {
     renderModal();
-    expect(screen.getByLabelText(/^Month/)).toHaveValue('2026-09');
+    expect(screen.getByLabelText(/^Month/)).toHaveValue('September 2026');
     expect(screen.getByText('Phase delivery: 42%')).toBeInTheDocument();
   });
 

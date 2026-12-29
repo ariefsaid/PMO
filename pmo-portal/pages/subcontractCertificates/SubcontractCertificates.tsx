@@ -10,7 +10,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { parsePageParam } from '@/src/hooks/usePageParam';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
-import { Combobox, type ComboboxOption, TextField } from '@/src/components/blocks/fields';
+import { Combobox, type ComboboxOption, TextField, MonthField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -144,7 +144,7 @@ const NewCertificateModal: React.FC<{
         <PoSearchField label={t('subcontractCertificates:po', 'Subcontract purchase order')} required value={poId} selected={chosenPo}
           projectIds={projectIds}
           onChange={(id, po) => { setPoId(id); setChosenPo(po); }} />
-        <TextField label={t('subcontractCertificates:month', 'Month')} required type="month" value={month} onChange={setMonth} />
+        <MonthField label={t('subcontractCertificates:month', 'Month')} required value={month} onChange={setMonth} />
       </FormGrid>
     </EntityFormModal>
   );
@@ -195,7 +195,7 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <TextField label={t('subcontractCertificates:rate', 'Rate')} required inputMode="decimal" value={rate} onChange={setRateValue} onBlur={() => setRateSeen(true)}
           error={rateSeen && rate.trim() !== '' && amount === null ? t('subcontractCertificates:rateInvalid', "Enter a rate in your number format, with at most 2 decimals.") : undefined}
           helper={item ? t('subcontractCertificates:rateHelper', { defaultValue: 'Per {{unit}}, {{currency}}. The purchase order rate is {{po}}.', unit: item.unit, currency: po?.currency ?? '', po: item.rate }) : undefined} />
-        <TextField label={t('subcontractCertificates:effectiveFrom', 'From month')} required type="month" value={month} onChange={setMonth} />
+        <MonthField label={t('subcontractCertificates:effectiveFrom', 'From month')} required value={month} onChange={setMonth} />
       </FormGrid>
     </EntityFormModal>
   );

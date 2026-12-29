@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FieldError } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { SelectField, TextField, MonthField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import type { ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
@@ -140,7 +140,7 @@ export function VendorWithholdingSlipModal({ invoice, vendorId, vendorName, open
     <div className="grid gap-3 sm:grid-cols-2">
       <TextField label={t('bupot.slipNumber', 'Issued slip number')} value={number} onChange={setNumber} required maxLength={100} />
       <DateField label={t('bupot.slipDate', 'Slip date')} max={today} value={slipDate} onChange={setSlipDate} error={slipDateFuture ? t('bupot.invalidSlipDate', 'Choose a slip date no later than today.') : undefined} required />
-      <TextField label={t('bupot.taxPeriodMonth', 'Tax period (month)')} type="month" max={today.slice(0, 7)} value={period.slice(0, 7)} onChange={(value) => setPeriod(`${value}-01`)} error={periodWrong ? t('bupot.invalidTaxPeriod', 'Choose a tax month no later than the current month.') : undefined} required />
+      <MonthField label={t('bupot.taxPeriodMonth', 'Tax period (month)')} max={today.slice(0, 7)} value={period.slice(0, 7)} onChange={(value) => setPeriod(value && `${value}-01`)} error={periodWrong ? t('bupot.invalidTaxPeriod', 'Choose a tax month no later than the current month.') : undefined} required />
       <SelectField label={t('bupot.type', 'PPh type')} value={pphType} onChange={(value) => {
         const next = value as PphType; setPphType(next); setBillLimitHit(false);
         setSelected((old) => Object.fromEntries(Object.entries(old).flatMap(([id, entry]) => entry.bill.withheld_pph_type && entry.bill.withheld_pph_type !== next ? [] : [[id, { ...entry, declared: entry.bill.withheld_pph_type === null ? false : entry.declared }]])));
