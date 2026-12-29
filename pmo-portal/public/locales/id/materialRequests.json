@@ -13,7 +13,6 @@
     "actedFor": "{{who}} untuk {{for}}, {{date}}",
     "approve": "Setujui",
     "approveBody": "Setujui langkah {{n}} dari {{number}}.",
-    "approveTitle": "Setujui langkah ini",
     "approved": "Langkah disetujui",
     "chain": "Persetujuan",
     "chooseAndSend": "Pilih gudang dan kirim",

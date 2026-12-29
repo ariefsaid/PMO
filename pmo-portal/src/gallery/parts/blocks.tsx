@@ -26,6 +26,8 @@ import { FilterBar } from '@/src/components/blocks/FilterBar';
 import { FramedList, FramedListItem, LinkedListTile, RemovableListItem } from '@/src/components/blocks/FramedList';
 import { Funnel } from '@/src/components/blocks/Funnel';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
+import { ApprovalChainStrip } from '@/src/components/blocks/ApprovalChainStrip';
+import { DecisionPopover } from '@/src/components/blocks/DecisionPopover';
 import { GroupHeader } from '@/src/components/blocks/GroupHeader';
 import { GroupLabel } from '@/src/components/blocks/GroupLabel';
 import { HelpPopover, TextHelp } from '@/src/components/blocks/HelpPopover';
@@ -39,10 +41,19 @@ import { LateText } from '@/src/components/blocks/LateText';
 import { LifecycleStepCard, LifecycleStepper, type LifecycleStep } from '@/src/components/blocks/LifecycleStepper';
 import { InlineEmptyState, ListState } from '@/src/components/blocks/ListState';
 import { Button } from '@/src/components/blocks/ActionButton';
+import type { ApprovalChain } from '@/src/lib/approvals/approvalChain';
 import type { GalleryPart, Sample } from '../galleryTypes';
-import { DecisionOutcomes, Hold, Narrow, Row, SharedDecisionBar, Stack } from '../helpers';
+import { DecisionOutcomes, Hold, Narrow, OpensOn, Row, SharedDecisionBar, Stack } from '../helpers';
 
 const columnLabels = (s: Sample) => ({ plan: s.w.plan, actual: s.w.actual, difference: s.w.difference, quantity: s.w.quantity, status: s.w.status });
+const chainOf = (s: Sample, finished: boolean): ApprovalChain => ({
+  finished, startedAt: '2026-11-02', waitingSince: finished ? null : '2026-11-02',
+  steps: [
+    { key: 'a', title: s.w.person, person: s.w.person, sub: s.w.itemA, state: 'approved', at: '2026-11-03', note: s.long },
+    { key: 'b', title: s.w.group, person: null, sub: s.w.itemB, state: finished ? 'approved' : 'returned', at: '2026-11-04', note: s.w.note },
+    { key: 'c', title: s.long, person: null, sub: s.w.itemB, state: finished ? 'approved' : 'later', at: finished ? '2026-11-05' : null, note: null },
+  ],
+});
 const steps = (s: Sample): LifecycleStep[] => [
   { label: s.w.draft, state: 'done' }, { label: s.w.waiting, state: 'skipped' }, { label: s.w.approve, state: 'current', ref: s.w.code }, { label: s.w.done, state: 'upcoming' },
 ];
@@ -69,6 +80,12 @@ export const blocksAtoL: GalleryPart[] = [
   ] },
   { id: 'blocks/ActivityTimeline', states: [
     { state: 'variants', draw: (s) => <ActivityTimeline>{(['neutral', 'success', 'warning', 'info', 'violet'] as const).map((tone) => <ActivityTimelineItem key={tone} tone={tone} icon={<Icon name="cal" />}><p className="text-control">{tone === 'violet' ? s.long : s.w.itemA}</p></ActivityTimelineItem>)}</ActivityTimeline> },
+  ] },
+  { id: 'blocks/ApprovalChainStrip', states: [
+    { state: 'basic', draw: (s) => <ApprovalChainStrip chain={chainOf(s, false)} /> },
+    { state: 'variants', draw: (s) => <ApprovalChainStrip chain={chainOf(s, true)} /> },
+    { state: 'loading', draw: () => <ApprovalChainStrip chain={null} state="loading" /> },
+    { state: 'error', draw: (s) => <ApprovalChainStrip chain={null} state="error" onRetry={s.noop} /> },
   ] },
   { id: 'blocks/ApprovalRow', states: [
     { state: 'basic', draw: (s) => <ApprovalRow name={s.w.person} week={s.w.week} hours={37.5} status={s.w.waiting}><Button size="sm">{s.w.approve}</Button></ApprovalRow> },
@@ -176,6 +193,10 @@ export const blocksAtoL: GalleryPart[] = [
     { state: 'blocked', draw: (s) => <GateNotice variant="blocked">{s.long}</GateNotice> },
     { state: 'ready', draw: (s) => <GateNotice variant="ready">{s.w.done}</GateNotice> },
     { state: 'compact', draw: (s) => <GateNotice variant="blocked" inline>{s.w.waiting}</GateNotice> },
+  ] },
+  { id: 'blocks/DecisionPopover', states: [
+    { state: 'opens', draw: (s) => <OpensOn s={s}>{(anchor, close) => <DecisionPopover open={anchor !== null} anchor={anchor} kind="approve" title={s.long} line={s.money} noteReader={s.w.person} onConfirm={close} onCancel={close} />}</OpensOn> },
+    { state: 'error', draw: (s) => <OpensOn s={s}>{(anchor, close) => <DecisionPopover open={anchor !== null} anchor={anchor} kind="return" title={s.w.sendBack} line={s.long} error={s.w.errorText} onConfirm={close} onCancel={close} />}</OpensOn> },
   ] },
   { id: 'blocks/GroupHeader', states: [
     { state: 'variants', draw: (s) => <Stack>{(['neutral', 'positive', 'warning', 'danger', 'info', 'accent'] as const).map((tone) => <GroupHeader key={tone} tone={tone} label={s.w.group} count={3} hint={s.w.waiting} />)}</Stack> },

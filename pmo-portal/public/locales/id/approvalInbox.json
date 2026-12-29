@@ -22,7 +22,7 @@
     "bulkUnavailable": "Keputusan massal tidak tersedia. Tinjau setiap item satu per satu.",
     "bulkPurchaseUnavailable": "Permintaan pembelian massal tidak tersedia. Ajukan setiap item satu per satu.",
     "reviewIndividually": "Tinjau setiap pengajuan satu per satu.",
-    "today": "Hari ini",
+    "underDay": "Kurang dari 1 hari",
     "waitingDays": "{{count}} hari",
     "waitingDays_one": "{{count}} hari",
     "unknownRequester": "Pemohon tidak diketahui",
@@ -39,10 +39,32 @@
     "position": "{{page}} / {{pages}}"
   },
   "queue": {
-    "emptyFiltered": "Tidak ada persetujuan yang cocok dengan filter saat ini.",
     "emptyScope": "Tidak ada item menunggu pada jenis ini.",
     "waitingOnYou": "menunggu keputusan Anda",
-    "waitingShort": "menunggu"
+    "waitingShort": "menunggu",
+    "noMatch": "Tidak ada persetujuan yang cocok",
+    "noMatchSearch": "Pencarian “{{search}}”.",
+    "noMatchSearchKind": "Pencarian “{{search}}” dengan jenis “{{kind}}”.",
+    "clearFilters": "Hapus filter"
+  },
+  "group": {
+    "overdue": "Terlambat",
+    "overdueHint": "Menunggu 3 hari atau lebih",
+    "overdueShort": "3+ hari",
+    "overdueCount_one": "{{n}} terlambat",
+    "overdueCount_other": "{{n}} terlambat",
+    "today": "Hari ini",
+    "todayHint": "Menunggu 1 atau 2 hari",
+    "todayShort": "1 sampai 2 hari",
+    "later": "Nanti",
+    "laterHint": "Menunggu kurang dari 1 hari",
+    "laterShort": "Kurang dari 1 hari",
+    "continued": "{{name}} (lanjutan)",
+    "inAll": "{{n}} seluruhnya"
+  },
+  "empty": {
+    "title": "Tidak ada yang menunggu Anda",
+    "sub": "Permintaan baru yang perlu keputusan Anda muncul di sini."
   },
   "bulk": {
     "selectAll": "Pilih semua item yang dapat disetujui",
@@ -68,6 +90,35 @@
     },
     "project": "Proyek"
   },
+  "chain": {
+    "title": "Rantai persetujuan",
+    "total_one": "Total menunggu {{count}} hari · sejak {{date}}",
+    "total_other": "Total menunggu {{count}} hari · sejak {{date}}",
+    "totalUnderDay": "Total menunggu kurang dari 1 hari · sejak {{date}}",
+    "requested": "Diajukan {{date}}",
+    "approved": "Disetujui {{date}}",
+    "returned": "Dikembalikan {{date}}",
+    "rejected": "Ditolak {{date}}",
+    "waiting_one": "Menunggu {{count}} hari",
+    "waiting_other": "Menunggu {{count}} hari",
+    "waitingUnderDay": "Menunggu kurang dari 1 hari",
+    "notStarted": "Belum dimulai",
+    "standIn": "{{name}} mewakili {{forName}}",
+    "approval": "Persetujuan",
+    "tierUpTo": "Persetujuan, sampai {{amount}}",
+    "tierFrom": "Persetujuan, mulai {{amount}}",
+    "canDecide_one": "{{count}} orang dapat memutuskan",
+    "canDecide_other": "{{count}} orang dapat memutuskan",
+    "approvedBy_one": "Disetujui {{count}} orang",
+    "approvedBy_other": "Disetujui {{count}} orang",
+    "took_one": "selama {{count}} hari",
+    "took_other": "selama {{count}} hari",
+    "tookUnderDay": "kurang dari 1 hari",
+    "stepOf": "Langkah {{n}} dari {{of}}",
+    "allSteps": "Semua langkah",
+    "error": "Langkah persetujuan tidak dapat dimuat.",
+    "retry": "Coba lagi"
+  },
   "openHistory": "Buka riwayat disetujui",
   "outcome": {
     "dismiss": "Tutup",
@@ -81,6 +132,24 @@
     "returnLabel": "Alasan pengembalian",
     "rejectLabel": "Alasan penolakan",
     "placeholder": "Pemohon akan membaca alasan ini."
+  },
+  "popover": {
+    "approve": "Setujui",
+    "return": "Kembalikan",
+    "reject": "Tolak",
+    "cancel": "Batal",
+    "approveTitle": "Setujui {{name}}?",
+    "approveLine": "{{amount}} · pembelian lanjut ke tahap pemesanan",
+    "returnLine": "{{amount}} · orang yang menerimanya kembali melihat alasannya",
+    "returnLineNoAmount": "Orang yang menerimanya kembali melihat alasannya.",
+    "note": "Catatan (opsional)",
+    "notePlaceholder": "Tambahkan catatan",
+    "noteHelp": "Terlihat oleh {{name}} dan di riwayat.",
+    "noteHelpNoName": "Terlihat oleh pemohon dan di riwayat.",
+    "returnPlaceholder": "Tulis mengapa dikembalikan.",
+    "rejectPlaceholder": "Tulis mengapa ditolak.",
+    "reasonRequired": "Alasan wajib diisi.",
+    "ownRequest": "Anda tidak dapat menyetujui permintaan Anda sendiri."
   },
   "recordBar": {
     "onRecordPage": "Keputusan diambil pada halaman catatan.",

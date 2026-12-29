@@ -2741,3 +2741,36 @@ describe('ProcurementDetails unsaved header edit (#2080)', () => {
     expect(screen.queryByRole('button', { name: 'Stay' })).not.toBeInTheDocument();
   });
 });
+
+describe('#2058 — the approval chain and the note popover on a purchase', () => {
+  const requested = () => ({ ...baseProcurement, status: 'Requested', requested_by_id: 'u-other', requested_by: { full_name: 'Agus Pratama' } });
+
+  it('shows the approval chain under the header', () => {
+    detailState.data = requested();
+    renderPage();
+    expect(within(screen.getByRole('region', { name: 'Approval chain' })).getByText('Agus Pratama')).toBeInTheDocument();
+  });
+
+  it('opens a note box on Approve and sends the note', async () => {
+    detailState.data = requested();
+    renderPage();
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: /^approve/i }));
+    const dialog = await screen.findByRole('dialog', { name: 'Approve Workstations for HQ?' });
+    expect(dialog).toHaveTextContent('Shown to Agus Pratama and in the history.');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Note (optional)' }), 'Within the plan.');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^approve/i }));
+    await waitFor(() => expect(mockTransition).toHaveBeenCalledWith({ to: 'Approved', notes: 'Within the plan.' }));
+  });
+
+  it('starts from the note typed on the page, and a cleared note is not sent', async () => {
+    detailState.data = requested();
+    renderPage();
+    await userEvent.type(screen.getByTestId('procurement-notes-input'), 'Typed first');
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: /^approve/i }));
+    const box = within(await screen.findByRole('dialog')).getByRole('textbox', { name: 'Note (optional)' });
+    expect(box).toHaveValue('Typed first');
+    await userEvent.clear(box);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^approve/i }));
+    await waitFor(() => expect(mockTransition).toHaveBeenCalledWith({ to: 'Approved', notes: undefined }));
+  });
+});

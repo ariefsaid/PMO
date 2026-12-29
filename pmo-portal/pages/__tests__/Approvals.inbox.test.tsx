@@ -126,7 +126,7 @@ vi.mock('@/src/components/procurement/DecisionSupportPanel', () => ({
   },
 }));
 
-vi.mock('@/src/hooks/useMaterialRequests', () => ({ useWaitingForMe: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useMaterialRequests', () => ({ useMaterialRequest: () => ({ data: undefined, isPending: true, isError: false, refetch: () => {} }), useStepPins: () => ({ data: [] }), useWaitingForMe: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useExpenseClaims', () => ({
   useExpenseClaimsAwaitingDecision: () => expenseState,
   useExpenseClaimLines: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
@@ -569,7 +569,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
       const own = names.findIndex((n) => /My taxi/.test(n));
       expect(own).toBeGreaterThan(names.findIndex((n) => /Colleague hotel/.test(n)));
       expect(own).toBeGreaterThan(names.findIndex((n) => /Anita Rao/.test(n)));
-      expect(screen.getByText('2 approvals waiting')).toBeInTheDocument();
+      expect(screen.getByText(/^2 approvals waiting/)).toBeInTheDocument();
     });
   });
 
@@ -623,7 +623,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     procState.data = [];
     tsState.data = [];
     renderAs('Project Manager');
-    expect(screen.getByText(/nothing is waiting on you/i)).toBeInTheDocument();
+    expect(screen.getByText(/nothing waits for you/i)).toBeInTheDocument();
   });
 
   it('procurement query error shows a per-section retry (procurement scope active)', () => {
