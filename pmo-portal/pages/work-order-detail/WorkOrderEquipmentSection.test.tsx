@@ -2,6 +2,7 @@
 /** ux3551: the machine picker searches the register on the server, so a machine past any page count is reachable. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
 
 const h = vi.hoisted(() => ({
@@ -132,5 +133,25 @@ describe('#3097 the machines on a work order', () => {
   it('AC-WOEQ-003 a cancelled work order offers no way to put a machine on it', () => {
     mount('Cancelled');
     expect(screen.queryByRole('button', { name: 'Put on order' })).not.toBeInTheDocument();
+  });
+
+  describe('#3873 from a machine to the days it worked', () => {
+    const mountWithCost = (costHref: string | null) => render(<MemoryRouter><WorkOrderEquipmentSection workOrderId="w1" workOrderStatus="Issued" costHref={costHref} /></MemoryRouter>);
+    beforeEach(() => {
+      h.rows = { ...h.rows, data: { rows: [row(), row({ id: 'we2', asset_id: 'a 2', asset: { code: 'RD-2', name: 'Roller', default_unit: 'days', client_ref: null, client_pass_status: 'not_required' } })], truncated: false } };
+    });
+    it('links each machine to its cost lines, in the words of its default unit', () => {
+      mountWithCost('/work-orders/w1/cost');
+      const hours = screen.getByRole('link', { name: 'View hours worked Excavator · EX-1' });
+      expect(hours).toHaveTextContent('View hours worked');
+      expect(hours).toHaveAttribute('href', '/work-orders/w1/cost?machine=a1');
+      expect(screen.getByRole('link', { name: 'View days worked Roller · RD-2' })).toHaveAttribute('href', '/work-orders/w1/cost?machine=a%202');
+      expect(screen.getByRole('button', { name: 'Take EX-1 off this work order' })).toBeVisible();
+    });
+    it('shows no link to a reader who may not see cost and plan', () => {
+      mountWithCost(null);
+      expect(screen.getByText('Excavator · EX-1')).toBeVisible();
+      expect(screen.queryByRole('link')).toBeNull();
+    });
   });
 });

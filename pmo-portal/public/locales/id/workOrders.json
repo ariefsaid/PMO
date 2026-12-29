@@ -338,6 +338,8 @@
     "machine": "Mesin",
     "clientRef": "Referensi klien",
     "clientPass": "Izin klien",
+    "daysLink": "Lihat hari kerja",
+    "hoursLink": "Lihat jam kerja",
     "pick": "Mesin untuk dimasukkan ke $t(common:terms.clientWorkOrder) ini",
     "choose": "Pilih mesin",
     "putOn": "Masukkan ke $t(common:terms.clientWorkOrder)",

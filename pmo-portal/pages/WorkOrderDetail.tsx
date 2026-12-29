@@ -171,6 +171,13 @@ const WorkOrderDetail: React.FC = () => {
   const machineFilter = machineSelection && machineSelection.workOrderId === id ? machineSelection.machine : null;
   // The cost ledger is not drawn under the breakdown. It opens from a "view lines in cost ledger" link and stays open until the work order changes.
   const [ledgerOpenFor, setLedgerOpenFor] = useState<string | null>(null);
+  // #3873: `?machine=<asset id>` (the equipment section's link) opens the ledger on that machine, like the breakdown's own button.
+  const machineParam = area === 'cost' ? new URLSearchParams(location.search).get('machine') : null;
+  useEffect(() => {
+    if (!id || !machineParam) return;
+    setMachineSelection({ workOrderId: id, machine: `/equipment/assets/${encodeURIComponent(machineParam)}` });
+    setLedgerOpenFor(id);
+  }, [id, machineParam]);
   const ledgerOpen = ledgerOpenFor === id;
   useEffect(() => {
     if (ledgerOpen) document.getElementById('work-order-cost-ledger')?.scrollIntoView?.({ block: 'start' });
@@ -322,6 +329,13 @@ const WorkOrderDetail: React.FC = () => {
     [allocations.data, boq.data, acceptances],
   );
   const groups = useMemo(() => (costLines.data ? buildCostView(flatLines, money.data ?? {}) : null), [costLines.data, flatLines, money.data]);
+  // A machine is matched by its asset link, so its rows wait for the links; the page then scrolls to them once the blocks above have their size.
+  const machineLinksPending = machineFilter !== null && flatLines.length > 0 && links.isPending;
+  const machineArrived = Boolean(machineParam && ledgerOpen && wo.data && groups) && !machineLinksPending
+    && !(canPlanView && pva.isPending) && !(pva.data?.rollup.restricted === false && categoryRollup.isPending);
+  useEffect(() => {
+    if (machineArrived) document.getElementById('work-order-cost-ledger')?.scrollIntoView?.({ block: 'start' });
+  }, [machineArrived, machineParam]);
   // The cost read's reason per record, so a line says why it carries no amount (PU16), from the one read that decides it.
   const costReasons = useMemo(() => Object.fromEntries((pva.data?.costLines ?? []).flatMap((l) => l.recordId ? [[`${l.source}:${l.recordId}`, l.reason]] : [])), [pva.data]);
   const woFolderDoc = useMemo(
@@ -390,6 +404,12 @@ const WorkOrderDetail: React.FC = () => {
       : {};
   }
   const orgId = currentUser?.org_id;
+  const frozen = row.status === 'Cancelled' || row.status === 'Closed';
+  // #3873: the plan and target figures and the daily target (#2672, same switch and role gate as the revenue plan) follow the cost figures.
+  const planAndTarget = <>
+    <PlanFiguresStrip />
+    <DailyTargetGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={frozen} costGroups={groups} />
+  </>;
   // Pointer over or focus on a tab starts that tab's reads, so opening it is instant (read from the tab's id; the Tabs component stays shared and untouched).
   const prefetchFromTab = (e: React.SyntheticEvent) => {
     const tab = (e.target as HTMLElement).closest?.('[role="tab"]');
@@ -539,15 +559,13 @@ const WorkOrderDetail: React.FC = () => {
           {area === 'cost' && <PlanFiguresProvider key={row.id}>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}
             {(!maySeePrices || !canPlanView) && <p role="status" className="text-control text-muted-foreground">{t('costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')} {' '}<Link className="text-primary-text underline" to={costRecords ? location.pathname : `${location.pathname}?costRecords=1`}>{costRecords ? t('costs.backToCost', 'Back to cost') : t('costs.openRecords', 'Open cost records')}</Link></p>}
-            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineSelection({ workOrderId: row.id, machine }); setLedgerOpenFor(row.id); }} onOpenLedger={() => { setMachineSelection(null); setLedgerOpenFor(row.id); }} idleScope={{ key: costScope.key, read: costScope.read.idle, invalidate: costScope.read.invalidate }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} categoryRollup={categoryRollup.data ?? null} categoryRead={categoryRollup} />}
-            {(ledgerOpen || costRecords) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineSelection(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
+            {canPlanView && <PlanVsActualSection afterFigures={planAndTarget} workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineSelection({ workOrderId: row.id, machine }); setLedgerOpenFor(row.id); }} onOpenLedger={() => { setMachineSelection(null); setLedgerOpenFor(row.id); }} idleScope={{ key: costScope.key, read: costScope.read.idle, invalidate: costScope.read.invalidate }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} categoryRollup={categoryRollup.data ?? null} categoryRead={categoryRollup} />}
+            {(ledgerOpen || costRecords) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineSelection(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending || machineLinksPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
               onRetry={() => { void costLines.refetch(); void refreshCostInput().then(() => money.refetch()); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} /></div>}
-            <PlanFiguresStrip />
+            {!canPlanView && planAndTarget}
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
-            <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} />
+            <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={frozen} />
             {!costGatePending && <PerformanceIndices projectId={row.project_id} workOrderId={row.id} recordedProgress={progress?.overallPercent} scope={{ key: costScope.key, read: costScope.read.performance, invalidate: costScope.read.invalidate }} />}
-            {/* #2672: the daily target view; same switch and role gate as the plan above. */}
-            <DailyTargetGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} costGroups={groups} />
             {/* Last under the table, as the approved picture orders it. */}
             <WorkOrderCostVariations card workOrderId={row.id} currency={row.currency ?? ''} />
           </PlanFiguresProvider>}
@@ -608,7 +626,7 @@ const WorkOrderDetail: React.FC = () => {
               </RecordSection>
             )}
             {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project} />}
-            <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
+            <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} costHref={canPlanView ? `/work-orders/${encodeURIComponent(row.id)}/cost` : null} />
             {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} siteWarehouseId={row.site_warehouse_id ?? null} />}
           </>}
           {area === 'checks' && checksReady && <>

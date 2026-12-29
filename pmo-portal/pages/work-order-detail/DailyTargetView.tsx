@@ -45,7 +45,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   const q = useWorkOrderDailyTarget(workOrderId, asOfForMonth(month, currentMonth));
   const data = q.data;
   const title = t('daily.title', 'Daily target');
-  useAreaHelp('daily-target', title, t('daily.note', 'The projection continues the average actual per working day so far. It is a projection, not a target. Enter targets with "Enter plan" above.'));
+  useAreaHelp('daily-target', title, t('daily.note', 'The projection continues the average actual per working day so far. It is a projection, not a target. Enter targets with "Enter plan".'));
   const daily = useMemo(() => (costGroups && data ? buildDailyCost(costGroups, data.currency) : null), [costGroups, data]);
   // A day that carries cost stays on the table even when it is a non-working day, so the days always add up to the cost list.
   const shown = useMemo(() => (data?.days ?? []).filter((d) => visibleDays([d]).length > 0 || daily?.days[d.date] !== undefined), [data, daily]);
@@ -114,6 +114,23 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   const waiting = (d: { actual: string; pendingReports: number }) => d.pendingReports > 0 && Number(d.actual) === 0;
   const costFigure = (v: number | null | undefined) => (typeof v === 'number' ? money(toMoney(v)) : '—');
   const none = t('daily.noTarget', 'No target entered');
+  const closure = (d: { nonWorkingLabel: string | null }) => d.nonWorkingLabel ? t('daily.nonWorkingLabelled', 'Non-working day: {{label}}', { label: d.nonWorkingLabel }) : t('daily.nonWorking', 'Non-working day');
+  // #3873: today in one line, from the row this read already holds. A listed closure stands in place of the gap.
+  const now = month === currentMonth ? data.days.find((d) => d.date === today) : undefined;
+  const nowGap = !now || !now.hasTarget || waiting(now) ? null : revenueGap(now.gap).state;
+  const nowClosed = now && (now.listed || (!now.working && !now.hasTarget));
+  const todayLine = now && (
+    <p data-testid="wo-daily-today" className="mb-3 flex flex-col gap-x-2 gap-y-1 rounded-md border border-border px-3 py-2 text-control text-foreground sm:flex-row sm:flex-wrap sm:items-baseline sm:[&>span+span]:before:mr-2 sm:[&>span+span]:before:text-muted-foreground sm:[&>span+span]:before:content-['·']">
+      <span className="font-semibold">{t('daily.today', 'Today, {{date}}', { date: formatDay(now.date) })}</span>
+      {now.hasTarget ? <>
+        <span>{t('daily.target', 'Target')} <strong className="font-semibold">{money(now.target)}</strong></span>
+        <span>{t('daily.actual', 'Actual')} {waiting(now) ? t('daily.waiting', 'Waiting for validation') : <strong className="font-semibold">{money(now.actual)}</strong>}</span>
+      </> : <span>{t('daily.todayNoTarget', 'No target for today')}</span>}
+      {nowClosed ? <span className="text-muted-foreground">{closure(now)}</span>
+        : nowGap && <span className={nowGap === 'behind' ? 'text-warning-foreground' : nowGap === 'ahead' ? 'text-success-text' : undefined}>{gapWords(now.gap)}</span>}
+      {!now.hasTarget && plan && <span><button type="button" className="text-primary-text underline underline-offset-4" onClick={() => setEntering(true)}>{t('enter', 'Enter plan')}</button></span>}
+    </p>
+  );
   const summary = t('daily.chartSummary', 'Daily revenue for {{month}}: target against actual per day.', { month: monthLabel });
   const undated = typeof daily?.undated?.total === 'number' ? daily.undated.total : null;
 
@@ -121,6 +138,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   if (!data.hasTarget && rows.length === 0 && undated === null) {
     return (
       <RecordSection title={sectionTitle} data-testid="wo-page-daily-target" actions={<>{nav}{plan && <Button variant="outline" size="sm" onClick={() => setEntering(true)}>{t('enter', 'Enter plan')}</Button>}</>}>
+        {todayLine}
         {monthOnly && <dl className="mb-3 grid grid-cols-2 gap-x-6 gap-y-4 text-control">
           {figure('wo-daily-mtd-target', targetToDateLabel, none, targetToDateCaption, inStrip)}
           {figure('wo-daily-month-target', monthTargetLabel, none, monthTargetCaption, inStrip)}
@@ -139,10 +157,10 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   };
   type Day = (typeof rows)[number];
   const columns: Column<Day>[] = [
-    { key: 'day', header: t('daily.day', 'Day'), rowHeader: true, cell: (d) => <>{formatDay(d.date)}{d.listed && <div className="font-normal text-muted-foreground" data-testid={`wo-daily-nonworking-${d.date}`}>{d.nonWorkingLabel ? t('daily.nonWorkingLabelled', 'Non-working day: {{label}}', { label: d.nonWorkingLabel }) : t('daily.nonWorking', 'Non-working day')}</div>}</> },
+    { key: 'day', header: t('daily.day', 'Day'), rowHeader: true, cell: (d) => <>{formatDay(d.date)}{d.listed && <div className="font-normal text-muted-foreground" data-testid={`wo-daily-nonworking-${d.date}`}>{closure(d)}</div>}</> },
     { key: 'target', header: L.target, align: 'num', keepWhenBlank: true, cell: (d) => <div>{d.hasTarget ? money(d.target) : '—'}</div> },
     { key: 'actual', header: L.actual, align: 'num', cell: (d) => waiting(d) ? <span className="text-muted-foreground">{t('daily.waiting', 'Waiting for validation')}</span> : <span>{money(d.actual)}{d.pendingReports > 0 && <span className="block text-muted-foreground">{t('daily.dayPending', '{{count}} not yet validated', { count: d.pendingReports })}</span>}</span> },
-    { key: 'gap', header: L.gap, align: 'num', keepWhenBlank: true, cell: (d) => <div>{d.hasTarget && !waiting(d) ? gapWords(d.gap) : '—'}</div> },
+    { key: 'gap', header: L.gap, align: 'num', keepWhenBlank: true, cell: (d) => <div>{waiting(d) ? '—' : d.hasTarget ? gapWords(d.gap) : d.listed && Number(d.actual) === 0 ? '—' : <span className="text-muted-foreground">{t('daily.noTargetDay', 'No target')}</span>}</div> },
     ...costCols.map((k): Column<Day> => ({ key: k, header: t(`daily.cost.${k}`, k), align: 'num', keepWhenBlank: true, cell: (d) => <div data-testid={`wo-daily-cost-${k}-${d.date}`}>{costFigure(daily?.days[d.date]?.[k])}</div> })),
     ...(hasCostTotal ? [
       { key: 'total', header: L.total, align: 'num' as const, keepWhenBlank: true, cell: (d: Day) => <div data-testid={`wo-daily-cost-total-${d.date}`}>{costFigure(daily?.days[d.date]?.total)}</div> },
@@ -152,6 +170,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   return (
     <div className="flex flex-col gap-[var(--space-section)]" data-testid="wo-page-daily-target">
       <RecordSection title={sectionTitle} actions={nav}>
+        {todayLine}
         {monthOnly ? (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-control sm:grid-cols-2">
             {figure('wo-daily-mtd-target', targetToDateLabel, data.hasTarget ? money(data.mtdTarget) : none, targetToDateCaption, inStrip && monthOnly)}
