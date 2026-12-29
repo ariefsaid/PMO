@@ -483,7 +483,7 @@ export async function assertProjectsTableLayout(page: Page) {
     await expect(table.getByRole('columnheader', { name: 'Contract', exact: true }),
       'core Projects column "Contract" should be visible at 1440px').toBeVisible();
     await expect(page.getByRole('button', { name: /optional columns/i })).toHaveCount(0);
-    for (const header of ['Progress', '% of budget used']) {
+    for (const header of ['Progress', '% of budget']) {
       await expect(table.getByRole('columnheader', { name: header, exact: true }),
         `Projects column "${header}" should be visible when its data exists`).toBeVisible();
     }

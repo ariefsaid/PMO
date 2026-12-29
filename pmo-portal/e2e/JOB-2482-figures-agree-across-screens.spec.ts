@@ -104,7 +104,7 @@ const budgetTab = async (page: Page, project: string) => {
 
 const projectListBudgetUsed = async (page: Page) => {
   await page.goto('/projects?view=table');
-  return cellUnder(page.getByTestId('projects-table-container'), '% of budget used');
+  return cellUnder(page.getByTestId('projects-table-container'), '% of budget');
 };
 
 const approvalPanel = async (page: Page, purchase: string) => {

@@ -115,7 +115,7 @@
   },
   "columns": {
     "budgetUsed": "Budget used",
-    "budgetUsedShare": "% of budget used",
+    "budgetUsedShare": "% of budget",
     "contractWithBasis": "Contract ({{basis}})",
     "spent": "Spent",
     "valueAwaiting": "Awaiting confirmation"

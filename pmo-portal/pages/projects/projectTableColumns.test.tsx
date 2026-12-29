@@ -50,14 +50,14 @@ describe('Projects list columns', () => {
     it('keeps Progress and Budget used, at the same widths, when the figures arrive empty', () => {
       const loading = headers(true, true);
       const settled = headers(false, true);
-      for (const { names } of [loading, settled]) expect(names).toEqual(expect.arrayContaining(['Progress', '% of budget used']));
+      for (const { names } of [loading, settled]) expect(names).toEqual(expect.arrayContaining(['Progress', '% of budget']));
       expect(settled.sizes).toEqual(loading.sizes);
     });
 
     it('never shows Budget used to a role that may not see money, and keeps Progress', () => {
       for (const { names } of [headers(true, false), headers(false, false)]) {
         expect(names).toContain('Progress');
-        expect(names).not.toContain('% of budget used');
+        expect(names).not.toContain('% of budget');
       }
     });
   });
