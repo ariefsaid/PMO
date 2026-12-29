@@ -18,6 +18,21 @@ it('ignores a previous project read that fails after the current catalogue loade
   expect(screen.getByRole('combobox', { name: 'Catalogue item' })).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
+it('keeps only the current project when the slow read of the previous project answers last (#2989)', async () => {
+  let answerPrevious!: (items: unknown[]) => void;
+  api.listItems.mockImplementation((project: string) => (project === 'old'
+    ? new Promise((resolve) => { answerPrevious = resolve; })
+    : Promise.resolve([{ id: 'c', item_code: 'C1', description: 'Current item' }])));
+  api.listVariants.mockResolvedValue([]);
+  api.listRates.mockResolvedValue([]);
+  const view = render(<RatePicker projectId="old" today="2026-02-01" currency="USD" onChange={vi.fn()} />);
+  view.rerender(<RatePicker projectId="current" today="2026-02-01" currency="USD" onChange={vi.fn()} />);
+  const picker = await screen.findByRole('combobox', { name: 'Catalogue item' });
+  await act(async () => { answerPrevious([{ id: 'o', item_code: 'O1', description: 'Old item' }]); });
+  await userEvent.click(picker);
+  expect(await screen.findByText(/C1/)).toBeInTheDocument();
+  expect(screen.queryByText(/O1/)).not.toBeInTheDocument();
+});
 it('previews the project default location rate when a catalogue item is selected', async () => {
   api.listItems.mockResolvedValue([{ id: 'i', item_code: 'W1', description: 'Weld' }]);
   api.listVariants.mockResolvedValue([{ id: 'v', name: 'Remote', is_default: true }]);
