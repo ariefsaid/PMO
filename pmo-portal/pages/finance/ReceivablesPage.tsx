@@ -20,6 +20,7 @@ import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { deriveArDueDate } from '@/src/lib/repositories/revenueDisplay';
 import { groupUnknownOverdueReceivablesByAge, type CurrencyTotals, type FinancePosition } from '@/src/lib/finance/financePosition';
 import { formatCurrency, formatDay, formatTileMoney } from '@/src/lib/format';
+import { monthStart } from '@/src/lib/reports/months';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { isOpenClientInvoiceStatus } from '@/src/lib/revenue/clientInvoiceStatus';
 import SalesInvoices from '@/pages/SalesInvoices';
@@ -28,10 +29,6 @@ import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext'
 import { firstContentState } from '@/src/components/shell/firstContentState';
 
 type ReceivablesView = 'invoices' | 'payments';
-
-function monthStart(day: string): string {
-  return `${day.slice(0, 7)}-01`;
-}
 
 function previousMonthStart(day: string): string {
   const date = new Date(`${monthStart(day)}T00:00:00.000Z`);
