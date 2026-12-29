@@ -258,6 +258,13 @@ describe('Project Manager home (one question: what needs me, which of my project
     expect(screen.getByTestId('kpi-my-contract-value-error')).toHaveTextContent(/Could not be loaded.*Retry/);
   });
 
+  it.each([['en', 'All projects'], ['id', 'Semua proyek']] as const)('#2431 with no projects the link names no count (%s)', (locale, label) => {
+    state.projects.data = [];
+    renderDashboard(locale);
+
+    expect(within(projectsRegion()).getByRole('link')).toHaveTextContent(new RegExp(`^${label}$`));
+  });
+
   it('adds only my overdue and due-today task counts to Waits on you', () => {
     state.myTasks.data = [
       { id: 'late', status: 'In Progress', end_date: '2026-11-07' },
