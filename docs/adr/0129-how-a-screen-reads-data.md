@@ -56,6 +56,6 @@ The organisation's own terms use a private part of i18next, because the library 
 | `scripts/perf/check-read-budget.sh` | Opens each screen for each role and counts its reads | Not yet. It reports only. |
 | Speed table in [the screen workflow](../ux/screen-workflow.md#speed-check-for-each-screen-change) | The builder and the reviewer check each row | By review |
 
-The read count becomes a stopping check after its recorded limits are measured again. The current limits were recorded on 13 December. In the 23 December run, 409 of 563 screen and role pairs read more than their limit.
+The read count does not stop a change yet. Its limits were measured again on 29 December, and `docs/perf/read-budget.json` gives the reason for each limit that rose.
 
 No automatic check finds a wait between two reads, or a slow function that is written correctly. The review table covers those.
