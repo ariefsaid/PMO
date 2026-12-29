@@ -418,7 +418,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       navigate(`/projects/${encodeURIComponent(projectId)}/contract?${query.toString()}`);
     };
     return [
-      // The phone card carries four figures; every other figure of the row opens here (E09-REQ-18).
+      // The phone card carries the order value and progress; every other figure of the row opens here (E09-REQ-18).
       { label: t('projectBoard.actions.viewDetails', 'View details'), onClick: () => setSelectedOrderId(row.id) },
       ...(order?.client_po_number ? [{ label: t('projectBoard.actions.viewPo', 'View customer PO'), onClick: () => contractAction('po') }] : []),
       ...(may('edit', 'workOrder', { record }) ? [{ label: t('projectBoard.actions.edit', 'Edit work order'), onClick: () => contractAction('edit') }] : []),
@@ -462,9 +462,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
 
   // The dashboard's head: money for the work orders in scope (one currency only; a second would need a second line per
   // figure), then the two exceptions as counts that filter the table. Scope = the project (tab or filter), not the search.
-  // The phone card of the module list and of the project tab carries the same four figures; the rest open with the row.
-  const mobileColumns = useMemo(() => (projectId ? ['missing', 'progress', 'cost', 'costBasis'] : ['missing', 'end', 'progress', 'cost'])
-    .flatMap((key) => columns.filter((column) => column.key === key)), [columns, projectId]);
+  // The phone row's value: the Order value column, which exists only for a role that reads billing.
+  const valueColumn = columns.find((column) => column.key === 'value');
 
   const scoped = useMemo(() => (values.project ? rows.filter((r) => r.project_id === values.project) : rows), [rows, values.project]);
   // #3278: the strip's figures — the money the reader may see, then the two exceptions that filter the
@@ -693,29 +692,18 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         </> : undefined}
         sort={sort}
         onSort={onSort}
-        mobileCardTitle={(row) => <div className="space-y-1.5">
-          <div data-testid="wo-card-head" className="flex items-start justify-between gap-2">
-            <span className="min-w-0 font-semibold">{row.title}</span>
-            <span className="shrink-0"><StatusPill record="workOrder" state={row.status} /></span>
-          </div>
-          {row.wo_number && <span className="block text-label text-muted-foreground">{row.wo_number}</span>}
-          {billingMilestonePill(row) && <span className="block">{billingMilestonePill(row)}</span>}
-          {projectId && row.status === 'Draft' && may('transition', 'workOrder')
-            && projectOrderMetadata.get(row.id)?.issue_eligibility !== 'allowed' && issueGate(row.id)}
-        </div>}
-        mobileCardDetails={(row) => <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
-          {mobileColumns.map((column) => <div key={column.key} className="min-w-0">
-            <dt className="text-label text-muted-foreground">{column.header}</dt>
-            <dd className="min-w-0 tabular-nums [&>div]:items-start [&>div]:text-left [&>span]:text-left">{column.key === 'missing' && !all.exceptionPending && !all.exceptionError && (row.late > 0 || row.openSteps > 0)
-              ? <>{row.late > 0 && <span className={projectId ? 'text-warning-foreground' : worstIds.has(row.id) ? 'text-destructive-text' : undefined}>{t('all.late', '{{count}} late', { count: row.late })}</span>}{row.late > 0 && row.openSteps > 0 && ' · '}{row.openSteps > 0 && <span className="text-muted-foreground">{t('all.openSteps', '{{count}} open', { count: row.openSteps })}</span>}</>
-              : column.key === 'progress' && row.progress !== null
-                ? <span className="flex items-center justify-start gap-2" data-testid={`wo-progress-${row.id}`}>
-                  <ProgressBar value={row.progress} tone="info" compact widthless className="w-14" aria-label={t('all.col.progress', 'Progress')} />
-                  <span className="tabular-nums">{Math.round(row.progress)}%</span>
-                </span>
-                : column.cell(row)}</dd>
-          </div>)}
-        </dl>}
+        // Phone cards (#2061): title and status, then number, order value and progress. The drawer has every other figure.
+        cardLines={(row) => ({
+          name: row.title,
+          status: <StatusPill record="workOrder" state={row.status} />,
+          customer: { label: t('all.col.workOrder', 'Work order'), content: row.wo_number },
+          value: valueColumn && { label: valueColumn.header, content: valueColumn.cell(row) },
+          progress: { label: t('all.col.progress', 'Progress'), content: row.progress === null
+            ? (all.progressError ? failedMark : pendingMark)
+            : <span data-testid={`wo-progress-${row.id}`}>{t('all.progressShare', '{{percent}}% done', { percent: Math.round(row.progress) })}</span> },
+          note: projectId && row.status === 'Draft' && may('transition', 'workOrder')
+            && projectOrderMetadata.get(row.id)?.issue_eligibility !== 'allowed' && issueGate(row.id),
+        })}
         rowKey={(r) => r.id}
         rowHref={projectId ? (r) => `/work-orders/${r.id}` : undefined}
         onActivate={(r) => projectId ? navigate(`/work-orders/${r.id}`) : setSelectedOrderId(r.id)}

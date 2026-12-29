@@ -31,14 +31,20 @@ test('JOB-E09-6 a project manager finds a work order and opens its figures on a 
     await sort.selectOption('end:asc');
     const card = page.getByTestId('dt-card-branch').getByRole('listitem').filter({ hasText: suffix });
     await expect(card).toHaveCount(1);
-    await expect(card.locator('dt')).toHaveText(['Still missing', 'End', 'Progress', 'Direct cost']);
+    // #2061: the card is two lines, title and status, then number and order value. This order has no lines,
+    // so it has no progress yet and the card leaves that out.
+    await expect(card.locator('dt')).toHaveText(['Work order', 'Order value']);
+    const [first, second] = await Promise.all(['1', '2'].map((line) => card.locator(`[data-card-line="${line}"]`).boundingBox()));
+    expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
+    expect((await card.boundingBox())!.height).toBeLessThan(110);
     const cardBox = await card.boundingBox();
     const stripBox = await page.getByTestId('work-orders-tile-late').boundingBox();
     expect(stripBox!.y).toBeGreaterThan(cardBox!.y + cardBox!.height);
-    await card.getByRole('button', { name: /Open/ }).click();
+    // The whole card opens the order, not only its title.
+    await page.mouse.click(second!.x + second!.width / 2, (await card.locator('[data-card-line="2"]').boundingBox())!.y + second!.height / 2);
     const drawer = page.getByRole('dialog');
     await expect(drawer).toContainText('Budget variance');
-    await expect(drawer).toContainText('Billed');
+    for (const label of ['Progress', 'Billed', 'Still missing', 'End', 'Direct cost']) await expect(drawer).toContainText(label);
     await expect(drawer.getByRole('link', { name: 'Open full page' })).toBeVisible();
   } finally {
     await cleanupAll(admin, [['work_orders', 'project_id', [projectId]], ['projects', 'id', [projectId]]]);

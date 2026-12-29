@@ -300,7 +300,7 @@ describe('project procurement tab', () => {
 });
 
 describe('shared procurement block', () => {
-  it('keeps age and raised-by details available in project procurement cards', () => {
+  it('keeps age and raised-by details one tap from a project procurement card, in its drawer (#2061)', async () => {
     procState.data = [procurement('mobile details', 'Requested')];
     vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
       matches: !query.includes('min-width: 768px'),
@@ -315,10 +315,12 @@ describe('shared procurement block', () => {
     renderBlock('Finance');
     vi.unstubAllGlobals();
 
-    const cards = screen.getByTestId('dt-card-branch');
-    expect(within(cards).getByText(/days? in stage/)).toBeInTheDocument();
-    expect(within(cards).getByText('Raised by')).toBeInTheDocument();
-    expect(within(cards).getByText('Project Manager')).toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId('dt-card-branch')).getByRole('button', { name: 'Open mobile details' }));
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(drawer.getByText('Age in stage')).toBeInTheDocument();
+    expect(drawer.getByText(/^\d+d$/)).toBeInTheDocument();
+    expect(drawer.getByText('Owner')).toBeInTheDocument();
+    expect(drawer.getByText('Project Manager')).toBeInTheDocument();
   });
 
   it('AC-1402 keeps every amount hidden from Engineers', () => {

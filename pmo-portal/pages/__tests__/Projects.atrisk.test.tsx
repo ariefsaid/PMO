@@ -174,7 +174,7 @@ describe('Projects list — at-risk budget co-location (AC-W6-IXD-ATRISK)', () =
     expect(within(nameCell).queryByText(/^at risk$/i)).not.toBeInTheDocument();
   });
 
-  it('AC-TBL-CARDS-001: the phone project card shows At risk once', () => {
+  it('AC-TBL-CARDS-001: the phone project card shows At risk once, and leaves the budget figure to the record', () => {
     vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
       matches: false,
       media: query,
@@ -188,8 +188,9 @@ describe('Projects list — at-risk budget co-location (AC-W6-IXD-ATRISK)', () =
     renderPage();
     const card = screen.getByText('At Risk Project').closest('li')!;
     expect(within(card).getAllByText(/^at risk$/i)).toHaveLength(1);
-    expect(within(card).getByRole('progressbar', { name: '95% of Active budget before tax' }).closest('[title]')).toHaveAttribute('title', expect.stringContaining('Spent as a share of budget, before tax'));
-    expect(within(card).getByRole('progressbar', { name: '95% of Active budget before tax' }).closest('[title]')).toHaveAttribute('title', expect.stringContaining('$95,000 of $100,000'));
+    // #2061: a phone row is two lines, name and status, then client, value and progress.
+    expect(card.querySelectorAll('[data-card-line]')).toHaveLength(2);
+    expect(within(card).queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
   it('AC-W6-IXD-ATRISK: a healthy row still renders Budget used in its own column', () => {
