@@ -2068,10 +2068,7 @@
       "editTitle": "Edit work order",
       "endDate": "End date",
       "errors": {
-        "inclusiveTaxTooLarge": "An inclusive order value already contains its tax, so the tax cannot be larger than the value itself",
-        "taxAmount": "Enter the tax amount (0 if there is no tax)",
         "titleRequired": "A title is required",
-        "treatmentRequired": "Choose whether the order value already includes tax",
         "value": "Enter the order value as a non-negative amount with at most 2 decimal places"
       },
       "newSubtitle": "Record the client’s purchase order against the project’s contract. It starts as a draft and draws down the contract only once it is issued.",

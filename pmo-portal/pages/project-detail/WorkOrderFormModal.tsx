@@ -39,8 +39,6 @@ interface FormValues {
   clientPoNumber: string;
   description: string;
   orderValue: string;
-  taxTreatment: string;
-  taxAmount: string;
   orderDate: string;
   startDate: string;
   endDate: string;
@@ -67,29 +65,12 @@ const validate = (
   }
   if (isEdit) return errors;
 
-  const issues = validateWorkOrderAmount(v.orderValue, v.taxTreatment, v.taxAmount);
+  // Only the value can be wrong here: the tax is calculated, and Create stays disabled until it can be.
+  const issues = validateWorkOrderAmount(v.orderValue, '', '');
   if (issues.value) {
     errors.orderValue = t(
       'projectDetail.workOrderForm.errors.value',
       'Enter the order value as a non-negative amount with at most 2 decimal places',
-    );
-  }
-  if (issues.taxTreatment) {
-    errors.taxTreatment = t(
-      'projectDetail.workOrderForm.errors.treatmentRequired',
-      'Choose whether the order value already includes tax',
-    );
-  }
-  if (issues.taxAmount === 'taxAmount') {
-    errors.taxAmount = t(
-      'projectDetail.workOrderForm.errors.taxAmount',
-      'Enter the tax amount (0 if there is no tax)',
-    );
-  }
-  if (issues.taxAmount === 'inclusiveTaxTooLarge') {
-    errors.taxAmount = t(
-      'projectDetail.workOrderForm.errors.inclusiveTaxTooLarge',
-      'An inclusive order value already contains its tax, so the tax cannot be larger than the value itself',
     );
   }
   // #3485: same rule as the database check on work_orders (end_date >= start_date when both are set).
@@ -139,10 +120,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
     const custom = orderTax?.projectId === projectId ? orderTax : undefined;
     return basis?.rate != null ? parseStandaloneTaxFacts(custom?.treatment ?? basis.treatment ?? '', '', amount, rateText(basis.rate), custom?.base ?? baseText(basis)) : null;
   }, [project, orderTax]);
-  const validateWithT = useCallback((v: FormValues) => {
-    const facts = calculateTax(v.projectId, v.orderValue);
-    return validate({...v, taxTreatment: facts?.taxTreatment ?? '', taxAmount: facts ? formatMoneyInputValue(facts.taxAmount) : ''}, t, isEdit, needsProject);
-  }, [t, isEdit, needsProject, calculateTax]);
+  const validateWithT = useCallback((v: FormValues) => validate(v, t, isEdit, needsProject), [t, isEdit, needsProject]);
 
   const form = useEntityForm<FormValues>({
     initialValues: {
@@ -150,11 +128,8 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
       title: workOrder?.title ?? '',
       clientPoNumber: workOrder?.client_po_number ?? '',
       description: workOrder?.description ?? '',
-      // On create the treatment starts as the project's own, else blank (OD-TAX-1). In edit mode these
-      // three are not rendered at all; they stay in the shape so one validator covers both modes.
+      // Not rendered in edit mode; it stays in the shape so one validator covers both modes.
       orderValue: '',
-      taxTreatment: '',
-      taxAmount: '',
       orderDate: workOrder?.order_date ?? '',
       startDate: workOrder?.start_date ?? '',
       endDate: workOrder?.end_date ?? '',
@@ -176,8 +151,6 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
   const poField = form.fieldProps('clientPoNumber');
   const descField = form.fieldProps('description');
   const valueField = form.fieldProps('orderValue');
-  const treatmentField = form.fieldProps('taxTreatment');
-  const taxField = form.fieldProps('taxAmount');
   const basis = chosenProject?.tax;
   const projectTaxReady = basis?.rate != null && parseStandaloneTaxFacts(basis.treatment ?? '', '', '0', rateText(basis.rate), baseText(basis)) !== null;
   const taxFacts = projectTaxReady ? calculateTax(form.values.projectId, form.values.orderValue) : null;
@@ -200,9 +173,6 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
     if (form.errors.projectId) items.push({ fieldId: projectField.id, message: form.errors.projectId });
     if (form.errors.title) items.push({ fieldId: titleField.id, message: form.errors.title });
     if (form.errors.orderValue) items.push({ fieldId: valueField.id, message: form.errors.orderValue });
-    if (form.errors.taxTreatment)
-      items.push({ fieldId: treatmentField.id, message: form.errors.taxTreatment });
-    if (form.errors.taxAmount) items.push({ fieldId: taxField.id, message: form.errors.taxAmount });
     if (form.errors.endDate) items.push({ fieldId: endField.id, message: form.errors.endDate });
     return items.length > 0 ? items : undefined;
   })();
@@ -414,7 +384,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
               data-testid="wo-order-value"
             />
             {projectTaxReady && <>
-              <SelectField id={treatmentField.id} label={t('projectDetail.workOrderForm.taxTreatment', 'Tax treatment')}
+              <SelectField id="work-order-form-taxTreatment" label={t('projectDetail.workOrderForm.taxTreatment', 'Tax treatment')}
                 required value={customTax?.treatment ?? basis?.treatment ?? ''} onChange={(treatment) => updateTax({treatment})}
                 options={taxOptions} placeholder={taxPlaceholder} data-testid="wo-tax-treatment" />
               <div className="col-span-full">
