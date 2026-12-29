@@ -37,7 +37,9 @@ async function chooseWorkOrder(page: Page, number: string) {
   await page.getByRole('option', { name: new RegExp(number) }).click();
 }
 async function attachAndPost(page: Page, label: string) {
-  await page.getByRole('button', { name: 'Attachments', exact: true }).click();
+  // After a refusal for a missing paper the section is already open; pressing the button again would close it.
+  const files = page.getByRole('button', { name: 'Attachments', exact: true });
+  if ((await files.getAttribute('aria-expanded')) !== 'true') await files.click();
   await page.getByLabel('Choose file').setInputFiles({ name: 'delivery-note.png', mimeType: 'image/png', buffer: note });
   await page.getByLabel(/Label \(optional\)/).fill(label);
   await page.getByRole('button', { name: 'Upload attachment' }).click();
@@ -123,7 +125,7 @@ test('AC-SSW-001 a keeper moves client stock through a yard and staging to a wor
   await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(page.getByText('Attach the required paper before posting this transfer.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Attach the required paper before posting this stock document.', { exact: true })).toBeVisible();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
   await attachAndPost(page, 'Delivery note');
   await page.reload();
