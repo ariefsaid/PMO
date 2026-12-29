@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -12,25 +12,23 @@ import { EarnedBilledTable, type EbCell, type EbTableRow } from '@/src/component
 
 /**
  * Management pack: earned and billed revenue with the gap and margin on each basis, per project (#2733, FR-EBR-021).
- * Earned comes from `management_pack_earned`; cost and billed from the SAME plan-versus-actual roll-up the project tab uses
- * (shared parsers and rollup), so the pack and the tab never disagree. Existing pack columns and totals are untouched.
+ * Earned, names, cost and billed come in one read (`management_pack_earned_billed`, #3356); cost and billed use the SAME
+ * plan-versus-actual roll-up as the project tab (shared parsers and rollup), so the pack and the tab never disagree. Existing pack columns and totals are untouched.
  * Nothing renders while the organisation setting is off or the role may not read work-order money.
  */
 const EarnedSection: React.FC = () => {
   const { t } = useTranslation('workOrderPva');
-  const { on, earned, projects, rows, projectIds, rollups } = useManagementPackEarned();
-  const nameOf = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p.name])), [projects.data]);
+  const { on, read, rows } = useManagementPackEarned();
 
   if (!on) return null;
   const title = t('earnedBilled.packTitle', 'Earned and billed revenue by project');
-  const batchError = rollups.find((q) => q.isBatchError);
-  if (earned.isPending || earned.isError || batchError) {
+  if (read.isPending || read.isError) {
     return (
       <Card className="min-w-0" data-testid="pack-earned">
         <CardHead level={2} className="text-base">{title}</CardHead>
         <CardPad className="pt-0">
-          {earned.isError || batchError
-            ? <ListState variant="error" title={t('earnedBilled.loadError', 'Earned and billed revenue could not be loaded.')} retryLabel={t('profit.retry', 'Try again')} onRetry={() => { void (batchError ?? earned).refetch(); }} />
+          {read.isError
+            ? <ListState variant="error" title={t('earnedBilled.loadError', 'Earned and billed revenue could not be loaded.')} retryLabel={t('profit.retry', 'Try again')} onRetry={() => { void read.refetch(); }} />
             : <ListState variant="loading" rows={3} />}
         </CardPad>
       </Card>
@@ -64,16 +62,15 @@ const EarnedSection: React.FC = () => {
     { key: 'marginBilled', label: t('earnedBilled.col.marginBilled', 'Margin on billed') },
   ];
   const tableRows: EbTableRow[] = rows.map((r) => {
-    const q = rollups[projectIds.indexOf(r.projectId)];
-    const label = nameOf.get(r.projectId) ?? r.projectId;
+    const project = read.data.rollups[r.projectId];
+    const label = read.data.names[r.projectId] ?? r.projectId;
     const testId = `pack-earned-row-${r.projectId}-${r.currency}`;
-    if (!q || q.isPending) return { key: testId, testId, label, cells: columns.map(() => ({ text: '…', words: true })) };
-    if (q.isError || !q.data) return { key: testId, testId, label, cells: columns.map(() => ({ text: t('earnedBilled.notAvailable', 'Not available'), words: true })) };
-    const tot = projectEarnedBilled(q.data.rollup, r.currency, {
+    if (!project || project instanceof Error) return { key: testId, testId, label, cells: columns.map(() => ({ text: t('earnedBilled.notAvailable', 'Not available'), words: true })) };
+    const tot = projectEarnedBilled(project.rollup, r.currency, {
       earned: r.earned, unratedLines: r.unratedLines, workOrders: r.workOrders, withoutProgress: r.workOrdersWithoutProgress,
     });
     const restricted: Figure = { amount: null, reason: 'restricted' };
-    const f = q.data.rollup.restricted ? { earned: restricted, billed: restricted, gap: restricted, marginEarned: restricted, marginBilled: restricted } : tot;
+    const f = project.rollup.restricted ? { earned: restricted, billed: restricted, gap: restricted, marginEarned: restricted, marginBilled: restricted } : tot;
     return {
       key: testId, testId, label,
       cells: [cell(f.earned, r.currency), cell(f.billed, r.currency), cell(f.gap, r.currency), cell(f.marginEarned, r.currency, true), cell(f.marginBilled, r.currency, true)],

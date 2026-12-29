@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { wireValidator, type WireRecord } from '@/src/lib/wireDoc';
 import type { ExactMoney } from '@/src/lib/projectFinances';
@@ -53,11 +54,22 @@ export interface PackEarnedRow {
   workOrdersWithoutProgress: number;
 }
 
-/** Earned revenue per project for the management pack; only projects whose revenue the caller may see. */
-export async function listPackEarned(): Promise<PackEarnedRow[]> {
-  const data = await fetchAllPages((from, to) => supabase.rpc('management_pack_earned').order('project_id').order('currency').range(from, to));
-  return (data as WireRecord[]).map((r, i) => {
+/** The Finance report's one read (#3356): the earned rows, the names of their projects and the sources behind billed and cost. */
+export interface PackEarnedBilledRead {
+  rows: PackEarnedRow[];
+  names: Record<string, string>;
+  /** Per project, the answer of `get_projects_plan_actual_sources`; parsed in `repositories/workOrderFinance.ts`. */
+  sources: WireRecord;
+}
+
+/** Only projects whose revenue the caller may see. One JSON value, so the API row cap cannot cut it. */
+export async function readPackEarnedBilled(): Promise<PackEarnedBilledRead> {
+  const { data, error } = await supabase.rpc('management_pack_earned_billed');
+  if (error) throw toAppError(error);
+  const read = v.rec(data, 'read');
+  const rows = v.arr(read.earned, 'earned').map((raw, i) => {
     const p = `rows[${i}]`;
+    const r = v.rec(raw, p);
     return {
       projectId: v.str(r.project_id, `${p}.project_id`), currency: v.str(r.currency, `${p}.currency`),
       earned: money(r.earned, `${p}.earned`), unratedLines: count(r.unrated_lines, `${p}.unrated_lines`),
@@ -65,4 +77,6 @@ export async function listPackEarned(): Promise<PackEarnedRow[]> {
       workOrdersWithoutProgress: count(r.work_orders_without_progress, `${p}.work_orders_without_progress`),
     };
   });
+  const names = Object.fromEntries(Object.entries(v.rec(read.projects, 'projects')).map(([id, name]) => [id, v.text(name, `projects.${id}`)]));
+  return { rows, names, sources: v.rec(read.sources, 'sources') };
 }

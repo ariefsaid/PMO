@@ -5,7 +5,7 @@ import { pageable } from '@/src/test/pageable';
 const h = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: (...args: unknown[]) => pageable(h.rpc(...args)) } }));
 
-import { listPackEarned, listWorkOrderEarnedBilled, parseEarnedBilledRows } from './earnedBilled';
+import { listWorkOrderEarnedBilled, readPackEarnedBilled, parseEarnedBilledRows } from './earnedBilled';
 
 const row = { work_order_id: 'wo1', currency: 'USD', earned: 110.5, earned_lines: 3, unrated_lines: 1, billed: '70.00', billed_complete: true };
 const pack = { project_id: 'p1', currency: 'USD', earned: '5', unrated_lines: 0, work_orders: 2, work_orders_without_progress: 1 };
@@ -32,11 +32,23 @@ describe('earned and billed DAL', () => {
   });
 
   it('the pack read maps a row and refuses a malformed count', async () => {
-    h.rpc.mockResolvedValueOnce({ data: [pack], error: null });
-    await expect(listPackEarned()).resolves.toEqual([
-      { projectId: 'p1', currency: 'USD', earned: '5.00', unratedLines: 0, workOrders: 2, workOrdersWithoutProgress: 1 },
-    ]);
-    h.rpc.mockResolvedValueOnce({ data: [{ ...pack, work_orders: null }], error: null });
-    await expect(listPackEarned()).rejects.toMatchObject({ code: 'malformed-response', message: expect.stringMatching(/\[0\]\.work_orders/) });
+    h.rpc.mockResolvedValueOnce({ data: { earned: [pack], projects: { p1: 'Harbour' }, sources: { p1: {} } }, error: null });
+    await expect(readPackEarnedBilled()).resolves.toEqual({
+      rows: [{ projectId: 'p1', currency: 'USD', earned: '5.00', unratedLines: 0, workOrders: 2, workOrdersWithoutProgress: 1 }],
+      names: { p1: 'Harbour' }, sources: { p1: {} },
+    });
+    expect(h.rpc.mock.calls).toEqual([['management_pack_earned_billed']]);
+    h.rpc.mockResolvedValueOnce({ data: { earned: [{ ...pack, work_orders: null }], projects: {}, sources: {} }, error: null });
+    await expect(readPackEarnedBilled()).rejects.toMatchObject({ code: 'malformed-response', message: expect.stringMatching(/\[0\]\.work_orders/) });
+  });
+
+  it.each(['earned', 'projects', 'sources'])('the pack read refuses an answer without %s, never an empty section', async (key) => {
+    h.rpc.mockResolvedValueOnce({ data: { earned: [pack], projects: {}, sources: {}, [key]: undefined }, error: null });
+    await expect(readPackEarnedBilled()).rejects.toMatchObject({ code: 'malformed-response', message: expect.stringContaining(key) });
+  });
+
+  it('a refused pack read keeps its code', async () => {
+    h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'no', code: '42501' } });
+    await expect(readPackEarnedBilled()).rejects.toMatchObject({ code: '42501' });
   });
 });
