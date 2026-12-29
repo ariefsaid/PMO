@@ -2,14 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { attendanceRateRepository } from '@/src/lib/repositories/crews';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
-import { ATTENDANCE_TARGET_KEY, attendanceTargetQuery } from '@/src/lib/routeQueries/siteReads';
+import { ATTENDANCE_RATE_KEY, ATTENDANCE_TARGET_KEY, attendanceTargetQuery } from '@/src/lib/routeQueries/siteReads';
 
 /**
  * #2706 — the organisation's attendance target and the per-crew rate against it. Keys carry the org id (tenant
  * scope). A target change invalidates the report, because whether the rate view is offered at all depends on it.
  */
-export { ATTENDANCE_TARGET_KEY };
-export const ATTENDANCE_RATE_KEY = 'attendance-rate';
+export { ATTENDANCE_RATE_KEY, ATTENDANCE_TARGET_KEY };
 
 export function useAttendanceTarget(enabled = true) {
   const orgId = useOrgId();

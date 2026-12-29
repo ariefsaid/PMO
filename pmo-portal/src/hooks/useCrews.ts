@@ -5,7 +5,7 @@ import {
 } from '@/src/lib/repositories/crews';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { useOrgId } from '@/src/hooks/useOrgId';
-import { crewsQuery } from '@/src/lib/routeQueries/siteReads';
+import { ATTENDANCE_QUERY_ROOTS, crewsQuery } from '@/src/lib/routeQueries/siteReads';
 import { useBatchedRefresh } from '@/src/hooks/useBatchedRefresh';
 
 /**
@@ -15,7 +15,7 @@ import { useBatchedRefresh } from '@/src/hooks/useBatchedRefresh';
  */
 export const CREW_QUERY_ROOTS = ['crews', 'crew-roles', 'crew-workers', 'crew-members', 'work-order-crews', 'work-order-roster',
   'crew-work-orders'] as const;
-export const ATTENDANCE_QUERY_ROOTS = ['attendance-day', 'attendance-awaiting'] as const;
+export { ATTENDANCE_QUERY_ROOTS };
 
 function useInvalidate(roots: readonly string[]) {
   const qc = useQueryClient();
