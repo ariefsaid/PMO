@@ -204,7 +204,6 @@
     "secondApprover": "Second person approved",
     "receivedByClient": "Delivered to client {{date}}",
     "notReceivedByClient": "Not delivered yet",
-    "paid": "Paid {{date}}",
     "paymentDateUnavailable": "Payment date not available",
     "paidAmountUnavailable": "Not available in this view",
     "paidAmount": "Amount paid",

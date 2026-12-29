@@ -207,7 +207,6 @@
     "secondApprover": "Disetujui oleh orang kedua",
     "receivedByClient": "Terkirim ke klien {{date}}",
     "notReceivedByClient": "Belum dikirim",
-    "paid": "Dibayar {{date}}",
     "paymentDateUnavailable": "Tanggal pembayaran tidak tersedia",
     "paidAmountUnavailable": "Tidak tersedia di tampilan ini",
     "paidAmount": "Jumlah dibayar",
