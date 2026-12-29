@@ -18,6 +18,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { cn } from '@/src/lib/ui/cn';
 import { currencySymbol, formatCurrency, formatDay, formatNumber, formatNumberExact, formatNumberMax2, formatUtcMonthYear } from '@/src/lib/format';
 import { claimNet, milli, percentOfLot, remainingQuantity, summarizeBilling } from '@/src/lib/progressBilling';
 import { ClaimRaiseFigures } from '../ClaimRaiseFigures';
@@ -357,6 +358,11 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     row.earning_basis === 'lump_sum' ? percentOfLot(quantity) : `${formatNumberExact(quantity)} ${row.unit}`;
   const lineProject = Boolean(summary && summary.contractLines.length > 0);
 
+  // #2462: in the lines drawer every column has to fit the drawer's width, so a header of several words takes two lines
+  // (a card keeps it on one), and the row's actions are in its menu alone.
+  const inDrawer = mode === 'contract-tools';
+  const wrapped = (header: string, room = 'in-[th]:min-w-17') => (inDrawer
+    ? <><span className={cn('in-[th]:block in-[th]:w-min in-[th]:text-right in-[th]:leading-tight in-[th]:whitespace-normal', room)}>{header}</span></> : header);
   const boqColumns: Column<BoqItemRow>[] = [
     // Round B (#1278): explicit widths for the three columns the lines drawer shows before it scrolls, so Contract
     // and Rate are never squeezed and a quantity with its unit stays on one line.
@@ -370,16 +376,16 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
       cell: (row) => <Tooltip content={t('projectDetail.billing.boq.source.contract', 'Source: priced contract line quantity and unit.')}><span className="cursor-help whitespace-nowrap tabular">{row.earning_basis === 'lump_sum'
         ? t('projectTabs:contractQuantities.billing.boq.lumpSum', 'Lump sum')
         : `${formatNumberExact(Number(row.quantity))} ${row.unit}`}</span></Tooltip> },
-    ...(canViewMoney ? [{ key: 'rate', header: t('projectDetail.billing.boq.column.rateWithCurrency', 'Rate ({{code}})', { code: currency }), align: 'num' as const, size: 176,
+    ...(canViewMoney ? [{ key: 'rate', header: wrapped(t('projectDetail.billing.boq.column.rateWithCurrency', 'Rate ({{code}})', { code: currency }), 'in-[th]:min-w-20'), align: 'num' as const, size: 176,
       // Round A items 1+7 (#1278): a unit rate shows its EXACT value (2.5 stays 2.5, a whole rate stays whole) —
       // never rounded to the currency's display decimals — and carries no currency symbol: the header names it once.
-      cell: (row: BoqItemRow) => <span className="tabular">{formatNumberExact(Number(row.rate))}{row.catalogue_priced_as_of && <span className="block text-sm text-muted-foreground">{catalogueLocations[row.catalogue_variant_id ?? ''] ?? t('rateCatalogue.sourceUnavailable', 'Location unavailable')} · {formatDay(row.catalogue_priced_as_of)}</span>}</span> }] : []),
+      cell: (row: BoqItemRow) => <span className="tabular">{formatNumberExact(Number(row.rate))}{row.catalogue_priced_as_of && <span className={cn('block text-sm text-muted-foreground', inDrawer && 'ml-auto max-w-28 whitespace-normal')}>{catalogueLocations[row.catalogue_variant_id ?? ''] ?? t('rateCatalogue.sourceUnavailable', 'Location unavailable')} · {formatDay(row.catalogue_priced_as_of)}</span>}</span> }] : []),
     ...(hasLines ? [
       { key: 'ordered', header: t('projectTabs:contractQuantities.billing.boq.column.ordered', 'Ordered'), align: 'num' as const, cell: (row: BoqItemRow) => {
         const f = lineFactsById.get(row.id);
         return <Tooltip content={t('projectDetail.billing.boq.source.ordered', 'Source: quantities allocated to customer orders.')}><span className="cursor-help tabular" data-testid={`boq-ordered-${row.id}`}>{f ? quantityText(row, f.orderedQuantity) : '—'}</span></Tooltip>;
       } },
-      { key: 'balance', header: t('projectTabs:contractQuantities.billing.boq.column.balance', 'Not yet ordered'), align: 'num' as const, cell: (row: BoqItemRow) => {
+      { key: 'balance', header: wrapped(t('projectTabs:contractQuantities.billing.boq.column.balance', 'Not yet ordered')), align: 'num' as const, cell: (row: BoqItemRow) => {
         const f = lineFactsById.get(row.id);
         return (
           <Tooltip content={t('projectDetail.billing.boq.source.balance', 'Computed as contract quantity less ordered quantity.')}><span className="cursor-help tabular" data-testid={`boq-balance-${row.id}`}>
@@ -392,7 +398,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           </span></Tooltip>
         );
       } },
-      { key: 'accepted', header: t('projectTabs:contractQuantities.billing.boq.column.accepted', 'Accepted (BAST)'), align: 'num' as const, cell: (row: BoqItemRow) => {
+      { key: 'accepted', header: wrapped(t('projectTabs:contractQuantities.billing.boq.column.accepted', 'Accepted (BAST)')), align: 'num' as const, cell: (row: BoqItemRow) => {
         const f = lineFactsById.get(row.id);
         return (
           <Tooltip content={t('projectDetail.billing.boq.source.accepted', 'Source: quantities on confirmed BASTs.')}><span className="cursor-help tabular" data-testid={`boq-accepted-${row.id}`}>
@@ -427,7 +433,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
         {summary ? (row.earning_basis === 'lump_sum' ? percentOfLot(summary.claimedByBoqItem[row.id] ?? 0) : formatNumberExact(summary.claimedByBoqItem[row.id] ?? 0)) : '—'}
       </span></Tooltip>
     ) },
-    { key: 'remaining', header: t('projectDetail.billing.boq.column.remaining', 'Left to claim'), align: 'num', cell: (row) => {
+    { key: 'remaining', header: wrapped(t('projectDetail.billing.boq.column.remaining', 'Left to claim')), align: 'num', cell: (row) => {
       if (!summary) return <Tooltip content={t('projectDetail.billing.boq.source.remaining', 'Computed as contract quantity less quantities claimed.')}><span data-testid={`boq-remaining-${row.id}`}>—</span></Tooltip>;
       const left = remainingQuantity(Number(row.quantity), summary.claimedByBoqItem[row.id] ?? 0);
       return (
@@ -437,7 +443,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
         </span></Tooltip>
       );
     } },
-    { key: 'actions', header: t('projectDetail.billing.boq.column.actions', 'Actions'), cell: (row) => (
+    ...(inDrawer ? [] : [{ key: 'actions', header: t('projectDetail.billing.boq.column.actions', 'Actions'), cell: (row: BoqItemRow) => (
       <div className="flex gap-1.5">
         {may('edit', 'boqItem') && (
           <Button variant="ghost" size="sm" onClick={() => setBoqFormFor(row)}>{t('projectDetail.billing.boq.edit', 'Edit')}</Button>
@@ -450,7 +456,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
             onClick={() => setDeleteFor(row)}>{t('projectDetail.billing.boq.delete', 'Delete')}</Button>
         )}
       </div>
-    ) },
+    ) }]),
   ];
 
   const claimColumns: Column<ProgressClaimWithInvoice>[] = [
@@ -535,7 +541,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
         <DataTable<BoqItemRow>
           embedded
           rows={view.rows}
-          columns={boqColumns}
+          columns={inDrawer ? boqColumns.map((column) => (column.align === 'num' ? { ...column, colClassName: '[--table-cell-inset:0.5rem]' } : column)) : boqColumns}
           rowKey={(row) => row.id}
           state={boq.isPending ? 'loading' : boq.isError ? 'error' : boqRows.length === 0 || view.noMatch ? 'empty' : undefined}
           filteredEmpty={boqRows.length > 0 ? view.filteredEmpty : undefined}
@@ -544,10 +550,12 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           errorTitle={t('projectDetail.billing.boq.error', 'The bill of quantities could not be loaded.')}
           errorSub={t('projectDetail.billing.boq.errorSub', 'Retry, or reopen the project.')}
           onRetry={() => boq.refetch()}
+          cardBelow={inDrawer ? 720 : undefined}
           rowLabel={(row) => t('projectDetail.billing.boq.openLine', 'Open {{item}} contract line', { item: `${row.item_code} — ${row.description}` })}
           onActivate={(row) => setOpenRecord(row.id, 'billingBoq')}
           rowMenu={(row) => [
             ...(may('edit', 'boqItem') ? [{ label: t('projectDetail.billing.boq.edit', 'Edit'), onClick: () => setBoqFormFor(row) }] : []),
+            ...(inDrawer && canSetAllowance ? [{ label: t('stock:allowance.action'), onClick: () => setAllowanceFor(row) }] : []),
             ...(may('delete', 'boqItem') ? [{ label: t('projectDetail.billing.boq.delete', 'Delete'), danger: true, onClick: () => setDeleteFor(row) }] : []),
           ]}
         tableId="project-detail-tabs-billingtab-1-table"
@@ -568,16 +576,13 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     </ContractLineSearch>
   );
 
-  // In the drawer the drawer's own title already says "Bill of quantities": no second heading, so the search and the
-  // actions sit on one row above the table (the search wraps onto its own line when narrow).
+  // In the drawer the drawer's own title already says "Bill of quantities": no second heading. The search sits above the
+  // table and the actions are in the drawer's foot, so they stay in view while the lines scroll (#2462).
   const boqDrawerBody = (
     <ContractLineSearch rows={boqRows} fields={BOQ_SEARCH_FIELDS}>
       {(view) => (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {view.control}
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">{boqActions}</div>
-          </div>
+          {view.control}
           {view.count}
           <Card><CardPad flush>{boqTable(view)}</CardPad></Card>
         </div>
@@ -780,7 +785,11 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           {catalogueOpen && <RateCatalogue projectId={projectId} currency={currency} canWrite={may('create', 'rateCatalogue', { record: { viewOnly: realRole !== effectiveRole } })} onImportOpenChange={setCatalogueImportOpen} />}
         </Drawer>
         {termsOpen && <BillingTermsModal projectId={projectId} onClose={() => setTermsOpen(false)} />}
-        <Drawer open={contractLinesOpen} nestedOpen={Boolean(boqDetailFor)} width="lg" title={t('projectDetail.billing.boq.title', 'Bill of quantities')}
+        <Drawer open={contractLinesOpen} nestedOpen={Boolean(boqDetailFor)} width="xl" title={t('projectDetail.billing.boq.title', 'Bill of quantities')}
+          // Import and Add share one gate. A role without it gets no foot rather than an empty band.
+          footer={may('create', 'boqItem') && (
+            <div className="flex w-full justify-end gap-2 [&>*]:min-h-8 max-md:[&>*]:min-h-11 max-md:[&>*]:flex-1 max-md:[&>*:last-child]:flex-[2]">{boqActions}</div>
+          )}
           initialFocus={() => {
             if (!focusImportOnReopen.current) return true;
             focusImportOnReopen.current = false;
