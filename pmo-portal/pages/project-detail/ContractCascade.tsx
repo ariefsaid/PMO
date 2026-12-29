@@ -38,6 +38,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectDrawdown from './ProjectDrawdown';
 
 import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { useLocalPages } from '@/src/hooks/useLocalPages';
 type InvoiceRowWithWorkOrder = SalesInvoiceRow & { work_order_id?: string | null };
 
 interface UnorderedLine {
@@ -47,7 +48,6 @@ interface UnorderedLine {
   allocations: import('@/src/lib/progressBilling').AllocationFacts[];
 }
 
-const LINES_PAGE_SIZE = 50;
 const qty = (n: number) => formatNumberMax2(n);
 
 const BILLABILITY_STATE_ICONS = {
@@ -65,7 +65,6 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const cardMoney = (amount: number) => { const { short, exact } = shortAndExact(amount, project.currency, (v) => formatTableMoney(v, project.currency)); return { value: short, exact }; };
   const { t } = useTranslation('project');
   const [searchParams, setSearchParams] = useSearchParams();
-  const [linesPage, setLinesPage] = React.useState({ page: 1, size: LINES_PAGE_SIZE });
   const openRecordId = searchParams.get('open');
   const openRecordType = searchParams.get('openType');
   // Work-order links may request an action as soon as the tab opens.
@@ -230,7 +229,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
     const balance = facts.get(item.id)?.contractBalance ?? 0;
     return balance > 0 ? [{ key: item.id, item, balance, allocations: facts.get(item.id)?.allocations ?? [] }] : [];
   });
-  const lineRowsPage = Math.min(linesPage.page, Math.max(1, Math.ceil(unorderedRows.length / linesPage.size)));
+  const linePages = useLocalPages(unorderedRows.length);
   // With no customer order every line is untouched, so the table is named for what it lists.
   const linesTitle = hasCustomerOrders
     ? t('projectDetail.cascade.notOrderedTitle', 'Not yet ordered')
@@ -433,17 +432,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
               rowMenu={menu}
               cardBelow={720}
               tableId="project-detail-not-yet-ordered"
-              // Every row drawn is about 26 elements: a 2,400-line contract drew 60,000 and slowed each window opened over it (#3851).
-              {...(unorderedRows.length > LINES_PAGE_SIZE ? {
-                total: unorderedRows.length,
-                paginateRows: true,
-                pagination: {
-                  page: lineRowsPage,
-                  pageSize: linesPage.size,
-                  onPageChange: (page: number) => setLinesPage((current) => ({ ...current, page })),
-                  onPageSizeChange: (size: number) => setLinesPage({ page: 1, size }),
-                },
-              } : {})}
+              {...linePages}
             />
             </CardPad>
           </section>

@@ -53,6 +53,7 @@ import { useRevenueRouteReady } from '@/src/hooks/useOwnershipCacheSync';
 import { repositories } from '@/src/lib/repositories';
 import type { PricingChoice } from '../RatePicker';
 
+import { useLocalPages } from '@/src/hooks/useLocalPages';
 import { DataTable, type Column } from '@/src/components/templates/table';
 import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 /**
@@ -166,6 +167,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   // On the Contract tab the register feeds only the claim drawer and the evidence dialog (the time-and-materials view shows neither): read it when one opens.
   const documents = useDocuments(toolsDataOpen ? projectId : '', mode === 'full' || (mode === 'contract-tools' && (Boolean(claimDetailFor) || Boolean(evidenceFor))));
   const boqRows = useMemo(() => boq.data ?? [], [boq.data]);
+  const boqPages = useLocalPages(boqRows.length);
   const boqImportDescriptor = useMemo(() => makeContractLineImportDescriptor(projectId, t, currency), [projectId, t, currency]);
   const claimRows = useMemo(() => claims.data ?? [], [claims.data]);
   const [catalogueLocations, setCatalogueLocations] = useState<Record<string, string>>({});
@@ -546,7 +548,8 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
             ...(may('edit', 'boqItem') ? [{ label: t('projectDetail.billing.boq.edit', 'Edit'), onClick: () => setBoqFormFor(row) }] : []),
             ...(may('delete', 'boqItem') ? [{ label: t('projectDetail.billing.boq.delete', 'Delete'), danger: true, onClick: () => setDeleteFor(row) }] : []),
           ]}
-        tableId="project-detail-tabs-billingtab-1-table" />
+        tableId="project-detail-tabs-billingtab-1-table"
+        {...boqPages} />
   );
 
   const boqCard = (
