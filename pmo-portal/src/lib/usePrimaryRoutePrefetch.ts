@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { DataRouter, RouterState } from 'react-router';
+import { createPath, type DataRouter, type RouterState } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { useAuth } from '@/src/auth/useAuth';
 import { isLightAccount } from '@/src/auth/lightAccount';
@@ -41,7 +41,7 @@ export function usePrimaryRoutePrefetch(router: DataRouter | null, role: Role | 
     };
     const start = ({ navigation, location }: RouterState) => {
       const next = navigation.location ?? location;
-      prefetchPrimaryRoute(client, next.pathname + next.search, identity);
+      prefetchPrimaryRoute(client, createPath(next), identity);
     };
     const identityKey = JSON.stringify([userId, orgId, token, role, profileRole, builtInRoleKey]);
     if (!initialOnly || initialStarted.current !== identityKey) {

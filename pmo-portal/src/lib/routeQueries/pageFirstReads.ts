@@ -8,7 +8,6 @@ import { USER_DIRECTORY_PAGE_SIZE } from '@/src/lib/db/adminUsers';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from '@/src/lib/features';
 import { orderProjectList, type ProjectListHealth } from '@/src/lib/projects/projectListOrder';
-import type { IntegrationBinding } from '@/src/lib/repositories/types';
 import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
 import { orgSwitchQuery } from './useOrgSwitch';
@@ -23,7 +22,7 @@ import { companyActivitiesQuery, companyQuery, contactActivitiesQuery, contactMe
 import { STOCK_DOCUMENTS_PAGE_SIZE, STOCK_LEDGER_PAGE_SIZE, readStockItemTags, stockAtRiskQuery, stockBelowReorderQuery, stockDocumentQuery, stockDocumentsQuery, stockItemQuantitiesQuery, stockItemsAllQuery, stockItemsPageQuery, stockLedgerQuery, stockMaterialCategoriesQuery, stockUnitsQuery, stockWarehousesQuery } from './stockReads';
 import { billingBoardQuery, billingPlanCandidatesQuery, billingPlanSettingsQuery, journalLedgerSetupQuery, journalsQuery, managementPackQuery, vendorInvoicedProcurementsQuery, workInHandQuery } from './financeReads';
 import { equipmentAllocationsQuery, equipmentAssetPagesQuery, equipmentAssetQuery, equipmentCostingQuery, equipmentUsageTotalsQuery, rentalTermHistoryQuery } from './equipmentReads';
-import { activeAdminCountsQuery, erpSetupQuery, integrationBindingsQuery, integrationHealthQuery, issueClosingReportQuery, issueClosingSettingsQuery, peopleListQuery, userViewsQuery, usersPageQuery } from './adminReads';
+import { activeAdminCountsQuery, issueClosingReportQuery, issueClosingSettingsQuery, peopleListQuery, userViewsQuery, usersPageQuery } from './adminReads';
 import { attendanceTargetQuery, checkInRequestsQuery, crewsQuery, imprestCountsQuery, imprestFloatChangesQuery, imprestFloatClaimsQuery, imprestFloatQuery, imprestFloatsPageQuery, imprestPlansQuery, imprestPositionQuery, imprestPostingStatesQuery, imprestReplenishmentsQuery, materialRequestCountQuery, materialRequestHeadersQuery, materialRequestPagesQuery, materialRequestQuery, materialRequestWaitingQuery, proofStatusQuery, quantityChangesListQuery, safetySummaryQuery, safetyTargetsQuery, stockTransferQuery, stockTransfersQuery, transferSettingsQuery, usageStandardMatchCountsQuery, usageStandardsListQuery } from './siteReads';
 import { defaultMonthRange, monthRangeDates } from '@/src/lib/stockFormat';
 import { EXPIRY_WINDOW_DAYS } from '@/src/lib/db/documentExpiry';
@@ -125,23 +124,6 @@ export const PAGES: Record<string, Page> = {
   },
   '/expiring-documents': expiringDocuments,
   '/equipment/expiring': expiringDocuments,
-  '/administration/integrations': {
-    reads: async ({ client, identity, start, may }) => {
-      if (!may('manage', 'integration')) return;
-      const { orgId } = identity;
-      const bindings = integrationBindingsQuery(orgId);
-      const key = bindings.queryKey;
-      await start(bindings);
-      if (!identity.isCurrent()) return;
-      // The page checks each connection that is on, and the accounting setup, only after the connections are known.
-      const on = (client.getQueryData<IntegrationBinding[]>(key) ?? []).filter((binding) => binding.status === 'active').map((binding) => binding.external_tier);
-      const more: Record<string, () => void> = { clickup: () => undefined, erpnext: () => void start(erpSetupQuery(orgId)) };
-      for (const tier of on) if (more[tier]) {
-        void start(integrationHealthQuery(orgId, tier));
-        more[tier]();
-      }
-    },
-  },
   '/incidents/closing-time': {
     feature: 'incidents',
     // The report opens on the last 30 days by type, and only where the organisation has it on.
