@@ -187,7 +187,8 @@ export const AccountMenu: React.FC<{
               style={{
                 ...menuPopupOrigin,
                 maxWidth: `${Math.max(160, viewport.width - 24) / zoom}px`,
-                maxHeight: `min(var(--available-height), ${Math.max(0, viewport.height - 24) / zoom}px)`,
+                // The popup is zoomed and the measured space is not, so the limit is divided by the zoom.
+                maxHeight: `min(calc(var(--available-height) / ${zoom}), ${Math.max(0, viewport.height - 24) / zoom}px)`,
               }}
             >
               {/* Signed-in identity header */}
