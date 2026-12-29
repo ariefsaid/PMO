@@ -102,6 +102,7 @@ const ExpiringDocumentsPage: React.FC = () => {
     { key: 'left', header: t('equipment:expiry.left', 'Days left'), align: 'num',
       cell: (d) => <span className={cn('whitespace-nowrap tabular-nums', d.id === mostUrgent?.id && 'text-destructive-text')}>
         {d.days_left < 0 ? t('equipment:expiry.expired', 'Expired {{count}} days ago', { count: -d.days_left }) : d.days_left}</span> },
+    { key: 'where', header: t('equipment:expiry.location', 'Kept at'), cell: (d) => (d.location_note ? <span>{d.location_note}</span> : null) },
     { key: 'task', header: t('equipment:expiry.task', 'Task'),
       cell: (d) => d.task_id
         ? <Link to={openTaskPath({ id: d.task_id })} className="flex flex-col gap-0.5 no-underline"
@@ -110,11 +111,13 @@ const ExpiringDocumentsPage: React.FC = () => {
             <span className="text-muted-foreground">{[d.task_assignee_name, d.task_end_date ? formatDay(d.task_end_date) : null].filter(Boolean).join(' · ')}</span>
           </Link>
         : <FollowUpTaskButton type="expiry_document" recordId={d.id} projectId={null} lookup={false}
-            defaultName={t('equipment:expiry.taskName', 'Renew {{type}} · {{subject}}', { type: d.type_name, subject: d.subject_name })}
+            // A task is readable by more people than a restricted document, so its name carries neither the type nor the person.
+            defaultName={d.is_medical
+              ? t('equipment:expiry.taskNameRestricted', 'Renew a restricted document')
+              : t('equipment:expiry.taskName', 'Renew {{type}} · {{subject}}', { type: d.type_name, subject: d.subject_name })}
             choose={{ endDate: taskEndDate(d) }}
             actionLabel={t('equipment:expiry.createTask', 'Create task')}
             actionAriaLabel={t('equipment:expiry.createTaskLabel', 'Create task to renew {{type}} of {{name}}', { type: d.type_name, name: d.subject_name })} /> },
-    { key: 'where', header: t('equipment:expiry.location', 'Kept at'), cell: (d) => (d.location_note ? <span>{d.location_note}</span> : null) },
     { key: 'actions', kind: 'actions', header: <span className="sr-only">{t('equipment:expiryEdit.actions', 'Actions')}</span>,
       cell: (d) => mayRenew(d)
         ? <Button variant="outline" size="sm" aria-label={t('equipment:expiry.renewLabel', 'Renew {{type}} of {{name}}', { type: d.type_name, name: d.subject_name })} onClick={(e) => { opener.current = e.currentTarget; setRenewing(d); }}>{t('equipment:expiryEdit.renew', 'Renew')}</Button>

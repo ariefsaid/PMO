@@ -389,6 +389,7 @@
     "createTaskLabel": "Create task to renew {{type}} of {{name}}",
     "openTask": "Open task: {{name}}",
     "taskName": "Renew {{type}} · {{subject}}",
+    "taskNameRestricted": "Renew a restricted document",
     "expiredPill": "Expired",
     "dueSoon": "Due soon",
     "state": "Expiry state",

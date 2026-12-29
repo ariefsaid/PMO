@@ -171,6 +171,28 @@ describe('Task column (#3850)', () => {
     expect(screen.queryByRole('link', { name: /Open task/ })).toBeNull();
   });
 
+  it('an ordinary document names its type and subject in the prefilled task name', () => {
+    h.q.data = [row({ is_medical: false })];
+    renderPage();
+    expect(screen.getByTestId('follow-up')).toHaveAttribute('data-name', 'Renew Work permit · Person One');
+  });
+
+  it('a restricted (medical) document gets a neutral task name, with neither its type nor the person', () => {
+    h.q.data = [row({ is_medical: true, medical_status: 'fit', number: null, type_name: 'Medical check', subject_name: 'Person One' })];
+    renderPage();
+    const name = screen.getByTestId('follow-up').getAttribute('data-name') ?? '';
+    expect(name).toBe('Renew a restricted document');
+    expect(name).not.toMatch(/Medical|Person One/);
+  });
+
+  it('the Task column comes after Kept at and before the actions', () => {
+    h.q.data = [row()];
+    renderPage();
+    const heads = screen.getAllByRole('columnheader').map((c) => c.textContent?.trim());
+    expect(heads.indexOf('Task')).toBeGreaterThan(heads.indexOf('Kept at'));
+    expect(heads.indexOf('Task')).toBeLessThan(heads.length - 1);
+  });
+
   it('the end date defaults to the expiry date, and to today when already expired', () => {
     h.q.data = [row({ id: 'due', days_left: 4, expires_on: '2026-12-20' }), row({ id: 'gone', days_left: -3, expires_on: '2026-12-10' })];
     renderPage();

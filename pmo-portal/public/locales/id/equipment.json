@@ -389,6 +389,7 @@
     "createTaskLabel": "Buat tugas untuk memperpanjang {{type}} milik {{name}}",
     "openTask": "Buka tugas: {{name}}",
     "taskName": "Perpanjang {{type}} · {{subject}}",
+    "taskNameRestricted": "Perpanjang dokumen terbatas",
     "expiredPill": "Kedaluwarsa",
     "dueSoon": "Segera habis",
     "state": "Status masa berlaku",
