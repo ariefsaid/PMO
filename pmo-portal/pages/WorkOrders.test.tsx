@@ -75,9 +75,16 @@ describe('#1126 New work order from the page', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
-  it('the empty list offers the same action', () => {
+  it('#2956 the empty list offers one create action, in its empty state', () => {
     renderPage('/work-orders', 'Project Manager');
-    expect(screen.getAllByRole('button', { name: 'New work order' })).toHaveLength(2);
+    const create = screen.getByRole('button', { name: 'New work order' });
+    expect(screen.getByTestId('list-page-header')).not.toContainElement(create);
+  });
+
+  it('#2956 a filter over no rows leaves the create action in the header', () => {
+    renderPage('/work-orders?status=Draft', 'Project Manager');
+    expect(screen.getByTestId('list-page-header')).toContainElement(screen.getByRole('button', { name: 'New work order' }));
+    expect(screen.getByRole('button', { name: 'Clear all filters' })).toBeInTheDocument();
   });
 });
 

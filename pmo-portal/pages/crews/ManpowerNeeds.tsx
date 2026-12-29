@@ -222,6 +222,8 @@ export const ManpowerNeeds: React.FC = () => {
   ) : null;
   const fig = (n: ManpowerNeedRow) => figuresOf(n, progressBy.get(n.id), progress.isError || progress.isPending);
   const anyHidden = !progress.isError && rows.some((n) => fig(n).hidden);
+  // #2956: the empty state carries the one Record a need button.
+  const noNeeds = !needs.isPending && !needs.isError && rows.length === 0;
   const columns: Column<ManpowerNeedRow>[] = [
     { key: 'position', header: t('crews:manpower.position', 'Position'), kind: 'primary', rowHeader: true, cell: (n) => positionName(n.discipline_id),
       secondaryCell: (n) => projectName(n.project_id) },
@@ -235,7 +237,7 @@ export const ManpowerNeeds: React.FC = () => {
   return (
     <section data-testid="manpower-needs" aria-labelledby="manpower-title">
       <Card seam>
-        <CardHead id="manpower-title" actions={canManage ? <Button variant="outline" size="sm" onClick={() => setCreating(true)}><Icon name="plus" />{t('crews:manpower.new', 'Record a need')}</Button> : undefined}>
+        <CardHead id="manpower-title" actions={canManage && !noNeeds ? <Button variant="outline" size="sm" onClick={() => setCreating(true)}><Icon name="plus" />{t('crews:manpower.new', 'Record a need')}</Button> : undefined}>
           {t('crews:manpower.title', 'Manpower needs')}
         </CardHead>
         {!openNeed && banner && <div className="border-b border-border px-4 py-3">{banner}</div>}

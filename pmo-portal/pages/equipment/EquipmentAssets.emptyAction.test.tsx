@@ -7,8 +7,8 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
- * Move 2 (equipment assets judging): an empty register offers the fix — a quiet "New asset" that
- * opens the same create form as the header's filled one, and only for a role that may create.
+ * #2956: an empty register offers the fix once, a filled "New asset" in its empty state that opens
+ * the create form, and only for a role that may create.
  * The variant is read the way the shared ListState tests read it: the Button primitive records the
  * variant it is handed, so the assertion is about the action a person gets, never a class string.
  */
@@ -95,17 +95,12 @@ beforeEach(() => {
 });
 
 describe('Equipment assets empty state (move 2)', () => {
-  it('move 2: the empty register keeps one filled action and offers a quiet New asset that opens the create form', async () => {
+  it('#2956 the empty register offers one filled New asset that opens the create form', async () => {
     renderPage();
 
-    const filled = recorded.buttons.filter((button) => button.variant === 'primary');
-    const quiet = recorded.buttons.filter((button) => button.variant === 'outline' && button.label === 'New asset');
-    expect(filled.map((button) => button.label)).toEqual(['New asset']);
-    expect(quiet.length).toBeGreaterThan(0);
-
-    const [headerAction, emptyAction] = screen.getAllByRole('button', { name: 'New asset' });
-    expect(emptyAction).not.toBe(headerAction);
-    await userEvent.click(emptyAction);
+    const create = screen.getByRole('button', { name: 'New asset' });
+    expect(recorded.buttons.filter((button) => button.label === 'New asset').every((button) => button.variant === 'primary')).toBe(true);
+    await userEvent.click(create);
     expect(await screen.findByRole('dialog', { name: 'New equipment asset' })).toBeInTheDocument();
   });
 

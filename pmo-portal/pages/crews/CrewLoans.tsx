@@ -188,6 +188,8 @@ export const CrewLoans: React.FC = () => {
       toast(t('crews:loans.ended', 'Loan ended'), undefined, 'success');
     } catch (err) { setProblem(writeError(err)); }
   };
+  // #2956: the empty state carries the one Lend worker button.
+  const noLoans = !loans.isPending && !loans.isError && (loans.data ?? []).length === 0;
   const columns: Column<CrewLoanRow>[] = [
     { key: 'person', header: t('crews:person', 'Person'), kind: 'primary', rowHeader: true, cell: (l) => workerName(l.worker_id) },
     { key: 'home', header: t('crews:loans.homeCrew', 'Home crew'), cell: (l) => crewName(l.home_crew_id) },
@@ -197,7 +199,7 @@ export const CrewLoans: React.FC = () => {
   ];
   return (
     <Card seam className="mt-6" data-testid="crew-loans">
-      <CardHead actions={canManage ? <Button variant="outline" size="sm" onClick={() => setLending(true)}><Icon name="plus" />{t('crews:loans.lend', 'Lend worker')}</Button> : undefined}>
+      <CardHead actions={canManage && !noLoans ? <Button variant="outline" size="sm" onClick={() => setLending(true)}><Icon name="plus" />{t('crews:loans.lend', 'Lend worker')}</Button> : undefined}>
         {t('crews:loans.title', 'Crew loans')}
       </CardHead>
         {!canManage && (

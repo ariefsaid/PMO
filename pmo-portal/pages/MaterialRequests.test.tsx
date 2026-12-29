@@ -131,6 +131,7 @@ describe('material requests list', () => {
     renderPage('/material-requests?view=waiting');
     const empty = screen.getByText('Nothing is waiting for you').parentElement!;
     expect(within(empty).getByRole('button', { name: /New request/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /New request/ })).toHaveLength(1);
     expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
   });
 
@@ -292,6 +293,8 @@ describe('recovering the waiting list when request details are missing (#3546)',
     h.waiting = requests;
     renderPage('/material-requests?q=unknown-xxxxx');
     expect(screen.getByText('No waiting requests match this search')).toBeInTheDocument();
+    // #2956: a search that hides every row leaves the one create button in the header.
+    expect(screen.getByTestId('list-page-header')).toContainElement(screen.getByRole('button', { name: /New request/ }));
     expect(screen.queryByText(/Some request details are unavailable/)).toBeNull();
   });
 });

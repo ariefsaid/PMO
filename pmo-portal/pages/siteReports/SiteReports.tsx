@@ -151,7 +151,7 @@ const SiteReports: React.FC = () => {
               action={{ label: t('list.showAll', 'Show all reports'), onClick: showAll }} />
           ) : (
             <ListState variant="empty" icon="reports" title={t('list.empty', 'No site reports yet')}
-              action={mayEnter ? { label: t('newReport', 'New report'), onClick: () => setNewOpen(true) } : undefined} />
+              action={mayEnter ? { label: t('newReport', 'New report'), onClick: () => setNewOpen(true), create: true } : undefined} />
           )
         ) : (
           <>

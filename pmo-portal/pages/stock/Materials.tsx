@@ -290,7 +290,7 @@ const Materials: React.FC = () => {
           icon="folder"
           title={t('setup.states.emptyItems.title')}
           sub={t('setup.states.emptyItems.sub')}
-          action={canCreate && tagsReady ? { label: t('setup.states.emptyItems.action'), onClick: () => setForm({ item: null }) } : undefined}
+          action={canCreate && tagsReady ? { label: t('setup.states.emptyItems.action'), onClick: () => setForm({ item: null }), create: true } : undefined}
         />
       )}
       {state === undefined && (

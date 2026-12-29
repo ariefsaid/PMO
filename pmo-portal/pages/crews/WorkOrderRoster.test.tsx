@@ -83,7 +83,7 @@ describe('work-order roster for a date (#2528)', () => {
     h.roster = { ...h.roster, data: [] };
     renderAt('/crews?view=roster&wo=wo1&date=2026-11-05');
     expect(screen.getByText('No crew serves this work order that day')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Roster a crew' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Roster a crew' })).toHaveLength(1);
   });
 
   it('fix/walk-people item 6: people whose crew role was never set are named, with why the figures are short and where to fix it', () => {

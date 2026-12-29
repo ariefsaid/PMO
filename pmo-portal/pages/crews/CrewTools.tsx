@@ -501,7 +501,8 @@ export const CrewTools: React.FC = () => {
         <CardHead actions={canManage ? (
           <span className="flex gap-2">
             <Button variant="outline" size="sm" onClick={applyStandardKit} disabled={applyKit.isPending || (kitItems.data?.length ?? 0) === 0}>{t('crewTools:kitApply', 'Add standard kit')}</Button>
-            <Button variant="outline" size="sm" onClick={() => setEditing('new')}><Icon name="plus" />{t('crewTools:add', 'Add tool')}</Button>
+            {/* #2956: the empty state carries the one Add tool button. */}
+            {(lines.isPending || lines.isError || lineRows.length > 0) && <Button variant="outline" size="sm" onClick={() => setEditing('new')}><Icon name="plus" />{t('crewTools:add', 'Add tool')}</Button>}
           </span>) : undefined}>
           {t('crewTools:linesTitle', 'Tools of {{crew}}', { crew: crew?.name ?? '' })}
         </CardHead>

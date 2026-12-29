@@ -290,6 +290,8 @@ const Projects: React.FC = () => {
               ? {
                   label: t('projects.actions.new', 'New project'),
                   onClick: () => openRecord('/projects/new'),
+                  create: true,
+                  returnFocus: 'projects:new',
                 }
               : undefined
           }

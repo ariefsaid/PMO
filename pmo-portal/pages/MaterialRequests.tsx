@@ -158,14 +158,14 @@ const MaterialRequestsPage: React.FC = () => {
     ? detailsReady && waitingRows.length === 0
     : Boolean(list.data) && allRows.length === 0;
   const newRequest = may('create', 'materialRequest')
-    ? { label: t('list.new', 'New request'), onClick: () => navigate('/material-requests/new') } : undefined;
+    ? { label: t('list.new', 'New request'), onClick: () => navigate('/material-requests/new'), create: true } : undefined;
 
   return (
     <ListPage
       title={t('list.title', 'Material requests')}
       count={view === 'waiting' ? waitingCount : list.total ?? allRows.length}
       countLine={view === 'waiting' && waitingCount === undefined ? '\u00A0' : undefined}
-      primaryAction={!emptyView && <CanWrite entity="materialRequest" action="create">
+      primaryAction={<CanWrite entity="materialRequest" action="create">
         <Button variant="primary" onClick={() => navigate('/material-requests/new')}><Icon name="plus" />{t('list.new', 'New request')}</Button>
       </CanWrite>}
       headerSecondaryActions={<Link to="/material-requests/settings" className={buttonClasses('outline')}><Icon name="admin" />{t('list.settings', 'Approval settings')}</Link>}
@@ -215,7 +215,7 @@ const MaterialRequestsPage: React.FC = () => {
             : t('inbox.refreshFailed', 'Could not update request details.')}
           retrying={headers.isFetching} onRetry={() => void headers.refetch({ cancelRefetch: false })} />}
         {emptyView && <>
-          <ListState variant="empty" title={search ? t('list.filteredWaitingEmpty', 'No waiting requests match this search') : t('list.waitingEmpty', 'Nothing is waiting for you')} action={newRequest} />
+          <ListState variant="empty" title={search ? t('list.filteredWaitingEmpty', 'No waiting requests match this search') : t('list.waitingEmpty', 'Nothing is waiting for you')} action={search ? undefined : newRequest} />
           <PaginationFooter total={0} shown={0} pagination={{ page: 1, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }} />
         </>}
         {waitingReady && waitingPageRows.length > 0 && <DataTable<WaitingListRow> rows={waitingPageRows} columns={activeColumns as Column<WaitingListRow>[]} rowKey={(row) => `${row.requestId}:${row.stepPosition}`}
@@ -241,7 +241,7 @@ const MaterialRequestsPage: React.FC = () => {
           sub={t('list.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void list.refetch()} />}
         {list.data && (allRows.length === 0
           ? <>
-              <ListState variant="empty" title={hasActiveFilters ? t('list.filteredEmpty', 'No material requests match these filters') : t('list.empty', 'No material requests yet')} action={newRequest} />
+              <ListState variant="empty" title={hasActiveFilters ? t('list.filteredEmpty', 'No material requests match these filters') : t('list.empty', 'No material requests yet')} action={hasActiveFilters ? undefined : newRequest} />
               <PaginationFooter total={list.total ?? 0} shown={0} pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }} />
             </>
           : <DataTable<MaterialRequestListRow> rows={allRows} columns={activeColumns as Column<MaterialRequestListRow>[]} rowKey={(row) => row.id}

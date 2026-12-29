@@ -393,7 +393,8 @@ const TaskTemplates: React.FC = () => {
     {entries}
     {allowed && <section id="task-templates" tabIndex={-1} className="scroll-mt-4" aria-label={t('administration:taskTemplatesNav', 'Task templates')}>
       {q.data && <AdministrationTitleAddon><span data-testid="list-page-count" className="text-muted-foreground tabular-nums">{t('templates.countLine', { count: rows.length, defaultValue: '{{count}} task templates' })}</span></AdministrationTitleAddon>}
-      <AdministrationActions><Button disabled={saving} variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('templates.new', 'New template')}</Button></AdministrationActions>
+      {/* #2956: the empty state carries the one New template button. */}
+      {(q.isPending || q.isError || rows.length > 0 || filter !== 'active' || saving) && <AdministrationActions><Button disabled={saving} variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('templates.new', 'New template')}</Button></AdministrationActions>}
       <ListPage
         title={t('administration:taskTemplatesNav', 'Task templates')}
         headingLevel={2}

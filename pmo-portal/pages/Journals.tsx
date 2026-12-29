@@ -228,8 +228,7 @@ const JournalsPage: React.FC = () => {
           filteredEmpty={filtering && all.length > 0 ? { onClearFilters: () => { setSearch(''); setChipFilters({}); } } : undefined}
           emptyTitle={t('journals:list.empty', 'No journals in these dates')}
           emptySub={t('journals:list.emptySub', 'Journals appear here for the selected dates.')}
-          emptyAction={canCreate ? { label: t('journals:actions.new', 'New journal'), onClick: () => setForm({}) } : undefined}
-          emptyActionVariant="outline"
+          emptyAction={canCreate && !filtering ? { label: t('journals:actions.new', 'New journal'), onClick: () => setForm({}), create: true } : undefined}
           tableId="journals-table" />
       )}
       {selected && !form && <JournalDrawer row={selected} currency={currency} currentUserId={currentUserId} viewOnly={viewOnly} today={today} placeholder={openedById}

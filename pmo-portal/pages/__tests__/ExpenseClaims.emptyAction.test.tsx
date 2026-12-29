@@ -1,16 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
-import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
- * Ruling 1 (expenses fix round): the empty state keeps its New claim, but as the quiet OUTLINE
- * variant, so the view shows exactly one filled action — the header's. The variant is read the
- * same way the shared ListState tests read it: the Button primitive records the variant it is
- * handed, and the header Link retains the exact shared primary Button class composition.
+ * #2956: on an empty list the empty state carries the one New claim action, so it is the view's one filled
+ * action. The Button primitive records the variant it is handed.
  */
 const recorded = vi.hoisted(() => ({ buttons: [] as Array<{ variant: string; label: string }> }));
 
@@ -101,22 +98,13 @@ beforeEach(() => {
   h.list.isError = false;
 });
 
-describe('ExpenseClaims empty state (ruling 1)', () => {
-  it('ruling 1: the header link keeps primary styling and the empty-state action keeps outline styling', async () => {
+describe('ExpenseClaims empty state', () => {
+  it('#2956 the empty state carries the one New claim action, filled', async () => {
     renderPage();
 
-    const headerAction = screen.getByRole('link', { name: 'New claim' });
-    expect(headerAction).toHaveAttribute('href', '/expenses/new');
-    expect(headerAction).toHaveClass(buttonClasses('primary'));
+    expect(screen.queryByRole('link', { name: 'New claim' })).toBeNull();
     const emptyAction = screen.getByRole('button', { name: 'New claim' });
-    expect(recorded.buttons.filter((button) => button.variant === 'primary')).toEqual([]);
-    // Scoped to the empty state: the list block's own toolbar buttons (Export, Columns) are not its concern.
-    let region: HTMLElement | null = emptyAction;
-    while (region && !within(region).queryByText('No expenses here yet')) region = region.parentElement;
-    const inRegion = new Set(within(region!).getAllByRole('button').map((b) => b.textContent?.trim()));
-    expect(recorded.buttons.filter((button) => button.variant === 'outline' && inRegion.has(button.label))).toEqual([
-      { variant: 'outline', label: 'New claim' },
-    ]);
+    expect(recorded.buttons.filter((button) => button.label === 'New claim').every((button) => button.variant === 'primary')).toBe(true);
     // The header's secondary action keeps the outline variant too.
     expect(recorded.buttons.filter((button) => button.label === 'Request advance').every((button) => button.variant === 'outline')).toBe(true);
     expect(recorded.buttons.some((button) => button.label === 'Request advance')).toBe(true);

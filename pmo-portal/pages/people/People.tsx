@@ -224,7 +224,7 @@ const PeoplePage: React.FC = () => {
               ? t('administration:people.formerEmpty', 'No former staff. People you mark as left appear here.')
               : (needle || jobNeedle || linked) ? t('administration:people.noMatch', 'No people match your search')
                 : t('administration:people.empty', 'No people yet. Add the first person to record their documents.')}
-            action={staffView === 'active' && !needle && !jobNeedle && !linked && canEdit ? { label: t('administration:people.add', 'Add person'), onClick: () => setEditing('new') } : undefined} />
+            action={staffView === 'active' && !needle && !jobNeedle && !linked && canEdit ? { label: t('administration:people.add', 'Add person'), onClick: () => setEditing('new'), create: true } : undefined} />
         : <DataTable<PersonListRow>
             rows={pageRows}
             columns={columns}
