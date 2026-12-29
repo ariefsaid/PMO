@@ -8,11 +8,15 @@ const h = vi.hoisted(() => ({
   recon: { data: [] as unknown[], isLoading: false, isError: false, refetch: vi.fn() },
   exportTable: vi.fn(),
   reconciliation: vi.fn(),
+  closeout: { data: [] as unknown[] | undefined, isPending: false, isError: false, refetch: vi.fn() },
+  inspections: { data: [] as unknown[] | undefined, isPending: false, isError: false, refetch: vi.fn() },
   pages: null as null | Array<{ data: unknown[]; hasMore: boolean; isLoading: boolean; isError: boolean; refetch: () => void }>,
 }));
 vi.mock('@/src/hooks/useBillingStages', () => ({ useBillingReconciliation: (_project: string, _order: string, page: number) => h.pages?.[page] ?? h.recon }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { billingStages: { reconciliation: h.reconciliation } } }));
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportTable: h.exportTable, busy: false }) }));
+vi.mock('@/src/hooks/useCloseoutChecklist', () => ({ useWorkOrderCloseoutItems: () => h.closeout }));
+vi.mock('@/src/hooks/useThirdPartyInspections', () => ({ useWorkOrderInspections: () => h.inspections }));
 import { MissingSection } from './MissingSection';
 
 const step: MissingStep = { id: 's1', position: 1, name: 'Step one', ownerRole: 'Finance', done: false, attachments: [{ id: 'a1', name: 'Doc a', required: true, attached: false }] };
@@ -24,9 +28,45 @@ beforeEach(() => {
   h.exportTable.mockReset();
   h.reconciliation.mockReset();
   h.pages = null;
+  h.closeout = { data: [], isPending: false, isError: false, refetch: vi.fn() };
+  h.inspections = { data: [], isPending: false, isError: false, refetch: vi.fn() };
 });
 
 describe('MissingSection', () => {
+  describe('#3852 the open required items', () => {
+    const item = (id: string, over = {}) => ({ id, position: 1, name: `Paper ${id}`, required: true, doneOn: null, ownerJobRole: null, dependsOnId: null, ...over });
+    const inspection = (id: string, over = {}) => ({ id, title: `Inspection ${id}`, status: 'requested', result: 'pending', waived_at: null, required_for: ['billing'], ...over });
+    it('counts and lists four open required items and one open inspection, with who completes each', () => {
+      h.closeout.data = [item('1', { ownerJobRole: 'quality_inspector' }), item('2'), item('3'), item('4'), item('5', { required: false }), item('6', { doneOn: '2026-01-01' })];
+      h.inspections.data = [inspection('a'), inspection('b', { status: 'reported', result: 'pass' }), inspection('c', { required_for: [] })];
+      render(<MissingSection {...props} />);
+      expect(screen.getByTestId('missing-required-count')).toHaveTextContent('Open required items: 5 (close-out 4, inspections 1).');
+      expect(screen.getAllByTestId('missing-closeout')).toHaveLength(4);
+      expect(screen.getAllByTestId('missing-closeout')[0]).toHaveTextContent('Who adds it: Quality Inspector');
+      expect(screen.getAllByTestId('missing-closeout')[1]).toHaveTextContent('Who adds it: Finance, Project Manager or Admin');
+      expect(screen.getByTestId('missing-inspection')).toHaveTextContent('Inspection a');
+      expect(screen.queryByTestId('missing-empty')).toBeNull();
+    });
+    it('says nothing is missing, and shows no count, when every required item is done', () => {
+      h.closeout.data = [item('6', { doneOn: '2026-01-01' })];
+      h.inspections.data = [inspection('b', { status: 'reported', result: 'pass' })];
+      h.recon.data = [{ boqItemId: 'b1', itemCode: 'A1', description: 'Pipe', unit: 'm', progressQty: 6, billedQty: 6 }];
+      render(<MissingSection {...props} scopeLines={[line]} />);
+      expect(screen.getByTestId('missing-empty')).toHaveTextContent('Nothing is missing: no open required items or steps');
+      expect(screen.queryByTestId('missing-required-count')).toBeNull();
+    });
+    it('never says nothing is missing while either read is pending or failed', async () => {
+      h.closeout = { ...h.closeout, data: undefined, isPending: true };
+      const view = render(<MissingSection {...props} />);
+      expect(screen.queryByTestId('missing-empty')).toBeNull();
+      h.closeout = { ...h.closeout, data: [], isPending: false };
+      h.inspections = { ...h.inspections, data: undefined, isError: true };
+      view.rerender(<MissingSection {...props} />);
+      expect(screen.queryByTestId('missing-empty')).toBeNull();
+      await userEvent.setup().click(screen.getByRole('button', { name: /retry/i }));
+      expect(h.inspections.refetch).toHaveBeenCalled();
+    });
+  });
   it('does not claim close-out readiness before any work is reported', () => {
     render(<MissingSection {...props} />);
     expect(screen.getByTestId('missing-empty')).toHaveTextContent('No work quantities have been reported yet.');

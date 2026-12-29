@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeoutItemActionable, closeoutItemAgeDays, closeoutItemBlocker, closeoutRemaining, type CloseoutItemLike } from './closeoutChecklist';
+import { closeoutItemActionable, closeoutItemAgeDays, closeoutItemBlocker, closeoutRemaining, type CloseoutItemLike, closeoutNextItem } from './closeoutChecklist';
 
 describe('closeout checklist derivations', () => {
   it('AC-WCO-008 an open first item counts from the issue date to today', () => {
@@ -44,5 +44,17 @@ describe('closeout checklist derivations', () => {
     items[0].doneOn = '2026-03-02';
     expect(closeoutItemActionable(items, 1)).toBe(true);
     expect(closeoutItemBlocker(items, 1)).toBeNull();
+  });
+});
+
+describe('closeoutNextItem', () => {
+  const item = (id: string, over: Partial<{ required: boolean; doneOn: string | null; dependsOnId: string | null }> = {}) => ({ id, required: true, startedOn: null, doneOn: null, dependsOnId: null, ...over });
+  it('is the first open required item, or the open item it waits for', () => {
+    expect(closeoutNextItem([item('a', { doneOn: '2026-01-01' }), item('b', { required: false }), item('c'), item('d')])?.id).toBe('c');
+    expect(closeoutNextItem([item('c', { dependsOnId: 'e' }), item('e', { required: false })])?.id).toBe('e');
+  });
+  it('is nothing when no required item is open', () => {
+    expect(closeoutNextItem([item('a', { doneOn: '2026-01-01' }), item('b', { required: false })])).toBeNull();
+    expect(closeoutNextItem([])).toBeNull();
   });
 });

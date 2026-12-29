@@ -5,7 +5,7 @@ import type { ExportTable } from '@/src/lib/export';
  * The work order's "still missing" list: a pure derivation over reads that already exist (scope progress and the billing
  * reconciliation) plus the work order's step list, which arrives through the typed `steps` seam. Nothing here is stored and
  * nothing here refuses anything: every row is advisory information (the close-out checklist keeps its own section and its own
- * database rule). Rows: open steps, a step's required attachment not yet attached, quantity reported but not accepted, and
+ * database rule). Rows: open required close-out items and inspections, open steps, a step's required attachment not yet attached, quantity reported but not accepted, and
  * quantity accepted but not claimed.
  */
 export interface MissingStepAttachment { id: string; name: string; required: boolean; attached: boolean }
@@ -26,9 +26,12 @@ export interface MissingReconciliationRow {
   billedQty: number;
 }
 
-export type MissingKind = 'step' | 'step-attachment' | 'quantity-accept' | 'quantity-claim';
+/** A required item that is still open, as its own gate counts it; `who` is who completes it, already as text. */
+export interface MissingRequired { id: string; name: string; who: string | null }
+
+export type MissingKind = 'closeout' | 'inspection' | 'step' | 'step-attachment' | 'quantity-accept' | 'quantity-claim';
 export type MissingWho = { key: 'role'; role: string } | { key: 'team' } | { key: 'finance' };
-export type MissingReasonKey = 'stepOpen' | 'stepAttachment' | 'quantityAccept' | 'quantityClaim';
+export type MissingReasonKey = 'closeoutOpen' | 'inspectionOpen' | 'stepOpen' | 'stepAttachment' | 'quantityAccept' | 'quantityClaim';
 
 export interface MissingRow {
   id: string;
@@ -41,6 +44,8 @@ export interface MissingRow {
 }
 
 export interface MissingInput {
+  closeout?: readonly MissingRequired[];
+  inspections?: readonly MissingRequired[];
   steps: readonly MissingStep[];
   scopeLines: readonly MissingScopeLine[];
   reconciliation: readonly MissingReconciliationRow[];
@@ -60,7 +65,9 @@ function outstandingQuantity(total: number, accountedFor: number): number {
 
 export function deriveWorkOrderMissing(input: MissingInput): MissingRow[] {
   if (input.status === 'Closed' || input.status === 'Cancelled') return [];
-  const rows: MissingRow[] = [];
+  const required = (kind: 'closeout' | 'inspection', reasonKey: MissingReasonKey, items: readonly MissingRequired[] = []): MissingRow[] => items.map((i) => ({
+    id: `${kind}:${i.id}`, kind, name: i.name, reasonKey, reasonParams: {}, who: i.who ? { key: 'role', role: i.who } : { key: 'team' }, ref: null }));
+  const rows: MissingRow[] = [...required('closeout', 'closeoutOpen', input.closeout), ...required('inspection', 'inspectionOpen', input.inspections)];
   for (const s of [...input.steps].sort((a, b) => a.position - b.position)) {
     if (s.done) continue;
     const who: MissingWho = s.ownerRole ? { key: 'role', role: s.ownerRole } : { key: 'team' };
