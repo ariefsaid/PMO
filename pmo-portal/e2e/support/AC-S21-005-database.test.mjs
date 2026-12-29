@@ -7,6 +7,7 @@ import {
   fixtureValues,
   loopbackHost,
   queryFixtureSnapshot,
+  readLocalStatus,
 } from './AC-S21-005-database.mjs';
 import { createS21FixtureIdentity } from './AC-S21-005-fixture.mjs';
 
@@ -131,4 +132,19 @@ test('preflight absence proof accepts an empty baseline and pins every stray-row
     /S21_FIXTURE_ID_COLLISION_OR_NONEMPTY_BASELINE/);
   assert.throws(() => assertInitialAbsence(emptyBaselineSnapshot({ projectHistoryVisible: true })),
     /S21_FIXTURE_ID_COLLISION_OR_NONEMPTY_BASELINE/);
+});
+
+test('the local status read sends no usage data, so the setup never waits on an outside host', () => {
+  const calls = [];
+  const status = readLocalStatus({
+    spawnSyncImpl: (command, args, options) => {
+      calls.push({ command, args, options });
+      return { status: 0, stdout: '{"API_URL":"http://127.0.0.1:54321"}' };
+    },
+  });
+  assert.equal(status.API_URL, 'http://127.0.0.1:54321');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, 'supabase');
+  assert.equal(calls[0].options.env.DO_NOT_TRACK, '1');
+  assert.equal(calls[0].options.env.PATH, process.env.PATH);
 });
