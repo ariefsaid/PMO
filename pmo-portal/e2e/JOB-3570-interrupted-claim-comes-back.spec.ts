@@ -54,7 +54,8 @@ test('JOB-3570 an interrupted expense claim comes back, is stored once and is ne
   await test.step('the save is stored but its answer is lost: the retry after a reload is the same claim', async () => {
     await page.route('**/rest/v1/rpc/create_expense_capture', async (route) => { await route.fetch(); await route.abort('connectionreset'); }, { times: 1 });
     await page.getByRole('button', { name: 'Save draft' }).click();
-    await expect(page.getByRole('alert').first()).toBeVisible();
+    // The page always holds an empty alert for announcements: wait for the one that names the failure.
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible();
     await page.reload();
     await expectClaimBack(page);
     await page.getByRole('button', { name: 'Save draft' }).click();
