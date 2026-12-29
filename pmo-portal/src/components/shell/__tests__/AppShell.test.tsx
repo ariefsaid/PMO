@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { useReturnNavigate } from '@/src/hooks/useListReturn';
 import React from 'react';
@@ -447,5 +448,22 @@ describe('AppShell — parent breadcrumb record return', () => {
     const state = JSON.parse(loc.getAttribute('data-state') ?? '{}');
     expect(state.pmoListScrollRestore).toBeUndefined();
     expect(state.pmoListReturn).toBeUndefined();
+  });
+});
+
+describe('#2084 keyboard focus in the shell', () => {
+  it('the skip link comes before the rail and the header, so it is the first Tab stop', async () => {
+    wrap(
+      <AppShell rail={<a href="/rail">Rail link</a>} header={<button type="button">Header button</button>}>
+        <div>x</div>
+      </AppShell>,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveFocus();
+  });
+
+  it('main keeps scroll space for the phone bars, so a focused field is not left under them', () => {
+    wrap(<AppShell rail={null} header={null}><div>x</div></AppShell>);
+    expect(screen.getByRole('main')).toHaveClass('scroll-pb-[calc(var(--phone-nav-height,0px)+var(--mobile-action-bar-height,0px))]');
   });
 });
