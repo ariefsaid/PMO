@@ -338,6 +338,7 @@ const TaskDetail: React.FC = () => {
           onRetryWorkOrders={() => void workOrdersQuery.refetch()}
           canStructure={canStructure}
           canLinkWorkOrder={canLinkWorkOrder}
+          canMarkCheck={!externallyOwned}
           pendingPushState={pendingPush}
           onClose={() => setEditing(false)}
           onCreate={async (input, subtasks) => {
