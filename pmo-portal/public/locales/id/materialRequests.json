@@ -1,4 +1,5 @@
 {
+  "recordName": "Permintaan material",
   "holder": {
     "stockKeeper": "petugas stok",
     "nextStep": "putuskan langkah {{n}} dari {{of}}.",

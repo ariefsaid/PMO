@@ -1,4 +1,5 @@
 {
+  "recordName": "Material request",
   "holder": {
     "stockKeeper": "the stock keeper",
     "nextStep": "decide step {{n}} of {{of}}.",

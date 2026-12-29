@@ -39,15 +39,20 @@ export function CommandPaletteHost({
   const recordSearch = useRecordSearch(navigate, { enabled: open });
   const may = usePermission();
 
-  const items = useMemo<PaletteItem[]>(
-    () => (!open ? [] : [
-      ...recordSearch.records,
-      ...(realRole ? modulesForRoleWithOperator(realRole as UserRole, isOperator) : [])
+  const openModules = useMemo(
+    () => (realRole ? modulesForRoleWithOperator(realRole as UserRole, isOperator) : [])
         .filter((module) => !module.feature || (orgFeatures?.[module.feature] ?? FEATURE_ENV_DEFAULT[module.feature]) === true)
         .filter((module) => !module.unlessFeature || (orgFeatures?.[module.unlessFeature] ?? FEATURE_ENV_DEFAULT[module.unlessFeature]) !== true)
         .filter((module) => module.module !== 'views' || userViewsEntitled)
-        .filter((module) => !module.permission || may(module.permission[0], module.permission[1]))
-        .map((m) => ({
+        .filter((module) => !module.permission || may(module.permission[0], module.permission[1])),
+    [realRole, isOperator, orgFeatures, userViewsEntitled, may],
+  );
+  const listOpen = (path: string) => openModules.some((module) => module.path === path);
+
+  const items = useMemo<PaletteItem[]>(
+    () => (!open ? [] : [
+      ...recordSearch.records,
+      ...openModules.map((m) => ({
           id: `nav-${m.module}`,
           group: 'Navigate',
           title: m.module === 'administration'
@@ -81,7 +86,7 @@ export function CommandPaletteHost({
         ? buildViewsPaletteItems(userViewsList, navigate)
         : []),
     ]),
-    [open, navigate, recordSearch.records, realRole, isOperator, needsOperatorRecovery, orgFeatures, t, userViewsList, userViewsEntitled, may],
+    [open, navigate, recordSearch.records, openModules, realRole, needsOperatorRecovery, t, userViewsList, userViewsEntitled, may],
   );
 
   return (
@@ -94,6 +99,8 @@ export function CommandPaletteHost({
       loadingMore={recordSearch.isPending && !recordSearch.nothingAnswered}
       error={recordSearch.isError}
       onRetry={recordSearch.refetch}
+      searchWorkOrders={listOpen('/work-orders') && may('view', 'workOrder')}
+      searchMaterialRequests={listOpen('/material-requests') && may('view', 'materialRequest')}
       onAskAi={onAskAi}
     />
   );
