@@ -1,5 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -142,13 +143,16 @@ describe('ProcurementBlock craft rulings', () => {
     expect(within(cell).queryByText(/Materials/)).toBeNull();
   });
 
-  // #2434: on a phone card the owner's name takes its own line under the action, so it is never cut by the button.
-  it('#2434 a phone card puts the owner name on its own line, apart from the action button', () => {
+  // #2434: the owner's name is never cut. #2061: on a phone it is in the drawer that the row opens.
+  it('#2434 the drawer a phone row opens states the owner name in full, apart from the action button', async () => {
     window.matchMedia = ((query: string) => ({ matches: query.includes('max-width: 639px'), media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
     procState.data = [{ ...row('a', 'Approved'), requested_by: { full_name: 'Siti Rahmawati Kusumaningrum' } }];
     renderBlock();
-    const action = screen.getByRole('button', { name: 'Get quotes or order' });
-    const owners = screen.getAllByText('Siti Rahmawati Kusumaningrum');
+    // #2061: the two-line phone row keeps neither the owner nor the next step; its drawer has both.
+    await userEvent.click(within(screen.getByTestId('dt-card-branch')).getByRole('button', { name: /^Open / }));
+    const drawer = within(await screen.findByRole('dialog'));
+    const action = drawer.getByText('Get quotes or order');
+    const owners = drawer.getAllByText('Siti Rahmawati Kusumaningrum');
     expect(owners.length).toBeGreaterThan(0);
     for (const owner of owners) {
       expect(action.parentElement).not.toContainElement(owner);

@@ -37,6 +37,8 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/lib/repositories')>();
   return { ...actual, repositories: { ...actual.repositories, procurement: { ...actual.repositories.procurement, transition: transitionSpy } } };
 });
+const prices = vi.hoisted(() => ({ visible: true }));
+vi.mock('@/src/hooks/useHidePrices', async (original) => ({ ...await original<typeof import('@/src/hooks/useHidePrices')>(), useMaySeePrices: () => prices.visible }));
 const orderGate = vi.hoisted(() => ({ enabled: [] as boolean[] }));
 vi.mock('@/src/hooks/useOrderJobRoles', () => ({ useMayOrderPurchases: (enabled = true) => { orderGate.enabled.push(enabled); return false; } }));
 vi.mock('@/src/components/history/RecordHistory', () => ({ RecordHistory: ({ entityType, entityId, hideAmounts, includeChildren }: { entityType: string; entityId: string; hideAmounts?: boolean; includeChildren?: boolean }) => (
@@ -311,15 +313,26 @@ describe('Procurement list rows on a phone (L3)', () => {
   });
   afterEach(() => { window.matchMedia = original; });
 
-  it('shows title, stage pill, one amount and a next-step link instead of label/value pairs', () => {
+  it('#2061 shows title and stage, then number and one amount; the next step and requester are in the drawer it opens', async () => {
     renderBlock('/procurement');
     const card = screen.getByRole('button', { name: 'Open Inverters' }).closest('li')!;
     expect(within(card).getByText('Supplier invoice')).toBeInTheDocument();
     expect(within(card).getAllByText('$62,000')).toHaveLength(1);
-    expect(within(card).getByRole('button', { name: 'Pay' })).toBeInTheDocument();
-    expect(card.querySelector('dl')).toBeNull();
-    expect(card).not.toHaveTextContent(/Category|Materials|Paid \/ invoiced/);
-    expect(within(card).getByText('Rina Requester')).toBeInTheDocument();
+    expect(card.querySelectorAll('[data-card-line]')).toHaveLength(2);
+    expect(card).not.toHaveTextContent(/Category|Materials|Paid \/ invoiced|Rina Requester/);
+    expect(within(card).queryByRole('button', { name: 'Pay' })).not.toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Open Inverters' }));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Inverters' }));
+    expect(drawer.getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
+    expect(drawer.getByText('Rina Requester')).toBeInTheDocument();
+  });
+
+  it('#2061 a person whose prices are hidden gets no amount on the phone row', () => {
+    prices.visible = false;
+    renderBlock('/procurement');
+    const card = screen.getByRole('button', { name: 'Open Inverters' }).closest('li')!;
+    prices.visible = true;
+    expect(card).not.toHaveTextContent(/62,000|Value/);
   });
 });
 
