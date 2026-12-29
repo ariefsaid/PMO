@@ -73,15 +73,21 @@ const ExpiringDocumentsPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const requestedKind = params.get('kind');
   const kind = requestedKind === 'person' || requestedKind === 'equipment' ? requestedKind : '';
+  const place = params.get('place') ?? '';
   const allRows = data ?? [];
-  const rows = kind ? allRows.filter((row) => row.subject_kind === kind) : allRows;
+  const rows = allRows.filter((row) => (!kind || row.subject_kind === kind) && (!place || row.location_note === place));
+  // The distinct locations of the loaded rows. A chosen place stays offered so its chip can always be removed.
+  const places = [...new Set([...allRows.map((row) => row.location_note).filter((p): p is string => Boolean(p)), ...(place ? [place] : [])])].sort((a, b) => a.localeCompare(b));
   const filterDefs: ListFilterDef[] = [{
     key: 'kind', label: t('equipment:expiry.filterSubject', 'Subject'), kind: 'select',
     options: [
       { value: 'person', label: t('equipment:expiry.kindPerson', 'Person') },
       { value: 'equipment', label: t('equipment:expiry.kindEquipment', 'Equipment') },
     ],
-  }];
+  }, ...(places.length > 0 ? [{
+    key: 'place', label: t('equipment:expiry.location', 'Kept at'), kind: 'select' as const,
+    options: places.map((p) => ({ value: p, label: p })),
+  }] : [])];
 
   const recordPath = (d: ExpiringDocumentRow) => d.subject_kind === 'person' ? `/equipment/people/${d.subject_id}` : `/equipment/assets/${d.subject_id}`;
   // The single most urgent row of the screen carries the exception colour; the rest state their age in plain text.
@@ -90,7 +96,11 @@ const ExpiringDocumentsPage: React.FC = () => {
     { key: 'subject', header: t('equipment:expiry.subject', 'Person / equipment'), kind: 'primary', rowHeader: true, maxSize: 240,
       cell: (d) => <Link className="font-semibold text-primary-text underline-offset-2 hover:underline" to={recordPath(d)}
         aria-label={t('equipment:expiry.openRecord', 'Open the record of {{name}}', { name: d.subject_name })}>{d.subject_name}</Link>,
-      secondaryCell: (d) => d.subject_kind === 'person' ? t('equipment:expiry.kindPerson', 'Person') : t('equipment:expiry.kindEquipment', 'Equipment') },
+      // The kind first, then where the paper is kept. A long place with no spaces breaks inside the cell.
+      secondaryCell: (d) => <span className="block min-w-0 break-words [overflow-wrap:anywhere]">
+        <span className="block">{d.subject_kind === 'person' ? t('equipment:expiry.kindPerson', 'Person') : t('equipment:expiry.kindEquipment', 'Equipment')}</span>
+        {d.location_note ? <span className="block">{t('equipment:expiry.keptAt', 'Kept at: {{location}}', { location: d.location_note })}</span> : null}
+      </span> },
     { key: 'type', header: t('equipment:expiry.type', 'Document'), minSize: 100, maxSize: 160,
       cell: (d) => <span className="flex flex-col">
         <span>{d.type_name}</span>
@@ -102,7 +112,8 @@ const ExpiringDocumentsPage: React.FC = () => {
     { key: 'left', header: t('equipment:expiry.left', 'Days left'), minSize: 100, maxSize: 150, colClassName: 'text-right',
       cell: (d) => <span className={cn('tabular-nums', d.id === mostUrgent?.id && 'text-destructive-text')}>
         {d.days_left < 0 ? t('equipment:expiry.expired', 'Expired {{count}} days ago', { count: -d.days_left }) : d.days_left}</span> },
-    { key: 'where', header: t('equipment:expiry.location', 'Kept at'), cell: (d) => (d.location_note ? <span>{d.location_note}</span> : null) },
+    // Not drawn: the location is a line in the person cell. The column stays on the list for an export of it.
+    { key: 'where', header: t('equipment:expiry.location', 'Kept at'), exportOnly: true, sortable: false, cell: () => null, exportValue: (d) => d.location_note ?? '' },
     { key: 'task', header: t('equipment:expiry.task', 'Task'), minSize: 100, maxSize: 180,
       cell: (d) => d.task_id
         ? <Link to={openTaskPath({ id: d.task_id })} className="flex flex-col gap-0.5 no-underline"
@@ -134,9 +145,10 @@ const ExpiringDocumentsPage: React.FC = () => {
   return (
     <ListPage title={t('equipment:expiry.title', 'Expiring documents')} count={isPending || isError ? undefined : rows.length}
       toolbarCount={isPending || isError ? undefined : listCountText(t, { shown: rows.length, total: allRows.length, noun: t('equipment:expiry.countNoun', { count: allRows.length, defaultValue_one: 'document', defaultValue_other: 'documents' }) })}
-      filterBuilder={<ListFilterChips defs={filterDefs} values={{ kind }} onChange={(next) => setParams((current) => {
+      filterBuilder={<ListFilterChips defs={filterDefs} values={{ kind, place }} onChange={(next) => setParams((current) => {
         const updated = new URLSearchParams(current);
         if (next.kind) updated.set('kind', next.kind); else updated.delete('kind');
+        if (next.place) updated.set('place', next.place); else updated.delete('place');
         return updated;
       }, { replace: true })} />}>
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
@@ -152,7 +164,7 @@ const ExpiringDocumentsPage: React.FC = () => {
           recordName={t('equipment:expiry.recordName', 'documents')}
           emptyTitle={t('equipment:expiry.empty', 'Nothing expires in the next 30 days')}
           emptySub={t('equipment:expiry.emptySub', 'Documents for people and equipment show here as they come due.')}
-          filteredEmpty={kind && allRows.length > 0 ? { onClearFilters: () => setParams((current) => { const updated = new URLSearchParams(current); updated.delete('kind'); return updated; }, { replace: true }) } : undefined}
+          filteredEmpty={(kind || place) && allRows.length > 0 ? { onClearFilters: () => setParams((current) => { const updated = new URLSearchParams(current); updated.delete('kind'); updated.delete('place'); return updated; }, { replace: true }) } : undefined}
           groupBy={(d) => (d.days_left < 0 ? 'expired' : 'due')} groupLabel={groupName} />
       )}
       {renewing && <RenewDocument key={renewing.id} row={renewing} onClose={() => {

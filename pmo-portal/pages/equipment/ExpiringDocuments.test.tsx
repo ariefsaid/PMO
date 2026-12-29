@@ -96,7 +96,7 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
     h.q.data = [row(), row({ id: 'd2', subject_name: 'Crane One', type_name: 'Equipment certificate', days_left: -3, number: 'EC-1' })];
     renderPage();
     expect(screen.getAllByText('Person One').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Site office').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Kept at: Site office').length).toBeGreaterThan(0);
     expect(screen.getAllByText('30').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Expired 3 days ago').length).toBeGreaterThan(0);
   });
@@ -208,6 +208,63 @@ describe('Task column (#3850)', () => {
     expect(cell.className).not.toContain('whitespace-nowrap');
     expect(cell.className).toContain('text-right');
     expect((screen.getByText('12').closest('td') as HTMLElement).className).toContain('text-right');
+  });
+
+  it('puts the location in the person cell as a labelled line under the kind, and has no Kept at column', () => {
+    h.q.data = [row({ subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One', location_note: 'Site office' })];
+    renderPage();
+    expect(screen.queryByRole('columnheader', { name: /Kept at/ })).toBeNull();
+    const cell = screen.getByRole('link', { name: 'Open the record of Crane One' }).closest('th,td') as HTMLElement;
+    expect(cell.textContent).toMatch(/Equipment.*Kept at: Site office/);
+  });
+
+  it('shows no location line when the row has no location', () => {
+    h.q.data = [row({ location_note: null })];
+    renderPage();
+    expect(screen.queryByText(/Kept at:/)).toBeNull();
+  });
+
+  it('breaks a long location with no spaces inside the cell', () => {
+    h.q.data = [row({ location_note: 'A'.repeat(60) })];
+    renderPage();
+    expect(screen.getByText(/Kept at: A+/).parentElement?.className).toMatch(/break-words|overflow-wrap:anywhere/);
+  });
+
+  it('offers the Kept at filter only when a row has a location', () => {
+    h.q.data = [row({ location_note: null })];
+    renderPage('/');
+    expect(screen.queryByRole('button', { name: /Kept at filter/ })).toBeNull();
+  });
+
+  it('filters by location alone, kept in the URL', () => {
+    h.q.data = [row({ location_note: 'Site office' }), row({ id: 'd2', subject_name: 'Person Two', location_note: 'Yard' })];
+    renderPage('/?place=Yard');
+    expect(screen.getByText('Person Two')).toBeInTheDocument();
+    expect(screen.queryByText('Person One')).toBeNull();
+    expect(screen.getByRole('button', { name: /Kept at filter/ })).toBeInTheDocument();
+  });
+
+  it('combines the location filter with the subject filter', () => {
+    h.q.data = [
+      row({ location_note: 'Yard' }),
+      row({ id: 'd2', subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One', location_note: 'Yard' }),
+      row({ id: 'd3', subject_kind: 'equipment', subject_id: 'a2', subject_name: 'Crane Two', location_note: 'Site office' }),
+    ];
+    renderPage('/?kind=equipment&place=Yard');
+    expect(screen.getByText('Crane One')).toBeInTheDocument();
+    expect(screen.queryByText('Crane Two')).toBeNull();
+    expect(screen.queryByText('Person One')).toBeNull();
+  });
+
+  it('lets a reader pick a location from the filter', async () => {
+    h.q.data = [row({ location_note: 'Site office' }), row({ id: 'd2', subject_name: 'Person Two', location_note: 'Yard' })];
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add filter' }));
+    await user.click(await screen.findByRole('option', { name: 'Kept at' }));
+    await user.click(await screen.findByRole('option', { name: 'Yard' }));
+    expect(screen.queryByText('Person One')).toBeNull();
+    expect(screen.getByText('Person Two')).toBeInTheDocument();
   });
 
   it('the end date defaults to the expiry date, and to today when already expired', () => {

@@ -13,6 +13,7 @@ import { runId } from './support/jobFixtures';
 import { waitForFonts } from './helpers';
 
 test.setTimeout(150_000);
+const LONG_PLACE = 'Gudang utama blok C dekat gerbang timur 2'; // 41 characters
 const must = need('JOB-3850');
 const db = serviceClient('JOB-3850');
 let run = ''; let assetId = ''; let typeId = ''; let documentId = '';
@@ -77,11 +78,12 @@ test('an expired vehicle document starts one task, which closes when the documen
 });
 
 /**
- * Picture fit: at 1280x720 in Indonesian, a row with a "Disimpan di" value and an open task whose assignee has a long name keeps
- * the whole Renew button inside the visible table, and the table does not scroll sideways.
- * On the code before this change it fails: the "Sisa hari" column was measured without wrapping ("Kedaluwarsa 9 hari lalu" on one
- * line) and the person, document and task columns had no cap, so with the Task column added the columns summed to more than
- * the table's width. The table then scrolled sideways and the last column, with the Renew button, was cut off.
+ * Picture fit: at 1280x720 in Indonesian, with a location of about 40 characters, the widest task status label ("Sedang
+ * dikerjakan", stored as "In Progress") and an assignee with a long name, the whole Renew button stays inside the visible table
+ * and the table does not scroll sideways. The location shows as a "Disimpan di: ..." line in the person cell; it is not a column.
+ * Calculated widths (not measured), in px: person 240 + document 100 + expires 138 + days left 100 + task about 140 (the
+ * widest status pill, about 116, plus cell padding 24) + actions 118 = 836 of 950. With the picture's wider document and days left
+ * (120 each) it is 876. The old layout also drew "Kept at" as a column (127), which took the sum past 950.
  */
 test('Indonesian 1280x720: the Renew button stays whole and the table does not scroll sideways', async ({ page }) => {
   let longAssetId = '';
@@ -89,19 +91,21 @@ test('Indonesian 1280x720: the Renew button stays whole and the table does not s
   try {
     // The first row has a normal-length name and the open task; the second keeps a long name (the widest the person column must take).
     must('short name', await db.from('equipment_assets').update({ name: `Truck ${run.slice(-4)}` }).eq('id', assetId).select('id'));
-    must('location', await db.from('expiry_documents').update({ location_note: 'Site office' }).eq('id', documentId).select('id'));
+    must('location', await db.from('expiry_documents').update({ location_note: LONG_PLACE }).eq('id', documentId).select('id'));
     longAssetId = must('long asset', await db.from('equipment_assets').insert({ org_id: ORG_ID, code: `${run}-L`, name: `${run} long vehicle name`, default_unit: 'hours' }).select('id').single()).id;
-    must('long permit', await db.from('expiry_documents').insert({ org_id: ORG_ID, subject_kind: 'equipment', asset_id: longAssetId, type_id: typeId, number: 'PRM-3851', location_note: 'Site office', expires_on: inDays(-4) }).select('id'));
-    must('task', await db.from('tasks').insert({ org_id: ORG_ID, name: `Perpanjang ${run}`, status: 'To Do', assignee_id: assignee.id, created_by: officer.id, end_date: inDays(30), expiry_document_id: documentId }).select('id'));
+    must('long permit', await db.from('expiry_documents').insert({ org_id: ORG_ID, subject_kind: 'equipment', asset_id: longAssetId, type_id: typeId, number: 'PRM-3851', location_note: LONG_PLACE, expires_on: inDays(-4) }).select('id'));
+    must('task', await db.from('tasks').insert({ org_id: ORG_ID, name: `Perpanjang ${run}`, status: 'In Progress', assignee_id: assignee.id, created_by: officer.id, end_date: inDays(30), expiry_document_id: documentId }).select('id'));
     await page.setViewportSize({ width: 1280, height: 720 });
     await officer.signIn(page);
     await overrideProfile(page, localePatch('id'));
     await page.goto('/expiring-documents');
+    await expect(page.getByText('Sedang dikerjakan')).toBeVisible({ timeout: 20_000 });
     for (const name of [`Truck ${run.slice(-4)}`, `${run} long vehicle name`]) {
       const row = page.getByRole('row', { name: new RegExp(name) });
       await expect(row).toBeVisible({ timeout: 20_000 });
       const renew = row.getByRole('button', { name: new RegExp(`^Perpanjang ${run} permit`) });
       await expect(renew).toBeVisible();
+      await expect(row.getByText(`Disimpan di: ${LONG_PLACE}`)).toBeVisible();
       await waitForFonts(page);
       const fit = await renew.evaluate((button) => {
         let scroller: HTMLElement | null = button.parentElement;
