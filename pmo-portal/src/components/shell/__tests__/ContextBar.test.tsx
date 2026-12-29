@@ -147,7 +147,7 @@ describe('ContextBar — unified account menu', () => {
 
       expect(screen.getByRole('menu')).toHaveStyle({
         maxWidth: '292.8px',
-        maxHeight: 'min(var(--available-height), 268.8px)',
+        maxHeight: 'min(calc(var(--available-height) / 1.25), 268.8px)',
       });
     } finally {
       if (innerWidth) Object.defineProperty(window, 'innerWidth', innerWidth);
