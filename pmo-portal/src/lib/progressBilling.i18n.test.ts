@@ -41,6 +41,7 @@ const SCREENS = [
   'pages/project-detail/ProgressAssessmentModal.tsx',
   'pages/project-detail/ClaimEvidenceModal.tsx',
   'pages/project-detail/WorkOrderAcceptanceModal.tsx',
+  'pages/project-detail/ContractLineSearch.tsx',
 ];
 
 describe('progress billing strings', () => {

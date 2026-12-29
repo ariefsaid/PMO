@@ -218,6 +218,14 @@
         "counts": "{{lines}} lines · {{basts}} BAST",
         "summary": "Contract lines and BAST: {{wo}}"
       }
+    },
+    "lineSearch": {
+      "label": "Search by item code or description",
+      "count_one": "{{count}} line matches of {{total}}",
+      "count_other": "{{count}} lines match of {{total}}",
+      "noMatch": "No line for “{{q}}”",
+      "noMatchHint": "Check the spelling, or search by part of the code, for example “A.3”.",
+      "clear": "Clear search"
     }
   }
 }
