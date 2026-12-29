@@ -42,6 +42,17 @@ describe('stockSiteWork DAL', () => {
     expect(h.inFilter).toHaveBeenCalledWith('document_id', ['d1', 'd2']);
     expect(h.select.mock.calls.flat().join(' ')).not.toMatch(/value|cost/);
   });
+  it('#3866 a movement of a transfer that names a visible request carries both numbers, from one read of those transfers', async () => {
+    const doc = (id: string, two_step_id: string | null) => ({ id, number: id, kind: 'transfer', occurred_on: '2026-11-20', warehouse_id: 'w9', to_warehouse_id: 'w1', two_step_id });
+    h.pages.push([doc('d1', 't1'), doc('d2', 't2'), doc('d3', null)]);
+    h.pages.push(['d1', 'd2', 'd3'].map((id) => ({ id, document_id: id, quantity: 4, counted_quantity: null })));
+    h.pages.push([{ id: 't1', number: 'TRF-0012', request: { number: 'MR-0031' } }, { id: 't2', number: 'TRF-0013', request: null }]); // t2: the request is hidden from the reader
+    const rows = await listWorkOrderMovements('wo1', 'i1', 'w1');
+    expect(h.from.mock.calls.map(([name]) => name)).toEqual(['stock_documents', 'stock_document_lines', 'stock_transfers']);
+    expect(h.inFilter).toHaveBeenLastCalledWith('id', ['t1', 't2']);
+    expect(rows.find((r) => r.id === 'd1')).toMatchObject({ transferNumber: 'TRF-0012', requestNumber: 'MR-0031' });
+    for (const id of ['d2', 'd3']) expect(rows.find((r) => r.id === id)).not.toHaveProperty('requestNumber');
+  });
   it('classifies both linked work-order transfer documents and keeps ordinary issues and returns', async () => {
     const doc = (id: string, kind: string, wo_transfer_id: string | null, warehouse_id = 'w1') => ({ id, number: id, kind, wo_transfer_id, warehouse_id, to_warehouse_id: null, occurred_on: '2026-11-20' });
     h.pages.push([doc('out', 'return', 'tx'), doc('in', 'issue', 'tx'), doc('return', 'return', null), doc('issue', 'issue', null), doc('elsewhere', 'issue', 'tx', 'w2')]);

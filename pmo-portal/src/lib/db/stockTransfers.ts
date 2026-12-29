@@ -38,6 +38,10 @@ export interface StockTransfer {
   referenceLabel?: string | null;
   /** Where that document opens; absent when it was deleted or the reader may not open it (the detail read only). */
   referenceDocument?: { id: string; projectId: string };
+  /** 3123 (the detail read only): the work order's number and title, and the request's number. The id without its text = the reader may not see that record. */
+  workOrderLabel?: string;
+  materialRequestId?: string | null;
+  materialRequestNumber?: string;
   /** 2886: a site supervisor's count, on record for the keeper who posts the receipt (the detail read only). */
   siteCounts?: SiteCount[];
 }
@@ -48,6 +52,7 @@ export interface HandoverConfirmation {
 }
 export interface SendTransferInput {
   fromWarehouseId: string; toWarehouseId: string; toUserId: string | null; note: string; referenceDocumentId?: string;
+  workOrderId?: string | null; materialRequestId?: string | null;
   lines: { itemId: string; quantity: string }[];
 }
 /** A letter or other project document a transfer can follow. */
@@ -109,6 +114,7 @@ type TransferRow = {
   to_user_id: string | null; note: string | null; status: string; sent_by: string; sent_at: string; received_by: string | null;
   received_at: string | null; cancel_reason: string | null; stock_transfer_lines: LineRow[];
   reference_label?: string | null; reference?: { id: string; project_id: string } | null;
+  material_request_id?: string | null; work_order?: { wo_number: string | null; title: string } | null; request?: { number: string } | null;
   stock_transfer_site_counts?: { counted_by: string; counted_at: string; counts: unknown }[];
 };
 type LineRow = {
@@ -126,6 +132,8 @@ const mapTransfer = (t: TransferRow): StockTransfer => ({
   workOrderId: t.work_order_id ?? null, toUserId: t.to_user_id ?? null, note: t.note ?? null, status: t.status as TransferStatus, sentBy: t.sent_by, sentAt: t.sent_at,
   receivedBy: t.received_by ?? null, receivedAt: t.received_at ?? null, cancelReason: t.cancel_reason ?? null,
   referenceLabel: t.reference_label ?? null, ...(t.reference ? { referenceDocument: { id: t.reference.id, projectId: t.reference.project_id } } : {}),
+  materialRequestId: t.material_request_id ?? null, ...(t.work_order ? { workOrderLabel: [t.work_order.wo_number, t.work_order.title].filter(Boolean).join(' · ') } : {}),
+  ...(t.request ? { materialRequestNumber: t.request.number } : {}),
   lines: (t.stock_transfer_lines ?? []).map(mapLine).sort((a, b) => a.lineNo - b.lineNo),
   ...(t.stock_transfer_site_counts ? { siteCounts: t.stock_transfer_site_counts.map((c) => ({ countedBy: c.counted_by, countedAt: c.counted_at,
     lines: (c.counts as { line_id: string; counted: number; accepted: number }[]).map((x) => ({ lineId: x.line_id, counted: String(x.counted), accepted: String(x.accepted) })) })) } : {}),
@@ -141,7 +149,7 @@ export async function listStockTransfers(status?: TransferStatus): Promise<Stock
 export async function getStockTransfer(id: string): Promise<StockTransfer | null> {
   // The receiving items need only the id, so they start with the transfer (#3757). A missing transfer is checked first.
   const [{ data, error }, metadata] = await Promise.all([
-    supabase.from('stock_transfers').select('*, stock_transfer_lines(*), stock_transfer_site_counts(counted_by, counted_at, counts), reference:project_documents!stock_transfers_reference_document_id_fkey(id, project_id)').eq('id', id).maybeSingle(),
+    supabase.from('stock_transfers').select('*, stock_transfer_lines(*), stock_transfer_site_counts(counted_by, counted_at, counts), reference:project_documents!stock_transfers_reference_document_id_fkey(id, project_id), work_order:work_orders!stock_transfers_work_order_id_fkey(wo_number, title), request:material_requests!stock_transfers_material_request_id_fkey(number)').eq('id', id).maybeSingle(),
     supabase.rpc('stock_transfer_receiving_items', { p_transfer: id }),
   ]);
   if (error) throw toAppError(error);
@@ -182,7 +190,8 @@ export async function searchReferenceDocuments(search: string): Promise<Referenc
 export async function sendStockTransfer(i: SendTransferInput, clientRequestId: string): Promise<string> {
   const { data, error } = await supabase.rpc('send_stock_transfer', {
     p_header: { warehouse_id: i.fromWarehouseId, to_warehouse_id: i.toWarehouseId, to_user_id: i.toUserId ?? '', note: i.note.trim(),
-      ...(i.referenceDocumentId ? { reference_document_id: i.referenceDocumentId } : {}) },
+      ...(i.referenceDocumentId ? { reference_document_id: i.referenceDocumentId } : {}),
+      ...(i.workOrderId ? { work_order_id: i.workOrderId } : {}), ...(i.materialRequestId ? { material_request_id: i.materialRequestId } : {}) },
     p_lines: i.lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity })),
     p_client_request_id: clientRequestId,
   });
