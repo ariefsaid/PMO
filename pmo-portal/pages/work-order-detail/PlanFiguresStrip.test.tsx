@@ -9,9 +9,9 @@ import { DailyTargetView } from './DailyTargetView';
 import { PerformanceFigures } from './PerformanceIndices';
 import type { Performance } from '@/src/lib/workOrderPerformance';
 
-const state = vi.hoisted(() => ({ revenueError: false as boolean | 'restricted', revenuePending: false, revenuePlan: true, dailyHasTarget: true, retry: vi.fn() }));
+const state = vi.hoisted(() => ({ planTotal: '456.00', revenueError: false as boolean | 'restricted', revenuePending: false, revenuePlan: true, dailyHasTarget: true, retry: vi.fn() }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => false }));
-vi.mock('@/src/hooks/useWorkOrderRevenuePlan', () => ({ useWorkOrderRevenuePlan: () => ({ data: state.revenueError ? undefined : { currency: 'USD', asOf: '2026-12-03', hasPlan: state.revenuePlan, planToDate: '123.00', actualToDate: '0.00', gap: '-123.00', planTotal: '456.00', pendingReports: 0, series: [] }, isPending: state.revenuePending, isError: Boolean(state.revenueError), error: state.revenueError === 'restricted' ? { code: '42501' } : null, refetch: state.retry }) }));
+vi.mock('@/src/hooks/useWorkOrderRevenuePlan', () => ({ useWorkOrderRevenuePlan: () => ({ data: state.revenueError ? undefined : { currency: 'USD', asOf: '2026-12-03', hasPlan: state.revenuePlan, planToDate: '123.00', actualToDate: '0.00', gap: '-123.00', planTotal: state.planTotal, pendingReports: 0, series: [] }, isPending: state.revenuePending, isError: Boolean(state.revenueError), error: state.revenueError === 'restricted' ? { code: '42501' } : null, refetch: state.retry }) }));
 vi.mock('@/src/hooks/useWorkOrderDailyTarget', () => ({ useWorkOrderDailyTarget: () => ({ data: { currency: 'USD', month: '2026-12-01', asOf: '2026-12-03', hasTarget: state.dailyHasTarget, mtdTarget: '31.00', monthTarget: '90.00', mtdActual: '0.00', mtdGap: '-31.00', projection: null, projectedGap: null, days: [] }, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-12-03' }));
 const performance: Performance = { ev: '1.00', pv: '75.00', ac: '1.00', cpi: { state: 'value', value: '1.00', reading: 'within' }, spi: { state: 'value', value: '0.01', reading: 'below' }, costVariance: '0.00', scheduleVariance: '-74.00' };
@@ -46,6 +46,14 @@ describe('shared plan and target strip', () => {
     expect(screen.getByTestId('wo-revenue-plan-plan')).not.toBeVisible();
     expect(screen.getByTestId('wo-daily-mtd-target')).not.toBeVisible();
     expect(screen.getByTestId('wo-page-performance-pv')).not.toBeVisible();
+  });
+  it('shows a large figure short, with the full amount on hover (#3849)', async () => {
+    state.revenueError = false;
+    state.planTotal = '97271964000.00';
+    render(<App />);
+    const figure = within(await screen.findByTestId('wo-plan-figures')).getByTestId('wo-plan-figure-revenueTotal');
+    expect(within(figure).getByText('$97.3B')).toHaveAttribute('title', '$97,271,964,000');
+    state.planTotal = '456.00';
   });
   it('keeps loading and unknown amounts distinct and preserves the basis', async () => {
     state.revenueError = false;

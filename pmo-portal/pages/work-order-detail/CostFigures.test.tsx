@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { rollupProject, type CostAmountLine, type PvaWorkOrder, type PlanLine } from '@/src/lib/workOrderPlanVsActual';
-import { formatTableMoney } from '@/src/lib/format';
+import { formatTableMoney, formatTileMoney } from '@/src/lib/format';
 import { PlanVsActualSection } from './PlanVsActualSection';
 import { CostFigures } from './CostFigures';
 
@@ -41,6 +41,12 @@ describe('cost figures and footer', () => {
     expect(screen.getByTestId('wo-cost-figure-difference')).toHaveTextContent(formatTableMoney('20.00', 'IDR')!.replace(/\s/g, ' '));
     expect(screen.getByTestId('wo-cost-figure-revenue')).toHaveTextContent(formatTableMoney('0.00', 'IDR')!.replace(/\s/g, ' '));
     expect(screen.getByTestId('wo-cost-figure-revenue')).toHaveTextContent('Billed revenue is zero');
+  });
+  it('shows a large figure short, with the full amount on hover (#3849)', () => {
+    show(work, [line()], [{ ...plan, value: '97271964000.00' }]);
+    const short = screen.getByTestId('wo-cost-figure-plan').querySelector('[title]')!;
+    expect(short.textContent).toBe(formatTileMoney('97271964000.00', 'IDR'));
+    expect(short).toHaveAttribute('title', formatTableMoney('97271964000.00', 'IDR')!);
   });
   it('names unknown figures once with a working review link, never zero', () => {
     show({ ...work, revenue: null, revenueComplete: false }, [line({ reason: 'unresolved-direct', amount: null })], []);
