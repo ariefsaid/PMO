@@ -132,7 +132,7 @@ test('@layout AC-STOCK-LAYOUT-003 stock ledger @1440: the Project column shows a
 
 // ── Stock ledger 1024-1535: the work-item code is on screen beside the project name ──
 for (const width of [1024, 1280, 1440, 1535]) {
-  test(`@layout AC-STOCK-LAYOUT-004 stock ledger @${width}: the work-item code shows under the project name, unclipped`, async ({ page }) => {
+  test(`@layout AC-STOCK-LAYOUT-004 stock ledger @${width}: the work-item code shows under the project name, whole or with its full text as title`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await signIn(page, 'admin@acme.test');
     await openAppPath(page, '/stock/ledger');
@@ -147,7 +147,8 @@ for (const width of [1024, 1280, 1440, 1535]) {
         .filter((c): c is HTMLElement => !!c && !!c.textContent?.trim());
       const codes = cells.map((c) => c.querySelector('[data-testid="stock-ledger-boq-code"]') as HTMLElement | null);
       const shown = codes.filter((e) => e && e.textContent?.trim() && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).length;
-      const clipped = codes.filter((e) => e && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > (e.closest('td') as HTMLElement).getBoundingClientRect().right + 1)).length;
+      // A code cut with an ellipsis is right when its title holds the whole code (#2404).
+      const clipped = codes.filter((e) => e && ((e.scrollWidth > e.clientWidth + 1 && e.title !== e.textContent) || e.getBoundingClientRect().right > (e.closest('td') as HTMLElement).getBoundingClientRect().right + 1)).length;
       return { found: true, cells: cells.length, shown, clipped };
     });
     expect(m.found, 'a Project column header must exist').toBe(true);
