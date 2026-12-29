@@ -1449,7 +1449,16 @@
       "emptySub": "Tambahkan orang di Personel terlebih dahulu. Daftar periksanya lalu muncul di sini.",
       "openPeople": "Buka Personel",
       "progress": "{{done}} dari {{total}} wajib",
-      "overdue": "Terlambat: {{count}}"
+      "overdue": "Terlambat: {{count}}",
+      "searchPlaceholder": "Cari nama atau kode",
+      "searchLabel": "Cari orang",
+      "matchCount_one": "{{count}} orang cocok",
+      "matchCount_other": "{{count}} orang cocok",
+      "matchOf": "{{count}} orang cocok dari {{total}}",
+      "searching": "Mencari…",
+      "noMatchTitle": "Tidak ada orang untuk “{{q}}”",
+      "noMatchSub": "Periksa ejaannya, atau coba kode orang, misalnya P-012.",
+      "clearSearch": "Hapus pencarian"
     },
     "person": {
       "errDone": "Isi tanggal selesai",
