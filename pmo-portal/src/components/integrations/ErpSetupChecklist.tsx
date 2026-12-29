@@ -394,19 +394,19 @@ export function ErpSetupChecklist(
                 <p className='font-medium'>{t('administration:integrations.fiscalYear.label', 'Next fiscal year')}</p>
                 <p className='mt-1 break-words text-muted-foreground'>
                   {fiscalYearTask?.kind === 'missing-role'
-                    ? t('administration:integrations.fiscalYear.missingRole', 'Ask your Admin to grant the integration user Read and Create permissions on the Fiscal Year document type in ERPNext. PMO checks again on the next sync.')
+                    ? t('administration:integrations.fiscalYear.missingRole', 'Ask the platform Operator to grant the integration user Read and Create permissions on the Fiscal Year document type in ERPNext. PMO checks again on the next sync.')
                     : fiscalYearTask?.kind === 'no-current-year'
-                    ? t('administration:integrations.fiscalYear.noCurrentYear', 'Ask your Admin to add or enable a Fiscal Year covering today in ERPNext and assign it to the linked company. PMO checks again on the next sync.')
+                    ? t('administration:integrations.fiscalYear.noCurrentYear', 'Ask the platform Operator to add or enable a Fiscal Year covering today in ERPNext and assign it to the linked company. PMO checks again on the next sync.')
                     : fiscalYearTask?.kind === 'disabled-year'
-                    ? t('administration:integrations.fiscalYear.disabledYear', 'Ask your Admin to review the disabled Fiscal Year {{year}} in ERPNext and enable it only if it is the intended period. PMO checks again on the next sync.', { year: fiscalYearTask.year })
+                    ? t('administration:integrations.fiscalYear.disabledYear', 'Ask the platform Operator to review the disabled Fiscal Year {{year}} in ERPNext and enable it only if it is the intended period. PMO checks again on the next sync.', { year: fiscalYearTask.year })
                     : fiscalYearTask?.kind === 'ambiguous-overlap'
-                    ? t('administration:integrations.fiscalYear.ambiguousOverlap', 'Ask your Admin to correct Fiscal Year date ranges and company assignments in ERPNext so one enabled year applies. PMO checks again on the next sync.')
+                    ? t('administration:integrations.fiscalYear.ambiguousOverlap', 'Ask the platform Operator to correct Fiscal Year date ranges and company assignments in ERPNext so one enabled year applies. PMO checks again on the next sync.')
                     : fiscalYearTask?.kind === 'review-settings'
-                    ? t('administration:integrations.fiscalYear.reviewSettings', 'Ask your Admin to review Fiscal Year settings in ERPNext for the linked company. PMO checks again on the next sync.')
+                    ? t('administration:integrations.fiscalYear.reviewSettings', 'Ask the platform Operator to review Fiscal Year settings in ERPNext for the linked company. PMO checks again on the next sync.')
                     : fiscalYearTask?.kind === 'held'
-                    ? t('administration:integrations.fiscalYear.held', 'Operator attention is needed because PMO could not confirm the next fiscal year.')
+                    ? t('administration:integrations.fiscalYear.held', 'Platform Operator attention is needed because PMO could not confirm the next fiscal year.')
                     : fiscalYearTask?.kind === 'refused'
-                    ? t('administration:integrations.fiscalYear.refusedNoReason', 'Operator attention is needed because PMO could not create the next fiscal year.')
+                    ? t('administration:integrations.fiscalYear.refusedNoReason', 'Platform Operator attention is needed because PMO could not create the next fiscal year.')
                     : null}
                 </p>
               </li>
