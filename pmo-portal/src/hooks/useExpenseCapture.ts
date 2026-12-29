@@ -17,6 +17,11 @@ export interface ExpenseCaptureInput {
   firstLine: ExpenseLineInput | null;
   additionalLines?: ExpenseLineInput[];
   receiptFile: File | null;
+  /** Ids chosen by the form, so a save whose answer was lost can be retried after a reload as the same claim. */
+  claimId?: string;
+  lineId?: string | null;
+  /** The claim now exists on the server; its later lines and receipt may still be on their way. */
+  onDraftSaved?: () => void;
 }
 
 export type ExpenseCaptureAttachmentState = 'selected' | 'prepared' | 'uploaded' | 'confirmed' | 'cleanup-required';
@@ -93,8 +98,8 @@ export function useExpenseCapture() {
         ...input,
         additionalLines: input.additionalLines ?? [],
         nextAdditionalLineIndex: 0,
-        claimId: crypto.randomUUID(),
-        lineId: input.firstLine ? crypto.randomUUID() : null,
+        claimId: input.claimId ?? crypto.randomUUID(),
+        lineId: input.firstLine ? input.lineId ?? crypto.randomUUID() : null,
         fileId: input.receiptFile ? crypto.randomUUID() : null,
         path: null,
         draftSaved: false,
@@ -114,6 +119,7 @@ export function useExpenseCapture() {
           firstLine: intent.firstLine,
         });
         intent.draftSaved = true;
+        input.onDraftSaved?.();
         invalidateDraftReads(intent.claimId);
       }
 
