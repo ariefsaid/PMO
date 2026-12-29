@@ -73,7 +73,7 @@ test('JOB-3574 Finance finds the ledger account by its code, and a stored accoun
 
   // The list cannot be read: the stored account is still shown, and the person can read the list again.
   list = null;
-  ({ dialog, account } = await openCosting(page));
+  ({ account } = await openCosting(page));
   await expect(account).toContainText(chosen);
   await account.click();
   await expect(page.getByRole('alert').filter({ hasText: "Couldn't load" })).toBeVisible({ timeout: 30_000 });
