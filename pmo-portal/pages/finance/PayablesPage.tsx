@@ -18,7 +18,9 @@ import { useExport } from '@/src/components/export/useExport';
 import { useProjects } from '@/src/hooks/useProjects';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
+import { currencyAmountsText, payableAmounts } from '@/src/lib/finance/payablesPosition';
 import { formatTableMoney } from '@/src/lib/format';
+import { CurrencyAmounts } from '@/src/components/finance/CurrencyAmounts';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { moneyTileProps } from '@/src/components/finance/moneyTile';
 import { initials } from '@/src/lib/initials';
@@ -51,9 +53,7 @@ const billStatusWord = (t: TFunction, status: PayablesBillStatus): string =>
 /** Known unpaid balances by currency; unknown balances are counted separately, never as zero. */
 function currencyTotals(rows: PayableRow[]): Record<string, number> {
   return rows.reduce<Record<string, number>>((totals, row) => {
-    if (row.amount === null) return totals;
-    const currency = row.procurement.currency;
-    totals[currency] = (totals[currency] ?? 0) + row.amount;
+    for (const [currency, amount] of Object.entries(payableAmounts(row) ?? {})) totals[currency] = (totals[currency] ?? 0) + amount;
     return totals;
   }, {});
 }
@@ -215,8 +215,8 @@ const PayablesPage: React.FC = () => {
       align: 'num',
       size: 120,
       // Unknown is not zero and not a dash: the figure is left out and the table note says why, once.
-      cell: (row) => row.amount === null ? null : formatTableMoney(row.amount / 100, row.procurement.currency),
-      exportValue: (row) => (row.amount === null ? '' : row.amount / 100),
+      cell: (row) => row.amounts ? <CurrencyAmounts cents={row.amounts} /> : row.amount === null ? null : formatTableMoney(row.amount / 100, row.procurement.currency),
+      exportValue: (row) => row.amounts ? currencyAmountsText(row.amounts) : row.amount === null ? '' : row.amount / 100,
     },
     {
       key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 142, minSize: 142, maxSize: 142,
