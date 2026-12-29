@@ -26,6 +26,7 @@ import { useNeedsYou } from './restructure/useNeedsYou';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
@@ -155,6 +156,18 @@ export const PMDashboard: React.FC = () => {
     void queryClient.invalidateQueries({ queryKey: ['timesheets-awaiting', orgId, userId] });
   }, [assignedProjectIds, budgetPositionsQuery, deliveryQuery, orgId, projectIds, projectsQuery, procurementsQuery, queryClient, timesheetsQuery, userId]);
 
+  // Three reads each fill one part of a row. A failed one names that part and retries alone; a first-load failure stays on screen while it re-reads (#3630).
+  const deliveryHold = useHeldFailure(deliveryQuery.isError, deliveryQuery.isPending, { fetching: deliveryQuery.fetchStatus !== 'idle' });
+  const purchasesHold = useHeldFailure(procurementsQuery.isError, procurementsQuery.isPending, { fetching: procurementsQuery.fetchStatus !== 'idle' });
+  const hoursHold = useHeldFailure(timesheetsQuery.isError, timesheetsQuery.isPending, { fetching: timesheetsQuery.fetchStatus !== 'idle' });
+  const rowNotices = (
+    <>
+      {deliveryHold.failed && <ListState variant="error" quiet section={t('home.colDelivery', 'Delivery')} retrying={deliveryHold.retrying} onRetry={() => void deliveryQuery.refetch()} />}
+      {purchasesHold.failed && <ListState variant="error" quiet section={t('home.purchasesToApproveTitle', 'Purchases to approve')} retrying={purchasesHold.retrying} onRetry={() => void procurementsQuery.refetch()} />}
+      {purchasesHold.pending && <p role="status" className="pt-2 text-control text-muted-foreground">{t('home.purchasesToApproveChecking', 'Checking purchases to approve…')}</p>}
+    </>
+  );
+
   const budgetUseStatus = budgetPositionsQuery.isError
     ? <span className="inline-flex items-center gap-2" role="status">
       <span>{t('home.budgetUseError', "Budget use couldn't be checked.")}</span>
@@ -171,7 +184,11 @@ export const PMDashboard: React.FC = () => {
       count: item.countLabel ?? item.count,
       label: item.label,
       // The hours are named (never a bare "36 h"), and the number never parts from its unit.
-      detail: item.id === 'team-timesheets' && approvedHours !== null ? t('home.hoursInTotal', '{{hours}}\u00a0h in total', { hours: formatHours(approvedHours) }) : undefined,
+      detail: item.id !== 'team-timesheets' ? undefined
+        : approvedHours !== null ? t('home.hoursInTotal', '{{hours}}\u00a0h in total', { hours: formatHours(approvedHours) })
+          : hoursHold.pending ? <Skeleton aria-hidden="true" className="inline-block h-4 w-24 align-middle" /> : undefined,
+      detailFailure: item.id === 'team-timesheets' && hoursHold.failed
+        ? { section: t('home.hoursInTotalTitle', 'Total hours'), retrying: hoursHold.retrying, onRetry: () => void timesheetsQuery.refetch() } : undefined,
       href: item.href,
       tone: item.tone === 'lost' ? 'lost' as const : item.tone === 'neutral' ? 'neutral' as const : 'warn' as const,
     }));
@@ -217,7 +234,9 @@ export const PMDashboard: React.FC = () => {
       allLink={{ to: projectsHref(userId), label: projectsPending || projectsError || projects.length === 0 ? t('home.allProjectsBare', 'All projects') : t('home.allMine', 'All {{count}} projects', { count: projects.length }) }}
       emptyLabel={t('hub.pm.noProjects', 'No delivery projects assigned to you yet')}
       testId="pm-projects"
-      deliveryPending={deliveryQuery.isPending && projects.length > 0}
+      deliveryPending={deliveryHold.pending && projects.length > 0}
+      deliveryError={deliveryHold.failed}
+      notices={rowNotices}
       skeletonRows={5}
     />
   );

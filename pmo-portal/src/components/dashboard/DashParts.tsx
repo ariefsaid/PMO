@@ -31,8 +31,10 @@ export interface WaitRow {
   label: string;
   /** Money or hours the row stands for, right-aligned. */
   amount?: React.ReactNode;
-  /** One short fact after the label ("oldest 118 days overdue"). */
-  detail?: string;
+  /** One short fact after the label ("oldest 118 days overdue"), or a waiting block while its own read runs. */
+  detail?: React.ReactNode;
+  /** The read behind `detail` alone failed: the row keeps its count and link, and names the failure under them with its own Retry. */
+  detailFailure?: { section: string; onRetry: () => void; retrying?: boolean };
   href: string;
   tone: DashTone;
   /** The read behind this row failed: the row keeps its label, shows the failure in place of the count and offers Retry. */
@@ -264,6 +266,10 @@ const LoadingWaitItem: React.FC<{ row: WaitRow; band: boolean }> = ({ row, band 
   </li>
 );
 
+/** The failed detail of a row, beside the row's link (a button cannot sit inside a link). */
+const DetailFailure: React.FC<{ row: WaitRow }> = ({ row }) => row.detailFailure
+  ? <ListState variant="error" quiet section={row.detailFailure.section} retrying={row.detailFailure.retrying} onRetry={row.detailFailure.onRetry} /> : null;
+
 const WaitItem: React.FC<{ row: WaitRow; band?: boolean; onRetry?: () => void; retrying?: boolean }> = ({ row, band = false, onRetry, retrying }) => row.loading ? <LoadingWaitItem row={row} band={band} /> : row.failed && onRetry ? <FailedWaitItem row={row} band={band} onRetry={onRetry} retrying={retrying} /> : band ? (
   // In a band each kind is a figure: the count large, what it counts under it, the chevron pinned to the cell's edge.
   <li className="min-[900px]:px-[var(--panel-inset)] min-[900px]:first:pl-0 min-[900px]:last:pr-0">
@@ -278,6 +284,7 @@ const WaitItem: React.FC<{ row: WaitRow; band?: boolean; onRetry?: () => void; r
       </span>
       <span className="mt-2.5"><Chevron /></span>
     </Link>
+    <DetailFailure row={row} />
   </li>
 ) : (
   <li>
@@ -292,6 +299,7 @@ const WaitItem: React.FC<{ row: WaitRow; band?: boolean; onRetry?: () => void; r
       <span className="text-right text-control tabular">{row.amount}</span>
       <Chevron />
     </Link>
+    <DetailFailure row={row} />
   </li>
 );
 
@@ -464,12 +472,16 @@ export const ProjectRows: React.FC<{
   testId?: string;
   /** Rows the loading and failed states hold (default 5). */
   skeletonRows?: number;
-  /** The delivery read is still running: the Delivery column keeps its place with a dash until the figures arrive. */
+  /** The delivery read is still running: the Delivery column keeps its place with a waiting block until the figures arrive. */
   deliveryPending?: boolean;
-}> = ({ title, rows, pending = false, error = false, retrying = false, holdClass, onRetry, allLink, emptyLabel, footer, deliveryPending = false, testId = 'project-rows', skeletonRows = 5 }) => {
+  /** The delivery read failed: the Delivery column keeps its place with a dash, and `notices` names the failure. */
+  deliveryError?: boolean;
+  /** Failed reads that fill part of the rows, each with its own Retry, under the list. */
+  notices?: React.ReactNode;
+}> = ({ title, rows, pending = false, error = false, retrying = false, holdClass, onRetry, allLink, emptyLabel, footer, deliveryPending = false, deliveryError = false, notices, testId = 'project-rows', skeletonRows = 5 }) => {
   const { t } = useTranslation('dashboard');
   const { t: ts } = useTranslation('status');
-  const showDelivery = deliveryPending || rows.some((row) => row.delivery !== null);
+  const showDelivery = deliveryPending || deliveryError || rows.some((row) => row.delivery !== null);
   const showBudget = rows.some((row) => row.budgetUsed !== null);
   const showReason = rows.some((row) => row.reason);
   const showStructuredNeeds = rows.some((row) => row.needs !== undefined);
@@ -578,7 +590,7 @@ export const ProjectRows: React.FC<{
                               <span className={cn('col-span-2 flex gap-4 text-control tabular text-foreground min-[900px]:contents', row.needs && 'hidden min-[900px]:contents')}>
                                 {showDelivery && <span className={cn(showStructuredNeeds ? 'min-[900px]:order-6' : 'min-[900px]:order-3', 'min-[900px]:text-right')}>
                                   {!row.needs && <span className="min-[900px]:hidden">{t('home.colDelivery', 'Delivery')} </span>}
-                                  {pct(row.delivery)}
+                                  {deliveryPending && row.delivery === null ? <Skeleton aria-hidden="true" className="inline-block h-4 w-8 align-middle" /> : pct(row.delivery)}
                                 </span>}
                                 {showBudget && <span className={cn(showStructuredNeeds ? 'min-[900px]:order-7' : 'min-[900px]:order-4', 'min-[900px]:text-right', emphasized && row.budgetUsed !== null && row.budgetUsed >= 90 && 'text-destructive-text')}>
                                   {!row.needs && <span className="min-[900px]:hidden">{t('home.colBudget', 'Budget used')} </span>}
@@ -593,6 +605,7 @@ export const ProjectRows: React.FC<{
                   </ul>
                 </>
               )}
+        {!pending && !error && sorted.length > 0 && notices}
         {footer && !pending && !error && <p className="pt-2 text-control text-muted-foreground">{footer}</p>}
       </div>
     </Card>
