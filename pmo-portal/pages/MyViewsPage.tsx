@@ -154,7 +154,7 @@ const MyViewsPage: React.FC = () => {
       count={answered ? filteredRows.length : undefined}
       primaryAction={<Button variant="primary" onClick={() => navigate('/views/new')}>
         <Icon name="plus" />{t('financeCopy.newView', "New View")}</Button>}
-      headerSecondaryActions={showAIComposer && <Button variant="outline" onClick={() => setAIComposerOpen(true)} aria-label={t('financeCopy.composeViewWithAI', "Compose view with AI")}>
+      headerSecondaryActions={showAIComposer && <Button variant="outline" onClick={() => setAIComposerOpen(true)}>
         <Icon name="views" />{t('financeCopy.composeWithAI', "Compose with AI")}</Button>}
       searchConfig={{ value: search, onChange: setSearch, placeholder: t('viewBuilder:list.search.placeholder', 'Search views…'),
         ariaLabel: t('viewBuilder:list.search.label', 'Search views'), searchSurface: 'my-views-list', module: 'views', resultCount: answered ? filteredRows.length : undefined }}

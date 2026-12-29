@@ -2541,7 +2541,7 @@
     "contextBar": {
       "accountMenu": "Account menu",
       "help": "Help",
-      "helpWhatsApp": "Contact support via WhatsApp",
+      "helpWhatsApp": "Help, contact support via WhatsApp",
       "legalAndSupport": "Legal & support",
       "openCommandPalette": "Open command palette",
       "privacy": "Privacy",
@@ -3153,7 +3153,6 @@
     "name": "Name",
     "updated": "Updated",
     "myViews": "My Views",
-    "composeViewWithAI": "Compose view with AI",
     "composeWithAI": "Compose with AI",
     "newView": "New View",
     "couldNotLoadViews": "Views could not be loaded.",

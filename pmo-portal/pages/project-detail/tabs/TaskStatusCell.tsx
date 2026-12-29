@@ -77,7 +77,7 @@ export const TaskStatusCell: React.FC<TaskStatusCellProps> = ({ task, editable, 
     <button
       ref={buttonRef}
       type="button"
-      aria-label={label}
+      aria-label={`${label}: ${statusLabel('task', task.status, tStatus)}`}
       disabled={disabled}
       onClick={(event) => { event.stopPropagation(); setEditing(true); }}
       className="inline-flex items-center rounded-sm outline-none max-md:min-h-11 focus-visible:ring-3 focus-visible:ring-ring/50"
