@@ -1,5 +1,5 @@
 import type {
-  CheckpointTemplateItem, CrewPunctuality, DayCheckpoint, LostTimeResult, PunctualityFilter, PunctualityResult, RecordInput,
+  CheckpointTemplateItem, CrewPunctuality, DayCheckpoint, LostTimeResult, PunctualityFilter, PunctualityResult, PunctualityWorkOrder, RecordInput,
 } from '@/src/lib/db/siteCheckpoints';
 
 export type { CrewPunctuality };
@@ -13,5 +13,6 @@ export interface SiteCheckpointRepository {
   recordRefs(id: string): Promise<RecordInput['checkpoint']>;
   photoUrl(path: string): Promise<string>;
   punctuality(filter: PunctualityFilter): Promise<PunctualityResult>;
+  punctualityWorkOrders(ids: string[]): Promise<PunctualityWorkOrder[]>;
   lostTime(filter: PunctualityFilter): Promise<LostTimeResult>;
 }
