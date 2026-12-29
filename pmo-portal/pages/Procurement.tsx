@@ -32,7 +32,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
-import { listsOwnProjectsOnly } from '@/src/auth/policy';
+import { isDeliveryRole, listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from '@/src/lib/procurement/procurementHeadline';
@@ -196,7 +196,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     }
   }, [fixedProjectId, location.search, navigate]);
 
-  const isEngineer = realRole === 'Engineer';
+  const isEngineer = isDeliveryRole(realRole);
   // The read policy already limits an equipment officer to their own requests and rental purchases, so the list shows what it returned.
   const readsRentals = isEngineer && currentUser?.built_in_role === 'equipment_officer';
   const ownRequestsOnly = isEngineer && !readsRentals;

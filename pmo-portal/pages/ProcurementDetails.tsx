@@ -43,7 +43,7 @@ import { useErpItemOptions } from '@/src/hooks/useErpItemOptions';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
-import { listsOwnProjectsOnly } from '@/src/auth/policy';
+import { can, isDeliveryRole, listsOwnProjectsOnly } from '@/src/auth/policy';
 import RentalCheckHistory from './equipment/RentalCheckHistory';
 import RentalPanel from '@/src/components/procurement/RentalPanel';
 import { mayDecideRoutedApproval, approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
@@ -301,7 +301,7 @@ const ProcurementDetails: React.FC = () => {
   const { setEntity } = useAgentContextPublisher();
   useLayoutEffect(() => {
     if (!detailQuery.data) return;
-    if (realRole === 'Engineer' && detailQuery.data.requested_by_id !== currentUser?.id) return;
+    if (isDeliveryRole(realRole) && detailQuery.data.requested_by_id !== currentUser?.id) return;
     if (ownProjectsOnly && detailQuery.data.project?.project_manager_id !== currentUser?.id) return;
     setEntity({ type: 'procurement_case', id: detailQuery.data.id, label: detailQuery.data.title });
     return () => setEntity(undefined);
@@ -501,7 +501,7 @@ const ProcurementDetails: React.FC = () => {
   // D8: sort so primary → outline/success → destructive (Cancel/Reject always last)
   // #803 (FR-APR-030/031/035): routing narrows who may decide. UX only — transition_procurement enforces.
   // 2895: the Billing Officer job role never decides a purchase, whatever the route says.
-  const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, realRole === 'Admin') && may('approve', 'procurement');
+  const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, can('decide', 'procurement', { realRole })) && may('approve', 'procurement');
   const routeNote =
     p.approvalRoute && !routeAllows && !isRequester
       ? approvalRouteNote(p.approvalRoute, p.budget_category, t)
