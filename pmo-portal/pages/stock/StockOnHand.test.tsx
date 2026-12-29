@@ -522,10 +522,13 @@ describe('AC-STK-032 floor: every control on the balance list still works', () =
     const link = await screen.findByRole('link', { name: 'Receive goods' });
     expect(link).toHaveAttribute('href', '/stock/new/receive');
     expect(link.querySelector('button')).toBeNull();
-    const more = screen.getByRole('button', { name: 'More' });
+    // #3860: Count stock sits between Receive goods and More, itself one tab stop.
+    const count = screen.getByRole('link', { name: 'Count stock' });
     link.focus();
     await user.tab();
-    expect(more).toHaveFocus();
+    expect(count).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'More' })).toHaveFocus();
   });
 
   it('JOB-1122-5 Receive goods is the first action and starts a receipt', async () => {
@@ -566,7 +569,6 @@ describe('AC-STK-032 floor: every control on the balance list still works', () =
       ['Issue to project', 'issue'],
       ['Stock transfer', 'transfer'],
       ['Stock return from project', 'return'],
-      ['Stock count', 'count'],
       ['Adjustment', 'adjustment'],
     ] as const;
     for (const [label, kind] of movements) {
