@@ -53910,6 +53910,13 @@
     },
     {
       "schema": "public",
+      "name": "odoo_stock_costs_held",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "odoo_sweep_tick",
       "arguments": "",
       "argumentNames": null,

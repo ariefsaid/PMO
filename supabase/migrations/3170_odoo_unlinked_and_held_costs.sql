@@ -1,16 +1,34 @@
 -- 3170_odoo_unlinked_and_held_costs.sql — #1507: what the Odoo ledger status leaves out is named and counted.
 --   unlinked: get_odoo_ledger_health and get_odoo_statement also name the cost accounts no project is linked to (at most 20, like unmapped).
 --   unmapped: get_odoo_ledger_health also lists issued-material cost on an account without a budget category.
---   stockCostsHeld: both say how many issued-material costs the feed holds because no account was found for them.
--- Both stay security invoker with the same role checks and grants: every added read is one the caller already has. No project total changes.
+--   stockCostsHeld: both say how many issued-material costs wait in odoo_stock_cost_held_lines (3167) because no account was found for them.
+-- odoo_stock_costs_held() is that count, for the roles that read the status and their own organisation only. It is a definer function because
+-- a Project Manager or an Engineer reads the status but not the table, and "up to date" must not show to them while a cost waits.
+-- Both readers stay security invoker with the same role checks and grants. No project total changes.
 -- Rollback: rollback/3170_odoo_unlinked_and_held_costs_down.sql
 -- drops: get_odoo_ledger_health(uuid) | "select *, case when project is null then 'unattributed' when links <> 1 then 'unlinked' when not is_mapped then 'unmapped' end reason from lines" | stock costs are added to the same rows, so the columns are named
 -- drops: get_odoo_ledger_health(uuid) | "'credit', round(coalesce(sum(c) filter (where reason = 'unlinked'), 0), 2)::text)" | the account names follow
--- drops: get_odoo_ledger_health(uuid) | "'check', v_check, 'lastGood', v_good, 'unmapped', v_un, 'unattributed', v_ua, 'unlinked', v_ul);" | stockCostsHeld is added
+-- drops: get_odoo_ledger_health(uuid) | "'check', v_check, 'lastGood', v_good, 'unmapped', v_un, 'unattributed', v_ua, 'unlinked', v_ul, 'stockHeld', v_held);" | stockCostsHeld is added
 -- drops: get_odoo_statement(text,jsonb,uuid) | "return jsonb_build_object('state', 'complete', 'companyLabel', v_company, 'generation', v_gen," | stockCostsHeld is added to the generation
 -- drops: get_odoo_statement(text,jsonb,uuid) | "'unlinked', case when v_acc is null then (select jsonb_build_object('count', count(*), 'debit', coalesce(sum(coalesce(m.debit,0)),0), 'credit', coalesce(sum(coalesce(m.credit,0)),0))" | the account names follow
 -- drops: get_odoo_statement(text,jsonb,uuid) | "'generation', v_gen," | stockCostsHeld is added to the generation
 begin;
+
+create function public.odoo_stock_costs_held() returns integer
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.auth_org_id();
+begin
+  if v_org is null or not coalesce(public.is_active_member(), false)
+     or coalesce(public.auth_role()::text, '') not in ('Admin','Finance','Executive','Project Manager','Engineer') then
+    raise exception 'Not permitted' using errcode = '42501';
+  end if;
+  perform public.assert_not_light();
+  -- The rule of the product names (3167): only while the feed runs for this organisation.
+  return (select count(*)::int from public.odoo_stock_cost_held_lines h where h.org_id = v_org
+             and exists (select 1 from public.external_domain_ownership w where w.org_id = v_org and w.domain = 'inventory' and w.external_tier = 'odoo'));
+end $$;
+revoke all on function public.odoo_stock_costs_held() from public, anon, authenticated;
+grant execute on function public.odoo_stock_costs_held() to authenticated;
 
 CREATE OR REPLACE FUNCTION public.get_odoo_ledger_health(p_project_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
@@ -27,8 +45,8 @@ declare
   v_asof timestamptz; v_cursor text; v_flag timestamptz; v_caught boolean; v_census text; v_pos text; v_checkpos text; v_checkat timestamptz; v_stale boolean;
   v_state text; v_healthy boolean;
   v_check jsonb; v_good jsonb;
-  v_un jsonb; v_ua jsonb; v_ul jsonb;
-  v_held integer;
+  v_un jsonb; v_ua jsonb; v_ul jsonb; v_held jsonb;
+  v_waiting integer;
 begin
   if v_org is null or not coalesce(public.is_active_member(), false) then raise exception 'Not permitted' using errcode = '42501'; end if;
   if not v_wide and not (v_role in ('Project Manager','Engineer') and p_project_id is not null) then
@@ -55,8 +73,7 @@ begin
   v_caught := v_caught and v_flag is not null and now() - v_flag <= interval '30 minutes';
 
   -- Issued-material costs the feed cannot place on an account: a count only, for every role that reads the state (#1507).
-  v_held := coalesce((select jsonb_array_length(w.watermark_cursor::jsonb) from public.external_sync_watermarks w
-    where w.org_id = v_org and w.external_tier = 'odoo' and w.domain = 'ledger-stock-held-lines:odoo' and w.watermark_cursor like '[%'), 0);
+  v_waiting := public.odoo_stock_costs_held();
 
   if v_wide then
     select jsonb_build_object('status', c.status, 'checkedAt', c.checked_at, 'cutoff', c.cutoff, 'reason', c.reason, 'accounts', c.accounts,
@@ -73,6 +90,14 @@ begin
     if p_project_id is not null then
       select b.external_container_id into v_acc from public.external_project_bindings b
        where b.org_id = v_org and b.project_id = p_project_id and b.external_tier = 'odoo';
+    end if;
+    -- #2340: the products whose stock cost lines are held, by name (at most 20; the counts cover all). Only while the feed runs for this organisation.
+    if p_project_id is null and exists (select 1 from public.external_domain_ownership w
+                                         where w.org_id = v_org and w.domain = 'inventory' and w.external_tier = 'odoo') then
+      select case when count(*) > 0 then jsonb_build_object('lines', sum(p.n), 'productCount', count(*),
+               'products', jsonb_agg(p.product_name order by p.product_name, p.odoo_product_id) filter (where p.k <= 20)) end into v_held
+        from (select x.odoo_product_id, min(x.product_name) as product_name, count(*) as n, row_number() over (order by min(x.product_name), x.odoo_product_id) as k
+                from public.odoo_stock_cost_held_lines x where x.org_id = v_org group by x.odoo_product_id) p;
     end if;
     -- Links and the account map are looked up once per distinct (project, account), not once per mirrored line.
     with grp as (
@@ -124,7 +149,7 @@ begin
   end if;
 
   return jsonb_build_object('state', v_state, 'asOf', v_asof, 'caughtUp', v_caught, 'lastCensus', v_census,
-    'check', v_check, 'lastGood', v_good, 'unmapped', v_un, 'unattributed', v_ua, 'unlinked', v_ul, 'stockCostsHeld', v_held);
+    'check', v_check, 'lastGood', v_good, 'unmapped', v_un, 'unattributed', v_ua, 'unlinked', v_ul, 'stockHeld', v_held, 'stockCostsHeld', v_waiting);
 end $function$;
 
 CREATE OR REPLACE FUNCTION public.get_odoo_statement(p_kind text, p_period jsonb, p_project_id uuid DEFAULT NULL::uuid)
@@ -186,8 +211,7 @@ begin
    where m.org_id = v_org and m.external_tier = 'odoo' and m.kind = 'company' and m.tombstoned_at is null order by m.active desc, m.id limit 1;
   v_gen := public.odoo_statement_generation();
   -- Issued-material costs the feed cannot place on an account: the count behind the same status text as get_odoo_ledger_health (#1507).
-  v_held := coalesce((select jsonb_array_length(w.watermark_cursor::jsonb) from public.external_sync_watermarks w
-    where w.org_id = v_org and w.external_tier = 'odoo' and w.domain = 'ledger-stock-held-lines:odoo' and w.watermark_cursor like '[%'), 0);
+  v_held := public.odoo_stock_costs_held();
 
   if p_project_id is not null then
     select b.external_container_id into v_acc from public.external_project_bindings b

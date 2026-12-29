@@ -37562,6 +37562,7 @@ export type Database = {
           state: string
         }[]
       }
+      odoo_stock_costs_held: { Args: never; Returns: number }
       odoo_sweep_tick: { Args: never; Returns: undefined }
       om_material_catalogue_entity: { Args: { p_entity: Json }; Returns: Json }
       om_material_config: { Args: never; Returns: Json }

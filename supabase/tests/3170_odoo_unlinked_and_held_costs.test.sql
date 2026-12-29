@@ -1,7 +1,7 @@
 -- #1507: the ledger health and the statement name the cost accounts no project is linked to, list an issued-material cost on an
 -- account without a budget category, and say how many issued-material costs are held.
 begin;
-select plan(17);
+select plan(23);
 
 insert into organizations (id, name) values
  ('31700000-0000-0000-0000-000000000001','Held A'), ('31700000-0000-0000-0000-000000000002','Held B');
@@ -43,8 +43,13 @@ insert into erp_actuals_snapshot (org_id, project_id, account, fiscal_year, debi
  ('31700000-0000-0000-0000-000000000001','31700000-0000-0000-0000-0000000000c1','5100','2026',60,0,60,'Odoo stock issue','31700000-0000-0000-0000-00000000005a');
 insert into external_sync_watermarks (org_id, external_tier, domain, watermark_cursor, updated_at) values
  ('31700000-0000-0000-0000-000000000001','odoo','ledger:odoo','{"w":"2026-03-14 09:00:00","id":9}', now()),
- ('31700000-0000-0000-0000-000000000001','odoo','ledger-caught-up:odoo','true', now()),
- ('31700000-0000-0000-0000-000000000001','odoo','ledger-stock-held-lines:odoo','["41","42","43"]', now());
+ ('31700000-0000-0000-0000-000000000001','odoo','ledger-caught-up:odoo','true', now());
+insert into external_domain_ownership (org_id, external_tier, domain, created_at) values
+ ('31700000-0000-0000-0000-000000000001','odoo','inventory', now() - interval '30 days');
+insert into odoo_stock_cost_held_lines (org_id, analytic_line_id, odoo_product_id, product_name, source_write_date) values
+ ('31700000-0000-0000-0000-000000000001',41,78,'Loose Sand','2026-03-14 08:00:00'),
+ ('31700000-0000-0000-0000-000000000001',42,78,'Loose Sand','2026-03-14 08:00:00'),
+ ('31700000-0000-0000-0000-000000000001',43,79,'Gravel','2026-03-14 08:00:00');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"31700000-0000-0000-0000-0000000000e1","role":"authenticated"}';
@@ -58,6 +63,7 @@ select is(get_odoo_ledger_health('31700000-0000-0000-0000-0000000000c1')#>>'{unm
 select is(get_odoo_ledger_health('31700000-0000-0000-0000-0000000000c2')#>>'{unmapped,count}', '0', '#1507 project scope: not the issued material of another project');
 
 select is(get_odoo_ledger_health()->>'stockCostsHeld', '3', '#1507 the held issued-material costs are counted');
+select is(get_odoo_ledger_health()->'stockHeld', '{"lines":3,"productCount":2,"products":["Gravel","Loose Sand"]}'::jsonb, '#1507 the product names cover the same lines as the count');
 select is(get_odoo_statement('trial_balance','{"kind":"fiscal_year","start":"2026-01-01"}')#>>'{generation,stockCostsHeld}', '3', '#1507 the statement says how many are held');
 select is(get_odoo_statement('trial_balance','{"kind":"fiscal_year","start":"2026-01-01"}')#>'{result,provenance,unlinked,accounts}', '["998", "Head office"]'::jsonb, '#1507 the statement names the unlinked accounts');
 select is((get_odoo_statement('trial_balance','{"kind":"fiscal_year","start":"2026-01-01"}')#>>'{result,provenance,unlinked,debit}')::numeric, 75::numeric, '#1507 the statement counts them as unlinked');
@@ -71,10 +77,31 @@ set local request.jwt.claims = '{"sub":"31700000-0000-0000-0000-0000000000e3","r
 select is(get_odoo_ledger_health()->>'stockCostsHeld', '0', '#1507 another organisation has none held');
 select is(get_odoo_ledger_health()#>>'{unmapped,count}', '0', '#1507 another organisation sees none of these costs');
 
+-- The feed itself, not a fixture, moves the count: a booked line leaves it, and a stopped feed counts nothing.
+reset role;
+set local role service_role;
+select apply_odoo_stock_cost_page_with_held('31700000-0000-0000-0000-000000000001', ('[{"analytic_line_id":41,"company_id":1,"analytic_account_id":"999","picking_ref":"WH/OUT/1","odoo_product_id":78,"unit_amount":1,"debit":40,"credit":0,"account":"5200","posting_date":"' || current_date || '","fiscal_year":"2026","source_write_date":"2026-03-14 08:00:00"}]')::jsonb, '[]', '{"w":"2026-03-14 09:00:00","id":9}');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"31700000-0000-0000-0000-0000000000e1","role":"authenticated"}';
+select is(get_odoo_ledger_health()->>'stockCostsHeld' || '/' || (get_odoo_ledger_health()#>>'{stockHeld,lines}'), '2/2', '#1507 a booked line leaves the count and the names together');
+reset role;
+select is((select analytic_account_id || '/' || debit from odoo_stock_cost_lines where org_id = '31700000-0000-0000-0000-000000000001' and analytic_line_id = 41), '999/40.00', '#1507 a cost on an account no project uses is a stored line, not a held one');
+delete from external_domain_ownership where org_id = '31700000-0000-0000-0000-000000000001';
+set local role authenticated;
+select is(get_odoo_ledger_health()->>'stockCostsHeld' || '/' || coalesce(get_odoo_ledger_health()#>>'{stockHeld,lines}', 'none'), '0/none', '#1507 when Odoo no longer owns the inventory, both are gone together');
+
 reset role;
 select ok(not (select bool_or(prosecdef) from pg_proc where oid in ('public.get_odoo_ledger_health(uuid)'::regprocedure, 'public.get_odoo_statement(text,jsonb,uuid)'::regprocedure))
       and not has_function_privilege('anon','public.get_odoo_ledger_health(uuid)','execute')
       and not has_function_privilege('anon','public.get_odoo_statement(text,jsonb,uuid)','execute'), '#1507 both reads stay security invoker and closed to anonymous');
+
+select ok(has_function_privilege('authenticated','public.odoo_stock_costs_held()','execute') and not has_function_privilege('anon','public.odoo_stock_costs_held()','execute'), '#1507 the count is closed to anonymous');
+update profiles set status = 'disabled' where id = '31700000-0000-0000-0000-0000000000e2';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"31700000-0000-0000-0000-0000000000e2","role":"authenticated"}';
+select throws_ok('select odoo_stock_costs_held()', '42501', null, '#1507 a person who left the organisation does not read the count');
+reset role;
 
 select finish();
 rollback;

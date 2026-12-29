@@ -1,4 +1,4 @@
--- Reverses 3170: both functions as they were before it.
+-- Reverses 3170: get_odoo_ledger_health as 3167 left it, get_odoo_statement as it was, and no odoo_stock_costs_held.
 begin;
 
 CREATE OR REPLACE FUNCTION public.get_odoo_ledger_health(p_project_id uuid DEFAULT NULL::uuid)
@@ -16,7 +16,7 @@ declare
   v_asof timestamptz; v_cursor text; v_flag timestamptz; v_caught boolean; v_census text; v_pos text; v_checkpos text; v_checkat timestamptz; v_stale boolean;
   v_state text; v_healthy boolean;
   v_check jsonb; v_good jsonb;
-  v_un jsonb; v_ua jsonb; v_ul jsonb;
+  v_un jsonb; v_ua jsonb; v_ul jsonb; v_held jsonb;
 begin
   if v_org is null or not coalesce(public.is_active_member(), false) then raise exception 'Not permitted' using errcode = '42501'; end if;
   if not v_wide and not (v_role in ('Project Manager','Engineer') and p_project_id is not null) then
@@ -58,6 +58,14 @@ begin
       select b.external_container_id into v_acc from public.external_project_bindings b
        where b.org_id = v_org and b.project_id = p_project_id and b.external_tier = 'odoo';
     end if;
+    -- #2340: the products whose stock cost lines are held, by name (at most 20; the counts cover all). Only while the feed runs for this organisation.
+    if p_project_id is null and exists (select 1 from public.external_domain_ownership w
+                                         where w.org_id = v_org and w.domain = 'inventory' and w.external_tier = 'odoo') then
+      select case when count(*) > 0 then jsonb_build_object('lines', sum(p.n), 'productCount', count(*),
+               'products', jsonb_agg(p.product_name order by p.product_name, p.odoo_product_id) filter (where p.k <= 20)) end into v_held
+        from (select x.odoo_product_id, min(x.product_name) as product_name, count(*) as n, row_number() over (order by min(x.product_name), x.odoo_product_id) as k
+                from public.odoo_stock_cost_held_lines x where x.org_id = v_org group by x.odoo_product_id) p;
+    end if;
     -- Links and the account map are looked up once per distinct (project, account), not once per mirrored line.
     with grp as (
       select m.account, m.project, count(*) n, sum(coalesce(m.debit,0)) d, sum(coalesce(m.credit,0)) c
@@ -87,7 +95,7 @@ begin
   end if;
 
   return jsonb_build_object('state', v_state, 'asOf', v_asof, 'caughtUp', v_caught, 'lastCensus', v_census,
-    'check', v_check, 'lastGood', v_good, 'unmapped', v_un, 'unattributed', v_ua, 'unlinked', v_ul);
+    'check', v_check, 'lastGood', v_good, 'unmapped', v_un, 'unattributed', v_ua, 'unlinked', v_ul, 'stockHeld', v_held);
 end $function$;
 
 CREATE OR REPLACE FUNCTION public.get_odoo_statement(p_kind text, p_period jsonb, p_project_id uuid DEFAULT NULL::uuid)
@@ -318,6 +326,8 @@ revoke all on function public.get_odoo_ledger_health(uuid) from public, anon, au
 grant execute on function public.get_odoo_ledger_health(uuid) to authenticated;
 revoke all on function public.get_odoo_statement(text,jsonb,uuid) from public, anon, authenticated;
 grant execute on function public.get_odoo_statement(text,jsonb,uuid) to authenticated;
+
+drop function public.odoo_stock_costs_held();
 
 notify pgrst, 'reload schema';
 commit;
