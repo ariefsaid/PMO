@@ -47,6 +47,7 @@ import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { formatBandMoney, formatCurrency, formatDay, formatPercent } from '@/src/lib/format';
 import { mayDecideRoutedApproval } from '@/src/lib/procurement/approvalRoute';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { RecordHistoryDrawer } from '@/src/components/history/RecordHistoryLink';
 import { ProcurementStatusPill } from './ProcurementStatusPill';
 import { procurementTone } from './procurementTone';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
@@ -117,6 +118,11 @@ export interface ProcurementBlockProps {
   onCountChange?: (count: number | null) => void;
   /** Extra company-wide figures that share the stage strip. */
   summaryExtra?: React.ReactNode;
+  /**
+   * Render the `?open=<id>` drawer and its dialogs only: no table, summary or toolbar (#2054). For a host that draws
+   * `providedRows` itself (the Board and Grouped views) and has already narrowed them to what the person may list.
+   */
+  drawerOnly?: boolean;
 }
 
 const STAGE_ICON: Record<(typeof PROCUREMENT_STAGES)[number], { name: IconName; tone: Tone }> = {
@@ -312,17 +318,35 @@ const purchaseSubtitle = (row: ProcurementWithRefs, projectShown: boolean): Reac
   return parts.length ? <>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</> : undefined;
 };
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
+/** The record's change history, the same one its full page shows, in a second drawer. Nothing is read before the press. */
+const DrawerHistoryLink: React.FC<{ procurementId: string; hideAmounts: boolean }> = ({ procurementId, hideAmounts }) => {
+  const { t } = useTranslation('procurementRecord');
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="hit-target touch-target mt-2 text-sm font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+        {t('timeline.fullHistory', 'Full history')}
+      </button>
+      {open && <RecordHistoryDrawer entityType="procurement" entityId={procurementId} includeChildren hideAmounts={hideAmounts} onClose={() => setOpen(false)} />}
+    </>
+  );
+};
+
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows: hostRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra, drawerOnly = false }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
   const { t: tCommon } = useTranslation();
   const { currentUser, role } = useAuth();
-  // roles-that-decide FR-RTD-009: the database gate says whether this person orders by built-in role.
-  const legacyMayOrder = useMayOrderPurchases(providedRows === undefined);
-  const mayOrderByRole = providedRows === undefined ? legacyMayOrder : providedMayOrder === true;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const openId = searchParams.get('open');
+  // The drawer alone works on the one open row, so a long list costs it nothing and a closed drawer reads nothing.
+  const providedRows = useMemo(() => (drawerOnly ? (hostRows ?? []).filter((row) => row.id === openId) : hostRows), [drawerOnly, hostRows, openId]);
+  // roles-that-decide FR-RTD-009: the database gate says whether this person orders by built-in role.
+  const readsMayOrder = drawerOnly ? providedMayOrder === undefined && openId !== null : providedRows === undefined;
+  const legacyMayOrder = useMayOrderPurchases(readsMayOrder);
+  const mayOrderByRole = readsMayOrder ? legacyMayOrder : providedMayOrder === true;
   const { openRecord } = useListReturn({ list: 'procurement' });
   const may = usePermission();
   const { realRole } = useEffectiveRole();
@@ -333,14 +357,14 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const builtInRoleKey = useBuiltInRoleKey();
   const listScope = useProcurementListScope(providedRows === undefined && !projectId && listsOwnProjectsOnly(realRole, builtInRoleKey));
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: providedRows === undefined && !projectId && listScope.ready });
-  const projectQuery = useProjectProcurements(projectId, { openCommitments: false });
+  const projectQuery = useProjectProcurements(drawerOnly ? undefined : projectId, { openCommitments: false });
   const procurementQuery = projectId ? projectQuery : companyQuery;
   const { data, isPending, isError, refetch } = providedRows === undefined ? procurementQuery : { data: providedRows, isPending: false, isError: false, refetch: procurementQuery.refetch };
   React.useEffect(() => {
     onCountChange?.(isPending || isError || data == null ? null : data.length);
   }, [data, isError, isPending, onCountChange]);
   // An equipment officer also reads the rental purchases others raised; the read policy returns no other rows to them.
-  const ownScoped = !projectId && role === 'Engineer' && !mayOrderByRole && currentUser?.built_in_role !== 'equipment_officer';
+  const ownScoped = !drawerOnly && !projectId && role === 'Engineer' && !mayOrderByRole && currentUser?.built_in_role !== 'equipment_officer';
   const scopedRows = useMemo(() => (data ?? []).filter((row) => !ownScoped || row.requested_by_id === currentUser?.id),
     [data, ownScoped, currentUser?.id]);
   const rows = useMemo(() => scopedRows
@@ -392,11 +416,10 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const [ownerFilter, setOwnerFilter] = useState('');
   const [sort, setSort] = useState<SortState>();
   const [pendingDecision, setPendingDecision] = useState<PendingDecision | null>(null);
-  const openId = searchParams.get('open');
   // A shared ?open= link opens its record even when the current tab or filter hides the row.
   const selected = scopedRows.find((row) => row.id === openId) ?? null;
   const focusRow = selected;
-  const { data: project } = useProject(projectId ?? focusRow?.project_id ?? undefined);
+  const { data: project } = useProject((drawerOnly ? undefined : projectId) ?? focusRow?.project_id ?? undefined);
   const detailQuery = useProcurementDetail(selected?.id);
   const setSelected = useCallback((row: ProcurementWithRefs | null) => {
     setSearchParams((current) => {
@@ -504,10 +527,10 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     + `|${categoryFilter}|${ownerFilter}|${deferredSearch}|${sort?.key}:${sort?.dir}`;
   const lastViewKey = React.useRef(viewKey);
   React.useEffect(() => {
-    if (lastViewKey.current === viewKey) return;
+    if (drawerOnly || lastViewKey.current === viewKey) return;
     lastViewKey.current = viewKey;
     if (searchParams.has('page')) setPage(1);
-  }, [viewKey, searchParams, setPage]);
+  }, [drawerOnly, viewKey, searchParams, setPage]);
   const paged = (partialTotal ?? filteredRows.length) > pageSize;
   const pageRows = useMemo(() => filteredRows.slice((page - 1) * pageSize, page * pageSize), [filteredRows, page, pageSize]);
 
@@ -1006,9 +1029,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
 
   return (
     <div className="space-y-4">
-      {!maySeePrices && data && <WithheldPrice />}
-      {partialTotal === undefined && (summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand)}
-      <div ref={listRef} className="min-w-0">
+      {!drawerOnly && !maySeePrices && data && <WithheldPrice />}
+      {!drawerOnly && partialTotal === undefined && (summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand)}
+      {!drawerOnly && <div ref={listRef} className="min-w-0">
       {listWidth !== null && <ProcurementList
         label={heading}
         rows={pageRows}
@@ -1138,7 +1161,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         </div>}
 
       </ProcurementList>}
-      </div>
+      </div>}
 
       <Drawer
         open={selected !== null}
@@ -1257,6 +1280,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   </li>
                 ))}
               </ol>
+              <DrawerHistoryLink key={selected.id} procurementId={selected.id} hideAmounts={!maySeePrices} />
             </section>
 
             <section aria-labelledby="procurement-drawer-documents">
