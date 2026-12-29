@@ -1,4 +1,4 @@
-import type { ManagementPack } from './reports/managementPack';
+import { rowInvoicedToDate, type ManagementPack } from './reports/managementPack';
 
 export interface ProjectPortfolioRow {
   id: string;
@@ -12,7 +12,7 @@ export interface ProjectPortfolioRow {
   lateMilestones: number | null;
   plannedPct: number | null;
   actualPct: number | null;
-  /** From the management pack (the Reports figures): contract value, invoiced to date, whole units, in `contractCurrency`. */
+  /** From the management pack (the Reports figures): contract value, invoiced to date (null = an invoice has no amount yet), whole units, in `contractCurrency`. */
   contractValue: number | null;
   billed: number | null;
   contractCurrency: string | null;
@@ -26,9 +26,10 @@ export function packMoneyByProject(pack: ManagementPack | undefined): Record<str
   for (const row of pack.rows) {
     if (row.kind !== 'contract' || !row.projectId) continue;
     const snapshot = row.months.find((entry) => entry.month === month);
+    const billed = snapshot ? rowInvoicedToDate(row, snapshot) : null;
     out[row.projectId] = {
       contractValue: row.contractNet === null ? null : row.contractNet / 100,
-      billed: snapshot ? snapshot.invoicedToDate / 100 : null,
+      billed: billed === null ? null : billed / 100,
       currency: row.currency,
     };
   }

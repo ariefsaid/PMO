@@ -15,10 +15,12 @@ export interface PackMonth {
   /** null = the project has no usable start/end dates ("No schedule"), or the row has no contract. */
   planned: Cents | null;
   recognised: Cents;
+  /** Known invoices only. On a project row, show `rowInvoiced`. */
   invoiced: Cents;
   /** Number of dated invoices issued in this month. */
   invoiceCount: number;
   recognisedToDate: Cents;
+  /** Known invoices only. On a project row, show `rowInvoicedToDate`. */
   invoicedToDate: Cents;
   /** Dated invoice count accumulated through this month. */
   invoiceCountToDate: number;
@@ -73,7 +75,17 @@ export interface PackRow {
   /** Latest entry dated on or before the as-at month; null = billing basis throughout. */
   latestProgress: PackProgress | null;
   months: PackMonth[];
+  /** Months (`YYYY-MM-01`, before the range too) with an invoice of this row that has no amount yet. */
+  unpricedMonths?: string[];
 }
+
+/** What the row invoiced in this month; null = an invoice of the month has no amount yet. */
+export const rowInvoiced = (row: PackRow, m: PackMonth): Cents | null =>
+  row.unpricedMonths?.includes(m.month) ? null : m.invoiced;
+
+/** What the row invoiced through this month; null = an invoice up to then has no amount yet. */
+export const rowInvoicedToDate = (row: PackRow, m: PackMonth): Cents | null =>
+  row.unpricedMonths?.some((month) => month <= m.month) ? null : m.invoicedToDate;
 
 export interface PackTotalsMonth {
   month: string;
@@ -318,6 +330,7 @@ interface RowInput {
   months: string[];
   from: string;
   to: string;
+  unpricedMonths: string[];
   /** false while an invoice in another currency awaits reconciliation (RF-036): contract balances are unknown. */
   reconciled: boolean;
 }
@@ -396,6 +409,7 @@ function buildRow(r: RowInput): PackRow {
       ? { month: latest.month, pctComplete: latest.pct_complete, enteredByName: latest.entered_by_name, enteredAt: latest.entered_at }
       : null,
     months,
+    unpricedMonths: r.unpricedMonths,
   };
 }
 
@@ -503,6 +517,11 @@ export function buildManagementPack(facts: ManagementPackFacts): ManagementPack 
   }
 
   const unpricedInvoices = (facts.unpriced ?? []).map((u) => ({ currency: u.currency, month: u.month, invoiceCount: u.invoice_count }));
+  const unpricedMonths = new Map<string, string[]>();
+  for (const u of facts.unpriced_by_project ?? []) {
+    const k = factKey(u.project_id, u.currency);
+    unpricedMonths.set(k, [...(unpricedMonths.get(k) ?? []), u.month]);
+  }
   const common = { months, from: facts.from, to: facts.to };
   const rows: PackRow[] = [];
   const covered = new Set<string>();
@@ -515,7 +534,7 @@ export function buildManagementPack(facts: ManagementPackFacts): ManagementPack 
       invoicedByMonth: invoiced.get(k) ?? new Map(), invoiceCountByMonth: invoiceCounts.get(k) ?? new Map(),
       invoicedBefore: before.get(k) ?? 0, invoiceCountBefore: invoiceCountBefore.get(k) ?? 0,
       otherByMonth: other.get(k) ?? new Map(), otherBefore: otherBefore.get(k) ?? 0,
-      progress: progressByProject.get(project.id) ?? [], earned: earnedByProject.get(project.id) ?? null, reconciled: !foreignInvoiceProjects.has(project.id),
+      progress: progressByProject.get(project.id) ?? [], earned: earnedByProject.get(project.id) ?? null, unpricedMonths: unpricedMonths.get(k) ?? [], reconciled: !foreignInvoiceProjects.has(project.id),
     }));
   }
 
@@ -534,7 +553,7 @@ export function buildManagementPack(facts: ManagementPackFacts): ManagementPack 
       invoicedByMonth: invoiced.get(k) ?? new Map(), invoiceCountByMonth: invoiceCounts.get(k) ?? new Map(),
       invoicedBefore: before.get(k) ?? 0, invoiceCountBefore: invoiceCountBefore.get(k) ?? 0,
       otherByMonth: other.get(k) ?? new Map(), otherBefore: otherBefore.get(k) ?? 0,
-      progress: [], earned: null, reconciled: false,
+      progress: [], earned: null, unpricedMonths: unpricedMonths.get(k) ?? [], reconciled: false,
     }));
   }
 

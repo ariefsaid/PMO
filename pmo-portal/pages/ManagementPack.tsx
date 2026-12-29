@@ -26,6 +26,7 @@ import { leftToBillNoValueNote } from '@/src/lib/reports/leftToBillNoValueNote';
 import {
   fromCents,
   leftToBillSummaryAt,
+  rowInvoicedToDate,
   selectBilledWorkCumulative,
   selectBilledWorkInPeriod,
   selectBilledWorkOpening,
@@ -244,16 +245,17 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const last = pack ? pack.months.length - 1 : -1;
   const measureCell = useCallback((key: Measure) => (row: PackRow) => {
     const m = last >= 0 ? row.months[last] : null;
-    const value = m ? m[key] : null;
+    const value = !m ? null : key === 'invoicedToDate' ? rowInvoicedToDate(row, m) : m[key];
     return (
       <span data-testid={`pack-cell-${key}`} className="tabular text-right text-control">
-        {key === 'leftToBill' && row.holdsContract && !row.contractValueMissing && value === null ? leftToBillUnknown : money(value, row.currency)}
+        {key === 'leftToBill' && row.holdsContract && !row.contractValueMissing && value === null ? leftToBillUnknown
+          : key === 'invoicedToDate' && m && value === null ? unpricedUnknown : money(value, row.currency)}
         {key === 'unbilled' && value !== null && value < 0 && (
           <span className="ml-1 text-control text-muted-foreground">{t('managementPack.billedAhead', 'billed ahead')}</span>
         )}
       </span>
     );
-  }, [leftToBillUnknown, t, last]);
+  }, [leftToBillUnknown, unpricedUnknown, t, last]);
 
   const filteredRows = (pack?.rows ?? []).filter((row) => {
     const pmName = row.projectManagerName ?? '';

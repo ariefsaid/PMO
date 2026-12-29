@@ -170,4 +170,19 @@ describe('Management pack money display (#1260, #1437)', () => {
     const monthRow = within(monthly).getAllByRole('row').find((row) => row.textContent?.includes('USD') && !row.querySelector('th'))!;
     expect(monthRow).toHaveTextContent('An invoice in this period has no amount yet.');
   });
+
+  it('#3876 the row of a project whose invoice has no amount yet reads unknown with the reason, and the next project keeps its figure', async () => {
+    const pack = report();
+    state.pack = { ...pack, rows: [
+      { ...pack.rows[0]!, key: 'p1|USD|contract', projectId: 'p1', projectName: 'Alpha', unpricedMonths: [month] },
+      { ...pack.rows[0]!, key: 'p2|USD|contract', projectId: 'p2', projectName: 'Beta' },
+    ] };
+    renderPage();
+
+    const projectTable = await screen.findByRole('table', { name: 'Project' });
+    const cell = (name: string) => within(within(projectTable).getByText(name).closest('tr')!).getByTestId('pack-cell-invoicedToDate');
+    expect(cell('Alpha')).toHaveTextContent('— An invoice in this period has no amount yet.');
+    expect(cell('Beta')).toHaveTextContent('$100');
+    expect(cell('Beta')).not.toHaveTextContent('—');
+  });
 });
