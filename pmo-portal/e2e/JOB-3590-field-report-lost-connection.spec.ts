@@ -11,6 +11,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
 import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
+import { need } from './support/jobJourney';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -28,10 +29,7 @@ let projectId = '';
 let workOrderId = '';
 let tag = '';
 
-const must = <T>(step: string, r: { data: T | null; error: { message: string } | null }): T => {
-  if (r.error || r.data === null) throw new Error(`JOB-3590 ${step}: ${r.error?.message ?? 'no data'}`);
-  return r.data;
-};
+const must = need('JOB-3590');
 const done = (step: string, e: { message: string } | null) => { if (e) throw new Error(`JOB-3590 ${step}: ${e.message}`); };
 
 test.beforeEach(async () => {
