@@ -788,6 +788,14 @@ for the GoTrue admin password rotation. The tracked combined command runs all th
 
 When a migration adds a table, give tenant A one row for it in `scripts/isolation-fixtures.sql`, with parents that exist. CI builds and loads the throwaway company and fails when the table has no row.
 
+`scripts/isolation-proof.sh` runs in CI on the local stack. It runs the table probe, and then three more checks. Each has its own minimum count.
+
+| Check | List comes from | What to add for a new one |
+|---|---|---|
+| Files in every storage bucket | `storage.buckets` | A path in `scripts/isolation-access.sql` |
+| Server functions | The folders in `supabase/functions` | An entry in `scripts/isolation-server-calls.json`: its calls, `secret` when only the server may call it, or `none` with the reason |
+| Database functions that run with the owner's rights | The database catalog | Nothing. When the run says that it cannot judge the function, give company A a row or a setting that lets the call reach its rule |
+
 The migration-0023 immutability bug (PR #79 edited an already-prod-live migration) was **fixed in PR #80**:
 0023 restored byte-identical to its #74 content, the committed-spend RPC moved to a new **0026**, plus
 **0027** (dashboard at-risk `>=` boundary). **Rule going forward (binding):** once a migration is pushed to
