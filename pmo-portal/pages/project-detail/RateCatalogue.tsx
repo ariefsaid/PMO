@@ -103,6 +103,29 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
   const shownItems = olderPage ? items.filter((item) => (ratesByItem.get(item.id) ?? []).length > 0) : items;
   const from = total === 0 ? 0 : itemPage * PAGE_SIZE + 1;
   const to = itemPage * PAGE_SIZE + items.length;
+  const rateLines = (item: CatalogueItem) => {
+    const own = ratesByItem.get(item.id) ?? [];
+    if (own.length === 0) return <span className="text-muted-foreground">{t('rateCatalogue.noRate', 'No rate yet')}</span>;
+    const old = oldRates(own, today);
+    return (
+      <span className="block min-w-0 space-y-1.5 text-control">
+        {own.map((rate) => (
+          // The panel is narrow at every width, so the date sits under the location and the rate keeps the right edge.
+          <span key={`${rate.variant_id}-${rate.effective_from}`} data-testid="rate-line" className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 ${old.has(rate) ? 'text-muted-foreground' : ''}`}>
+            <span className="min-w-0 break-words">{variantsById.get(rate.variant_id) ?? '—'}</span>
+            <span className={`whitespace-nowrap text-right tabular-nums ${old.has(rate) ? '' : 'font-semibold'}`}>{formatCurrency(rate.rate, currency, { precision: 'minor' })}</span>
+            <span className="col-span-2 flex flex-wrap items-baseline gap-1 text-xs text-muted-foreground">
+              {t('rateCatalogue.since', 'since {{date}}', { date: formatDayYear(rate.effective_from) })}
+              {old.has(rate) && <span className="rounded-sm bg-muted px-1">{t('rateCatalogue.old', 'Old')}</span>}
+            </span>
+          </span>
+        ))}
+        {moreRatesFor.includes(item.id) && !olderPage && (
+          <Button variant="ghost" size="sm" className="px-0 underline" onClick={() => setPaging({ items: itemPage, rates: 1 })}>{t('rateCatalogue.olderRates', 'Older rates')}</Button>
+        )}
+      </span>
+    );
+  };
   const columns: Column<CatalogueItem>[] = [
     {
       key: 'item',
@@ -117,29 +140,7 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
       header: t('rateCatalogue.ratesPerLocation', 'Rate per location'),
       size: 420,
       minSize: 320,
-      cell: (item) => {
-        const own = ratesByItem.get(item.id) ?? [];
-        if (own.length === 0) return <span className="text-muted-foreground">{t('rateCatalogue.noRate', 'No rate yet')}</span>;
-        const old = oldRates(own, today);
-        return (
-          <span className="block min-w-0 space-y-1.5 text-control">
-            {own.map((rate) => (
-              // The panel is narrow at every width, so the date sits under the location and the rate keeps the right edge.
-              <span key={`${rate.variant_id}-${rate.effective_from}`} data-testid="rate-line" className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 ${old.has(rate) ? 'text-muted-foreground' : ''}`}>
-                <span className="min-w-0 break-words">{variantsById.get(rate.variant_id) ?? '—'}</span>
-                <span className={`whitespace-nowrap text-right tabular-nums ${old.has(rate) ? '' : 'font-semibold'}`}>{formatCurrency(rate.rate, currency, { precision: 'minor' })}</span>
-                <span className="col-span-2 flex flex-wrap items-baseline gap-1 text-xs text-muted-foreground">
-                  {t('rateCatalogue.since', 'since {{date}}', { date: formatDayYear(rate.effective_from) })}
-                  {old.has(rate) && <span className="rounded-sm bg-muted px-1">{t('rateCatalogue.old', 'Old')}</span>}
-                </span>
-              </span>
-            ))}
-            {moreRatesFor.includes(item.id) && !olderPage && (
-              <Button variant="ghost" size="sm" className="px-0 underline" onClick={() => setPaging({ items: itemPage, rates: 1 })}>{t('rateCatalogue.olderRates', 'Older rates')}</Button>
-            )}
-          </span>
-        );
-      },
+      cell: rateLines,
     },
   ];
   const countText = () => (searching
@@ -186,6 +187,8 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
           rowKey={(item) => item.id}
           accessibleName={title}
           tableId="project-rate-catalogue"
+          // On a phone the rates take the whole card, so each rate ends at its right edge.
+          mobileCardDetails={rateLines}
         />
         {olderPage && <Button variant="outline" size="sm" onClick={() => setPaging({ items: itemPage, rates: 0 })}>{t('rateCatalogue.newestRates', 'Newest rates')}</Button>}
         <PaginationFooter

@@ -6,6 +6,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { need, ok, serviceClient } from './support/jobFixtures';
+import { waitForFonts } from './helpers';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 
 test.setTimeout(120_000);
@@ -46,6 +47,7 @@ test('JOB-3851 the lead engineer finds one rate by name on a later page and clea
     // The location name stays on one line beside its rate, in the desktop panel and on a phone.
     for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
       await page.setViewportSize(size);
+      await waitForFonts(page);
       await expect.poll(async () => (await catalogue.getByText('Remote location', { exact: true }).first().boundingBox())?.height ?? 999).toBeLessThan(30);
     }
 
