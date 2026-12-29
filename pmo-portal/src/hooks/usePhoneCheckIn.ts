@@ -1,19 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { phoneCheckInRepository, type CheckInArgs, type WorkOrderArea } from '@/src/lib/repositories/phoneCheckIn';
 import { useAuth } from '@/src/auth/useAuth';
-import { CHECK_IN_REQUESTS_KEY, checkInRequestsQuery } from '@/src/lib/routeQueries/siteReads';
+import { ATTENDANCE_QUERY_ROOTS, ATTENDANCE_RATE_KEY, CHECK_IN_REQUESTS_KEY, checkInRequestsQuery } from '@/src/lib/routeQueries/siteReads';
 
 export { CHECK_IN_REQUESTS_KEY };
 
-/** The tap: one RPC call; the database decides. Refreshes attendance and the decision list. */
+/** A check-in and its approval both write an attendance day: refresh the attendance views and the decision list. */
+function refreshAfterCheckIn(qc: QueryClient) {
+  for (const root of [...ATTENDANCE_QUERY_ROOTS, ATTENDANCE_RATE_KEY, CHECK_IN_REQUESTS_KEY, 'waiting-decisions']) void qc.invalidateQueries({ queryKey: [root] });
+}
+
+/** The tap: one RPC call; the database decides. */
 export function usePhoneCheckIn() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (a: CheckInArgs) => phoneCheckInRepository.checkIn(a),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['attendance-day'] });
-      void qc.invalidateQueries({ queryKey: [CHECK_IN_REQUESTS_KEY] });
-      void qc.invalidateQueries({ queryKey: ['waiting-decisions'] });
+      refreshAfterCheckIn(qc);
       void qc.invalidateQueries({ queryKey: ['my-home'] });
     },
   });
@@ -47,11 +50,7 @@ export function useDecideCheckIn() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { id: string; approve: boolean; reason: string | null }) => phoneCheckInRepository.decide(v.id, v.approve, v.reason),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: [CHECK_IN_REQUESTS_KEY] });
-      void qc.invalidateQueries({ queryKey: ['waiting-decisions'] });
-      void qc.invalidateQueries({ queryKey: ['attendance-day'] });
-    },
+    onSuccess: () => refreshAfterCheckIn(qc),
   });
 }
 

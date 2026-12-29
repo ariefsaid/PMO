@@ -702,7 +702,9 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
               ref={moreRef}
               type="button"
               onClick={scrollDown}
-              className="touch-target absolute inset-x-0 bottom-0 flex h-8 items-center justify-center gap-1.5 border-t border-border bg-surface-panel text-control font-medium text-foreground hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              // `!absolute`: on a touch screen `.touch-target` sets `position: relative`, which would drop the button onto the Assistant entry below.
+              // It is 44px high there, so its touch area ends at its own edge.
+              className="touch-target !absolute inset-x-0 bottom-0 flex h-8 pointer-coarse:h-11 items-center justify-center gap-1.5 border-t border-border bg-surface-panel text-control font-medium text-foreground hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
               <span>{t('shell.rail.moreBelow', 'More below')}</span>
               <Icon name="chev" className="!size-4 rotate-90" />

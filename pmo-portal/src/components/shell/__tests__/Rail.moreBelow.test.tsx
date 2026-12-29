@@ -2,6 +2,8 @@
  * The "More below" button: it sits over the foot of the scrolling list while content continues below, scrolls the list down by about one view,
  * and goes away at the end. Layout does not exist in jsdom, so each test states the list's geometry.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -101,6 +103,14 @@ describe('Rail "More below" button', () => {
     expect(button.className).toEqual(expect.stringContaining('absolute'));
     expect(button.querySelector('svg')!.getAttribute('class')).toEqual(expect.stringContaining('rotate-90'));
     expect(document.querySelector('.h-px.bg-border')).toBeNull();
+  });
+
+  it('stays over the foot of the list on a touch screen, so it never covers the Assistant entry below the list', () => {
+    // On a coarse pointer the unlayered `.touch-target` rule makes its element `position: relative`. That beats a plain `absolute`
+    // utility and drops the button onto the row below the list. Its 44px touch area must also end at its own lower edge.
+    expect(readFileSync(resolve(process.cwd(), 'index.css'), 'utf8')).toMatch(/@media \(pointer: coarse\) \{\s*\.touch-target \{ position: relative; \}/);
+    renderRail();
+    expect(more()!).toHaveClass('touch-target', '!absolute', 'bottom-0', 'pointer-coarse:h-11');
   });
 
   it('is absent when everything fits', () => {
