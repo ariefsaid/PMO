@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { FieldError } from '@/src/components/blocks/form';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
-import { TextField } from '@/src/components/blocks/fields';
+import { DateField, TextField, TimeField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useMeetingMutations } from '@/src/hooks/useMeetings';
@@ -12,7 +12,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { formatClockTime, formatDay, instantToZonedDatetimeLocal, zonedDatetimeLocalToInstant } from '@/src/lib/format';
+import { formatDay, formatInstantTime, instantToZonedDatetimeLocal, zonedDatetimeLocalToInstant } from '@/src/lib/format';
 import type { MeetingWithRefs } from '@/src/lib/db/meetings';
 
 interface HeaderDraft {
@@ -87,6 +87,8 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
   const serverDraft = headerDraftFor(meeting);
   const headerDirty = !sameHeaderDraft(headerDraft, serverDraft);
   useEffect(() => onDirtyChange(headerDirty), [headerDirty, onDirtyChange]);
+
+  const [whenDay, whenTime = ''] = headerDraft.occurredAt.split('T');
 
   const saveHeader = async () => {
     const instant = zonedDatetimeLocalToInstant(headerDraft.occurredAt);
@@ -171,14 +173,21 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
               onChange={(value) => setHeaderDraft((draft) => ({ ...draft, title: value }))}
               error={!headerDraft.title.trim() ? t('meetingDetail.form.errors.titleRequired', 'Meeting title is required.') : undefined}
             />
-            <TextField
-              id="meeting-header-when"
-              label={t('meetingDetail.form.when.label', 'When')}
-              type="datetime-local"
-              value={headerDraft.occurredAt}
-              onChange={(value) => setHeaderDraft((draft) => ({ ...draft, occurredAt: value }))}
-              error={!zonedDatetimeLocalToInstant(headerDraft.occurredAt) ? t('meetingDetail.form.errors.whenInvalid', 'Choose a valid date and a local time that exists.') : undefined}
-            />
+            <div className="grid grid-cols-2 gap-3">
+              <DateField
+                id="meeting-header-when"
+                label={t('meetingDetail.form.when.label', 'When')}
+                value={whenDay}
+                onChange={(day) => setHeaderDraft((draft) => ({ ...draft, occurredAt: `${day}T${draft.occurredAt.split('T')[1] ?? ''}` }))}
+                error={!zonedDatetimeLocalToInstant(headerDraft.occurredAt) ? t('meetingDetail.form.errors.whenInvalid', 'Choose a valid date and a local time that exists.') : undefined}
+              />
+              <TimeField
+                id="meeting-header-time"
+                label={tMeetingCreate('time', 'Time')}
+                value={whenTime}
+                onChange={(time) => setHeaderDraft((draft) => ({ ...draft, occurredAt: `${draft.occurredAt.split('T')[0]}T${time}` }))}
+              />
+            </div>
             <TextField id="meeting-header-location" label={t('meetingDetail.form.location.label', 'Location')} value={headerDraft.location} onChange={(value) => setHeaderDraft((draft) => ({ ...draft, location: value }))} />
             <ProjectSearchField id="meeting-header-project" label={t('meetingDetail.form.project.label', 'Project')} value={headerDraft.projectId} selected={headerDraft.projectId === meeting.project_id ? meeting.project : pickedProject} onChange={(projectId, project) => { setPickedProject(project); setHeaderDraft((draft) => ({ ...draft, projectId })); }} noneLabel={t('meetingDetail.form.project.none', 'No project')} />
             <div className="sm:col-span-2">
@@ -188,7 +197,7 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
           </div>
       ) : undefined}
       stats={canEdit && editing ? undefined : [
-        { label: t('meetingDetail.form.when.label', 'When'), value: `${formatDay(meeting.occurred_at)}, ${formatClockTime(new Date(meeting.occurred_at))}` },
+        { label: t('meetingDetail.form.when.label', 'When'), value: `${formatDay(meeting.occurred_at)}, ${formatInstantTime(meeting.occurred_at)}` },
         ...(meeting.location ? [{ label: t('meetingDetail.form.location.label', 'Location'), value: meeting.location }] : []),
         ...(meeting.project ? [{ label: t('meetingDetail.form.project.label', 'Project'), value: <Link to={`/projects/${meeting.project.id}`} className="text-primary-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" title={meeting.project.name}>{projectDisplayName(meeting.project)}</Link> }] : []),
       ]}

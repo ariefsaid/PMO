@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields/SelectField';
-import { TextField } from '@/src/components/blocks/fields/TextField';
+import { MonthField } from '@/src/components/blocks/fields/MonthField';
 import type { DashboardPeriod, PeriodKey } from './usePeriod';
 
 export interface PeriodPickerProps {
@@ -35,19 +35,17 @@ export const PeriodPicker: React.FC<PeriodPickerProps> = ({ period, selectPeriod
       />
       {period.key === 'custom' && (
         <div role="group" className="flex flex-wrap items-end gap-2" aria-label={t('period.customRange', 'Custom month range')}>
-          <TextField
+          <MonthField
             label={t('period.from', 'From month')}
-            type="month"
             value={period.from ?? ''}
             onChange={(value) => setCustomMonth('from', value)}
-            className="h-11 min-w-[9.5rem] text-[16px] min-[1180px]:h-8 min-[1180px]:text-control"
+            className="h-11 min-w-[9.5rem] text-[16px] min-[1180px]:h-8 min-[1180px]:text-control [&>input]:h-full [&>input]:text-[length:inherit]"
           />
-          <TextField
+          <MonthField
             label={t('period.to', 'To month')}
-            type="month"
             value={period.to ?? ''}
             onChange={(value) => setCustomMonth('to', value)}
-            className="h-11 min-w-[9.5rem] text-[16px] min-[1180px]:h-8 min-[1180px]:text-control"
+            className="h-11 min-w-[9.5rem] text-[16px] min-[1180px]:h-8 min-[1180px]:text-control [&>input]:h-full [&>input]:text-[length:inherit]"
           />
         </div>
       )}

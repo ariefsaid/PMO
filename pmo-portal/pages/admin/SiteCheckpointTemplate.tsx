@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FramedListItem } from '@/src/components/blocks/FramedList';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { FieldError } from '@/src/components/blocks/form';
-import { TextField } from '@/src/components/blocks/fields';
+import { TextField, TimeField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -99,7 +99,7 @@ const SiteCheckpointTemplate: React.FC = () => {
           <FramedListItem inset radius="compact" data-testid={`checkpoint-item-${i}`}>
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
               <TextField label={t('admin.siteCheckpoints.name', 'Name')} value={d.name} maxLength={120} onChange={(v) => edit(i, { name: v })} />
-              <TextField label={t('admin.siteCheckpoints.time', 'Due time')} type="time" value={d.time} onChange={(v) => edit(i, { time: v })} />
+              <TimeField label={t('admin.siteCheckpoints.time', 'Due time')} value={d.time} onChange={(v) => edit(i, { time: v })} />
               <TextField label={t('admin.siteCheckpoints.grace', 'Grace (minutes)')} inputMode="numeric" value={d.grace} onChange={(v) => edit(i, { grace: v })} />
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
