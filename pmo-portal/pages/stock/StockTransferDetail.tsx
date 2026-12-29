@@ -55,9 +55,8 @@ const stringQuantities = (t: StockTransfer): StockTransfer => ({ ...t, lines: t.
  * action zone. Then ONE table of the lines (receiving: the counts as inputs; on record: sent, counted, accepted, rejected
  * in their own columns), the open shortfalls to decide, and the handover confirmations on record.
  */
-const StockTransferDetail: React.FC = () => {
+const TransferRecord: React.FC<{ transferId: string | undefined }> = ({ transferId }) => {
   const { t } = useTranslation(['stock', 'waitingList']);
-  const { transferId } = useParams<{ transferId: string }>();
   const { toast } = useToast();
   const navigate = useNavigate();
   const errorText = useStockErrorText();
@@ -371,5 +370,12 @@ const StockTransferDetail: React.FC = () => {
       />
     </RecordShell>
   );
+};
+/** A light account has no send page, so its `/stock/transfers/new` lands here. That address names no transfer: nothing is read for it (#3733). */
+const StockTransferDetail: React.FC = () => {
+  const { t } = useTranslation('stock');
+  const { transferId } = useParams<{ transferId: string }>();
+  if (transferId === 'new') return <ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.notFound')} />;
+  return <TransferRecord transferId={transferId} />;
 };
 export default StockTransferDetail;
