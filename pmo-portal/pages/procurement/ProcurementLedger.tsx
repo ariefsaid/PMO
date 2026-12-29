@@ -24,7 +24,7 @@ import { useMaySeePrices } from '@/src/hooks/useHidePrices';
  * affordance for canWrite rows with no file.
  */
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
@@ -411,7 +411,14 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
   const navigate = useNavigate();
   const poSettingsQuery = usePurchaseOrderSettings();
   const poPrintEnabled = poSettingsQuery.data?.enabled ?? false;
-  const [filter, setFilter] = useState<LedgerFilter>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedFilter = searchParams.get('records');
+  const filter: LedgerFilter = requestedFilter === 'financial' || requestedFilter === 'has-file' ? requestedFilter : 'all';
+  const setFilter = (value: LedgerFilter) => setSearchParams((current) => {
+    const next = new URLSearchParams(current);
+    if (value === 'all') next.delete('records'); else next.set('records', value);
+    return next;
+  }, { replace: true });
   const [efakturTarget, setEfakturTarget] = useState<LedgerRow | null>(null);
   const [voidTarget, setVoidTarget] = useState<LedgerRow | null>(null);
   const focusedInvoiceTarget = useRef<HTMLElement | null>(null);
