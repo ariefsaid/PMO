@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FinancialStatementsSection, type FinancialStatementsSectionState } from './FinancialStatementsSection';
 import { OdooStatementTable } from './OdooStatementTable';
+import { outstandingBalances } from './outstandingBalances';
 import { StatementPeriodPicker, type StatementPeriodKind } from './StatementPeriodPicker';
 import { LedgerProvenance } from '@/src/components/odoo-ledger/LedgerProvenance';
 import { statementLedgerState } from '@/src/components/odoo-ledger/ledgerState';
@@ -138,6 +139,16 @@ export function OdooStatementsSection({ projectId }: { projectId?: string }) {
           {prov.unclassified && prov.unclassified.count > 0 && (
             <p className="text-sm text-muted-foreground">{t('odooLedger.statement.unclassified', '{{count}} accounts in the ledger are not in the Odoo account list yet, so they are not placed in a section.', { count: prov.unclassified.count })}</p>
           )}
+          {complete && outstandingBalances(complete.current).map((b) => {
+            const values = { account: b.account, amount: formatLedgerAmount(b.amount), date: formatDayYear(complete.period.currentEnd) };
+            return (
+              <p key={b.account} className="text-sm text-muted-foreground">
+                {b.kind === 'receipts'
+                  ? t('odooLedger.statement.outstandingReceipts', '{{account}} holds {{amount}} at {{date}}. This money was received but is not yet in the bank or cash balance. It moves there when the bank statement is reconciled in Odoo.', values)
+                  : t('odooLedger.statement.outstandingPayments', '{{account}} holds {{amount}} at {{date}}. This money was paid but is not yet taken off the bank or cash balance. It moves there when the bank statement is reconciled in Odoo.', values)}
+              </p>
+            );
+          })}
         </div>
       )}
       {doesNotBalance && (

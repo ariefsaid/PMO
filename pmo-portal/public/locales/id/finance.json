@@ -1092,6 +1092,8 @@
       "unavailableSub": "Laporan muncul setelah PMO membaca baris yang diposting dari Odoo.",
       "partial": "Sebagian: PMO masih membaca riwayat Odoo, jadi angka ini mungkin belum lengkap.",
       "unclassified": "{{count}} akun di buku besar belum ada di daftar akun Odoo, jadi belum ditempatkan pada bagian laporan.",
+      "outstandingReceipts": "{{account}} bersaldo {{amount}} per {{date}}. Uang ini sudah diterima tetapi belum masuk ke saldo bank atau kas. Saldo pindah saat rekening koran direkonsiliasi di Odoo.",
+      "outstandingPayments": "{{account}} bersaldo {{amount}} per {{date}}. Uang ini sudah dibayarkan tetapi belum mengurangi saldo bank atau kas. Saldo pindah saat rekening koran direkonsiliasi di Odoo.",
       "doesNotBalance": "Neraca ini tidak seimbang: aset dan kewajiban ditambah ekuitas berbeda sebesar {{amount}}.",
       "periodSide": "Periode ditampilkan"
     },

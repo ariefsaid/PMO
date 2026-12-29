@@ -1089,6 +1089,8 @@
       "unavailableSub": "Statements appear when PMO has read posted lines from Odoo.",
       "partial": "Partial: PMO is still reading the Odoo history, so these figures may be incomplete.",
       "unclassified": "{{count}} accounts in the ledger are not in the Odoo account list yet, so they are not placed in a section.",
+      "outstandingReceipts": "{{account}} holds {{amount}} at {{date}}. This money was received but is not yet in the bank or cash balance. It moves there when the bank statement is reconciled in Odoo.",
+      "outstandingPayments": "{{account}} holds {{amount}} at {{date}}. This money was paid but is not yet taken off the bank or cash balance. It moves there when the bank statement is reconciled in Odoo.",
       "doesNotBalance": "This balance sheet does not balance: assets and liabilities plus equity differ by {{amount}}.",
       "periodSide": "Period shown"
     },

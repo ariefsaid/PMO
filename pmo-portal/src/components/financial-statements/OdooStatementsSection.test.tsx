@@ -152,6 +152,42 @@ describe('OdooStatementsSection: populated', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('This balance sheet does not balance: assets and liabilities plus equity differ by 10.00.');
   });
 
+  describe('#2291 money still on an outstanding account', () => {
+    const row = (account: string, name: string, debit: string, credit: string, type = 'asset_current') =>
+      ({ account, account_name: name, account_type: type, opening_debit: '0', opening_credit: '0', debit, credit, closing_debit: debit, closing_credit: credit });
+    const withRows = (rows: unknown[]) => tb({ current: side(['debit', 'credit'], rows, [{}]) });
+
+    it('Trial Balance: names each account, its amount and what it means', async () => {
+      h.statement.mockResolvedValue(withRows([row('1130', 'Outstanding Receipts', '750.25', '0'), row('1140', 'Outstanding Payments', '0', '500.00')]));
+      mount();
+      expect(await screen.findByText(/^1130 Outstanding Receipts holds 750\.25 at .*2026\. This money was received but is not yet in the bank or cash balance\./)).toBeInTheDocument();
+      expect(screen.getByText(/^1140 Outstanding Payments holds 500\.00 at .*2026\. This money was paid but is not yet taken off the bank or cash balance\./)).toBeInTheDocument();
+    });
+
+    it('Balance Sheet: a payments balance is a negative asset there and shows the same amount', async () => {
+      h.statement.mockImplementation(({ statement }) => Promise.resolve(statement === 'balance_sheet'
+        ? { ...tb(), current: side(['balance'], [{ row_kind: 'account', account: '1140', account_name: 'Outstanding Payments', account_type: 'asset_current', section: 'asset', balance: '-500.00' }], [{}]) } : tb()));
+      mount();
+      await screen.findByRole('table', { name: 'Trial balance' });
+      await userEvent.selectOptions(screen.getByLabelText('Statement'), 'balance_sheet');
+      expect(await screen.findByText(/^1140 Outstanding Payments holds 500\.00 at /)).toBeInTheDocument();
+    });
+
+    it('says nothing when the balance is back to zero, or when a receivable or cost account has a similar name', async () => {
+      h.statement.mockResolvedValue(withRows([row('1130', 'Outstanding Receipts', '0', '0'), row('1200', 'Outstanding receipts from customers', '9.00', '0', 'asset_receivable'), row('5100', 'Outstanding payments fee', '9.00', '0', 'expense')]));
+      mount();
+      await screen.findByRole('table', { name: 'Trial balance' });
+      expect(screen.queryByText(/not yet/)).not.toBeInTheDocument();
+    });
+
+    it('in Indonesian', async () => {
+      await financeTestI18n.changeLanguage('id');
+      h.statement.mockResolvedValue(withRows([row('1130', 'Outstanding Receipts', '750.25', '0')]));
+      mount();
+      expect(await screen.findByText(/^1130 Outstanding Receipts bersaldo 750[.,]25 per .*Uang ini sudah diterima/)).toBeInTheDocument();
+    });
+  });
+
   it('partial while the history is still being read', async () => {
     h.statement.mockResolvedValue(tb({ provenance: prov({ caughtUp: false }) }));
     mount();
