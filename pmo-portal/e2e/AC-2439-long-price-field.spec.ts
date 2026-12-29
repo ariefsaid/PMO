@@ -4,7 +4,7 @@
  * Goal oracle: the digits fit between the currency sign and the end of the field, and the page does not scroll sideways.
  */
 import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, waitForFonts } from './helpers';
 import { localePatch, overrideProfile, overrideShellOrg } from './support/profile-override';
 
 const CASES = [
@@ -27,6 +27,7 @@ for (const { locale, currency, sign, shown } of CASES) {
       await price.fill('1500000000');
       await price.blur();
       await expect(price).toHaveValue(shown);
+      await waitForFonts(page);
       const { need, has, signGap } = await price.evaluate((el: HTMLInputElement) => {
         const style = getComputedStyle(el);
         const pen = document.createElement('canvas').getContext('2d')!;

@@ -4,7 +4,7 @@
  * Goal oracle: from the first frame that has the tabs, the strip never moves, and the open tab is inside it.
  */
 import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, waitForFonts } from './helpers';
 import { localePatch, overrideProfile } from './support/profile-override';
 
 const PURCHASE = '60000000-0000-0000-0000-000000000002';
@@ -18,7 +18,7 @@ for (const locale of ['en', 'id'] as const) {
     await page.addInitScript(() => {
       window.stripLefts = [];
       const sample = () => {
-        const strip = document.querySelector<HTMLElement>('main [role="tablist"][data-tab-kind="record"], main [role="tablist"]');
+        const strip = document.querySelector<HTMLElement>('main [role="tablist"]');
         if (strip?.querySelector('[role="tab"]')) window.stripLefts!.push(Math.round(strip.scrollLeft));
         requestAnimationFrame(sample);
       };
@@ -30,6 +30,7 @@ for (const locale of ['en', 'id'] as const) {
     await expect(open).toBeVisible({ timeout: 20_000 });
     // Long enough for a smooth scroll to end and for the late reads of the record to land.
     await page.waitForLoadState('networkidle');
+    await waitForFonts(page);
     const from = await page.evaluate(() => window.stripLefts!.length);
     await page.waitForFunction((n) => window.stripLefts!.length > n + 60, from);
 
