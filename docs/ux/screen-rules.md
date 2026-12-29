@@ -26,6 +26,7 @@ removes reading or makes the same thing identical everywhere.
   matters moves into that one page-level help.
 - A caption is at most 6 words and at most one per figure.
 - Empty state: one line saying what is absent, plus the one control that fixes it. The control it names must exist on that screen.
+- One create action per list. A truly empty list (no rows, no filter or search) keeps the create button in the empty state, and the header hides its copy (`action.create` on `ListState`, `emptyAction.create` on `DataTable`). When a filter hides every row, the header keeps its button and the empty state offers the clear control.
 - A screen never gains words. A cut never removes a statement of scope, consequence or optionality that a user acts on. Cut decoration first.
 - Overdue is for tasks and invoices past their due date ("8 tasks overdue", "5 days overdue"); late is for phases. Never cross them.
 
