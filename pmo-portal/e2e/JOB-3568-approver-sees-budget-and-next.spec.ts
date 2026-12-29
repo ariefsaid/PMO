@@ -98,6 +98,7 @@ test('#3568 the page reads the ordering roles once, sends as many requests for 2
     await page.waitForLoadState('networkidle');
     return [...sent].sort();
   };
+  await load(1); // Home's own reads after sign-in end here, so they are not counted for the queue.
   const withOne = await load(1);
   expect(withOne.filter((path) => path === 'purchase_order_settings')).toHaveLength(1);
 
