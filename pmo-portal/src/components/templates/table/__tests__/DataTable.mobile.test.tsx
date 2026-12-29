@@ -291,6 +291,14 @@ describe('DataTable — mobile card-reflow (AC-IXD-MOBILE-W4-C1)', () => {
     expect((btn as HTMLButtonElement).tabIndex).not.toBe(-1);
   });
 
+  it('#2130: a card that opens a record shows a colour press; a card that opens nothing does not', () => {
+    mockViewport(false);
+    const { rerender } = render(<DataTable columns={columns} rows={rows} rowKey={(r) => r.id} rowLabel={(r) => r.name} onActivate={vi.fn()} />);
+    expect(within(getCardBranch()!).getAllByRole('listitem')[0]).toHaveClass('active:bg-surface-pressed');
+    rerender(<DataTable columns={columns} rows={rows} rowKey={(r) => r.id} />);
+    expect(within(getCardBranch()!).getAllByRole('listitem')[0]).not.toHaveClass('active:bg-surface-pressed');
+  });
+
   it('clicking the card activation button fires onActivate with the row', async () => {
     mockViewport(false);
     const onActivate = vi.fn();

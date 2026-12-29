@@ -166,7 +166,7 @@ function DataTableMobileCardInner<Row>({
       className={cn(
         'relative min-h-[var(--table-row-min-height)] gap-2 p-[var(--table-cell-inset)] text-control transition-colors',
         selection ? 'grid grid-cols-[16px_minmax(0,1fr)] items-start' : 'flex flex-col',
-        onActivate && 'cursor-pointer',
+        onActivate && 'cursor-pointer active:bg-surface-pressed',
         selected && 'bg-surface-selected'
       )}
     >
