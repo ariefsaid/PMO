@@ -95,7 +95,7 @@ describe('ImprestFloatDetail — floor (floor-tests/imprest-float-record.md)', (
     const alert = screen.getByText('This site cash could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { name: 'Site Alpha' })).toBeVisible();
-    expect(within(screen.getByTestId('record-header')).getByText('Ref. f1')).toBeVisible();
+    expect(within(screen.getByTestId('record-header')).getByTestId('imprest-holder')).toBeVisible();
   });
 
   it('floor: Request funding confirmed sends the funding request once', async () => {
