@@ -9,6 +9,7 @@ import {
 } from './decisionQueueItems';
 import type { MaterialRequestHeaderRow } from '@/src/lib/repositories/materialRequests';
 import type { ApprovalPopulationEntry, ApprovalScope } from '@/src/lib/selectors/approvals';
+import { formatCurrency } from '@/src/lib/format';
 import { WAITING_KINDS, WAITING_KIND_META } from '@/src/lib/approvals/waitingKinds';
 
 const t = (_key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -262,6 +263,24 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
       expect(item.title).toBeTruthy();
       expect(item.amountLabel ?? '').not.toContain('NaN');
     }
+  });
+
+  it.each([
+    ['a fractional amount', 1234.56, 'USD', '$1,234.56'],
+    ['a whole amount', 450, 'USD', '$450.00'],
+    ['a true zero', 0, 'USD', '$0.00'],
+    ['a missing amount', null, 'USD', null],
+    ['an unusable currency', 450, '', null],
+  ])('#3568 an expense claim row shows %s as the claim record does', (_case, amount, currency, label) => {
+    const [item] = buildDecisionQueueItems({
+      entries: [{
+        key: 'expense:e1', kind: 'expense', createdAt: '2026-11-20T08:00:00Z',
+        row: { claim: { id: 'e1', title: 'Taxi', amount, currency }, route: null },
+      }] as unknown as ApprovalPopulationEntry[],
+      scope: 'all', allowedKinds: allAllowed, search: '', scopeLabels, t, now: NOW,
+    });
+    expect(item.amountLabel).toBe(label);
+    if (label) expect(item.amountLabel).toBe(formatCurrency(Number(amount), currency, { precision: 'minor' }));
   });
 
   it('filters by scope, allowedKinds, excludeKinds, and search query', () => {

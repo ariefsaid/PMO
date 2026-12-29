@@ -89,15 +89,29 @@ describe('ExpenseClaimApprovalSection', () => {
     expect(screen.queryByRole('link', { name: 'EXP-1' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'EXP-3' })).toBeNull();
   });
-  it('AC-MONEY-DISPLAY rounds an approval card amount to whole currency units', () => {
+  it('#3568 shows a fractional claim amount exactly on the card and in its evidence, as the record does', async () => {
     const row = item('money', 'eng', { route: 'flat', approvers: [] });
     row.claim.amount = 100.49;
     row.claim.currency = 'USD';
     h.data = [row];
+    h.receipts = [{ id: 'f1', file_path: 'x/r.png' }];
     render(<MemoryRouter><ExpenseClaimApprovalSection /></MemoryRouter>);
     const claimItem = screen.getByRole('link', { name: 'EXP-money' }).closest('li')!;
-    expect(claimItem).toHaveTextContent('$100');
-    expect(claimItem).not.toHaveTextContent('$100.49');
+    expect(claimItem).toHaveTextContent('$100.49');
+    await userEvent.click(screen.getByRole('button', { name: /preview claim evidence/i }));
+    expect(screen.getByTestId('decision-context-summary')).toHaveTextContent('$100.49');
+    h.receipts = [];
+  });
+  it('#3568 a missing claim amount reads as a dash, never as zero', async () => {
+    const row = item('gap', 'eng', { route: 'flat', approvers: [] });
+    Object.assign(row.claim, { amount: null, currency: 'USD' });
+    h.data = [row];
+    h.receipts = [{ id: 'f1', file_path: 'x/r.png' }];
+    render(<MemoryRouter><ExpenseClaimApprovalSection /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: /preview claim evidence/i }));
+    expect(screen.getByRole('link', { name: 'EXP-gap' }).closest('li')).not.toHaveTextContent('$0');
+    expect(screen.getByTestId('decision-context-summary')).toHaveTextContent('—');
+    h.receipts = [];
   });
   it('AC-EXP-064 renders nothing when nothing awaits the viewer', () => {
     h.data = [item('1', 'pm', null)];
