@@ -59,7 +59,8 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
   };
 
   const query = useQuery({ queryKey: KEY, queryFn: () => scheduledReportsRepository.list(), enabled: canManage });
-  const people = useQuery({ queryKey: OPTIONS_KEY, queryFn: () => scheduledReportsRepository.recipientOptions(), enabled: canManage && draft !== null });
+  // The names are also on the rows (#3854), so they are read as soon as a listed report goes to a person.
+  const people = useQuery({ queryKey: OPTIONS_KEY, queryFn: () => scheduledReportsRepository.recipientOptions(), enabled: canManage && (draft !== null || Boolean(query.data?.some((r) => r.recipientUserIds.length > 0))) });
   const onError = (err: unknown) => {
     const { detail } = classifyMutationError(err, {});
     toast(t('saveError', 'The change was not saved'), detail, 'warning');
@@ -120,6 +121,14 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
                       : t('scheduled.hourlyAt', 'Every {{hours}} hours, {{from}}–{{until}}', { hours: r.intervalHours, from: r.sendTime, until: r.endTime }))
                       : r.frequency === 'weekly' && r.weekday ? t('scheduled.weeklyAt', '{{day}} at {{time}}', { day: dayLabel[r.weekday], time: r.sendTime }) : t('scheduled.dailyAt', 'Every day at {{time}}', { time: r.sendTime });
 
+  // Who gets the report: roles, then people by name. A person this viewer has no name for (left, or not offered to them) is counted.
+  const readersLine = (r: ScheduledReport) => {
+    const names = recipientOptions.filter((p) => r.recipientUserIds.includes(p.id)).map((p) => p.name);
+    const unnamed = r.recipientUserIds.length - names.length;
+    return t('scheduled.readers', 'Sent to: {{readers}}', { readers: [...r.recipientRoles, ...names,
+      ...(unnamed > 0 ? [t('scheduled.readersUnnamed', { count: unnamed, defaultValue_one: '{{count}} person', defaultValue_other: '{{count}} people' })] : [])].join(', ') });
+  };
+
   const confirmArchive = () => {
     if (!archiving || busy) return;
     if (!shared) archive.mutate(archiving.id);
@@ -166,7 +175,7 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
             const enabled = typeof pending === 'boolean' ? pending : r.enabled;
             const locked = busy || query.isError || draft?.id === r.id || pending === 'archive';
             return (
-              <li key={r.id}><SettingRow label={<span id={titleId}>{r.name}</span>} help={<>{kindLabel[r.kind]}{' · '}{scheduleLine(r)}</>}>
+              <li key={r.id}><SettingRow label={<span id={titleId}>{r.name}</span>} help={<>{kindLabel[r.kind]}{' · '}{scheduleLine(r)}<span className="block">{readersLine(r)}</span></>}>
                 <div className="flex items-center gap-2">
                   <StatusPill variant={enabled ? 'won' : 'neutral'}>{enabled ? t('on', 'On') : t('off', 'Off')}</StatusPill>
                   {editable ? (
@@ -268,6 +277,7 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
                     {' · '}
                     {scheduleLine(r)}
                   </p>
+                  <p className="text-control text-muted-foreground">{readersLine(r)}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <StatusPill variant={enabled ? 'won' : 'neutral'}>{enabled ? t('on', 'On') : t('off', 'Off')}</StatusPill>
