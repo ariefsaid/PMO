@@ -8,7 +8,7 @@ import {
   loadStepTemplateOntoProject, moveClaimStep, removeClaimStep, saveStepTemplate, updateClaimStep,
 } from '@/src/lib/db/billingSteps';
 import {
-  addWorkOrderStep, assignWorkOrderStep, attachWorkOrderStepDocument, completeWorkOrderStep, getDefaultStepTemplateId, getWaitingWorkOrderSteps,
+  addWorkOrderStep, applyStepTemplateToWorkOrder, assignWorkOrderStep, attachWorkOrderStepDocument, completeWorkOrderStep, getDefaultStepTemplateId, getWaitingWorkOrderSteps,
   getWorkOrderChecklistEnabled, listBoardWorkOrderSteps, listDashboardOpenSteps, listWorkOrderSteps, saveWorkOrderChecklistAsTemplate,
   setDefaultStepTemplate, setWorkOrderChecklistEnabled, setWorkOrderStepClaimEvidence, skipWorkOrderStep,
 } from '@/src/lib/db/workOrderBillingSteps';
@@ -69,6 +69,7 @@ export const billingStagesRepository: BillingStagesRepository = {
   setWorkOrderStepClaimEvidence: (stepId, enabled) => wrap(() => setWorkOrderStepClaimEvidence(stepId, enabled)),
   addWorkOrderStep: (workOrderId, afterPosition, step) => wrap(() => addWorkOrderStep(workOrderId, afterPosition, step)),
   saveWorkOrderChecklistAsTemplate: (workOrderId, name) => wrap(() => saveWorkOrderChecklistAsTemplate(workOrderId, name)),
+  applyStepTemplateToWorkOrder: (workOrderId, templateId) => wrap(() => applyStepTemplateToWorkOrder(workOrderId, templateId)),
   workOrderChecklistEnabled: () => wrap(() => getWorkOrderChecklistEnabled()),
   setWorkOrderChecklistEnabled: (enabled) => wrap(() => setWorkOrderChecklistEnabled(enabled)),
   attachWorkOrderStepDocument: (stepId, slotId, documentId) => wrap(() => attachWorkOrderStepDocument(stepId, slotId, documentId)),

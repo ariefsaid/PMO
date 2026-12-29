@@ -146,7 +146,13 @@ export function useWorkOrderStepMutations() {
       repositories.billingStages.addWorkOrderStep(workOrderId, afterPosition, step),
     onSuccess: invalidate,
   });
-  return { complete, skip, assign, attach, add, markEvidence };
+  // #3514: a refusal refreshes too, because an order that already has steps is a list this page has not read yet.
+  const applyTemplate = useMutation({
+    mutationFn: ({ workOrderId, templateId }: { workOrderId: string; templateId: string }) =>
+      repositories.billingStages.applyStepTemplateToWorkOrder(workOrderId, templateId),
+    onSettled: invalidate,
+  });
+  return { complete, skip, assign, attach, add, markEvidence, applyTemplate };
 }
 
 /** The organisation's default billing step template (none = no work order gets a list). */
