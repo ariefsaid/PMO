@@ -29,6 +29,8 @@
   },
   "heading": "Pengadaan baru",
   "details": "Detail pengadaan",
+  "restored": "Permintaan Anda yang belum disimpan dari {{time}} dipulihkan.",
+  "startOver": "Mulai ulang",
   "titleField": "Judul",
   "titleRequired": "Judul pengadaan wajib diisi.",
   "project": "Proyek",
