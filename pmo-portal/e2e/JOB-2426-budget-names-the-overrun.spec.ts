@@ -40,8 +40,11 @@ test('JOB-2426 the budget page names the largest overrun first and opens it', as
 
     await finding.getByRole('button', { name: '1 more over budget' }).click();
     await expect(page.getByRole('group', { name: 'Filter by status' }).getByRole('button', { name: 'Over budget' })).toHaveAttribute('aria-pressed', 'true');
-    const open = page.getByRole('button', { name: /^Open .* budget details$/ });
-    await expect(open).toHaveText(['Labor', 'Materials']);
+    // The lines come from one insert, so their order in the table is not fixed.
+    await expect(page.getByRole('button', { name: /^Open .* budget details$/ })).toHaveCount(2);
+    for (const category of ['Labor', 'Materials']) {
+      await expect(page.getByRole('button', { name: `Open ${category} budget details` })).toBeVisible();
+    }
 
     await finding.getByRole('button', { name: 'Materials is €300 over budget' }).click();
     const details = page.getByRole('dialog', { name: 'Materials' });
