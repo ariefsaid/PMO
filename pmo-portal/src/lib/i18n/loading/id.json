@@ -3,6 +3,7 @@
   "loading": "Memuat…",
   "slow": "Masih memuat halaman ini…",
   "sectionSlow": "Bagian ini memerlukan waktu lebih lama dari biasanya…",
+  "waitingConnection": "Menunggu koneksi…",
   "updating": "Memperbarui…",
   "auth": "Memeriksa akun…",
   "sectionSlowNamed": "Masih memuat {{section}}…",

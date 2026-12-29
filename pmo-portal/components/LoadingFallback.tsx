@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { loadingCopy } from '../src/lib/i18n/loading';
+import { useOfflineFrame } from '../src/auth/offlineFrame';
 
 /**
  * In-layout loading fallback shown while a lazy route chunk is fetching.
@@ -16,6 +17,7 @@ export const LoadingFallback: React.FC = () => {
     const timer = setTimeout(() => setSlow(true), 5000);
     return () => clearTimeout(timer);
   }, []);
+  const noConnection = useOfflineFrame();
   const copy = loadingCopy();
   return (
   <div
@@ -46,7 +48,7 @@ export const LoadingFallback: React.FC = () => {
           d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
         />
       </svg>
-      <span className="text-sm font-medium">{slow ? copy.slow : copy.loading}</span>
+      <span className="text-sm font-medium">{noConnection ? copy.waitingConnection : slow ? copy.slow : copy.loading}</span>
     </div>
   </div>
   );
