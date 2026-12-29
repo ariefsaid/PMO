@@ -52,7 +52,7 @@
       "reasonRequired": "Alasan wajib diisi saat peluang kalah atau ditolak.",
       "noteRequired": "Isi catatan jika alasannya Lainnya.",
       "noteTooLong": "Persingkat catatan menjadi maksimal 500 karakter.",
-      "winDetails": "Isi referensi kontrak pelanggan dan tanggal kontrak untuk memenangkan proyek ini.",
+      "winDetails": "Isi referensi kontrak klien dan tanggal kontrak untuk memenangkan proyek ini.",
       "earlierStageDate": "Tahap sebelumnya bertanggal setelah {{date}}. Ubah tanggal tahap itu dahulu.",
       "contractDateAfter": "Tanggal kontrak setelah {{date}}. Perbaiki tanggal kontrak dahulu.",
       "permission": "Anda tidak memiliki izin untuk mengubah status proyek ini.",

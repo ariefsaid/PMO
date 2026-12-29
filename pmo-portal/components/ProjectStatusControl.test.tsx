@@ -426,7 +426,7 @@ describe('ProjectStatusControl: a failed change reads in plain words (#1682)', (
       /Add a note when the reason is Other/, /Isi catatan jika alasannya Lainnya/],
     ['a long lost note', new AppError('the note is limited to 500 characters', 'P0001'), /Shorten the note to 500 characters/, /Persingkat catatan menjadi maksimal 500 karakter/],
     ['missing contract details', new AppError('customer contract ref and date are required to win', 'P0001'),
-      /Enter the customer contract reference and the contract date/, /Isi referensi kontrak pelanggan dan tanggal kontrak/],
+      /Enter the customer contract reference and the contract date/, /Isi referensi kontrak klien dan tanggal kontrak/],
     ['a value nobody senior set', new AppError(`this deal's contract value was not set by anyone senior to you, ${win}`, '42501'),
       /Ask your supervisor or a more senior reviewer/, /Minta atasan atau peninjau yang lebih senior/],
     ['a value with no author', new AppError(`this deal's contract value has no recorded author, ${win}`, '42501'),
