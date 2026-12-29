@@ -4,7 +4,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
   supabase: { rpc: vi.fn() },
 }));
 
-import { getProjectsMilestoneDates } from './milestones';
+import { getProjectsMilestoneDates, listCalendarPhases } from './milestones';
 import { supabase } from '@/src/lib/supabase/client';
 
 const rpcSpy = supabase.rpc as ReturnType<typeof vi.fn>;
@@ -68,5 +68,27 @@ describe('getProjectsMilestoneDates', () => {
   it('throws an AppError (code preserved) on RPC error', async () => {
     rpcSpy.mockReturnValue(rpcRows({ data: null, error: { message: 'boom', code: '42501' } }));
     await expect(getProjectsMilestoneDates(['p1'])).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
+describe('listCalendarPhases (#2995)', () => {
+  const window = { from: '2026-06-01', to: '2026-07-06' };
+  it('sends only the two window dates and maps the rows', async () => {
+    rpcSpy.mockReturnValue(rpcRows({
+      data: [
+        { id: 'm1', project_id: 'p1', name: 'Kickoff', target_date: '2026-06-12', done: false, project_name: 'Tower A long name', project_short_name: 'Tower A' },
+        { id: 'm2', project_id: 'p2', name: 'Handover', target_date: '2026-06-13', done: true, project_name: 'Depot', project_short_name: null },
+      ],
+      error: null,
+    }));
+    expect(await listCalendarPhases(window)).toEqual([
+      { id: 'm1', projectId: 'p1', name: 'Kickoff', targetDate: '2026-06-12', done: false, projectName: 'Tower A' },
+      { id: 'm2', projectId: 'p2', name: 'Handover', targetDate: '2026-06-13', done: true, projectName: 'Depot' },
+    ]);
+    expect(rpcSpy).toHaveBeenCalledExactlyOnceWith('calendar_phases', { p_from: '2026-06-01', p_to: '2026-07-06' });
+  });
+  it('throws an AppError (code preserved) on RPC error', async () => {
+    rpcSpy.mockReturnValue(rpcRows({ data: null, error: { message: 'boom', code: '42501' } }));
+    await expect(listCalendarPhases(window)).rejects.toMatchObject({ code: '42501' });
   });
 });

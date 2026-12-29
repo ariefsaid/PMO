@@ -44105,6 +44105,16 @@
     },
     {
       "schema": "public",
+      "name": "calendar_phases",
+      "arguments": "p_from date, p_to date",
+      "argumentNames": [
+        "p_from",
+        "p_to"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "calendar_tasks",
       "arguments": "p_from date, p_to date, p_project_id uuid DEFAULT NULL::uuid",
       "argumentNames": [

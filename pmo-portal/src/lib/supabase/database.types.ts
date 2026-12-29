@@ -32362,6 +32362,7 @@ export type Database = {
         }
         Returns: number
       }
+      calendar_phases: { Args: { p_from: string; p_to: string }; Returns: Json }
       calendar_tasks: {
         Args: { p_from: string; p_project_id?: string; p_to: string }
         Returns: Json

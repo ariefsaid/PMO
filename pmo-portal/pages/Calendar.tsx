@@ -10,8 +10,8 @@ import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { WorkCalendar } from '@/src/components/calendar/WorkCalendar';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
-import { useCalendarTasks, useMoveCalendarTask } from '@/src/hooks/useWorkCalendar';
-import { useProjectPickerOptions, useProjectsMilestoneDates } from '@/src/hooks/useProjects';
+import { useCalendarPhases, useCalendarTasks, useMoveCalendarTask } from '@/src/hooks/useWorkCalendar';
+import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOwnershipCacheSynced } from '@/src/hooks/useOwnershipCacheSync';
 import { routeTaskWrite } from '@/src/lib/adapterSeam/ownershipCache';
@@ -50,7 +50,7 @@ const PROJECT_PARAM = /^[\w-]{1,64}$/;
  * Calendar (#1982): what is due this week/month across every project the viewer can read. Tasks sit
  * on their due date, milestones on their target date. Dragging a task moves its due date through the
  * task repository, behind the same real-role edit gate as the task form; read-only roles cannot drag.
- * One tasks read per visible window and one milestone-dates read for all projects (no per-project fan-out).
+ * One tasks read and one phases read per visible window; neither waits for the project list (#2995).
  */
 const CalendarPage: React.FC = () => {
   const { t } = useTranslation('calendar');
@@ -87,31 +87,25 @@ const CalendarPage: React.FC = () => {
 
   const tasks = useCalendarTasks(window);
   const projects = useProjectPickerOptions();
-  const projectIds = useMemo(() => (projects.data ?? []).map((p) => p.id), [projects.data]);
-  const milestones = useProjectsMilestoneDates(projectIds, true, window);
+  const milestones = useCalendarPhases(window);
   const move = useMoveCalendarTask();
-  // C5: the phase reads are a chain (projects → milestone dates); either failure empties the grid's
-  // phases without an error of its own.
+  // C5: a failed phase read empties the grid's phases, and a failed project list empties the project filter; each is named.
   const projectRecovery = lookupRecovery(projects);
   const milestoneRecovery = lookupRecovery(milestones);
-  // Let the dependent read start itself when the project list recovers.
-  const phasesUnavailable = projectRecovery.visible || (projectIds.length > 0 && milestoneRecovery.visible);
-  const phasesRetrying = projects.isFetching || milestones.isFetching;
-  const retryPhases = () => {
-    if (phasesRetrying) return;
+  const phasesUnavailable = milestoneRecovery.visible;
+  const lookupsRetrying = projects.isFetching || milestones.isFetching;
+  const retryLookups = () => {
+    if (lookupsRetrying) return;
     if (projectRecovery.visible) projectRecovery.button.onClick();
-    else if (projectIds.length > 0) milestoneRecovery.button.onClick();
+    if (milestoneRecovery.visible) milestoneRecovery.button.onClick();
   };
 
   const currentUserId = currentUser?.id;
   const taskList = useMemo(() => tasks.data ?? [], [tasks.data]);
   const milestoneList = useMemo(() => milestones.data ?? [], [milestones.data]);
   // Move 1: the empty-month line waits for both reads to answer — work in flight is not "nothing
-  // due", and a failed phase read is unknown, not empty (its own warning already speaks). A milestone
-  // read with project ids and no data yet is in flight too.
-  const phasesPending = projects.isFetching || milestones.isFetching
-    || (!projects.isError && projects.data === undefined)
-    || (!milestones.isError && projectIds.length > 0 && milestones.data === undefined);
+  // due", and a failed phase read is unknown, not empty (its own warning already speaks).
+  const phasesPending = milestones.isFetching || (!milestones.isError && milestones.data === undefined);
   const emptyMonthPending = tasks.isFetching || !tasks.data || phasesPending;
 
   // One object until a fact changes: a new one makes the calendar draw every day of the month again (#3785).
@@ -130,13 +124,14 @@ const CalendarPage: React.FC = () => {
     ),
   }), [phasesUnavailable, emptyMonthPending, t]);
 
-  // Project names (a phase row holds only its id) and the project filter's choices.
+  // The project filter's choices. A phase brings its own project name, for when the list is late or failed.
   const projectOptions = useMemo(
     () => (projects.data ?? []).map((p) => ({ value: p.id, label: projectDisplayName(p) })),
     [projects.data],
   );
   const projectNames = useMemo(() => new Map(projectOptions.map((o) => [o.value, o.label])), [projectOptions]);
-  const projectName = useCallback((id: string) => projectNames.get(id), [projectNames]);
+  const phaseProjectNames = useMemo(() => new Map(milestoneList.map((m) => [m.projectId, m.projectName])), [milestoneList]);
+  const projectName = useCallback((id: string) => projectNames.get(id) ?? phaseProjectNames.get(id), [projectNames, phaseProjectNames]);
   // An id that is malformed, or not one of the viewer's projects once the list is known, is no filter.
   const project = projectParam && PROJECT_PARAM.test(projectParam) && (projects.data === undefined || projectNames.has(projectParam)) ? projectParam : '';
 
@@ -253,25 +248,24 @@ const CalendarPage: React.FC = () => {
         subtitleLine={finding}
         className={phone ? 'mb-0' : undefined}
       />
-      {/* C5 (DS calendar #1/#3): the month must not read as the whole plan. Phases come from two
-          further reads (the project list, then the milestone dates), so a failure there silently
-          deletes every phase from a complete-looking grid — name it and offer the retry. */}
-      {phasesUnavailable && (
+      {/* C5 (DS calendar #1/#3): the month must not read as the whole plan. Phases come from their own read,
+          so a failure there silently deletes every phase from a complete-looking grid — name it and offer the
+          retry. A failed project list empties the project filter; the same notice names that. */}
+      {(phasesUnavailable || projectRecovery.visible) && (
         <StatusNotice tone="warning" density="roomy" className="mb-3 flex-row flex-wrap items-center gap-2 text-foreground">
           <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
           <p className="min-w-0 flex-1">
-            {t(
-              'phasesUnavailable',
-              'Phases could not be loaded, so this calendar is missing them. Tasks are still shown.',
-            )}
+            {phasesUnavailable
+              ? t('phasesUnavailable', 'Phases could not be loaded, so this calendar is missing them. Tasks are still shown.')
+              : t('projectsUnavailable', 'The project list could not be loaded, so you cannot filter by project. Tasks and phases are still shown.')}
           </p>
           {/* aria-disabled, not disabled: a disabled button drops keyboard focus while the retry runs. */}
           <Button
             variant="outline"
             size="sm"
-            aria-disabled={phasesRetrying || undefined}
-            aria-busy={phasesRetrying || undefined}
-            onClick={retryPhases}
+            aria-disabled={lookupsRetrying || undefined}
+            aria-busy={lookupsRetrying || undefined}
+            onClick={retryLookups}
           >
             {t('retry', 'Retry')}
           </Button>

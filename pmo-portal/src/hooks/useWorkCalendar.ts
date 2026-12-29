@@ -3,7 +3,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { CalendarTask, TaskPatch } from '@/src/lib/db/tasks';
 import { useAuth } from '@/src/auth/useAuth';
 import { invalidateTaskProjections } from './taskQueryKeys';
-import { calendarTasksQuery } from '@/src/lib/routeQueries/useTasks';
+import { calendarPhasesQuery, calendarTasksQuery } from '@/src/lib/routeQueries/useTasks';
 
 /**
  * Dated tasks in a visible `[from, to)` window: org-wide, or one project. ONE read per window
@@ -15,6 +15,16 @@ export function useCalendarTasks(window: { from: string; to: string } | null, pr
   return useQuery<CalendarTask[]>({
     ...calendarTasksQuery(orgId, window, projectId),
     enabled: Boolean(orgId) && window !== null,
+    placeholderData: (previous) => previous, // keep the grid painted while the next window loads
+  });
+}
+
+/** Phases dated in the visible `[from, to)` window, across every open project. ONE read per window; it waits for no project list. */
+export function useCalendarPhases(window: { from: string; to: string }) {
+  const orgId = useAuth().currentUser?.org_id;
+  return useQuery({
+    ...calendarPhasesQuery(orgId, window),
+    enabled: Boolean(orgId),
     placeholderData: (previous) => previous, // keep the grid painted while the next window loads
   });
 }

@@ -1,4 +1,5 @@
 import { repositories } from '../repositories';
+import { projectKeys } from '@/src/hooks/projectQueryKeys';
 
 export const taskQuery = (orgId: string | undefined, id: string | undefined) => ({
   queryKey: ['tasks', orgId, 'one', id] as const,
@@ -17,4 +18,10 @@ export const orgProfilesQuery = (orgId: string | undefined) => ({
 export const calendarTasksQuery = (orgId: string | undefined, window: { from: string; to: string } | null, projectId?: string) => ({
   queryKey: ['calendar-tasks', orgId, projectId ?? 'all', window?.from, window?.to] as const,
   queryFn: () => repositories.task.listCalendar({ ...window!, projectId }),
+});
+
+/** Phases dated in a visible `[from, to)` window, org-wide. Under the milestone-dates prefix, so a phase write refreshes it. */
+export const calendarPhasesQuery = (orgId: string | undefined, window: { from: string; to: string }) => ({
+  queryKey: [...projectKeys.milestoneDates(orgId), 'calendar', window.from, window.to] as const,
+  queryFn: () => repositories.milestone.listCalendarPhases(window),
 });

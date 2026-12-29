@@ -31,6 +31,7 @@
     "sub": "Check your connection and try again."
   },
   "phasesUnavailable": "Phases could not be loaded, so this calendar is missing them. Tasks are still shown.",
+  "projectsUnavailable": "The project list could not be loaded, so you cannot filter by project. Tasks and phases are still shown.",
   "retry": "Retry",
   "scope": "Shows tasks and phases that have a date. Meetings are not shown.",
   "overdue": "Overdue",
