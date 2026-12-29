@@ -344,11 +344,12 @@ export class OpenRouterModelClient implements ModelClient {
             usage: { include: true },
           }),
         }),
-        signal: controller.signal,
+        // The caller's signal also covers reading the body, which happens after this method returns.
+        signal: params.signal ? AbortSignal.any([controller.signal, params.signal]) : controller.signal,
       });
     } catch (err) {
       throw new Error(
-        err instanceof Error && err.name === 'AbortError'
+        params.signal?.aborted || (err instanceof Error && err.name === 'AbortError')
           ? 'OpenRouter request timed out'
           : 'OpenRouter request failed',
       );

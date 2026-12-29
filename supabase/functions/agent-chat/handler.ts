@@ -42,6 +42,7 @@ import { loadOrgFeatureSwitches } from './featureResolution.ts';
 import { isAssistantEnabled } from './featureSwitches.ts';
 import { modeOf } from './toolMode.ts';
 import { createAiRunTelemetry, type AiRunTelemetry } from './aiTelemetry.ts';
+import { limitModelClient } from './runTimeLimit.ts';
 import type { AgentEvent, AgentRunStatus } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 import type { AgentChatRequest } from '../../../pmo-portal/src/lib/agent/runtime/transport.ts';
 import type { ModelMessage } from '../_shared/modelClient.ts';
@@ -89,6 +90,8 @@ export function requestLanguage(context: { language?: unknown } | undefined | nu
  *       pre-remediation behavior for this path).
  *   (4) tool-use loop — up to MAX_TOOL_ROUNDS (AC-AR-001, AC-AR-004)
  *   (5) 502 UPSTREAM_ERROR — model call throws; error scrubbed (AC-AR-005)
+ *   (6) TIMED_OUT — deps.signal aborted (automation time limit, #2314); checked between steps
+ *       and during every model call
  */
 export async function* agentChatHandler(
   req: AgentChatRequest,
@@ -134,7 +137,10 @@ export async function* agentChatHandler(
     ...(req.context?.route ? { route: req.context.route } : {}),
   });
   const creditHolds: string[] = [];
-  const aiDeps = { ...deps, ai, creditHolds, toolMode };
+  const aiDeps = {
+    ...deps, ai, creditHolds, toolMode,
+    ...(deps.signal ? { modelClient: limitModelClient(deps.modelClient, deps.signal) } : {}),
+  };
   try {
     yield* withAiTrace(withPersistence(agentChatHandlerInner(req, aiDeps, runId, persist), persist, runId), ai);
   } finally {
