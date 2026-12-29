@@ -24,7 +24,7 @@ do $$ declare t record; begin
     execute format('delete from public.%I where org_id in (%L, %L)', t.relname,
                    'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-00000000000b');
   end loop;
-  delete from storage.objects where id = 'a6120000-0000-4000-8000-000000000f92';
+  delete from storage.objects where name like 'a6120000-0000-4000-8000-00000000000a/%';
   delete from public.organizations where id in ('a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-00000000000b');
   delete from auth.refresh_tokens where user_id = 'a6120000-0000-4000-8000-0000000000b1';  -- B's sign-in leaves these behind
   delete from auth.sessions where user_id = 'a6120000-0000-4000-8000-0000000000b1';
@@ -280,7 +280,7 @@ insert into public.client_requisition_lines (id, org_id, requisition_id, line_no
 values ('a6120000-0000-4000-8000-000000000202', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000201', 1, (select id from public.stock_items where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), 1, 1, 'each');
 insert into public.client_requisition_events (id, org_id, requisition_id, kind) values ('a6120000-0000-4000-8000-000000000203', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000201', 'created');
 insert into public.client_requisition_pickups (id, org_id, requisition_id, line_id, quantity, picked_up_on, warehouse_id, stock_document_id, recorded_by)
-values ('a6120000-0000-4000-8000-000000000204', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000201', 'a6120000-0000-4000-8000-000000000202', 1, current_date, 'a6120000-0000-4000-8000-0000000002f1', 'a6120000-0000-4000-8000-0000000002f2', (select id from public.profiles where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1));
+values ('a6120000-0000-4000-8000-000000000204', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000201', 'a6120000-0000-4000-8000-000000000202', 1, current_date, (select id from public.stock_warehouses where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), (select id from public.stock_documents where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), (select id from public.profiles where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1));
 insert into public.consumable_usage_standards (id, org_id, item_id, work_unit, qty_per_unit) values ('a6120000-0000-4000-8000-000000000205', 'a6120000-0000-4000-8000-00000000000a', (select id from public.stock_items where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), 'iso', 1);
 insert into public.work_order_consumable_plan_lines (id, org_id, work_order_id, item_id) values ('a6120000-0000-4000-8000-000000000206', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000d2', (select id from public.stock_items where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1));
 insert into public.crew_tool_lines (id, org_id, crew_id, name, held_qty) values ('a6120000-0000-4000-8000-000000000207', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000101', 'iso tool', 1);
@@ -292,12 +292,12 @@ values ('a6120000-0000-4000-8000-000000000210', 'a6120000-0000-4000-8000-0000000
 insert into public.quantity_change_request_lines (id, org_id, request_id, boq_item_id, requested_quantity, reason, trigger_kind, trigger_figure, base_quantity, base_version_no)
 values ('a6120000-0000-4000-8000-000000000211', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000210', 'a6120000-0000-4000-8000-0000000000d3', 2, 'iso', 'forecast', 1, 1, 1);
 insert into public.quantity_change_request_events (id, org_id, request_id, action) values ('a6120000-0000-4000-8000-000000000212', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000210', 'created');
-insert into public.quantity_change_request_files (id, org_id, request_id, kind, file_path) values ('a6120000-0000-4000-8000-000000000213', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000210', 'supporting', 'iso/none/none/none.pdf');
+insert into public.quantity_change_request_files (id, org_id, request_id, kind, file_path, storage_object_id) values ('a6120000-0000-4000-8000-000000000213', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000210', 'supporting', 'a6120000-0000-4000-8000-00000000000a/iso.pdf', 'a6120000-0000-4000-8000-000000000f93');
 insert into public.quantity_forecasts (id, org_id, boq_item_id, quantity) values ('a6120000-0000-4000-8000-000000000214', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000d3', 1);
 insert into public.subcontract_backcharges (id, org_id, vendor_company_id, project_id, currency, amount, reason_code, created_by)
 values ('a6120000-0000-4000-8000-000000000215', 'a6120000-0000-4000-8000-00000000000a', (select id from public.companies where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), (select project_id from public.work_orders where id = 'a6120000-0000-4000-8000-0000000000d2'), 'IDR', 1, 'other', (select id from public.profiles where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1));
 insert into public.subcontract_certificates (id, org_id, procurement_id, po_id, project_id, work_order_id, vendor_company_id, currency, period_start, period_end, prepared_by)
-values ('a6120000-0000-4000-8000-000000000216', 'a6120000-0000-4000-8000-00000000000a', (select id from public.procurements where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), 'a6120000-0000-4000-8000-0000000002f3', (select project_id from public.work_orders where id = 'a6120000-0000-4000-8000-0000000000d2'), 'a6120000-0000-4000-8000-0000000000d2', (select id from public.companies where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), 'IDR', '2026-03-01', '2026-03-31', (select id from public.profiles where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1));
+values ('a6120000-0000-4000-8000-000000000216', 'a6120000-0000-4000-8000-00000000000a', (select id from public.procurements where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), (select id from public.purchase_orders where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), (select project_id from public.work_orders where id = 'a6120000-0000-4000-8000-0000000000d2'), 'a6120000-0000-4000-8000-0000000000d2', (select id from public.companies where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), 'IDR', '2026-03-01', '2026-03-31', (select id from public.profiles where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1));
 insert into public.subcontract_certificate_claims (id, org_id, certificate_id, work_order_id, work_date, work_order_line_id, crew_id, boq_item_id, quantity)
 values ('a6120000-0000-4000-8000-000000000217', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000216', 'a6120000-0000-4000-8000-0000000000d2', '2026-03-10', 'a6120000-0000-4000-8000-0000000000d4', 'a6120000-0000-4000-8000-000000000101', 'a6120000-0000-4000-8000-0000000000d3', 1);
 insert into public.subcontract_certificate_lines (id, org_id, certificate_id, boq_item_id, item_code, unit, measured_quantity, rate, po_rate)
@@ -306,11 +306,14 @@ insert into public.subcontractor_rate_lines (id, org_id, vendor_company_id, boq_
 values ('a6120000-0000-4000-8000-000000000219', 'a6120000-0000-4000-8000-00000000000a', (select id from public.companies where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), 'a6120000-0000-4000-8000-0000000000d3', 'each', 1, 'IDR', '2026-03-01', 1);
 insert into public.third_party_inspections (id, org_id, work_order_id, project_id, title, planned_date)
 values ('a6120000-0000-4000-8000-00000000021a', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000d2', (select project_id from public.work_orders where id = 'a6120000-0000-4000-8000-0000000000d2'), 'iso inspection', current_date);
-insert into public.third_party_inspection_files (id, org_id, inspection_id, file_path)
-values ('a6120000-0000-4000-8000-00000000021b', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-00000000021a', 'iso/none/none/none.pdf');
+insert into public.third_party_inspection_files (id, org_id, inspection_id, file_path, storage_object_id)
+values ('a6120000-0000-4000-8000-00000000021b', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-00000000021a', 'a6120000-0000-4000-8000-00000000000a/iso.pdf', 'a6120000-0000-4000-8000-000000000f94');
 insert into public.work_order_section_material_plan (id, org_id, work_order_id, section_id, item_id, quantity) values ('a6120000-0000-4000-8000-00000000021c', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000d2', 'a6120000-0000-4000-8000-0000000000d7', (select id from public.stock_items where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1), 1);
 insert into public.work_order_section_readiness_events (id, org_id, work_order_id, section_id, readiness) values ('a6120000-0000-4000-8000-00000000021d', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000d2', 'a6120000-0000-4000-8000-0000000000d7', 'not_ready');
 -- Give the new evidence table an A row so the cross-organization probes exercise it.
+insert into storage.objects (id, bucket_id, name) values
+  ('a6120000-0000-4000-8000-000000000f93', 'quantity-change-files', 'a6120000-0000-4000-8000-00000000000a/iso.pdf'),
+  ('a6120000-0000-4000-8000-000000000f94', 'inspection-reports', 'a6120000-0000-4000-8000-00000000000a/iso.pdf');
 insert into storage.objects (id, bucket_id, name)
 select 'a6120000-0000-4000-8000-000000000f92', 'incident-files',
        org_id::text || '/' || id::text || '/a6120000-0000-4000-8000-000000000f91/photo.jpg'
@@ -446,7 +449,7 @@ insert into public.labour_cost_classes (id, org_id, code, name)
   select 'a6120000-0000-4000-8000-00000000030f', 'a6120000-0000-4000-8000-00000000000a', 'isolation_class', 'Isolation class' from _iso_a;
 insert into public.labour_cost_rates (id, org_id, subject_kind, person_id, class_id, basis, amount, effective_from)
   select 'a6120000-0000-4000-8000-000000000310', 'a6120000-0000-4000-8000-00000000000a',
-         'person', person, 'a6120000-0000-4000-8000-00000000030f', 'hourly', 1, current_date from _iso_a;
+         'person', profile, 'a6120000-0000-4000-8000-00000000030f', 'hourly', 1, current_date from _iso_a;
 insert into public.leave_types (id, org_id, name)
   select 'a6120000-0000-4000-8000-000000000311', 'a6120000-0000-4000-8000-00000000000a', 'Isolation leave' from _iso_a;
 insert into public.leave_requests (id, org_id, person_id, leave_type_id, start_date, end_date, entered_by)
@@ -628,9 +631,6 @@ insert into public.owner_material_reconciliation (org_id, section_id, step_id, c
 insert into public.owner_material_reconciliation_events (id, org_id, section_id, step_id, changed_by)
   select 'a6120000-0000-4000-8000-000000000364', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000d7',
          (select id from public.owner_material_reconciliation_steps where org_id = 'a6120000-0000-4000-8000-00000000000a' order by position limit 1), profile from _iso_a;
-insert into public.owner_material_movement_links (org_id, document_id, stock_line_id, section_material_plan_id, item_id, stage)
-  select l.org_id, l.document_id, l.id, 'a6120000-0000-4000-8000-00000000021c', l.item_id, 'received'
-    from public.stock_document_lines l where l.org_id = 'a6120000-0000-4000-8000-00000000000a' order by l.id limit 1;
 -- 2788 (#3025): the seed org carries no vendor tax numbers. Give A one, on A's first company, so the
 -- by-id read and update probes run instead of skipping.
 insert into public.company_tax_numbers (company_id, org_id, tax_number)
@@ -666,6 +666,286 @@ insert into public.work_order_cost_category_maps (id, org_id, budget_category, c
   values ('a6120000-0000-4000-8000-00000000036b', 'a6120000-0000-4000-8000-00000000000a', 'Materials',
           'a6120000-0000-4000-8000-00000000036a', '-infinity')
   on conflict do nothing;
+-- One record for every other kind of table, so that no by-id read or update check skips (#2960). Parents are A's own
+-- rows, and a row that the seed copy already brought wins. Queue, reminder and connection rows hold a finished state: no background job may act on this company.
+\set a '''a6120000-0000-4000-8000-00000000000a'''
+create function pg_temp.first_id(p_table text, p_offset int default 0) returns uuid language plpgsql as $$
+declare v uuid; begin
+  execute format('select id from public.%I where org_id = %L order by id limit 1 offset %s', p_table, 'a6120000-0000-4000-8000-00000000000a', p_offset) into v;
+  return v;
+end $$;
+insert into public.alert_send_log (error_code, last_sent_at, delivered_at, id, org_id)
+  values ('iso', now(), now(), 'a6120000-0000-4000-8000-00000000400d', :a) on conflict do nothing;
+insert into public.attendance_second_records (id, org_id, worker_id, work_order_id, work_date, status, hours)
+  values ('a6120000-0000-4000-8000-00000000401d', :a, pg_temp.first_id('people'), pg_temp.first_id('work_orders'), date '2026-12-01', 'present', 4) on conflict do nothing;
+insert into public.billing_stage_templates (id, org_id, project_id, position, name)
+  values ('a6120000-0000-4000-8000-00000000403d', :a, pg_temp.first_id('projects'), 1, 'iso') on conflict do nothing;
+insert into public.billing_stage_template_documents (id, org_id, template_id, position, name)
+  values ('a6120000-0000-4000-8000-00000000402d', :a, pg_temp.first_id('billing_stage_templates'), 1, 'iso') on conflict do nothing;
+insert into public.boq_quantity_versions (id, org_id, boq_item_id, version_no, quantity, source)
+  values ('a6120000-0000-4000-8000-00000000404d', :a, pg_temp.first_id('boq_items'), 1, 1, 'baseline') on conflict do nothing;
+insert into public.budget_archive_requests (id, org_id, project_id, budget_version_id, requested_by, cancel_erp)
+  values ('a6120000-0000-4000-8000-00000000406d', :a, pg_temp.first_id('projects'), pg_temp.first_id('budget_versions'), pg_temp.first_id('profiles'), false) on conflict do nothing;
+insert into public.budget_archive_cancel_intents (id, org_id, request_id, project_id, budget_version_id, source_mirror_id, actor_user_id, fiscal_year, erp_budget_name, activated_at_witness, state, source_kind)
+  values ('a6120000-0000-4000-8000-00000000405d', :a, pg_temp.first_id('budget_archive_requests'), pg_temp.first_id('projects'), pg_temp.first_id('budget_versions'), 'a6120000-0000-4000-8000-000000004057', pg_temp.first_id('profiles'), 'iso', 'iso', timestamptz '2026-12-01 00:00+00', 'complete', 'legacy') on conflict do nothing;
+insert into public.budget_distribution_plans (budget_version_id, org_id, method, basis)
+  values (pg_temp.first_id('budget_versions'), :a, 'by_days', '{}') on conflict do nothing;
+insert into public.budget_occupant_consents (id, org_id, project_id, fiscal_year, erp_account, erp_budget_name, consented_by)
+  values ('a6120000-0000-4000-8000-00000000408d', :a, pg_temp.first_id('projects'), 'iso', 'iso', 'iso', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.budget_version_account_erp_mirror (id, org_id, budget_version_id, fiscal_year, erp_account, push_state)
+  values ('a6120000-0000-4000-8000-00000000409d', :a, pg_temp.first_id('budget_versions'), 'iso', 'iso', 'pushed') on conflict do nothing;
+insert into public.budget_version_document_links (id, org_id, budget_version_id, ms_drive_id, ms_item_id, ms_web_url, ms_item_name, ms_item_kind, ms_linked_by)
+  values ('a6120000-0000-4000-8000-0000000040ad', :a, pg_temp.first_id('budget_versions'), 'iso', 'iso', 'https://separation.invalid/iso', 'iso', 'file', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.budget_year_distributions (id, org_id, budget_version_id, category, fiscal_year, ordinal, amount, method)
+  values ('a6120000-0000-4000-8000-0000000040bd', :a, pg_temp.first_id('budget_versions'), 'Labor', 'iso', 1, 1, 'by_days') on conflict do nothing;
+insert into public.progress_claims (id, org_id, project_id, kind, currency, gross_amount, created_by)
+  values ('a6120000-0000-4000-8000-0000000046dd', :a, pg_temp.first_id('projects'), 'progress', 'IDR', 1, pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.claim_billing_stages (id, org_id, claim_id, project_id, position, name, client_side)
+  select 'a6120000-0000-4000-8000-0000000040dd', :a, pg_temp.first_id('progress_claims'), pg_temp.first_id('projects'), 1, 'iso', false
+  where not exists (select 1 from public.claim_billing_stages where org_id = :a);
+insert into public.claim_billing_stage_documents (id, org_id, stage_id, claim_id, position, name, required)
+  values ('a6120000-0000-4000-8000-0000000040cd', :a, pg_temp.first_id('claim_billing_stages'), pg_temp.first_id('progress_claims'), 1, 'iso', false) on conflict do nothing;
+insert into public.contract_rate_assignees (id, org_id, project_id, line_key, user_id, effective_from, created_by)
+  values ('a6120000-0000-4000-8000-0000000040fd', :a, pg_temp.first_id('projects'), 'a6120000-0000-4000-8000-0000000040f0', pg_temp.first_id('profiles'), date '2026-12-01', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.contract_rate_lines (id, org_id, project_id, line_key, version, kind, label, unit, rate, effective_from, created_by)
+  values ('a6120000-0000-4000-8000-00000000410d', :a, pg_temp.first_id('projects'), 'a6120000-0000-4000-8000-000000004100', 1, 'labour', 'iso', 'hour', 1, date '2026-12-01', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.cost_attribution_rules (id, org_id, rule_key, version, name, match_account, effective_from, specificity)
+  values ('a6120000-0000-4000-8000-00000000412d', :a, 'a6120000-0000-4000-8000-000000004120', 1, 'iso', 'iso', date '2026-12-01', 1) on conflict do nothing;
+insert into public.cost_attribution_rule_targets (rule_id, org_id, position, project_id, percent)
+  values (pg_temp.first_id('cost_attribution_rules'), :a, 1, pg_temp.first_id('projects'), 1) on conflict do nothing;
+insert into public.credit_reservations (id, org_id, amount, released_at)
+  values ('a6120000-0000-4000-8000-00000000413d', :a, 1, now()) on conflict do nothing;
+insert into public.credits (id, org_id, amount, grant_source)
+  values ('a6120000-0000-4000-8000-00000000414d', :a, 1, 'plan_allowance') on conflict do nothing;
+insert into public.equipment_downtime_proofs (id, org_id, asset_id, proof_date, file_name, file_path)
+  values ('a6120000-0000-4000-8000-00000000415d', :a, pg_temp.first_id('equipment_assets'), date '2026-12-01', 'iso', 'iso') on conflict do nothing;
+insert into public.equipment_rental_checks (id, org_id, asset_id, period_from, period_to, included_unproven_reason, deduction, expected_amount)
+  values ('a6120000-0000-4000-8000-00000000416d', :a, pg_temp.first_id('equipment_assets'), date '2026-12-01', date '2026-12-01', 'iso', 1, 1) on conflict do nothing;
+insert into public.equipment_rental_terms (id, org_id, asset_id, vendor_id, rate, basis, currency, rented_from)
+  values ('a6120000-0000-4000-8000-00000000417d', :a, pg_temp.first_id('equipment_assets'), pg_temp.first_id('companies'), 1, 'hour', 'IDR', date '2026-12-01') on conflict do nothing;
+insert into public.equipment_status_days (id, org_id, asset_id, status_date, status)
+  values ('a6120000-0000-4000-8000-00000000418d', :a, pg_temp.first_id('equipment_assets'), date '2026-12-01', 'ready') on conflict do nothing;
+insert into public.equipment_status_history (id, org_id, asset_id, status_date, new_status) overriding system value
+  values (4000000000001, :a, pg_temp.first_id('equipment_assets'), date '2026-12-01', 'iso') on conflict do nothing;
+insert into public.erp_account_mirror (id, org_id, company, erp_name, account_name, root_type, report_type, is_group, account_currency, lft, rgt, refresh_id)
+  values ('a6120000-0000-4000-8000-0000000041ad', :a, 'iso', 'iso', 'iso', 'Asset', 'Balance Sheet', false, 'IDR', 1, 1, 'a6120000-0000-4000-8000-0000000041ab') on conflict do nothing;
+insert into public.erp_ap_aging_snapshot (id, org_id, snapshot_id)
+  values ('a6120000-0000-4000-8000-0000000041bd', :a, 'a6120000-0000-4000-8000-0000000041bc') on conflict do nothing;
+insert into public.erp_ar_aging_snapshot (id, org_id, snapshot_id)
+  values ('a6120000-0000-4000-8000-0000000041cd', :a, 'a6120000-0000-4000-8000-0000000041cc') on conflict do nothing;
+insert into public.erp_purchase_documents (id, org_id, erp_doctype, erp_name, erp_docstatus, erp_modified)
+  values ('a6120000-0000-4000-8000-0000000042dd', :a, 'Purchase Order', 'iso', 1, 'iso') on conflict do nothing;
+insert into public.erp_capture_invoice_assignments (id, org_id, binding_id, source_document_id, request_id, payload_digest, decision, project_id, actor_id)
+  values ('a6120000-0000-4000-8000-0000000041dd', :a, pg_temp.first_id('external_org_bindings'), pg_temp.first_id('erp_purchase_documents'), 'a6120000-0000-4000-8000-0000000041d5', 'iso', 'project', pg_temp.first_id('projects'), pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.erp_connect_census (org_id, binding_id, external_tier, kind, pmo_count)
+  values (:a, pg_temp.first_id('external_org_bindings'), 'iso', 'party', 1) on conflict do nothing;
+insert into public.erp_connect_runs (id, org_id, binding_id, external_tier, state, finished_at)
+  values ('a6120000-0000-4000-8000-00000000420d', :a, pg_temp.first_id('external_org_bindings'), 'iso', 'ready', timestamptz '2026-12-01 00:00+00') on conflict do nothing;
+insert into public.erp_connect_proposals (id, org_id, binding_id, external_tier, kind, outcome, identity, state)
+  values ('a6120000-0000-4000-8000-0000000041fd', :a, pg_temp.first_id('external_org_bindings'), 'iso', 'party', 'review', 'iso', 'dismissed') on conflict do nothing;
+insert into public.erp_connect_staged (run_id, org_id, kind, external_id, row)
+  values (pg_temp.first_id('erp_connect_runs'), :a, 'party', 'iso', '{}') on conflict do nothing;
+insert into public.erp_employees (id, org_id)
+  values ('a6120000-0000-4000-8000-00000000422d', :a) on conflict do nothing;
+insert into public.erp_financial_statement_dirty_date (org_id, company, posting_date, revision)
+  values (:a, 'iso', date '2026-12-01', 1) on conflict do nothing;
+insert into public.erp_financial_statement_published_context (org_id, company, snapshot_id, source_generation, context)
+  values (:a, 'iso', 'a6120000-0000-4000-8000-00000000424c', 'a6120000-0000-4000-8000-00000000424c', '{}') on conflict do nothing;
+insert into public.erp_financial_statement_report_batch (org_id, batch_id, started_at, context, dirty_revision_cutoff)
+  values (:a, 'a6120000-0000-4000-8000-00000000425e', timestamptz '2026-12-01 00:00+00', '{}', 1) on conflict do nothing;
+insert into public.erp_financial_statement_report_pending (org_id, batch_id, statement, period_kind, current_start, current_end, prior_start, prior_end, side, ordinal)
+  values (:a, (select batch_id from public.erp_financial_statement_report_batch where org_id = :a order by batch_id limit 1), 'trial_balance', 'month', date '2026-12-01', date '2026-12-01', date '2026-12-01', date '2026-12-01', 'current', 1) on conflict do nothing;
+insert into public.erp_financial_statement_snapshot (id, org_id, company, snapshot_id, source_generation, statement, scope_kind, view_kind, period_kind, current_start, current_end, prior_start, prior_end, currency, as_of, payload, has_activity, display_precision, display_rounding_method)
+  values ('a6120000-0000-4000-8000-00000000427d', :a, 'iso', 'a6120000-0000-4000-8000-00000000427c', 'a6120000-0000-4000-8000-00000000427c', 'trial_balance', 'company', 'account_breakdown', 'month', date '2026-12-01', date '2026-12-01', date '2026-12-01', date '2026-12-01', 'IDR', timestamptz '2026-12-01 00:00+00', '{"rows": []}', false, 1, 'Commercial Rounding') on conflict do nothing;
+insert into public.erp_gl_entry_mirror (id, org_id, erp_name, account, erp_modified)
+  values ('a6120000-0000-4000-8000-00000000428d', :a, 'iso', 'iso', 'iso') on conflict do nothing;
+insert into public.erp_journal_line_links (id, org_id, procurement_id, erp_doctype, voucher_no, project_id, account)
+  values ('a6120000-0000-4000-8000-00000000429d', :a, pg_temp.first_id('procurements'), 'iso', 'iso', pg_temp.first_id('projects'), 'iso') on conflict do nothing;
+insert into public.erp_payment_ledger_mirror (id, org_id, erp_name, account, erp_modified)
+  values ('a6120000-0000-4000-8000-0000000042ad', :a, 'iso', 'iso', 'iso') on conflict do nothing;
+insert into public.erp_purchase_captures (procurement_id, org_id, binding_id, request_id, payload, kind, stage, captured_by)
+  values (pg_temp.first_id('procurements'), :a, pg_temp.first_id('external_org_bindings'), 'a6120000-0000-4000-8000-0000000042b5', '{}', 'order', 'draft', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.erp_purchase_document_marks (erp_purchase_document_id, org_id, note)
+  values (pg_temp.first_id('erp_purchase_documents'), :a, 'iso') on conflict do nothing;
+insert into public.erp_statement_change_state (org_id, binding_id, activated_at, company, binding_context, next_nightly_date)
+  values (:a, pg_temp.first_id('external_org_bindings'), timestamptz '2026-12-01 00:00+00', 'iso', '{}', date '2026-12-01') on conflict do nothing;
+insert into public.erp_statement_nightly_obligation (org_id, local_date, timezone, due_at, published_generation, completed_at)
+  values (:a, date '2026-12-01', 'Asia/Jakarta', timestamptz '2026-12-01 00:00+00', 'a6120000-0000-4000-8000-0000000042f1', timestamptz '2026-12-01 00:00+00') on conflict do nothing;
+insert into public.erp_statement_pass_run (org_id, completed_at)
+  values (:a, timestamptz '2026-12-01 00:00+00') on conflict do nothing;
+insert into public.erp_sweep_full_run (org_id, completed_at)
+  values (:a, timestamptz '2026-12-01 00:00+00') on conflict do nothing;
+insert into public.erp_sweep_lock (org_id, locked_until, holder)
+  values (:a, timestamptz '2026-12-01 00:00+00', 'a6120000-0000-4000-8000-00000000432e') on conflict do nothing;
+insert into public.external_command_outbox (id, org_id, domain, pmo_record_id, idempotency_key, external_tier, operation, state)
+  values ('a6120000-0000-4000-8000-00000000439d', :a, 'iso', 'iso', 'iso', 'iso', 'create', 'confirmed') on conflict do nothing;
+insert into public.erpnext_payment_inflight_bills (id, org_id, bill_name, outbox_id)
+  values ('a6120000-0000-4000-8000-00000000433d', :a, 'iso', pg_temp.first_id('external_command_outbox')) on conflict do nothing;
+insert into public.error_events (id, fn, error_code, org_id, notified_at)
+  values ('a6120000-0000-4000-8000-00000000434d', 'iso', 'iso', :a, now()) on conflict do nothing;
+insert into public.expense_account_map (id, org_id, account_key, erp_account)
+  values ('a6120000-0000-4000-8000-00000000435d', :a, 'employee_payable', 'iso') on conflict do nothing;
+insert into public.expense_advance_returns (id, org_id, advance_id, amount, recorded_by, returned_on)
+  values ('a6120000-0000-4000-8000-00000000436d', :a, pg_temp.first_id('expense_claims'), 1, pg_temp.first_id('profiles'), date '2026-12-01') on conflict do nothing;
+insert into public.expense_claim_files (id, org_id, claim_id, file_path)
+  values ('a6120000-0000-4000-8000-00000000437d', :a, pg_temp.first_id('expense_claims'), 'iso') on conflict do nothing;
+insert into public.expense_posting_erp_mirror (id, org_id, claim_id, posting, posting_identity, state_stamp, push_state)
+  values ('a6120000-0000-4000-8000-00000000438d', :a, pg_temp.first_id('expense_claims'), 'approval', (select id || ':approval' from public.expense_claims where org_id = :a order by id limit 1), timestamptz '2026-12-01 00:00+00', 'pushed') on conflict do nothing;
+insert into public.external_domain_ownership (id, org_id, external_tier, domain)
+  values ('a6120000-0000-4000-8000-0000000043ad', :a, 'iso', 'iso') on conflict do nothing;
+insert into public.external_master_records (id, org_id, external_tier, kind, external_id, name, source_write_date)
+  values ('a6120000-0000-4000-8000-0000000043bd', :a, 'iso', 'company', 'iso', 'iso', 'iso') on conflict do nothing;
+insert into public.external_project_bindings (id, org_id, project_id, external_tier, external_container_id)
+  values ('a6120000-0000-4000-8000-0000000043cd', :a, pg_temp.first_id('projects'), 'iso', 'iso') on conflict do nothing;
+insert into public.external_ref_lineage (id, org_id, domain, pmo_record_id, superseded_external_record_id, reason)
+  values ('a6120000-0000-4000-8000-0000000043dd', :a, 'iso', 'iso', 'iso', 'cancelled') on conflict do nothing;
+insert into public.external_reference_items (id, org_id, pmo_record_id)
+  values ('a6120000-0000-4000-8000-0000000043ed', :a, 'iso') on conflict do nothing;
+insert into public.external_refs (id, org_id, domain, pmo_record_id, external_tier, external_record_id)
+  values ('a6120000-0000-4000-8000-0000000043fd', :a, 'iso', 'iso', 'iso', 'iso') on conflict do nothing;
+insert into public.external_sync_watermarks (id, org_id, external_tier, domain)
+  values ('a6120000-0000-4000-8000-00000000440d', :a, 'iso', 'iso') on conflict do nothing;
+insert into public.fx_rates (id, org_id, rate_date, rate)
+  values ('a6120000-0000-4000-8000-00000000441d', :a, date '2026-12-01', 16000) on conflict do nothing;
+insert into public.imprest_cash_counts (id, org_id, float_id, counted_amount, book_amount, variance, counted_by)
+  values ('a6120000-0000-4000-8000-00000000442d', :a, pg_temp.first_id('imprest_floats'), 1, 1, 0, pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.imprest_plans (id, org_id, float_id, month, author_id)
+  values ('a6120000-0000-4000-8000-00000000444d', :a, pg_temp.first_id('imprest_floats'), date '2026-12-01', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.imprest_plan_lines (id, org_id, plan_id, budget_category, planned_amount)
+  values ('a6120000-0000-4000-8000-00000000443d', :a, pg_temp.first_id('imprest_plans'), 'Labor', 1) on conflict do nothing;
+insert into public.imprest_replenishments (id, org_id, float_id, kind, number, amount, requested_by)
+  values ('a6120000-0000-4000-8000-00000000446d', :a, pg_temp.first_id('imprest_floats'), 'replenishment', 'iso', 1, pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.imprest_posting_erp_mirror (id, org_id, replenishment_id, posting_identity, state_stamp, push_state)
+  values ('a6120000-0000-4000-8000-00000000445d', :a, pg_temp.first_id('imprest_replenishments'), (select id || ':replenishment' from public.imprest_replenishments where org_id = :a order by id limit 1), timestamptz '2026-12-01 00:00+00', 'pushed') on conflict do nothing;
+insert into public.incoming_payment_allocations (id, org_id, incoming_payment_id, sales_invoice_id, amount, cash_amount, withheld_amount, currency, request_id)
+  values ('a6120000-0000-4000-8000-00000000448d', :a, pg_temp.first_id('incoming_payments'), pg_temp.first_id('sales_invoices'), 1, 1, 0, 'IDR', 'a6120000-0000-4000-8000-000000004485') on conflict do nothing;
+insert into public.labour_class_assignments (id, org_id, worker_id, class_id, effective_from)
+  values ('a6120000-0000-4000-8000-00000000449d', :a, pg_temp.first_id('people'), pg_temp.first_id('labour_cost_classes'), date '2026-12-01') on conflict do nothing;
+insert into public.m365_org_apps (org_id, tenant_id, client_id, secret_ref, validated_at)
+  values (:a, 'a6120000-0000-4000-8000-0000000044b1', 'a6120000-0000-4000-8000-0000000044b2', 'iso', timestamptz '2026-12-01 00:00+00') on conflict do nothing;
+insert into public.m365_pkce_states (id, org_id, user_id, code_verifier, state, expires_at)
+  values ('a6120000-0000-4000-8000-0000000044cd', :a, pg_temp.first_id('profiles'), 'iso', 'iso', timestamptz '2999-01-01 00:00+00') on conflict do nothing;
+insert into public.m365_record_folder_sweeps (org_id, actor_id, state, counts)
+  values (:a, pg_temp.first_id('profiles'), 'complete', '{}') on conflict do nothing;
+insert into public.manpower_needs (id, org_id, project_id, discipline_id, headcount, needed_by)
+  values ('a6120000-0000-4000-8000-0000000044fd', :a, pg_temp.first_id('projects'), pg_temp.first_id('cost_disciplines'), 1, date '2026-12-01') on conflict do nothing;
+insert into public.manpower_need_people (id, org_id, need_id, person_id)
+  values ('a6120000-0000-4000-8000-0000000044ed', :a, pg_temp.first_id('manpower_needs'), pg_temp.first_id('people')) on conflict do nothing;
+insert into public.medical_releases (id, org_id, person_id, release_date, entered_by, decider_id)
+  values ('a6120000-0000-4000-8000-00000000450d', :a, pg_temp.first_id('people'), date '2026-12-01', pg_temp.first_id('profiles'), pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.meeting_access_grants (id, org_id, meeting_id, user_id)
+  values ('a6120000-0000-4000-8000-00000000451d', :a, pg_temp.first_id('meetings'), pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.ms_graph_connections (id, org_id, user_id, entra_tenant_id, refresh_token_ciphertext, key_id, status)
+  values ('a6120000-0000-4000-8000-00000000452d', :a, pg_temp.first_id('profiles'), 'iso', decode(repeat('00', 28), 'hex'), 'iso', 'revoked') on conflict do nothing;
+insert into public.odoo_ledger_census_seen (org_id, run_at, line_id)
+  values (:a, timestamptz '2026-12-01 00:00+00', 1) on conflict do nothing;
+insert into public.odoo_ledger_checks (id, org_id, cutoff, status)
+  values ('a6120000-0000-4000-8000-00000000454d', :a, timestamptz '2026-12-01 00:00+00', 'matches') on conflict do nothing;
+insert into public.odoo_revenue_census_seen (org_id, domain, run_at, external_ref)
+  values (:a, 'sales-invoice', timestamptz '2026-12-01 00:00+00', 'iso') on conflict do nothing;
+insert into public.odoo_stock_cost_census_seen (org_id, run_at, line_id)
+  values (:a, timestamptz '2026-12-01 00:00+00', 1) on conflict do nothing;
+insert into public.odoo_stock_cost_checks (id, org_id, cutoff, status)
+  values ('a6120000-0000-4000-8000-00000000457d', :a, timestamptz '2026-12-01 00:00+00', 'matches') on conflict do nothing;
+insert into public.stock_document_lines (id, org_id, document_id, line_no, item_id, quantity)
+  values ('a6120000-0000-4000-8000-0000000047bd', :a, pg_temp.first_id('stock_documents'), 9001, (select item_id from public.work_order_section_material_plan where id = 'a6120000-0000-4000-8000-00000000021c'), 1) on conflict do nothing;
+insert into public.odoo_stock_cost_lines (id, org_id, analytic_line_id, company_id, odoo_product_id, unit_amount, posting_date, source_write_date, tie_state)
+  values ('a6120000-0000-4000-8000-00000000458d', :a, 1, 1, 1, 1, date '2026-12-01', '2026-12-01 00:00:00', 'no-document') on conflict do nothing;
+insert into public.opening_balances (id, org_id, kind, as_of, work_order_id, currency, loaded_by)
+  values ('a6120000-0000-4000-8000-00000000459d', :a, 'work_order', date '2026-12-01', 'a6120000-0000-4000-8000-0000000000d2', 'IDR', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.order_receiving_requests (id, org_id, po_id, receiver_id, warehouse_id, receipt_date, counted_lines)
+  values ('a6120000-0000-4000-8000-0000000045bd', :a, pg_temp.first_id('purchase_orders'), pg_temp.first_id('profiles'), pg_temp.first_id('stock_warehouses'), date '2026-12-01', '{}') on conflict do nothing;
+insert into public.order_receiving_excess_approvals (id, org_id, request_id, receiver_id, approved_by, excess_quantities, reason)
+  values ('a6120000-0000-4000-8000-0000000045ad', :a, pg_temp.first_id('order_receiving_requests'), pg_temp.first_id('profiles'), pg_temp.first_id('profiles', 1), '{}', 'iso') on conflict do nothing;
+insert into public.order_receiving_reversals (request_id, org_id, stock_document_id, reason, reversed_by)
+  values (pg_temp.first_id('order_receiving_requests'), :a, pg_temp.first_id('stock_documents'), 'iso', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.order_receiving_settings (org_id)
+  values (:a) on conflict do nothing;
+insert into public.order_stock_mappings (item_id, stock_item_id, org_id)
+  values (pg_temp.first_id('procurement_items'), pg_temp.first_id('stock_items'), :a) on conflict do nothing;
+insert into public.org_ai_allowance_grants (org_id, period, plan_id, ai_monthly_messages, amount)
+  values (:a, date '2026-12-01', (select id from public.plans order by id limit 1), 1, 1) on conflict do nothing;
+insert into public.org_features (org_id, feature_key, enabled)
+  values (:a, 'incidents', true) on conflict do nothing;
+insert into public.org_m365_document_settings (org_id, updated_by)
+  values (:a, pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.owner_material_movement_links (org_id, document_id, stock_line_id, section_material_plan_id, item_id, stage)
+  select :a, document_id, id, 'a6120000-0000-4000-8000-00000000021c', item_id, 'received' from public.stock_document_lines where id = 'a6120000-0000-4000-8000-0000000047bd' on conflict do nothing;
+insert into public.payment_files (id, org_id, payment_id)
+  values ('a6120000-0000-4000-8000-00000000463d', :a, pg_temp.first_id('payments')) on conflict do nothing;
+insert into public.po_variations (id, org_id, po_id, procurement_id, project_id, number, origin, reason, amount, requested_by)
+  values ('a6120000-0000-4000-8000-00000000465d', :a, pg_temp.first_id('purchase_orders'), pg_temp.first_id('procurements'), pg_temp.first_id('projects'), 'iso', 'post_work', 'iso', 1, pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.po_variation_lines (org_id, variation_id, boq_item_id, additional_quantity, rate)
+  values (:a, pg_temp.first_id('po_variations'), pg_temp.first_id('boq_items'), 1, 1) on conflict do nothing;
+insert into public.procurement_erp_links (id, org_id, procurement_id, erp_purchase_document_id)
+  values ('a6120000-0000-4000-8000-00000000466d', :a, pg_temp.first_id('procurements'), pg_temp.first_id('erp_purchase_documents')) on conflict do nothing;
+insert into public.procurement_import_runs (id, org_id, identity_version)
+  values ('a6120000-0000-4000-8000-00000000467d', :a, 2) on conflict do nothing;
+insert into public.procurement_invoice_lines (org_id, invoice_id, boq_item_id, quantity, rate)
+  values (:a, pg_temp.first_id('procurement_invoices'), pg_temp.first_id('boq_items'), 1, 1) on conflict do nothing;
+insert into public.procurement_quotation_files (id, org_id, quotation_id)
+  values ('a6120000-0000-4000-8000-00000000469d', :a, pg_temp.first_id('procurement_quotations')) on conflict do nothing;
+insert into public.progress_assessment_quantities (id, org_id, entry_id, boq_item_id, quantity_to_date)
+  values ('a6120000-0000-4000-8000-0000000046ad', :a, pg_temp.first_id('project_progress_entries'), pg_temp.first_id('boq_items'), 1) on conflict do nothing;
+insert into public.progress_claim_evidence (id, org_id, claim_id, document_id, document_status, attached_by)
+  values ('a6120000-0000-4000-8000-0000000046bd', :a, pg_temp.first_id('progress_claims'), pg_temp.first_id('project_documents'), 'Draft', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.progress_claim_lines (id, org_id, claim_id, boq_item_id, item_code, description, unit, quantity, rate, amount)
+  values ('a6120000-0000-4000-8000-0000000046cd', :a, pg_temp.first_id('progress_claims'), pg_temp.first_id('boq_items'), 'iso', 'iso', 'iso', 1, 1, 1) on conflict do nothing;
+insert into public.project_stage_entries (id, org_id, project_id, stage, entered_on, position, source)
+  values ('a6120000-0000-4000-8000-0000000046ed', :a, pg_temp.first_id('projects'), 'Leads', date '2026-12-01', 1, 'origination') on conflict do nothing;
+insert into public.purchase_history_imports (org_id, import_key, procurement_id, payload, approved_outside_pmo_by, imported_by)
+  values (:a, 'iso', pg_temp.first_id('procurements'), '{}', 'iso', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.purchase_order_files (id, org_id, purchase_order_id)
+  values ('a6120000-0000-4000-8000-00000000470d', :a, pg_temp.first_id('purchase_orders')) on conflict do nothing;
+insert into public.purchase_order_lines (id, org_id, po_id, revision, boq_item_id, quantity, rate, unit)
+  values ('a6120000-0000-4000-8000-00000000471d', :a, pg_temp.first_id('purchase_orders'), 1, pg_temp.first_id('boq_items'), 1, 1, 'iso') on conflict do nothing;
+insert into public.purchase_order_revisions (id, org_id, po_id, procurement_id, revision, total, issued_by, issue_basis)
+  values ('a6120000-0000-4000-8000-00000000472d', :a, pg_temp.first_id('purchase_orders'), pg_temp.first_id('procurements'), 1, 1, pg_temp.first_id('profiles'), 'standard') on conflict do nothing;
+insert into public.purchase_request_files (id, org_id, purchase_request_id)
+  values ('a6120000-0000-4000-8000-00000000473d', :a, pg_temp.first_id('purchase_requests')) on conflict do nothing;
+insert into public.retention_releases (id, org_id, claim_id, project_id, amount, due_on, created_by)
+  values ('a6120000-0000-4000-8000-00000000475d', :a, pg_temp.first_id('progress_claims'), pg_temp.first_id('projects'), 1, date '2026-12-01', 'a6120000-0000-4000-8000-0000000000a1') on conflict do nothing;
+insert into public.revenue_erp_mirror (id, org_id, erp_doctype, erp_name, external_ref, erp_status, erp_state, erp_docstatus, erp_modified)
+  values ('a6120000-0000-4000-8000-00000000476d', :a, 'Sales Invoice', 'iso', 'iso', 'iso', 'iso', 1, 'iso') on conflict do nothing;
+insert into public.rfq_files (id, org_id, rfq_id)
+  values ('a6120000-0000-4000-8000-00000000477d', :a, pg_temp.first_id('rfqs')) on conflict do nothing;
+insert into public.sales_invoice_authors (org_id, sales_invoice_id, user_id)
+  values (:a, pg_temp.first_id('sales_invoices'), 'a6120000-0000-4000-8000-0000000000a1') on conflict do nothing;
+insert into public.sales_invoice_submit_authorizations (sales_invoice_id, org_id, user_id)
+  values (pg_temp.first_id('sales_invoices'), :a, 'a6120000-0000-4000-8000-0000000000a1') on conflict do nothing;
+insert into public.stock_document_files (id, org_id, document_id, file_path)
+  values ('a6120000-0000-4000-8000-0000000047ad', :a, pg_temp.first_id('stock_documents'), 'iso') on conflict do nothing;
+insert into public.stock_erp_mirror (org_id, stock_document_id, company_id, state, fetched_at, command_generation)
+  values (:a, pg_temp.first_id('stock_documents'), 1, 'stale', timestamptz '2026-12-01 00:00+00', 1) on conflict do nothing;
+insert into public.stock_ledger (seq, id, org_id, document_id, line_id, item_id, warehouse_id, kind, qty_delta, value_delta, qty_after, value_after, occurred_on, posted_by) overriding system value
+  values (4000000000001, 'a6120000-0000-4000-8000-0000000047dd', :a, pg_temp.first_id('stock_documents'), pg_temp.first_id('stock_document_lines'), pg_temp.first_id('stock_items'), pg_temp.first_id('stock_warehouses'), 'iso', 1, 1, 1, 1, date '2026-12-01', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.subcontract_acceptances (id, org_id, project_id, po_id, acceptance_date, prepared_by)
+  values ('a6120000-0000-4000-8000-0000000047ed', :a, pg_temp.first_id('projects'), pg_temp.first_id('purchase_orders'), date '2026-12-01', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.task_proofs (id, org_id, task_id, file_path)
+  values ('a6120000-0000-4000-8000-00000000482d', :a, pg_temp.first_id('tasks'), 'iso') on conflict do nothing;
+insert into public.task_reminders (id, org_id, sender_id, recipient_id, task_id)
+  values ('a6120000-0000-4000-8000-00000000483d', :a, pg_temp.first_id('profiles'), pg_temp.first_id('profiles'), pg_temp.first_id('tasks')) on conflict do nothing;
+insert into public.timesheet_entries (id, org_id, timesheet_id, project_id, entry_date)
+  values ('a6120000-0000-4000-8000-00000000485d', :a, pg_temp.first_id('timesheets'), pg_temp.first_id('projects'), date '2026-12-01') on conflict do nothing;
+insert into public.timesheet_erp_mirror (id, org_id, timesheet_id, push_state)
+  values ('a6120000-0000-4000-8000-00000000486d', :a, pg_temp.first_id('timesheets'), 'pushed') on conflict do nothing;
+insert into public.tm_claims (id, org_id, project_id, period_from, period_to, currency, prepared_by)
+  values ('a6120000-0000-4000-8000-00000000489d', :a, pg_temp.first_id('projects'), date '2026-12-01', date '2026-12-01', 'IDR', pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.tm_claim_lines (id, org_id, claim_id, line_key, rate_version, kind, label, unit, units, rate, amount)
+  values ('a6120000-0000-4000-8000-00000000487d', :a, pg_temp.first_id('tm_claims'), 'a6120000-0000-4000-8000-000000004870', 1, 'labour', 'iso', 'hour', 1, 1, 1) on conflict do nothing;
+insert into public.tm_claim_sources (id, org_id, claim_id, claim_line_id, source_kind, source_id, units)
+  values ('a6120000-0000-4000-8000-00000000488d', :a, (select claim_id from public.tm_claim_lines where org_id = :a order by claim_id limit 1), pg_temp.first_id('tm_claim_lines'), 'timesheet_entry', 'a6120000-0000-4000-8000-00000000488d', 1) on conflict do nothing;
+insert into public.vendor_withholding_slips (id, org_id, vendor_id, slip_number, slip_date, tax_period, pph_type, currency, tax_base, withheld_amount, invoice_count, created_by, create_payload)
+  values ('a6120000-0000-4000-8000-0000000048bd', :a, pg_temp.first_id('companies'), 'iso', date '2026-12-01', date '2026-12-01', 'pph23', 'IDR', 1, 1, 1, pg_temp.first_id('profiles'), '{}') on conflict do nothing;
+insert into public.vendor_withholding_slip_bills (id, org_id, slip_id, invoice_id, procurement_id, withheld_at_record, type_source, currency)
+  values ('a6120000-0000-4000-8000-0000000048ad', :a, pg_temp.first_id('vendor_withholding_slips'), pg_temp.first_id('procurement_invoices'), pg_temp.first_id('procurements'), 1, 'declared', 'IDR') on conflict do nothing;
+insert into public.org_setup_workflow_settings (org_id, enabled) values (:a, false) on conflict do nothing;
+insert into public.budget_version_editors (org_id, budget_version_id, user_id)
+  values (:a, pg_temp.first_id('budget_versions'), pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.procurement_create_intents (procurement_id, org_id, actor_id, header, items)
+  values (pg_temp.first_id('procurements'), :a, pg_temp.first_id('profiles'), '{}', '[]') on conflict do nothing;
+insert into public.stock_tags (id, org_id, name)
+  values ('a6120000-0000-4000-8000-0000000048cd', :a, 'Isolation tag') on conflict do nothing;
 select 'ISO-COPY-SKIPPED ' || tbl || ': ' || why from _iso_skipped order by tbl;
 \endif
 

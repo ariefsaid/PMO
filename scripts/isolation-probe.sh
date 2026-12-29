@@ -28,7 +28,11 @@ check(){ printf 'x\n' >> "$_work/checks"; }
 req(){
   local code
   : > "$BODY"
-  code=$(curl -sS -o "$BODY" -w '%{http_code}' "$@" 2>/dev/null) || { : > "$BODY"; code=000; }
+  # A dropped connection proves nothing about access: try again before it counts as a probe error.
+  for _ in 1 2 3; do
+    code=$(curl -sS --max-time 60 -o "$BODY" -w '%{http_code}' "$@" 2>/dev/null) && break
+    : > "$BODY"; code=000; sleep 1
+  done
   printf '%s' "$code"
 }
 # Authenticate B before accepting any denial; the service read independently establishes its scope.
@@ -50,6 +54,8 @@ while IFS=$'\t' read -r table pk id; do
   [ "$table" != org_plans ] || { echo "skip org_plans (#1838)" >&2; continue; }
   select_columns=org_id; [ "$table" != profiles ] || select_columns=org_id,email
   code=$(req "${hdr_service[@]}" "$BASE/rest/v1/$table?select=$select_columns&$pk=eq.$id&limit=1")
+  # Some tables refuse the server role too. Their row cannot be read back here, and the by-id checks still run on it.
+  if [ "$code" = 403 ] && jq -e '.code=="42501"' "$BODY" >/dev/null 2>&1; then echo "  unread target: $table refuses the server role" >&2; continue; fi
   [ "$code" = 200 ] && jq -e --arg org "$A_ORG" 'type=="array" and length==1 and .[0].org_id==$org' "$BODY" >/dev/null 2>&1 || { echo "isolation-probe: A_ROWS_JSON target not verified as belonging to A: $table code=$code body=$(head -c 160 "$BODY")" >&2; exit 4; }
   [ "$table" != profiles ] || A_MEMBER_EMAIL=$(jq -r '.[0].email // ""' "$BODY")
 done < <(jq -r '.[] | [.table,.pk,.id] | @tsv' "$A_ROWS_JSON")
@@ -81,7 +87,10 @@ table_update(){
   jq -e 'length==0' "$BODY" >/dev/null || { flag "$name accepted write"; return; }
   say "  EXPECTED-DENIAL  $name"
 }
-if [ "${RPC_ONLY:-0}" != 1 ]; then
+# The table checks do not depend on each other. PROBE_JOBS runs them side by side, each with its own answer file.
+probe_tables(){
+  local job=$1 jobs=$2 patch t has_org pk columns expectation by_id select_columns org_key source_table aid code
+  BODY="$_work/body.$job"
   while IFS=$'\t' read -r t has_org pk columns expectation by_id; do
     select_columns=$columns
     [ "$t" != work_order_acceptance_lines ] || select_columns='acceptance_id,acceptance:work_order_acceptances(org_id)'
@@ -101,13 +110,22 @@ if [ "${RPC_ONLY:-0}" != 1 ]; then
       if [ "${PAIRED_READ_WRITE:-0}" = 1 ]; then say "  N/A  $t update — paired write run"; else skip "$t update — needs disposable tenant A"; fi
       continue
     fi
-    code=$(req -X PATCH "${hdr_b[@]}" -H 'Prefer: return=representation' "$BASE/rest/v1/$t?$pk=eq.$aid" -d "{\"$pk\":\"$aid\"}")
+    # The database never lets a number key be written, not even by its owner, so those two tables try org_id instead.
+    patch="{\"$pk\":\"$aid\"}"; [[ ! $aid =~ ^[0-9]+$ ]] || patch="{\"org_id\":\"$A_ORG\"}"
+    code=$(req -X PATCH "${hdr_b[@]}" -H 'Prefer: return=representation' "$BASE/rest/v1/$t?$pk=eq.$aid" -d "$patch")
     table_update "table $t update" "$code"
-  done < <(jq -r '.[] | [.table,.has_org,.pk,.columns,.b_read,.by_id] | @tsv' "$TABLES_JSON")
+  done < <(jq -r '.[] | [.table,.has_org,.pk,.columns,.b_read,.by_id] | @tsv' "$TABLES_JSON" | awk -v j="$job" -v n="$jobs" 'NR % n == j')
   while IFS=$'\t' read -r t columns; do
     code=$(req "${hdr_anon[@]}" "$BASE/rest/v1/$t?select=$columns&limit=1")
     table_read "anon table $t read" "$code" none org_id anon
-  done < <(jq -r '.[] | [.table,.columns] | @tsv' "$TABLES_JSON")
+  done < <(jq -r '.[] | [.table,.columns] | @tsv' "$TABLES_JSON" | awk -v j="$job" -v n="$jobs" 'NR % n == j')
+}
+if [ "${RPC_ONLY:-0}" != 1 ]; then
+  jobs=${PROBE_JOBS:-1}
+  [[ $jobs =~ ^[1-8]$ ]] || { echo 'isolation-probe: PROBE_JOBS must be 1 to 8' >&2; exit 2; }
+  pids=()
+  for ((job = 0; job < jobs; job++)); do probe_tables "$job" "$jobs" & pids+=($!); done
+  for pid in "${pids[@]}"; do wait "$pid" || probe_error "a table check group stopped early"; done
 fi
 
 rpc(){

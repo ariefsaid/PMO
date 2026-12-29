@@ -63,6 +63,18 @@ describe('AC-EXP-053 useExpenseClaims', () => {
     expect(client.getQueryData(['expense-claims', 'org-1', { kind: 'claim' }])).toBeTruthy();
   });
 
+  it('every: reads all claims of the filter, not only the newest 200, under its own key', async () => {
+    expenseClaim.listEvery.mockResolvedValue(Array.from({ length: 301 }, (_, k) => ({ id: `c${k}` })));
+    const client = fresh();
+    const { result } = renderHook(() => useExpenseClaims({ claimantId: 'u1' }, { every: true }), { wrapper: wrap(client) });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(expenseClaim.listEvery).toHaveBeenCalledWith({ claimantId: 'u1' });
+    expect(expenseClaim.list).not.toHaveBeenCalled();
+    expect(result.current.data?.rows).toHaveLength(301);
+    expect(result.current.data?.truncated).toBe(false);
+    expect(client.getQueryData(['expense-claims', 'org-1', { claimantId: 'u1' }, 'every'])).toBeTruthy();
+  });
+
   it('PERF-3182 awaiting reads nothing while it is switched off (a role that cannot decide claims)', async () => {
     const { result } = renderHook(() => useExpenseClaimsAwaitingDecision(false), { wrapper: wrap(fresh()) });
     await new Promise((r) => setTimeout(r, 20));

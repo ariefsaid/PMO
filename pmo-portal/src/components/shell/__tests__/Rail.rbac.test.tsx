@@ -143,3 +143,22 @@ describe('Rail — role-shaped nav Approvals (B-2, AC-W2-IXD-003)', () => {
     expect(screen.getByRole('link', { name: 'Companies' })).toHaveAttribute('href', '/companies');
   });
 });
+
+describe('Rail — Administration entry of a Project Administrator', () => {
+  const railWithJobRole = (built_in_role: string) => {
+    testRole = 'Engineer';
+    return render(
+      <AuthContext.Provider value={{ currentUser: { id: 'u1', org_id: 'org-1', built_in_role } } as unknown as AuthContextValue}><MemoryRouter>
+        <RailDrawerContext.Provider value><Rail /></RailDrawerContext.Provider>
+      </MemoryRouter></AuthContext.Provider>,
+    );
+  };
+  it('opens Scheduled reports, the one Administration section they manage', () => {
+    railWithJobRole('project_administrator');
+    expect(screen.getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/administration/scheduled-reports');
+  });
+  it('stays hidden from another Engineer-level job role', () => {
+    railWithJobRole('buyer');
+    expect(screen.queryByRole('link', { name: 'Administration' })).not.toBeInTheDocument();
+  });
+});

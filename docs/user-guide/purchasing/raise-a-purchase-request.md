@@ -48,9 +48,11 @@ the order.
    the bottom of the page.
 8. Follow the request on its page:
    - The pill beside the title is the status.
-   - The line under the title says who it is waiting for.
-   - **Timeline** lists every record and decision with its date.
-   - **Line items** shows what is being bought, and lets the author correct it while it is a
+   - The line **Held by** under the header says who it is waiting for and what the next step is.
+   - The strip **Request**, **Order**, **Receive**, **Pay** shows how far the purchase has come.
+   - The **Timeline** panel lists every record and decision with its date. **History** shows the
+     full history.
+   - The **Line items** tab shows what is being bought, and lets the author correct it while it is a
      draft.
 
 ## What the result looks like
@@ -60,9 +62,10 @@ the order.
   **Supplier invoice** and finally **Paid**.
 - **Returned** and **Cancelled** are endings: a returned request comes back to you to correct,
   and a cancelled one stops.
-- An approver who is not you sees **Approve** and **Return** on the request; a return needs a
-  reason, which you see on your request.
-- **Money** shows the request total, and later the order, invoice and payment amounts.
+- An approver who is not you sees **Approve** as the filled button at the top of the request and
+  **Return** in the ⋯ menu (**More procurement actions**). A return needs a reason, which you see on
+  your request.
+- The **Money** card shows the request total, and later the order, invoice and payment amounts.
 - Once approved, the request moves on to quotes and the order; see
   [Get quotes and place the order](get-quotes-and-place-the-order.md).
 - After the goods arrive and the supplier invoices, Finance records the invoice and pays it; see
@@ -78,14 +81,14 @@ the order.
   keep working, or **Leave** to discard and go back to where you started.
 - **Cancel on the form** — it takes you back to the project's **Procurement** tab (or to the
   Procurement list when you started there), so you can start again from the same place.
-- **The request was returned** — open it, correct the draft, then choose **Rework** and
+- **The request was returned** — open it, choose **Rework**, correct the draft, then choose
   **Submit for approval** again. It starts again at the first approval step.
 - **You cannot approve your own request** — a different person must decide it. The page says so,
   and names who it was sent to.
 - **"You don't have access to this record"** — the request is not yours and not in your scope.
   Open it from your own Procurement list, or ask an Admin if you expect access.
 - **Sent for the wrong thing** — while it is a draft or waiting for approval, the author can stop
-  it with **Cancel procurement**. After that, raise a new request.
+  it with **Cancel procurement** in the ⋯ menu. After that, raise a new request.
 
 ---
 
@@ -141,9 +144,13 @@ penawaran supplier dan pesanan.
    bawah halaman.
 8. Pantau permintaan di halamannya:
    - Pil di samping judul adalah statusnya.
-   - Baris di bawah judul menyebut siapa yang sedang menunggu.
-   - **Linimasa** memuat setiap catatan dan keputusan beserta tanggalnya.
-   - **Item baris** menampilkan yang dibeli, dan memungkinkan pengaju memperbaikinya selama masih
+   - Baris **Dipegang oleh** di bawah header menyebut siapa yang sedang menunggu dan langkah
+     berikutnya.
+   - Deretan **Permintaan**, **Pesanan**, **Penerimaan**, **Pembayaran** menunjukkan sejauh mana
+     pembelian berjalan.
+   - Panel **Linimasa** memuat setiap catatan dan keputusan beserta tanggalnya. **Riwayat** menampilkan
+     riwayat lengkap.
+   - Tab **Item baris** menampilkan yang dibeli, dan memungkinkan pengaju memperbaikinya selama masih
      draf.
 
 ## Hasilnya seperti apa
@@ -153,9 +160,10 @@ penawaran supplier dan pesanan.
   **Penerimaan barang**, **Invoice supplier**, dan akhirnya **Dibayar**.
 - **Dikembalikan** dan **Dibatalkan** adalah akhir: permintaan yang dikembalikan kembali kepada
   Anda untuk diperbaiki, dan yang dibatalkan berhenti.
-- Pemberi persetujuan yang bukan Anda melihat **Setujui** dan **Kembalikan** pada permintaan;
-  pengembalian memerlukan alasan, yang Anda lihat pada permintaan Anda.
-- **Nilai** menampilkan total permintaan, lalu nilai pesanan, tagihan, dan pembayaran.
+- Pemberi persetujuan yang bukan Anda melihat **Setujui** sebagai tombol penuh di atas permintaan dan
+  **Kembalikan** di menu ⋯ (**Tindakan pengadaan lainnya**). Pengembalian memerlukan alasan, yang Anda
+  lihat pada permintaan Anda.
+- Kartu **Nilai** menampilkan total permintaan, lalu nilai pesanan, tagihan, dan pembayaran.
 - Setelah disetujui, permintaan berlanjut ke penawaran dan pesanan; lihat
   [Minta penawaran dan buat pesanan](get-quotes-and-place-the-order.md).
 - Setelah barang datang dan supplier menagih, Keuangan mencatat tagihannya dan membayarnya; lihat
@@ -172,7 +180,7 @@ penawaran supplier dan pesanan.
   kembali ke tempat Anda mulai.
 - **Batal pada formulir** — membawa Anda kembali ke tab **Pengadaan** proyek (atau ke daftar
   Pengadaan bila Anda mulai di sana), sehingga Anda dapat memulai lagi dari tempat yang sama.
-- **Permintaan dikembalikan** — buka, perbaiki drafnya, lalu pilih **Ajukan ulang** dan
+- **Permintaan dikembalikan** — buka, pilih **Ajukan ulang**, perbaiki drafnya, lalu pilih
   **Ajukan untuk persetujuan** lagi. Permintaan mulai lagi dari langkah persetujuan pertama.
 - **Anda tidak dapat menyetujui permintaan Anda sendiri** — orang lain harus memutuskannya.
   Halaman menyebutkan hal itu dan siapa yang menerimanya.
@@ -180,4 +188,4 @@ penawaran supplier dan pesanan.
   lingkup Anda. Buka dari daftar Pengadaan Anda sendiri, atau tanyakan ke Admin bila Anda merasa
   seharusnya punya akses.
 - **Salah mengajukan** — selama masih draf atau menunggu persetujuan, pengaju dapat
-  menghentikannya dengan **Batalkan pengadaan**. Setelah itu, ajukan permintaan baru.
+  menghentikannya dengan **Batalkan pengadaan** di menu ⋯. Setelah itu, ajukan permintaan baru.

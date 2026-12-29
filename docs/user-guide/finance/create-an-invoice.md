@@ -38,8 +38,8 @@ project, and each line with its quantity and rate.
 
 ## What the result looks like
 
-- The invoice appears in the **Invoices** list as **Draft · needs a second approver**, with no number
-  yet.
+- The invoice appears in the **Invoices** list as a **Draft** with the line **Needs a second
+  approver** under it, and no number yet.
 - Its own page shows the lines, the subtotal, the tax and the total, and the status steps
   **Draft** → **Submitted** → **Delivered to client** → **Paid**.
 - The form's note says it plainly: the invoice is a draft and a different Finance or Admin user
@@ -60,9 +60,9 @@ project, and each line with its quantity and rate.
 - **The save is refused with a message** — read the message in the dialog and correct what it
   names. The window stays open with everything you typed.
 - **The invoice was created with the wrong project** — the project of an invoice written in PMO
-  cannot be changed. Cancel the draft from its row menu (see
+  cannot be changed. Cancel the draft from its **⋯** menu (see
   [Cancel an invoice and bill again](cancel-an-invoice-and-bill-again.md)) and create it again.
-  Only its billing kind can be changed, with **Change billing kind** in the row menu.
+  Only its billing kind can be changed, with **Change billing kind** in the **⋯** menu.
 
 ---
 
@@ -92,7 +92,7 @@ invoice sendiri — pelanggan, proyek, dan tiap baris dengan kuantitas dan harga
 ## Langkah-langkah
 
 1. Buka **Piutang** dan pilih **Invoice baru**.
-2. Pilih **Pelanggan**. Daftarnya memuat perusahaan yang sudah tercatat untuk organisasi Anda.
+2. Pilih **Klien**. Daftarnya memuat perusahaan yang sudah tercatat untuk organisasi Anda.
 3. Pilih **Proyek**. Hanya proyek aktif milik pelanggan itu yang ditawarkan. Bila organisasi Anda
    menulis invoice-nya di PMO, proyek menentukan mata uang dan tarif pajak invoice.
 4. Setelah proyek dipilih, pilih **Jenis penagihan**:
@@ -109,7 +109,8 @@ invoice sendiri — pelanggan, proyek, dan tiap baris dengan kuantitas dan harga
 
 ## Bagaimana hasilnya
 
-- Invoice muncul di daftar **Invoice** sebagai **Draf · perlu penyetuju kedua**, belum bernomor.
+- Invoice muncul di daftar **Invoice** sebagai **Draf** dengan baris **Perlu penyetuju kedua** di
+  bawahnya, belum bernomor.
 - Halamannya menampilkan baris, subtotal, pajak, dan total, serta langkah status
   **Draf** → **Diajukan** → **Terkirim ke klien** → **Dibayar**.
 - Catatan pada formulir menyebutkannya dengan jelas: invoice ini draf dan Admin atau pengguna
@@ -129,6 +130,6 @@ invoice sendiri — pelanggan, proyek, dan tiap baris dengan kuantitas dan harga
 - **Penyimpanan ditolak dengan sebuah pesan** — baca pesan di dialog dan perbaiki yang disebutnya.
   Jendelanya tetap terbuka dengan semua yang Anda isi.
 - **Invoice terbuat dengan proyek yang salah** — proyek pada invoice yang ditulis di PMO tidak dapat
-  diubah. Batalkan drafnya dari menu baris (lihat
+  diubah. Batalkan drafnya dari menu **⋯** (lihat
   [Membatalkan invoice dan menagih ulang](cancel-an-invoice-and-bill-again.md)) lalu buat lagi.
-  Hanya jenis penagihannya yang dapat diubah, dengan **Ubah jenis penagihan** di menu baris.
+  Hanya jenis penagihannya yang dapat diubah, dengan **Ubah jenis penagihan** di menu **⋯**.

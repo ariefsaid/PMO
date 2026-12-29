@@ -335,12 +335,12 @@ describe('ClientMaterialSection', () => {
     view.rerender(section());
     expect(await screen.findByRole('dialog', { name: 'import wizard' })).toBeVisible();
   });
-  it('bounds the stock items query to zero-cost tags with a page limit', async () => {
+  it('reads every stock item with a zero-cost tag, with no fixed row limit', async () => {
     renderIt();
     await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
     expect(h.stockItemsArgs.length).toBeGreaterThan(0);
     const [filters, opts] = h.stockItemsArgs.at(-1) as [{ tagIds?: string[]; limit?: number }, { enabled?: boolean }?];
-    expect(filters).toEqual({ tagIds: ['t1'], limit: 1000 });
+    expect(filters).toEqual({ tagIds: ['t1'] });
     expect(opts?.enabled).toBe(true);
   });
   it('AC-CSR-001 shows reserved 70, collected 50, still to collect 20 and awaiting reservation 30 for the hand calculation', () => {

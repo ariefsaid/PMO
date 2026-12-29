@@ -6,36 +6,49 @@ to validate, clock-ins to decide, and more. You see the facts you need beside ea
 approve it or send it back with a reason — without opening each record first.
 
 **Who can do this:** the inbox appears for Admin, Executive, Project Manager and Finance, and for
-an Engineer while something waits for their decision. Which queues appear follows your role.
+an Engineer who can decide something, for example as a line manager, an approval step or a
+stand-in. Which queues appear follows your role.
 
 ## Where to find it
 
 Menu → **Approvals** (top of the menu, with a count when things wait). On a phone, **Approvals**
-sits in the bar at the bottom for most roles.
+sits in the bar at the bottom. An Engineer sees it there only if they can decide something.
 
 ## Steps
 
-1. Open **Approvals**. The top shows how many items are **waiting on your decision**.
-2. If several kinds of decision wait, a set of tabs lets you narrow the page: **All pending**,
-   **Procurement cases**, **Timesheets**, **Expense claims**, **Customer invoices**, **Material
-   requests**, and the others that apply to you (for example **Leave requests**, **Site cash**,
-   **Daily reports**, **Clock-ins to decide**). **All pending** shows everything in one scroll.
-3. Purchases and timesheets have a queue with a preview: choose an item in the list and its
-   details open beside it (on a phone, below it).
-   - A purchase shows who requested it, its **Line items** with quantities and prices, and its
-     **Budget impact**, so you can see whether the project's budget can carry it.
+1. Open **Approvals**. Under the title you read how many items are **waiting on your decision**.
+2. To find one item, type in **Search approvals…**.
+3. If several kinds of decision wait, chips above the list narrow the page: **All pending**, then
+   one chip per kind with its count, such as **Procurement cases**, **Timesheets**, **Expense
+   claims**, **Customer invoices** and **Material requests**. When there are more kinds than fit,
+   **More** opens the rest (for example **Leave requests**, **Site cash**, **Daily reports**,
+   **Clock-ins to decide**). On a phone the chips are one list called **Approvals scope**.
+4. The list shows one row per item: its title, who asked, its kind and how long it has waited.
+   The oldest wait comes first, then the largest. Choose a row. Its details open beside the list
+   (on a phone, under the row).
+   - A purchase shows **Requested by**, **Amount**, **Waiting** and **Project**, then its
+     **Budget impact** (what is left after this purchase, with **Budget figures** to open),
+     **Attachments** and **Details** with the lines, quantities and prices.
    - A timesheet shows the person's week: hours per project and per day, and the total.
-4. Decide:
-   - **Approve** — a confirmation names the item; approving a purchase advances it to the ordering stage.
-   - **Return** — a dialog asks for the reason. The reason is required, and it is what the
-     requester reads, so say what to change. The item goes back to them to fix and send again.
-5. The other kinds list their items in sections down the page — "Expense claims awaiting you
-   (2)", "Material requests awaiting you (1)", "Daily reports to validate (3)", each with its own
-   decide buttons.
-6. Many clean timesheets or purchases? Tick several in the queue and use the bulk approve
-   ("Select all approvable weeks"). Each item is decided on its own; the result tells you if any
-   one failed.
-7. When nothing is left, the page says **Nothing is waiting on you.**.
+   - An expense claim shows its receipts and its **Details**.
+5. Decide in the bar under the details, which reads "Decision for" and the item's title:
+   - **Approve** — a confirmation names the item. Approving a purchase advances it to the
+     ordering stage.
+   - **Return** (purchases and timesheets) — a dialog asks for the **Reason for returning**. The
+     reason is required, and the requester reads it, so say what to change. The item goes back to
+     them to fix and send again.
+   - **Reject** (expense claims and leave requests) — in place of **Return**.
+   - Customer invoices have **Approve** only.
+6. Some kinds are decided on their own page: material requests, daily reports, deliveries,
+   transfers, quantity changes, certificates, equipment plans, clock-ins and others. The bar then
+   reads "The decision is made on the record page." Choose the button after it, such as **Open
+   material request**, and decide there.
+7. Many clean timesheets or purchases? Tick their rows, or tick **Select all eligible items** at
+   the top of the list. A bar shows "N selected" with **Approve N items** and **Clear**. Only
+   purchases and timesheets are decided this way. Each item is decided on its own: one that fails
+   does not hold the others, and the result tells you which failed.
+8. After you decide, the next item opens by itself.
+9. When nothing is left, the page says **Nothing is waiting on you.**
 
 ## What the result looks like
 
@@ -44,11 +57,13 @@ sits in the bar at the bottom for most roles.
   equipment plans, without a reload.
 - If more than 200 expense claims wait for a decision, the inbox reads the whole list, so the
   oldest claim can be reached.
-- A message confirms the decision (for a purchase, **Procurement approved** or **Procurement
-  returned**; for a timesheet, **Timesheet approved**). An approved purchase moves to the ordering
-  stage; a returned timesheet shows your reason in a banner on the person's Timesheets page.
-- Timesheets you approved stay reachable under **Approved history and corrections** at the bottom
-  of the page for the last 90 days — see [Approve timesheets](../timesheets/approve-timesheets.md).
+- A banner at the top of the page confirms the decision (for a purchase, **Procurement approved**
+  or **Procurement returned**; for a timesheet, **Timesheet approved**) and names the next item.
+  An approved purchase moves to the ordering stage. A returned timesheet shows your reason in a
+  banner on the person's Timesheets page.
+- A timesheet approver finds the timesheets they approved under **Approved history and
+  corrections** at the bottom of the page for the last 90 days — see
+  [Approve timesheets](../timesheets/approve-timesheets.md).
 
 ## Common errors and what to do
 
@@ -74,41 +89,53 @@ lainnya. Anda melihat fakta yang dibutuhkan di samping setiap item, lalu menyetu
 mengembalikannya dengan alasan — tanpa membuka setiap catatan lebih dulu.
 
 **Siapa yang bisa melakukannya:** kotak masuk muncul untuk Admin, Eksekutif, Manajer Proyek, dan
-Keuangan, dan bagi Insinyur selagi ada yang menunggu keputusannya. Antrean mana yang muncul
+Keuangan, dan bagi Insinyur yang dapat memutuskan sesuatu, misalnya sebagai
+atasan langsung, langkah persetujuan, atau pengganti. Antrean mana yang muncul
 mengikuti peran Anda.
 
 ## Di mana menemukannya
 
 Menu → **Persetujuan** (bagian atas menu, dengan hitungan saat ada yang menunggu). Di ponsel,
-**Persetujuan** berada di bilah bawah untuk sebagian besar peran.
+**Persetujuan** berada di bilah bawah. Insinyur melihatnya di sana hanya bila dapat memutuskan
+sesuatu.
 
 ## Langkah-langkah
 
-1. Buka **Persetujuan**. Bagian atas menunjukkan berapa item yang **menunggu keputusan Anda**.
-2. Bila beberapa jenis keputusan menunggu, satu set tab membantu mempersempit halaman: **Semua
-   yang menunggu**, **Kasus pengadaan**, **Lembar waktu**, **Klaim biaya**, **Invoice
-   pelanggan**, **Permintaan material**, dan lainnya yang berlaku bagi Anda (misalnya **Permohonan
-   cuti**, **Kas lapangan**, **Laporan harian**, **Absen masuk yang harus diputuskan**). "Semua
-   yang menunggu" menampilkan semuanya dalam satu gulungan.
-3. Pembelian dan lembar waktu memiliki antrean dengan pratinjau: pilih item dalam daftar dan
-   detailnya terbuka di sebelahnya (di ponsel, di bawahnya).
-   - Pembelian menunjukkan siapa pemintanya, **Rincian barang**-nya dengan kuantitas dan harga, dan
-     **Dampak anggaran**-nya, jadi Anda bisa melihat mampu atau tidaknya anggaran proyek
-     menanggungnya.
+1. Buka **Persetujuan**. Di bawah judul Anda membaca berapa item yang **menunggu keputusan Anda**.
+2. Untuk mencari satu item, ketik di **Cari persetujuan…**.
+3. Bila beberapa jenis keputusan menunggu, chip di atas daftar mempersempit halaman: **Semua**,
+   lalu satu chip per jenis beserta hitungannya, seperti **Pengadaan**, **Lembar waktu**, **Klaim
+   biaya**, **Invoice klien** dan **Permintaan material**. Bila jenisnya lebih banyak daripada yang
+   muat, **Lainnya** membuka sisanya (misalnya **Permohonan cuti**, **Kas lapangan**, **Laporan
+   harian**, **Absen masuk yang harus diputuskan**). Di ponsel chip menjadi satu daftar bernama
+   **Cakupan persetujuan**.
+4. Daftar menampilkan satu baris per item: judulnya, siapa yang mengajukan, jenisnya, dan sudah
+   berapa lama menunggu. Yang paling lama menunggu datang lebih dulu, lalu yang terbesar. Pilih
+   sebuah baris. Detailnya terbuka di samping daftar (di ponsel, di bawah baris itu).
+   - Pembelian menunjukkan **Diajukan oleh**, **Jumlah**, **Menunggu**, dan **Proyek**, lalu
+     **Dampak anggaran**-nya (sisa setelah pembelian ini, dengan **Angka anggaran** untuk dibuka),
+     **Lampiran**, dan **Rincian** berisi baris, kuantitas, dan harganya.
    - Lembar waktu menunjukkan pekan orang itu: jam per proyek dan per hari, serta totalnya.
-4. Putuskan:
-   - **Setujui** — sebuah konfirmasi menyebut itemnya; menyetujui pembelian memajukannya ke tahap
+   - Klaim biaya menunjukkan buktinya dan **Rincian**-nya.
+5. Putuskan di bilah di bawah detail, yang berbunyi "Putusan untuk" dan judul itemnya:
+   - **Setujui** — sebuah konfirmasi menyebut itemnya. Menyetujui pembelian memajukannya ke tahap
      pemesanan.
-   - **Kembalikan** — sebuah jendela meminta alasan. Alasannya wajib, dan itulah yang dibaca
-     pemintanya, jadi sebutkan apa yang harus diubah. Item kembali kepadanya untuk diperbaiki dan
-     dikirim lagi.
-5. Jenis lain memuat itemnya dalam bagian-bagian di sepanjang halaman — "Klaim biaya menunggu
-   Anda (2)", "Permintaan material menunggu Anda (1)", "Laporan harian untuk divalidasi (3)",
-   masing-masing dengan tombol putusannya sendiri.
-6. Banyak lembar waktu atau pembelian bersih? Tandai beberapa dalam antrean dan pakai persetujuan
-   massal ("Pilih semua minggu yang dapat disetujui"). Setiap item diputuskan sendiri-sendiri;
-   hasilnya memberi tahu bila ada satu yang gagal.
-7. Bila tidak ada yang tersisa, halaman berkata **Semua sudah beres**.
+   - **Kembalikan** (pembelian dan lembar waktu) — sebuah jendela meminta **Alasan pengembalian**.
+     Alasannya wajib, dan pemintanya membacanya, jadi sebutkan apa yang harus diubah. Item kembali
+     kepadanya untuk diperbaiki dan dikirim lagi.
+   - **Tolak** (klaim biaya dan permohonan cuti) — sebagai ganti **Kembalikan**.
+   - Invoice klien hanya punya **Setujui**.
+6. Beberapa jenis diputuskan di halamannya sendiri: permintaan material, laporan harian,
+   pengiriman, transfer, perubahan kuantitas, sertifikat, rencana peralatan, absen masuk, dan
+   lainnya. Bilah lalu berbunyi "Keputusan diambil pada halaman catatan." Pilih tombol sesudahnya,
+   seperti **Buka permintaan material**, dan putuskan di sana.
+7. Banyak lembar waktu atau pembelian yang bersih? Centang barisnya, atau centang **Pilih semua
+   item yang dapat disetujui** di atas daftar. Sebuah bilah menampilkan "N dipilih" dengan
+   **Setujui N item** dan **Kosongkan**. Hanya pembelian dan lembar waktu yang diputuskan dengan
+   cara ini. Setiap item diputuskan sendiri-sendiri: yang gagal tidak menahan yang lain, dan
+   hasilnya memberi tahu mana yang gagal.
+8. Setelah Anda memutuskan, item berikutnya terbuka dengan sendirinya.
+9. Bila tidak ada yang tersisa, halaman berkata **Tidak ada yang menunggu Anda.**
 
 ## Hasilnya seperti apa
 
@@ -117,12 +144,12 @@ Menu → **Persetujuan** (bagian atas menu, dengan hitungan saat ada yang menung
   penerimaan pesanan, dan rencana peralatan, tanpa memuat ulang.
 - Bila lebih dari 200 klaim biaya menunggu keputusan, kotak masuk membaca seluruh daftar, sehingga
   klaim yang paling lama dapat dijangkau.
-- Sebuah pesan mengonfirmasi keputusan (untuk pembelian, **Pengadaan disetujui** atau **Pengadaan
-  dikembalikan**; untuk lembar waktu, **Lembar waktu disetujui**). Pembelian yang disetujui
-  bergerak ke tahap pemesanan; lembar waktu yang dikembalikan menunjukkan alasan Anda dalam
-  spanduk di halaman Lembar waktu orang itu.
-- Lembar waktu yang Anda setujui tetap terjangkau di bawah **Riwayat persetujuan dan koreksi** di
-  bagian bawah halaman selama 90 hari terakhir — lihat
+- Sebuah spanduk di atas halaman mengonfirmasi keputusan (untuk pembelian, **Pengadaan disetujui**
+  atau **Pengadaan dikembalikan**; untuk lembar waktu, **Lembar waktu disetujui**) dan menyebut
+  item berikutnya. Pembelian yang disetujui bergerak ke tahap pemesanan. Lembar waktu yang
+  dikembalikan menunjukkan alasan Anda dalam spanduk di halaman Lembar waktu orang itu.
+- Penyetuju lembar waktu menemukan lembar waktu yang disetujuinya di bawah **Riwayat persetujuan
+  dan koreksi** di bagian bawah halaman selama 90 hari terakhir — lihat
   [Menyetujui lembar waktu](../timesheets/approve-timesheets.md).
 
 ## Kesalahan umum dan cara mengatasinya

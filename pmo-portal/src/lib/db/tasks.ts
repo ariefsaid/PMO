@@ -656,6 +656,8 @@ export interface MyTask {
   id: string;
   name: string;
   status: TaskStatus;
+  /** Done needs a photo or document first; the database refuses it otherwise (0991). */
+  proof_required?: boolean;
   assignee_id: string | null;
   /** #525: NULL for a task that was never given a project — it is a real state, not missing data. */
   project_id: string | null;
@@ -697,7 +699,7 @@ export interface MyTask {
 export async function listMyTasks(userId: string, client: typeof supabase = supabase, signal?: AbortSignal): Promise<MyTask[]> {
   const data = await fetchAllPages((from, to) => client
     .from('tasks')
-    .select('id, name, status, assignee_id, project_id, meeting_id, work_order_id, start_date, end_date, priority, archived_at, procurement_id, expense_claim_id, material_request_id, closed_by_record_type, closed_by_record_status, work_order:work_orders!tasks_work_order_id_fkey(wo_number,title), project:projects!tasks_project_id_fkey(name, short_name)')
+    .select('id, name, status, proof_required, assignee_id, project_id, meeting_id, work_order_id, start_date, end_date, priority, archived_at, procurement_id, expense_claim_id, material_request_id, closed_by_record_type, closed_by_record_status, work_order:work_orders!tasks_work_order_id_fkey(wo_number,title), project:projects!tasks_project_id_fkey(name, short_name)')
     .eq('assignee_id', userId)
     .is('tombstoned_at', null)
     .order('created_at', { ascending: true })
@@ -708,6 +710,7 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     id: string;
     name: string;
     status: string;
+    proof_required?: boolean;
     assignee_id: string | null;
     project_id: string | null;
     meeting_id: string | null;
@@ -727,6 +730,7 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     id: t.id,
     name: t.name,
     status: t.status as TaskStatus,
+    proof_required: t.proof_required ?? false,
     assignee_id: t.assignee_id,
     project_id: t.project_id,
     meeting_id: t.meeting_id,

@@ -12,8 +12,8 @@ Finance, Project Manager, Executive or Admin. Naming a warehouse's keepers is do
 
 ## Where to find it
 
-**Stock → Setup**. The **Setup** tab appears on the Stock pages only for people who may change stock
-master data.
+**Stock → Setup** holds the **Units** and the **Warehouses**. The **Setup** tab appears on the Stock
+pages only for people who may change stock master data. The items are on **Stock → Materials**.
 
 ## Steps
 
@@ -23,21 +23,24 @@ master data.
 2. Enter a **Code** (for example `bag`) and a **Name** (for example `Bag`).
 3. Tick **Whole numbers only** for things counted in whole pieces — bags, pieces. Leave it clear
    for lengths, weights and volumes, so fractions are allowed.
-4. **Create unit**. Use **Edit** on a row to change it later.
+4. **Create unit**. Use **Edit** in the ⋯ menu of a row to change it later.
 
 ### Items
 
-1. Open the **Items** tab and choose **New item**.
+1. Open **Stock → Materials** and choose **New item**.
 2. Enter the **Code**, the **Name**, an optional **Description**, and choose the **Unit**.
 3. Optionally set a **Lead time (days)**. It is used later when PMO suggests reorder levels.
 4. Optionally choose a **Tag**. The tag is fixed once the item has stock movements. If your
-   organisation uses tags, an Admin can manage the list with **Manage stock tags** — a tag can mark
-   an item as **Zero cost** (client-supplied) and require **Paper required** on its transfers.
+   organisation uses tags, an Admin can manage the list with **Manage stock tags** on **Stock →
+   Setup** — a tag can mark an item as **Zero cost** (client-supplied) and require **Paper required**
+   on its transfers.
 5. Tick **Consumable** for material that is used up on site, such as welding rod or nails;
    consumables are issued from the site store as the daily site report says they were used.
-6. **Create item**. If a similar item already exists, a panel lists it before you save — check it,
+6. Tick **Needs a quality check on receipt** or **Needs a heat number on receipt** when a receipt of
+   this item must record them.
+7. **Create item**. If a similar item already exists, a panel lists it before you save — check it,
    then either edit that item or carry on and create a new one.
-7. Use the **Import** button to load many items from a spreadsheet instead of typing them.
+8. Use the **Import items** menu to load many items from a spreadsheet instead of typing them.
 
 ### Warehouses
 
@@ -61,12 +64,13 @@ master data.
 
 - **Units** lists each unit with its code, name and whether quantities are whole or may be
   fractional.
-- **Items** lists each item with its code and name, unit, on-hand total across warehouses, lead
-  time and tag.
+- **Stock → Materials** lists each item with its name and code, **Unit**, **Quality check**, **Heat
+  number**, **Tag**, **On hand** total across warehouses, **Lead time** and **Status**.
 - **Warehouses** lists each location with its kind, project or vendor, and its keepers.
 - A person who is not a keeper of a warehouse cannot create documents for it; an Admin can work in
   any warehouse.
-- **Show archived** reveals archived rows with an **Archived** pill; **Restore** brings one back.
+- **Show archived** on **Units** and **Warehouses** reveals archived rows with an **Archived** pill;
+  **Restore** brings one back. On **Materials**, choose **Add filter**, then **Show archived**.
   Archiving keeps all history. An item that still has stock on hand cannot be archived.
 
 ## Common errors and what to do
@@ -83,8 +87,8 @@ master data.
   archived."** — receive it out, issue it, or count it to zero before archiving the item.
 - **A warehouse is missing from the document form** — you are not its keeper. Ask an Admin to add
   you under **Keepers**.
-- **"You can view stock setup."** — your role reads the lists but does not change them. Ask a
-  Project Manager, Finance, Executive or Admin.
+- **"You can view stock setup. Finance, Project Managers, Executives, and Admins can change it."** —
+  your role reads the lists but does not change them. Ask one of those roles.
 
 ---
 
@@ -105,8 +109,8 @@ Admin.
 
 ## Di mana menemukannya
 
-**Stok → Pengaturan**. Tab **Pengaturan** hanya muncul di halaman Stok untuk orang yang boleh
-mengubah data induk stok.
+**Stok → Pengaturan** memuat **Satuan** dan **Gudang**. Tab **Pengaturan** hanya muncul di halaman
+Stok untuk orang yang boleh mengubah data induk stok. Barangnya ada di **Stok → Bahan**.
 
 ## Langkah-langkah
 
@@ -116,23 +120,25 @@ mengubah data induk stok.
 2. Isi **Kode** (misalnya `sak`) dan **Nama** (misalnya `Sak`).
 3. Centang **Hanya bilangan bulat** untuk barang yang dihitung utuh — sak, buah. Kosongkan untuk
    panjang, berat, dan volume agar pecahan diizinkan.
-4. **Buat satuan**. Gunakan **Ubah** pada baris untuk menggantinya nanti.
+4. **Buat satuan**. Gunakan **Ubah** di menu ⋯ pada baris untuk menggantinya nanti.
 
 ### Barang
 
-1. Buka tab **Barang** dan pilih **Barang baru**.
+1. Buka **Stok → Bahan** dan pilih **Barang baru**.
 2. Isi **Kode**, **Nama**, **Deskripsi** bila perlu, dan pilih **Satuan**.
 3. Bila perlu, isi **Waktu tunggu (hari)**. Ini dipakai nanti saat PMO menyarankan level pemesanan
    ulang.
 4. Bila perlu, pilih **Label**. Label terkunci setelah barang punya pergerakan stok. Bila organisasi
-   Anda memakai label, Admin dapat mengelolanya dengan **Kelola label stok** — sebuah label dapat
-   menandai barang sebagai **Tanpa biaya** (dipasok klien) dan mewajibkan **Dokumen wajib** pada
-   transfernya.
+   Anda memakai label, Admin dapat mengelolanya dengan **Kelola label stok** di **Stok →
+   Pengaturan** — sebuah label dapat menandai barang sebagai **Tanpa biaya** (dipasok klien) dan
+   mewajibkan **Dokumen wajib** pada transfernya.
 5. Centang **Barang habis pakai** untuk material yang terpakai di lapangan, misalnya kawat las atau
    paku; barang habis pakai dikeluarkan dari gudang lokasi sesuai pemakaian di laporan harian lokasi.
-6. **Buat barang**. Bila barang serupa sudah ada, panel menampilkannya sebelum Anda menyimpan —
+6. Centang **Perlu pemeriksaan mutu saat penerimaan** atau **Perlu nomor heat saat penerimaan** bila
+   penerimaan barang ini harus mencatatnya.
+7. **Buat barang**. Bila barang serupa sudah ada, panel menampilkannya sebelum Anda menyimpan —
    periksa dulu, lalu ubah barang itu atau lanjut membuat yang baru.
-7. Gunakan tombol **Impor** untuk memuat banyak barang dari spreadsheet tanpa mengetiknya.
+8. Gunakan menu **Impor item** untuk memuat banyak barang dari spreadsheet tanpa mengetiknya.
 
 ### Gudang
 
@@ -156,13 +162,15 @@ mengubah data induk stok.
 
 - **Satuan** menampilkan setiap satuan dengan kode, nama, dan apakah jumlahnya bilangan bulat atau
   boleh pecahan.
-- **Barang** menampilkan setiap barang dengan kode dan nama, satuan, total sisa di semua gudang,
-  waktu tunggu, dan label.
+- **Stok → Bahan** menampilkan setiap barang dengan nama dan kodenya, **Satuan**, **Pemeriksaan
+  mutu**, **Nomor heat**, **Label**, total **Sisa stok** di semua gudang, **Waktu tunggu**, dan
+  **Status**.
 - **Gudang** menampilkan setiap lokasi dengan jenisnya, proyek atau vendornya, dan penjaganya.
 - Orang yang bukan penjaga sebuah gudang tidak dapat membuat dokumen untuknya; Admin dapat bekerja
   di gudang mana pun.
-- **Tampilkan yang diarsipkan** menampilkan baris terarsip dengan pil **Diarsipkan**; **Pulihkan**
-  mengembalikannya. Pengarsipan menyimpan seluruh riwayat. Barang yang masih ada stoknya tidak dapat
+- **Tampilkan yang diarsipkan** pada **Satuan** dan **Gudang** menampilkan baris terarsip dengan pil
+  **Diarsipkan**; **Pulihkan** mengembalikannya. Pada **Bahan**, pilih **Tambah filter**, lalu
+  **Tampilkan yang diarsipkan**. Pengarsipan menyimpan seluruh riwayat. Barang yang masih ada stoknya tidak dapat
   diarsipkan.
 
 ## Kesalahan umum dan cara mengatasinya
@@ -178,5 +186,5 @@ mengubah data induk stok.
   bisa diarsipkan."** — keluarkan, pakai, atau hitung sampai nol sebelum mengarsipkan barangnya.
 - **Gudang tidak muncul di formulir dokumen** — Anda bukan penjaganya. Minta Admin menambahkan Anda
   di **Penjaga gudang**.
-- **"Anda dapat melihat pengaturan stok."** — peran Anda membaca daftar tetapi tidak mengubahnya.
-  Minta Manajer Proyek, Keuangan, Eksekutif, atau Admin.
+- **"Anda dapat melihat pengaturan stok. Finance, Manajer Proyek, Eksekutif, dan Admin dapat
+  mengubahnya."** — peran Anda membaca daftar tetapi tidak mengubahnya. Minta salah satu peran itu.

@@ -32,6 +32,7 @@ export function useStockFailureNotice(): (err: unknown) => void {
     const code = err instanceof AppError ? err.code : undefined;
     if (code === 'command-held') toast(t('detail.erp.notice.heldTitle'), t('detail.erp.notice.heldBody'), 'info');
     else if (code === 'external-unreachable') toast(t('detail.erp.notice.sentTitle'), t('detail.erp.notice.sentBody'), 'info');
+    else if (parseRefusal(err)?.code === 'STK_PAPER_REQUIRED') toast(t('detail.paperNeeded'), errorText(err), 'info');
     else toast(t('detail.actionFailed'), errorText(err), 'warning');
   };
 }

@@ -18,7 +18,7 @@ import {
   type PlanChange,
 } from '@/src/lib/db/workOrderFinance';
 import { listProjectWorkOrders } from '@/src/lib/db/workOrders';
-import { parseBillingRows, WORK_ORDER_BILLING_ROW_LIMIT, listWorkOrderBilling, type WorkOrderBillingRow } from '@/src/lib/db/workOrderBilling';
+import { parseBillingRows, listWorkOrderBilling, type WorkOrderBillingRow } from '@/src/lib/db/workOrderBilling';
 import { parseProjectFinances, getProjectFinances } from '@/src/lib/db/revenue';
 import { rollupProject, type CostAmountLine, type PlanLine, type ProjectRollup, type PvaWorkOrder, type SplitPercent } from '@/src/lib/workOrderPlanVsActual';
 import { supabase } from '@/src/lib/supabase/client';
@@ -123,9 +123,7 @@ async function loadMany(ids: readonly string[]): Promise<Record<string, ProjectP
       const orders = read<Parameters<typeof assemble>[0]>('orders');
       const billing = await (async () => {
         try {
-          const rows = read<Parameters<typeof parseBillingRows>[0]>('billing');
-          if (rows.length > WORK_ORDER_BILLING_ROW_LIMIT) return null;
-          return await parseBillingRows(rows, false);
+          return await parseBillingRows(read<Parameters<typeof parseBillingRows>[0]>('billing'), false);
         } catch { return null; }
       })();
       let money: CostAmountLine[] | null;

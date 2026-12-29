@@ -21,22 +21,25 @@ behaves exactly as before.
 
 ## Where to find it
 
-- **Administration**, then **All settings**, then **Purchase types**.
-- The page's back link, **Procurement**, returns to the purchase list.
+- **Administration**, then **Purchase types** under **Purchasing** in the list on the left.
+- The breadcrumb at the top, **Administration**, returns to the administration pages.
 
 ## Steps
 
 ### Set up your types (Admin)
 
-1. Open **Administration → All settings → Purchase types**.
-2. Read **Types**. Each row shows its **Name (English)**, its **Name in Bahasa Indonesia**, whether
+1. Open **Administration → Purchasing → Purchase types**.
+2. Read **Types**. Each row shows its **Name (English)**, its **Name in Bahasa Indonesia**, the switch
    **This type has a rental period**, and its actions.
-3. To add one, use **Add type** at the foot of the list: fill the **Name (English)** (the **Name in Bahasa Indonesia** is optional), tick **This type has a
-   rental period** when it is a rental, and choose **Add type**.
-4. To rename one, change its name and choose **Save**. The English name is what appears in the
-   English app; the Bahasa name is used in the Bahasa app when it is filled.
-5. To stop offering a type, choose **Retire**. It shows as **Retired** and leaves the picker; the
-   purchases that already carry it keep it. Choose **Restore** to offer it again.
+3. To add one, use the empty row under the list (when the list is empty, choose **Add purchase type**
+   first): fill the **Name (English)** (the **Name in Bahasa Indonesia** is optional), switch on **This
+   type has a rental period** when it is a rental, and choose **Add type**.
+4. To rename one, change its name and choose **Save changes** at the foot of the page. The English
+   name is what appears in the English app; the Bahasa name is used in the Bahasa app when it is
+   filled.
+5. To stop offering a type, choose **Retire**, then **Save changes**. It shows as **Retired** and
+   leaves the picker; the purchases that already carry it keep it. Choose **Restore**, then **Save
+   changes**, to offer it again.
 
 ### Use a type on a request
 
@@ -108,23 +111,24 @@ permintaan berjalan persis seperti sebelumnya.
 
 ## Di mana menemukannya
 
-- **Administrasi**, lalu **Semua pengaturan**, lalu **Jenis pembelian**.
-- Tautan kembali halaman, **Pengadaan**, membawa Anda ke daftar pembelian.
+- **Administrasi**, lalu **Jenis pembelian** di bawah **Pembelian** pada daftar di kiri.
+- Jejak di bagian atas, **Administrasi**, membawa Anda kembali ke halaman administrasi.
 
 ## Langkah-langkah
 
 ### Menyiapkan jenis Anda (Admin)
 
-1. Buka **Administrasi → Semua pengaturan → Jenis pembelian**.
+1. Buka **Administrasi → Pembelian → Jenis pembelian**.
 2. Baca **Jenis**. Setiap baris menampilkan **Nama (English)**, **Nama dalam Bahasa Indonesia**,
-   apakah **Jenis ini memiliki masa sewa**, dan aksinya.
-3. Untuk menambah, gunakan **Tambah jenis** di bawah daftar: isi **Nama (English)** (**Nama dalam Bahasa Indonesia** opsional), centang **Jenis ini memiliki masa
-   sewa** bila jenisnya sewa, lalu pilih **Tambah jenis**.
-4. Untuk mengganti nama, ubah namanya dan pilih **Simpan**. Nama Inggris yang muncul di aplikasi
-   Inggris; nama Bahasa dipakai di aplikasi Bahasa bila diisi.
-5. Untuk berhenti menawarkan suatu jenis, pilih **Nonaktifkan**. Jenis tampil sebagai **Nonaktif**
-   dan keluar dari pilihan; pembelian yang sudah memakainya tetap memakainya. Pilih **Aktifkan
-   lagi** untuk menawarkannya kembali.
+   sakelar **Jenis ini memiliki masa sewa**, dan aksinya.
+3. Untuk menambah, gunakan baris kosong di bawah daftar (bila daftar kosong, pilih **Tambah jenis
+   pembelian** dulu): isi **Nama (English)** (**Nama dalam Bahasa Indonesia** opsional), nyalakan
+   sakelar **Jenis ini memiliki masa sewa** bila jenisnya sewa, lalu pilih **Tambah jenis**.
+4. Untuk mengganti nama, ubah namanya dan pilih **Simpan perubahan** di bagian bawah halaman. Nama
+   Inggris yang muncul di aplikasi Inggris; nama Bahasa dipakai di aplikasi Bahasa bila diisi.
+5. Untuk berhenti menawarkan suatu jenis, pilih **Nonaktifkan**, lalu **Simpan perubahan**. Jenis
+   tampil sebagai **Nonaktif** dan keluar dari pilihan; pembelian yang sudah memakainya tetap
+   memakainya. Pilih **Aktifkan lagi**, lalu **Simpan perubahan**, untuk menawarkannya kembali.
 
 ### Memakai jenis pada permintaan
 

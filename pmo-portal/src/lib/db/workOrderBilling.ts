@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
 import { wireValidator } from '@/src/lib/wireDoc';
 import type { WorkOrderStatus } from '@/src/lib/db/workOrders';
 import { fromCents, toCents } from '@/src/lib/reports/managementPack';
@@ -69,7 +69,6 @@ export interface UnbilledWorkOrders {
   incomplete: UnbilledIncompleteWorkOrder[];
 }
 
-export const WORK_ORDER_BILLING_ROW_LIMIT = 500;
 const STATUSES: readonly WorkOrderStatus[] = ['Draft', 'Issued', 'Closed', 'Cancelled'];
 const UNBILLED_STATUSES = ['Issued', 'Closed'] as const;
 const COLS = 'work_order_id, project_id, status, currency, order_net, invoiced, pending, paid, remaining, figures_complete, line_count, unpaid_count';
@@ -80,18 +79,12 @@ const status = (val: unknown): WorkOrderStatus => v.oneOf(val, STATUSES, 'status
 
 /** One row per work order on the project (view `work_order_billing`). */
 export async function listWorkOrderBilling(projectId: string, workOrderId?: string): Promise<WorkOrderBillingRow[]> {
-  const rowsOfProject = supabase
-    .from('work_order_billing')
-    .select(COLS)
-    .eq('project_id', projectId);
-  // A record page needs its own row only: the filter narrows the read, it does not change who may read the view.
-  const { data, error } = await (workOrderId ? rowsOfProject.eq('work_order_id', workOrderId) : rowsOfProject)
-    .limit(WORK_ORDER_BILLING_ROW_LIMIT + 1);
-  if (error) throw toAppError(error);
-  const rows: ReadonlyArray<Record<string, unknown>> = data ?? [];
-  if (rows.length > WORK_ORDER_BILLING_ROW_LIMIT) {
-    throw new AppError(`This project has more than ${WORK_ORDER_BILLING_ROW_LIMIT} work orders; billing cannot be shown in one view.`, 'too-many-work-orders');
-  }
+  const rows = await fetchAllPages((from, to) => {
+    const rowsOfProject = supabase.from('work_order_billing').select(COLS).eq('project_id', projectId);
+    // A record page needs its own row only: the filter narrows the read, it does not change who may read the view.
+    return (workOrderId ? rowsOfProject.eq('work_order_id', workOrderId) : rowsOfProject)
+      .order('work_order_id', { ascending: true }).range(from, to);
+  });
   return parseBillingRows(rows);
 }
 
@@ -276,16 +269,11 @@ export function parseUnbilledWorkOrders(data: unknown): UnbilledDocument {
 export interface WorkOrderAcceptanceAge { workOrderId: string; anchorDate: string; days: number }
 
 export async function listWorkOrderAcceptanceAge(projectId: string): Promise<WorkOrderAcceptanceAge[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAllPages((from, to) => supabase
     .from('work_order_uninvoiced_acceptance')
     .select('work_order_id, anchor_date, days')
     .eq('project_id', projectId)
-    .limit(WORK_ORDER_BILLING_ROW_LIMIT + 1);
-  if (error) throw toAppError(error);
-  const rows: ReadonlyArray<Record<string, unknown>> = data ?? [];
-  if (rows.length > WORK_ORDER_BILLING_ROW_LIMIT) {
-    throw new AppError(`This project has more than ${WORK_ORDER_BILLING_ROW_LIMIT} work orders; billing cannot be shown in one view.`, 'too-many-work-orders');
-  }
+    .order('work_order_id', { ascending: true }).range(from, to));
   return rows.map((r) => ({
     workOrderId: text(r.work_order_id, 'work_order_id'),
     anchorDate: text(r.anchor_date, 'anchor_date'),

@@ -1005,6 +1005,7 @@
     },
     "remainder": {
       "aria": "Jumlah yang tidak dihitung dalam kategori atau proyek",
+      "firstAccounts": "{{n}} pertama: {{accounts}}",
       "unmapped_one": "Akun tanpa kategori anggaran ({{accounts}}): debit {{debit}}, kredit {{credit}} ({{count}} baris). Tidak dihitung dalam kategori mana pun.",
       "unmapped_other": "Akun tanpa kategori anggaran ({{accounts}}): debit {{debit}}, kredit {{credit}} ({{count}} baris). Tidak dihitung dalam kategori mana pun.",
       "unattributed_one": "Tidak termasuk proyek mana pun: debit {{debit}}, kredit {{credit}} ({{count}} baris).",
@@ -1231,6 +1232,7 @@
     "groupOwner": "Kelompokkan menurut: Menunggu",
     "filterOwner": "Menunggu",
     "filterOverdue": "Lewat target",
+    "filterOverdueOnly": "Hanya yang lewat target",
     "claimCount": "Klaim",
     "claimSteps": "Tahap klaim",
     "title": "Papan penagihan",

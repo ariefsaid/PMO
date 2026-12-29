@@ -91,6 +91,7 @@ describe('useMyTasks excludes tombstoned rows (C5c)', () => {
         end_date: null,
         priority: null,
         archived_at: null,
+        proof_required: false, // the row says when Done needs a photo or document first
         work_order_name: null, // #2531: a task with no work order maps to null
         // #2587: an ordinary task carries no record link and no closing reason.
         procurement_id: null,

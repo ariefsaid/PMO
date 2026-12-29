@@ -70,6 +70,12 @@ describe('approvals inbox mappers: each kind comes out as its own list read retu
     expect(medicalCanEnterOf(inbox({ medicalCanEnter: true }))).toBe(true);
   });
 
+  it('a site-cash list of 200 rows may be cut, so it is refused and the page reads it in full; 199 rows are used', () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, k) => ({ id: `r${k}` }));
+    expect(() => imprestAwaitingOf(inbox({ imprestPlans: rows(200), imprestReplenishments: [] }))).toThrow(/cut at 200/);
+    expect(() => imprestAwaitingOf(inbox({ imprestPlans: [], imprestReplenishments: rows(200) }))).toThrow(/cut at 200/);
+    expect(imprestAwaitingOf(inbox({ imprestPlans: rows(199), imprestReplenishments: [] })).plans).toHaveLength(199);
+  });
   it('AC-N7-006 site cash arrives as plans and replenishments; invoices narrow to PMO-native drafts in native mode', () => {
     expect(imprestAwaitingOf(inbox({ imprestPlans: [{ id: 'p' }], imprestReplenishments: [{ id: 'r' }] }))).toEqual({ plans: [{ id: 'p' }], replenishments: [{ id: 'r' }] });
     const raw = inbox({ invoices: [{ id: 'n', pmo_native: true, sales_invoice_authors: [{ user_id: 'u' }] }, { id: 'e', pmo_native: false }] });

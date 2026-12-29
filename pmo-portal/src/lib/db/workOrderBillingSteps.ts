@@ -1,4 +1,4 @@
-import { fetchAllPages } from '@/src/lib/pagedRead';
+import { fetchAllPages, refuseCutList } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
@@ -126,7 +126,7 @@ export async function listDashboardOpenSteps(projectId?: string): Promise<Dashbo
 export async function getWaitingWorkOrderSteps(): Promise<WaitingWorkOrderStep[]> {
   const { data, error } = await supabase.rpc('my_waiting_work_order_steps');
   if (error) fail(error);
-  return (data ?? []).map((r) => ({
+  return refuseCutList(data).map((r) => ({
     stepId: r.step_id, workOrderId: r.work_order_id, projectId: r.project_id, projectName: r.project_name,
     workOrderLabel: r.work_order_label, stepName: r.step_name, startedOn: r.started_on, targetDays: r.target_days,
   }));

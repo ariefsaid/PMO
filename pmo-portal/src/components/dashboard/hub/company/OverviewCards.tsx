@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
-import { lostReasonLabel } from '@/src/lib/lostReasons';
+import { LOSS_CLIENT_LIMIT, lostReasonLabel } from '@/src/lib/lostReasons';
 import { Figure, useFigureReport } from '@/src/components/blocks/figures';
 import { PROCUREMENT_STAGES, type ProcurementStage } from '@/src/lib/procurement/stage';
 import { formatMonthShort, formatTileMoney } from '@/src/lib/format';
@@ -226,6 +226,7 @@ export const LossReasonsCard: React.FC<{ range: WinRateRange; className?: string
           </li>
         ))}
       </ul>
+      {clients.length >= LOSS_CLIENT_LIMIT && <p className="mt-1 text-control text-muted-foreground">{tl('breakdown.clientsCut', 'Only the {{n}} clients with the most won and lost deals are listed.', { n: LOSS_CLIENT_LIMIT })}</p>}
     </section>
   );
   const nothing = reasons.length === 0 && clients.length === 0;

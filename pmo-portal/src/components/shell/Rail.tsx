@@ -1,6 +1,6 @@
 import { RailDrawerContext } from './railDrawerContext';
 import { useAfterFirstData } from './afterFirstDataContext';
-import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -68,6 +68,46 @@ const NAV_LINK_BASE =
 /** The current item: a neutral grey pill, never the brand colour (DESIGN.md, Sidebar). */
 const NAV_ACTIVE = 'bg-accent text-foreground';
 const NAV_IDLE = 'text-foreground hover:bg-surface-hover';
+
+const NAV_GROUPS: NavigationGroup[] = [...new Set(ALL_ITEMS.flatMap(({ group }) => group ? [group] : []))];
+const NAV_GROUPS_STORAGE_KEY = 'shell.navigation.collapsedGroups';
+const NAV_GROUPS_CHANGED_EVENT = 'navigationgroupschange';
+
+function readCollapsedGroups(): Set<NavigationGroup> {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(NAV_GROUPS_STORAGE_KEY) ?? '[]') as unknown;
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((value): value is NavigationGroup => NAV_GROUPS.includes(value as NavigationGroup)));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveCollapsedGroups(groups: Set<NavigationGroup>): void {
+  try {
+    window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify([...groups]));
+  } catch {
+    // Storage is blocked or full: the event below still carries the choice to every mounted rail.
+  }
+  window.dispatchEvent(new CustomEvent(NAV_GROUPS_CHANGED_EVENT, { detail: groups }));
+}
+
+/** The group the person last landed in, kept for this browser tab: the drawer mounts a new rail each time it opens. */
+const LANDED_GROUP_STORAGE_KEY = 'shell.navigation.landedGroup';
+
+/** Records the landing and says whether it is a new one. */
+function landedInNewGroup(group: NavigationGroup | undefined): boolean {
+  try {
+    if (window.sessionStorage.getItem(LANDED_GROUP_STORAGE_KEY) === (group ?? '')) return false;
+    window.sessionStorage.setItem(LANDED_GROUP_STORAGE_KEY, group ?? '');
+  } catch {
+    // Storage is blocked: each mounted rail opens the current group once.
+  }
+  return true;
+}
+
+/** Height the "More below" button can cover at the foot of the list (44px on touch screens). The list's `scroll-pb-11` is the same length. */
+const MORE_BELOW_CLEARANCE = 44;
 
 /** The two items that get stage-aware active-state overrides on `/projects/:id`. */
 const STAGE_AWARE_PATHS = new Set(['/projects', '/sales']);
@@ -193,8 +233,14 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const isOperator = useIsOperator();
   // The people-documents capability reaches the People register (the person list and their documents) from an officer level too.
   const holdsPersonDocuments = roleHasCapability(useBuiltInRoleKey(), 'people_documents_view');
+  // A Project Administrator manages scheduled reports and no other Administration section.
+  const managesReportsOnly = role === UserRole.Engineer && may('manage', 'scheduledReport', { record: { viewOnly: realRole !== effectiveRole } });
   const mayOrderPurchases = useMayOrderPurchases(afterFirstData);
+  const railId = useId().replaceAll(':', '');
+  const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
   const scrollRegionRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (viewsVisible || !userViewsEnabled || !role || typeof IntersectionObserver === 'undefined') return undefined;
     const target = viewsAnchorRef.current;
@@ -205,7 +251,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     observer.observe(target);
     return () => observer.disconnect();
   }, [viewsVisible, userViewsEnabled, role]);
-  const [hasScrollCue, setHasScrollCue] = useState(false);
+  // True while the list continues below the visible part: the "More below" button shows only then.
+  const [hasMoreBelow, setHasMoreBelow] = useState(false);
   const listExists = Boolean(role);
   // The drawer opens before this module has arrived (#3534). On arrival the first destination takes focus,
   // unless the person has already moved it: the drawer's own mark says focus is still where the shell put it.
@@ -217,43 +264,51 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     scrollRegionRef.current?.closest('nav')?.querySelector<HTMLElement>('a[href]:not([aria-disabled="true"])')?.focus();
   }, [inDrawer, listExists]);
   useEffect(() => {
-    const region = scrollRegionRef.current;
-    if (!region || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const element = entry.target as HTMLElement;
-        const whole = entry.intersectionRatio >= 0.99;
-        element.style.opacity = whole ? '' : '0';
-        element.style.pointerEvents = whole ? '' : 'none';
-        // Clipping blocks pointer hits only: Tab must still reach and reveal this destination.
-      }
-    }, { root: region, threshold: [0, 0.99, 1] });
-    const observeLinks = (root: ParentNode) => root.querySelectorAll('a, button').forEach(element => observer.observe(element));
-    observeLinks(region);
-    // Only maintain intersection targets when entitlement/view links arrive or leave.
-    // Badge text and aria-current changes must never schedule active-link geometry work.
-    const mutations = new MutationObserver(entries => {
-      for (const entry of entries) for (const node of entry.removedNodes) {
-        if (!(node instanceof HTMLElement)) continue;
-        if (node.matches('a, button')) observer.unobserve(node);
-        node.querySelectorAll('a, button').forEach(element => observer.unobserve(element));
-      }
-      for (const entry of entries) for (const node of entry.addedNodes) {
-        if (!(node instanceof HTMLElement)) continue;
-        if (node.matches('a, button')) observer.observe(node);
-        observeLinks(node);
-      }
+    const onChange = (event: Event) => setCollapsedGroups((event as CustomEvent<Set<NavigationGroup>>).detail);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === NAV_GROUPS_STORAGE_KEY) setCollapsedGroups(readCollapsedGroups());
+    };
+    window.addEventListener(NAV_GROUPS_CHANGED_EVENT, onChange);
+    // Another rail can open the landing group before this one listens: take the saved choice once on mount.
+    setCollapsedGroups((shown) => {
+      const saved = readCollapsedGroups();
+      return saved.size === shown.size && [...saved].every((group) => shown.has(group)) ? shown : saved;
     });
-    mutations.observe(region, { childList: true, subtree: true });
-    return () => { observer.disconnect(); mutations.disconnect(); };
-  }, [listExists]);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(NAV_GROUPS_CHANGED_EVENT, onChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   const items = role ? visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may }) : [];
+  // An item can arrive after its entitlement read, so a page's group falls back to the full list: a late item is not a new landing.
+  const holdsPage = (item: NavItem) =>
+    item.group && (pathInItem(location.pathname, item.to) || railParentForPath(location.pathname) === item.to);
+  const currentGroup = (items.find(holdsPage) ?? ALL_ITEMS.find(holdsPage))?.group;
+  // Landing on a page inside a closed group opens that group once. After that every heading toggles,
+  // the current page's group included, so the arrow always does what it shows.
+  useLayoutEffect(() => {
+    if (!landedInNewGroup(currentGroup) || !currentGroup) return;
+    const stored = readCollapsedGroups();
+    if (!stored.delete(currentGroup)) return;
+    setCollapsedGroups(stored);
+    saveCollapsedGroups(stored);
+  }, [currentGroup]);
   const itemKey = JSON.stringify([items.map((item) => item.to), (userViews ?? []).slice(0, MAX_NAV_VIEWS).map((view) => view.id), functionKey, isOperator, holdsPersonDocuments]);
+  // Where the menu stood after the last landing. A person who has scrolled since then keeps their place.
+  const landingRef = useRef<{ page: string; scrollTop: number } | null>(null);
   useLayoutEffect(() => {
     const region = scrollRegionRef.current;
     if (!region) return;
+    const page = `${location.pathname}${location.search}|${railActiveOverride ?? ''}`;
     const reveal = () => {
+      const landing = landingRef.current;
+      if (landing?.page === page && Math.abs(region.scrollTop - landing.scrollTop) > 1) return;
+      showCurrent();
+      landingRef.current = { page, scrollTop: region.scrollTop };
+    };
+    const showCurrent = () => {
       // Late entitlement reads re-run this effect: never pull the scroll away from a destination the keyboard is on.
       const focused = document.activeElement;
       const active = focused instanceof HTMLElement && focused !== region && region.contains(focused)
@@ -265,7 +320,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       // fall through to the reveal rather than treating the empty rect as "already visible".
       const link = active.getBoundingClientRect();
       const box = region.getBoundingClientRect();
-      if ((link.width > 0 || link.height > 0) && link.top >= box.top && link.bottom <= box.bottom) return;
+      if ((link.width > 0 || link.height > 0) && link.top >= box.top && link.bottom <= box.bottom - MORE_BELOW_CLEARANCE) return;
       active.scrollIntoView?.({ block: 'nearest' });
     };
     // After paint, so the scroll (which forces layout) never sits between navigation and the
@@ -276,14 +331,42 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   useLayoutEffect(() => {
     const region = scrollRegionRef.current;
     if (!region) return;
-    const updateCue = () => setHasScrollCue(region.scrollHeight > region.clientHeight + 1);
-    if (typeof ResizeObserver === 'undefined') { updateCue(); return; }
+    const updateCue = () => {
+      const more = region.scrollHeight - region.scrollTop - region.clientHeight > 1;
+      // The button disappears at the end of the list: keyboard focus moves to the last destination, not to the page.
+      if (!more && moreRef.current && document.activeElement === moreRef.current) {
+        const links = [...region.querySelectorAll<HTMLElement>('a[href]')].filter((link) => !link.closest('[hidden]'));
+        links[links.length - 1]?.focus({ preventScroll: true });
+      }
+      setHasMoreBelow(more);
+    };
+    region.addEventListener('scroll', updateCue, { passive: true });
+    if (typeof ResizeObserver === 'undefined') {
+      updateCue();
+      return () => region.removeEventListener('scroll', updateCue);
+    }
     // The observer reports once when it starts, after the browser's own layout: measuring here would force a second one.
+    // It watches the list's box and its content, so opening or closing a group measures again.
     const observer = new ResizeObserver(updateCue);
     observer.observe(region);
-    return () => observer.disconnect();
+    if (contentRef.current) observer.observe(contentRef.current);
+    return () => { observer.disconnect(); region.removeEventListener('scroll', updateCue); };
   }, [itemKey]);
   if (!role) return null;
+
+  const toggleGroup = (group: NavigationGroup) => {
+    const next = new Set(collapsedGroups);
+    if (next.has(group)) next.delete(group);
+    else next.add(group);
+    setCollapsedGroups(next);
+    saveCollapsedGroups(next);
+  };
+  const scrollDown = () => {
+    const region = scrollRegionRef.current;
+    if (!region) return;
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    region.scrollBy?.({ top: Math.max(region.clientHeight - 64, 32), behavior: reduced ? 'auto' : 'smooth' });
+  };
 
   // My Views group + the Assistant toggle follow BOTH the entitlement and their deployment kill
   // switch (resolved inside useFeature), not the env flag alone.
@@ -359,7 +442,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     Finance: t('shell.rail.group.finance', 'Finance'),
     HR: t('shell.rail.group.hr', 'HR'),
   };
-  const administrationPath = role === UserRole.Finance ? '/administration/exchange-rates' : role === UserRole.ProjectManager || (holdsPersonDocuments && role === UserRole.Engineer) ? '/administration/people' : '/administration';
+  const administrationPath = role === UserRole.Finance ? '/administration/exchange-rates' : role === UserRole.ProjectManager || (holdsPersonDocuments && role === UserRole.Engineer) ? '/administration/people' : managesReportsOnly && !isOperator ? '/administration/scheduled-reports' : '/administration';
   const renderLabel = (item: NavItem) => {
     const label = navLabels[item.to] ?? item.text;
     if (item.to === '/approvals') {
@@ -535,7 +618,15 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           </div>
         ))}
         <div className="relative min-h-0 flex-1">
-          <div ref={scrollRegionRef} data-rail-scroll-region onFocusCapture={event => event.target.scrollIntoView?.({ block: "nearest" })} className="min-h-0 h-full overflow-y-auto px-2 pb-2 pt-1">
+          <div
+            ref={scrollRegionRef}
+            data-rail-scroll-region
+            // Keyboard focus only: a mouse press also focuses the link, and a scroll between press and release loses the click.
+            onFocusCapture={event => { if (event.target.matches(':focus-visible')) event.target.scrollIntoView?.({ block: "nearest" }); }}
+            // The "More below" button covers the foot: a focused or current link scrolls clear of it.
+            className="min-h-0 h-full overflow-y-auto scroll-pb-11 px-2 pb-2 pt-1"
+          >
+          <div ref={contentRef}>
             {items.filter((item) => item.to === '/').map(renderItem)}
             {/* #3275: the people register is a real HR destination now (People in the HR group), not a
                 shortcut pinned above the groups. */}
@@ -543,12 +634,36 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
               const groupItems = items.filter((i) => i.group === group)
                 .sort((a, b) => functionItemRank(functionKey, a.to) - functionItemRank(functionKey, b.to));
               if (groupItems.length === 0) return null;
+              const expanded = !collapsedGroups.has(group);
+              const groupId = `${railId}-group-${group.toLowerCase().replaceAll(' ', '-')}`;
+              // A closed group that holds the current page keeps the current-item grey, so the place is never lost.
+              const holdsCurrent = !expanded && currentGroup === group;
               return (
                 <div key={group} role="group" aria-label={groupLabels[group]}>
-                  <div data-rail-group-label className="px-2 pb-1 pt-4 text-control text-muted-foreground">
-                    {groupLabels[group]}
-                  </div>
-                  <div>
+                  <button
+                    type="button"
+                    data-rail-group-label
+                    aria-expanded={expanded}
+                    aria-controls={groupId}
+                    aria-describedby={holdsCurrent ? `${groupId}-here` : undefined}
+                    onClick={() => toggleGroup(group)}
+                    className={cn(
+                      'touch-target flex h-8 w-full items-center rounded-lg px-2 text-left text-control font-semibold text-foreground',
+                      'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                      expanded && 'mt-2',
+                      holdsCurrent ? 'bg-accent' : 'hover:bg-surface-hover',
+                    )}
+                  >
+                    <span>{groupLabels[group]}</span>
+                    <Icon
+                      name="chev"
+                      className={cn('ml-auto !size-4 shrink-0 text-foreground transition-transform motion-reduce:transition-none', expanded && 'rotate-90')}
+                    />
+                  </button>
+                  {holdsCurrent && (
+                    <span id={`${groupId}-here`} className="sr-only">{t('shell.rail.groupHoldsCurrent', 'Contains the current page')}</span>
+                  )}
+                  <div id={groupId} hidden={!expanded}>
                     {groupItems.map(renderItem)}
                   </div>
                 </div>
@@ -581,8 +696,17 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
             ))}
             </div>
           </div>
-          {hasScrollCue && (
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-border" />
+          </div>
+          {hasMoreBelow && (
+            <button
+              ref={moreRef}
+              type="button"
+              onClick={scrollDown}
+              className="touch-target absolute inset-x-0 bottom-0 flex h-8 items-center justify-center gap-1.5 border-t border-border bg-surface-panel text-control font-medium text-foreground hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
+              <span>{t('shell.rail.moreBelow', 'More below')}</span>
+              <Icon name="chev" className="!size-4 rotate-90" />
+            </button>
           )}
         </div>
       </nav>
@@ -607,7 +731,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
         </div>
       )}
 
-      {(role === UserRole.Executive || role === UserRole.Finance || role === UserRole.Admin || role === UserRole.ProjectManager || holdsPersonDocuments || isOperator) && (
+      {(role === UserRole.Executive || role === UserRole.Finance || role === UserRole.Admin || role === UserRole.ProjectManager || holdsPersonDocuments || managesReportsOnly || isOperator) && (
         <div className="flex-shrink-0 px-2 pb-1">
           <Link
             to={administrationPath}

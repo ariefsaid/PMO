@@ -10,7 +10,7 @@ supplier, it is stated on the invoice, so the payment settles the invoice net of
 
 - **Record the supplier invoice and the payment**: Admin, Finance.
 - **Read purchases, supplier invoices and payments**: Admin, Executive, Project Manager, Finance.
-- If **Record payment** is unavailable and a line beside it says the approver cannot pay their own
+- If **Add payment record** is unavailable and a line beside it says the approver cannot pay their own
   purchase, you approved this purchase: another Admin or Finance user records the payment.
 
 ## Where to find it
@@ -39,7 +39,7 @@ supplier, it is stated on the invoice, so the payment settles the invoice net of
 
 ### Record the payment
 
-1. On the same purchase, the capture row now offers **Record payment**. Choose it.
+1. On the same purchase, the capture row now offers **Add payment record**. Choose it.
 2. Enter the supplier's **External ref** for the payment — required.
 3. Set the **Date**.
 4. In **Links to invoice**, choose the supplier invoice this payment closes.
@@ -59,7 +59,7 @@ supplier, it is stated on the invoice, so the payment settles the invoice net of
 - **"Select the supplier invoice this payment closes."** — choose one in **Links to invoice**.
 - **"Payment already in progress"** — *A payment for this bill is already in progress. Wait for it to
   finish before paying again.* Do not record it again.
-- **Record payment is unavailable and a line says the approver cannot pay their own purchase** —
+- **Add payment record is unavailable and a line says the approver cannot pay their own purchase** —
   you approved this purchase. Ask another Admin or Finance user to record the payment.
 - **A payment went in twice** — ask an Admin to review the purchase's documents before recording it
   again.
@@ -83,7 +83,7 @@ dicantumkan pada invoice, sehingga pembayaran melunasi invoice setelah dipotong 
 - **Mencatat invoice supplier dan pembayarannya**: Admin, Keuangan.
 - **Membaca pengadaan, invoice supplier, dan pembayaran**: Admin, Eksekutif, Manajer Proyek,
   Keuangan.
-- Bila **Catat pembayaran** tidak tersedia dan sebuah baris di sampingnya menyebut penyetuju tidak
+- Bila **Tambah catatan pembayaran** tidak tersedia dan sebuah baris di sampingnya menyebut penyetuju tidak
   dapat membayar pengadaan yang disetujuinya sendiri, Anda yang menyetujui pengadaan ini: Admin atau
   pengguna Keuangan lain yang mencatat pembayarannya.
 
@@ -113,7 +113,7 @@ dicantumkan pada invoice, sehingga pembayaran melunasi invoice setelah dipotong 
 
 ### Mencatat pembayaran
 
-1. Pada pengadaan yang sama, baris pencatatan kini menawarkan **Catat pembayaran**. Pilih itu.
+1. Pada pengadaan yang sama, baris pencatatan kini menawarkan **Tambah catatan pembayaran**. Pilih itu.
 2. Isi **Ref eksternal** supplier untuk pembayaran itu — wajib.
 3. Atur **Tanggal**.
 4. Di **Terkait ke invoice**, pilih invoice supplier yang ditutup pembayaran ini.
@@ -135,7 +135,7 @@ dicantumkan pada invoice, sehingga pembayaran melunasi invoice setelah dipotong 
   invoice**.
 - **"Pembayaran sedang berlangsung"** — *Pembayaran untuk tagihan ini sedang berlangsung. Tunggu
   hingga selesai sebelum membayar lagi.* Jangan catat lagi.
-- **Catat pembayaran tidak tersedia dan sebuah baris menyebut penyetuju tidak dapat membayar
+- **Tambah catatan pembayaran tidak tersedia dan sebuah baris menyebut penyetuju tidak dapat membayar
   pengadaan yang disetujuinya sendiri** — Anda yang menyetujui pengadaan ini. Minta Admin atau
   pengguna Keuangan lain mencatat pembayarannya.
 - **Sebuah pembayaran tercatat dua kali** — minta Admin memeriksa dokumen pengadaan sebelum mencatat

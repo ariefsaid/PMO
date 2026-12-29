@@ -898,7 +898,9 @@ jobs:
         run: scripts/with-db-lock.sh node --test scripts/check-schema-registrations.test.mjs
       - name: Isolation proof self-test
         if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
-        run: scripts/isolation-proof.sh --self-test
+        run: |
+          scripts/isolation-proof.sh --self-test
+          scripts/separation-company.sh --self-test
 
       # pgTAP gate (0001..0060) — RLS, tenancy, SoD proofs.
       # #2589: the 0178 client-callable inventory lives in fragments; union them into the include the test reads.
@@ -924,6 +926,14 @@ jobs:
       - name: Isolation proof (read and write, local stack)
         if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
         run: scripts/with-db-lock.sh scripts/isolation-proof.sh
+      # The company that the after-release test aims at in production (#2921): build it, load it twice, remove it.
+      - name: Throwaway company rehearsal
+        if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}
+        run: |
+          scripts/separation-company.sh build /tmp/separation
+          scripts/separation-company.sh load-local /tmp/separation
+          scripts/separation-company.sh load-local /tmp/separation
+          scripts/separation-company.sh remove-local
 
       - name: Capture rollback harness
         if: ${{ !cancelled() && steps.reset_db.outcome == 'success' && (matrix.shard == 1) }}

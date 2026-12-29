@@ -3,7 +3,7 @@ const h = vi.hoisted(() => {
   const result = { data: null as unknown, error: null as unknown };
   const chain: Record<string, ReturnType<typeof vi.fn>> = {};
   const thenable: Record<string, unknown> = { then: (resolve: (v: unknown) => unknown) => resolve(result) };
-  for (const name of ['select', 'insert', 'update', 'delete', 'eq', 'order', 'limit', 'single']) {
+  for (const name of ['select', 'insert', 'update', 'delete', 'eq', 'order', 'range', 'single']) {
     chain[name] = vi.fn(() => thenable);
     thenable[name] = chain[name];
   }
@@ -31,18 +31,11 @@ describe('work-order acceptance DAL', () => {
     expect(h.chain.select).toHaveBeenCalledWith('*, boq_items(*)');
     expect(h.chain.eq).toHaveBeenCalledWith('work_order_id', 'wo');
   });
-  it('returns one scope read below the 1,000-row cap and refuses a full response', async () => {
-    const rows = Array.from({ length: 1000 }, () => ({ boq_items: null }));
-    h.result.data = rows.slice(0, 999);
+  it('makes one scope read when the rows fit in one page', async () => {
+    h.result.data = Array.from({ length: 999 }, () => ({ boq_items: null }));
     expect((await listWorkOrderScope('wo')).allocations).toHaveLength(999);
     expect(h.from).toHaveBeenCalledTimes(1);
-    expect(h.chain.limit).toHaveBeenCalledExactlyOnceWith(1000);
-
-    h.result.data = rows;
-    await expect(listWorkOrderScope('wo')).rejects.toMatchObject({
-      code: 'list-saturated', message: 'Too many allocations to list safely.',
-    });
-    expect(h.from).toHaveBeenCalledTimes(2);
+    expect(h.chain.range).toHaveBeenCalledExactlyOnceWith(0, 999);
   });
 
   it('propagates scope read errors', async () => {
@@ -56,13 +49,6 @@ describe('work-order acceptance DAL', () => {
     expect(h.chain.select).toHaveBeenCalledWith('*, lines:work_order_acceptance_lines(*)');
     expect(h.chain.eq).toHaveBeenCalledWith('project_id', 'p1');
     expect(h.chain.order.mock.calls).toEqual([['prepared_at', { ascending: false }], ['id', { ascending: false }]]);
-  });
-
-  it('AC-CQ-015 a saturated list is refused rather than silently truncated', async () => {
-    h.result.data = Array.from({ length: 1000 }, (_, i) => ({ id: `a${i}`, lines: [] }));
-    await expect(listProjectAcceptances('p1')).rejects.toMatchObject({ code: 'list-saturated' });
-    h.result.data = Array.from({ length: 1000 }, (_, i) => ({ id: `l${i}` }));
-    await expect(listWorkOrderLines('wo-1')).rejects.toMatchObject({ code: 'list-saturated' });
   });
 
   it('AC-CQ-002 lists the allocations of one work order', async () => {
@@ -234,11 +220,6 @@ describe("one work order's contract lines (#3063)", () => {
   it('an allocation whose contract line RLS hides contributes no row, not a broken line', async () => {
     h.result.data = [{ boq_items: null }, { boq_items: { id: 'b2' } }];
     expect(await listWorkOrderBoq('wo-1')).toEqual([{ id: 'b2' }]);
-  });
-
-  it('refuses a saturated allocation list', async () => {
-    h.result.data = Array.from({ length: 1000 }, () => ({ boq_items: { id: 'b' } }));
-    await expect(listWorkOrderBoq('wo-1')).rejects.toMatchObject({ code: 'list-saturated' });
   });
 
   it('propagates the database error', async () => {

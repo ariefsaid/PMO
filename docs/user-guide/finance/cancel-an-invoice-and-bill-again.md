@@ -45,9 +45,9 @@ If a receipt has been recorded against the invoice, cancel the receipt first: op
 ## What the result looks like
 
 - The cancelled invoice keeps its row in the list with the status **Cancelled**, and it is left out
-  of **Owed to you**, **Overdue** and the balances by age.
+  of **Client balance**, **Overdue** and the balances by age.
 - Its page shows the status **Cancelled**.
-- The new invoice starts again as a draft, **Draft · needs a second approver**.
+- The new invoice starts again as a **Draft** with the line **Needs a second approver** under it.
 
 ## Common errors and what to do
 
@@ -94,7 +94,7 @@ tagihan, lalu tagih pekerjaannya sekali lagi dengan benar.
 4. Pilih **Batalkan invoice**. Pesan **Invoice dibatalkan** muncul.
 
 Bila sebuah penerimaan sudah dicatat pada invoice itu, batalkan penerimaannya lebih dulu: buka
-**Pembayaran diterima**, buka menu baris pembayarannya, dan pilih **Batal**. Lalu batalkan
+**Pembayaran**, buka menu baris pembayarannya, dan pilih **Batal**. Lalu batalkan
 invoicenya.
 
 ### Menagih pekerjaan lagi
@@ -113,9 +113,9 @@ invoicenya.
 ## Bagaimana hasilnya
 
 - Invoice yang dibatalkan tetap punya barisnya di daftar dengan status **Dibatalkan**, dan tidak
-  masuk ke **Piutang kepada Anda**, **Terlambat**, dan saldo menurut umur.
+  masuk ke **Saldo klien**, **Terlambat**, dan saldo menurut umur.
 - Halamannya menampilkan status **Dibatalkan**.
-- Invoice baru mulai lagi sebagai draf, **Draf · perlu penyetuju kedua**.
+- Invoice baru mulai lagi sebagai **Draf** dengan baris **Perlu penyetuju kedua** di bawahnya.
 
 ## Kesalahan umum dan cara mengatasinya
 

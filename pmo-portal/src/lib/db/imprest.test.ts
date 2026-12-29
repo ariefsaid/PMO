@@ -255,14 +255,14 @@ describe('AC-IMP-080 reads', () => {
 });
 
 describe('AC-IMP-084 form reads and the claim-to-float link', () => {
-  it('AC-IMP-084 listFloatClaims reads the float\'s claims bounded at 200 + 1', async () => {
+  it('AC-IMP-084 listFloatClaims reads every claim of the float', async () => {
     h.result.value = { data: Array.from({ length: 201 }, (_, i) => ({ id: String(i) })), error: null };
     const r = await dal.listFloatClaims('f1');
-    expect(r.rows).toHaveLength(200);
-    expect(r.truncated).toBe(true);
+    expect(r.rows).toHaveLength(201);
+    expect(r.truncated).toBe(false);
     expect(h.calls.from).toEqual(['expense_claims']);
     expect(h.calls.eq).toContainEqual(['imprest_float_id', 'f1']);
-    expect(h.calls.limit).toEqual([201]);
+    expect(h.calls.range).toEqual([[0, 999]]);
   });
   it('AC-IMP-084 setClaimFloat writes only imprest_float_id and a no-row result is a 42501', async () => {
     h.result.value = { data: [{ id: 'c1' }], error: null };
@@ -299,10 +299,11 @@ describe('FR-IMP-073 awaiting reads', () => {
 });
 
 describe('FR-IMP-002 float amount changes', () => {
-  it('FR-IMP-002 listFloatChanges reads the float\'s changes bounded at 200 + 1', async () => {
+  it('FR-IMP-002 listFloatChanges reads every change of the float', async () => {
     h.result.value = { data: Array.from({ length: 201 }, (_, i) => ({ id: String(i) })), error: null };
     const r = await dal.listFloatChanges('f1');
-    expect(r.truncated).toBe(true);
+    expect(r.rows).toHaveLength(201);
+    expect(r.truncated).toBe(false);
     expect(h.calls.from).toEqual(['imprest_float_changes']);
     expect(h.calls.eq).toContainEqual(['float_id', 'f1']);
   });

@@ -9,10 +9,12 @@
  *   - src/lib/supabase/client  (the viewer-scoped Supabase client)
  *   - src/lib/viewspec/types.ts (CompiledQuery, ENTITY_WHITELIST, VALID_FILTER_OPS)
  *   - src/lib/appError.ts      (AppError for error normalization, FR-VR-024)
+ *   - src/lib/pagedRead.ts     (whole-set reads for totals)
  * No page, hook, or repository import is allowed here.
  */
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
+import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { ENTITY_WHITELIST } from './types';
 import type { CompiledQuery, ResolvedFilter } from './types';
 
@@ -48,6 +50,17 @@ function applyGroupByAggregate(
     [groupBy]: key,
     [aggregate.alias]: reduceAggregate(groupRows, aggregate),
   }));
+}
+
+/** The pages arrive in id order, so the author's order (it sets the order of the groups) is applied here. Empty values sort as in the database. */
+function sortRows(rows: Row[], orderBy: CompiledQuery['resolvedOrderBy']): Row[] {
+  if (!orderBy) return rows;
+  const { column, dir } = orderBy;
+  const compare = (a: unknown, b: unknown): number => {
+    if (a == null || b == null) return Number(a == null) - Number(b == null);
+    return typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b));
+  };
+  return [...rows].sort((a, b) => (dir === 'asc' ? 1 : -1) * compare(a[column], b[column]));
 }
 
 function reduceAggregate(
@@ -103,7 +116,8 @@ function applyFilter(chain: any, filter: ResolvedFilter): any {
  *
  * Security: uses only src/lib/supabase/client (anon + viewer JWT). No service_role.
  * Row cap: the compiled.limit field (≤ 500, enforced by the compiler) is applied
- * as .limit(n) before the Supabase call, bounding memory use (OD-3).
+ * as .limit(n) before the Supabase call, bounding memory use (OD-3). A total with no
+ * limit of its own reads every row instead: a cap there would give a wrong total.
  */
 export async function executeCompiledQuery(compiled: CompiledQuery): Promise<unknown[]> {
   const entityEntry = ENTITY_WHITELIST[compiled.entity];
@@ -119,15 +133,26 @@ export async function executeCompiledQuery(compiled: CompiledQuery): Promise<unk
     fetchColumns.add(compiled.resolvedAggregate.column);
     if (compiled.resolvedGroupBy) fetchColumns.add(compiled.resolvedGroupBy);
   }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let chain: any = db
-    .from(tableName)
-    .select([...fetchColumns].join(','));
-
-  // Apply filters (FR-VR-023)
-  for (const filter of compiled.resolvedFilters) {
-    chain = applyFilter(chain, filter);
+  const wholeSet = compiled.resolvedAggregate !== undefined && compiled.limit === undefined;
+  if (wholeSet) {
+    fetchColumns.add('id');
+    if (compiled.resolvedOrderBy) fetchColumns.add(compiled.resolvedOrderBy.column);
   }
+  // Apply filters (FR-VR-023)
+  const filtered = () => compiled.resolvedFilters.reduce(
+    applyFilter,
+    db.from(tableName).select([...fetchColumns].join(',')),
+  );
+
+  if (wholeSet) {
+    const all = await fetchAllRowsByKeyset<Row & { id: string }>((afterId, limit) => {
+      const page = filtered().order('id', { ascending: true });
+      return (afterId === null ? page : page.gt('id', afterId)).limit(limit);
+    });
+    return applyGroupByAggregate(sortRows(all, compiled.resolvedOrderBy), compiled.resolvedGroupBy, compiled.resolvedAggregate);
+  }
+
+  let chain = filtered();
 
   // Apply orderBy (FR-VR-023)
   if (compiled.resolvedOrderBy) {

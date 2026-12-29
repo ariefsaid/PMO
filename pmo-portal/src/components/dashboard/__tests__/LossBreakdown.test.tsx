@@ -112,4 +112,10 @@ describe('LossBreakdown', () => {
     const results = await axe(container);
     expect(results.violations).toEqual([]);
   });
+
+  it('says that only the clients with the most decided deals are listed when the read is full', () => {
+    mockData = { by_reason: [], by_client: Array.from({ length: 10 }, (_, index) => ({ client_id: `c${index}`, client_name: `Client ${index}`, wins_count: 1, losses_count: 1 })) };
+    render(<LossBreakdown range={sampleRange} />);
+    expect(screen.getByText('Only the 10 clients with the most won and lost deals are listed.')).toBeInTheDocument();
+  });
 });

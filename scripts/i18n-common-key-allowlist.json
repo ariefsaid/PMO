@@ -452,5 +452,7 @@
   "shell.nav.materialRequests",
   "shell.nav.safety",
   "shell.nav.siteReports",
-  "shell.rail.group.hr"
+  "shell.rail.group.hr",
+  "shell.rail.moreBelow",
+  "shell.rail.groupHoldsCurrent"
 ]

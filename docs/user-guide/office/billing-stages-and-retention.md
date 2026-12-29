@@ -30,10 +30,10 @@ measured and billed, and what is left.
 ## Where to find it
 
 - Open a project → **Contract** tab. The **Billing terms** button opens stage list, deadline
-  and retention; it sits with the contract tools and on the **Billing claims** card.
-- A claim's detail shows its **Billing stages** section, its deadline, the retention it holds,
-  and its **Retention releases**.
-- The **Billing reconciliation** table sits at the bottom of the tab.
+  and retention; it sits with the contract tools at the top of the tab.
+- Click a claim's row under **Claims & down payment**. Its detail shows its **Billing stages**
+  section, its deadline, the retention it holds, and its **Retention releases**.
+- The **Billing reconciliation** table sits below **Claims & down payment**.
 
 ## Steps
 
@@ -78,10 +78,10 @@ measured and billed, and what is left.
   *Current*, or *Waiting* — its age, and its documents as links.
 - *Retention held: ⟨amount⟩ (⟨pct⟩%)* and *Scheduled total (including released): ⟨scheduled⟩ ·
   Released: ⟨released⟩* sit above the release list.
-- On **Receivables**, *Owed to you* still includes retention; *Retention held, not due until
+- On **Receivables**, **Client balance** still includes retention; *Retention held, not due until
   released: ⟨amount⟩* sits under the balances by age, which (with **Overdue**) count only what is
   due now. An invoice whose remaining balance is only its retention is not overdue. The invoice's
-  detail shows **Retention held** and **Due now** beside **Outstanding**.
+  detail shows **Retention held** and **Due now** beside **Outstanding · tax included**.
 - The **Billing reconciliation** table lists, per contract item: **Scope**, **Progress**,
   **Measured**, **Billed**, **Billed amount**, **Unbilled**, **Surplus**, and a **Status** of
   *Unbilled*, *Partly billed*, *Fully billed* or *Surplus*. Items shared by several work
@@ -138,10 +138,10 @@ dikerjakan, diukur, dan ditagih, serta sisanya.
 ## Di mana menemukannya
 
 - Buka proyek → tab **Kontrak**. Tombol **Ketentuan penagihan** membuka daftar tahap, batas
-  waktu, dan retensi; tombol ini ada di peralatan kontrak dan pada kartu **Klaim penagihan**.
-- Detail klaim menampilkan bagian **Tahap penagihan**, batas waktunya, retensi yang
-  ditahannya, dan **Pelepasan retensi**-nya.
-- Tabel **Rekonsiliasi penagihan** ada di bagian bawah tab.
+  waktu, dan retensi; tombol ini ada di peralatan kontrak di bagian atas tab.
+- Klik baris klaim di bawah **Tagihan & uang muka**. Detailnya menampilkan bagian **Tahap
+  penagihan**, batas waktunya, retensi yang ditahannya, dan **Pelepasan retensi**-nya.
+- Tabel **Rekonsiliasi penagihan** ada di bawah **Tagihan & uang muka**.
 
 ## Langkah-langkah
 
@@ -187,11 +187,11 @@ dikerjakan, diukur, dan ditagih, serta sisanya.
   *Berjalan*, atau *Menunggu* — usianya, dan dokumennya sebagai tautan.
 - *Retensi ditahan: ⟨jumlah⟩ (⟨pct⟩%)* dan *Total terjadwal (termasuk yang dilepas):
   ⟨terjadwal⟩ · Dilepas: ⟨terlepas⟩* berada di atas daftar pelepasan.
-- Di **Piutang**, *Piutang kepada Anda* tetap termasuk retensi; *Retensi ditahan, belum jatuh
+- Di **Piutang**, **Saldo klien** tetap termasuk retensi; *Retensi ditahan, belum jatuh
   tempo sampai dilepas: ⟨jumlah⟩* berada di bawah saldo menurut umur, yang (bersama **Terlambat**)
   hanya menghitung yang jatuh tempo sekarang. Faktur yang sisa tagihannya hanya
   retensinya tidak terlambat. Detail faktur menampilkan **Retensi ditahan** dan **Jatuh
-  tempo sekarang** di samping **Terutang**.
+  tempo sekarang** di samping **Saldo · termasuk pajak**.
 - Tabel **Rekonsiliasi penagihan** memuat, per item kontrak: **Lingkup**, **Progres**,
   **Terukur**, **Ditagih**, **Jumlah ditagih**, **Belum ditagih**, **Kelebihan**, dan
   **Status** berupa *Belum ditagih*, *Ditagih sebagian*, *Ditagih penuh*, atau *Kelebihan*.

@@ -33,6 +33,9 @@ export interface ConnectProposalReviewProps {
   onClose?: () => void;
 }
 
+/** The database returns at most this many records for one search. */
+const SEARCH_LIMIT = 20;
+
 /** Master kinds in the fixed presentation order (FR-ECA-001): one card each, plain words only. */
 const MASTER_KINDS: Array<{ kind: ConnectKind; labelKey: string; defaultLabel: string; nounKey: string; nounDefault: string }> = [
   { kind: 'party', labelKey: 'integrations.connect.clientsAndVendors', defaultLabel: 'Clients & vendors', nounKey: 'integrations.connect.nounParty', nounDefault: 'vendors' },
@@ -270,7 +273,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
       try {
         const records = await repositories.integrations.searchConnectStaged(tier, reviewListKind ?? 'party', query.trim());
         if (token === searchToken.current) {
-          setSearchRecords(records.slice(0, 20));
+          setSearchRecords(records.slice(0, SEARCH_LIMIT));
           setSearchStatus('ready');
         }
       } catch {
@@ -785,6 +788,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
                               }}
                               placeholder={t('integrations.connect.searchRecords', 'Search records')}
                               searchPlaceholder={t('integrations.connect.searchNameOrCode', 'Search by name or code')}
+                              helper={searchRecords.length >= SEARCH_LIMIT ? t('integrations.connect.searchCut', 'Showing the first {{count}} records. Type more of the name or code to find another.', { count: SEARCH_LIMIT }) : undefined}
                               noun={t('integrations.connect.recordNoun', 'record')}
                               compact
                             />

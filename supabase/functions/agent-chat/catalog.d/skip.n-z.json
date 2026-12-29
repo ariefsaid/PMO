@@ -305,6 +305,10 @@
       "reason": "internal"
     },
     {
+      "table": "work_order_acceptance_lines",
+      "reason": "internal"
+    },
+    {
       "table": "work_order_areas",
       "reason": "config"
     },

@@ -20,16 +20,17 @@ see which work orders and disciplines make or lose money while there is still ti
 
 ## Where to find it
 
-- On a project: **Contract** tab → the work-orders area shows a **Plan vs actual** card
-  listing every work order and discipline with a roll-up row.
+- On a project: the **Work order** tab shows a **Plan vs actual** card under the list,
+  with every work order and discipline and a roll-up row.
 - On a single work order: open its page (see [work-orders.md](work-orders.md)) and read the
-  **Plan vs actual** section — the same figures as the project card's row for that order.
+  **Cost and plan** tab — the same figures as the project card's row for that order. **Plan** sits
+  in its **Cost by category** section.
 
 ## Steps
 
 ### Enter plan figures
 
-1. On the **Plan vs actual** card or the work-order page, choose **Plan**.
+1. On the **Plan vs actual** card or the work order's **Cost and plan** tab, choose **Plan**.
 2. Enter any of: **Direct budget** and **Indirect budget** (money, in the work order's
    currency), **Equipment hours**, **Crew hours** — optionally per discipline. A short note is
    allowed.
@@ -102,16 +103,17 @@ bertindak.
 
 ## Di mana menemukannya
 
-- Di proyek: tab **Kontrak** → area perintah kerja menampilkan kartu **Rencana vs aktual**
+- Di proyek: tab **Perintah kerja** menampilkan kartu **Rencana vs aktual** di bawah daftar,
   yang memuat tiap perintah kerja dan disiplin beserta baris totalnya.
-- Pada satu perintah kerja: buka halamannya (lihat halaman perintah kerja) dan baca bagian
-  **Rencana vs aktual** — angkanya sama dengan baris pesanan itu di kartu proyek.
+- Pada satu perintah kerja: buka halamannya (lihat halaman perintah kerja) dan baca tab
+  **Biaya dan rencana** — angkanya sama dengan baris pesanan itu di kartu proyek. **Rencana**
+  ada di bagian **Biaya per kategori**.
 
 ## Langkah-langkah
 
 ### Memasukkan angka rencana
 
-1. Di kartu **Rencana vs aktual** atau halaman perintah kerja, pilih **Rencana**.
+1. Di kartu **Rencana vs aktual** atau tab **Biaya dan rencana** perintah kerja, pilih **Rencana**.
 2. Isi salah satu dari: **Anggaran langsung** dan **Anggaran tidak langsung** (uang, dalam
    mata uang perintah kerja), **Jam alat**, **Jam kru** — opsional per disiplin. Catatan
    singkat diperbolehkan.

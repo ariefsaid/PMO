@@ -11,7 +11,7 @@ import type { Database, Tables, TablesInsert } from '@/src/lib/supabase/database
 /**
  * Site imprest DAL (#1515, migrations 0422-0424). Floats, changes, replenishments and counts move only through RPCs;
  * plan headers and lines are table writes over granted columns (author, Draft/Rejected). Never sends org_id (a column default stamps it; hence
- * `as never` on the insert bodies), status, number, amount or a stamp. Lists bounded at LIST_LIMIT + 1 sentinel (money-path primer bucket 5).
+ * `as never` on the insert bodies), status, number, amount or a stamp. The lists of one float are read whole; the posting states stay bounded at LIST_LIMIT + 1 sentinel and the page says so.
  */
 export type ImprestFloatRow = Tables<'imprest_floats'>;
 export type ImprestPlanRow = Tables<'imprest_plans'>;
@@ -27,8 +27,8 @@ export type ImprestFloatChoice = Database['public']['Functions']['imprest_float_
 
 export const LIST_LIMIT = 200;
 export interface Bounded<T> { rows: T[]; truncated: boolean }
-const bounded = <T>(rows: T[] | null): Bounded<T> =>
-  ({ rows: (rows ?? []).slice(0, LIST_LIMIT), truncated: (rows ?? []).length > LIST_LIMIT });
+/** A list of one float, read in pages to the last row, so it is never cut. */
+const whole = async <T>(read: Promise<T[]>): Promise<Bounded<T>> => ({ rows: await read, truncated: false });
 const fail = (error: { message: string; code?: string } | null): void => { if (error) throw toAppError(error); };
 
 /** The Site cash list's page (#843, NFR-PAGE-002): 50 rows per read plus one sentinel row that only signals a further page. */
@@ -152,10 +152,8 @@ export async function floatChoices(projectId: string, category: BudgetCategory |
   return data ?? [];
 }
 export async function listPlans(floatId: string): Promise<Bounded<ImprestPlanRow>> {
-  const { data, error } = await supabase.from('imprest_plans').select('*').eq('float_id', floatId)
-    .order('month', { ascending: false }).limit(LIST_LIMIT + 1);
-  fail(error);
-  return bounded(data);
+  return whole(fetchAllPages((from, to) => supabase.from('imprest_plans').select('*').eq('float_id', floatId)
+    .order('month', { ascending: false }).order('id', { ascending: false }).range(from, to)));
 }
 export async function listPlanLines(planId: string): Promise<ImprestPlanLineRow[]> {
   const { data, error } = await supabase.from('imprest_plan_lines').select('*').eq('plan_id', planId).order('budget_category');
@@ -172,19 +170,16 @@ export async function getOpenRequests(floatId: string): Promise<Bounded<ImprestO
 }
 export type ImprestReplenishmentWithRejecter = ImprestReplenishmentRow & { rejecter: { full_name: string } | null };
 export async function listReplenishments(floatId: string): Promise<Bounded<ImprestReplenishmentWithRejecter>> {
-  const { data, error } = await supabase.from('imprest_replenishments').select('*, rejecter:profiles!imprest_replenishments_rejected_by_fkey(full_name)').eq('float_id', floatId)
-    .order('requested_at', { ascending: false }).limit(LIST_LIMIT + 1);
-  fail(error);
-  return bounded((data ?? []).map(row => ({ ...row, decided_notes: row.decided_notes ?? null, rejected_by: row.rejected_by ?? null, rejected_at: row.rejected_at ?? null })));
+  const list = await whole(fetchAllPages((from, to) => supabase.from('imprest_replenishments').select('*, rejecter:profiles!imprest_replenishments_rejected_by_fkey(full_name)').eq('float_id', floatId)
+    .order('requested_at', { ascending: false }).order('id', { ascending: false }).range(from, to)));
+  return { ...list, rows: list.rows.map(row => ({ ...row, decided_notes: row.decided_notes ?? null, rejected_by: row.rejected_by ?? null, rejected_at: row.rejected_at ?? null })) };
 }
 export type ImprestFloatChangeListRow = ImprestFloatChangeRow & { proposer: { full_name: string } | null; decider: { full_name: string } | null };
 export async function listFloatChanges(floatId: string): Promise<Bounded<ImprestFloatChangeListRow>> {
-  const { data, error } = await supabase.from('imprest_float_changes')
+  return whole(fetchAllPages((from, to) => supabase.from('imprest_float_changes')
     .select('*, proposer:profiles!imprest_float_changes_proposed_by_fkey(full_name), decider:profiles!imprest_float_changes_decided_by_fkey(full_name)')
     .eq('float_id', floatId)
-    .order('proposed_at', { ascending: false }).limit(LIST_LIMIT + 1);
-  fail(error);
-  return bounded(data);
+    .order('proposed_at', { ascending: false }).order('id', { ascending: false }).range(from, to)));
 }
 /** #1568 — the record kinds the requester who-next read answers for. */
 export type ImprestRequesterRouteKind = 'plan' | 'limit_change' | 'replenishment';
@@ -245,17 +240,13 @@ export async function getImprestRequesterRoutes(asks: readonly ImprestRouteAsk[]
   return out;
 }
 export async function listCounts(floatId: string): Promise<Bounded<ImprestCountRow>> {
-  const { data, error } = await supabase.from('imprest_cash_counts').select('*').eq('float_id', floatId)
-    .order('counted_at', { ascending: false }).limit(LIST_LIMIT + 1);
-  fail(error);
-  return bounded(data);
+  return whole(fetchAllPages((from, to) => supabase.from('imprest_cash_counts').select('*').eq('float_id', floatId)
+    .order('counted_at', { ascending: false }).order('id', { ascending: false }).range(from, to)));
 }
 /** The float's charged records (claims and advances), newest first: the screen derives Receipts waiting from them. */
 export async function listFloatClaims(floatId: string): Promise<Bounded<Tables<'expense_claims'>>> {
-  const { data, error } = await supabase.from('expense_claims').select('*').eq('imprest_float_id', floatId)
-    .order('created_at', { ascending: false }).limit(LIST_LIMIT + 1);
-  fail(error);
-  return bounded(data);
+  return whole(fetchAllPages((from, to) => supabase.from('expense_claims').select('*').eq('imprest_float_id', floatId)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to)));
 }
 /** The org's procurement limit (FR-IMP-024 hint); null when none is set. Readable by any active member (RLS). */
 export async function getProcurementLimit(): Promise<number | null> {

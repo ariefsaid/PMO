@@ -39,7 +39,7 @@
  *                             backfill tick therefore overlaps the next tick's scan — precisely in
  *                             the >1000-row regime that makes any of this matter.)
  */
-import { toAppError } from './appError.ts';
+import { AppError, toAppError } from './appError.ts';
 
 /**
  * One page's worth of rows.
@@ -332,4 +332,13 @@ export async function mapBoundedSettled<T, R>(
       return { status: 'rejected', reason };
     }
   });
+}
+
+/**
+ * The rows of a list function that is read in ONE request. The server cuts such an answer at `db-max-rows` and does not say so, so an
+ * answer of that size is refused: the screen shows an error, never a cut list or a cut count. Page the read instead when a real list can get this long.
+ */
+export function refuseCutList<T>(rows: readonly T[] | null): T[] {
+  if ((rows?.length ?? 0) >= PAGE_SCAN_SIZE) throw new AppError(`This list has ${PAGE_SCAN_SIZE} rows or more, so it cannot be shown whole.`, 'list-too-long');
+  return [...(rows ?? [])];
 }

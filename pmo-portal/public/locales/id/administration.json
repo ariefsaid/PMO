@@ -470,6 +470,7 @@
       "change": "Ubah",
       "searchRecords": "Cari data",
       "searchNameOrCode": "Cari berdasarkan nama atau kode",
+      "searchCut": "Menampilkan {{count}} data pertama. Ketik lebih banyak nama atau kode untuk menemukan yang lain.",
       "recordNoun": "data",
       "addStagedAsNew": "Tambahkan {{name}} sebagai data baru",
       "addAsNew": "Tambahkan sebagai data baru di PMO",

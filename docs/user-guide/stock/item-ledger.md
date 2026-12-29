@@ -18,17 +18,19 @@ project's **Materials** tab, limited to that project.
 ## Steps
 
 1. Open **Stock → Ledger**. Every posted movement is listed, newest first.
-2. Narrow it down with the filters:
+2. Type a document number in the search box (**Document**), or choose **Add filter** to narrow it down:
    - **Item** — one item's whole history.
    - **Warehouse** — one location.
    - **From** and **To** — a date range.
+   - **One document** — the entries of a single document.
 3. Read a row: the **Date** it moved (with the posting day underneath when it is a different day),
    the **Document** number and its kind, the **Item**, the **Warehouse**, the **Project / work item**
    when the movement names one, the **Change** (a signed quantity), the **Balance** after it, and
    **By**, the person who posted it. On a narrower screen the **By** name moves under the document
    number, and **Project / work item** is left out.
-4. Use **Load more** to read older entries. The foot of the list says how many entries there are
-   when you have reached the end.
+4. Use the arrows above the table to move to the next page. When the foot of the table says **More
+   entries are available**, the next page reads older entries. At the end, the foot of the list says
+   how many entries there are.
 5. Click a document number to open that document with its lines and its attached files.
 
 ## What the result looks like
@@ -39,7 +41,7 @@ project's **Materials** tab, limited to that project.
   the quantities and movements only.
 - Opening a document from a row shows the document behind the movement, with its lines, so the
   answer comes with its proof.
-- **Export** writes a file with every entry of the current filters and search, also the entries
+- **Export**, in the **Export & import** menu, writes a file with every entry of the current filters and search, also the entries
   that you did not scroll to. Quantities and amounts are numbers, so Excel can add them. If a page
   cannot be read, the export fails and no partial file is made.
 
@@ -49,8 +51,8 @@ project's **Materials** tab, limited to that project.
   drafts. Post the document and it appears here.
 - **"No entries match"** — the combined filters are too narrow. Clear a filter (the date range is the
   usual culprit) to see more.
-- **"Couldn't load more entries"** — the next page failed to load; the entries already shown stay
-  readable. Use **Retry**.
+- **"More entries could not be loaded."** — the next page failed to load; the entries already shown
+  stay readable. Use **Retry**.
 - **A movement is missing that you expected** — only posted documents appear. Check **Stock →
   Documents** for a draft still waiting to be posted, and check the date range.
 - **No value columns** — you may not see prices (for example your organisation hides them from
@@ -81,17 +83,20 @@ pemohon, Anda melihat jumlah dan pergerakannya, dengan catatan bahwa harga disem
 ## Langkah-langkah
 
 1. Buka **Stok → Buku stok**. Setiap pergerakan yang diposting tercantum, terbaru lebih dulu.
-2. Persempit dengan filter:
+2. Ketik nomor dokumen di kotak pencarian (**Dokumen**), atau pilih **Tambah filter** untuk
+   mempersempit:
    - **Barang** — seluruh riwayat satu barang.
    - **Gudang** — satu lokasi.
    - **Dari** dan **Sampai** — rentang tanggal.
+   - **Satu dokumen** — entri satu dokumen.
 3. Baca barisnya: **Tanggal** pergerakan (dengan hari posting di bawahnya bila berbeda), nomor
    **Dokumen** dan jenisnya, **Barang**, **Gudang**, **Proyek / item pekerjaan** bila pergerakan
    menyebutnya, **Perubahan** (jumlah bertanda), **Sisa** setelahnya, dan **Oleh**, orang yang
    mempostingnya. Pada layar yang lebih sempit, nama **Oleh** pindah ke bawah nomor dokumen, dan
    **Proyek / item pekerjaan** tidak ditampilkan.
-4. Gunakan **Muat lebih banyak** untuk membaca entri yang lebih lama. Kaki daftar menyebutkan
-   berapa banyak entri saat Anda sudah mencapai akhir.
+4. Gunakan panah di atas tabel untuk pindah ke halaman berikutnya. Bila kaki tabel berbunyi **Ada
+   entri lainnya**, halaman berikutnya membaca entri yang lebih lama. Di akhir, kaki daftar
+   menyebutkan berapa banyak entri.
 5. Klik nomor dokumen untuk membuka dokumen itu beserta baris dan berkas lampirannya.
 
 ## Hasilnya seperti apa
@@ -102,7 +107,7 @@ pemohon, Anda melihat jumlah dan pergerakannya, dengan catatan bahwa harga disem
   hanya melihat jumlah dan pergerakannya.
 - Membuka dokumen dari barisnya menampilkan dokumen di balik pergerakan itu, beserta barisnya,
   sehingga jawabannya datang dengan buktinya.
-- **Ekspor** menulis berkas dengan semua entri dari filter dan pencarian saat ini, juga entri yang
+- **Ekspor**, di menu **Ekspor & impor**, menulis berkas dengan semua entri dari filter dan pencarian saat ini, juga entri yang
   belum Anda gulir. Jumlah dan nilai berupa angka, sehingga Excel dapat menjumlahkannya. Bila satu
   halaman tidak dapat dibaca, ekspor gagal dan tidak ada berkas parsial.
 
@@ -112,7 +117,7 @@ pemohon, Anda melihat jumlah dan pergerakannya, dengan catatan bahwa harga disem
   draf. Posting dokumennya dan ia muncul di sini.
 - **"Tidak ada catatan yang cocok"** — gabungan filternya terlalu sempit. Hapus satu filter (rentang
   tanggal biasanya penyebabnya) untuk melihat lebih banyak.
-- **"Gagal memuat entri berikutnya"** — halaman berikutnya gagal dimuat; entri yang sudah tampil
+- **"Entri berikutnya tidak dapat dimuat."** — halaman berikutnya gagal dimuat; entri yang sudah tampil
   tetap terbaca. Gunakan **Coba lagi**.
 - **Ada pergerakan yang Anda harapkan tetapi tidak muncul** — hanya dokumen yang sudah diposting yang
   tampil. Periksa **Stok → Dokumen** untuk draf yang belum diposting, dan periksa rentang tanggalnya.

@@ -23,7 +23,7 @@ colleagues; only its owner or an Admin can edit or archive it.
 
 ### Build a view
 
-1. Choose **My Views → New View**.
+1. Open **My Views** and choose **New View**.
 2. Give it a **View name** and, if you like, a **Description**.
 3. Choose the **Scope**: **Private: only you**, or **Shared with your organisation**.
 4. Choose **+ Add panel**. In the **Add panel** window, set **Primitive** (the panel type): **Summary
@@ -47,7 +47,8 @@ colleagues; only its owner or an Admin can edit or archive it.
 ### Find and manage your views
 
 1. **My Views** lists each view with its **Name**, **Description**, **Updated** and **Owner** —
-   **You**, or **A teammate**, with *shared with the organisation* where it applies.
+   **You**, or **A teammate**, with *shared with the organisation* where it applies. Use the view
+   selector (**All views**, **Mine**, **Shared**) or **Search views…** to narrow the list.
 2. Open a view by its name. Use the row menu for **Edit** or **Archive**; archiving asks first and
    removes it from the list.
 
@@ -126,14 +127,14 @@ mengarsipkannya.
 
 ### Membuat tampilan
 
-1. Pilih **Tampilan Saya → Tampilan Baru**.
+1. Buka **Tampilan Saya** dan pilih **Tampilan Baru**.
 2. Beri **Nama tampilan** dan, bila perlu, **Deskripsi**.
 3. Pilih **Cakupan**: **Pribadi: hanya Anda**, atau **Dibagikan dengan organisasi Anda**.
 4. Pilih **+ Tambah panel**. Di jendela **Tambah panel**, atur **Komponen** (jenis panel): **Ringkasan
    angka**, **Angka utama**, **Tabel**, **Alur penjualan**, **Diagram batang**, atau **Progres**.
 5. Atur **Entitas** (sumber data): **Proyek**, **Perusahaan**, atau **Kontak**. Lalu isi yang diminta
    jenis panel itu: **Pilih kolom**, **Filter** (**+ Tambah filter**, lalu **Kolom filter**,
-   **Operator filter** dan **Nilai filter**), **Kelompokkan berdasarkan**, **Agregasi** (**Fungsi
+   **Operator filter** dan **Nilai filter**), **Kelompokkan menurut**, **Agregasi** (**Fungsi
    agregasi** dan **Kolom agregasi**), **Urutkan berdasarkan** dan **Batas (1–500)**. Pilih **Tambah
    panel** untuk mengonfirmasi; **Perbarui panel** saat mengubah.
 6. Tambahkan panel lain sesuai kebutuhan; setiap panel menyimpan pengaturannya sendiri.
@@ -149,7 +150,8 @@ mengarsipkannya.
 ### Menemukan dan mengelola tampilan
 
 1. **Tampilan Saya** mencantumkan setiap tampilan dengan **Nama**, **Deskripsi**, **Diperbarui**, dan
-   **Pemilik** — **Anda**, atau **Rekan tim**, dengan *dibagikan ke organisasi* bila berlaku.
+   **Pemilik** — **Anda**, atau **Rekan tim**, dengan *dibagikan ke organisasi* bila berlaku. Gunakan pemilih tampilan
+   (**Semua tampilan**, **Milik saya**, **Dibagikan**) atau **Cari tampilan…** untuk mempersempit daftar.
 2. Buka tampilan lewat namanya. Gunakan menu baris untuk **Ubah** atau **Arsipkan**; pengarsipan
    bertanya dulu lalu menghapusnya dari daftar.
 

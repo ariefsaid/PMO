@@ -14,6 +14,7 @@ import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { INVENTORY_DOMAIN, STOCK_DOC_KIND } from '@/src/lib/adapterSeam/odoo/stock/constants';
 import { AppError } from '@/src/lib/appError';
+import { parseRefusal } from '@/src/lib/refusals';
 import { StockDispatchError } from '@/src/lib/stockDispatchError';
 import { wrap } from './repositoryErrors';
 import type { supabase } from '@/src/lib/supabase/client';
@@ -62,9 +63,18 @@ export const stockRepository: StockRepository = {
         try { await workOrderCostRepository.attributeCreated('stock_document', id, attribution); return null; } catch (err) { return err; }
       };
       if (!o.post || routeDomainWrite(INVENTORY_DOMAIN) !== 'external' || !connectedKind(i.kind)) {
-        const created = await wrap(() => createStockDocument(i, o));
+        let created: string;
+        let paperRefusal: AppError | null = null;
+        try { created = await wrap(() => createStockDocument(i, o)); } catch (err) {
+          // The organisation wants the signed paper before an issue posts. A file needs a saved document, so keep the entry as a
+          // Draft; the form opens it, where the keeper attaches the paper and posts.
+          if (!o.post || !(err instanceof AppError) || parseRefusal(err)?.code !== 'STK_PAPER_REQUIRED') throw err;
+          paperRefusal = err;
+          created = await wrap(() => createStockDocument(i, { ...o, post: false }));
+        }
         const refused = await attribute(created);
         if (refused) throw new AttributionRefusedError(refused, created);
+        if (paperRefusal) throw new StockDispatchError(paperRefusal, created);
         return created;
       }
       const id = await wrap(() => createStockDocument(i, { ...o, post: false }));

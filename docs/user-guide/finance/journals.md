@@ -24,10 +24,10 @@ PMO, marked **Outside PMO**.
 ### Write and send a journal
 
 1. Open **Journals** and choose **New journal**.
-2. Set the date range at the top if you want a different period; the list starts with this month.
+2. Set **From** and **To** at the top if you want a different period; the list starts with this month.
 3. In **New journal**, fill in the **Kind** (accrual, correction, reclassification, and so on), the
    **Date** and a **Memo**, then **Add line** for each side of the entry. A line has an **Account**,
-   either a **Debit** or a **Credit**, and optional **Project** and **Label**.
+   either a **Debit (⟨currency⟩)** or a **Credit (⟨currency⟩)**, and optional **Project** and **Label**.
 4. Watch **Difference** at the foot: **Debits and credits must be equal** before the journal can be
    submitted.
 5. Choose **Save draft** to keep it for later, or **Submit** to send it for approval.
@@ -36,7 +36,7 @@ PMO, marked **Outside PMO**.
 
 ### Approve, send, reverse
 
-1. Open the submitted journal from the list.
+1. Click the submitted journal in the list. Its details open in a panel.
 2. Choose **Approve** and confirm. The journal is approved and sent to the ledger; the confirm
    window says so.
 3. If sending fails, the page says **Approved, but not sent** and offers **Retry send**. An approved
@@ -52,9 +52,12 @@ PMO, marked **Outside PMO**.
   **Status**: **Draft**, **Submitted**, **Approved**, **Sending**, **Posted**, **Scheduled**,
   **Needs a check** or **Refused**. A ledger movement made elsewhere carries **Outside PMO** instead
   of a kind.
+- Above the list, **Search journals…** finds a journal, **Add filter** filters by **Kind**, **Status**
+  or **Source** (**PMO** or **Outside PMO**), **Group by** offers **None**, **Kind** and **Status**,
+  and **Columns** chooses the columns. **Export & import** → **Export** downloads the list.
 - A **Needs a check** journal shows the reason under its status.
-- A returned journal shows **Returned: ⟨reason⟩** on its page, and can be edited and submitted again.
-- The journal's page shows its lines with **Account**, **Label**, **Debit** and **Credit**, and its
+- A returned journal shows **Returned: ⟨reason⟩** in its panel, and can be edited and submitted again.
+- The journal's panel shows its lines with **Account**, **Label**, **Debit** and **Credit**, and its
   **Ledger reference** and **Ledger date** once it has been sent.
 
 ## Common errors and what to do
@@ -62,12 +65,12 @@ PMO, marked **Outside PMO**.
 - **"Debits and credits must be equal."** — correct the lines until **Difference** reads zero.
 - **"Each line needs an account and one amount."** — a line has no account, or has both a debit and
   a credit. Correct it.
-- **A notice says an Admin must choose the journal for desk entries before journals can post.** —
-  ask an Admin to choose, in the accounting setup, the journal these entries post to.
+- **A notice says "An Admin must choose the Odoo journal for desk entries in Odoo setup before
+  journals can post."** — ask an Admin to choose that journal in the Odoo setup.
 - **"The amount has more decimals than the currency holds."** — remove the extra decimals.
 - **"You cannot make this change"** — your role cannot write journals, or the journal is no longer in
   a state that allows it.
-- **You cannot approve your own journal** — another Admin, Executive or Finance user must approve it.
+- **You see no Approve on a journal you wrote** — another Admin, Executive or Finance user must approve it.
 - **"Approved, but not sent"** — the journal is approved. Choose **Retry send**.
 - **"The journal was not accepted"** — read the message under it and correct the journal.
 - **A movement you did not write in PMO appears** — a ledger movement made elsewhere is marked
@@ -104,11 +107,11 @@ PMO, bertanda **Di luar PMO**.
 ### Menulis dan mengirim jurnal
 
 1. Buka **Jurnal** dan pilih **Jurnal baru**.
-2. Tentukan rentang tanggal di bagian atas bila Anda ingin periode lain; daftarnya mulai dengan bulan
-   ini.
+2. Tentukan **Dari** dan **Sampai** di bagian atas bila Anda ingin periode lain; daftarnya mulai
+   dengan bulan ini.
 3. Di **Jurnal baru**, isi **Jenis** (akrual, koreksi, reklasifikasi, dan seterusnya), **Tanggal**,
    dan **Keterangan**, lalu **Tambah baris** untuk tiap sisi entri. Satu baris memiliki **Akun**,
-   salah satu dari **Debet** atau **Kredit**, serta **Proyek** dan **Uraian** bila perlu.
+   salah satu dari **Debet (⟨mata uang⟩)** atau **Kredit (⟨mata uang⟩)**, serta **Proyek** dan **Uraian** bila perlu.
 4. Perhatikan **Selisih** di bagian bawah: **Debet dan kredit harus sama** sebelum jurnal dapat
    diajukan.
 5. Pilih **Simpan draf** untuk menyimpannya nanti, atau **Ajukan** untuk mengirimnya ke persetujuan.
@@ -117,7 +120,7 @@ PMO, bertanda **Di luar PMO**.
 
 ### Menyetujui, mengirim, membalik
 
-1. Buka jurnal yang diajukan dari daftarnya.
+1. Klik jurnal yang diajukan di daftarnya. Rinciannya terbuka di sebuah panel.
 2. Pilih **Setujui** dan konfirmasi. Jurnal disetujui dan dikirim ke buku besar; jendela
    konfirmasinya menyebutkan hal itu.
 3. Bila pengiriman gagal, halamannya berbunyi **Disetujui, tetapi belum terkirim** dan menawarkan
@@ -133,10 +136,14 @@ PMO, bertanda **Di luar PMO**.
   dan **Status** tiap jurnal: **Draf**, **Diajukan**, **Disetujui**, **Sedang dikirim**,
   **Diposting**, **Terjadwal**, **Perlu dicek**, atau **Ditolak**. Pergerakan buku besar yang dibuat
   di tempat lain membawa **Di luar PMO** menggantikan jenisnya.
+- Di atas daftar, **Cari jurnal…** menemukan jurnal, **Tambah filter** menyaring menurut **Jenis**,
+  **Status**, atau **Sumber** (**PMO** atau **Di luar PMO**), **Kelompokkan menurut** menawarkan
+  **Tidak ada**, **Jenis**, dan **Status**, dan **Kolom** memilih kolom. **Ekspor & impor** →
+  **Ekspor** mengunduh daftarnya.
 - Jurnal **Perlu dicek** menampilkan alasannya di bawah statusnya.
-- Jurnal yang dikembalikan menampilkan **Dikembalikan: ⟨alasan⟩** pada halamannya, dan dapat diubah
+- Jurnal yang dikembalikan menampilkan **Dikembalikan: ⟨alasan⟩** di panelnya, dan dapat diubah
   lalu diajukan lagi.
-- Halaman jurnal menampilkan barisnya dengan **Akun**, **Uraian**, **Debet**, dan **Kredit**, serta
+- Panel jurnal menampilkan barisnya dengan **Akun**, **Uraian**, **Debet**, dan **Kredit**, serta
   **Referensi buku besar** dan **Tanggal di buku besar** setelah dikirim.
 
 ## Kesalahan umum dan cara mengatasinya
@@ -144,13 +151,12 @@ PMO, bertanda **Di luar PMO**.
 - **"Debet dan kredit harus sama."** — perbaiki barisnya sampai **Selisih** bernilai nol.
 - **"Setiap baris memerlukan akun dan satu jumlah."** — ada baris tanpa akun, atau berisi debet dan
   kredit sekaligus. Perbaiki.
-- **Ada pemberitahuan bahwa Admin harus memilih jurnal untuk entri manual sebelum jurnal dapat
-  diposting.** — minta Admin memilihnya, di pengaturan akuntansi, jurnal tempat entri ini
-  diposting.
+- **Ada pemberitahuan "Admin harus memilih jurnal Odoo untuk entri manual di pengaturan Odoo
+  sebelum jurnal dapat diposting."** — minta Admin memilih jurnal itu di pengaturan Odoo.
 - **"Jumlah memiliki lebih banyak desimal daripada yang dimiliki mata uang. Hapus desimal yang berlebih."** — hapus angka desimal yang berlebih.
 - **"Anda tidak dapat melakukan perubahan ini"** — peran Anda tidak dapat menulis jurnal, atau jurnalnya sudah
   tidak dalam keadaan yang memungkinkan.
-- **Anda tidak dapat menyetujui jurnal Anda sendiri** — Admin, Eksekutif, atau pengguna Keuangan lain
+- **Tidak ada Setujui pada jurnal yang Anda tulis** — Admin, Eksekutif, atau pengguna Keuangan lain
   yang harus menyetujuinya.
 - **"Disetujui, tetapi belum terkirim"** — jurnalnya sudah disetujui. Pilih **Kirim ulang**.
 - **"Jurnal tidak diterima"** — baca pesan di bawahnya dan perbaiki jurnalnya.

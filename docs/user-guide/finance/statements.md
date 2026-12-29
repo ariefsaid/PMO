@@ -43,7 +43,7 @@ project to the accounting system, the profit and loss can also be read for that 
 ## Common errors and what to do
 
 - **"No statements yet"** — the accounting system has not published figures. An Admin sets the
-  connection up under **Administration** → **Integrations**, then **Refresh now**.
+  connection up under **Administration** → **Organization integrations**, then **Refresh now**.
 - **"Statements come from the accounting system."** — nothing is connected yet. Admin can use **Set up accounting**; everyone with access can read the **Management profit and loss** on the same card, with **Open reports**.
 - **"You don't have access to financial statements"** — company statements are for Admin, Finance
   and Executive roles.
@@ -105,7 +105,7 @@ memetakan proyek ke sistem akuntansi, laba rugi juga dapat dibaca untuk proyek i
 ## Kesalahan umum dan cara mengatasinya
 
 - **"Belum ada laporan keuangan"** — sistem akuntansi belum menerbitkan angka. Admin mengatur koneksinya di
-  **Administrasi** → **Integrasi**, lalu **Segarkan sekarang**.
+  **Administrasi** → **Integrasi organisasi**, lalu **Segarkan sekarang**.
 - **"Laporan keuangan berasal dari sistem akuntansi."** — belum ada yang terhubung. Admin dapat memakai
   **Atur akuntansi**; siapa pun yang punya akses dapat membaca **Laba rugi manajemen** pada kartu yang sama, dengan **Buka laporan**.
 - **"Anda tidak memiliki akses ke laporan keuangan"** — laporan perusahaan untuk peran

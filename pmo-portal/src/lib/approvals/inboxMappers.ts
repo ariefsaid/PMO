@@ -1,5 +1,5 @@
 import { AppError } from '@/src/lib/appError';
-import { INBOX_EXPENSE_CAP } from './inboxKey';
+import { INBOX_ROW_CAP } from './inboxKey';
 import { inboxFlag, inboxRows, type ApprovalsInboxRaw } from '@/src/lib/db/approvalsInbox';
 import { toWaitingSteps } from '@/src/lib/db/materialRequests';
 import { sortAcceptancesAwaiting } from '@/src/lib/db/workOrderAcceptances';
@@ -32,15 +32,18 @@ export const pushesNeedingAttentionOf = (i: ApprovalsInboxRaw) => inboxRows(i, '
 
 export const requestedProcurementsOf = (i: ApprovalsInboxRaw): ProcurementWithRefs[] =>
   attachRawApprovalRoutes(inboxRows(i, 'procurements') as { id: string }[], inboxRows(i, 'procurementRoutes', 'procurements')) as unknown as ProcurementWithRefs[];
+/** A list that may be cut is refused here, and the page reads it for itself in full (`useInboxQueryFn`): the oldest record must be reachable. */
+const wholeRows = (i: ApprovalsInboxRaw, kind: 'expenses' | 'imprestPlans' | 'imprestReplenishments', failedAs: string = kind) => {
+  const rows = inboxRows(i, kind, failedAs);
+  if (rows.length >= INBOX_ROW_CAP) throw new AppError(`Approvals inbox: ${kind} cut at ${INBOX_ROW_CAP}`, 'PGRST103');
+  return rows;
+};
 export const expenseClaimsAwaitingOf = (i: ApprovalsInboxRaw) => {
-  const rows = inboxRows(i, 'expenses');
-  // A cut list is refused here, and the list reads for itself in full (`useInboxQueryFn`): the oldest claim must be reachable.
-  if (rows.length >= INBOX_EXPENSE_CAP) throw new AppError(`Approvals inbox: expenses cut at ${INBOX_EXPENSE_CAP}`, 'PGRST103');
-  return expenseClaimsAwaitingFromRaw(rows, inboxRows(i, 'expenseRoutes', 'expenses'));
+  return expenseClaimsAwaitingFromRaw(wholeRows(i, 'expenses'), inboxRows(i, 'expenseRoutes', 'expenses'));
 };
 export const imprestAwaitingOf = (i: ApprovalsInboxRaw) => ({
-  plans: inboxRows(i, 'imprestPlans', 'imprest'),
-  replenishments: inboxRows(i, 'imprestReplenishments', 'imprest'),
+  plans: wholeRows(i, 'imprestPlans', 'imprest'),
+  replenishments: wholeRows(i, 'imprestReplenishments', 'imprest'),
 }) as unknown as Awaited<ReturnType<typeof listAwaitingImprest>>;
 /** Native mode lists the PMO-native drafts only; an Odoo-owned revenue tier lists every unpaired draft (the page narrows it further). */
 export const draftInvoicesOf = (i: ApprovalsInboxRaw, nativeOnly: boolean) =>

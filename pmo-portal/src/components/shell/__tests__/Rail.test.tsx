@@ -182,17 +182,16 @@ describe('Rail role-gating (preserves getNavItems — AC-AUTH-003/009/010/011, A
     expect(screen.queryByRole('group', { name: 'Workforce' })).not.toBeInTheDocument();
   });
 
-  it('shows group labels as plain 14px muted text with no fold arrow, every item reachable', () => {
+  it('shows each group heading as a full-row button, every item reachable', () => {
     effectiveRole = 'Executive';
     renderRail();
     for (const group of ['My work', 'Delivery', 'Sales', 'Finance']) {
       const label = screen.getByRole('group', { name: group }).querySelector('[data-rail-group-label]')!;
-      expect(label.tagName).toBe('DIV');
+      expect(label.tagName).toBe('BUTTON');
       expect(label.className).toContain('text-control');
-      expect(label.className).toContain('text-muted-foreground');
-      expect(label.querySelector('svg')).toBeNull();
+      expect(label.className).toContain('text-foreground');
+      expect(label).toHaveAttribute('aria-expanded', 'true');
     }
-    expect(screen.queryByRole('button', { expanded: true })).toBeNull();
     expect(screen.getByRole('link', { name: 'Procurement' })).toBeInTheDocument();
   });
 

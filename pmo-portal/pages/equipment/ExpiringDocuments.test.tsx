@@ -122,6 +122,7 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
     expect(screen.getAllByRole('link', { name: 'Open the record of Person One' })[0]).toHaveAttribute('href', '/equipment/people/p1');
     await userEvent.click(screen.getAllByRole('button', { name: 'Renew Work permit of Person One' })[0]);
     expect(await screen.findByRole('heading', { name: 'Renew document' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Person One');
   });
 
   it('AC-EQM-007 a reader who may not edit sees the record link and no renew action', () => {
@@ -157,7 +158,11 @@ describe('RenewDocument read states (#3546)', () => {
 
   it('a pending renewal read offers Back to list, and a late success never reopens the form', async () => {
     h.subjectPending = true;
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     const view = await openRenew();
+    // The panel is below the list: focus must not scroll the page away from the row the person chose.
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    focus.mockRestore();
     const opener = screen.getAllByRole('button', { name: 'Renew Work permit of Person One' })[0];
     const back = screen.getByRole('button', { name: 'Back to list' });
     expect(back).toHaveFocus();

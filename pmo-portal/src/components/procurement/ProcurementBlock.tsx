@@ -339,7 +339,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   React.useEffect(() => {
     onCountChange?.(isPending || isError || data == null ? null : data.length);
   }, [data, isError, isPending, onCountChange]);
-  const ownScoped = !projectId && role === 'Engineer' && !mayOrderByRole;
+  // An equipment officer also reads the rental purchases others raised; the read policy returns no other rows to them.
+  const ownScoped = !projectId && role === 'Engineer' && !mayOrderByRole && currentUser?.built_in_role !== 'equipment_officer';
   const scopedRows = useMemo(() => (data ?? []).filter((row) => !ownScoped || row.requested_by_id === currentUser?.id),
     [data, ownScoped, currentUser?.id]);
   const rows = useMemo(() => scopedRows

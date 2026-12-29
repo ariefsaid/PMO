@@ -391,7 +391,7 @@
     "tableLabel": "Gulir tabel",
     "scrollHint": "Gulir ke samping untuk melihat semua kolom.",
     "title": "Saldo awal",
-    "setupDisabled": "Saldo awal dimatikan untuk organisasi ini. Minta Admin mengaktifkan alur kerja penyiapan.",
+    "setupDisabled": "Saldo awal dimatikan untuk organisasi ini. Minta Admin mengaktifkan Impor SPK dan saldo awal di Administrasi.",
     "loading": "Memuat saldo awal",
     "error": "Saldo awal tidak dapat dimuat.",
     "retry": "Coba lagi",

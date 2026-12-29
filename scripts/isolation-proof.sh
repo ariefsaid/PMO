@@ -15,7 +15,8 @@ B_ORG=a6120000-0000-4000-8000-00000000000b
 # for new or uncovered tables; never raise a bound.
 # 0887 (#895): journal_entries, journal_entry_lines and journal_entry_authors add 3 read-mode skips (read mode never attempts the update; write mode runs it).
 # void_subcontract_bill (#1671): read mode skips it (needs disposable tenant A, +1 skip); write mode runs it (+1 check, 0 skips).
-SKIPS_READ=400 SKIPS_WRITE=273 MIN_CHECKS_READ=491 MIN_CHECKS_WRITE=618
+# Since #2960 every table has a tenant A row. The read-mode skips are the write actions that write mode runs.
+SKIPS_READ=86 SKIPS_WRITE=0 MIN_CHECKS_READ=1228 MIN_CHECKS_WRITE=1677
 
 # judge <read|write> <probe exit code> <probe output file>: print the counts, return 0 only for a clean run.
 judge(){
@@ -158,11 +159,14 @@ JWT_B=$(jq -er .access_token "$work/login") || exit 2
 node "$SCRIPT_DIR/check-isolation-denominator.mjs" --emit "$work/denominator.json" || exit 2
 # One A row id per applicable table the fixtures filled; the probe verifies each belongs to A before using it.
 rows_sql=$(jq -r --arg a "$A_ORG" '[.tables[]|select(.by_id=="applicable" and .has_org)|"select jsonb_build_object('"'"'table'"'"','"'"'\(.table)'"'"','"'"'pk'"'"','"'"'\(.pk)'"'"','"'"'id'"'"',(select \"\(.pk)\" from public.\"\(.table)\" where org_id='"'"'\($a)'"'"' limit 1)) as r"]|join(" union all ")' "$work/denominator.json")
-sql -c "select coalesce(jsonb_agg(r), '[]') from ($rows_sql) q where r->>'id' is not null" > "$work/rows" || exit 2
+# The acceptance check also needs the work order and one line of the record it aims at.
+sql -c "select coalesce(jsonb_agg(case when r->>'table' = 'work_order_acceptances' then r || jsonb_build_object(
+    'work_order_id', (select work_order_id from public.work_order_acceptances where id::text = r->>'id'),
+    'lines', jsonb_build_array(jsonb_build_object('boq_item_id', 'a6120000-0000-4000-8000-0000000000d3', 'quantity', 1))) else r end), '[]') from ($rows_sql) q where r->>'id' is not null" > "$work/rows" || exit 2
 [ -s "$work/rows" ] && jq -e 'length>0' "$work/rows" >/dev/null || { echo 'isolation-proof: fixtures produced no tenant A rows' >&2; exit 2; }
 echo "isolation-proof: tenant A rows for $(jq length "$work/rows") tables"
 
-export BASE="$API_URL" ANON="$ANON_KEY" SERVICE="$SERVICE_ROLE_KEY" JWT_B A_ORG B_ORG A_ROWS_JSON="$work/rows" STRICT=0
+export BASE="$API_URL" ANON="$ANON_KEY" SERVICE="$SERVICE_ROLE_KEY" JWT_B A_ORG B_ORG A_ROWS_JSON="$work/rows" STRICT=0 PROBE_JOBS=4
 fail=0
 for mode in read write; do
   if [ "$mode" = write ]; then export PROBE_A_DISPOSABLE=1; unset PAIRED_READ_WRITE; else unset PROBE_A_DISPOSABLE; export PAIRED_READ_WRITE=1; fi

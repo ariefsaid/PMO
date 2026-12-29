@@ -9,8 +9,8 @@ rosters. Everyone else can read them.
 
 ## Steps
 
-1. Open **Crews**. The page has three views: **Crews**, **Roster** and **Attendance**. This guide
-   covers the first two.
+1. Open **Crews** in the HR group of the menu. The page has the views **Crews**, **Roster**,
+   **Attendance**, **Tools** and **Manpower**. This guide covers **Crews** and **Roster**.
 2. On **Crews**, choose **New crew** and fill in:
    - **Code** and **Name** (the code must be unique among live crews),
    - **Discipline** (optional),
@@ -28,7 +28,8 @@ rosters. Everyone else can read them.
    headcount versus the people actually placed — a gap shows as **Shortfall** (for example
    "2 short").
 
-You can also bring crews in bulk with **Import crews** and **Import crew members**.
+You can also bring crews in bulk. On the **Crews** view, open the **Import** menu in the page header
+and choose **Import crews** or **Import crew members**.
 
 ## What the result looks like
 
@@ -43,8 +44,9 @@ You can also bring crews in bulk with **Import crews** and **Import crew members
   code.
 - **"These dates overlap another placement. End that one first."** — the person is already in a
   crew on those dates. End the other placement from its end date, then place them again.
-- **The crew cannot be archived: "End this crew's current and future members and roster placements
-  first."** — end the active placements (members and rosters), then archive.
+- **The crew cannot be archived: "End this crew's current and future members and roster placements, and
+  archive or move its tool lines, first."** — end the active placements (members and rosters),
+  archive or move the crew's tools on the **Tools** view, then archive the crew.
 - **The roster shows a shortfall** — more people of that standard role are expected than are
   placed for that date. Place more people or lower the role's headcount.
 
@@ -64,8 +66,8 @@ keanggotaan, dan jadwal. Pengguna lain hanya dapat melihatnya.
 
 ## Langkah-langkah
 
-1. Buka **Kru**. Halaman ini punya tiga tampilan: **Kru**, **Jadwal kru**, dan **Kehadiran**.
-   Panduan ini membahas dua yang pertama.
+1. Buka **Kru** di grup SDM pada menu. Halaman ini punya tampilan **Kru**, **Jadwal kru**,
+   **Kehadiran**, **Alat**, dan **Tenaga kerja**. Panduan ini membahas **Kru** dan **Jadwal kru**.
 2. Di **Kru**, pilih **Kru baru** dan isi:
    - **Kode** dan **Nama** (kode harus unik di antara kru yang aktif),
    - **Disiplin** (opsional),
@@ -86,7 +88,8 @@ keanggotaan, dan jadwal. Pengguna lain hanya dapat melihatnya.
    standar, jumlah orang yang diharapkan dibanding yang benar-benar ditempatkan — selisihnya tampil
    sebagai **Kekurangan** (misalnya "kurang 2").
 
-Anda juga bisa memasukkan kru secara massal dengan **Impor kru** dan **Impor anggota kru**.
+Anda juga bisa memasukkan kru secara massal. Di tampilan **Kru**, buka menu **Impor** di header
+halaman, lalu pilih **Impor kru** atau **Impor anggota kru**.
 
 ## Hasilnya seperti apa
 
@@ -103,9 +106,9 @@ Anda juga bisa memasukkan kru secara massal dengan **Impor kru** dan **Impor ang
 - **"Tanggal ini tumpang tindih dengan penempatan lain. Akhiri yang itu dulu."** — orang itu sudah
   ada di kru lain pada tanggal-tanggal itu. Akhiri penempatan lainnya sampai tanggalnya, lalu
   tempatkan lagi.
-- **Kru tidak bisa diarsipkan: "Akhiri dulu anggota dan penempatan jadwal kru ini yang sedang
-  berjalan dan yang akan datang."** — akhiri penempatan yang aktif (anggota dan jadwal), lalu
-  arsipkan.
+- **Kru tidak bisa diarsipkan: "Akhiri dulu anggota dan penempatan roster kru ini yang berjalan
+  dan mendatang, lalu arsipkan atau pindahkan baris alatnya."** — akhiri penempatan yang aktif
+  (anggota dan jadwal), arsipkan atau pindahkan alat kru di tampilan **Alat**, lalu arsipkan krunya.
 - **Jadwal menunjukkan kekurangan** — orang dengan peran standar itu yang diharapkan lebih banyak
   daripada yang ditempatkan untuk tanggal itu. Tempatkan lebih banyak orang atau turunkan jumlah
   orang perannya.

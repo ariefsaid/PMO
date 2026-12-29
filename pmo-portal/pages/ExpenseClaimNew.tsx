@@ -60,8 +60,8 @@ const ExpenseClaimNew: React.FC = () => {
   const may = usePermission();
   const canCreate = may('create', 'expenseClaim');
   const currentUserId = useAuth().currentUser?.id;
-  // One read of the caller's own claims: the category precedents use only their own rows.
-  const { data: ownRecords } = useExpenseClaims({ claimantId: currentUserId });
+  // Every claim of the caller, not only the newest 200: an older project still gets its category suggestion.
+  const { data: ownRecords } = useExpenseClaims({ claimantId: currentUserId, kind: 'claim' }, { every: true });
   const capture = useExpenseCapture();
   const { transition } = useExpenseClaimMutations();
   const isDesktop = useIsDesktop();
@@ -77,7 +77,7 @@ const ExpenseClaimNew: React.FC = () => {
   const [advanceId, setAdvanceId] = useState('');
   const [floatId, setFloatId] = useState('');
   const [attribution, setAttribution] = useState<CostAttribution>(NO_ATTRIBUTION);
-  // Each advance's float comes from the advance record itself, never from the capped claim list above.
+  // Each advance's float comes from the advance record itself, never from the claim list above.
   const ownAdvances = useOwnAdvanceOptions(null, { withFloat: true });
   const [pickedAdvance, setPickedAdvance] = useState<ComboboxOption | null>(null);
   // An unloaded list is "unknown", never "no advance": a new claim is not saved until it has loaded.

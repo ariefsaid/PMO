@@ -58,6 +58,7 @@ import { setPricesHidden } from '@/src/lib/priceReadPath';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
+import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
 // Clicks the Confirm button inside the active confirm dialog (the
@@ -435,13 +436,13 @@ const paidProcurement = {
 // `tab` deep-links a panel so a test can land on the tab that owns the content it
 // asserts (line items / documents / supplier quotes). Goals unchanged — only the journey
 // step "land on the owning tab" is made explicit (the content moved behind a tab).
-const renderPage = (id = 'proc-001', tab?: string, query = '', initialEntries?: string[]) =>
+const renderPage = (id = 'proc-001', tab?: string, query = '', initialEntries?: string[], Signed: React.ComponentType<{ children: React.ReactNode }> = React.Fragment) =>
   render(
     <MemoryRouter initialEntries={initialEntries ?? [`/procurement/${id}${tab ? `/${tab}` : ''}${query}`]}>
-      <Routes>
+      <Signed><Routes>
         <Route path="/procurement/:procurementId" element={<ProcurementDetails />} />
         <Route path="/procurement/:procurementId/:tab" element={<ProcurementDetails />} />
-      </Routes>
+      </Routes></Signed>
     </MemoryRouter>
   );
 
@@ -511,6 +512,24 @@ it('AC-EMX-001 an equipment manager opens a rental purchase someone else raised;
     expect(screen.queryByTestId('procurement-no-access')).not.toBeInTheDocument();
     unmount();
     detailState.data = { ...unrelated, rental_from: null, rental_to: null };
+    renderPage();
+    expect(screen.getByTestId('procurement-no-access')).toBeInTheDocument();
+  } finally { mockBuiltInRole = null; }
+});
+
+it('AC-EMX-001 an equipment officer opens the rental the server returned and records its invoice, dates set or not; a buyer does not', async () => {
+  mockEffectiveRole = 'Engineer';
+  purchaseReader.allowed = false;
+  detailState.data = { ...orderedProcurement, requested_by_id: 'other-requester', rental_from: null, rental_to: null };
+  try {
+    mockBuiltInRole = 'equipment_officer';
+    const signedIn = { currentUser: { id: 'u-alice', org_id: 'org-1', built_in_role: 'equipment_officer' } } as unknown as AuthContextValue;
+    const { unmount } = renderPage(undefined, undefined, undefined, undefined, ({ children }) => <AuthContext.Provider value={signedIn}>{children}</AuthContext.Provider>);
+    expect(screen.queryByTestId('procurement-no-access')).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: /more procurement actions/i }));
+    expect(await screen.findByRole('menuitem', { name: 'Supplier invoice' })).toBeInTheDocument();
+    unmount();
+    mockBuiltInRole = 'buyer';
     renderPage();
     expect(screen.getByTestId('procurement-no-access')).toBeInTheDocument();
   } finally { mockBuiltInRole = null; }
@@ -2399,7 +2418,7 @@ describe('Procurement detail restructure fixes', () => {
       detailState.data = { ...baseProcurement, purchase_orders: [{ id: 'po-101', po_number: 'PO-101' } as never] };
       renderPage('proc-001');
       expect(screen.queryByTestId('print-purchase-order-inline')).toBeNull();
-      expect(screen.getByTestId('po-print-off')).toHaveTextContent(/An Admin turns it on in Administration, Accounting, Purchase order printing/);
+      expect(screen.getByTestId('po-print-off')).toHaveTextContent(/An Admin turns it on in Administration, Purchasing rules, Purchase order printing/);
     });
   });
 

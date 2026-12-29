@@ -31,6 +31,8 @@
  * file (2 to 1,000) is an unreported limit unless the call reads one row more (`limit + 1`) or its function names `truncated` or
  * `hasMore`. The last way out is `// bounded: <reason>` on the line of the `.limit(` or the line above it: a chunk of ids as long
  * as the limit, a cap the database enforces, a deliberate "at most 2". An empty reason does not count. There is no baseline.
+ * A refusal is not a bound: a read that throws when its page is full stops the screen at that size. A reason that only says so
+ * does not count, and a `limit + 1` whose function throws above the limit needs a reason that says why no real list gets there.
  *
  * Run: node scripts/check-unpaged-reads.mjs [--self-test]
  */
@@ -122,6 +124,8 @@ const REPORTS_CUT = /truncated|hasMore|has_more/;
 // of a neighbouring limit never covers the next one.
 const BOUNDED_REASON = /\/\/\s*bounded:\s*\S+\s+\S+\s+\S+/;
 const BOUNDED_LINE = /^\s*\/\/\s*bounded:\s*\S+\s+\S+\s+\S+/;
+// "The read refuses a full page" says what happens at the limit, not that the list stays below it.
+const REFUSAL_REASON = /bounded:.*\b(refus\w*|throws?|rejects?|saturated)\b/i;
 
 /**
  * `.limit(n)` calls whose cut nobody reports: the key text of each, `limit n`. A limit is accepted when the call reads one
@@ -133,16 +137,17 @@ export function findUnreportedLimits(src) {
   const constant = (name) => new RegExp(`const ${name}\\s*=\\s*([\\d_]+)`).exec(src)?.[1];
   const out = [];
   for (const m of src.matchAll(/\.limit\(\s*([\w]+)(\s*\+\s*1)?\s*[,)]/g)) {
-    if (m[2]) continue; // one row more than it shows: the caller can say that the list is cut
     const line = src.slice(0, m.index).split('\n').length - 1;
-    if (BOUNDED_REASON.test(lines[line] ?? '') || BOUNDED_LINE.test(lines[line - 1] ?? '')) continue;
     const n = Number((/^\d/.test(m[1]) ? m[1] : constant(m[1]) ?? '0').replace(/_/g, ''));
     if (n < 2 || n > ROW_CAP) continue; // one row is a lookup; above the cap is the first class
+    const reason = [BOUNDED_REASON.exec(lines[line] ?? ''), BOUNDED_LINE.exec(lines[line - 1] ?? '')].find(Boolean)?.input;
+    if (reason && (n === 2 || !REFUSAL_REASON.test(reason))) continue; // "at most 2" reads two rows to refuse a second one
     const before = src.slice(0, m.index);
     const start = Math.max(before.lastIndexOf('\nexport '), before.lastIndexOf('\nfunction '), before.lastIndexOf('\nasync function '), 0);
     const after = src.slice(m.index).search(/\nexport |\nfunction |\nasync function /);
     const fn = src.slice(start, after === -1 ? src.length : m.index + after);
-    if (!REPORTS_CUT.test(fn)) out.push(`limit ${n}`);
+    // One row more than it shows: the caller can say that the list is cut, unless the function throws instead.
+    if (m[2] ? new RegExp(`length > ${m[1]}\\)\\s*\\{?\\s*throw`).test(fn) : !REPORTS_CUT.test(fn)) out.push(`limit ${n}`);
   }
   return out;
 }
@@ -247,9 +252,6 @@ const BOUNDED_NESTED = {
     'procurement_quotations', 'procurement_receipts', 'procurement_invoices', 'purchase_requests', 'rfqs',
     'purchase_orders', 'payments', 'procurement_status_events',
   ],
-  'an acceptance takes its lines from work order lines, and that read refuses 1,000 or more': [
-    'work_order_acceptance_lines',
-  ],
   'paged or limited in the query through referencedTable': [
     'equipment_status_days', 'rate_catalogue_rates', 'tasks', 'task_groups', 'work_orders',
     'agent_runs',
@@ -278,7 +280,6 @@ const ALLOWLIST = {
   'pmo-portal/src/lib/db/projects.ts :: projects #1': 'bounded: projects of one client',
   'pmo-portal/src/lib/db/revenue.ts :: projects #1': 'bounded: .in(id) name lookup over ids already in hand',
   'pmo-portal/src/lib/db/revenue.ts :: sales_invoices #1': 'bounded: .in(id) name lookup over ids already in hand',
-  'pmo-portal/src/lib/db/stockAllowances.ts :: boq_material_allowances #1': 'bounded: material allowances of one project BOQ',
   'pmo-portal/src/lib/db/subcontracts.ts :: purchase_order_revisions #1': 'bounded: revisions/lines/variations of one PO',
   'pmo-portal/src/lib/db/subcontracts.ts :: po_variations #1': 'bounded: revisions/lines/variations of one PO',
   'pmo-portal/src/lib/db/timesheetPush.ts :: timesheets #1': 'bounded: chunked <=100 ids per request',
@@ -445,6 +446,11 @@ function selfTest() {
     ['a limit with a reason two lines above', "export async function a() {\n  // bounded: the database allows 15 rows\n  const q = supabase.from('t').select('*');\n  return q.limit(15);\n}", 'limit 15'],
     ['a limit with a one-word reason', "export async function a() { return supabase.from('t').select('*').limit(10); // bounded: ok\n}", 'limit 10'],
     ['a limit below another limit that has a reason', "export async function a() {\n  await supabase.from('t').select('*').limit(10); // bounded: one row per stage key\n  return supabase.from('u').select('*').limit(20);\n}", 'limit 20'],
+    ['a limit whose reason is that a full page is refused', "const LIST_LIMIT = 1000;\nexport async function a() { return supabase.from('t').select('*').limit(LIST_LIMIT); // bounded: the check below throws when the page is full\n}", 'limit 1000'],
+    ['the same reason on the line above', "export async function a() {\n  // bounded: a full page is refused below, never shown as a list\n  return supabase.from('t').select('*').limit(500);\n}", 'limit 500'],
+    ['two rows read to refuse a second one', "export async function a() { return supabase.from('t').select('*').limit(2); // bounded: two rows are read to refuse a second one\n}", ''],
+    ['one row more, then a throw', "const MAX = 500;\nexport async function a() {\n  const r = await supabase.from('t').select('*').limit(MAX + 1);\n  if (r.data.length > MAX) {\n    throw new Error('too many');\n  }\n  return r.data;\n}", 'limit 500'],
+    ['one row more, then a throw, with a reason', "const MAX = 500;\nexport async function a() {\n  const r = await supabase.from('t').select('*').limit(MAX + 1); // bounded: one row per stage key\n  if (r.data.length > MAX) throw new Error('too many');\n  return r.data;\n}", ''],
     ['a limit with a different comment', "export async function a() { return supabase.from('t').select('*').limit(10); // it is short\n}", 'limit 10'],
     ['two functions, only the second reports', "export async function a() { return supabase.from('t').select('*').limit(10); }\nexport async function b() { return { hasMore: true, rows: await supabase.from('t').select('*').limit(10) }; }", 'limit 10'],
   ];

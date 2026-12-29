@@ -16,10 +16,10 @@ credits.
 
 ## Where to find it
 
-- **Administration → Modules** — the module switches.
-- **Administration → Your plan** — what the plan includes and its limits.
-- **Administration → Credits** — the remaining credit balance.
-- **Administration → All settings** — every setting by the job it serves, with who may change it and
+- **Administration → Modules** (under **General**) — the module switches.
+- **Administration → Your plan** (under **Plan**) — what the plan includes and its limits.
+- **Administration → Credits** (under **Plan**) — the remaining credit balance.
+- **Administration → All settings** (below the groups in the Administration menu) — every setting by the job it serves, with who may change it and
   a link to where.
 
 ## Steps
@@ -30,8 +30,9 @@ credits.
 2. **Management views** sits at the top with its own switch. Below it, each card is one module:
    **People and crews**, **Site day**, **Stock**, **Purchasing extras** and **Billing extras**. Its
    helper line says in plain words what it holds.
-3. Use the switch to turn the module off or on. The change applies to everyone straight away: the
-   module's menu entries, screens, panels and fields disappear, and its settings with them.
+3. Use the switch to turn the module off or on, then choose **Save changes** in the bar at the bottom
+   of the page. The change then applies to everyone straight away: the module's menu entries, screens,
+   panels and fields disappear, and its settings with them.
 4. Inside a module card, some steps and notices stay off until you choose them — for example, the
    steps and notices under **Stock**, and the notices under **Billing extras**.
 
@@ -94,10 +95,10 @@ mengelola paket dan menambah kredit.
 
 ## Di mana menemukannya
 
-- **Administrasi → Modul** — sakelar modul.
-- **Administrasi → Paket Anda** — isi paket dan batasannya.
-- **Administrasi → Kredit** — sisa saldo kredit.
-- **Administrasi → Semua pengaturan** — setiap pengaturan menurut pekerjaan yang dilayaninya, dengan
+- **Administrasi → Modul** (di grup **Umum**) — sakelar modul.
+- **Administrasi → Paket Anda** (di grup **Paket**) — isi paket dan batasannya.
+- **Administrasi → Kredit** (di grup **Paket**) — sisa saldo kredit.
+- **Administrasi → Semua pengaturan** (di bawah grup pada menu Administrasi) — setiap pengaturan menurut pekerjaan yang dilayaninya, dengan
   siapa yang boleh mengubah dan tautan tempatnya.
 
 ## Langkah-langkah
@@ -108,19 +109,20 @@ mengelola paket dan menambah kredit.
 2. **Tampilan manajemen** ada di bagian atas dengan sakelarnya sendiri. Di bawahnya, setiap kartu
    adalah satu modul: **Orang dan kru**, **Hari kerja di lokasi**, **Stok**, **Tambahan pembelian**, dan
    **Tambahan penagihan**. Baris bantuannya menjelaskan isinya dengan kata sederhana.
-3. Gunakan sakelarnya untuk mematikan atau menyalakan modul. Perubahan berlaku untuk semua orang
-   segera: entri menu, layar, panel, dan kolom modul itu hilang, begitu pula pengaturannya.
+3. Gunakan sakelarnya untuk mematikan atau menyalakan modul, lalu pilih **Simpan perubahan** di bilah
+   bagian bawah halaman. Perubahan lalu berlaku untuk semua orang segera: entri menu, layar, panel, dan
+   kolom modul itu hilang, begitu pula pengaturannya.
 4. Di dalam kartu modul, sebagian langkah dan pemberitahuan tetap mati sampai Anda memilihnya —
    misalnya langkah dan pemberitahuan pada **Stok**, serta pemberitahuan pada **Tambahan penagihan**.
 
 ### Membaca isi paket Anda
 
 1. Buka **Administrasi → Paket Anda**.
-2. **Paket saat ini** menyebut paketnya dan **Batasannya**: **Kursi termasuk**, **Proyek aktif**, dan
-   **Pesan AI per bulan**. *Tak terbatas / per kontrak* berarti tidak ada batas tetap.
-3. **Fitur pada paket ini** mencantumkan yang termasuk, dikelompokkan sebagai CRM, Pengiriman,
-   Keuangan, dan Platform. Yang tidak termasuk ditandai **Mati**; yang selalu termasuk tercantum di
-   **Selalu aktif untuk setiap paket**.
+2. **Paket saat ini** menyebut paketnya dan **Batas**: **Kursi termasuk**, **Proyek aktif**, dan
+   **Pesan AI per bulan**. *Tanpa batas / per kontrak* berarti tidak ada batas tetap.
+3. **Fitur pada paket ini** mencantumkan yang termasuk, dikelompokkan sebagai CRM, Pelaksanaan,
+   Keuangan, dan Platform. Yang tidak termasuk ditandai **Nonaktif**; yang selalu termasuk tercantum di
+   **Selalu aktif di semua paket**.
 4. Gunakan **Administrasi → Kredit** untuk melihat sisa saldo.
 
 ## Hasilnya seperti apa

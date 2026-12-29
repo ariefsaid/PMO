@@ -319,7 +319,7 @@
   "STK_NOT_RECEIVER": "Anda bukan penjaga tujuan dan transfer ini tidak ditujukan kepada Anda.",
   "STK_OWNED_BY_ERP": "Stok dikelola di sistem akuntansi Anda, jadi tidak bisa diubah di sini.",
   "STK_OWNERSHIP": "Stok tidak dikelola di Odoo untuk organisasi ini.",
-  "STK_PAPER_REQUIRED": "Lampirkan dokumen yang diwajibkan sebelum memposting transfer ini.",
+  "STK_PAPER_REQUIRED": "Lampirkan dokumen yang diwajibkan sebelum memposting dokumen stok ini.",
   "STK_PENDING": "Dokumen ini sedang diposting di Odoo, sehingga tidak dapat diubah sekarang.",
   "STK_PROJECT_NOT_ACTIVE": "Proyek tidak aktif, sehingga stok tidak bisa dikeluarkan ke proyek ini.",
   "STK_PROOF_MODE": "Konfirmasi serah terima hanya bisa diwajibkan bila transfer dua langkah.",

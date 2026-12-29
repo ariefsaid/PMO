@@ -7,6 +7,7 @@ const h = vi.hoisted(() => {
   const builder: Record<string, unknown> = {};
   for (const n of ['select', 'eq', 'insert', 'update', 'delete']) builder[n] = (...a: unknown[]) => { calls[n].push(a.length === 1 ? a[0] : a); return builder; };
   builder.order = () => builder;
+  builder.range = () => builder;
   builder.then = (resolve: (v: unknown) => unknown) => resolve(queue.shift() ?? { data: [], error: null });
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   return { from, calls, queue };

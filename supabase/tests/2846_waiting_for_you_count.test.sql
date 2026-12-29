@@ -1,7 +1,7 @@
 -- 2846_waiting_for_you_count.test.sql
 -- The badge's ONE count read (#3043): per role, my_waiting_for_you_count() sums exactly the population
 -- the Approvals inbox builds from its list reads — every arm's SoD, rank and routing rule holds, the
--- 200-row list caps hold, another organisation's rows never count, and a light or inactive account
+-- count has no row limit (3118), another organisation's rows never count, and a light or inactive account
 -- fails the read (never a quiet 0). Arms that ARE existing database reads (leave, BAST, mrq, the
 -- eleven kinds) are counted through those functions, so their rules stay proven by their own tests;
 -- here their wiring into the sum is proven, and the client-mirrored arms (timesheets, expense,
@@ -104,11 +104,9 @@ insert into work_orders (id, org_id, project_id, title, status, tax_treatment, t
 insert into work_order_acceptances (id, org_id, project_id, work_order_id, acceptance_date, status, prepared_by) values
   ('28460000-0000-0000-0000-000000000dc1','28460000-0000-0000-0000-00000000000a','28460000-0000-0000-0000-00000000000c','28460000-0000-0000-0000-0000000000db','2026-11-27','Draft','28460000-0000-0000-0000-0000000000a5');
 
--- ── org B seeds: the 200-cap, the cap/self order, and Odoo-owned revenue ─────────────
--- 201 Submitted claims by b2 (oldest first) PLUS the Admin's own claim as the NEWEST row: the
--- inbox caps the claimant-agnostic list at 200 FIRST, so the Admin's own claim sits INSIDE the cap
--- and one of b2's claims falls out; the self-SoD applies only after. 199 others for the Admin —
--- never 200.
+-- ── org B seeds: more than 200 claims, the caller's own claim, and Odoo-owned revenue ─────────────
+-- 201 Submitted claims by b2 plus the Admin's own claim as the newest row. The count used to stop at 200
+-- rows (3118 removed that limit). The Admin sees all 201 claims of b2 and never their own claim.
 insert into expense_claims (id, org_id, title, claimant_id, status, created_at)
 select ('28460000-0000-0000-0000-0000000b' || lpad(g::text, 4, '0'))::uuid, '28460000-0000-0000-0000-00000000000b', 'cap ' || g,
        '28460000-0000-0000-0000-0000000000b2', 'Submitted', '2026-01-01 00:00Z'::timestamptz + (g || ' minutes')::interval
@@ -178,12 +176,12 @@ select is(public.my_waiting_for_you_count()::bigint,
   (select count(*) from public.leave_requests_visible() where can_decide),
   'Engineer: own requests, claims and sheets never count; rank keeps the rest away');
 
--- Org B: the 200-row expense cap holds and the ERP tier owns the invoice arm.
+-- Org B: every expense claim counts and the ERP tier owns the invoice arm.
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(public.my_waiting_for_you_count()::bigint, (199 + 1)::bigint, 'Org B Admin: cap FIRST (claimant-agnostic 200 newest), own newest claim dropped after — 199 of 201 others + the Odoo draft, never the PMO copy');
+select is(public.my_waiting_for_you_count()::bigint, (201 + 1)::bigint, 'Org B Admin: all 201 claims of others + the Odoo draft, never the PMO copy and never their own claim');
 
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000b3","role":"authenticated"}';
-select is(public.my_waiting_for_you_count()::bigint, 200::bigint, 'Org B PM: the cap includes the Admin''s own claim (claimant-agnostic), no invoice role');
+select is(public.my_waiting_for_you_count()::bigint, 202::bigint, 'Org B PM: every claim, the Admin''s own claim included, no invoice role');
 
 -- Org C: the procurement mirror. For each caller, the arm equals the route read's own predicate —
 -- the rank gate, the requester SoD and the route kinds — with the route read called under the same
@@ -221,7 +219,7 @@ select is(public.my_waiting_for_you_count()::bigint, 0::bigint, 'Org C Engineer:
 
 -- Isolation: org A's rows never reach org B or C.
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(public.my_waiting_for_you_count()::bigint, 200::bigint, 'Org B Admin: exactly org B''s 199 capped claims + 1 ERP draft — no org A kind leaks in');
+select is(public.my_waiting_for_you_count()::bigint, 202::bigint, 'Org B Admin: exactly org B''s 201 claims + 1 ERP draft — no org A kind leaks in');
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000c1","role":"authenticated"}';
 select ok(public.my_waiting_for_you_count() <= 4, 'Org C''s number comes from org C''s procurements alone');
 

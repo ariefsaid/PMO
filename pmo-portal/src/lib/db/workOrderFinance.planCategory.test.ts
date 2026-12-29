@@ -31,7 +31,6 @@ vi.mock('@/src/lib/db/revenue', () => ({
   getProjectFinances: vi.fn(async () => null),
 }));
 vi.mock('@/src/lib/db/workOrderBilling', () => ({
-  WORK_ORDER_BILLING_ROW_LIMIT: 2000,
   listWorkOrderBilling: vi.fn(async () => []),
 }));
 

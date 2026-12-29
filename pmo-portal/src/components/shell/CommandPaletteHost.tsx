@@ -59,6 +59,14 @@ export function CommandPaletteHost({
           icon: m.icon,
           run: () => navigate(m.path),
         })),
+      // The one Administration section a Project Administrator manages; the module entry itself opens Users, which refuses them.
+      ...(realRole === UserRole.Engineer && may('manage', 'scheduledReport') ? [{
+        id: 'nav-administration-scheduled-reports',
+        group: 'Navigate' as const,
+        title: t('emailNotifications:scheduled.title', 'Scheduled reports'),
+        icon: 'admin' as const,
+        run: () => navigate('/administration/scheduled-reports'),
+      }] : []),
       ...(needsOperatorRecovery ? [{
         id: 'nav-administration-check',
         group: 'Navigate' as const,

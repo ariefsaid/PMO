@@ -14,14 +14,16 @@ operational record — it never creates an invoice.
 
 ## Where to find it
 
-Open the project, then the **Contract** tab. The **Bill of quantities** panel lists the priced
-contract lines; the **Record progress** button sits in its heading.
+Open the project, then the **Contract** tab. The **Record progress** button sits under the
+**Claims & down payment** heading. The priced contract lines open with **Edit lines**, in a panel
+titled **Bill of quantities**.
 
 ## Steps
 
 1. Make sure the contract's priced lines exist — the lines you assess are the **Bill of
    quantities** lines (each with a quantity, unit and rate; a lump-sum line is earned by
-   percent instead). Add them with **Add line** or **Import lines** if they are missing.
+   percent instead). Choose **Edit lines**, then add them with **Add line** or **Import lines**
+   if they are missing.
 2. Choose **Record progress**.
 3. Pick the **Month** (the form starts at your organisation's current month).
 4. For each contract line, enter the quantity **done to date** — the running total, not the
@@ -37,7 +39,7 @@ To bill the work, Finance raises a billing claim from the same tab — see
 
 - A toast confirms "Progress recorded: …% complete" — the project's weighted percent for the
   month.
-- The bill-of-quantities rows now show the assessed quantity and the **Earned** value per line
+- The **Bill of quantities** rows now show the assessed quantity and the **Earned** value per line
   (quantity done × rate), plus the project totals: earned to date beside the contract value.
 - The next assessment starts from the latest recorded quantities, so you only enter what moved.
 - Billing claims read these figures; accepted quantities on a work order (a BAST) remain the
@@ -50,7 +52,7 @@ To bill the work, Finance raises a billing claim from the same tab — see
   percent.
 - **"Each quantity done to date must be 0 or more with at most 3 decimal places"** — quantities
   are running totals, never negative.
-- **"Record progress" is missing** — either you are not the project's manager and not Finance,
+- **Record progress** is missing — either you are not the project's manager and not Finance,
   Executive or Admin, or the project has no bill-of-quantities lines yet.
 - **"No bill of quantities yet"** — add the contract's priced lines first; progress is
   assessed against them.
@@ -76,14 +78,15 @@ untuk mengajukan klaim penagihan. Ini catatan operasional — ia tidak pernah me
 
 ## Di mana menemukannya
 
-Buka proyek, lalu tab **Kontrak**. Panel **Bill of quantities** memuat baris kontrak yang
-dihargai; tombol **Catat progres** ada di kepala panelnya.
+Buka proyek, lalu tab **Kontrak**. Tombol **Catat progres** ada di bawah judul
+**Tagihan & uang muka**. Baris kontrak yang dihargai dibuka dengan **Edit baris**, di panel
+berjudul **Bill of quantities**.
 
 ## Langkah-langkah
 
 1. Pastikan baris kontrak yang dihargai sudah ada — baris yang Anda nilai adalah baris **Bill of
    quantities** (masing-masing dengan kuantitas, satuan, dan tarif; baris lump sum diperoleh
-   lewat persen). Tambahkan dengan **Tambah baris** atau **Impor baris** bila belum ada.
+   lewat persen). Pilih **Edit baris**, lalu tambahkan dengan **Tambah baris** atau **Impor baris** bila belum ada.
 2. Pilih **Catat progres**.
 3. Pilih **Bulan** (formulirnya dimulai pada bulan berjalan organisasi Anda).
 4. Untuk setiap baris kontrak, isi kuantitas **selesai s.d. saat ini** — total berjalan, bukan
@@ -114,7 +117,7 @@ Untuk menagih pekerjaan itu, Keuangan mengajukan klaim penagihan dari tab yang s
   persen lump sumnya.
 - **"Setiap kuantitas selesai harus 0 atau lebih dengan paling banyak 3 angka desimal"** —
   kuantitas adalah total berjalan, tidak pernah negatif.
-- **Tombol "Catat progres" tidak ada** — Anda bukan manajer proyek itu dan bukan Keuangan,
+- Tombol **Catat progres** tidak ada — Anda bukan manajer proyek itu dan bukan Keuangan,
   Eksekutif, atau Admin, atau proyeknya belum punya baris bill of quantities.
 - **"Belum ada bill of quantities"** — tambahkan dulu baris kontrak yang dihargai; progres
   dinilai terhadap baris itu.

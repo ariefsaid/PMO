@@ -43,7 +43,7 @@ Each guide page lists the roles that can do the job, and describes only what you
 | [Record daily attendance](crews/record-daily-attendance.md) | Tick the crew's day on a work order, send the week, approve it |
 | [Request materials](material-requests/request-materials.md) | Ask for material against a work order and track the approval |
 | [Approve material requests](material-requests/approve-material-requests.md) | Approve steps in order, or send a request back |
-| [Set up material approvals](material-requests/approval-settings.md) | Configure the approval chain, the daily cut-off and stand-ins |
+| [Set up material approvals](material-requests/approval-settings.md) | Configure the approval chain, the daily cut-off, the earliest request day and stand-ins |
 | [Site stock and transfers](stock/site-stock-and-transfers.md) | Receive stock, move it to a site or yard, issue it to a work order, and see what a work order holds |
 | [Equipment daily status](equipment/equipment-daily-status.md) | Mark each machine's condition each day, with proof for downtime |
 | [Tasks per work order](tasks/tasks-per-work-order.md) | Create tasks on a work order, require proof of completion, and mark them done |
@@ -174,5 +174,6 @@ Each guide page lists the roles that can do the job, and describes only what you
 
 - Crew attendance feeds people hours into site reports and, after approval, into timesheets and
   work-order cost. See [Record daily attendance](crews/record-daily-attendance.md).
-- Approved material requests create a delivery (transfer) draft in the stock module; see
+- After a material request is approved, the stock keeper chooses the warehouse and a delivery
+  (transfer) draft is created in the stock module; see
   [Site stock and transfers](stock/site-stock-and-transfers.md).
