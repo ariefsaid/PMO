@@ -4,6 +4,8 @@
  * 1. Save draft while offline says at once that the device is offline and that the text is kept on the device; the
  *    save then lands when the connection is back.
  * 2. Starting and sending a report both reach the server, but the reply never arrives. Each is tried again.
+ * 3. (#3904) The phone goes offline as a report is sent. The report stays on the screen with a notice that the send is
+ *    not confirmed, and the page shows it as sent when the connection is back.
  * Goal oracle: the server holds exactly one report for the work order, sent exactly once, with the typed quantity.
  * The photo ROW is written by the service role, as in AC-DSR-013: CI runs with Storage disabled.
  */
@@ -140,10 +142,13 @@ test('JOB-3590 a start and a send whose replies are lost, each tried again, leav
   await expect(page.getByText(/confirm whether it saved/i).first()).toBeVisible({ timeout: 20_000 });
   expect(reached.submit).toBe(1);
   expect((await reports()).map((r) => r.status), 'the server already holds the sent report').toEqual(['submitted']);
+  // The report stays on the screen, and says that the send is not confirmed.
+  await expect(page.getByTestId('dsr-send-unconfirmed')).toBeVisible();
+  await expect(page.getByLabel(/^Quantity/)).toHaveValue('12.5');
 
-  // The connection is back. The screen's own Retry shows the report as sent, and offers no second send.
+  // The connection is back, with no word from the browser about it. The page reads the report again by itself, shows
+  // it as sent, and offers no second send.
   connectionLost = false;
-  await page.getByRole('main').getByRole('button', { name: 'Retry' }).first().click();
   await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted', { timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Submit' })).toHaveCount(0);
   // The very same send reaching the server a second time changes nothing.
@@ -153,5 +158,42 @@ test('JOB-3590 a start and a send whose replies are lost, each tried again, leav
   expect(after.map((r) => ({ id: r.id, status: r.status }))).toEqual([{ id: reportId, status: 'submitted' }]);
   expect(after[0].progress.map((p) => Number(p.quantity))).toEqual([12.5]);
   expect(after[0].events.filter((e) => e.action === 'created')).toHaveLength(1);
+  expect(after[0].events.filter((e) => e.action === 'submitted')).toHaveLength(1);
+});
+
+test('JOB-3904 a phone that goes offline as the report is sent keeps the report on the screen, and shows it as sent once the connection is back', async ({ page, context }) => {
+  await chooseReport(page);
+  await page.getByRole('button', { name: 'Start report' }).click();
+  const reportId = await onReport(page);
+  await enterProgress(page);
+  done('photo row', (await admin!.from('dsr_photos').insert({ org_id: ORG_ID, report_id: reportId, kind: 'paper_form', file_path: `${ORG_ID}/${reportId}/00000000-0000-4000-8000-000000003904/form.jpg` })).error);
+  await saveDraft(page);
+  await expect(page.getByTestId('dsr-author-needs-photo')).toHaveCount(0, { timeout: 15_000 });
+
+  // The send does its work on the server. The phone is offline before the reply, and before any read that could confirm it.
+  let sends = 0;
+  await page.route('**/rest/v1/rpc/dsr_submit', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    sends += 1;
+    expect((await route.fetch()).ok(), 'the send did its work on the server').toBe(true);
+    await context.setOffline(true);
+    await route.abort('connectionreset');
+  });
+  await page.getByRole('button', { name: 'Submit' }).click();
+
+  const notice = page.getByTestId('dsr-send-unconfirmed');
+  await expect(notice).toHaveText('The send is not confirmed yet. The report may already be sent. This page checks again when the connection is back.', { timeout: 20_000 });
+  await expect(notice).toBeInViewport();
+  await expect(page.getByLabel(/^Quantity/)).toHaveValue('12.5');
+  await expect(page.getByText('This report could not be loaded.')).toHaveCount(0);
+
+  await context.setOffline(false);
+  await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted', { timeout: 15_000 });
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Submit' })).toHaveCount(0);
+  await expect(page.getByTestId('dsr-progress')).toContainText('12.5');
+  expect(sends).toBe(1);
+  const after = await reports();
+  expect(after.map((r) => ({ id: r.id, status: r.status }))).toEqual([{ id: reportId, status: 'submitted' }]);
   expect(after[0].events.filter((e) => e.action === 'submitted')).toHaveLength(1);
 });

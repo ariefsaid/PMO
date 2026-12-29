@@ -161,10 +161,17 @@ const SiteReportDetail: React.FC = () => {
   const navigate = useNavigate();
   const back = <div className="hidden max-[920px]:block"><BackBar label={t('title', 'Site reports')} onBack={() => navigate('/site-reports')} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
-  if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', 'This report could not be loaded.')} onRetry={() => void query.refetch()} /></>);
+  // A report already read stays on the screen when a later read of it fails (#3904).
+  if (query.isError && !query.data) return (<>{back}<ListState variant="error" title={t('detail.error', 'This report could not be loaded.')} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Report not found')} /></>);
   return <SiteReportScope detail={query.data} />;
 };
+
+/** While a send is not confirmed, how often the report is read again when the browser gives no word that the connection is back. */
+const SEND_CHECK_MS = 5_000;
+
+/** No answer came from the server, so the work may or may not be done. A refusal is an answer. */
+const isLostReply = (err: unknown) => classifyMutationError(err, undefined, { suppressCapture: true }).classification === 'timeout';
 
 /** A new org, user or report remounts the record, so no page state (errors, dialogs, a conflict) crosses scopes. */
 const SiteReportScope: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
@@ -284,7 +291,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   }) : null;
 
   const qc = useQueryClient();
-  const { form, update, dirty, restored, revision, markSaved, discard, rebase } = useSiteReportDraft({ orgId: currentUser?.org_id, userId, reportId: report.id, editable, detail });
+  const { form: typed, update, dirty, restored, revision, markSaved, discard, rebase } = useSiteReportDraft({ orgId: currentUser?.org_id, userId, reportId: report.id, editable, detail });
+  // A report that can no longer be edited shows what the server holds, never text typed on this device after it was sent.
+  const form = editable ? typed : siteReportFormFromDetail(detail);
   const [showErrors, setShowErrors] = useState(false);
   const [saveFailed, setSaveFailed] = useState<string | null>(null);
   /** A save was asked for with no connection. It waits for the connection, so no reply or failure comes to say so. */
@@ -294,14 +303,16 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     window.addEventListener('online', online);
     return () => window.removeEventListener('online', online);
   }, []);
+  /** The reply to a send was lost, and the report has not been read since: it may be sent or not (#3904). */
+  const [sendUnconfirmed, setSendUnconfirmed] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   /** The server's newer version when a save was refused because the report changed since the draft began. */
   const [conflict, setConflict] = useState<{ theirs: SiteReportForm; revision: string | null; keys: SiteReportDiffKey[] } | null>(null);
   const inFlight = useRef<Promise<boolean> | null>(null);
   const lastFresh = useRef<DsrReportDetail | null>(null);
   const staleHit = useRef(false);
-  const formRef = useRef(form);
-  formRef.current = form;
+  const formRef = useRef(typed);
+  formRef.current = typed;
   const [focusInvalid, setFocusInvalid] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -357,10 +368,10 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   // Saved lines carry the server's rate (live for a draft, frozen once validated); the exact total is summed here.
   const lineRevenue = dsrReportRevenue(detail.progress.map((l) => ({ quantity: l.quantity, rate: rateByLine.get(l.id)?.rate ?? null })));
 
-  const run = async (work: () => Promise<unknown>, success: string, recover?: () => Promise<boolean>) => {
+  const run = async (work: () => Promise<unknown>, success: string, recover?: (err: unknown) => Promise<boolean>) => {
     try { await work(); setConflict(null); toast(success, detail.workOrder?.label ?? '', 'success'); return true; } catch (err) {
       // The reply may have been lost after the server did the work: read the report before calling it a failure.
-      if (recover && await recover()) { toast(success, detail.workOrder?.label ?? '', 'success'); return true; }
+      if (recover && await recover(err)) { toast(success, detail.workOrder?.label ?? '', 'success'); return true; }
       if (isStaleRefusal(err)) {
         staleHit.current = true;
         const fresh = lastFresh.current ?? await readReport();
@@ -402,6 +413,27 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     if (!fresh) return false;
     if (needSent && fresh.report.status !== 'submitted') return false;
     return sameSiteReportContent(siteReportFormFromDetail(fresh), form);
+  };
+  /** As `confirmWrite`, for the send itself: until the report is read, the screen says that the send is not confirmed. */
+  const confirmSend = async (err: unknown) => {
+    const lost = isLostReply(err);
+    // With no connection the read below waits for it, so the notice cannot wait for the read.
+    if (lost && navigator.onLine === false) setSendUnconfirmed(true);
+    lastFresh.current = null;
+    const ok = await confirmWrite(true)();
+    setSendUnconfirmed(lost && lastFresh.current === null);
+    return ok;
+  };
+  /** Reads the report to settle an unconfirmed send. The answer is whether the server now shows it as sent, or null when it could not be read. */
+  const checkSend = async (): Promise<boolean | null> => {
+    const fresh = await readReport();
+    if (!fresh) return null;
+    setSendUnconfirmed(false);
+    // Only a send moves a draft or returned report on.
+    if (fresh.report.status === report.status) return false;
+    if (fresh.report.status === 'submitted') toast(t('toast.submitted', 'Sent for validation'), detail.workOrder?.label ?? '', 'success');
+    trackFormOutcome('site-report-detail', 'site-reports', 'completed');
+    return true;
   };
   const settle = (fresh: DsrReportDetail, sent: SiteReportForm) => {
     // Typing that began while the save ran is not the saved text: keep it, based on the new revision.
@@ -459,14 +491,35 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     return p;
   };
   const submitNow = async () => {
+    // An earlier send may have landed: nothing is written until the report has been read again.
+    if (sendUnconfirmed) {
+      const sent = await checkSend();
+      if (sent === null) toast(t('detail.sendUnconfirmed', 'The send is not confirmed yet. The report may already be sent. This page checks again when the connection is back.'), '', 'warning');
+      if (sent !== false) return;
+    }
     // A sent report is locked, photos included, so a report without the paper-form photo is not sent: the author adds it first.
     if (!detail.photos.some((p) => p.kind === 'paper_form')) {
       toast(t('toast.needsPhotoFirst', 'Not sent: add a photo of the paper form first'), t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.'), 'warning');
       return;
     }
     if (!(await save(confirmWrite(true), true))) return;
-    if (await run(() => m.submit.mutateAsync(report.id), t('toast.submitted', 'Sent for validation'), confirmWrite(true))) trackFormOutcome('site-report-detail', 'site-reports', 'completed');
+    if (await run(() => m.submit.mutateAsync(report.id), t('toast.submitted', 'Sent for validation'), confirmSend)) trackFormOutcome('site-report-detail', 'site-reports', 'completed');
   };
+  const settleSend = useRef<() => void>(() => undefined);
+  settleSend.current = () => {
+    // A send still running does its own check. A second one joins the first.
+    if (submitting.current) return;
+    submitting.current = checkSend().then((sent) => {
+      if (sent === false) toast(t('toast.notSent', 'Not sent: the connection dropped first'), t('toast.notSentDetail', 'The report is still here. Submit it again.'), 'warning');
+    }).finally(() => { submitting.current = null; });
+  };
+  useEffect(() => {
+    if (!sendUnconfirmed) return undefined;
+    const check = () => settleSend.current();
+    const timer = window.setInterval(check, SEND_CHECK_MS);
+    window.addEventListener('online', check);
+    return () => { window.clearInterval(timer); window.removeEventListener('online', check); };
+  }, [sendUnconfirmed]);
   const withdraw = () => run(() => m.withdraw.mutateAsync(report.id), t('toast.withdrawn', 'Report taken back. You can edit it again.'));
   const validate = () => run(() => m.validate.mutateAsync(report.id), t('toast.validated', 'Report validated'));
   const hasPaperForm = detail.photos.some((p) => p.kind === 'paper_form');
@@ -607,7 +660,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
       {seeRevenue && revenue.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void revenue.refetch()} />}
       <RecordStack>
-        {editable && (restored || saveFailed || dirty || conflict || offline) && (
+        {editable && (restored || saveFailed || dirty || conflict || offline || sendUnconfirmed) && (
           <div className="space-y-2" data-testid="dsr-draft-notice">
             {conflict && (
               <div role="alert" className="space-y-2" data-testid="dsr-conflict">
@@ -632,6 +685,11 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
             {offline && (
               <StatusNotice tone="warning" role="status" data-testid="dsr-offline">
                 {t('detail.offline', 'You are offline. Your changes are not on the server yet. They are kept on this device.')}
+              </StatusNotice>
+            )}
+            {sendUnconfirmed && (
+              <StatusNotice tone="warning" role="status" data-testid="dsr-send-unconfirmed">
+                {t('detail.sendUnconfirmed', 'The send is not confirmed yet. The report may already be sent. This page checks again when the connection is back.')}
               </StatusNotice>
             )}
             {saveFailed && (

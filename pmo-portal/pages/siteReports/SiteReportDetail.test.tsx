@@ -37,6 +37,7 @@ function makeI18n(lng: 'en' | 'id') {
 const h = vi.hoisted(() => ({
   detail: null as unknown,
   detailPending: false,
+  detailError: false,
   settingsStrict: [] as boolean[],
   pageReads: new Set<string>(),
   hoursReads: [] as (string | undefined)[],
@@ -84,7 +85,7 @@ vi.mock('@/src/hooks/useDailySiteReports', () => ({
       enabled: false,
       subscribed: h.observeDetailCache,
     });
-    return { data: h.observeDetailCache ? cached.data ?? h.detail : h.detail, isPending: h.detailPending, isError: false, refetch: vi.fn() };
+    return { data: h.observeDetailCache ? cached.data ?? h.detail : h.detail, isPending: h.detailPending, isError: h.detailError, refetch: vi.fn() };
   },
   useDailySiteReportRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? h.revenue : undefined, isPending: h.revenuePending, isError: h.revenueError, refetch: h.retryRevenue }),
   useWorkOrderValidatedRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? 140 : undefined }),
@@ -189,7 +190,7 @@ const chooseReportAction = async (label: string) => {
 
 beforeEach(() => {
   h.observeDetailCache = false;
-  h.detailPending = false; h.settingsStrict = []; h.pageReads.clear(); h.hoursReads = []; h.dayHoursReads = [];
+  h.detailPending = false; h.detailError = false; h.settingsStrict = []; h.pageReads.clear(); h.hoursReads = []; h.dayHoursReads = [];
   h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
   h.userId = 'eng'; h.realRole = 'Engineer'; h.pm = 'pm'; h.pmName = 'Rina Wati'; h.noItems = false; h.equipment = []; h.peopleHours = '8';
   h.route = { routeKind: 'finance_admin', approvers: [] };
@@ -986,6 +987,95 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(h.getReport).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('dsr-status')).toHaveAttribute('data-status', 'draft');
     await waitFor(() => expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('15'));
+  });
+
+  it('#3904 a report already on the screen stays there when a later read of it fails, and the error page is only for a report never read', () => {
+    h.detail = make('draft');
+    h.detailError = true;
+    const first = renderPage();
+    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('10');
+    expect(screen.queryByText('This report could not be loaded.')).toBeNull();
+    first.unmount();
+    h.detail = undefined;
+    renderPage();
+    expect(screen.getByText('This report could not be loaded.')).toBeInTheDocument();
+  });
+
+  /** The save before the send lands and is read back. The reply of the send is lost, and so is the read after it. */
+  const loseTheSend = (reply: Error = new TypeError('Failed to fetch')) => {
+    h.detail = make('draft');
+    h.observeDetailCache = true;
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    h.m.submit.mutateAsync.mockRejectedValueOnce(reply).mockResolvedValue('r1');
+    h.getReport.mockResolvedValueOnce(make('draft')).mockRejectedValue(new TypeError('Failed to fetch'));
+  };
+
+  it.each([
+    ['en', 'Submit', 'The send is not confirmed yet. The report may already be sent. This page checks again when the connection is back.'],
+    ['id', 'Kirim', 'Pengiriman belum dipastikan. Laporan mungkin sudah terkirim. Halaman ini memeriksa lagi saat koneksi kembali.'],
+  ] as const)('#3904 a send whose reply and check are both lost keeps the report with a notice, and the page reads it again when the connection is back (%s)', async (lng, submit, words) => {
+    loseTheSend();
+    renderPage(lng);
+    await userEvent.click(screen.getByRole('button', { name: submit }));
+    const notice = await screen.findByTestId('dsr-send-unconfirmed');
+    expect(notice).toHaveTextContent(words);
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('dsr-draft-notice')).toContainElement(notice);
+    expect(screen.getByTestId('dsr-progress')).toBeInTheDocument();
+
+    h.getReport.mockResolvedValue(make('submitted'));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(screen.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted'));
+    expect(screen.queryByTestId('dsr-send-unconfirmed')).toBeNull();
+    expect(h.m.submit.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('#3904 Submit while the send is not confirmed reads the report first, and writes nothing until that read answers', async () => {
+    loseTheSend();
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await screen.findByTestId('dsr-send-unconfirmed');
+    const reads = h.getReport.mock.calls.length;
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(h.getReport.mock.calls.length).toBeGreaterThan(reads));
+    expect(screen.getByTestId('dsr-send-unconfirmed')).toBeInTheDocument();
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(h.m.submit.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('#3904 when the check shows the report was never sent, the page says so and the person can send it', async () => {
+    loseTheSend();
+    const { container } = renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await screen.findByTestId('dsr-send-unconfirmed');
+    h.getReport.mockResolvedValue(make('draft'));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(screen.queryByTestId('dsr-send-unconfirmed')).toBeNull());
+    expect(await within(container).findByText(/Not sent.*Submit it again/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(h.m.submit.mutateAsync).toHaveBeenCalledTimes(2));
+  });
+
+  it('#3904 text typed while the send is not confirmed is never shown as part of the sent report, and stays on the device', async () => {
+    loseTheSend();
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await screen.findByTestId('dsr-send-unconfirmed');
+    await editQuantity('77');
+    h.getReport.mockResolvedValue(make('submitted'));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(screen.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted'));
+    expect(screen.getByTestId('dsr-progress')).toHaveTextContent('10');
+    expect(screen.getByTestId('dsr-progress')).not.toHaveTextContent('77');
+    expect(window.localStorage.getItem(KEY)).toContain('"quantity":"77"');
+  });
+
+  it('#3904 a send the server refused is a refusal, not an unconfirmed send, even when the read after it fails', async () => {
+    loseTheSend(Object.assign(new Error('only the author can send'), { code: '42501' }));
+    const { container } = renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await within(container).findByText(/have permission to do that/, { selector: '[aria-live="assertive"]' })).toBeInTheDocument();
+    expect(screen.queryByTestId('dsr-send-unconfirmed')).toBeNull();
   });
 
   it('a save refused as stale keeps the draft, shows the compare choices, and "Keep mine" saves from the newer revision', async () => {
