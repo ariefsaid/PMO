@@ -3,6 +3,7 @@ import { cn } from '@/src/components/shadcn/cn';
 import { Card as ShadcnCard } from '@/src/components/shadcn/card';
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  ref?: React.Ref<HTMLDivElement>;
   /** Interactive cards get a hover state-lift; static cards stay flat. */
   interactive?: boolean;
   /** Clip overflow (for seamed table assemblies, rounded media). */
