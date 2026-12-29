@@ -9,7 +9,8 @@ import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { RecordShell } from '@/src/components/templates/RecordShell';
-import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
+import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -94,7 +95,11 @@ const ContactDetail: React.FC = () => {
   // bare index. The Contact→Company related link below stays a PLAIN Link (no captured state) so
   // it never carries Contacts list context onto the company record.
   const { returnToList } = useListReturn({ list: 'contacts' });
-  const goBack = () => returnToList();
+  // The activity form reports its unsaved entries here, where Back can be held (#2080).
+  const [activityDirty, setActivityDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const guardLeave = useUnsavedChangesGuard({ dirty: activityDirty, guardHistory: true, onBlocked: (leave) => setPendingLeave(() => leave) });
+  const goBack = () => guardLeave(returnToList);
 
   if (!canView) {
     return (
@@ -192,7 +197,7 @@ const ContactDetail: React.FC = () => {
         headerCard
         sidePanel={<Card>
           <CardHead>{t('contactDetail.activity.title', 'Activity')}</CardHead>
-          <CardPad><ContactActivityPanel contactId={contact.id} canLog={canLog} logFormOpen={logFormOpen} onLogFormOpenChange={setLogFormOpen} /></CardPad>
+          <CardPad><ContactActivityPanel contactId={contact.id} canLog={canLog} logFormOpen={logFormOpen} onLogFormOpenChange={setLogFormOpen} onDirtyChange={setActivityDirty} /></CardPad>
         </Card>}
         parentInBreadcrumb={canOpenBreadcrumbParent('/contacts', breadcrumbRole)}
         trail={[{ label: t('contactDetail.backToContacts', 'Contacts'), href: '/contacts' }, { label: contact.full_name }]}
@@ -336,6 +341,11 @@ const ContactDetail: React.FC = () => {
         loading={archive.isPending}
         onConfirm={onArchiveConfirm}
         onCancel={() => setArchiveOpen(false)}
+      />
+      <UnsavedChangesDialog
+        open={pendingLeave !== null}
+        onDiscard={() => { setPendingLeave(null); pendingLeave?.(); }}
+        onKeepEditing={() => setPendingLeave(null)}
       />
       </RecordShell>
     </>
