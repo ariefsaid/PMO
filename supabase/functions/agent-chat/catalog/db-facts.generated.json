@@ -48716,6 +48716,15 @@
     },
     {
       "schema": "public",
+      "name": "get_purchase_bill_matches",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_purchase_line_planning",
       "arguments": "",
       "argumentNames": null,

@@ -1,0 +1,3 @@
+# The three-way match of every bill on one purchase (3140, #3065): the rights and refusals of get_bill_match, which it calls for each bill.
+# Proven by 3140_purchase_bill_matches.test.sql.
+get_purchase_bill_matches
