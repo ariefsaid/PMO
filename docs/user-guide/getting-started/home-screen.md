@@ -187,7 +187,7 @@ membuka catatannya.
   perhatian**, **Anggaran dan penyelesaian**, **Kontrak** dan **Status**, serta **Semua proyek**.
 - **Menunggu Anda** — item yang menunggu keputusan, dalam dua daftar: **Untuk diputuskan** dan
   **Tindak lanjut**. **Semua N persetujuan** membuka kotak masuk.
-- **Penagihan** — ditagih dan diterima per bulan, serta **Sisa ditagih per proyek**, dengan **Papan
+- **Penagihan** — ditagih dan diterima per bulan, serta **Sisa yang harus ditagih per proyek**, dengan **Papan
   klaim** dan **Buka invoice**.
 - **Keuangan** — **Piutang kita** dan **Utang ke supplier**, dipisah menurut jatuh tempo.
 - **Pembelian berdasarkan tahap** — pembelian pada tahap Permintaan, Pesanan, Penerimaan, dan
