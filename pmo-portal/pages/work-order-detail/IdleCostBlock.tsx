@@ -29,7 +29,7 @@ const IdleCostRows: React.FC<Props & { projectId: string }> = ({ projectId, work
   const money = (v: string | null, cur: string) => (v === null ? t('idle.noRate', 'No rate') : formatTableMoney(v, cur) ?? v);
   const cur = rows[0].currency;
   const total = totalIdleAmount(rows);
-  const hours = rows.reduce((s, r) => s + Number(r.hours), 0);
+  const hours = Number(sumDecimal(rows.map((r) => r.hours), 2));
   // The scope is people_and_equipment (1731) exactly when the read carries the split.
   const split = rows.some((r) => r.peopleAmount !== null || r.equipmentAmount !== null);
   const sum = (pick: (r: (typeof rows)[number]) => string | null) => {
