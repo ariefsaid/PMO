@@ -315,3 +315,64 @@ describe('TaskFormModal priority names (#3090)', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ priority: 'Urgent' }), []);
   });
 });
+
+describe('TaskFormModal percent complete (#1574)', () => {
+  const task = (o: object = {}) => ({ id: 't1', name: 'Pour footings', status: 'In Progress', assignee_id: null, percent_complete: 20, dependencies: [], ...o }) as never;
+  const open = (t: never, props: object = {}) => {
+    const update = vi.fn(async () => undefined);
+    render(<TaskFormModal task={t} projectId="project-1" allTasks={[t]} canSetPercent onClose={vi.fn()} onCreate={vi.fn()} onUpdate={update} onError={vi.fn()} {...props} />);
+    return update;
+  };
+  const field = () => screen.getByLabelText('Percent complete') as HTMLInputElement;
+  const save = () => userEvent.click(screen.getByRole('button', { name: 'Save task' }));
+  beforeEach(() => { h.profiles = { data: [], isPending: false, isError: false }; });
+
+  it('saves a whole number, and sends nothing when it did not change', async () => {
+    const update = open(task());
+    expect(field()).toHaveValue('20');
+    await userEvent.clear(field());
+    await userEvent.type(field(), '45');
+    await save();
+    expect(update).toHaveBeenCalledWith('t1', expect.objectContaining({ percent_complete: 45, status: 'In Progress' }), expect.anything(), []);
+  });
+
+  it('leaves the percent out of an unrelated save', async () => {
+    const update = open(task());
+    await userEvent.type(screen.getByLabelText(/Task name/), ' 2');
+    await save();
+    expect(update).toHaveBeenCalledWith('t1', expect.not.objectContaining({ percent_complete: expect.anything() }), expect.anything(), []);
+  });
+
+  it.each(['101', '-1', '12.5', 'abc'])('refuses %s', async (typed) => {
+    const update = open(task());
+    await userEvent.clear(field());
+    await userEvent.type(field(), typed);
+    await save();
+    expect(update).not.toHaveBeenCalled();
+    expect(screen.getAllByText('Enter a whole number from 0 to 100.').length).toBeGreaterThan(0);
+  });
+
+  it('Done shows 100 and holds the field; 100 does not choose Done', async () => {
+    open(task());
+    await userEvent.clear(field());
+    await userEvent.type(field(), '100');
+    expect(screen.getByLabelText(/^Status/)).toHaveValue('In Progress');
+    await userEvent.selectOptions(screen.getByLabelText(/^Status/), 'Done');
+    expect(field()).toHaveValue('100');
+    expect(field()).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText(/^Status/), 'To Do');
+    expect(field()).toHaveValue('');
+  });
+
+  it('a task with subtasks has no field, and the line names the percent', () => {
+    const t = task();
+    open(t, { allTasks: [t, { id: 'c', name: 'Child', parent_task_id: 't1', archived_at: null }] });
+    expect(screen.queryByLabelText('Percent complete')).toBeNull();
+    expect(screen.getByTestId('task-form-rollup-note')).toHaveTextContent('Status, dates and percent complete come from its subtasks.');
+  });
+
+  it('is not offered to a person who may not set the status, nor on a new task', () => {
+    open(task(), { canSetPercent: false });
+    expect(screen.queryByLabelText('Percent complete')).toBeNull();
+  });
+});

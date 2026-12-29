@@ -116,7 +116,11 @@ describe('UpdatePasswordPage', () => {
     await userEvent.type(screen.getByLabelText(/new password/i), 'NewPass1!');
     await userEvent.type(screen.getByLabelText(/confirm password/i), 'NewPass2!');
     await userEvent.click(screen.getByRole('button', { name: /set new password/i }));
-    expect(await screen.findByText(/passwords do not match/i)).toBeInTheDocument();
+    const confirmError = await screen.findByText(/passwords do not match/i);
+    expect(confirmError).toBeInTheDocument();
+    // #2090: the error takes its colour from the theme token, never from a fixed inline colour.
+    expect(confirmError).toHaveClass('text-destructive-text');
+    expect(confirmError).not.toHaveAttribute('style');
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
 

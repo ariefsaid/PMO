@@ -107,7 +107,12 @@ test('JOB-BQ13 each claim sits in its step column with its age, and the step own
     await pointer.click();
     await expect(page).toHaveURL(new RegExp(`/projects/${fx.projectId}/billing`));
     // The pointer lands on Contract, where the three claims are still available after the SPK list moves to Orders.
-    await expect(page.getByRole('heading', { name: 'Claims & down payment' })).toBeVisible({ timeout: 15_000 });
+    // They draw when somebody scrolls near them, so scroll as a person does.
+    const claims = page.getByRole('heading', { name: 'Claims & down payment' });
+    await expect(async () => {
+      await page.mouse.wheel(0, 600);
+      await expect(claims).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: /Open Progress claim from/ })).toHaveCount(3);
 
     // The finance manager, also Finance, finds every claim in the same columns.

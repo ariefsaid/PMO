@@ -5,10 +5,11 @@ import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSectio
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { formatDay } from '@/src/lib/format';
+import { formatDay, formatDayRangeShort } from '@/src/lib/format';
 import { recordLinkOf, type ProjectTabTask } from '@/src/lib/db/tasks';
 import { taskPriorityLabel } from '@/src/lib/tasks/taskPriorityLabel';
-import { orderedTasks } from '@/src/lib/tasks/taskTree';
+import { buildRollups, orderedTasks } from '@/src/lib/tasks/taskTree';
+import { leafPercent, planOfRow } from '@/src/lib/tasks/taskBaseline';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { TaskLinkedRecord } from './TaskLinkedRecord';
 import { TaskProofPanel } from './TaskProofPanel';
@@ -20,6 +21,10 @@ import { RecordHistory } from '@/src/components/history/RecordHistory';
 export interface TaskRecordBodyProps {
   task: ProjectTabTask;
   allTasks: ProjectTabTask[];
+  /** #1574: true while the project's whole list, which a parent's roll-up needs, is not read yet (the full page). */
+  rollupPending?: boolean;
+  /** The list a parent's roll-up is counted over. Defaults to `allTasks`. */
+  rollupTasks?: ProjectTabTask[];
   externallyOwned: boolean;
   pendingPush: PendingPushState;
   sourceIssueId?: string | null;
@@ -51,6 +56,8 @@ const rowButtonClassName = 'min-w-0 flex-1 truncate text-left text-sm hover:unde
 export const TaskRecordBody: React.FC<TaskRecordBodyProps> = ({
   task,
   allTasks,
+  rollupPending = false,
+  rollupTasks = allTasks,
   externallyOwned,
   pendingPush,
   sourceIssueId,
@@ -71,6 +78,7 @@ export const TaskRecordBody: React.FC<TaskRecordBodyProps> = ({
     [allTasks, task.id],
   );
   const isPage = layout === 'page';
+  const rollup = React.useMemo(() => buildRollups(rollupTasks).get(task.id), [rollupTasks, task.id]);
 
   const renderTaskRef = (candidate: ProjectTabTask | undefined, taskId: string, fallbackName: string) => {
     const label = candidate?.name ?? fallbackName;
@@ -166,6 +174,43 @@ export const TaskRecordBody: React.FC<TaskRecordBodyProps> = ({
     </dl>
   );
 
+  const hasSubtasks = subtasks.some((s) => s.archived_at == null);
+  const waiting = hasSubtasks && rollupPending;
+  const plan = planOfRow(task, rollup);
+  const [from, to] = rollup ? [rollup.start, rollup.end] : [task.start_date ?? task.end_date, task.end_date ?? task.start_date];
+  const days = plan?.varianceDays;
+  const scheduleContent = (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+      {plan && !waiting && (
+        <>
+          <dt className="text-muted-foreground">{t('projectDetail.baseline.planned', 'Planned (baseline)')}</dt>
+          <dd className="tabular-nums">{formatDayRangeShort(plan.start, plan.end)}</dd>
+        </>
+      )}
+      <dt className="text-muted-foreground">{t('projectDetail.baseline.now', 'Now')}</dt>
+      <dd className="tabular-nums">{!waiting && from && to ? formatDayRangeShort(from, to) : '—'}</dd>
+      {days != null && !waiting && (
+        <>
+          <dt className="text-muted-foreground">{t('projectDetail.baseline.versus', 'Vs baseline')}</dt>
+          <dd>
+            {days > 0 ? t('projectDetail.baseline.daysLate', { count: days, defaultValue_one: '{{count}} day late', defaultValue_other: '{{count}} days late' })
+              : days < 0 ? t('projectDetail.baseline.daysEarly', { count: -days, defaultValue_one: '{{count}} day early', defaultValue_other: '{{count}} days early' })
+                : t('projectDetail.baseline.onTime', 'On time')}
+          </dd>
+        </>
+      )}
+      <dt className="text-muted-foreground">{t('projectDetail.baseline.complete', 'Complete')}</dt>
+      <dd className="tabular-nums">
+        {waiting ? '—' : `${Math.round(rollup?.pct ?? leafPercent(task))}%`}
+        {rollup && !waiting && (
+          <span className="block text-muted-foreground">
+            {t('projectDetail.baseline.fromSubtasks', { count: rollup.leafCount, defaultValue_one: 'From {{count}} subtask', defaultValue_other: 'From {{count}} subtasks' })}
+          </span>
+        )}
+      </dd>
+    </dl>
+  );
+
   const subtasksContent = (
     <>
       {relatedError && onRetryRelated && (
@@ -240,6 +285,10 @@ export const TaskRecordBody: React.FC<TaskRecordBodyProps> = ({
           {detailsContent}
         </RecordSection>
 
+        <RecordSection headingId="task-page-schedule" title={t('projectDetail.baseline.schedule', 'Schedule')}>
+          {scheduleContent}
+        </RecordSection>
+
         {proofNode}
 
         <RecordSection
@@ -281,6 +330,12 @@ export const TaskRecordBody: React.FC<TaskRecordBodyProps> = ({
           {t('projectDetail.tasks.drawer.details', 'Details')}
         </h2>
         {detailsContent}
+      </section>
+      <section aria-labelledby="task-drawer-schedule" className="space-y-2">
+        <h2 id="task-drawer-schedule" className="text-sm font-semibold">
+          {t('projectDetail.baseline.schedule', 'Schedule')}
+        </h2>
+        {scheduleContent}
       </section>
       {proofNode}
       <section aria-labelledby="task-drawer-subtasks" className="space-y-2">

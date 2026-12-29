@@ -132,6 +132,47 @@ describe('buildReuiGanttModel', () => {
   });
 });
 
+describe('the baseline band and the percent fill (#1574)', () => {
+  const plan = { baseline_start: '2026-01-01', baseline_end: '2026-01-05', baseline_set_at: '2025-12-20T00:00:00Z' };
+  const rows = [
+    task({ id: 'p', name: 'Parent', milestone_id: 'm1' }),
+    task({ id: 'a', name: 'A', parent_task_id: 'p', status: 'In Progress', percent_complete: 40, start_date: '2026-01-03', end_date: '2026-01-12', ...plan }),
+    task({ id: 'b', name: 'B', parent_task_id: 'p', start_date: '2026-02-01', end_date: '2026-02-20' }),
+    task({ id: 'due', name: 'Due', end_date: '2026-01-05', baseline_start: '2026-01-05', baseline_end: '2026-01-05', baseline_set_at: plan.baseline_set_at }),
+  ];
+  const build = (showBaseline: boolean) =>
+    buildReuiGanttModel(rows, [milestone({ id: 'm1', name: 'Phase' })], labels, undefined, { showBaseline });
+
+  it('gives each planned bar its band, and fills the bar by its percent', () => {
+    const { events } = build(true);
+    const a = events.find((e) => e.id === 'a')!;
+    expect([a.baselineStart, a.baselineEnd, a.progress]).toEqual([day('2026-01-01'), day('2026-01-06'), 40]);
+    const b = events.find((e) => e.id === 'b')!;
+    expect([b.baselineStart, b.baselineEnd, b.progress]).toEqual([undefined, undefined, undefined]);
+    // A point stays a point: the plan of a one-date task is one instant.
+    const due = events.find((e) => e.id === 'due')!;
+    expect([due.baselineStart, due.baselineEnd]).toEqual([day('2026-01-05'), day('2026-01-05')]);
+  });
+
+  it('compares a parent and a phase with the span of the planned leaves only', () => {
+    const m = build(true);
+    const phase = m.resources[0];
+    expect([phase.baselineStart, phase.baselineEnd]).toEqual([day('2026-01-01'), day('2026-01-06')]);
+    expect(m.variance.get('milestone:m1')).toBe(7);
+    expect(m.variance.get('p')).toBe(7);
+    expect(m.variance.get('a')).toBe(7);
+    expect(m.variance.get('due')).toBe(0);
+    expect(m.variance.has('b')).toBe(false);
+  });
+
+  it('carries no band while the switch is off', () => {
+    const m = build(false);
+    expect(m.events.some((e) => e.baselineStart)).toBe(false);
+    expect(m.resources[0].baselineStart).toBeUndefined();
+    expect(m.variance.size).toBe(0);
+  });
+});
+
 describe('taskPatchFromRange', () => {
   const both = task({ id: 'a', name: 'A', start_date: '2026-01-01', end_date: '2026-01-10' });
 

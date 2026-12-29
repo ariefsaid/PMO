@@ -489,6 +489,17 @@ export function formatDayRangeShort(from: DayInput, to: DayInput, now: Date = ne
   return `${s.day} ${s.month} – ${e.day} ${e.month}${e.year === currentYear ? '' : ` ${e.year}`}`;
 }
 
+/** #1574: the short range for a narrow row: "8 – 19 Mar", and the usual short range over two months. */
+export function formatDayRangeCompact(from: DayInput, to: DayInput, now: Date = new Date()): string {
+  const start = dayFrame(from);
+  const end = dayFrame(to);
+  if (!start || !end) return formatDayRange(from, to, now);
+  const s = dayPart(start, 'day');
+  const e = dayPart(end, 'day');
+  if (s.year !== e.year || s.month !== e.month) return formatDayRangeShort(from, to, now);
+  return s.day === e.day ? formatDay(to, now) : `${s.day} – ${formatDay(to, now)}`;
+}
+
 /** "Nov 2026" — a month, never "Nov 26" (which reads as a day). */
 export function formatMonthYearShort(input: DayInput): string {
   const frame = dayFrame(input);

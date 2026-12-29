@@ -29,8 +29,10 @@ import { completionPct, formatDay, formatDayRange } from '@/src/lib/format';
 import { countedTasks, type TaskRollup } from '@/src/lib/tasks/taskTree';
 import { daysLate, outlineRows, shownStatus } from './taskViewModel';
 import type { TaskColumn, TaskTreeView } from './TaskList';
-import { ProgressMark } from './TaskRollupCells';
+import { PhoneSchedule, ProgressMark } from './TaskRollupCells';
 import { TaskRowStack } from '@/src/components/tasks/TaskRowStack';
+import { planOfRow } from '@/src/lib/tasks/taskBaseline';
+import { VarianceLabel } from '@/src/components/tasks/VarianceLabel';
 import { BlockedHeading, DragGrip, RowPressHandle, TaskListDnd } from './TaskListDnd';
 
 /** One entry of a row's ⋯ menu. */
@@ -245,6 +247,7 @@ interface GridLive {
   phoneDetail: TaskColumn['cell'][];
   /** Where a task's name starts inside its cell on a phone (its tree level), so the second line lines up under it. */
   phoneIndent: (task: ProjectTabTask) => number;
+  rollups: Map<string, TaskRollup>;
   selectAllLabel: string;
   rowActionsLabel: string;
   /** A phone drags from a long press on the name cell, so that cell carries the drag handle. */
@@ -283,13 +286,15 @@ const SelectCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({
 };
 
 const TaskCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row, column }) => {
-  const { cellsByKey, phoneDetail, phoneIndent, pressToDrag } = useGridLive();
+  const { cellsByKey, phoneDetail, phoneIndent, rollups, pressToDrag } = useGridLive();
   if (row.original.kind !== 'task') return null;
   const { task } = row.original;
   const own = cellsByKey.get(column.id)?.(task);
   if (!phoneDetail.length || column.id !== 'name') return <>{own}</>;
-  const stack = <TaskRowStack name={own} indent={phoneIndent(task)}>
+  const days = planOfRow(task, rollups.get(task.id))?.varianceDays;
+  const stack = <TaskRowStack name={own} note={days != null && <VarianceLabel days={days} />} indent={phoneIndent(task)}>
     {phoneDetail.map((cell, i) => <React.Fragment key={i}>{cell(task)}</React.Fragment>)}
+    <PhoneSchedule task={task} rollup={rollups.get(task.id)} />
   </TaskRowStack>;
   return pressToDrag ? <RowPressHandle taskId={task.id}>{stack}</RowPressHandle> : stack;
 };
@@ -574,6 +579,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       const depth = outline.depths.get(task.id) ?? 0;
       return depth * 20 + (rollups.has(task.id) || depth > 0 ? 26 : 0);
     },
+    rollups,
     selectAllLabel: t('projectDetail.tasks.selectAll', 'Select all tasks'),
     rowActionsLabel: t('table.rowActions', 'Row actions'),
     pressToDrag: !!reorder && phone,

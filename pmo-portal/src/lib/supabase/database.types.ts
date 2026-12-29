@@ -25780,6 +25780,10 @@ export type Database = {
         Row: {
           archived_at: string | null
           assignee_id: string | null
+          baseline_end: string | null
+          baseline_set_at: string | null
+          baseline_set_by: string | null
+          baseline_start: string | null
           closed_by_record_at: string | null
           closed_by_record_status: string | null
           closed_by_record_type: string | null
@@ -25798,6 +25802,7 @@ export type Database = {
           name: string
           org_id: string
           parent_task_id: string | null
+          percent_complete: number | null
           priority: Database["public"]["Enums"]["task_priority"] | null
           procurement_id: string | null
           project_id: string | null
@@ -25815,6 +25820,10 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           assignee_id?: string | null
+          baseline_end?: string | null
+          baseline_set_at?: string | null
+          baseline_set_by?: string | null
+          baseline_start?: string | null
           closed_by_record_at?: string | null
           closed_by_record_status?: string | null
           closed_by_record_type?: string | null
@@ -25833,6 +25842,7 @@ export type Database = {
           name: string
           org_id?: string
           parent_task_id?: string | null
+          percent_complete?: number | null
           priority?: Database["public"]["Enums"]["task_priority"] | null
           procurement_id?: string | null
           project_id?: string | null
@@ -25850,6 +25860,10 @@ export type Database = {
         Update: {
           archived_at?: string | null
           assignee_id?: string | null
+          baseline_end?: string | null
+          baseline_set_at?: string | null
+          baseline_set_by?: string | null
+          baseline_start?: string | null
           closed_by_record_at?: string | null
           closed_by_record_status?: string | null
           closed_by_record_type?: string | null
@@ -25868,6 +25882,7 @@ export type Database = {
           name?: string
           org_id?: string
           parent_task_id?: string | null
+          percent_complete?: number | null
           priority?: Database["public"]["Enums"]["task_priority"] | null
           procurement_id?: string | null
           project_id?: string | null
@@ -25886,6 +25901,13 @@ export type Database = {
           {
             foreignKeyName: "tasks_assignee_id_fkey"
             columns: ["assignee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_baseline_set_by_fkey"
+            columns: ["baseline_set_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -32835,6 +32857,7 @@ export type Database = {
         Returns: undefined
       }
       clear_headcount_day: { Args: { p_id: string }; Returns: undefined }
+      clear_project_baseline: { Args: { p_project: string }; Returns: number }
       clear_shared_cost_split: {
         Args: { p_project_id: string }
         Returns: number
@@ -33236,6 +33259,37 @@ export type Database = {
       cost_attribution_write: {
         Args: { p_action: string; p_check_accounts: boolean; p_rule: Json }
         Returns: Json
+      }
+      cost_check_advance: {
+        Args: {
+          p_discipline: string
+          p_kind: Database["public"]["Enums"]["expense_kind"]
+          p_work_order: string
+        }
+        Returns: undefined
+      }
+      cost_check_discipline: {
+        Args: { p_discipline: string; p_org: string }
+        Returns: undefined
+      }
+      cost_check_work_order: {
+        Args: {
+          p_newly_named: boolean
+          p_org: string
+          p_project: string
+          p_work_order: string
+        }
+        Returns: undefined
+      }
+      cost_stock_document_project: {
+        Args: {
+          p_kind: string
+          p_org: string
+          p_project: string
+          p_to_warehouse: string
+          p_warehouse: string
+        }
+        Returns: string
       }
       count_daily_reports_by_status: {
         Args: { p_crew_id?: string }
@@ -34086,6 +34140,70 @@ export type Database = {
       domain_owned_by_tier: {
         Args: { p_domain: string; p_org_id: string; p_tier: string }
         Returns: boolean
+      }
+      dsr_check_consumable_item: {
+        Args: {
+          p_line: Json
+          p_position: number
+          p_report: Database["public"]["Tables"]["daily_site_reports"]["Row"]
+        }
+        Returns: Record<string, unknown>
+      }
+      dsr_check_consumable_work_item: {
+        Args: {
+          p_line: Json
+          p_position: number
+          p_report: Database["public"]["Tables"]["daily_site_reports"]["Row"]
+        }
+        Returns: string
+      }
+      dsr_check_correction_right: {
+        Args: { p_org: string; p_project: string; p_work_order: string }
+        Returns: undefined
+      }
+      dsr_check_correction_single: {
+        Args: { p_report: string }
+        Returns: undefined
+      }
+      dsr_check_correction_state: {
+        Args: { p_status: string; p_superseded_at: string }
+        Returns: undefined
+      }
+      dsr_check_idle_period: {
+        Args: {
+          p_line: Json
+          p_position: number
+          p_report: Database["public"]["Tables"]["daily_site_reports"]["Row"]
+        }
+        Returns: Record<string, unknown>
+      }
+      dsr_check_line_quantity: {
+        Args: { p_label: string; p_line: Json; p_position: number }
+        Returns: number
+      }
+      dsr_check_progress_crew: {
+        Args: {
+          p_line: Json
+          p_position: number
+          p_report: Database["public"]["Tables"]["daily_site_reports"]["Row"]
+        }
+        Returns: string
+      }
+      dsr_check_progress_item: {
+        Args: {
+          p_line: Json
+          p_position: number
+          p_report: Database["public"]["Tables"]["daily_site_reports"]["Row"]
+        }
+        Returns: Record<string, unknown>
+      }
+      dsr_check_progress_section: {
+        Args: {
+          p_line: Json
+          p_position: number
+          p_report: Database["public"]["Tables"]["daily_site_reports"]["Row"]
+        }
+        Returns: string
       }
       dsr_correct: {
         Args: { p_reason: string; p_report: string }
@@ -35096,6 +35214,40 @@ export type Database = {
           request_amount: number
           route: string
         }[]
+      }
+      mrq_check_cutoff: {
+        Args: { p_cutoff: string; p_needed_by: string; p_tz: string }
+        Returns: undefined
+      }
+      mrq_check_line_plan: {
+        Args: {
+          p_line_no: number
+          p_plan: number
+          p_prior: number
+          p_quantity: number
+          p_reason: string
+          p_source: string
+        }
+        Returns: boolean
+      }
+      mrq_check_line_section_plan: {
+        Args: {
+          p_item: string
+          p_line_no: number
+          p_quantity: number
+          p_reason: string
+          p_request: string
+          p_section: string
+        }
+        Returns: Record<string, unknown>
+      }
+      mrq_check_min_lead: {
+        Args: { p_needed_by: string; p_org: string; p_tz: string }
+        Returns: undefined
+      }
+      mrq_check_work_order_open: {
+        Args: { p_work_order: string }
+        Returns: undefined
       }
       purchase_list_page: {
         Args: { p_after_created_at?: string; p_after_id?: string; p_filters?: Json }
@@ -36913,6 +37065,7 @@ export type Database = {
         Args: { p_profile: string }
         Returns: boolean
       }
+      may_write_project_baseline: { Args: { p_org: string }; Returns: boolean }
       medical_release_blocks: {
         Args: { p_last_day: string; p_worker: string }
         Returns: boolean
@@ -38548,6 +38701,26 @@ export type Database = {
         Args: { p_project_ids?: string[] }
         Returns: {
           active_budget_amount: string
+          at_risk: boolean
+          budget_currency: string
+          complete: boolean
+          consumption: string
+          consumption_variance: string
+          currency: string
+          ledger_basis: string
+          open_commitment: string
+          project_id: string
+          risk_eligible: boolean
+          spent: string
+          used_percent: string
+          used_ratio: string
+        }[]
+      }
+      project_budget_positions_with_actuals: {
+        Args: { p_by_category: boolean; p_project_ids: string[] }
+        Returns: {
+          active_budget_amount: string
+          actuals_by_category: Json
           at_risk: boolean
           budget_currency: string
           complete: boolean
@@ -40745,6 +40918,7 @@ export type Database = {
         Args: { p_procurement: string; p_vendor: string }
         Returns: undefined
       }
+      set_project_baseline: { Args: { p_project: string }; Returns: number }
       set_project_billing_terms: {
         Args: {
           p_day: number

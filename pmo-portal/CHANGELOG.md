@@ -10,6 +10,19 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.56.0](https://github.com/ariefsaid/PMO/compare/v0.55.6...v0.56.0) (2026-12-29)
+
+
+### Features
+
+* **legal:** add a contents list to the Terms page ([64eeafe](https://github.com/ariefsaid/PMO/commit/64eeafe8bedf863cf3567e1d96edd2886173d160))
+* search in long lists, tasks for expiring documents, and redrawn site and stock screens ([#3897](https://github.com/ariefsaid/PMO/issues/3897)) ([6cf333e](https://github.com/ariefsaid/PMO/commit/6cf333ec071d125f03077f8839cbc9ef3760a0f4))
+
+
+### Bug Fixes
+
+* **projects:** show a failed status change in plain words, in the person's language ([#1682](https://github.com/ariefsaid/PMO/issues/1682)) ([3badab0](https://github.com/ariefsaid/PMO/commit/3badab06c2ecc0fa966d4aa4735165c070d8c6cf))
+
 ## [0.55.6](https://github.com/ariefsaid/PMO/compare/v0.55.5...v0.55.6) (2026-12-29)
 
 
