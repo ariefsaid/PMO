@@ -253,6 +253,19 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
     next.set('open', row.category);
     setSearchParams(next);
   };
+  // The records are listed once, in the category's own drawer, for every year. The address keeps the fiscal year, so Back
+  // returns to this drawer and this year.
+  const recordsPointer = (category: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('budgetView');
+    next.set('open', category);
+    return (
+      <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+        {t('budgetRecords.allYears', 'The records are listed for all years together.')}
+        <Link className="touch-target rounded-sm font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" to={{ search: `?${next}` }}>{t('budgetRecords.open', 'See the records')}</Link>
+      </p>
+    );
+  };
   const closeForecast = () => {
     const next = new URLSearchParams(searchParams);
     next.delete('open');
@@ -570,7 +583,7 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
           </dl>
           <section aria-labelledby="forecast-records-heading" className="space-y-2">
             <h3 id="forecast-records-heading" className="text-sm font-semibold">{t('projectDetail.budget.recordsBehindSpending', 'Records behind the spending')}</h3>
-            <p className="text-sm text-muted-foreground">{t('projectDetail.budget.ledgerRowsUnavailable', 'Transaction-level ledger records are unavailable in the project finance summary.')}</p>
+            {recordsPointer(selectedYearRow.category)}
           </section>
           <section aria-labelledby="forecast-notes-heading" className="space-y-2">
             <h3 id="forecast-notes-heading" className="text-sm font-semibold">{t('projectDetail.budget.notes', 'Notes')}</h3>
@@ -596,6 +609,10 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
               ? t('projectDetail.budget.recordedAsOf', 'As of {{date}}', { date: formatDay(selectedComparisonRow.recordedAsOf) })
               : t('projectDetail.budget.recordedDateUnknown', 'Date unavailable')}</p>
           <p className="text-sm text-muted-foreground">{t('projectDetail.budget.wholeComparisonScope', 'This is an approved-budget comparison with recorded spending across the project. It does not include cost to finish or a forecast final.')}</p>
+          {selectedComparisonRow.category && <section aria-labelledby="comparison-records-heading" className="space-y-2">
+            <h3 id="comparison-records-heading" className="text-sm font-semibold">{t('projectDetail.budget.recordsBehindSpending', 'Records behind the spending')}</h3>
+            {recordsPointer(selectedComparisonRow.category)}
+          </section>}
         </div>}
       </Drawer>
     </section>

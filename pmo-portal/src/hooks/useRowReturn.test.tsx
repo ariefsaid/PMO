@@ -110,6 +110,74 @@ describe('useRowReturn', () => {
     expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
 
+  it('#3566 keeps the place when the list draws again while the record is still opening', () => {
+    const stay = { pathname: '/approvals', search: '?scope=all' };
+    function SlowRecord({ ids }: { ids: string[] }) {
+      const { panelRef, remember } = useRowReturn({ scope: 'a', rowIds: ids, ready: true });
+      return (
+        <section ref={panelRef} data-testid={ids.join()}>
+          {ids.map((id) => (
+            <div key={id} data-return-row={id}>
+              {/* The route has not changed yet: its page is still loading. */}
+              <Link to={stay} data-return-open="record" onClick={(e) => { e.preventDefault(); remember(e, id, 'record'); }}>record {id}</Link>
+            </div>
+          ))}
+        </section>
+      );
+    }
+    const page = (ids: string[], shown = true) => (
+      <MemoryRouter initialEntries={['/approvals?scope=all']}>{shown && <SlowRecord ids={ids} />}</MemoryRouter>
+    );
+    const { rerender } = render(page(['c1', 'c3']));
+    fireEvent.click(screen.getByText('record c3'));
+    rerender(page(['c1', 'c2', 'c3']));
+    flush();
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    rerender(page([], false));
+    rerender(page(['c1', 'c2', 'c3']));
+    flush();
+    expect(document.activeElement).toBe(screen.getByText('record c3'));
+  });
+
+  describe('an opener that appears after its row', () => {
+    const observed: MutationCallback[] = [];
+    function Late({ shown }: { shown: boolean }) {
+      const { panelRef, remember } = useRowReturn({ scope: 'a', rowIds: ['c1'], ready: true });
+      return (
+        <section ref={panelRef}>
+          <div data-return-row="c1">
+            {shown && <Link to="/claims/c1" data-return-open="record" onClick={(e) => remember(e, 'c1', 'record')}>record c1</Link>}
+          </div>
+        </section>
+      );
+    }
+    let setShown: (shown: boolean) => void;
+    function Host() { const [shown, set] = React.useState(true); setShown = set; return <Routes><Route path="/approvals" element={<Late shown={shown} />} /><Route path="/claims/:id" element={<Detail />} /></Routes>; }
+    const comeBack = () => {
+      observed.length = 0;
+      vi.stubGlobal('MutationObserver', class { constructor(cb: MutationCallback) { observed.push(cb); } observe() {} disconnect() {} });
+      render(<MemoryRouter initialEntries={['/approvals']}><Host /></MemoryRouter>);
+      fireEvent.click(screen.getByText('record c1'));
+      act(() => setShown(false));
+      fireEvent.click(screen.getByText('back'));
+      flush();
+    };
+    const appear = () => { act(() => setShown(true)); act(() => observed.forEach((cb) => cb([], {} as MutationObserver))); };
+
+    it('gets the focus when it appears', () => {
+      comeBack();
+      appear();
+      expect(document.activeElement).toBe(screen.getByText('record c1'));
+    });
+
+    it('does not take the focus from a person who has started to do something else', () => {
+      comeBack();
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      appear();
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
   describe('two lists on one history entry', () => {
     // The other list mounts first and never holds the remembered row.
     const Both = ({ other, mine }: { other: string[]; mine: string[] }) => (

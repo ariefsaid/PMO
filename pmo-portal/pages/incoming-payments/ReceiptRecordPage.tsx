@@ -34,7 +34,7 @@ export const ReceiptRecordPage: React.FC<{ receiptId: string; embedded?: boolean
 
   if (!may('view', 'incomingPayment') && !embedded) {
     return (
-      <div className="flex h-[calc(100vh-var(--header-h))] items-center justify-center px-4">
+      <div className="flex h-[calc(100dvh-var(--header-h))] items-center justify-center px-4">
         <div className="text-center">
           <h1 className="text-heading font-semibold">{t('financeCopy.youDonTHaveAccessToIncomingPayments', "You don't have access to Incoming Payments")}</h1>
           <p className="mt-2 text-muted-foreground">

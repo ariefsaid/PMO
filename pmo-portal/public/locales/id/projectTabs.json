@@ -218,6 +218,14 @@
         "counts": "{{lines}} baris · {{basts}} BAST",
         "summary": "Baris kontrak dan BAST: {{wo}}"
       }
+    },
+    "lineSearch": {
+      "label": "Cari kode atau uraian baris",
+      "count_one": "{{count}} baris cocok dari {{total}}",
+      "count_other": "{{count}} baris cocok dari {{total}}",
+      "noMatch": "Tidak ada baris untuk “{{q}}”",
+      "noMatchHint": "Periksa ejaan, atau cari sebagian kode, misalnya “A.3”.",
+      "clear": "Hapus pencarian"
     }
   }
 }

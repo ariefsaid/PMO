@@ -169,3 +169,10 @@ What it does not model:
 - The people are a field organisation: most of them open one home screen. The table in `docs/runbooks/server-size.md` used four office roles on all pages, so its numbers are not comparable with this report.
 
 To open real pages on the limited server, run `limited-server.sh free`, do the work, then run `limited-server.sh off`.
+
+## Project Overview request log (#3206)
+
+`project-overview-reads.mjs` opens one project's Overview as the seeded project manager and records every data request.
+It prints a table of the requests that repeat, with the count and the code that asks. Use a production build with source
+maps, because the dev server mounts every effect twice. The commands and options are at the top of the script.
+Local stack only. Keep the printed project identifiers to the seeded data.

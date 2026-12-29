@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useProjectIssueLineSearch, useProjectIssueLinesByIds } from '@/src/hooks/useStock';
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 
 /** The material leads, the issue number and the remaining context tell two similar lines apart. The stored value is the issue LINE id, never the item id. */
 // eslint-disable-next-line react-refresh/only-export-components -- the option shape is shared with its test
-export const issueLineOption = (l: IssueLineRow): ComboboxOption => ({
+export const issueLineOption = (l: IssueLineRow, t: Parameters<typeof stockUnitCode>[1]): ComboboxOption => ({
   value: l.id,
   label: l.item?.name ?? l.item?.code ?? '',
-  sub: [l.document.number, l.item?.code, `${l.quantity}${l.item?.unit?.code ? ` ${l.item.unit.code}` : ''}`, l.document.occurred_on, l.boq ? `${l.boq.item_code} ${l.boq.description}` : null].filter(Boolean).join(' · '),
+  sub: [l.document.number, l.item?.code, `${l.quantity}${l.item?.unit?.code ? ` ${stockUnitCode(l.item.unit.code, t)}` : ''}`, l.document.occurred_on, l.boq ? `${l.boq.item_code} ${l.boq.description}` : null].filter(Boolean).join(' · '),
   wrapLabel: true,
 });
 
@@ -44,12 +45,12 @@ export const StockReturnSourcePicker: React.FC<Props> = ({ label, projectId, val
 
   const found = useProjectIssueLineSearch({ projectId, search }, open);
   const rows = useMemo(() => found.data?.pages.flatMap((p) => p.rows) ?? [], [found.data]);
-  const options = useMemo(() => rows.map(issueLineOption), [rows]);
+  const options = useMemo(() => rows.map((r) => issueLineOption(r, t)), [rows, t]);
   const [picked, setPicked] = useState<IssueLineRow | null>(null);
   const chosen = useProjectIssueLinesByIds(projectId, value && picked?.id !== value ? [value] : []);
   const row = picked?.id === value ? picked : chosen.data?.find((r) => r.id === value) ?? null;
   const missing = Boolean(value) && !row && !chosen.isError && !chosen.isPending && !chosen.isFetching;
-  const selectedOption = !value ? null : row ? issueLineOption(row)
+  const selectedOption = !value ? null : row ? issueLineOption(row, t)
     : { value, label: chosen.isError ? t('form.sourceLoadFailed', 'This issue line could not be loaded.')
       : missing ? t('form.sourceMissing', 'This issue line is no longer available') : t('form.sourceLoading', 'Loading issue line…') };
   const noneAtAll = !search && found.isSuccess && rows.length === 0 && !found.hasNextPage;

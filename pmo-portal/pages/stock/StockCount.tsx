@@ -91,7 +91,7 @@ const CountLineCard = React.memo(function CountLineCard({
   const needsCost = kind === 'count' ? system === '0' && variance !== undefined && variance !== '0' : line.direction === 'in';
   const costLabel = canSeeCost ? t('form.unitCost') : t('form.unitCostBlind');
   const unitShown = unitCode ? stockUnitCode(unitCode, t) : '';
-  const unitText = (u: string) => (u ? <span className="text-muted-foreground"> {u}</span> : null);
+  const unitText = unitShown ? <span className="text-muted-foreground"> {unitShown}</span> : null;
   const varianceText = variance === undefined ? undefined : variance === '0' || variance.startsWith('-') ? quantityText(variance) : `+${quantityText(variance)}`;
   const base = `count-line-${line.key}`;
   const qtyName = `${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`;
@@ -124,7 +124,7 @@ const CountLineCard = React.memo(function CountLineCard({
         <ItemPicker id={`${base}-item`} errorElsewhere errorId={`${base}-item-err`} label={`${t('form.item')}${number}`} required hideLabel nameFirst value={line.itemId} onChange={(id) => onPatch(line.key, { itemId: id })} error={itemError} />
       </div>
       <SheetFigure label={t('count.inSystem', 'In system')}>
-        {system !== undefined ? <span data-testid={`system-${index}`}>{quantityText(system)}{unitText(unitCode)}</span> : '—'}
+        {system !== undefined ? <span data-testid={`system-${index}`}>{quantityText(system)}{unitText}</span> : '—'}
       </SheetFigure>
       <div className="flex min-w-0 flex-col gap-1">
         {/* On a card the plain word and the unit stand above the box; the field's own label (with the line number) stays its accessible name. */}
@@ -136,7 +136,7 @@ const CountLineCard = React.memo(function CountLineCard({
       </div>
       {kind === 'count' ? (
         <SheetFigure label={t('count.variance')}>
-          {varianceText !== undefined ? <span className="font-semibold" data-testid={`variance-${index}`}>{varianceText}<span className="sheet-card:sr-only">{unitText(unitCode)}</span></span> : '—'}
+          {varianceText !== undefined ? <span className="font-semibold" data-testid={`variance-${index}`}>{varianceText}<span className="sheet-card:sr-only">{unitText}</span></span> : '—'}
         </SheetFigure>
       ) : null}
       {(itemError || qtyError) && (

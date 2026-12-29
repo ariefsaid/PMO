@@ -42,16 +42,19 @@ export const DecisionEvidenceFacts: React.FC<{ item: FactsItem }> = ({ item }) =
  */
 export const DecisionBarFrame: React.FC<{
   visible: boolean;
+  /** The queue item on show, so Back can find a record link placed in this bar. */
+  rowKey?: string;
   title: string | null;
   evidenceFailed: boolean;
   bulk: React.ReactNode;
   targetRef?: (element: HTMLDivElement | null) => void;
   children?: React.ReactNode;
-}> = ({ visible, title, evidenceFailed, bulk, targetRef, children }) => {
+}> = ({ visible, rowKey, title, evidenceFailed, bulk, targetRef, children }) => {
   const { t } = useTranslation();
   return (
     <MobileActionBar
       data-testid="decision-bar"
+      data-return-row={rowKey}
       role="region"
       aria-label={t('approvalInbox:decisionBar', 'Decision bar')}
       className={`${visible ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 lg:-mx-3 lg:px-6 lg:rounded-b-xl lg:sticky lg:bottom-0 lg:z-20 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}
@@ -82,10 +85,7 @@ export const DecisionEvidenceHeader: React.FC<{
   item: HeaderItem;
   /** Return state so Back from the record restores the selected row. */
   returnState?: unknown;
-  /** The name the return-to-row logic looks for on the open link. */
-  openName?: string;
-  onOpen?: (event: React.MouseEvent) => void;
-}> = ({ item, returnState, openName = 'record', onOpen }) => {
+}> = ({ item, returnState }) => {
   const { t } = useTranslation('approvalInbox');
   // A kind whose own pane already links to its record (material, site cash, acceptance, the database-listed kinds) draws no second link.
   const openWords = OPEN_LINK[item.kind as DecisionQueueKind];
@@ -103,8 +103,7 @@ export const DecisionEvidenceHeader: React.FC<{
             <Link
               to={item.href}
               state={returnState}
-              data-return-open={openName}
-              onClick={onOpen}
+              data-return-open="record"
               className={buttonClasses('ghost', 'sm', 'shrink-0 text-primary-text')}
             >
               {t(openWords[0], openWords[1])} <span aria-hidden="true">›</span>

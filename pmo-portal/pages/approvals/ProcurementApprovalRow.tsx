@@ -44,8 +44,6 @@ type PendingAction = 'Approved' | 'Rejected';
 export interface ProcurementApprovalPreviewProps {
   row: ProcurementWithRefs;
   surface?: 'panel' | 'inline';
-  /** Called on a plain click of "Open procurement", so the queue can restore its selection on return. */
-  onOpenRecord?: (event: React.MouseEvent) => void;
   onDecided?: () => string | void;
   /** The queue already shows requester and amount in its facts line, so the header keeps only the status. */
   factsShown?: boolean;
@@ -54,7 +52,6 @@ export interface ProcurementApprovalPreviewProps {
 export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProps> = ({
   row,
   surface = 'panel',
-  onOpenRecord,
   onDecided,
   factsShown = false,
 }) => {
@@ -186,7 +183,6 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                   to={`/procurement/${row.id}`}
                   state={returnState}
                   data-return-open="open"
-                  onClick={onOpenRecord}
                   aria-label={t('approvalRow.open', 'Open procurement')}
                   className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-control font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
                 >
@@ -275,7 +271,6 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
               to={`/procurement/${row.id}`}
               state={returnState}
               data-return-open="open"
-              onClick={onOpenRecord}
               aria-label={t('approvalRow.open', 'Open procurement')}
               className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-control font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
             >

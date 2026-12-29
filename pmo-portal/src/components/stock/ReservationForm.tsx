@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
 import { Combobox, DateField, TextField } from '@/src/components/blocks/fields';
@@ -62,7 +63,7 @@ export const ReservationForm: React.FC<Props> = ({ itemId, itemLabel, warehouseI
           placeholder={t('reservations.form.workOrderPlaceholder')} noun="work order" error={errors.workOrder} disabled={!projectId}
           onChange={(v) => { setWorkOrderId(v); setErrors((e) => ({ ...e, workOrder: '' })); }} loadOptions={() => Promise.resolve(wos.map(woOption))} />
         <TextField id="reservation-quantity" label={t('reservations.form.quantity')} required inputMode="decimal" value={quantity} error={errors.quantity}
-          helper={freeQty === undefined ? undefined : t('reservations.form.free', { qty: formatQuantity(freeQty, getNumberLocale()), unit: unitCode ?? '' })}
+          helper={freeQty === undefined ? undefined : t('reservations.form.free', { qty: formatQuantity(freeQty, getNumberLocale()), unit: stockUnitCode(unitCode ?? '', t) })}
           onChange={(v) => { setQuantity(v); setErrors((e) => ({ ...e, quantity: '' })); }} />
         <DateField label={t('reservations.form.expires')} value={expiresOn} onChange={setExpiresOn} helper={t('reservations.form.expiresHelp')} />
         <TextField id="reservation-note" label={t('reservations.form.note')} value={note} onChange={setNote} />
