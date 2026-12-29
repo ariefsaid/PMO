@@ -24,6 +24,7 @@ import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
  * calls, confirm dialog) is UNCHANGED — only layout + Notes disclosure changed.
  */
 import React from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { groupRefIsPmoAuthored } from './groupRef';
 import { useMoneyInputMask } from '@/src/components/blocks/fields';
@@ -31,7 +32,7 @@ import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/t
 import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
 import { Card, CardPad } from '@/src/components/blocks/Card';
 import { FieldError, FormGrid } from '@/src/components/blocks/form';
-import { focusAfterRow, focusWrongInRow, handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
+import { focusAfterRow, handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Input } from '@/src/components/shadcn/input';
@@ -473,7 +474,6 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
   }, []);
   const amtErrorId = React.useId();
   const reasonId = React.useId();
-  const rowRef = React.useRef<HTMLDivElement>(null);
   const saving = React.useRef(false);
   // The button that opened this row: focus goes back to it on cancel.
   const [opener] = React.useState(() => document.activeElement as HTMLElement | null);
@@ -534,8 +534,9 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
   const handleSubmit = () => {
     if (busy || saving.current) return;
     if (!amount.ok) {
-      setAmtError(RECORD_AMOUNT_ERROR);
-      focusWrongInRow(() => rowRef.current, 'invoice');
+      // Drawn before the focus moves: a save from Enter runs outside the key event, where React would draw it later.
+      flushSync(() => setAmtError(RECORD_AMOUNT_ERROR));
+      amtMask.ref.current?.focus();
       return;
     }
     if (saveOff || !tax) return;
@@ -565,7 +566,6 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
 
   return (
     <div
-      ref={rowRef}
       data-testid="vi-inline-capture"
       className="flex flex-col gap-3"
       data-line-row="invoice"
