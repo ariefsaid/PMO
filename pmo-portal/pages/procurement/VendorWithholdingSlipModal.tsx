@@ -44,6 +44,7 @@ export function VendorWithholdingSlipModal({ invoice, vendorId, vendorName, open
   const [base, setBase] = useState('');
   const [amount, setAmount] = useState('');
   const [selected, setSelected] = useState<Record<string, Selected>>({});
+  const [billLimitHit, setBillLimitHit] = useState(false);
   const initialized = useRef(false);
   const [baseTouched, setBaseTouched] = useState(false);
   const [amountTouched, setAmountTouched] = useState(false);
@@ -59,6 +60,7 @@ export function VendorWithholdingSlipModal({ invoice, vendorId, vendorName, open
     const candidate = candidates.find((bill) => bill.invoice_id === invoice.id);
     if (!initialized.current) {
       initialized.current = true;
+      setBillLimitHit(false);
       setSlipDate(today);
       setPeriod(currentMonth);
       // The initiating invoice is already in the parent detail projection. Seed it independently
@@ -94,11 +96,14 @@ export function VendorWithholdingSlipModal({ invoice, vendorId, vendorName, open
   const limitOff = !number.trim() || !slipDate || !base.trim() || !amount.trim() || !billsOk || (entered !== null && !exactMatch) || exceedsBase;
 
   // The initiating bill is retained even if the candidate page changes or it has already moved out of the page.
-  const toggle = (bill: BillRow, checked: boolean) => setSelected((old) => {
-    if (!checked) { const copy = { ...old }; delete copy[bill.invoice_id]; return copy; }
-    if (Object.keys(old).length >= 100) return old;
-    return { ...old, [bill.invoice_id]: { bill, declared: bill.withheld_pph_type !== null } };
-  });
+  const toggle = (bill: BillRow, checked: boolean) => {
+    setBillLimitHit(checked && selectedBills.length >= 100);
+    setSelected((old) => {
+      if (!checked) { const copy = { ...old }; delete copy[bill.invoice_id]; return copy; }
+      if (Object.keys(old).length >= 100) return old;
+      return { ...old, [bill.invoice_id]: { bill, declared: bill.withheld_pph_type !== null } };
+    });
+  };
   const columns: Column<BillRow>[] = [
     { key: 'select', header: t('bupot.select', 'Select'), cell: (bill) => {
       const context = billContexts[bill.invoice_id] ?? { state: 'pending' as const };
@@ -137,7 +142,7 @@ export function VendorWithholdingSlipModal({ invoice, vendorId, vendorName, open
       <DateField label={t('bupot.slipDate', 'Slip date')} max={today} value={slipDate} onChange={setSlipDate} error={slipDateFuture ? t('bupot.invalidSlipDate', 'Choose a slip date no later than today.') : undefined} required />
       <TextField label={t('bupot.taxPeriodMonth', 'Tax period (month)')} type="month" max={today.slice(0, 7)} value={period.slice(0, 7)} onChange={(value) => setPeriod(`${value}-01`)} error={periodWrong ? t('bupot.invalidTaxPeriod', 'Choose a tax month no later than the current month.') : undefined} required />
       <SelectField label={t('bupot.type', 'PPh type')} value={pphType} onChange={(value) => {
-        const next = value as PphType; setPphType(next);
+        const next = value as PphType; setPphType(next); setBillLimitHit(false);
         setSelected((old) => Object.fromEntries(Object.entries(old).flatMap(([id, entry]) => entry.bill.withheld_pph_type && entry.bill.withheld_pph_type !== next ? [] : [[id, { ...entry, declared: entry.bill.withheld_pph_type === null ? false : entry.declared }]])));
       }}
         options={/* i18n-exempt: PPh category identifiers are statutory labels and stay language-invariant. */ [{ value: 'pph23', label: 'PPh 23' }, { value: 'pph4_2', label: 'PPh 4(2)' }]}
@@ -149,7 +154,7 @@ export function VendorWithholdingSlipModal({ invoice, vendorId, vendorName, open
     <div className="mt-4 flex items-center justify-between gap-3"><h3 className="font-semibold">{t('bupot.candidates', 'Eligible bills')}</h3><span className="text-sm tabular-nums">{t('bupot.selectedTotal', 'Selected total: {{currency}} {{amount}}', { currency: invoice.currency, amount: selectedAmount ?? '—' })}</span></div>
     {candidateQuery.isError ? <p role="alert" className="text-sm text-destructive-text">{t('bupot.candidateError', 'Unable to load eligible bills. Your entries are kept. Retry loading.')} <Button variant="outline" onClick={() => void candidateQuery.refetch()}>{t('bupot.retry', 'Retry')}</Button></p> : candidates.length === 0 && !candidateQuery.isLoading ? <ListState variant="empty" title={t('bupot.candidateEmpty', 'No eligible bills for this supplier, currency and PPh type.')} /> : <DataTable rows={candidates} columns={columns} rowKey={(bill) => bill.invoice_id} state={candidateQuery.isLoading ? 'loading' : undefined} tableId="procurement-vendorwithholdingslipmodal-table" />}
     {candidateQuery.hasNextPage && <Button type="button" variant="outline" onClick={() => void candidateQuery.fetchNextPage()} disabled={candidateQuery.isFetchingNextPage}>{t('bupot.loadMore', 'Load more bills')}</Button>}
-    <div className="sticky bottom-0 z-10 mt-3 border-t border-border bg-popover p-3"><p className="text-sm font-medium text-foreground">{t('bupot.selectedBills', 'Selected bills ({{count}})', { count: selectedBills.length })}</p><p className="text-sm tabular-nums" aria-live="polite">{t('bupot.reconciliation', 'Selection {{sum}} · Slip {{amount}} · Difference {{difference}}', { sum: selectedAmount ? formatCurrencyCents(Number(selectedAmount), invoice.currency) : '—', amount: entered ? formatCurrencyCents(Number(entered), invoice.currency) : '—', difference: sum !== null && entered ? formatCurrencyCents(Number(formatSlipCents(sum - (parseDecimalCents(entered) ?? 0n))), invoice.currency) : '—' })}</p></div>
+    <div className="sticky bottom-0 z-10 mt-3 border-t border-border bg-popover p-3"><p className="text-sm font-medium text-foreground">{t('bupot.selectedBills', 'Selected bills ({{count}})', { count: selectedBills.length })}</p>{billLimitHit && <FieldError>{t('bupot.refusal.billLimit', 'A slip can cover at most 100 bills.')}</FieldError>}<p className="text-sm tabular-nums" aria-live="polite">{t('bupot.reconciliation', 'Selection {{sum}} · Slip {{amount}} · Difference {{difference}}', { sum: selectedAmount ? formatCurrencyCents(Number(selectedAmount), invoice.currency) : '—', amount: entered ? formatCurrencyCents(Number(entered), invoice.currency) : '—', difference: sum !== null && entered ? formatCurrencyCents(Number(formatSlipCents(sum - (parseDecimalCents(entered) ?? 0n))), invoice.currency) : '—' })}</p></div>
     {!exactMatch && amount && <FieldError>{t('bupot.amountMismatch', 'The slip amount must exactly equal selected bill withholding.')}</FieldError>}
     {starting && <p className="sr-only">{t('bupot.startingBillSelected', 'Starting bill selected')}</p>}
     </div>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { openingFocusDone } from '@/test/openingFocus';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -263,6 +263,31 @@ describe('AC-BUPOT-017 capture form', () => {
     fireEvent.click(record);
     await waitFor(() => expect(h.save).toHaveBeenCalledWith(expect.objectContaining({
       invoiceIds: ['invoice-a', 'invoice-unknown'], declaredInvoiceIds: ['invoice-unknown'], withheldAmount: '50000.00' })));
+  });
+
+  it.each([
+    ['en', /Select bill.*SUP-/, 'A slip can cover at most 100 bills.'],
+    ['id', /Pilih tagihan.*SUP-/, 'Satu slip hanya dapat mencakup maksimal 100 tagihan.'],
+  ] as const)('#2081 the 101st bill stays off and shows the 100-bill message in %s', async (locale, boxName, message) => {
+    await financeTestI18nReady;
+    await financeTestI18n.changeLanguage(locale);
+    const more = Array.from({ length: 100 }, (_, i) => ({ ...bill, invoice_id: `invoice-${i}`, reference_number: `SUP-B-${i}`, vi_number: `VI-B-${i}` }));
+    h.isError = false;
+    h.data = { pages: [{ rows: [bill, ...more] }] };
+    render(<FinanceI18nTestProvider><VendorWithholdingSlipModal invoice={invoice} vendorId="vendor-a" open onClose={vi.fn()} onSave={h.save} /></FinanceI18nTestProvider>);
+    const boxes = await screen.findAllByRole('checkbox', { name: boxName });
+    expect(boxes).toHaveLength(101);
+    act(() => boxes.slice(1, 100).forEach((box) => fireEvent.click(box))); // one render for the 99 ticks
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    fireEvent.click(boxes[100]);
+    expect(screen.getByText(message)).toHaveAttribute('role', 'alert');
+    expect(boxes[100]).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(boxes[1]);
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    fireEvent.click(boxes[100]);
+    expect(boxes[100]).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    await financeTestI18n.changeLanguage('en');
   });
 
   it('retains the stable capture intent across a refused attempt', async () => {
