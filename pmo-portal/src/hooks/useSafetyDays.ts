@@ -1,5 +1,6 @@
 import type { ListPreimage, ListPatch } from '@/src/lib/db/conditionalListWrite';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useRef } from 'react';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useBatchedRefresh } from '@/src/hooks/useBatchedRefresh';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
@@ -23,8 +24,8 @@ export const safetyKeys = {
 };
 const repo = () => repositories.safetyDay;
 
-export function useSafetyList(kind: SafetyListKind, includeArchived = false) {
-  return useOrgQuery(['safety-days', 'list', kind, includeArchived], () => repo().listItems(kind, includeArchived));
+export function useSafetyList(kind: SafetyListKind, includeArchived = false, enabled = true) {
+  return useOrgQuery(['safety-days', 'list', kind, includeArchived], () => repo().listItems(kind, includeArchived), { enabled });
 }
 export function useSafetyWorkOrderDays(workOrderId: string | undefined, from: string, to: string, enabled: boolean) {
   return useOrgQuery(['safety-days', 'wo-days', workOrderId, from, to], () => repo().workOrderDays(workOrderId as string, from, to), { enabled: Boolean(workOrderId) && enabled });
@@ -41,6 +42,49 @@ export function useSafetySummary(project: string | null, month: string | null) {
 }
 export function useSafetySummaryDetail(kind: SafetyDetailKind | null, project: string | null, month: string | null) {
   return useOrgQuery(['safety-days', 'summary-detail', kind ?? '', project, month], () => repo().getSummaryDetail(kind as SafetyDetailKind, project, month), { enabled: Boolean(kind) });
+}
+
+/** One day read now, for a write that needs the rows of a day the page has only just started (#3858). */
+export const readSafetyDay = (id: string) => repo().getDay(id);
+
+/** `first`: this call started the day. `joined`: another person had already created it, so that day was opened. */
+export type StartSafetyDay = () => Promise<{ id: string; joined: boolean; first: boolean }>;
+
+/**
+ * Creates the day for the first entry (#3858). Entries that arrive while it runs, or after it, share the same day. When
+ * another person created the day at the same moment, the one-day-per-work-order rule refuses ours and that day is used.
+ */
+export function useStartSafetyDay(workOrderId: string, workDate: string, onStarted: (id: string) => void): StartSafetyDay {
+  const orgId = useOrgId();
+  const qc = useQueryClient();
+  const run = useRef<{ key: string; day: Promise<{ id: string; joined: boolean }> } | null>(null);
+  const started = useRef(onStarted);
+  started.current = onStarted;
+  return useCallback(async () => {
+    const key = `${workOrderId}|${workDate}`;
+    const first = run.current?.key !== key;
+    if (first) {
+      const day = createOrOpenDay(workOrderId, workDate);
+      const mine = { key, day };
+      run.current = mine;
+      day.then(({ id }) => {
+        started.current(id);
+        void qc.invalidateQueries({ queryKey: [...safetyKeys.root(orgId), 'wo-days', workOrderId] });
+      }, () => { if (run.current === mine) run.current = null; });
+    }
+    return { ...(await run.current!.day), first };
+  }, [workOrderId, workDate, orgId, qc]);
+}
+
+async function createOrOpenDay(workOrderId: string, workDate: string): Promise<{ id: string; joined: boolean }> {
+  try {
+    return { id: await repo().createDay(workOrderId, workDate), joined: false };
+  } catch (err) {
+    if ((err as { code?: unknown } | null)?.code !== '23505') throw err;
+    const id = (await repo().workOrderDays(workOrderId, workDate, workDate)).find((d) => d.work_date === workDate)?.day_id;
+    if (!id) throw err;
+    return { id, joined: true };
+  }
 }
 
 export function useSafetyMutations() {

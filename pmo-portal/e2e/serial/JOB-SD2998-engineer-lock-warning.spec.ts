@@ -50,10 +50,14 @@ test('JOB-SD2998 an Engineer locking a safety day is told which present workers 
     await page.goto(`/work-orders/${workOrderId}`);
     await openWorkOrderArea(page, 'documents');
     await page.getByTestId('safety-section').getByTestId('safety-new-day').click();
-    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/safety-days\/new\?/, { timeout: 15_000 });
 
-    // 2. Nothing is checked yet: the header and the lock dialog name the same two present workers.
+    // 2. The first entry, a report, starts the day. The crew is still not checked: the header and the lock dialog name the same two present workers.
+    await page.getByTestId('safety-officer').getByRole('textbox', { name: /^Report/ }).fill(`${run} briefing held`);
+    await page.getByTestId('safety-officer-add').click();
+    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     await expect(page.getByTestId('safety-missing')).toContainText('Fitness check', { timeout: 20_000 });
+    await expect(page.getByTestId('safety-submit')).toBeEnabled({ timeout: 15_000 });
     await page.getByTestId('safety-submit').click();
     const unchecked = page.getByTestId('safety-lock-unchecked');
     await expect(unchecked).toContainText(`${run} Worker A`, { timeout: 15_000 });

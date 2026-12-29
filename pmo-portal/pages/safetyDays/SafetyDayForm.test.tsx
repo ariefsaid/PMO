@@ -35,6 +35,7 @@ vi.mock('@/src/hooks/useSafetyDays', () => ({
   useSafetyRoster: () => ({ data: h.roster, isError: h.rosterError, refetch: h.retryRoster }),
   useSafetyList: (kind: string) => ({ data: h.lists[kind] ?? [] }),
   useSafetyMutations: () => h.m,
+  useStartSafetyDay: () => vi.fn(),
   useSafetyWorkOrderDays: () => ({ data: h.serverMissing ? [{ work_date: '2026-03-10', missing: h.serverMissing }] : undefined, isPending: false, isError: !h.serverMissing }),
 }));
 vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: () => ({ data: h.workOrder }) }));

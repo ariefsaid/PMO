@@ -46,7 +46,7 @@ test('#3125 the safety officer records a permit valid over several days and the 
     const section = page.getByTestId('safety-section');
     await expect(section).toBeVisible({ timeout: 20_000 });
     await section.getByTestId('safety-new-day').click();
-    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/safety-days\/new\?/, { timeout: 15_000 });
 
     // The permit's validity starts on the day and ends three calendar days later, each with its own time.
     await page.getByLabel('Permit number').fill(permitNumber);
@@ -58,6 +58,7 @@ test('#3125 the safety officer records a permit valid over several days and the 
     const row = page.getByTestId('safety-permit-row').filter({ hasText: permitNumber });
     await expect(row).toBeVisible({ timeout: 15_000 });
     await expect(row).toContainText(shownDay(endDay));
+    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
 
     // Goal: reopening the day still shows the recorded multi-day window (not silently clipped to the day).
     await page.reload();

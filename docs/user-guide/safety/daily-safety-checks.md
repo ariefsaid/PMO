@@ -21,8 +21,8 @@ rolls the days up into monthly figures.
 
 - On a **work order's page** (an issued work order), the **Documents and safety** tab: **Daily
   safety records** lists the last 30 days with their state, and **Record safety day** starts one
-  for a chosen date. A **Safety today** link sits under the work order's header and opens today's
-  record.
+  for a chosen date. A **Safety today** link sits under the work order's header. It shows the state
+  of today's record (**Not started**, **Draft** or **Locked**) and opens it.
 - **Safety summary** in the menu opens the monthly figures. Each safety day lives on its own
   page with the five parts in field order.
 
@@ -31,7 +31,9 @@ rolls the days up into monthly figures.
 ### Record a day
 
 1. On the work order's page, pick the **Date** (today is the latest) and choose **Record
-   safety day**. A day already recorded opens instead of creating a second one.
+   safety day**. A day already recorded opens instead of creating a second one. Opening a day that
+   is **Not started** saves nothing. Your first entry in any part saves the day as a draft. The
+   **Go to** row at the top moves to each part, such as **Permit to work**.
 2. **Fitness check** — for each worker on the day's roster (or a named visitor), pick the
    check, the result (**Fit**, **Not fit**, **Not checked**) and, when not fit, a note. **Mark
    all crew members fit** fills the common case in one click.
@@ -39,7 +41,7 @@ rolls the days up into monthly figures.
    **attendance photo**. Attendees come from the roster; add a named visitor if needed. At least one
    attendee is required. Choose **Save toolbox talk**.
 4. **Pre-work checklist** — answer **Yes**, **No** or **Not applicable** for each item. A "No"
-   answer needs a note.
+   answer needs a note. **Answer the rest yes** fills only the items with no answer yet.
 5. **Permit to work** — add each permit with its **Permit type**, **Permit number**, who it was
    **Issued by**, and **Valid from**/**Valid to**. Close it when the work ends; reopen or add
    another as needed.
@@ -85,6 +87,8 @@ rolls the days up into monthly figures.
   day locks.
 - **"Not yet checked: …"** — these workers are marked present and have no fitness result. You can lock the day, but it then
   shows as incomplete until a correction adds the missing results.
+- **"The entry was not saved"** — what you typed is still in the form. Check the connection and save
+  it again.
 - **"This day is already locked. Reload the page."** — someone else locked it; reload and use
   **Correct** if it must change.
 - **The worked-hours figures say "no locked or approved attendance in this month"** — record
@@ -122,7 +126,8 @@ angka bulanan.
 - Di **halaman perintah kerja** (perintah kerja yang sudah diterbitkan), tab **Dokumen dan
   keselamatan**: **Catatan keselamatan harian** memuat 30 hari terakhir beserta keadaannya, dan
   **Catat hari keselamatan** memulainya untuk tanggal pilihan. Tautan **Keselamatan hari ini** ada di
-  bawah kepala halaman perintah kerja dan membuka catatan hari ini.
+  bawah kepala halaman perintah kerja. Tautan itu menampilkan keadaan catatan hari ini (**Belum
+  dimulai**, **Draf**, atau **Terkunci**) dan membukanya.
 - **Ringkasan keselamatan** di menu membuka angka bulanannya. Setiap hari keselamatan punya
   halamannya sendiri dengan lima bagiannya dalam urutan lapangan.
 
@@ -131,7 +136,10 @@ angka bulanan.
 ### Catat satu hari
 
 1. Di halaman perintah kerja, pilih **Tanggal**nya (hari ini adalah yang terbaru) dan pilih
-   **Catat hari keselamatan**. Hari yang sudah tercatat terbuka, bukan membuat yang kedua.
+   **Catat hari keselamatan**. Hari yang sudah tercatat terbuka, bukan membuat yang kedua. Membuka
+   hari yang **Belum dimulai** tidak menyimpan apa pun. Entri pertama Anda di bagian mana pun
+   menyimpan hari itu sebagai draf. Baris **Buka bagian** di atas menuju setiap bagian, misalnya
+   **Izin kerja**.
 2. **Pemeriksaan kebugaran** — untuk setiap pekerja di daftar tugas hari itu (atau tamu yang
    disebut namanya), pilih pemeriksaannya, hasilnya (**Bugar**, **Tidak bugar**, **Belum
    diperiksa**) dan, bila tidak bugar, catatannya. **Tandai semua anggota regu fit** mengisi
@@ -140,7 +148,8 @@ angka bulanan.
    **foto kehadiran**. Pesertanya diambil dari daftar tugas; tambahkan tamu bernama bila perlu.
    Setidaknya satu peserta wajib ada. Pilih **Simpan pengarahan keselamatan**.
 4. **Daftar periksa sebelum kerja** — jawab **Ya**, **Tidak**, atau **Tidak berlaku** untuk
-   setiap butir. Jawaban "Tidak" butuh catatan.
+   setiap butir. Jawaban "Tidak" butuh catatan. **Jawab sisanya ya** hanya mengisi butir yang
+   belum dijawab.
 5. **Izin kerja** — tambahkan setiap izin dengan **Jenis izin**, **Nomor izin**, siapa yang
    **Diterbitkan oleh**, dan **Berlaku dari**/**Berlaku sampai**. Tutup saat pekerjaannya
    berakhir; buka kembali atau tambahkan yang lain bila perlu.
@@ -188,6 +197,8 @@ angka bulanan.
   butuh catatannya sebelum hari itu terkunci.
 - **"Belum diperiksa: …"** — pekerja ini tercatat hadir tetapi belum punya hasil kebugaran. Hari itu tetap
   bisa dikunci, tetapi tampil belum lengkap sampai koreksi menambahkan hasilnya.
+- **"Entri tidak disimpan"** — yang Anda ketik masih ada di formulir. Periksa koneksi, lalu simpan
+  lagi.
 - **"Hari ini sudah dikunci. Muat ulang halaman."** — orang lain menguncinya; muat ulang dan
   gunakan **Koreksi** bila harus berubah.
 - **Angka jam kerja menyebut "belum ada kehadiran terkunci atau disetujui pada bulan ini"** —

@@ -10,6 +10,9 @@
  * still moves focus to <main> on every OTHER pathname change (real navigation is
  * unchanged) but skips the yank for marked ones — the Tabs roving-focus handler has
  * already moved focus to the newly-activated tab (WAI-ARIA tabs pattern).
+ *
+ * #3858 — a safety day that is saved by its first entry moves from `/safety-days/new` to its own address with the same
+ * marker: the person stays on the same form, so their field and place are kept.
  */
 export const TAB_SWITCH_NAV_STATE_KEY = 'pmoTabSwitch';
 
