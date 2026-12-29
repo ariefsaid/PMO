@@ -16,6 +16,8 @@ import {
 import { MAIN_SCROLL_CLASS } from '@/src/components/shell/AppShell';
 
 export { LIST_ENTRY_SCROLL_STATE_KEY };
+/** Rows that are not in their final place yet: phone cards still mounting, or a grid that measures its columns and draws again. */
+const SETTLING_ROWS = '[data-dt-cards][aria-busy="true"], [data-measured-grid][aria-busy="true"]';
 const LIST_SCROLL_CONSUMED_STATE_KEY = 'pmoListScrollConsumedFor';
 
 export interface UseListReturnOptions {
@@ -248,7 +250,7 @@ export function useListReturn({
     let observer: MutationObserver | undefined;
     const scheduleRestore = () => {
       const main = scrollElement();
-      if (main?.querySelector('[data-dt-cards][aria-busy="true"]')) {
+      if (main?.querySelector(SETTLING_ROWS)) {
         if (!observer) {
           observer = new MutationObserver(scheduleRestore);
           observer.observe(main, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy'] });
@@ -261,7 +263,7 @@ export function useListReturn({
       timer = window.setTimeout(() => {
         timer = undefined;
         const main = scrollElement();
-        if (main?.querySelector('[data-dt-cards][aria-busy="true"]')) { scheduleRestore(); return; }
+        if (main?.querySelector(SETTLING_ROWS)) { scheduleRestore(); return; }
         if (main && scrollTop !== undefined) {
           const maximum = Math.max(0, main.scrollHeight - main.clientHeight);
           const restoredTop = Math.min(scrollTop, maximum);

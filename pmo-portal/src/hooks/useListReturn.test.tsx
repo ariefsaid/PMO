@@ -423,13 +423,16 @@ describe('useListReturn', () => {
     expect(trigger).not.toHaveFocus();
   });
 
-  it('waits for batched mobile cards before restoring a list position', async () => {
+  it.each([
+    ['batched mobile cards', 'data-dt-cards'],
+    ['a grid that is still measuring its columns', 'data-measured-grid'],
+  ])('waits for %s before restoring a list position', async (_name, marker) => {
     const state = { pmoListReturn: { list: 'companies', path: '/companies?type=Client&q=review', scrollTop: 320 } };
     renderAt('/companies/company-1', true, state);
     const main = sizeMainScroll({ scrollHeight: 650, clientHeight: 250 })!;
     fireEvent.click(screen.getByRole('button', { name: 'Return to companies' }));
     const cards = document.createElement('ul');
-    cards.setAttribute('data-dt-cards', '');
+    cards.setAttribute(marker, '');
     cards.setAttribute('aria-busy', 'true');
     main.appendChild(cards);
     fireEvent.click(screen.getByRole('button', { name: 'List ready' }));
