@@ -133,3 +133,9 @@ describe('AC-TWOP-008 Done is disabled with the reason until proof is attached',
     expect(screen.queryByRole('button', { name: 'proof.addPhoto' })).not.toBeInTheDocument();
   });
 });
+
+it('#2084 the hidden file inputs are no Tab stop: the visible buttons do the job', async () => {
+  renderPanel();
+  expect(await screen.findByTestId('proof-photo-input')).toHaveAttribute('tabindex', '-1');
+  expect(screen.getByTestId('proof-document-input')).toHaveAttribute('tabindex', '-1');
+});

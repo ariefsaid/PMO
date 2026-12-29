@@ -95,9 +95,9 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
       {canAttach && !locked && proofs.length < PROOF_MAX_COUNT && (
         <div className="flex flex-wrap gap-2">
           {/* The camera input: on a phone, accept=image/* + capture opens the camera directly. */}
-          <input ref={photoRef} type="file" accept="image/*" capture="environment" className="sr-only"
+          <input ref={photoRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1}
             aria-label={t('proof.photoInput')} data-testid="proof-photo-input" onChange={(e) => void onPick(e)} />
-          <input ref={docRef} type="file" multiple accept={[...PROOF_ALLOWED_MIME, '.eml', '.msg'].join(',')} className="sr-only"
+          <input ref={docRef} type="file" multiple accept={[...PROOF_ALLOWED_MIME, '.eml', '.msg'].join(',')} className="sr-only" tabIndex={-1}
             aria-label={t('proof.documentInput')} data-testid="proof-document-input" onChange={(e) => void onPick(e)} />
           <Button type="button" size="sm" variant="outline" disabled={add.isPending} onClick={() => photoRef.current?.click()}>
             {t('proof.addPhoto')}
