@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { firstPaintDataModules, isRouteTableModule, isStartupModule, PAGE_GROUPS, pageGroup, routeTableModules, startupGraph, startupModules } from './startupGraph';
+import { firstPaintDataModules, isRouteTableModule, isStartupModule, PAGE_GROUPS, pageGroup, routeTableModules, startupGraph, startupModules, togetherChunk } from './startupGraph';
 import { codeSplittingGroups } from './vendorChunk';
 
-type Info = { importedIds: string[]; dynamicallyImportedIds?: string[] };
+type Info = { importedIds: string[]; dynamicallyImportedIds?: string[]; isEntry?: boolean };
 const run = (graph: Record<string, Info>, keepLight: string[] = [], sharedReads: string[] = []) => {
   const hook = startupGraph({ keepLight, sharedReads: () => sharedReads }).buildEnd as unknown as (this: unknown) => void;
   hook.call({ getModuleIds: () => Object.keys(graph), getModuleInfo: (id: string) => graph[id] });
@@ -57,6 +57,24 @@ describe('#3428 startup graph', () => {
     const routes = codeSplittingGroups()[3];
     expect(routes.name).toBe('app-routes');
     expect(routes.test?.('/app/routePreload.ts')).toBe(true);
+  });
+
+  it('#3617 gives the leftover files a page always loads together one chunk, after every other group', () => {
+    const graph: Record<string, Info> = {
+      '/app/index.tsx': { importedIds: [], dynamicallyImportedIds: ['/app/startupApp.tsx', '/app/Page.tsx'], isEntry: true },
+      '/app/startupApp.tsx': { importedIds: [] },
+      '/app/Page.tsx': { importedIds: ['/app/first.ts', '/app/other.ts', '/app/look.css'], dynamicallyImportedIds: ['/app/Panel.tsx', '/app/Second.tsx'] },
+      '/app/Panel.tsx': { importedIds: ['/app/first.ts', '/app/look.css'] },
+      '/app/Second.tsx': { importedIds: ['/app/other.ts'] },
+      '/app/first.ts': { importedIds: ['/app/startupApp.tsx'] },
+      '/app/other.ts': { importedIds: [] },
+      '/app/look.css': { importedIds: [] },
+    };
+    run(Object.fromEntries(Object.entries(graph).map(([file, info]) => [file, { dynamicallyImportedIds: [], ...info }])));
+    expect(Object.fromEntries(togetherChunk)).toEqual({ '/app/first.ts': 'first', '/app/other.ts': 'first' });
+    const last = codeSplittingGroups().at(-1)!;
+    expect((last.name as (file: string) => string | null)('/app/other.ts')).toBe('first');
+    expect((last.name as (file: string) => string | null)('/app/look.css')).toBeNull();
   });
 
   /** Twenty pages; `uses` says how many of them import each module. */
@@ -117,7 +135,8 @@ describe('#3428 startup graph', () => {
   });
 
   it('#3757 lists the lighter groups first, because a group also takes the imports no earlier group claimed', () => {
-    expect(codeSplittingGroups().map((group) => group.name).slice(4)).toEqual([...PAGE_GROUPS, 'app-data']);
+    // The last group names each chunk itself (#3617).
+    expect(codeSplittingGroups().map((group) => group.name).slice(4)).toEqual([...PAGE_GROUPS, 'app-data', expect.any(Function)]);
     expect(PAGE_GROUPS).toEqual(['app-read', 'app-lib', 'app-ui-home', 'app-ui', 'app-table']);
   });
 });
