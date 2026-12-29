@@ -44,6 +44,8 @@ function setup(items: BoqItemRow[], allocations: WorkOrderLineRow[] = [], over: 
     ...fns, user: userEvent.setup(), items,
     /** The caller's refetch: same window, new allocations. */
     refetch: (next: WorkOrderLineRow[]) => view.rerender(<WorkOrderLinesModal {...props} allocations={next} />),
+    /** The same window with other props (the right to edit changes). */
+    rerenderWith: (changed: Partial<React.ComponentProps<typeof WorkOrderLinesModal>>) => view.rerender(<WorkOrderLinesModal {...props} {...changed} />),
   };
 }
 type User = ReturnType<typeof userEvent.setup>;
@@ -137,10 +139,10 @@ describe('#3851 staged lines and one Save', () => {
     const { user } = setup(contract(60));
     await stage(user, 'L-0003', '4');
     await search(user, 'L-0040');
-    await screen.findByText('1 lines match of 60 · showing 1–1');
+    await screen.findByText('1 line matches of 60 · showing 1–1');
     await user.clear(screen.getByRole('searchbox'));
     await user.click(await screen.findByRole('button', { name: 'Page 2' }));
-    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+    expect(screen.getByText('1 unsaved change.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Page 1' }));
     // The staged line shows in the results as already on the order, with a link, and has no second field.
     const row = screen.getByTestId('lines-result-b3');
@@ -179,7 +181,7 @@ describe('#3851 staged lines and one Save', () => {
     await user.click(screen.getByRole('button', { name: 'Save 1 line again' }));
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(4));
     expect(onCreate.mock.calls.map(([id]) => id)).toEqual(['b1', 'b2', 'b3', 'b2']);
-    expect(await screen.findByText('No unsaved changes')).toBeInTheDocument();
+    expect(await screen.findByText('No unsaved changes.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
   });
 
@@ -216,7 +218,7 @@ describe('#3851 staged lines and one Save', () => {
     await user.click(screen.getByRole('button', { name: 'Release L-0001' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.queryByTestId('lines-order-b1')).not.toBeInTheDocument();
-    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    expect(screen.getByText('No unsaved changes.')).toBeInTheDocument();
   });
 });
 
@@ -236,5 +238,164 @@ describe('#3851 the renameable work-order term', () => {
     const text = contractLines(tabsId)[key];
     expect(text).toContain('$t(common:terms.clientWorkOrder)');
     expect(text.replace(/\$t\([^)]*\)/g, '')).not.toMatch(/perintah kerja|\bPK\b|work order/i);
+  });
+});
+
+describe('#3851 fix round one: unsaved work and the server\'s word', () => {
+  it('a quantity typed in a result row but not added asks the discard question on Cancel, Done, close and Escape, and is not counted', async () => {
+    const { user, onClose } = setup(contract(20));
+    await user.type(screen.getByLabelText(/L-0003 —/), '4');
+    expect(screen.getByText(/No unsaved changes\./)).toBeInTheDocument();
+    for (const close of [
+      () => user.click(screen.getByRole('button', { name: 'Cancel' })),
+      () => user.click(screen.getByRole('button', { name: 'Done' })),
+      () => user.click(screen.getByRole('button', { name: 'Close' })),
+      () => user.keyboard('{Escape}'),
+    ]) {
+      await close();
+      const question = await screen.findByRole('alertdialog', { name: /unsaved line changes/i });
+      await user.click(within(question).getByRole('button', { name: /keep editing/i }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    }
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/L-0003 —/)).toHaveValue('4');
+  });
+
+  it('a line created here and deleted by someone else is not "Saved" and blocked for ever', async () => {
+    const { user, refetch } = setup(contract(20));
+    await stage(user, 'L-0001', '1');
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    await screen.findByRole('button', { name: 'Done' });
+    refetch([allocation(1, 1)]);
+    refetch([]);
+    expect(screen.getByRole('tab', { name: /On this work order/ })).toHaveAccessibleName(/\b0$/);
+    await openOrder(user);
+    expect(screen.queryByTestId('lines-order-b1')).not.toBeInTheDocument();
+    await openAdd(user);
+    expect(screen.getByLabelText(/L-0001 —/)).toBeEnabled();
+  });
+
+  it('after a save the server\'s later quantity wins, a stale list does not undo the save and a newer edit of the person stays', async () => {
+    const { user, refetch, onUpdate } = setup(contract(20), [allocation(1, 5)]);
+    await openOrder(user);
+    const field = () => screen.getByLabelText(/L-0001 —/);
+    await user.clear(field());
+    await user.type(field(), '10');
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith('a1', 10));
+    // A list that was read before the save arrives after it: it must not undo what is shown.
+    refetch([allocation(1, 5)]);
+    expect(field()).toHaveValue('10');
+    refetch([allocation(1, 10)]);
+    expect(field()).toHaveValue('10');
+    expect(screen.getByText('No unsaved changes.')).toBeInTheDocument();
+    // Another person changes it: the server's value is shown.
+    refetch([allocation(1, 7)]);
+    expect(field()).toHaveValue('7');
+    // A newer edit of this person is not overwritten by a refetch.
+    await user.clear(field());
+    await user.type(field(), '12');
+    refetch([allocation(1, 7)]);
+    expect(field()).toHaveValue('12');
+    expect(screen.getByText('1 unsaved change.')).toBeInTheDocument();
+  });
+
+  it('when the right to edit is lost with lines staged, the read-only view shows only saved lines and closing still asks', async () => {
+    const { user, rerenderWith, onClose } = setup(contract(20), [allocation(2, 6)]);
+    await stage(user, 'L-0003', '4');
+    rerenderWith({ canEdit: false });
+    expect(screen.getAllByTestId(/^lines-readonly-/)).toHaveLength(1);
+    expect(screen.getByTestId('lines-readonly-b2')).toHaveTextContent('6');
+    expect(screen.queryByTestId('lines-order-b3')).not.toBeInTheDocument();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await screen.findByRole('alertdialog', { name: /unsaved line changes/i });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('#3851 fix round one: words', () => {
+  it('one match and one line read as English singulars', async () => {
+    const { user } = setup(contract(1));
+    expect(screen.getByText('1 line · showing 1–1')).toBeInTheDocument();
+    await search(user, 'L-0001');
+    expect(await screen.findByText('1 line matches of 1 · showing 1–1')).toBeInTheDocument();
+  });
+
+  it('a failure reads with one full stop between the sentences, and the Indonesian text names the unsaved lines', async () => {
+    const duplicate = Object.assign(new Error('duplicate key'), { code: '23505' });
+    const onCreate = vi.fn(async (id: string) => { if (id === 'b2') throw duplicate; });
+    const { user } = setup(contract(20), [], { onCreate });
+    await stage(user, 'L-0001', '1');
+    await stage(user, 'L-0002', '2');
+    await user.click(screen.getByRole('button', { name: 'Save 2 changes' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('L-0002: That already exists. Another record');
+    expect(alert.textContent).not.toMatch(/\.\./);
+    const partial = (tabsId as unknown as { contractQuantities: { workOrders: { contractLines: Record<string, string> } } }).contractQuantities.workOrders.contractLines.partial;
+    expect(partial).toBe('{{ok}} dari {{all}} baris tersimpan. {{bad}} baris belum tersimpan.');
+  });
+});
+
+describe('#3851 fix round one: layout', () => {
+  it('the tab strip grows with its tabs instead of cutting them, and splits the width on a narrow screen', async () => {
+    setup(contract(20));
+    const strip = screen.getByRole('tablist');
+    expect(strip).toHaveClass('group-data-[orientation=horizontal]/tabs:h-auto');
+    expect(strip.className).toMatch(/max-sm:w-full/);
+  });
+
+  it('shows no heading above the tabs but keeps a named group', () => {
+    setup(contract(20));
+    expect(screen.queryByText('Bill of quantities lines')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Bill of quantities lines' })).toBeInTheDocument();
+  });
+
+  it('puts the count under the search field, above the rows, and the pager below them', async () => {
+    setup(contract(60));
+    const count = screen.getByText('60 lines · showing 1–8');
+    const rows = resultRows();
+    const pager = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(screen.getByRole('searchbox').compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(count.compareDocumentPosition(rows[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rows[rows.length - 1].compareDocumentPosition(pager) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(/showing 1–8/)).toHaveLength(1);
+  });
+
+  it('keeps a long unit on one line beside the quantity', () => {
+    setup(contract(3, (n) => (n === 1 ? { unit: 'Meter.Weld' } : {})));
+    const unit = within(screen.getByTestId('lines-result-b1')).getByText('Meter.Weld', { selector: 'span' });
+    expect(unit).toHaveClass('whitespace-nowrap');
+    expect(unit.closest('[data-slot="field"]')).toBeNull();
+  });
+
+  it('puts Remove, Release and Try again on the quantity\'s row, and the footer note in the footer', async () => {
+    const onCreate = vi.fn().mockRejectedValue(new Error('refused'));
+    const { user } = setup(contract(20), [allocation(2, 6)], { onCreate });
+    await stage(user, 'L-0003', '4');
+    await openOrder(user);
+    for (const [id, name] of [['b2', 'Remove L-0002'], ['b3', 'Release L-0003']]) {
+      const controls = screen.getByTestId(`lines-controls-${id}`);
+      expect(within(controls).getByRole('textbox')).toBeInTheDocument();
+      expect(within(controls).getByRole('button', { name })).toBeInTheDocument();
+    }
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    const failed = await screen.findByRole('button', { name: 'Try again: L-0003' });
+    expect(within(screen.getByTestId('lines-controls-b3')).getByRole('button', { name: 'Try again: L-0003' })).toBe(failed);
+    const footer = screen.getByRole('button', { name: 'Cancel' }).parentElement!;
+    expect(within(footer).getByText(/Lines save one by one/)).toBeInTheDocument();
+  });
+
+  it('on a narrow screen the footer has one full-width main button and no Cancel, and a page is 6 lines', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }));
+    try {
+      setup(contract(60));
+      expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Done' })).toHaveClass('max-sm:w-full');
+      expect(resultRows()).toHaveLength(6);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

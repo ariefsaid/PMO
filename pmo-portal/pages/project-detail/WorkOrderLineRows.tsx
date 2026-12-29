@@ -49,6 +49,9 @@ const Over: React.FC<{ over: number | null; item: BoqItemRow }> = ({ over, item 
   );
 };
 
+/** The unit stays on one line beside the field; a long one (Meter.Weld) never breaks inside it. */
+const Unit: React.FC<{ unit: string }> = ({ unit }) => <span className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">{unit}</span>;
+
 const fieldLabel = (item: BoqItemRow) => `${item.item_code} — ${item.description} (${item.unit})`;
 
 export interface AddRowProps {
@@ -85,9 +88,9 @@ const AddRowBase: React.FC<AddRowProps> = ({ item, balance, value, over, error, 
             </Button>
           </div>
         ) : (
-          <div className="flex items-end gap-2">
-            <div className="w-40 max-sm:min-w-0 max-sm:flex-1">
-              <NumberField id={`wo-add-${item.id}`} label={fieldLabel(item)} hideLabel suffix={item.unit} value={value} disabled={disabled}
+          <div className="flex items-center gap-2 max-sm:w-full">
+            <div className="w-28 max-sm:min-w-0 max-sm:flex-1">
+              <NumberField id={`wo-add-${item.id}`} label={fieldLabel(item)} hideLabel value={value} disabled={disabled}
                 className="max-sm:min-h-11"
                 onChange={(next) => onChange(item.id, next)}
                 // Enter adds this line; it never submits the window (#2080).
@@ -98,6 +101,7 @@ const AddRowBase: React.FC<AddRowProps> = ({ item, balance, value, over, error, 
                 }}
                 localeAware />
             </div>
+            <Unit unit={item.unit} />
             <Button type="button" variant="outline" size="sm" disabled={disabled} className="max-sm:min-h-11"
               aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.addRow', 'Add {{item}}', { item: item.item_code })}
               onClick={() => onAdd(item.id)}>
@@ -145,26 +149,28 @@ const OrderRowBase: React.FC<OrderRowProps> = ({ item, balance, value, readOnly,
       : status === 'edited' ? t('projectTabs:contractQuantities.workOrders.contractLines.statusEdited', 'Changed, not saved')
           : status === 'new' ? t('projectTabs:contractQuantities.workOrders.contractLines.statusNew', 'New, not saved')
             : t('projectTabs:contractQuantities.workOrders.contractLines.statusFailed', 'Failed to save');
+  const mine = !readOnly;
   return (
     <li className="flex flex-col gap-1.5 border-b border-border pb-3 last:border-b-0" data-testid={`lines-order-${item.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
           <p className="break-words text-sm"><span className="font-semibold">{item.item_code}</span>{' '}{item.description}</p>
           <Facts item={item} balance={balance} testId={`lines-balance-${item.id}`} />
-          {accepted !== null && !readOnly && (
+          {accepted !== null && mine && (
             <p className="text-sm text-muted-foreground">{t('projectTabs:contractQuantities.workOrders.contractLines.acceptedFloor', 'A confirmed BAST accepted {{qty}} {{unit}}: the lower limit', { qty: formatNumberExact(accepted), unit: item.unit })}</p>
           )}
+          {statusText && <StatusBadge tone={STATUS_TONE[status as keyof typeof STATUS_TONE]}>{statusText}</StatusBadge>}
         </div>
         {readOnly ? (
-          <div className="text-sm">
-            <span className="sr-only">{fieldLabel(item)}</span>{' '}
-            <span className="tabular font-semibold" data-testid={`lines-readonly-${item.id}`}>{value === '' ? '—' : value}</span>{' '}
-            <span className="text-muted-foreground">{item.unit}</span>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="sr-only">{fieldLabel(item)}</span>
+            <span className="tabular font-semibold" data-testid={`lines-readonly-${item.id}`}>{value === '' ? '—' : value}</span>
+            <Unit unit={item.unit} />
           </div>
         ) : (
-          <div className="flex items-end gap-2">
-            <div className="w-40 max-sm:min-w-0 max-sm:flex-1">
-              <NumberField id={`wo-line-${item.id}`} label={fieldLabel(item)} hideLabel suffix={item.unit} value={value} disabled={disabled || status === 'waiting'}
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full" data-testid={`lines-controls-${item.id}`}>
+            <div className="w-28 max-sm:min-w-0 max-sm:flex-1">
+              <NumberField id={`wo-line-${item.id}`} label={fieldLabel(item)} hideLabel value={value} disabled={disabled || status === 'waiting'}
                 className="max-sm:min-h-11"
                 onChange={(next) => onChange(item.id, next)}
                 // Enter saves this line alone; it never submits the window, whose submit saves every change (#2080).
@@ -175,42 +181,34 @@ const OrderRowBase: React.FC<OrderRowProps> = ({ item, balance, value, readOnly,
                 }}
                 localeAware />
             </div>
+            <Unit unit={item.unit} />
+            {status === 'failed' && (
+              <Button type="button" variant="outline" size="sm" disabled={disabled}
+                aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.retryRow', 'Try again: {{item}}', { item: item.item_code })}
+                onClick={() => onRetry(item.id)}>
+                {t('projectTabs:contractQuantities.workOrders.contractLines.retry', 'Try again')}
+              </Button>
+            )}
+            {onServer ? (
+              <Button type="button" variant="ghost" size="sm" disabled={disabled || status === 'waiting' || accepted !== null}
+                className="text-destructive-text hover:bg-destructive/10 hover:text-destructive-text"
+                aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.removeRow', 'Remove {{item}}', { item: item.item_code })}
+                onClick={() => onRemove(item.id)}>
+                {t('projectTabs:contractQuantities.workOrders.contractLines.remove', 'Remove')}
+              </Button>
+            ) : status !== 'waiting' && (
+              <Button type="button" variant="ghost" size="sm" disabled={disabled}
+                aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.releaseRow', 'Release {{item}}', { item: item.item_code })}
+                onClick={() => onRelease(item.id)}>
+                {t('projectTabs:contractQuantities.workOrders.contractLines.release', 'Release')}
+              </Button>
+            )}
           </div>
         )}
       </div>
-      {statusText && (
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={STATUS_TONE[status as keyof typeof STATUS_TONE]}>{statusText}</StatusBadge>
-          {status === 'failed' && (
-            <Button type="button" variant="outline" size="sm" disabled={disabled}
-              aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.retryRow', 'Try again: {{item}}', { item: item.item_code })}
-              onClick={() => onRetry(item.id)}>
-              {t('projectTabs:contractQuantities.workOrders.contractLines.retry', 'Try again')}
-            </Button>
-          )}
-        </div>
-      )}
       <Over over={over} item={item} />
       {error && <FieldError>{error}</FieldError>}
-      {!readOnly && (
-        <div className="flex flex-col items-start gap-1">
-          {onServer ? (
-            <Button type="button" variant="ghost" size="sm" disabled={disabled || status === 'waiting' || accepted !== null}
-              className="text-destructive-text hover:bg-destructive/10 hover:text-destructive-text"
-              aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.removeRow', 'Remove {{item}}', { item: item.item_code })}
-              onClick={() => onRemove(item.id)}>
-              {t('projectTabs:contractQuantities.workOrders.contractLines.remove', 'Remove')}
-            </Button>
-          ) : status !== 'waiting' && (
-            <Button type="button" variant="ghost" size="sm" disabled={disabled}
-              aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.releaseRow', 'Release {{item}}', { item: item.item_code })}
-              onClick={() => onRelease(item.id)}>
-              {t('projectTabs:contractQuantities.workOrders.contractLines.release', 'Release')}
-            </Button>
-          )}
-          {onServer && accepted !== null && <FieldError>{t('projectTabs:contractQuantities.workOrders.contractLines.errors.removeAccepted', 'A confirmed BAST already accepted {{qty}} {{unit}}, so this allocation cannot be removed.', { qty: formatNumberExact(accepted), unit: item.unit })}</FieldError>}
-        </div>
-      )}
+      {mine && onServer && accepted !== null && <FieldError>{t('projectTabs:contractQuantities.workOrders.contractLines.errors.removeAccepted', 'A confirmed BAST already accepted {{qty}} {{unit}}, so this allocation cannot be removed.', { qty: formatNumberExact(accepted), unit: item.unit })}</FieldError>}
     </li>
   );
 };

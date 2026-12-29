@@ -40,7 +40,10 @@ test('JOB-3851 the project control manager finds two lines in a 2,400-line contr
     await pcm.signIn(page);
     await page.goto(`/projects/${projectId}/orders`);
     const openWindow = async () => {
-      await page.getByRole('button', { name: `Actions for ${title}` }).click();
+      // One order on the list: its row menu is the only "Row actions" button (the same menu AC-CQ-020 opens).
+      const row = page.getByRole('row').filter({ hasText: title });
+      await expect(row).toBeVisible({ timeout: 60_000 });
+      await row.getByRole('button', { name: /^(Row actions|Actions for )/ }).click();
       await page.getByRole('menuitem', { name: 'Allocate contract lines' }).click();
       const dialog = page.getByRole('dialog', { name: new RegExp(`Contract lines: ${title}`) });
       await expect(dialog).toBeVisible({ timeout: 60_000 });
@@ -55,11 +58,11 @@ test('JOB-3851 the project control manager finds two lines in a 2,400-line contr
     // Search a code and add it, then a second one with a quantity above the balance (100).
     const searchBox = dialog.getByRole('searchbox', { name: 'Search by item code or description' });
     await searchBox.fill(code(42));
-    await expect(dialog.getByText('1 lines match of 2,400 · showing 1–1')).toBeVisible();
+    await expect(dialog.getByText('1 line matches of 2,400 · showing 1–1')).toBeVisible();
     await dialog.getByLabel(new RegExp(`${code(42)} —`)).fill('30');
     await dialog.getByRole('button', { name: `Add ${code(42)}` }).click();
     await searchBox.fill(code(43));
-    await expect(dialog.getByText('1 lines match of 2,400 · showing 1–1')).toBeVisible();
+    await expect(dialog.getByText('1 line matches of 2,400 · showing 1–1')).toBeVisible();
     await dialog.getByLabel(new RegExp(`${code(43)} —`)).fill('150');
     await expect(dialog.getByText('Over-ordered by 50 m3')).toBeVisible();
     await dialog.getByRole('button', { name: `Add ${code(43)}` }).click();
