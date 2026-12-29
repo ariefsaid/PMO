@@ -71,7 +71,7 @@ test('JOB-PU21 the request starts on the project\'s only open work order and the
     await page.goto(`/procurement/${procurementId}`);
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Approved', { timeout: 15_000 });
     await page.getByRole('button', { name: 'Record order' }).first().click();
-    const confirm = page.getByRole('dialog').filter({ hasText: 'Record this order?' });
+    const confirm = page.getByRole('dialog', { name: 'Record order' });
     await confirm.getByRole('button', { name: 'Record order' }).click();
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Ordered', { timeout: 15_000 });
 
