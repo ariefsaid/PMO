@@ -68,7 +68,7 @@ test('JOB-BQ9 the Buyer finds the inspection’s test as the line of the raised 
   await expect(page).toHaveURL(new RegExp(`/procurement/${purchaseId}`));
   await expect(page.getByRole('link', { name: `Open ${tag} Lab` }).first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole('tab', { name: /^Line items/ }).click();
-  await expect(page.getByTestId('line-items-section').getByText(title, { exact: true })).toBeVisible();
+  await expect(page.getByTestId('line-items-section').getByRole('row').filter({ hasText: title })).toHaveCount(1);
 
   // The inspector (its requester) submits it and a manager approves it: the steps before the Buyer's.
   const asUser = async (u: { email: string; password: string }) => {
