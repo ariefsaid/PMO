@@ -10,7 +10,7 @@ import type { LeaveRequestRow } from '@/src/lib/db/leave';
 import type { AwaitingPlan, AwaitingReplenishment } from '@/src/lib/db/imprest';
 import type { AcceptanceAwaitingConfirmationRow } from '@/src/lib/db/workOrderAcceptances';
 import type { WaitingDecisionRow } from '@/src/lib/db/waitingDecisions';
-import { formatCurrency, formatDay, formatDayRange, formatDayYear, formatMonthYearShort, formatNumberExact, formatTableMoney } from '@/src/lib/format';
+import { formatCurrency, formatDay, formatDayRange, formatDayYear, formatMonthYearShort, formatNumberMax2, formatTableMoney } from '@/src/lib/format';
 import { invoiceGross, invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import { matchesApprovalSearch } from './approvalSearch';
 
@@ -208,7 +208,7 @@ export function mapEntryToDecisionQueueItem(
         currency: null,
         amountLabel: t('timesheets:hoursTotal', '{{formatted}} hours', {
           count: totalHours,
-          formatted: formatNumberExact(totalHours),
+          formatted: formatNumberMax2(totalHours),
         }),
         ...timing,
         href: null,

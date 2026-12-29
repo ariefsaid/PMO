@@ -3,7 +3,7 @@ import type { TimesheetDay, TimesheetGridRow } from '@/src/components/blocks/Tim
 import type { TimesheetEntryWithProject } from '@/src/lib/db/timesheets';
 import { timesheetRowKey, type EditRow } from '@/src/lib/timesheet-edit';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import { formatNumberExact, formatWeekday, formatWeekdayLongDayMonth } from '@/src/lib/format';
+import { formatNumberMax2, formatWeekday, formatWeekdayLongDayMonth } from '@/src/lib/format';
 
 /** The local calendar day as `YYYY-MM-DD` (a storage key, never shown to a person). */
 export const dayKey = (d: Date): string =>
@@ -127,7 +127,7 @@ export function planCopyLastWeekRows(
       code: g.code,
       // Zero days stay blank; non-zero values render as clean input text (2dp rounds away any
       // defensive-sum float dust like 8.100000000000001).
-      hours: g.hours.map((v) => (v === 0 ? '' : formatNumberExact(Math.round(v * 100) / 100))),
+      hours: g.hours.map((v) => (v === 0 ? '' : formatNumberMax2(Math.round(v * 100) / 100))),
       note: g.note,
       attribution: { workOrderId: g.workOrderId, disciplineId: g.disciplineId },
     }));

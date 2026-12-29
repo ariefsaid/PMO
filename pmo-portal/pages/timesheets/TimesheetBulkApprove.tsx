@@ -12,7 +12,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useTimesheetMutations } from '@/src/hooks/useTimesheetApproval';
 import { timesheetActions, type TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition';
 import { TimesheetStatus } from '../../types';
-import { formatDay, formatNumberExact } from '@/src/lib/format';
+import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 
 export type BulkController = ReturnType<typeof useTimesheetBulkApprove>;
 
@@ -140,7 +140,7 @@ export function TimesheetBulkToolbar({ controller, sheets }: { controller: BulkC
         disabled={controller.running}
       />
       {n > 0 && <><span className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-control font-semibold tabular text-muted-foreground">
-        {t('approvals.bulk.selectedCount', '{{count}} selected', { count: n })} · {formatNumberExact(sheets.filter((sheet) => controller.effectiveSelected.has(sheet.id)).reduce((sum, sheet) => sum + (sheet.entries ?? []).reduce((total, entry) => total + entry.hours, 0), 0))} {t('approvals.bulk.hoursUnit', 'h')}
+        {t('approvals.bulk.selectedCount', '{{count}} selected', { count: n })} · {formatNumberMax2(sheets.filter((sheet) => controller.effectiveSelected.has(sheet.id)).reduce((sum, sheet) => sum + (sheet.entries ?? []).reduce((total, entry) => total + entry.hours, 0), 0))} {t('approvals.bulk.hoursUnit', 'h')}
       </span>
       <span className="flex-1" />
       <Button variant="primary" size="sm" disabled={n === 0 || controller.running} loading={controller.running} onClick={() => controller.setConfirmOpen(true)}>
@@ -172,7 +172,7 @@ export function TimesheetBulkConfirm({ controller, sheets }: { controller: BulkC
           <span className="mt-2 block space-y-0.5">
             {sheets.filter((sheet) => controller.effectiveSelected.has(sheet.id)).map((sheet) => (
               <span key={sheet.id} className="block text-control">
-                {sheet.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown')} · {weekLabel(sheet.week_start_date, t)} · <span className="tabular">{formatNumberExact(sheet.entries.reduce((sum, entry) => sum + entry.hours, 0))}</span> {t('approvals.bulk.hoursUnit', 'h')}
+                {sheet.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown')} · {weekLabel(sheet.week_start_date, t)} · <span className="tabular">{formatNumberMax2(sheet.entries.reduce((sum, entry) => sum + entry.hours, 0))}</span> {t('approvals.bulk.hoursUnit', 'h')}
               </span>
             ))}
           </span>
