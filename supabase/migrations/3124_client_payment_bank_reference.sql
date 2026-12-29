@@ -5,13 +5,13 @@
 -- checks, every refusal and the grants are the 0731 bodies unchanged. Each body gains the length check and the column in its insert.
 -- The on-account replay test also compares the reference: the same id with another reference is refused as a reused id,
 -- as for every other field of the payload.
--- Restated: record_native_receipt and record_native_on_account_receipt, from 0731 (their newest definition). 2690 only set their
--- search_path (public, pg_temp), kept here in the declaration. 2895 guards them with a trigger on incoming_payments, not in the body.
+-- Restated: record_native_receipt and record_native_on_account_receipt, from 0731. Two later migrations changed the live functions without
+-- restating them, and both changes are kept: 1530 added the first line of each body, 2690 set the search_path (public, pg_temp). 2895 guards them with a trigger on incoming_payments, not in the body.
 -- A new argument is a new signature: the old signatures are dropped first, so no call can reach an old overload. Grants are set again.
 -- One more line differs from 0731: `public.auth_org_id()` in the ownership test of record_native_receipt is written (select public.auth_org_id()),
 -- as the slow-sql guard requires. The value is the same.
 -- Test: supabase/tests/3124_client_payment_bank_reference.test.sql. Rollback: rollback/3124_client_payment_bank_reference_down.sql.
--- NOT RUN: the live bodies were not compared with these files (no database access in this build).
+-- The bodies were compared with the ones a fresh database holds before this migration.
 
 drop function public.record_native_receipt(uuid, numeric, numeric, numeric, text, date);
 drop function public.record_native_on_account_receipt(uuid, numeric, numeric, numeric, text, date, uuid);
@@ -36,6 +36,7 @@ declare
   v_id       uuid      := gen_random_uuid();
   v_ref      text      := nullif(btrim(p_reference_number), '');
 begin
+  perform public.assert_not_light();
   -- SECURITY: membership, role, ownership and org re-assertions MUST stay — a SECURITY DEFINER body bypasses RLS.
   perform public.assert_is_active_member();
   perform public.assert_feature_on(public.auth_org_id(), 'revenue');
@@ -137,6 +138,7 @@ declare
   v_ex       public.incoming_payments%rowtype;
   v_cnt      int;
 begin
+  perform public.assert_not_light();
   -- SECURITY: membership, role and org re-assertions MUST stay — a SECURITY DEFINER body bypasses RLS.
   perform public.assert_is_active_member();
   perform public.assert_feature_on(v_org, 'revenue');

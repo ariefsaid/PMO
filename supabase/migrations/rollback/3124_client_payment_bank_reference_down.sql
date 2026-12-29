@@ -1,5 +1,5 @@
--- Rollback of 3124: the 0731 receipt writers (search_path public, pg_temp as set by 2690), without the bank reference argument.
--- A reference already stored stays in incoming_payments.reference_number. NOT RUN.
+-- Rollback of 3124: the receipt writers as they were before it (0731, with the changes of 1530 and 2690), without the bank reference argument.
+-- A reference already stored stays in incoming_payments.reference_number.
 drop function public.record_native_receipt(uuid, numeric, numeric, numeric, text, date, text);
 drop function public.record_native_on_account_receipt(uuid, numeric, numeric, numeric, text, date, uuid, text);
 
@@ -21,6 +21,7 @@ declare
   v_today    date;
   v_id       uuid      := gen_random_uuid();
 begin
+  perform public.assert_not_light();
   -- SECURITY: membership, role, ownership and org re-assertions MUST stay — a SECURITY DEFINER body bypasses RLS.
   perform public.assert_is_active_member();
   perform public.assert_feature_on(public.auth_org_id(), 'revenue');
@@ -119,6 +120,7 @@ declare
   v_ex       public.incoming_payments%rowtype;
   v_cnt      int;
 begin
+  perform public.assert_not_light();
   -- SECURITY: membership, role and org re-assertions MUST stay — a SECURITY DEFINER body bypasses RLS.
   perform public.assert_is_active_member();
   perform public.assert_feature_on(v_org, 'revenue');
