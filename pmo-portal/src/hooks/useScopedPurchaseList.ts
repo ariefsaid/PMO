@@ -6,9 +6,10 @@ import { repositories } from '@/src/lib/repositories';
 
 import type { PurchaseScopedPage } from '@/src/lib/db/purchaseScopedPage';
 
-function cursor(page: PurchaseScopedPage | undefined) {
+/** Where the next page starts: after the last row of `page`, with `loaded` rows read so far. */
+function nextStart(page: PurchaseScopedPage | undefined, loaded = page?.rows.length ?? 0) {
   const last = page?.rows.at(-1);
-  return last ? { createdAt: last.created_at, id: last.id } : undefined;
+  return last ? { cursor: { createdAt: last.created_at, id: last.id }, loaded } : undefined;
 }
 
 /** Somebody changed a purchase in this list between two page reads, so the pages do not belong together. */
@@ -36,12 +37,16 @@ export function useScopedPurchaseList(enabled: boolean, requestedPage = 1, whole
   const needsMore = Boolean(first.data && first.data.rows.length < first.data.filteredTotal);
   const more = useInfiniteQuery({
     queryKey: ['procurements', orgId, 'scoped-pages', userId, first.data?.setRevision, first.dataUpdatedAt],
-    initialPageParam: cursor(first.data),
+    initialPageParam: nextStart(first.data),
     queryFn: async ({ pageParam, signal }) => {
       if (!pageParam || !first.data) throw new Error('Purchase cursor unavailable');
       // Batch whole-set continuations to avoid recomputing scope and routes for every visible page.
       const remainder = wholeSet && startedAt === first.dataUpdatedAt && first.data.filteredTotal > 2 * PURCHASE_PAGE_SIZE;
-      const page = await repositories.procurement.scopedPage({ cursor: pageParam, ...(remainder ? { remainder: true } : {}) }, signal);
+      // Three batches or more go together (#2480). For two, finding where the second starts costs what it saves.
+      const rest = remainder && first.data.filteredTotal - pageParam.loaded > 2 * PURCHASE_BATCH_SIZE;
+      const page = rest
+        ? await repositories.procurement.scopedRest(first.data, pageParam.cursor, pageParam.loaded, signal)
+        : await repositories.procurement.scopedPage({ cursor: pageParam.cursor, ...(remainder ? { remainder: true } : {}) }, signal);
       if (first.data.setRevision && page.setRevision && page.setRevision !== first.data.setRevision &&
           page.mayOrder === first.data.mayOrder && page.mayReadAllCases === first.data.mayReadAllCases) {
         throw new PurchaseListChanged('Purchase list changed while loading');
@@ -53,8 +58,10 @@ export function useScopedPurchaseList(enabled: boolean, requestedPage = 1, whole
       }
       return page;
     },
-    getNextPageParam: (last, pages) => (first.data?.rows.length ?? 0) + pages.reduce((n, p) => n + p.rows.length, 0) < last.filteredTotal
-      ? cursor(last) : undefined,
+    getNextPageParam: (last, pages) => {
+      const loaded = (first.data?.rows.length ?? 0) + pages.reduce((n, p) => n + p.rows.length, 0);
+      return loaded < last.filteredTotal ? nextStart(last, loaded) : undefined;
+    },
     enabled: false,
     retry: false,
   });
