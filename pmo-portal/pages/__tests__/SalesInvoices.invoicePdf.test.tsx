@@ -168,7 +168,10 @@ describe('SalesInvoices — Download PDF is offered only where it can succeed', 
 
   it('AC-PDF-003 an Engineer is not offered it — the invoice list itself is closed to them', async () => {
     renderPage('Engineer');
-    expect(await screen.findByText("You don't have access to Sales Invoices")).toBeInTheDocument();
+    const refusal = await screen.findByText("You don't have access to Sales Invoices");
+    expect(refusal).toBeInTheDocument();
+    // #2093: the dynamic viewport height, so a phone's browser bar does not push the message down.
+    expect(refusal.parentElement?.parentElement?.className).toContain('100dvh');
     expect(screen.queryByText('ACC-SINV-2026-00001')).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Download PDF' })).not.toBeInTheDocument();
     expect(revenue.downloadInvoicePdf).not.toHaveBeenCalled();

@@ -98,6 +98,8 @@ describe('Rail role-gating (preserves getNavItems — AC-AUTH-003/009/010/011, A
     renderRail();
     const rail = screen.getByRole('complementary');
     expect(within(rail).getByText('PMO Portal')).toBeInTheDocument();
+    // #2093: a browser translator leaves the product name alone.
+    expect(within(rail).getByText('PMO Portal')).toHaveAttribute('translate', 'no');
     expect(within(rail).getByRole('navigation', { name: 'Primary navigation' })).toBeInTheDocument();
   });
   it('Executive sees Dashboard/Projects/Sales/Procurement/Timesheets/Approvals/Companies (Incidents hidden by flag)', () => {
