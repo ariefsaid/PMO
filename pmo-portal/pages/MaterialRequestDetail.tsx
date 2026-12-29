@@ -228,7 +228,7 @@ const MaterialRequestDetailPage: React.FC = () => {
         {req.note && <p>{req.note}</p>}
         <div><FollowUpTaskButton type="material_request" recordId={req.id} projectId={req.projectId} defaultName={req.number} finished={['fulfilled', 'rejected', 'cancelled'].includes(req.status)} /></div>
       </RecordHeader>}
-      afterHeader={<MaterialRequestChain className="mb-[var(--space-panel-gap)]" request={req} pins={pins.data} />}
+      afterHeader={<div className="px-4 pb-4 empty:hidden"><MaterialRequestChain request={req} pins={pins.data} /></div>}
       items={[{ value: 'request', label: t('detail.chain', 'Approval') }]}
       value="request"
       onChange={() => {}}

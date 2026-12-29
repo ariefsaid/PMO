@@ -169,8 +169,8 @@ export const DecisionQueueGroupLine: React.FC<{ group: DecisionQueueGroup; open:
         label={continued ? t('group.continued', '{{name}} (continued)', { name }) : name}
         hint={wide ? hint : short}
         hintOnPhone
-        badge={urgency === 'overdue' ? <StatusPill variant="overdue" className="ml-auto shrink-0">{wide ? t('group.overdueCount', { count: total, n, defaultValue_one: '{{n}} overdue', defaultValue_other: '{{n}} overdue' }) : n}</StatusPill> : undefined}
-        count={<span className={urgency === 'overdue' ? undefined : 'ml-auto'}>{continued ? t('group.inAll', '{{n}} in all', { n }) : n}</span>}
+        badge={urgency === 'overdue' ? <StatusPill variant="overdue" className="ml-auto shrink-0">{wide ? t('group.overdueCount', { count: total, n, defaultValue_one: '{{n}} overdue', defaultValue_other: '{{n}} overdue' }) : n}</StatusPill> : <span aria-hidden="true" className="ml-auto" />}
+        count={continued ? t('group.inAll', '{{n}} in all', { n }) : n}
       />
     </button>
   );
