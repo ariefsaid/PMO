@@ -327,7 +327,8 @@
       "allocationCurrencyMismatch": "That invoice is in a different currency.",
       "allocationAlreadyReversed": "This part of the payment was already taken off the invoice.",
       "receiptNotApplicable": "This payment can no longer be applied. It may have been cancelled.",
-      "requestIdReused": "This request was already used for a different payment. Close this window and start again."
+      "requestIdReused": "This request was already used for a different payment. Close this window and start again.",
+      "referenceTooLong": "The bank reference can have at most 64 characters."
     },
     "claimMoved_one": "The claim is no longer on the billing board. Its open step is on the claim, in the project's Contract tab.",
     "claimMoved_other": "The claim is no longer on the billing board. Its {{count}} open steps are on the claim, in the project's Contract tab.",
@@ -866,6 +867,9 @@
     "selectedProjectNameUnavailable": "Selected project name unavailable"
   },
   "financeCopy": {
+    "bankReference": "Bank reference (optional)",
+    "bankReferenceHelper": "Shown in the payments list and searchable.",
+    "amountNeeded": "Enter an amount settled above 0.",
     "invoiceNumbersLoadFailed": "Invoice numbers could not be loaded.",
     "budget": "Budget",
     "activateEditorBlocked": "You drafted or edited this version, so someone else must activate it.",

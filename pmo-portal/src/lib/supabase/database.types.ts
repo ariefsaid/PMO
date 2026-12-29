@@ -39338,6 +39338,7 @@ export type Database = {
           p_date?: string
           p_receipt_id?: string
           p_received_amount?: number
+          p_reference_number?: string
           p_withheld_amount?: number
           p_withholding_slip_number?: string
         }
@@ -39348,6 +39349,7 @@ export type Database = {
           p_amount?: number
           p_date?: string
           p_received_amount?: number
+          p_reference_number?: string
           p_sales_invoice_id: string
           p_withheld_amount?: number
           p_withholding_slip_number?: string

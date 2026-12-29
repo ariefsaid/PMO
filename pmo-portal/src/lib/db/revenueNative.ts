@@ -35,6 +35,8 @@ export interface NativeReceiptInput {
   receivedAmount?: number;
   withheldAmount?: number;
   withholdingSlipNumber?: string | null;
+  /** #3864: the bank reference (optional, at most 64 characters). Blank sends nothing. */
+  referenceNumber?: string | null;
   /** The payment date (yyyy-mm-dd), required by the server and never in the future (DD-NAR-17). */
   date: string;
 }
@@ -61,6 +63,8 @@ export const NATIVE_REVENUE_REFUSALS = [
   'allocation-exceeds-unapplied', 'allocation-exceeds-balance', 'allocation-amount-invalid', 'allocation-duplicate-invoice',
   'allocation-client-mismatch', 'allocation-currency-mismatch', 'allocation-already-reversed', 'receipt-not-applicable',
   'request-id-reused',
+  // 3124 (#3864): the bank reference is at most 64 characters.
+  'reference-too-long',
   // FR-BST-020 (1021): a progress claim with an open billing stage mints no invoice (55000 carries this detail; bare 55000 is the withdrawn fence).
   'billing-stages-incomplete',
 ] as const;
@@ -101,6 +105,7 @@ export async function transitionNativeSalesInvoice(id: string, to: 'Unpaid' | 'C
 
 export async function recordNativeReceipt(input: NativeReceiptInput): Promise<string> {
   const slip = input.withholdingSlipNumber?.trim();
+  const reference = input.referenceNumber?.trim();
   const { data, error } = await supabase.rpc('record_native_receipt', {
     p_sales_invoice_id: input.salesInvoiceId,
     ...(input.amount !== undefined ? { p_amount: input.amount } : {}),
@@ -108,6 +113,7 @@ export async function recordNativeReceipt(input: NativeReceiptInput): Promise<st
     ...(input.withheldAmount !== undefined ? { p_withheld_amount: input.withheldAmount } : {}),
     ...(slip ? { p_withholding_slip_number: slip } : {}),
     p_date: input.date,
+    ...(reference ? { p_reference_number: reference } : {}),
   });
   if (error) fail(error);
   return newId(data, 'receipt');
@@ -127,10 +133,13 @@ export interface NativeOnAccountReceiptInput {
   withholdingSlipNumber?: string | null;
   date: string;
   receiptId: string;
+  /** #3864: the bank reference (optional, at most 64 characters). Blank sends nothing. */
+  referenceNumber?: string | null;
 }
 
 export async function recordNativeOnAccountReceipt(input: NativeOnAccountReceiptInput): Promise<string> {
   const slip = input.withholdingSlipNumber?.trim();
+  const reference = input.referenceNumber?.trim();
   const { data, error } = await supabase.rpc('record_native_on_account_receipt', {
     p_customer_id: input.customerId,
     p_amount: input.amount,
@@ -139,6 +148,7 @@ export async function recordNativeOnAccountReceipt(input: NativeOnAccountReceipt
     ...(slip ? { p_withholding_slip_number: slip } : {}),
     p_date: input.date,
     p_receipt_id: input.receiptId,
+    ...(reference ? { p_reference_number: reference } : {}),
   });
   if (error) fail(error);
   return newId(data, 'receipt');
