@@ -72,6 +72,8 @@ for (const way of ['keyboard', 'phone'] as const) {
         const search = page.getByRole('searchbox');
         await search.fill(run);
         await expect(page).toHaveURL(new RegExp(`[?&]q=${run}`));
+        // The address changes a moment before the list is drawn with it; the task links carry the search once it is.
+        await expect(page.locator(`a[href*="q=${run}"]`).first()).toBeVisible();
         await activate(page.getByRole('button', { name: 'Next page' }), 'Next page');
         await expect(page).toHaveURL(/page=2/);
         const row = page.getByRole('link', { name: list.task, exact: true });
@@ -80,6 +82,7 @@ for (const way of ['keyboard', 'phone'] as const) {
         const related = panel.getByRole('link', { name: /Expense claim/ });
         await expect(related).toBeVisible();
         const place = page.url();
+        expect(place, 'the search is still in the address').toContain(`q=${run}`);
         await activate(related, 'the linked claim');
         await expect(page).toHaveURL(new RegExp(`/expenses/${list.claim.id}$`));
         await expect(page.getByRole('heading', { name: list.claim.title })).toBeVisible();

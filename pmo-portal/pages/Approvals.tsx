@@ -705,8 +705,9 @@ const ApprovalsPageBody: React.FC = () => {
     const pendingKey = pendingRestoreKeyRef.current;
     if (pendingKey) {
       if (visibleQueueItems.some((item) => item.key === pendingKey)) {
-        pendingRestoreKeyRef.current = null;
-        if (selectedKey !== pendingKey) setSelectedKey(pendingKey);
+        // Forget it only once it is the selected item: an earlier run of this effect may still hold the old selection.
+        if (selectedKey === pendingKey) pendingRestoreKeyRef.current = null;
+        else setSelectedKey(pendingKey);
         return;
       }
       if (filteredQueueItems.some((item) => item.key === pendingKey)) {
