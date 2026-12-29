@@ -59,4 +59,33 @@ describe('issued material account (#2282 D6, AC-IMC-001)', () => {
     expect(err).toBeInstanceOf(StockCostAccountHold);
     expect([err.held, err.products]).toEqual([2, ['Sand']]);
   });
+
+  describe('#2340 lines that wait for their product', () => {
+    const withGravel = () => {
+      const fake = createFakeOdoo({ key: 'k' });
+      fake.seed('product.product', [
+        { id: 77, name: 'Cement', property_account_expense_id: [520, '5200 Materials'], categ_id: false },
+        { id: 79, name: 'Sand', property_account_expense_id: false, categ_id: [6, 'Bare'] },
+        { id: 80, name: 'Gravel', property_account_expense_id: false, categ_id: false },
+        { id: 81, name: '', property_account_expense_id: false, categ_id: false },
+      ]);
+      fake.seed('product.category', [{ id: 6, name: 'Bare', property_account_expense_categ_id: false }]);
+      return bindCall({ baseUrl: 'https://odoo.example.test', apiKey: 'k', database: 'db1', fetchImpl: fake.fetch });
+    };
+
+    it('sets aside only the lines of a product with neither a category nor an expense account, and places the others', async () => {
+      const bare = new Map<string, string>();
+      const out = await resolveStockCostAccounts(withGravel(), [row('1', null, '77'), row('2', null, '80'), row('3', '510', '80'), row('4', null, '81')], codes, bare);
+      expect(Object.fromEntries(out)).toEqual({ 1: '5200', 3: '5100' });
+      expect(Object.fromEntries(bare)).toEqual({ 2: 'Gravel', 4: 'product 81' });
+    });
+
+    it.each([
+      ['a category that has no expense account', row('1', null, '79'), codes],
+      ['a product Odoo did not return', row('1', null, '99'), codes],
+      ['an account PMO has not mirrored', row('1', null, '77'), new Map<string, string>()],
+    ])('still stops on %s', async (_what, line, known) => {
+      await expect(resolveStockCostAccounts(withGravel(), [line, row('2', null, '80')], known, new Map())).rejects.toMatchObject({ held: 2 });
+    });
+  });
 });
