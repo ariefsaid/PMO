@@ -1,9 +1,9 @@
--- 3162_coded_refusals.sql — #2745: five refusals that the app recognised by their English words now carry a code, and the certificate
+-- 3177_coded_refusals.sql — #2745: five refusals that the app recognised by their English words now carry a code, and the certificate
 -- cap refusal carries its figures in DETAIL. The app reads the sentence from the `refusals` catalogue in English and Indonesian.
 -- What is refused, for whom and when is unchanged: every condition, SQLSTATE and check order is the same. No grant changes.
 -- Each body is the one the database held before this file, with only the raise lines changed.
 -- Proven by 1710_headcount_days, imprest_floats, safety_days, subcontract_certificate_sod and subcontract_certificate_bill.
--- Reverse: rollback/3162_coded_refusals_down.sql
+-- Reverse: rollback/3177_coded_refusals_down.sql
 
 -- drops: approve_headcount_day(uuid) | "raise exception 'separation of duties: the person who entered a head count cannot approve it' using errcode = '42501';" | the same refusal, now with its code
 CREATE OR REPLACE FUNCTION public.approve_headcount_day(p_id uuid)
