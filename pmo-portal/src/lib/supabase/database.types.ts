@@ -37202,6 +37202,21 @@ export type Database = {
           work_order_id: string
         }[]
       }
+      my_tasks_page: {
+        Args: {
+          p_due_by?: string
+          p_page?: number
+          p_priority?: string
+          p_project?: string
+          p_queue?: string
+          p_search?: string
+          p_size?: number
+          p_status?: string
+          p_today?: string
+          p_work_order?: string
+        }
+        Returns: Json
+      }
       my_waiting_billing_steps: {
         Args: never
         Returns: {

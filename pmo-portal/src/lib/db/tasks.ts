@@ -719,29 +719,102 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
     .range(from, to), signal);
-  // Map the joined `project` shape onto `project_name`.
-  return ((data ?? []) as Array<{
-    id: string;
-    name: string;
-    status: string;
-    proof_required?: boolean;
-    assignee_id: string | null;
-    project_id: string | null;
-    meeting_id: string | null;
-    work_order_id: string | null;
-    work_order: { wo_number: string | null; title: string } | null;
-    start_date: string | null;
-    end_date: string | null;
-    priority: TaskPriority | null;
-    archived_at: string | null;
-    procurement_id?: string | null;
-    expense_claim_id?: string | null;
-    material_request_id?: string | null;
-    expiry_document_id?: string | null;
-    closed_by_record_type?: string | null;
-    closed_by_record_status?: string | null;
-    project: { name: string; short_name?: string | null } | null;
-  }>).map((t) => ({
+  return ((data ?? []) as MyTaskRow[]).map(toMyTask);
+}
+
+/** One page of My Tasks, with the figures and filter choices the page shows around it. */
+export interface MyTasksPage {
+  /** Tasks that match the queue, the filters and the search. */
+  total: number;
+  /** Overdue tasks among the ones that match. */
+  late: number;
+  /** Every task of the person, and how many are open and done, whatever the filters. */
+  all: number;
+  open: number;
+  done: number;
+  /** The filter choices, from every task of the person. */
+  projects: Array<{ id: string; name: string }>;
+  workOrders: Array<{ id: string; name: string }>;
+  /** This page's projects, the one with the most overdue task first (null = tasks without a project). */
+  projectOrder: Array<string | null>;
+  rows: MyTask[];
+}
+export interface MyTasksPageInput {
+  queue: 'open' | 'overdue' | 'completed';
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  /** A work order id, or 'none' for tasks without one. */
+  workOrder?: string;
+  /** A project that none of the person's tasks belong to (a stale link) gives every project. */
+  project?: string;
+  /** Open tasks due on or before this day. */
+  dueBy?: string;
+  search?: string;
+  /** The organisation's day, which decides what is overdue. */
+  today: string;
+  page: number;
+  pageSize: number;
+}
+
+/** One page of the signed-in person's own tasks, filtered, searched, ordered and counted by the database (3173). */
+export async function listMyTasksPage(input: MyTasksPageInput, client: typeof supabase = supabase): Promise<MyTasksPage> {
+  const { data, error } = await client.rpc('my_tasks_page', {
+    p_queue: input.queue,
+    p_status: input.status,
+    p_priority: input.priority,
+    p_work_order: input.workOrder,
+    p_project: input.project,
+    p_due_by: input.dueBy,
+    p_search: input.search || undefined,
+    p_today: input.today,
+    p_page: input.page,
+    p_size: input.pageSize,
+  });
+  if (error) throw toAppError(error);
+  const page = data as {
+    total: number; late: number; all: number; open: number; done: number; project_order: Array<string | null>; rows: MyTaskRow[];
+    projects: Array<{ id: string; name: string; short_name: string | null }>;
+    work_orders: Array<{ id: string; wo_number: string | null; title: string }>;
+  } | null;
+  if (!page || !Array.isArray(page.rows)) throw new AppError('The task list was not readable');
+  return {
+    total: page.total, late: page.late, all: page.all, open: page.open, done: page.done,
+    projects: page.projects.map((project) => ({ id: project.id, name: projectDisplayName(project) })),
+    workOrders: page.work_orders.map((order) => ({ id: order.id, name: workOrderLabel(order) })),
+    projectOrder: page.project_order,
+    rows: page.rows.map(toMyTask),
+  };
+}
+
+/** A My Tasks row as the database hands it over, by the full read or by the page read. */
+interface MyTaskRow {
+  id: string;
+  name: string;
+  status: string;
+  proof_required?: boolean;
+  assignee_id: string | null;
+  project_id: string | null;
+  meeting_id: string | null;
+  work_order_id: string | null;
+  work_order: { wo_number: string | null; title: string } | null;
+  start_date: string | null;
+  end_date: string | null;
+  priority: TaskPriority | null;
+  archived_at: string | null;
+  procurement_id?: string | null;
+  expense_claim_id?: string | null;
+  material_request_id?: string | null;
+  expiry_document_id?: string | null;
+  closed_by_record_type?: string | null;
+  closed_by_record_status?: string | null;
+  project: { name: string; short_name?: string | null } | null;
+}
+
+const workOrderLabel = (order: { wo_number: string | null; title: string }) => (order.wo_number ? `${order.wo_number} · ${order.title}` : order.title);
+
+/** Map the joined `project` shape onto `project_name`. */
+function toMyTask(t: MyTaskRow): MyTask {
+  return {
     id: t.id,
     name: t.name,
     status: t.status as TaskStatus,
@@ -750,7 +823,7 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     project_id: t.project_id,
     meeting_id: t.meeting_id,
     work_order_id: t.work_order_id,
-    work_order_name: t.work_order ? (t.work_order.wo_number ? `${t.work_order.wo_number} · ${t.work_order.title}` : t.work_order.title) : null,
+    work_order_name: t.work_order ? workOrderLabel(t.work_order) : null,
     // ⚑ NOT `?? '—'`. A project-less task has no project NAME either, and collapsing that to a dash
     // would make it indistinguishable from a project whose name failed to load — the UI needs to
     // tell them apart to decide between a link and a plain heading (FR-FCT-041).
@@ -766,7 +839,7 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     expiry_document_id: t.expiry_document_id ?? null,
     closed_by_record_type: t.closed_by_record_type ?? null,
     closed_by_record_status: t.closed_by_record_status ?? null,
-  }));
+  };
 }
 
 // ── #2587: tasks that follow a linked record ─────────────────────────────────────────────────────────────────

@@ -53133,6 +53133,24 @@
     },
     {
       "schema": "public",
+      "name": "my_tasks_page",
+      "arguments": "p_queue text DEFAULT 'open'::text, p_status text DEFAULT NULL::text, p_priority text DEFAULT NULL::text, p_work_order text DEFAULT NULL::text, p_project text DEFAULT NULL::text, p_due_by date DEFAULT NULL::date, p_search text DEFAULT NULL::text, p_today date DEFAULT NULL::date, p_page integer DEFAULT 1, p_size integer DEFAULT 50",
+      "argumentNames": [
+        "p_queue",
+        "p_status",
+        "p_priority",
+        "p_work_order",
+        "p_project",
+        "p_due_by",
+        "p_search",
+        "p_today",
+        "p_page",
+        "p_size"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "my_waiting_billing_steps",
       "arguments": "",
       "argumentNames": [

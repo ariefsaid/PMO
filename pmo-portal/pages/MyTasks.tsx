@@ -4,8 +4,7 @@ import React from 'react';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
-import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
+import { useClampPage } from '@/src/hooks/usePageParam';
 import { usePageSize } from '@/src/hooks/usePageSize';
 import { LateText } from '@/src/components/blocks/LateText';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -16,8 +15,10 @@ import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasse
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { ExportButton } from '@/src/components/export';
-import { useMyTasks, useMyTaskMutations } from '@/src/hooks/useMyTasks';
+import { ExportAllButton } from '@/src/components/export';
+import { useMyTasksPage, useMyTaskMutations } from '@/src/hooks/useMyTasks';
+import { useAuth } from '@/src/auth/useAuth';
+import { repositories } from '@/src/lib/repositories';
 import { useTaskLinkedRecords } from '@/src/hooks/useTaskLinkedRecords';
 import { useTaskSourceIssues } from '@/src/hooks/useTaskSourceIssues';
 import { LinkedRecordLine } from '@/src/components/tasks/LinkedRecordLine';
@@ -26,88 +27,15 @@ import { recordLinkOf } from '@/src/lib/db/tasks';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { TaskCommentsDrawer } from '@/src/components/comments/TaskCommentsDrawer';
 import { MyTasksDrawerHost } from './my-tasks/MyTasksDrawerHost';
-import { formatDay, formatCalendarDayInTimeZone, formatDaysOverdue } from '@/src/lib/format';
-import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
+import { formatDay, formatDaysOverdue } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { MyTask, TaskPriority, TaskStatus } from '@/src/lib/db/tasks';
 import { statusLabel } from '@/src/lib/status/statusMap';
-import { MY_TASKS_LIST_ID, myTaskSearchMatches, MY_TASK_STATUSES, MY_TASK_PRIORITIES } from './my-work/myTasksList';
+import { MY_TASKS_PAGE_SIZE, MY_TASK_PRIORITIES, MY_TASK_STATUSES, myTasksPageInput } from '@/src/lib/myTasksAddress';
+import { MY_TASKS_LIST_ID, isOverdueTask, myTasksMatching } from './my-work/myTasksList';
 import { ListFilterChips } from './lists/ListFilterChips';
 
 import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
-/** AC-IFW-TASKS-01 / PGA03-008: Today's calendar date string (YYYY-MM-DD) in user's timezone. */
-function todayIso(timezone = getActiveOrgTimezone()): string {
-  return formatCalendarDayInTimeZone(new Date(), timezone);
-}
-
-/** AC-IFW-TASKS-01: True when a task is overdue (past due date, not Done/Blocked-complete). */
-function isOverdueTask(
-  task: { end_date: string | null; status: string },
-  today = todayIso(),
-): boolean {
-  return Boolean(task.end_date && task.end_date < today && task.status !== 'Done');
-}
-
-/** AC-IFW-TASKS-01: Overdue open tasks precede the remaining tasks in each queue. */
-function urgencyKey(
-  task: { end_date: string | null; status: string },
-  today = todayIso(),
-): number {
-  if (isOverdueTask(task, today)) return 0;
-  return 1;
-}
-
-/** The earliest due date among a group's late rows — its worst lateness (null = nothing late). */
-function worstLateDueDate(
-  items: ReadonlyArray<{ end_date: string | null; status: string }> | undefined,
-  today: string,
-): string | null {
-  let worst: string | null = null;
-  for (const item of items ?? []) {
-    if (!item.end_date || !isOverdueTask(item, today)) continue;
-    if (worst === null || item.end_date < worst) worst = item.end_date;
-  }
-  return worst;
-}
-
-/** The earliest due date among a group's dated rows (null = the group holds no dated row). */
-function soonestDueDate(
-  items: ReadonlyArray<{ end_date: string | null }> | undefined,
-): string | null {
-  let soonest: string | null = null;
-  for (const item of items ?? []) {
-    if (!item.end_date) continue;
-    if (soonest === null || item.end_date < soonest) soonest = item.end_date;
-  }
-  return soonest;
-}
-
-/**
- * Director B6's stated order rule: "the group holding the most overdue task comes first". A group
- * ranks by the same key its rows use — late first by the earliest due date (earlier = worse), then
- * the rest by soonest due date, and an undated group trails. Two ties are stated, not left to
- * chance: groups equally overdue keep the read's order (`Array#sort` is stable), and so do groups
- * that share the same soonest due date.
- */
-function groupUrgencyKey(
-  items: ReadonlyArray<{ end_date: string | null; status: string }> | undefined,
-  today: string,
-): string {
-  const worst = worstLateDueDate(items, today);
-  if (worst) return `0|${worst}`;
-  const soonest = soonestDueDate(items);
-  return soonest ? `1|${soonest}` : '2';
-}
-
-/** Sunday of the week `day` (ISO YYYY-MM-DD) belongs to — the figure's due-by bound (Mon-based week). */
-function weekEndDate(day: string): string {
-  const [year, month, date] = day.split('-').map(Number);
-  const local = new Date(year, month - 1, date);
-  const weekday = local.getDay();
-  local.setDate(local.getDate() + (weekday === 0 ? 0 : 7 - weekday));
-  return `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, '0')}-${String(local.getDate()).padStart(2, '0')}`;
-}
-
 /**
  * PGA03-008: Reactive today date in the user's timezone that automatically
  * updates when midnight rolls over without requiring a page refresh.
@@ -121,8 +49,8 @@ const useZonedToday = useOrgToday;
  * An Engineer lands on something actionable instead of the all-projects financial table.
  * Status can be updated inline (the `taskStatus` policy already permits own-task edits).
  *
- * Data: `useMyTasks()` — a cross-project assignee-scoped read (org-scoped by RLS;
- * filtered to own assignee_id server-side). No new RLS migration per the plan.
+ * Data: `useMyTasksPage()` — one page of the person's own tasks (org-scoped by RLS). The database filters, searches,
+ * orders and counts, so the read stays one page however long the history is (#2970).
  *
  * Responsive: rows stack as a simple list at mobile widths (the full mobile pass is
  * Theme C; this ships a non-broken stacked layout now).
@@ -139,14 +67,6 @@ const TASK_STATUS_OPTIONS: TaskStatus[] = ['To Do', 'In Progress', 'Done', 'Bloc
  * one 38px control height per row beside the 38px status select, the 44px coarse-pointer target
  * from `.touch-target`, and a one-line label (`whitespace-nowrap`).
  */
-/**
- * N10 (#3088): a queue holds 180-250 rows, each with a control and a native select. Laying out and painting all of them
- * on every mount was the whole cost of opening this screen (reads are 10-100 ms and the cache already serves a reopen).
- * A row below the first screen skips layout and paint until it nears the viewport; find-in-page, anchors and focus still
- * reach it, and `auto` makes the browser remember the real height once drawn.
- */
-const MY_TASKS_PAGE_SIZE = 50;
-
 const ROW_ACTION_CLASS = `${buttonClasses('ghost')} whitespace-nowrap max-sm:min-h-11`;
 
 const MyTasks: React.FC = () => {
@@ -159,7 +79,8 @@ const MyTasks: React.FC = () => {
   // drill carries `due=week`, so the list can show exactly that set (shareable URL, clearable chip).
   const [searchParams, setSearchParams] = useSearchParams();
   const dueThisWeekOnly = searchParams.get('due') === 'week';
-  const dueBy = dueThisWeekOnly && today ? weekEndDate(today) : null;
+  const input = React.useMemo(() => myTasksPageInput(searchParams, today), [searchParams, today]);
+  const { queue, page } = input;
   const [groupBy, setGroupBy] = React.useState<'project' | 'workOrder' | 'priority'>('project');
   const [commentsTask, setCommentsTask] = React.useState<{ id: string; name: string; status: TaskStatus; proofRequired?: boolean } | null>(null);
   // R2: queue and search are URL-owned like the due=week drill, so Back/refresh keep them;
@@ -172,12 +93,10 @@ const MyTasks: React.FC = () => {
     }
     return next;
   }, { replace: true });
-  const requestedStatus = searchParams.get('status') as TaskStatus | null;
-  const statusFilter = requestedStatus && MY_TASK_STATUSES.includes(requestedStatus) ? requestedStatus : 'all';
-  const requestedPriority = searchParams.get('priority') as TaskPriority | null;
-  const priorityFilter = requestedPriority && MY_TASK_PRIORITIES.includes(requestedPriority) ? requestedPriority : 'all';
+  const statusFilter = input.status ?? 'all';
+  const priorityFilter = input.priority ?? 'all';
   // The work-order filter and the open task are URL-owned too (#3281): Back/refresh keep them.
-  const workOrderFilter = searchParams.get('wo') ?? 'all';
+  const workOrderFilter = input.workOrder ?? 'all';
   const openTaskId = searchParams.get('open');
   const taskOpenSearch = React.useCallback((taskId: string) => {
     const next = new URLSearchParams(searchParams);
@@ -198,28 +117,26 @@ const MyTasks: React.FC = () => {
     });
     return () => cancelAnimationFrame(frame);
   }, [openTaskId]);
-  const queue = searchParams.get('queue') === 'completed' ? 'completed'
-    : searchParams.get('queue') === 'overdue' ? 'overdue' : 'open';
   const setQueue = (next: 'open' | 'overdue' | 'completed') => setParams({ queue: next === 'open' ? '' : next, page: '' });
   const search = searchParams.get('q') ?? '';
   const setSearch = (value: string) => setParams({ q: value, page: '' });
   const [searchResetKey, resetSearchBox] = React.useReducer((n: number) => n + 1, 0);
   const [pageSize, setPageSize] = usePageSize(MY_TASKS_PAGE_SIZE);
-  const page = parsePageParam(searchParams.get('page') ?? '');
   const setPage = (next: number, options?: { replace?: boolean }) => setSearchParams((current) => {
     const params = new URLSearchParams(current);
     if (next > 1) params.set('page', String(next));
     else params.delete('page');
     return params;
   }, options);
-  const taskRead = useMyTasks();
-  const { data: tasks, isPending, isError } = taskRead;
+  const taskRead = useMyTasksPage(input);
+  const { data, isPending, isError } = taskRead;
   // A project none of my tasks belong to (a stale link) falls back to every project.
-  const requestedProject = searchParams.get('project');
-  const projectFilter = requestedProject && tasks?.some((task) => task.project_id === requestedProject) ? requestedProject : 'all';
+  const projectFilter = input.project && data?.projects.some((project) => project.id === input.project) ? input.project : 'all';
   const retry = lookupRecovery(taskRead);
-  const loaded = Boolean(tasks) && !isPending && !isError;
-  const hasTasks = loaded && (tasks?.length ?? 0) > 0;
+  const loaded = Boolean(data) && !isPending && !isError;
+  const hasTasks = loaded && (data?.all ?? 0) > 0;
+  const total = data?.total ?? 0;
+  const lateCount = data?.late ?? 0;
   React.useEffect(() => { if (hasTasks) safeTrack(() => trackJobStarted('ENG-11')); }, [hasTasks]);
   const { updateStatus } = useMyTaskMutations();
   const { toast } = useToast();
@@ -243,95 +160,20 @@ const MyTasks: React.FC = () => {
     Low: t('myTasks.priority.low', 'Priority: Low'),
   }), [t]);
 
-  const visibleTasks = React.useMemo(() => {
-    if (!tasks) return [];
-    return tasks.filter((task) => {
-      if (workOrderFilter === 'none' ? task.work_order_id != null : workOrderFilter !== 'all' && task.work_order_id !== workOrderFilter) return false;
-      if (projectFilter !== 'all' && task.project_id !== projectFilter) return false;
-      if (statusFilter !== 'all' && task.status !== statusFilter) return false;
-      if (priorityFilter !== 'all' && task.priority !== priorityFilter) return false;
-      const isCompleted = task.status === 'Done';
-      if (queue === 'completed' ? !isCompleted : isCompleted) return false;
-      // M6: the Overdue queue is every open task past its deadline — the set a manager chases.
-      if (queue === 'overdue' && !isOverdueTask(task, today)) return false;
-      // #1461 due=week: open tasks due by the end of this week (the figure's counted set).
-      if (dueBy && !isCompleted && !(task.end_date !== null && task.end_date <= dueBy)) return false;
-      return myTaskSearchMatches(task, search);
-    });
-  }, [tasks, queue, search, dueBy, workOrderFilter, projectFilter, statusFilter, priorityFilter, today]);
-
   // Unknown (list not loaded) is null: the open-task figure is a fact only once the read has
   // landed, and it never renders as a fabricated 0 (unknown-as-zero audit F19).
-  const openTaskCount = tasks ? tasks.filter((task) => task.status !== 'Done').length : null;
-  const lateTasks = React.useMemo(
-    () => visibleTasks
-      .filter((task) => isOverdueTask(task, today))
-      .sort((a, b) => (a.end_date ?? '').localeCompare(b.end_date ?? '')),
-    [visibleTasks, today],
-  );
+  const openTaskCount = data ? data.open : null;
+  // Late tasks come first, the most overdue one leading, so only the first row of the first page can be the most urgent.
+  const pageRows = React.useMemo(() => data?.rows ?? [], [data]);
+  const mostUrgentId = page === 1 ? pageRows[0]?.id : undefined;
 
-  // Keep project grouping/context and urgency ordering after search/status filtering.
-  // AC-IFW-TASKS-01: overdue open tasks precede other open work; dates sort soonest first.
-  const grouped = React.useMemo(() => {
-    if (!tasks) return [];
-    // #525 FR-FCT-041: null is a stable key for the single project-less task group.
-    const map = new Map<string | null, { projectId: string | null; projectName: string; legalName?: string | null; items: typeof tasks }>();
-    for (const task of visibleTasks) {
-      const key = task.project_id;
-      if (!map.has(key)) {
-        map.set(key, {
-          projectId: task.project_id,
-          projectName: task.project_name ?? t('myTasks.noProjectGroup', 'No project'),
-          legalName: task.project_contractual_name,
-          items: [],
-        });
-      }
-      map.get(key)!.items.push(task);
-    }
-    const groups = [...map.values()];
-    // Sort within each group
-    for (const g of groups) {
-      g.items.sort((a, b) => {
-        const ka = urgencyKey(a, today);
-        const kb = urgencyKey(b, today);
-        if (ka !== kb) return ka - kb;
-        // Secondary: end_date asc, nulls last
-        if (a.end_date === b.end_date) return 0;
-        if (!a.end_date) return 1;
-        if (!b.end_date) return -1;
-        return a.end_date < b.end_date ? -1 : 1;
-      });
-    }
-    // Director B6: "the group holding the most overdue task comes first" — so the task that needs
-    // attention today is not buried in a later group. Plain string compare (not localeCompare): the
-    // key is a rank prefix plus an ISO date. Equal keys keep the read's order (stable sort).
-    groups.sort((a, b) => {
-      const aKey = groupUrgencyKey(a.items, today);
-      const bKey = groupUrgencyKey(b.items, today);
-      if (aKey === bKey) return 0;
-      return aKey < bKey ? -1 : 1;
-    });
-    return groups;
-  }, [tasks, visibleTasks, t, today]);
-
-  const projectOptions = [...new Map((tasks ?? []).filter((task) => task.project_id && task.project_name)
-    .map((task) => [task.project_id!, task.project_name!] as const)).entries()]
-    .map(([value, label]) => ({ value, label }));
-  const workOrderOptions = [...new Map((tasks ?? []).filter((task) => task.work_order_id && task.work_order_name)
-    .map((task) => [task.work_order_id!, task.work_order_name!] as const)).entries()]
-    .map(([value, label]) => ({ value, label }));
-  const hasActiveFilters = Boolean(search.trim() || dueBy || workOrderFilter !== 'all' || projectFilter !== 'all' || statusFilter !== 'all' || priorityFilter !== 'all' || queue !== 'open');
-  useClampPage(page, isPending || isError || !tasks ? undefined : visibleTasks.length, pageSize, setPage);
-  const orderedTasks = React.useMemo(() => [...visibleTasks].sort((a, b) => {
-    const urgency = urgencyKey(a, today) - urgencyKey(b, today);
-    if (urgency !== 0) return urgency;
-    if (a.end_date === b.end_date) return 0;
-    if (!a.end_date) return 1;
-    if (!b.end_date) return -1;
-    return a.end_date.localeCompare(b.end_date);
-  }), [visibleTasks, today]);
-  const pageStart = (page - 1) * pageSize;
-  const pageRows = orderedTasks.slice(pageStart, pageStart + pageSize);
+  const projectOptions = (data?.projects ?? []).map((project) => ({ value: project.id, label: project.name }));
+  const workOrderOptions = (data?.workOrders ?? []).map((order) => ({ value: order.id, label: order.name }));
+  const hasActiveFilters = Boolean(search.trim() || input.dueBy || workOrderFilter !== 'all' || projectFilter !== 'all' || statusFilter !== 'all' || priorityFilter !== 'all' || queue !== 'open');
+  useClampPage(page, loaded && !taskRead.isPlaceholderData ? total : undefined, pageSize, setPage);
+  // The export still holds every matching task, so it reads them when it is asked for.
+  const { currentUser } = useAuth();
+  const readAllMatching = async () => myTasksMatching(await repositories.task.listByAssignee(currentUser?.id ?? ''), input);
   // A deep-linked drawer may open a task outside this page; it still needs its source issue.
   const pageTaskIds = pageRows.map((task) => task.id);
   const sourceTaskIds = openTaskId && !pageTaskIds.includes(openTaskId) ? [...pageTaskIds, openTaskId] : pageTaskIds;
@@ -378,7 +220,7 @@ const MyTasks: React.FC = () => {
       cell: (task) => <div className="space-y-1 text-control text-muted-foreground">
         {task.end_date && <span className="block">{t('myTasks.due', 'Due {{date}}', { date: formatDay(task.end_date) })}</span>}
         {task.start_date && <span className="block">{t('myTasks.start', 'Start {{date}}', { date: formatDay(task.start_date) })}</span>}
-        {isOverdueTask(task, today) && <LateText data-testid={`my-task-late-status-${task.id}`} emphasis={isMostUrgentLateRow(lateTasks, task)}>
+        {isOverdueTask(task, today) && <LateText data-testid={`my-task-late-status-${task.id}`} emphasis={task.id === mostUrgentId}>
           {formatDaysOverdue(task.end_date, tStatus) ?? t('myTasks.overdue', 'Overdue')}
         </LateText>}
       </div>,
@@ -414,13 +256,13 @@ const MyTasks: React.FC = () => {
       </div>,
       exportValue: () => '',
     },
-  ], [t, tasksT, statusLabels, priorityLabels, sourceIssues, linkedRecords, today, tStatus, lateTasks, updateStatus, toast, taskOpenSearch]);
+  ], [t, tasksT, statusLabels, priorityLabels, sourceIssues, linkedRecords, today, tStatus, mostUrgentId, updateStatus, toast, taskOpenSearch]);
   const columnVisibility = useColumnVisibility(MY_TASKS_LIST_ID, columns);
   const exportColumns = React.useMemo(() => columns.filter((column) => column.key !== 'actions'), [columns]);
   const viewOptions = [
     { value: 'open', label: t('tasks:myTasks.openTasksShort', 'Open'), ariaLabel: t('myTasks.openTasks', 'Open tasks'), count: openTaskCount ?? undefined },
-    { value: 'overdue', label: t('tasks:myTasks.overdueShort', 'Overdue'), count: tasks ? lateTasks.length : undefined },
-    { value: 'completed', label: t('myTasks.completed', 'Completed'), count: tasks?.filter((task) => task.status === 'Done').length },
+    { value: 'overdue', label: t('tasks:myTasks.overdueShort', 'Overdue'), count: data?.late },
+    { value: 'completed', label: t('myTasks.completed', 'Completed'), count: data?.done },
   ];
   const groupOptions = [
     { value: 'project', label: tasksT('myTasks.columns.project', 'Project') },
@@ -463,14 +305,14 @@ const MyTasks: React.FC = () => {
       setParams({ project: '', status: '', priority: '', wo: '', q: '', due: '', queue: '', page: '' });
     }}>{tasksT('myTasks.clearFilters', 'Clear all filters')}</Button>}
   </>;
-  const summary = queue === 'open' && openTaskCount !== null && (tasks?.length ?? 0) > 0 ? (
+  const summary = queue === 'open' && openTaskCount !== null && (data?.all ?? 0) > 0 ? (
     <QueueSummary tone="waiting" layout="inline" data-testid="my-tasks-waiting-summary">
       <span data-testid="my-tasks-open-count" aria-label={`${openTaskCount} ${t('myTasks.openTasks', 'Open tasks')}`} className="text-metric font-semibold tabular-nums text-foreground">{openTaskCount}</span>{' '}
       <span aria-hidden="true" className="text-control font-medium text-foreground">{t('tasks:myTasks.openTasksShort', 'Open')}</span>
-      {lateTasks.length > 0 && <>{' '}<span aria-hidden="true" className="text-muted-foreground">·</span>{' '}
+      {lateCount > 0 && <>{' '}<span aria-hidden="true" className="text-muted-foreground">·</span>{' '}
         <StatusPill variant="overdue" wrap={false} role="status" data-testid="my-tasks-overdue-count"
-          aria-label={`${lateTasks.length} ${t('myTasks.overdue', 'Overdue')}`} title={`${lateTasks.length} ${t('myTasks.overdue', 'Overdue')}`}>
-          {lateTasks.length} {t('myTasks.overdue', 'Overdue')}
+          aria-label={`${lateCount} ${t('myTasks.overdue', 'Overdue')}`} title={`${lateCount} ${t('myTasks.overdue', 'Overdue')}`}>
+          {lateCount} {t('myTasks.overdue', 'Overdue')}
         </StatusPill></>}
     </QueueSummary>
   ) : undefined;
@@ -481,7 +323,7 @@ const MyTasks: React.FC = () => {
       ? task.work_order_name ?? tasksT('workOrderFilter.none', 'No work order')
       : task.priority ? priorityLabels[task.priority] : tasksT('myTasks.filters.noPriority', 'Not set');
   const groupOrder = groupBy === 'project'
-    ? grouped.map((group) => group.projectId ?? noProjectGroupKey).filter((id) => pageRows.some((task) => (task.project_id ?? noProjectGroupKey) === id))
+    ? (data?.projectOrder ?? []).map((id) => id ?? noProjectGroupKey)
     : undefined;
   const groupHeader = groupBy === 'project' ? (key: string, groupTasks: MyTask[]) => {
     const task = groupTasks[0];
@@ -493,36 +335,37 @@ const MyTasks: React.FC = () => {
   } : undefined;
   const groupLabel = groupBy === 'project' ? (key: string) => key === noProjectGroupKey
     ? t('myTasks.noProjectGroup', 'No project')
-    : grouped.find((group) => group.projectId === key)?.projectName ?? key
+    : pageRows.find((task) => task.project_id === key)?.project_name ?? key
     : undefined;
 
   return (
     <ListPage
       title={t('shell.nav.myTasks', 'My Tasks')}
-      count={tasks && !isPending && !isError ? visibleTasks.length : undefined}
-      total={hasActiveFilters && loaded ? tasks?.length : undefined}
+      count={loaded ? total : undefined}
+      resultsPending={taskRead.isPlaceholderData}
+      total={hasActiveFilters && loaded ? data?.all : undefined}
       summary={summary}
       searchConfig={{ value: search, onChange: setSearch, settled: true, resetKey: searchResetKey, placeholder: t('myTasks.searchPlaceholder', 'Search your tasks'),
-        ariaLabel: t('myTasks.searchLabel', 'Search your tasks'), searchSurface: 'my-tasks-list', module: 'tasks', resultCount: loaded ? visibleTasks.length : undefined }}
+        ariaLabel: t('myTasks.searchLabel', 'Search your tasks'), searchSurface: 'my-tasks-list', module: 'tasks', resultCount: loaded ? total : undefined }}
       viewsConfig={{ options: viewOptions, value: queue, onChange: setQueue, ariaLabel: t('myTasks.queueLabel', 'Task status'), semantics: 'toggle' }}
       filterBuilder={filterBuilder}
       groupConfig={{ label: t('ui:listPage.groupBy', 'Group by'), value: groupBy, onChange: (value) => { setGroupBy(value as typeof groupBy); setPage(1); }, options: groupOptions }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={tasks && !isPending && !isError ? { shown: pageRows.length, total: visibleTasks.length } : undefined}
-      exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportButton rows={visibleTasks} columns={exportColumns} entity={t('shell.nav.myTasks', 'My Tasks')} /> }}
+      showing={loaded ? { shown: pageRows.length, total } : undefined}
+      exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportAllButton<MyTask> fetchRows={readAllMatching} hasRows={loaded && total > 0} columns={exportColumns} entity={t('shell.nav.myTasks', 'My Tasks')} /> }}
     >
-      {isPending && !retry.visible && <ListState variant="loading" shape="table" columns={5} rows={5} />}
+      {(isPending ? !retry.visible : hasTasks && total === 0 && taskRead.isPlaceholderData) && <ListState variant="loading" shape="table" columns={5} rows={5} />}
       {retry.visible && <ListState variant="error" title={t('myTasks.error.title', 'Your tasks could not be loaded.')}
         sub={t('myTasks.error.sub', 'Something went wrong fetching your assigned tasks.')}
         retrying={retry.retrying} onRetry={retry.button.onClick} />}
-      {!isPending && !isError && tasks && tasks.length === 0 && <ListState variant="empty" icon="check"
+      {loaded && data?.all === 0 && <ListState variant="empty" icon="check"
         title={t('myTasks.empty.title', 'No tasks assigned to you')}
         sub={t('myTasks.empty.sub', 'When tasks are assigned to you they will appear here across all your projects.')} />}
-      {!isPending && !isError && tasks && tasks.length > 0 && visibleTasks.length === 0 && <div className="py-8 text-center" role="status">
+      {hasTasks && total === 0 && !taskRead.isPlaceholderData && <div className="py-8 text-center" role="status">
         <p className="text-sm text-muted-foreground">{search.trim() ? t('myTasks.noSearchResults', 'No tasks match these filters.')
           : queue === 'overdue' ? tasksT('myTasks.nothingOverdue', 'Nothing is overdue') : t('myTasks.noTasksInView', 'No tasks in this view')}</p>
       </div>}
-      {!isPending && !isError && visibleTasks.length > 0 && <DataTable<MyTask>
+      {loaded && total > 0 && <DataTable<MyTask>
         rows={pageRows}
         columns={columns}
         rowKey={(task) => task.id}
@@ -535,14 +378,14 @@ const MyTasks: React.FC = () => {
         groupOrder={groupOrder}
         groupHeader={groupHeader}
         groupHeaderSpan
-        total={visibleTasks.length}
+        total={total}
         pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }}
       />}
       <TaskCommentsDrawer task={commentsTask} onClose={() => setCommentsTask(null)} />
       {openTaskId && (
         <MyTasksDrawerHost
           taskId={openTaskId}
-          fallbackRow={(tasks ?? []).find((row) => row.id === openTaskId)}
+          fallbackRow={pageRows.find((row) => row.id === openTaskId)}
           sourceIssueId={sourceIssues?.get(openTaskId) ?? null}
           onSelectTask={(nextId) => setParams({ open: nextId })}
           onClose={() => setParams({ open: '' })}
