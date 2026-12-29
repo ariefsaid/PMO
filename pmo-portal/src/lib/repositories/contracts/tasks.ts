@@ -36,6 +36,9 @@ export interface TaskRepository {
   ): Promise<void>;
   /** Update structure fields (name/assignee/dates/status) — managers. */
   update(id: string, patch: TaskPatch, projectId?: string): Promise<void>;
+  /** #1574: save / remove the planned dates of the whole project in one call; resolves to the number of tasks. */
+  setBaseline(projectId: string): Promise<number>;
+  clearBaseline(projectId: string): Promise<number>;
   /** Move a task and its whole branch in one all-or-nothing write; `patch` holds parent_task_id / milestone_id / task_group_id. */
   /** Sets the manual order: every id given takes its position in the array. */
   reorder(ids: string[]): Promise<void>;
