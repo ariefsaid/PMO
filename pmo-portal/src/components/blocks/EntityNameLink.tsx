@@ -39,7 +39,7 @@ export const EntityNameLink: React.FC<EntityNameLinkProps> = ({
       to={to}
       aria-label={ariaLabel ?? t('table.openRow', 'Open {{name}}', { name })}
       className={cn(
-        'break-words font-medium text-foreground underline-offset-2',
+        'hit-target break-words font-medium text-foreground underline-offset-2',
         'hover:text-primary-text hover:underline',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
         className,

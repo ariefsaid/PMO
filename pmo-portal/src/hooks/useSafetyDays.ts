@@ -91,7 +91,12 @@ export function useSafetyMutations() {
   const orgId = useOrgId();
   const qc = useQueryClient();
   // A save waits for the new rows: the next edit compares against them. `batch` holds the per-row refreshes of a fan-out and refreshes once.
-  const { refresh, batch } = useBatchedRefresh(() => qc.invalidateQueries({ queryKey: safetyKeys.root(orgId) }), true);
+  // A day that has just started is still being read for the first time. That read can begin before the entry is saved, and
+  // `invalidateQueries` does not repeat a first read that is under way, so it is dropped first (#3858).
+  const { refresh, batch } = useBatchedRefresh(async () => {
+    await qc.cancelQueries({ queryKey: [...safetyKeys.root(orgId), 'detail'] });
+    await qc.invalidateQueries({ queryKey: safetyKeys.root(orgId) });
+  }, true);
   const onSuccess = () => refresh();
   return {
     batch,

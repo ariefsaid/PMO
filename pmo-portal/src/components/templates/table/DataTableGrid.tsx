@@ -385,7 +385,7 @@ export function DataTableGrid<Row>({
         title={open ? gridI18n.labels?.collapseRow : gridI18n.labels?.expandRow}
         onClick={(event) => { event.stopPropagation(); onToggleGroup(datum.label); }}
         // A `GroupHeader` label draws its own chevron.
-        className="inline-flex items-center gap-1.5 rounded-lg font-semibold text-foreground has-[[data-group-tone]]:[&>svg]:hidden"
+        className="inline-flex min-h-6 items-center gap-1.5 rounded-lg font-semibold text-foreground has-[[data-group-tone]]:[&>svg]:hidden"
       >
         <ChevronRightIcon aria-hidden className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
         {groupLabel ? groupLabel(datum.label) : <>{datum.label}<span className="font-normal text-muted-foreground">{datum.count}</span></>}

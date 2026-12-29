@@ -152,12 +152,12 @@ test('JOB-PC12 the project manager issues a work order whose three checks are do
     .toBe('Issued');
 });
 
-test('JOB-PC12 the project control manager sees the open checks before Issue can be pressed (#3847)', async ({
+test('JOB-PC12 the project manager sees the open checks before Issue can be pressed (#3847)', async ({
   page,
   checksFixture,
 }) => {
-  const { pcm, pm, owners } = checksFixture;
-  const workOrderId = await checksFixture.draft(pm);
+  const { pm, owners } = checksFixture;
+  const workOrderId = await checksFixture.draft();
   await checksFixture.checks(workOrderId);
   // Hold the read of this work order's checks, as a slow connection does.
   let release = () => {};
@@ -166,7 +166,7 @@ test('JOB-PC12 the project control manager sees the open checks before Issue can
     (url) => url.pathname.endsWith('/rest/v1/tasks') && url.searchParams.has('project_id') && url.searchParams.get('work_order_id') === `eq.${workOrderId}`,
     async (route) => { await held; await route.continue(); },
   );
-  await signInJourneyActor(page, pcm.email, pcm.password);
+  await signInJourneyActor(page, pm.email, pm.password);
   await page.goto(`/work-orders/${workOrderId}`);
   await page.getByRole('button', { name: 'Issue work order', exact: true }).first().click({ timeout: 20_000 });
   const dialog = page.getByRole('dialog');

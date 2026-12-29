@@ -128,7 +128,7 @@ test('JOB-2482 invoiced and budget used read the same on every screen that shows
       await expect((await budgetTab(page, ids.project)).getByText(/^25% Budget used/).first()).toBeVisible(FIRST_LOAD);
       await page.goto(`/projects/${ids.project}`);
       await expect(page.getByTestId('budget-total-row').getByLabel('The project uses 25% of budget')).toBeVisible(FIRST_LOAD);
-      await expect((await projectListBudgetUsed(page)).getByLabel('25% of Active budget before tax')).toBeVisible();
+      await expect((await projectListBudgetUsed(page)).getByLabel('25% of Active budget')).toBeVisible();
       const parts = await approvalPanel(page, ids.purchase);
       const used = parts.locator('div').filter({ has: page.getByText('Budget used', { exact: true }) });
       await expect(used.getByText('25%', { exact: true })).toBeVisible(FIRST_LOAD);

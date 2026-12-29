@@ -220,7 +220,7 @@ const StockWorkOrderTransfer: React.FC = () => {
         <ul className="space-y-3">{lines.map((l, i) => {
           const h = l.itemId ? held.get(l.itemId) : undefined;
           return (
-            <FramedListItem inset key={l.key} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
+            <FramedListItem inset key={l.key} className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
               <Combobox searchSurface="stock-item-picker" module="stock" label={`${t('form.item')} ${i + 1}`} required value={l.itemId || null}
                 disabled={!from || holdsNothing} selectedOption={h ? itemOption(h) : (l.itemId && returnable.data ? { value: l.itemId, label: t('workOrderTransfer.itemGone'), wrapLabel: true } : null)} onChange={(v) => { setLine(l.key, { itemId: v, boqItemId: '' }); clearRefusal(l.key); }}
                 loadOptions={() => Promise.resolve((returnable.data ?? []).map((r) => itemOption(r, `${formatQuantity(r.quantity, loc)} ${r.unitCode}`)))} listNote={t('workOrderTransfer.itemsHeldOnly')}

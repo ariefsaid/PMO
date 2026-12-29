@@ -49,7 +49,7 @@ test('JOB-PC9 a project control manager rosters a crew and logs crane hours on a
   ok('placement', await admin.from('crew_members').insert({ org_id: ORG_ID, crew_id: crewId, worker_id: person, valid_from: from }));
 
   // #3857: a second crew, already on another work order with no end date.
-  busyCrewId = need('busy crew', await admin.from('crews').insert({ org_id: ORG_ID, code: `B${run.slice(-17)}`, name: `${run} taken`, kind: 'own' }).select('id').single()).id;
+  busyCrewId = need('busy crew', await admin.from('crews').insert({ org_id: ORG_ID, code: `T-${run.slice(-16)}`, name: `${run} taken`, kind: 'own' }).select('id').single()).id;
   ok('busy roster', await admin.from('work_order_crews').insert({ org_id: ORG_ID, work_order_id: fx.workOrders[1].id, crew_id: busyCrewId, valid_from: from }));
 
   assetId = need('asset', await admin.from('equipment_assets').insert({ org_id: ORG_ID, code: run, name: `${run} crane`, default_unit: 'hours' }).select('id').single()).id;

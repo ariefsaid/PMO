@@ -534,7 +534,7 @@ export function DataTable<Row>({
   const firstRows = useFirstRows(groupedRows.length, isDesktop ? firstTableRows(columns) : 8, wholeRows);
   const drawnRows = useMemo(() => (firstRows < groupedRows.length ? groupedRows.slice(0, firstRows) : groupedRows), [groupedRows, firstRows]);
   const groupToggle = (key: string, count: number) => (
-    <button type="button" aria-expanded={!collapsedGroups.has(key)} onClick={() => toggleGroup(key)}>
+    <button type="button" className="min-h-6" aria-expanded={!collapsedGroups.has(key)} onClick={() => toggleGroup(key)}>
       {groupLabel ? groupLabel(key) : <>{key}<span className="ml-2 font-normal text-muted-foreground">{count}</span></>}
     </button>
   );

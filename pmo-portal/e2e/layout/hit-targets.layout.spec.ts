@@ -5,8 +5,8 @@
  *
  * A control may stay smaller to the eye: `.hit-target` widens it with a transparent ::before, which a bounding box does
  * not show. So a small box is not a failure by itself. The check asks the browser which element a click 11.5 px from the
- * control's centre reaches. A link inside a sentence is excepted, as the rule itself does. The skip link is a 1 px box
- * until it takes focus, so it is not measured.
+ * control's centre reaches. A link inside a sentence is excepted, as the rule itself does. The skip link is clipped
+ * out of sight until it takes focus, so it is not measured.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { signIn, waitForFonts } from '../helpers';
@@ -30,7 +30,7 @@ async function smallTargets(page: Page) {
       'a[href], button, input, select, textarea, [role="button"], [role="link"], [role="tab"], [role="checkbox"], [role="switch"], [role="combobox"]',
     );
     for (const el of controls) {
-      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || el.closest('[aria-hidden="true"], [inert]')) continue;
+      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || el.closest('[aria-hidden="true"], [inert], [data-shell-skip-link]')) continue;
       let box = el.getBoundingClientRect();
       if (box.width <= 1.5 || box.height <= 1.5) continue;
       measured += 1;

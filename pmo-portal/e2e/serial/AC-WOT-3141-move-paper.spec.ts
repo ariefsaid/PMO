@@ -104,7 +104,7 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
       await expect(record.getByText(b.label, { exact: true })).toBeVisible();
       // #3854: the result names the item and how much of it moved.
       await expect(page.getByTestId('work-order-transfer-items')).toContainText(`${item.name} · ${item.code}`, { timeout: 20_000 });
-      await expect(page.getByTestId('work-order-transfer-items').getByRole('listitem')).toContainText(/(?<!\d)4 /);
+      await expect(page.getByTestId('work-order-transfer-items').getByRole('listitem')).toContainText(`${item.code}4 `);
       await expect(page.getByTestId('work-order-transfer-halves').getByRole('link')).toHaveCount(2);
       await expect(page.locator('[data-loading-feedback]')).toHaveCount(0);
     };

@@ -45,9 +45,8 @@ async function createChecksFixture() {
     pm,
     owners,
     projectId,
-    /** `by`: who captures it and sets its value; that person never issues it themselves. */
-    async draft(by: { email: string; password: string } = pcm) {
-      const issuer = await seedSession(by.email, by.password);
+    async draft() {
+      const issuer = await seedSession(pcm.email, pcm.password);
       return need(
         'draft',
         await issuer
