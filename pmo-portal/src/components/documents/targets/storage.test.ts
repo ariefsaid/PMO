@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '@/src/lib/appError';
+import { TEXT_PREVIEW_MAX_BYTES } from '@/src/lib/fileConstants';
 import { PreviewFailure } from '../types';
 import { storageTarget } from './storage';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const signal = new AbortController().signal;
 const make = (name: string, getSignedUrl = vi.fn().mockResolvedValue('https://signed.test/x'), over = {}) =>
   ({ getSignedUrl, target: storageTarget({ key: 'k', name, filePath: 'org/p/file', getSignedUrl, sourceLabel: 'PMO', ...over }) });
@@ -30,7 +31,7 @@ describe('document-preview AC-005 storageTarget', () => {
     expect(getSignedUrl).toHaveBeenCalledWith('org/p/file', { expiresIn: 300 });
   });
 
-  it.each(['a.dwg', 'a.csv', 'a.zip', 'readme'])('%s is unsupported and never signs a URL', async (name) => {
+  it.each(['a.dwg', 'a.dxf', 'a.zip', 'readme'])('%s is unsupported and never signs a URL', async (name) => {
     const { target, getSignedUrl } = make(name);
     expect(await target.load(signal)).toEqual({ mode: 'unsupported' });
     expect(getSignedUrl).not.toHaveBeenCalled();
@@ -76,5 +77,54 @@ describe('document-preview AC-005 storageTarget', () => {
     await target.download!();
     expect(download).toHaveBeenCalledOnce();
     expect(getSignedUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe('#1588 storageTarget reads plain text and CSV as text', () => {
+  const serve = (body: BodyInit, init?: ResponseInit) => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(body, init));
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  };
+
+  it.each(['notes.txt', 'Rates.CSV'])('%s is read from one signed URL and handed over as text, markup included', async (name) => {
+    const fetchMock = serve('a,b\n<script>alert(1)</script>,2');
+    const { target, getSignedUrl } = make(name);
+    expect(await target.load(signal)).toEqual({ mode: 'text', text: 'a,b\n<script>alert(1)</script>,2' });
+    expect(getSignedUrl).toHaveBeenCalledExactlyOnceWith('org/p/file');
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('https://signed.test/x', { signal, credentials: 'omit' });
+  });
+
+  it('a file at the limit previews; one byte more is refused as too large', async () => {
+    serve('x'.repeat(TEXT_PREVIEW_MAX_BYTES));
+    expect(await make('a.txt').target.load(signal)).toMatchObject({ mode: 'text' });
+    serve('x'.repeat(TEXT_PREVIEW_MAX_BYTES + 1));
+    await expect(make('a.txt').target.load(signal)).rejects.toMatchObject({ kind: 'too_large' });
+  });
+
+  it('stops reading as soon as the limit is passed, whatever size the server announces', async () => {
+    const chunk = new Uint8Array(TEXT_PREVIEW_MAX_BYTES / 4);
+    let sent = 0;
+    const cancel = vi.fn();
+    serve(new ReadableStream({ pull(c) { sent += 1; c.enqueue(chunk); }, cancel }));
+    await expect(make('a.txt').target.load(signal)).rejects.toMatchObject({ kind: 'too_large' });
+    expect(sent).toBeLessThan(10);
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['UTF-8 with a byte-order mark', [0xef, 0xbb, 0xbf, 0xc3, 0xa9], 'é'],
+    ['UTF-16 from Excel "Unicode text"', [0xff, 0xfe, 0xe9, 0x00], 'é'],
+    ['a Windows-1252 export', [0x63, 0x61, 0x66, 0xe9], 'café'],
+  ])('decodes %s', async (_label, bytes, text) => {
+    serve(new Uint8Array(bytes));
+    expect(await make('a.csv').target.load(signal)).toEqual({ mode: 'text', text });
+  });
+
+  it('an expired link or a network failure is an unavailable preview', async () => {
+    serve('{"error":"expired"}', { status: 400 });
+    await expect(make('a.txt').target.load(signal)).rejects.toMatchObject({ kind: 'unavailable' });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
+    await expect(make('a.txt').target.load(signal)).rejects.toMatchObject({ kind: 'unavailable' });
   });
 });

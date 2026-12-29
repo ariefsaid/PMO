@@ -23,6 +23,8 @@ function failureText(t: TFunction, kind: PreviewFailureKind, place: string): str
       return t('failure.notFound', 'This file is not available. It may have been moved or deleted.');
     case 'unsupported':
       return t('failure.unsupported', "Preview isn't available for this file type.");
+    case 'too_large':
+      return t('failure.tooLarge', 'This file is too large to preview. Download it to read it.');
     case 'no_file':
       return t('failure.noFile', 'No file is attached.');
     case 'rate_limited':
@@ -49,6 +51,13 @@ function Preview({ result, name, onRenderError, t }: { result: PreviewResult; na
       );
     case 'pdf':
       return <iframe src={result.url} title={name} tabIndex={0} referrerPolicy="no-referrer" className={FRAME_CLASS} />;
+    case 'text':
+      // The file's characters only: React writes them as a text node, so markup in the file is never parsed.
+      return (
+        <pre role="region" aria-label={name} tabIndex={0} className="min-h-0 w-full flex-1 overflow-auto whitespace-pre-wrap break-words font-mono text-control text-foreground">
+          {result.text}
+        </pre>
+      );
     case 'embed':
       return (
         <>
