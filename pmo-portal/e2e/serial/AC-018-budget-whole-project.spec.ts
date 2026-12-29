@@ -34,6 +34,8 @@ import {
   signInAsBud,
 } from './_budHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { sqlAsOwner } from '../support/jobFixtures';
+import { removeBudgetPushNotices, restoreOrgState, switchFeaturesOff, type OrgState } from './_budgetFixtureState';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -83,7 +85,7 @@ const fx = {
   predecessorErp: [] as string[],
   snapshotId: '',
   mapRowIds: [] as string[],
-  prior: undefined as unknown as { binding: Record<string, unknown> | null; map: Array<Record<string, unknown>>; features: Array<Record<string, unknown>> },
+  prior: undefined as OrgState | undefined,
 };
 
 async function listErpBudgets(erpProject: string, live: boolean): Promise<ErpBudget[]> {
@@ -105,12 +107,12 @@ async function removeFixture(admin: SupabaseClient): Promise<void> {
       await admin.from('external_ref_lineage').delete().eq('org_id', ORG_ID).eq('domain', 'budget').like('pmo_record_id', `${versionId}%`);
       await admin.from('budget_version_erp_mirror').delete().eq('budget_version_id', versionId);
       await admin.from('budget_line_items').delete().eq('budget_version_id', versionId);
+      await removeBudgetPushNotices(admin, ORG_ID, versionId);
     }
     await admin.from('budget_versions').delete().eq('project_id', id);
     await admin.from('erp_actuals_snapshot').delete().eq('project_id', id);
     await admin.from('projects').delete().eq('id', id);
   }
-  await admin.from('notifications').delete().eq('org_id', ORG_ID).contains('metadata', { action_required: 'budget-push-failed' });
 }
 
 /** The sweep is invoked by this journey only under its fixture-only preconditions: the bed-wide passes
@@ -165,7 +167,7 @@ test.beforeAll(async () => {
   }, { onConflict: 'org_id,external_tier' });
   if (bindErr) throw new Error(`seed binding failed: ${bindErr.message}`);
 
-  await admin.from('org_features').upsert(SWEEP_PASSES_OFF.map((feature_key) => ({ org_id: ORG_ID, feature_key, enabled: false })), { onConflict: 'org_id,feature_key' });
+  switchFeaturesOff(sqlAsOwner, ORG_ID, SWEEP_PASSES_OFF);
   await admin.from('erp_sweep_lock').delete().eq('org_id', ORG_ID);
   await admin.from('budget_category_account_map').delete().eq('org_id', ORG_ID).in('category', ['Labor', 'Materials']);
   const inserted = await admin.from('budget_category_account_map').insert([
@@ -230,29 +232,10 @@ test.afterAll(async () => {
     await removeFixture(admin);
   } finally {
     // Restore org-global state on finish AND on failure — afterAll runs even when beforeAll or a
-    // test failed midway, so the restore must not sit behind earlier work that can throw. The
-    // category map is restored VERBATIM (complete rows: identity, is_push_target, updated_by,
-    // updated_at), cleanup deletes only the rows this journey created (fx.mapRowIds), and the
-    // binding is restored only when its prior state was actually captured — a failure before the
-    // snapshot must not read as "there was no binding" and delete the org's real one.
-    await admin.from('erp_sweep_lock').delete().eq('org_id', ORG_ID);
-    await admin.from('org_features').delete().eq('org_id', ORG_ID).in('feature_key', SWEEP_PASSES_OFF);
-    if (fx.prior?.features.length) {
-      const { error } = await admin.from('org_features').upsert(fx.prior.features, { onConflict: 'org_id,feature_key' });
-      expect(error, `feature restore: ${error?.message}`).toBeNull();
-    }
-    if (fx.mapRowIds.length) {
-      const { error } = await admin.from('budget_category_account_map').delete().in('id', fx.mapRowIds);
-      expect(error, `category-map cleanup: ${error?.message}`).toBeNull();
-    }
-    if (fx.prior?.map.length) {
-      const { error } = await admin.from('budget_category_account_map').insert(fx.prior.map);
-      expect(error, `category-map restore: ${error?.message}`).toBeNull();
-    }
-    if (fx.prior) {
-      if (fx.prior.binding) await admin.from('external_org_bindings').upsert(fx.prior.binding, { onConflict: 'org_id,external_tier' });
-      else await admin.from('external_org_bindings').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext');
-    }
+    // test failed midway, so the restore must not sit behind earlier work that can throw. Complete
+    // rows go back verbatim, only this run's own map rows are deleted, and a failure before the
+    // capture changes nothing.
+    await restoreOrgState(admin, { ownerSql: sqlAsOwner, orgId: ORG_ID, featureKeys: SWEEP_PASSES_OFF, prior: fx.prior, ownMapRowIds: fx.mapRowIds });
   }
 });
 
