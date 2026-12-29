@@ -96,8 +96,7 @@ test('AC-DSF-015 a field Engineer records and submits today\'s safety day on a p
   await expect(row).toContainText('Worked without a safety record');
 
   await section.getByTestId('safety-new-day').click();
-  await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-  const dayId = page.url().split('/').pop()!;
+  await expect(page).toHaveURL(/\/safety-days\/new\?/, { timeout: 15_000 });
 
   // Fitness check for each rostered person.
   for (const [i] of personIds.entries()) {
@@ -105,6 +104,9 @@ test('AC-DSF-015 a field Engineer records and submits today\'s safety day on a p
     await page.getByTestId('safety-fitness-add').click();
     await expect(page.getByTestId('safety-fitness-row')).toHaveCount(i + 1);
   }
+  // The first entry made the day: the address now points to it.
+  await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+  const dayId = page.url().split('/').pop()!;
 
   // Toolbox talk with both attendees.
   await page.getByLabel('Topic').fill('Working at height');

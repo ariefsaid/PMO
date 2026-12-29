@@ -32,11 +32,11 @@ test('JOB-3500 the safety officer records and saves a safety day on a phone with
     await page.goto(`/work-orders/${workOrderId}`);
     await openWorkOrderArea(page, 'documents');
     await page.getByTestId('safety-section').getByTestId('safety-new-day').click();
-    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/safety-days\/new\?/, { timeout: 15_000 });
 
-    // 2. The empty record fits the phone, and the save action is on the screen without scrolling or opening a menu.
+    // 2. The day that is not started fits the phone. The save action is on the screen, dimmed until the first entry.
     const save = page.getByTestId('safety-submit');
-    await expect(save).toBeEnabled({ timeout: 20_000 });
+    await expect(save).toBeDisabled({ timeout: 20_000 });
     await expect(save).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId('safety-fitness-add')).toBeVisible();
     await expectNoSidewaysScroll();
@@ -44,6 +44,7 @@ test('JOB-3500 the safety officer records and saves a safety day on a phone with
     // 3. Fitness check: the whole crew is fit.
     await page.getByRole('button', { name: 'Mark all crew members fit' }).click();
     await expect(page.getByTestId('safety-fitness-row')).toHaveCount(workers.length, { timeout: 20_000 });
+    await expect(save).toBeEnabled({ timeout: 15_000 });
 
     // 4. Toolbox talk with both workers present.
     const toolbox = page.getByTestId('safety-toolbox');

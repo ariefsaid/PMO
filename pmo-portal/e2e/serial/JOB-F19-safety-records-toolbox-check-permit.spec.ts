@@ -51,7 +51,7 @@ test('JOB-F19 the safety officer records a toolbox talk, the start-work checklis
     const section = page.getByTestId('safety-section');
     await expect(section).toBeVisible({ timeout: 20_000 });
     await section.getByTestId('safety-new-day').click();
-    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/safety-days\/new\?/, { timeout: 15_000 });
 
     // 2. Toolbox talk with its attendance.
     await page.getByLabel('Topic').fill(topic);
@@ -59,6 +59,8 @@ test('JOB-F19 the safety officer records a toolbox talk, the start-work checklis
     await page.getByLabel(/Named visitor/).fill(`${run} rigger`);
     await page.getByTestId('safety-talk-save').click();
     await expect(page.getByTestId('safety-talk')).toContainText(topic, { timeout: 15_000 });
+    // The first entry made the day: the address now points to it.
+    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
 
     // 3. Start-work check.
     const checkRow = page.getByTestId('safety-checklist-row').filter({ hasText: checkItem });

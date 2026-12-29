@@ -16,11 +16,12 @@ test('JOB-F23 the safety officer records the crew\'s daily check-up and it shows
     await page.goto(`/work-orders/${workOrderId}`);
     await openWorkOrderArea(page, 'documents');
     await page.getByTestId('safety-section').getByTestId('safety-new-day').click();
-    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/safety-days\/new\?/, { timeout: 15_000 });
 
     // 2. The daily check-up: every rostered worker checked and fit.
     await page.getByRole('button', { name: 'Mark all crew members fit' }).click();
     await expect(page.getByTestId('safety-fitness-row')).toHaveCount(2, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/safety-days\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     await expect(page.getByTestId('safety-fitness')).toContainText(workers[0]);
     await expect(page.getByTestId('safety-fitness')).toContainText(workers[1]);
     await expect(page.getByTestId('safety-fitness-row').first()).toContainText('Fit');
