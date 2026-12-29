@@ -64,6 +64,9 @@ export const repositories: Repositories = {
     { collection: true, budgetPositions: true, ownProjectIds: true }),
   projectOverview: lazyRepository(() => import('./projectOverview').then((module) => module.projectOverviewRepository),
     { read: true }),
+  // Apart from the Overview read, whose code is large: these counts show with the tabs, so they start before it has loaded.
+  projectTabs: lazyRepository(() => import('./projectTabs').then((module) => module.projectTabsRepository),
+    { counts: true }),
   dashboard: lazyRepository(() => import('./dashboard').then((module) => module.dashboardRepository),
     { executive: true, pmProjects: true, winRate: true, lossBreakdown: true, salesPipeline: true, financeBudgetReview: true, dealProjects: true }),
   agentRun: lazyRepository(() => import('./agentRuns').then((module) => module.agentRunRepository),

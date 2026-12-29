@@ -20,7 +20,7 @@ import { projectListHealthQuery } from './routeQueries/projectListHealth';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from './procurement/procurementHeadline';
-import { projectAreaReads } from './projectAreaReads';
+import { projectAreaReads, projectTabCountReads } from './projectAreaReads';
 import { PAGE_FIRST_READ_PATHS, RECORD_FIRST_READ } from './routeQueries/pageFirstReadPaths';
 import { erpOrphansQuery, moneyScopeQuery } from './routeQueries/projectArea';
 import { recordHistoryQuery } from './recordHistoryQuery';
@@ -277,7 +277,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
           }).catch(() => undefined);
         }
         if (project[2] === 'materials') startPageReads();
-        const reads = projectAreaReads(client, identity, id, project[2], url.searchParams);
+        const reads = [...projectAreaReads(client, identity, id, project[2], url.searchParams), ...projectTabCountReads(identity, id)];
         for (const query of reads) {
           // Only the first read of a section starts here; its own hook owns every later one.
           if (!query.afterMoneyScope && !query.outsideMoneyScope && !client.getQueryState(query.queryKey)) prefetch(client, identity, query);

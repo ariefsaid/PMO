@@ -35158,6 +35158,16 @@ export type Database = {
           survey_figures: Json
         }[]
       }
+      get_project_tab_counts: {
+        Args: { p_include_procurement?: boolean; p_project_id: string }
+        Returns: {
+          documents: number
+          issues: number
+          procurement: number
+          project_id: string
+          tasks: number
+        }[]
+      }
       get_project_vat_editability: { Args: { p_id: string }; Returns: Json }
       get_projects_delivery: {
         Args: { p_ids: string[] }

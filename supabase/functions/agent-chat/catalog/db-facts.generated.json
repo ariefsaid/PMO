@@ -48693,6 +48693,21 @@
     },
     {
       "schema": "public",
+      "name": "get_project_tab_counts",
+      "arguments": "p_project_id uuid, p_include_procurement boolean DEFAULT false",
+      "argumentNames": [
+        "p_project_id",
+        "p_include_procurement",
+        "project_id",
+        "procurement",
+        "tasks",
+        "issues",
+        "documents"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_project_vat_editability",
       "arguments": "p_id uuid",
       "argumentNames": [

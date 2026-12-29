@@ -11,6 +11,7 @@ import { RecordShell } from '@/src/components/templates/RecordShell';
 import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
+import type { ProjectTabCounts } from '@/src/lib/db/projectTabCounts';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -64,10 +65,11 @@ interface Props {
   overviewPending?: boolean;
   /** The header's "Update phases", answered by the Overview's phase panel. */
   planner?: PhasePlannerRequest;
+  /** Every tab's count, read with the page. A tab's own list replaces its count once it has answered (#2133). */
+  tabCounts?: ProjectTabCounts;
 }
 
-type CountedArea = 'procurement' | 'tasks' | 'issues' | 'documents';
-type ProjectTabCounts = Partial<Record<CountedArea, number>>;
+type CountedArea = keyof ProjectTabCounts;
 
 const Suspended: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <React.Suspense fallback={<div data-first-content="pending"><ListState variant="loading" rows={4} className="min-h-80" testId="project-detail-panel-loading" /></div>}>{children}</React.Suspense>
@@ -141,7 +143,7 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
 const preloadAreas = (next: Area[]) => next.forEach((area) => preloadProjectTab(area));
 
 /** The project's areas as tabs under one header (owner pick A+C, #1402); activity opens from the Overview foot. */
-const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, tabsEnd, back, overviewPending = false, planner }) => {
+const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, tabsEnd, back, overviewPending = false, planner, tabCounts }) => {
   const lens = useLens();
   const firstContentReady = useAfterFirstData();
   const { ready: budgetContentReady } = useBudgetFirstContent();
@@ -150,16 +152,13 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
   const labels = useAreaLabels();
   const sectionsLabel = t('projectDetail.tabs.ariaLabel', 'Project sections');
   const areas = useVisibleAreas(isPipeline).filter((a) => a !== 'activity');
-  const [loadedCounts, setLoadedCounts] = useState<{ projectId: string; values: ProjectTabCounts }>(() => ({ projectId: project.id, values: {} }));
+  const [loadedCounts, setLoadedCounts] = useState<{ projectId: string; values: Partial<Record<CountedArea, number | null>> }>(() => ({ projectId: project.id, values: {} }));
   const updateCount = useCallback((key: CountedArea, count: number | null) => {
     setLoadedCounts((current) => {
       const values = current.projectId === project.id ? current.values : {};
-      const nextCount = count ?? undefined;
-      if (values[key] === nextCount) return current;
-      const next = { ...values };
-      if (nextCount === undefined) delete next[key];
-      else next[key] = nextCount;
-      return { projectId: project.id, values: next };
+      // Until the tab's own list first answers, the count read with the page stays.
+      if (values[key] === count || (count === null && values[key] === undefined)) return current;
+      return { projectId: project.id, values: { ...values, [key]: count } };
     });
   }, [project.id]);
   const reportProcurementCount = useCallback((count: number | null) => updateCount('procurement', count), [updateCount]);
@@ -182,7 +181,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
   }, [project.id, panel, firstContentReady]);
   const items: TabItem<Area>[] = areas.map((a) => {
     if (a === 'procurement' || a === 'tasks' || a === 'issues' || a === 'documents') {
-      return { value: a, label: labels[a], count: currentCounts[a] ?? null, countPresentation: 'inline' };
+      return { value: a, label: labels[a], count: (currentCounts[a] === undefined ? tabCounts?.[a] : currentCounts[a]) ?? null, countPresentation: 'inline' };
     }
     return { value: a, label: labels[a] };
   });

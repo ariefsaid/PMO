@@ -112,7 +112,7 @@ async function openProjectTasks(page: Page, project: string) {
   await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Projects', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search projects', exact: true }).fill(project);
   await page.getByTestId('projects-table-container').getByRole('link', { name: project, exact: true }).click();
-  await page.getByRole('tab', { name: 'Tasks', exact: true }).click();
+  await page.getByRole('tab', { name: /^Tasks\b/ }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+\/tasks(?:\?|$)/);
 }
 

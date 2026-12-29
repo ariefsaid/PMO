@@ -14,6 +14,7 @@ const contracts = [
   { domain: 'projectStage', module: './projectStages', exported: 'projectStageRepository' },
   { domain: 'projectMoney', module: './projectMoney', exported: 'projectMoneyRepository' },
   { domain: 'projectOverview', module: './projectOverview', exported: 'projectOverviewRepository' },
+  { domain: 'projectTabs', module: './projectTabs', exported: 'projectTabsRepository' },
   { domain: 'dashboard', module: './dashboard', exported: 'dashboardRepository' },
   { domain: 'agentRun', module: './agentRuns', exported: 'agentRunRepository' },
   { domain: 'notification', module: './notifications', exported: 'notificationRepository' },

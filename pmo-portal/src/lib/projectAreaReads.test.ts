@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
-import { projectAreaReads } from './projectAreaReads';
+import { projectAreaReads, projectTabCountReads } from './projectAreaReads';
 import { setHidePricesActive, setPricesHidden } from './priceReadPath';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import type { Role } from '@/src/auth/AuthContext';
@@ -160,5 +160,18 @@ describe('the reads a project section needs start with the navigation', () => {
     ]);
     // The page looks for the summary under one key, whatever its scope.
     expect(reads.at(-1)?.queryKey).toEqual(reads[2].queryKey);
+  });
+});
+
+describe('the tab counts start with the navigation (#2133)', () => {
+  it('(P) one read for a role that sees purchases on every project', () => {
+    for (const role of ['Admin', 'Executive', 'Finance', 'Engineer'] as const) {
+      expect(projectTabCountReads(identity(role), 'p1').map((read) => [read.queryKey, Boolean(read.afterMoneyScope), Boolean(read.outsideMoneyScope)]))
+        .toEqual([[['project-tab-counts', 'o1', 'p1', true], false, false]]);
+    }
+  });
+  it('(N) a Project Manager outside the project does not ask for its purchases, so each answer to the scope starts one read', () => {
+    expect(projectTabCountReads(identity('Project Manager'), 'p1').map((read) => [read.queryKey, Boolean(read.afterMoneyScope), Boolean(read.outsideMoneyScope)]))
+      .toEqual([[['project-tab-counts', 'o1', 'p1', true], true, false], [['project-tab-counts', 'o1', 'p1', false], false, true]]);
   });
 });
