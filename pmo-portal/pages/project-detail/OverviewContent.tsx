@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { useProjectAttention } from '@/src/hooks/useProjectPosition';
@@ -29,6 +30,15 @@ const PipelineRecordBlocks: React.FC<{ project: ProjectWithRefs }> = ({ project 
 /** The overview, led by the approved role-specific composition: money cockpit for finance roles, task lead for engineers. */
 const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean; lens: 'money' | 'delivery'; onOpen: (a: Area) => void; planner?: PhasePlannerRequest }> = ({ project, isPipeline, lens, onOpen, planner }) => {
   const { t } = useTranslation('project');
+  // The header's health pill links to Needs attention (#2133): bring the block into view and move focus to it.
+  const { hash, key: visit } = useLocation();
+  useEffect(() => {
+    const heading = hash === '#pd-attention' ? document.getElementById('pd-attention') : null;
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView?.({ block: 'center' });
+  }, [hash, visit]);
   const attention = useProjectAttention(project, lens, { moneyReads: !(isPipeline && lens === 'money') }); // a deal's money view shows no attention rows
   const attentionProps = { items: attention.items, isPending: attention.isPending, pendingSources: attention.pendingSources, error: attention.error, excludeKeys: lens === 'delivery' ? attention.myVisibleTaskKeys : undefined };
   const visibleDeliveryAttention = lens === 'delivery'

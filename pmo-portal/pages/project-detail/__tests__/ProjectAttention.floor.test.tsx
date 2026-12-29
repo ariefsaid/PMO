@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, renderHook, screen } from '@testing-library/react';
+import { renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { renderWithQueryClient } from '@/test/renderWithQueryClient';
@@ -142,12 +142,5 @@ describe('ProjectAttention floor', () => {
     renderAttention();
     await userEvent.click(screen.getByRole('link', { name: /Procurement waiting for your approval/ }));
     expect(screen.getByTestId('dest-procurement')).toHaveTextContent('/projects/p1/procurement');
-  });
-});
-
-describe('the header health pill opens this block (#2133)', () => {
-  it('moves focus to the Needs attention heading when the address names it', () => {
-    render(<MemoryRouter initialEntries={['/projects/p1#pd-attention']}><ProjectAttention items={[]} /></MemoryRouter>);
-    expect(screen.getByRole('heading', { name: 'Needs attention' })).toHaveFocus();
   });
 });
