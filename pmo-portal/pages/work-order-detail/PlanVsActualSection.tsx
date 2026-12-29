@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
+import { isReadRefusal } from '@/src/lib/isReadRefusal';
 import { formatDayYear, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
 import { BreakdownTable, type BreakdownTableRow } from '@/src/components/blocks/BreakdownTable';
 import { planVariance, sortCategoryRows, categoryStatus, UNCLASSIFIED_CATEGORY_ID, wholeOrderPlanFigures, categoryBreakdownFromRollup, isPlanPortion, type CategoryBreakdownRow, type CategoryRollupInput } from '@/src/lib/workOrderPlanVsActual';
@@ -24,7 +25,7 @@ import { moneyText, moneyUnits } from '@/src/lib/projectFinances';
 interface Props {
   workOrderId: string;
   /** The #2519 project read (`useProjectPlanVsActual`); this section only picks its work order out of it (FR-WPVA-010). */
-  query: { data?: ProjectPlanVsActual; isPending: boolean; isError: boolean; refetch: () => unknown };
+  query: { data?: ProjectPlanVsActual; isPending: boolean; isError: boolean; error?: unknown; refetch: () => unknown };
   disciplines: CostDiscipline[];
   /** Needed only for the idle-time block (#2673); without it the block does not load. */
   projectId?: string;
@@ -181,6 +182,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const [costView, setCostView] = useState<'category' | 'discipline'>('category');
   const title = t('categories.section', 'Cost by category');
   if (query.isPending) return <RecordSection title={title} data-testid="wo-page-pva"><ListState variant="loading" shape="table" rows={3} section={title.toLowerCase()} holdClass="min-h-48" /></RecordSection>;
+  if (isReadRefusal(query.error)) return <RecordSection title={title} data-testid="wo-page-pva"><ListState variant="refused" quiet section={t('workOrders:pageIndex.cost', 'Cost and plan')} /></RecordSection>;
   if (query.isError || !query.data) {
     return (
       <div data-testid="wo-page-pva" className="space-y-4">
@@ -231,7 +233,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const breakdown = byCategory ?? f.categoryBreakdown;
   const categoryRows: CategoryBreakdownRow[] = breakdown?.rows ?? Object.entries(f.directByCategory).map(([id, actual]) => ({ id, plan: null, actual: actual ?? null, kind: 'source' as const }));
   // A refused read is not a fault: it reads as hidden, the same line as a restricted cost read.
-  const categoryRefused = categoryRead?.isError && (categoryRead.error as { code?: string } | null)?.code === '42501';
+  const categoryRefused = categoryRead?.isError && isReadRefusal(categoryRead.error);
   const categoryState = categoryRefused
     ? <p role="status" data-testid="wo-page-pva-categories-hidden" className="text-control text-muted-foreground">{t('workOrders:costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')}</p>
     : categoryRead?.isError ? <ListState variant="error" section={title} holdClass="min-h-48" onRetry={() => void categoryRead.refetch()} />

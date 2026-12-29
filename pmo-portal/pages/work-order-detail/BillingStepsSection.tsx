@@ -1,3 +1,4 @@
+import { isReadRefusal } from '@/src/lib/isReadRefusal';
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
@@ -133,8 +134,8 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
     {open && <Drawer open title={step.name} subtitle={step.ownerRoleKey ? roleName(step.ownerRoleKey) : undefined} onClose={() => setOpen(false)}>
       <JobStartOnMount id="CF-PM-5" />
       <div className="flex flex-col gap-5">
-        {documents.isError && <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void documents.refetch()} />}
-        {canAct && users.isError && <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void users.refetch()} />}
+        {isReadRefusal(documents.error) ? <ListState variant="refused" quiet section={t('documents', 'Documents for {{step}}', { step: step.name })} /> : documents.isError && <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void documents.refetch()} />}
+        {canAct && isReadRefusal(users.error) ? <ListState variant="refused" quiet section={t('person', 'Person on this step')} /> : canAct && users.isError && <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void users.refetch()} />}
         <p className="text-control text-muted-foreground">{status === 'done' ? t('done', 'Done {{date}}', { date: formatIsoDay(step.doneOn ?? '') }) : status === 'current' ? t('current', 'Current') : status === 'skipped' ? t('skipped', 'Skipped {{date}}', { date: formatIsoDay(step.skippedOn ?? '') }) : t('waiting', 'Not yet open')}</p>
         {canEvidence && <Checkbox checked={step.claimEvidenceEnabled === true} disabled={markEvidence.isPending}
           label={t('claimEvidence', 'Documents here count as claim evidence')}
@@ -271,7 +272,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
   const query = useWorkOrderSteps(workOrderId);
   const attachedIds = (query.data ?? []).flatMap((s) => s.documents.flatMap((d) => (d.documentId ? [d.documentId] : [])));
   const named = useWorkOrderDocuments(projectId, workOrderId, attachedIds, attachedIds.length > 0 && status !== 'Draft');
-  const stepsHold = useHeldFailure(query.isError, query.isPending, { identity: workOrderId, fetching: query.isFetching });
+  const stepsHold = useHeldFailure(query.isError && !isReadRefusal(query.error), query.isPending, { identity: workOrderId, fetching: query.isFetching });
   const [refusal, setRefusal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -283,6 +284,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
   const checklistEnabled = checklistEdit.data === true;
   const canAdd = !viewOnly && issued && checklistEnabled && mayChangeStepList({ userId: auth?.currentUser?.id ?? null, builtInRoleKey: auth?.currentUser?.built_in_role ?? null, role: realRole });
   if (status === 'Draft') return null;
+  if (isReadRefusal(query.error)) return <RecordSection title={title}><ListState variant="refused" quiet section={title} /></RecordSection>;
   if (stepsHold.failed) {
     return <RecordSection title={title}><ListState variant="error" section={title} holdClass="min-h-14" retrying={stepsHold.retrying} onRetry={() => void query.refetch()} /></RecordSection>;
   }

@@ -26,7 +26,7 @@ const h = vi.hoisted(() => ({
   save: vi.fn(),
   checklistEnabled: true,
   registerReads: [] as boolean[], namedReads: [] as Array<{ ids: string[]; enabled: boolean }>,
-  docsError: false, usersError: false, retry: vi.fn(),
+  docsError: false, usersError: false, cause: null as unknown, retry: vi.fn(),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.effectiveRole ?? h.role }) }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.checklistEnabled }) }));
@@ -46,7 +46,7 @@ vi.mock('@/src/hooks/useBillingSteps', () => ({
 }));
 const DOCS = [{ id: 'd1', title: 'Survey sheet A', status: 'Approved', file_path: 'o/p/d1/f.pdf' }, { id: 'd2', title: 'Draft note', status: 'Draft', file_path: 'x' }];
 vi.mock('@/src/hooks/useDocuments', () => ({
-  useDocuments: (_p: string, enabled = true) => { h.registerReads.push(enabled); return { data: enabled ? DOCS : undefined, isPending: false, isError: h.docsError, refetch: h.retry }; },
+  useDocuments: (_p: string, enabled = true) => { h.registerReads.push(enabled); return { data: enabled ? DOCS : undefined, isPending: false, isError: h.docsError, error: h.docsError ? h.cause : null, refetch: h.retry }; },
   useWorkOrderDocuments: (_p: string, _wo: string, ids: string[], enabled = true) => { h.namedReads.push({ ids, enabled }); return { data: enabled ? DOCS.filter((d) => ids.includes(d.id)) : undefined }; },
 }));
 vi.mock('@/src/hooks/useUsers', () => ({
@@ -54,7 +54,7 @@ vi.mock('@/src/hooks/useUsers', () => ({
     { id: 'u1', full_name: 'Dewi Survey', status: 'active', built_in_role: 'quantity_surveyor' },
     { id: 'u2', full_name: 'Field Foreman', status: 'active', built_in_role: 'foreman' },
     { id: 'u3', full_name: 'Gone Person', status: 'disabled', built_in_role: 'engineer' },
-  ], isError: h.usersError, refetch: h.retry }),
+  ], isError: h.usersError, error: h.usersError ? h.cause : null, refetch: h.retry }),
 }));
 vi.mock('@/src/hooks/useOrgRoleNames', () => ({ useBuiltInRoleName: () => (k: string) => `role:${k}` }));
 vi.mock('@/src/lib/refusals', () => ({
@@ -94,6 +94,25 @@ describe('BillingStepsSection', () => {
   it('#3861 puts a separator between the step number and its name', () => {
     renderIt();
     expect(screen.getAllByTestId('wo-billing-step')[1]).toHaveTextContent(/^2\. Step two/);
+  });
+  it.each([
+    ['docsError', 'Your role does not see documents for Step two. Ask an admin for access.'],
+    ['usersError', 'Your role does not see person on this step. Ask an admin for access.'],
+  ] as const)('#3845 a refused %s inside the update drawer says so, with no Retry', async (key, text) => {
+    h[key] = true; h.cause = { code: '42501' };
+    try {
+      const user = renderIt();
+      await user.click(screen.getByRole('button', { name: 'Update Step two' }));
+      const drawer = within(screen.getByRole('dialog', { name: 'Step two' }));
+      expect(drawer.getByText(text)).toBeInTheDocument();
+      expect(drawer.queryByRole('button', { name: /retry|try again/i })).toBeNull();
+    } finally { h[key] = false; h.cause = null; }
+  });
+  it('#3845 a refused read of the steps says the role does not see them, with no Retry', () => {
+    h.steps = undefined; h.state = { isError: true, error: { code: '42501' }, refetch: vi.fn() } as never;
+    renderIt();
+    expect(screen.getByRole('status')).toHaveTextContent('Your role does not see billing steps. Ask an admin for access.');
+    expect(screen.queryByRole('button', { name: /retry|try again/i })).toBeNull();
   });
   it.each(['docsError', 'usersError'] as const)('offers retry for %s inside the update drawer', async (key) => {
     h[key] = true;
