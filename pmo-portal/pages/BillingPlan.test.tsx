@@ -206,4 +206,37 @@ describe('BillingPlan', () => {
     renderPlan();
     expect(screen.queryByTestId('billing-plan-settings-button')).toBeNull();
   });
+
+  it('#3630 settings held: Plan settings keeps its place and the target is loading, not "No target set"', () => {
+    state.settings = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    setRows([line({ key: 'a', value: 100 })]);
+    renderPlan();
+    expect(screen.getByTestId('billing-plan-settings-button')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('No target set')).toBeNull();
+    expect(screen.getByTestId('billing-plan-target').querySelector('[data-testid="stat-skeleton"]')).not.toBeNull();
+  });
+
+  it('#3630 settings failed: the place of Plan settings names the failure, no target is claimed, and Retry reads the settings only', () => {
+    const refetch = vi.fn();
+    state.settings = { data: undefined, isPending: false, isError: true, refetch };
+    setRows([line({ key: 'a', value: 100 })]);
+    renderPlan();
+    const header = screen.getByTestId('list-page-header');
+    expect(within(header).getByText('Plan settings could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('No target set')).toBeNull();
+    fireEvent.click(within(header).getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(state.query.refetch).not.toHaveBeenCalled();
+    expect(within(screen.getByTestId('billing-plan-summary')).getByText('Could not be loaded')).toBeInTheDocument();
+  });
+
+  it('#3630 settings failed: a role that may not edit is not told about Plan settings, but can retry the target', () => {
+    state.may = false;
+    const refetch = vi.fn();
+    state.settings = { data: undefined, isPending: false, isError: true, refetch };
+    renderPlan();
+    expect(screen.queryByText('Plan settings could not be loaded.')).toBeNull();
+    fireEvent.click(within(screen.getByTestId('billing-plan-summary')).getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
 });
