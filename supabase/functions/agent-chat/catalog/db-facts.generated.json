@@ -59153,6 +59153,17 @@
     },
     {
       "schema": "public",
+      "name": "save_procurement_line_planning",
+      "arguments": "p_planning jsonb, p_attribution jsonb DEFAULT '[]'::jsonb, p_order jsonb DEFAULT NULL::jsonb",
+      "argumentNames": [
+        "p_planning",
+        "p_attribution",
+        "p_order"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "save_scheduled_report",
       "arguments": "p_id uuid, p_name text, p_kind text, p_frequency text, p_weekday integer, p_send_time time without time zone, p_user_ids uuid[], p_roles text[], p_enabled boolean",
       "argumentNames": [

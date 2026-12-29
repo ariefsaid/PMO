@@ -40162,6 +40162,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      save_procurement_line_planning: {
+        Args: { p_attribution?: Json; p_order?: Json; p_planning: Json }
+        Returns: boolean
+      }
       save_scheduled_report: {
         Args: {
           p_enabled: boolean
