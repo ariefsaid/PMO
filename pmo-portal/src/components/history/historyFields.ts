@@ -127,7 +127,7 @@ export const KIND_FILTERS: { key: string; label: string; types: string[] | null 
   { key: 'all', label: 'All', types: null },
   { key: 'project', label: 'Project', types: ['project', 'sales_invoice'] },
   { key: 'budget', label: 'Budget', types: ['budget_version', 'budget_line_item'] },
-  { key: 'workOrders', label: 'Work orders', types: ['work_order'] },
+  { key: 'workOrders', label: 'Work order', types: ['work_order'] },
   { key: 'procurement', label: 'Procurement', types: ['procurement', 'purchase_request', 'rfq', 'purchase_order', 'payment', 'procurement_invoice'] },
   { key: 'tasks', label: 'Tasks', types: ['task'] },
 ];
