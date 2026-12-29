@@ -8,7 +8,7 @@ import { useTaxTreatmentOptions } from '@/src/hooks/useTaxTreatmentOptions';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { currencySymbol, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import { validateWorkOrderAmount } from './workOrderAmountValidation';
-import { parseStandaloneTaxFacts } from '@/src/lib/taxTreatment';
+import { parseStandaloneTaxFacts, parseTaxBaseFraction } from '@/src/lib/taxTreatment';
 import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import type { WorkOrderRow, WorkOrderInput, WorkOrderPatch } from '@/src/lib/db/workOrders';
 import { DateField } from '@/src/components/blocks/fields';
@@ -425,7 +425,9 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
                     : t('projectDetail.workOrderForm.useProjectBasis', 'Use the project’s tax basis')}
                 </button>
                 {customTax?.base !== undefined && <TextField label={t('tax.fields.base', 'Tax base (DPP)')}
-                  value={customTax.base} onChange={(base) => updateTax({base})} />}
+                  value={customTax.base} onChange={(base) => updateTax({base})}
+                  error={!parseTaxBaseFraction(customTax.base)
+                    ? t('tax.fields.baseError', 'Use a positive fraction no greater than 1, such as 11/12.') : undefined} />}
               </div>
             </>}
             <div className="col-span-full text-sm text-foreground" role="status">

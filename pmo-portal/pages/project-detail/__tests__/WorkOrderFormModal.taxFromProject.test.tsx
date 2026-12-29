@@ -69,6 +69,23 @@ describe("project tax setup", () => {
     await userEvent.click(screen.getByTestId('wo-tax-basis-override'));
     expect(await create()).toMatchObject({taxAmount: 121, taxBaseNumerator: 11, taxBaseDenominator: 12});
   });
+  it.each(['abc', '11/', '12/11'])('#3351 explains an unreadable tax base %s on its field and keeps Create disabled', async (typed) => {
+    open([PPN], 'p1');
+    await userEvent.type(screen.getByLabelText(/Title/), 'Different basis');
+    await userEvent.type(screen.getByTestId('wo-order-value'), '1200');
+    await userEvent.click(screen.getByTestId('wo-tax-basis-override'));
+    const base = screen.getByLabelText('Tax base (DPP)');
+    expect(base).not.toHaveAccessibleDescription(/Use a positive fraction/);
+    await userEvent.clear(base);
+    await userEvent.type(base, typed);
+    expect(base).toBeInvalid();
+    expect(base).toHaveAccessibleDescription(/Use a positive fraction no greater than 1, such as 11\/12\./);
+    expect(screen.getByRole('button', { name: 'Create draft' })).toBeDisabled();
+    await userEvent.clear(base);
+    await userEvent.type(base, '1');
+    expect(base).toBeValid();
+    expect(screen.getByRole('button', { name: 'Create draft' })).toBeEnabled();
+  });
   it("AC-SPKT-003 refreshes delayed and updated project facts without losing title", async () => {
     const props = {workOrder: null, currencySymbolPrefix: "Rp", onClose: vi.fn(), onCreate};
     const view = render(<WorkOrderFormModal {...props} project={{options: [], lockedId: "p1"}} />);
