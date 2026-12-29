@@ -51,6 +51,11 @@ describe('LinkedDocumentVersionsModal (F1 — the version label Microsoft gives)
     expect(screen.getByText('Version 4.0').closest('li')).toHaveTextContent(formatDay('2026-09-01T10:00:00Z'));
   });
 
+  it('#2087: the scrolling version list can take keyboard focus', async () => {
+    render(<LinkedDocumentVersionsModal reference={reference} onClose={vi.fn()} />);
+    expect(await screen.findByRole('list', { name: 'Versions' })).toHaveAttribute('tabindex', '0');
+  });
+
   it('F1: the list never numbers versions by their position', async () => {
     render(<LinkedDocumentVersionsModal reference={reference} onClose={vi.fn()} />);
 

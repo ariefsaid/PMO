@@ -323,6 +323,7 @@
     "previewEmpty": "Nothing would be allocated yet",
     "previewEmptySub": "There is no approved usage or no matching ledger cost in the months covered.",
     "previewLabel": "Preview of allocations",
+    "previewReady": "Preview ready. Allocations listed: {{n}}",
     "rateUnit": "Rate per",
     "save": "Save costing",
     "saved": "Costing saved",

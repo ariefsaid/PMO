@@ -148,6 +148,7 @@
     "custodianFilterError": "Custodian filters could not be loaded.",
     "projectFilterError": "Project filters could not be loaded.",
     "positionUnavailable": "Unavailable",
+    "positionsLoading": "Loading cash figures…",
     "rowLabel": "Open {{project}}",
     "search": "Search site cash",
     "searchPlaceholder": "Search site cash…",

@@ -37,8 +37,8 @@ const receipt = {
   allocations: [{ id: 'a1', sales_invoice_id: 'si-1', amount: 500_000, currency: 'IDR' }],
 } as unknown as IncomingPaymentRow;
 
-const page = () => render(
-  <ImpersonationProvider realRole="Finance">
+const page = (realRole: 'Finance' | 'Engineer' = 'Finance') => render(
+  <ImpersonationProvider realRole={realRole}>
     <MemoryRouter initialEntries={['/incoming-payments/ip-1']}>
       <ToastProvider><Routes><Route path="/incoming-payments/:receiptId" element={<IncomingPayments />} /></Routes></ToastProvider>
     </MemoryRouter>
@@ -64,5 +64,20 @@ describe('receipt record page', () => {
     page();
     expect(screen.getByText('Incoming payments could not be loaded.')).toBeInTheDocument();
     expect(h.list).not.toHaveBeenCalled();
+  });
+  // #2087: the shell already renders the page's one main landmark.
+  it.each([
+    ['open', { data: receipt, isPending: false, isError: false }],
+    ['loading', { data: undefined, isPending: true, isError: false }],
+    ['failed', { data: undefined, isPending: false, isError: true }],
+    ['not found', { data: null, isPending: false, isError: false }],
+  ])('adds no main landmark of its own when the receipt is %s', (_state, read) => {
+    Object.assign(h.one, read);
+    page();
+    expect(screen.queryByRole('main')).not.toBeInTheDocument();
+  });
+  it('titles the no-access state with a level one heading', () => {
+    page('Engineer');
+    expect(screen.getByRole('heading', { level: 1, name: "You don't have access to Incoming Payments" })).toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 import { Table } from '@/src/components/shadcn/table';
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
-import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -244,6 +244,8 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
     planFeatureMutation.isPending ||
     planLimitsMutation.isPending;
 
+  // The page save runs its writes one by one; holding the notice for the whole save announces it once (#2087).
+  const pageSaving = useSettingsSaveBusy();
   const pageSave = useSettingsSaveEntry({
     dirty: Object.keys(queued).length > 0 || limitDraft !== null, busy: anyPending,
     reset: () => { setQueued({}); setValues({}); setLimitDraft(null); },
@@ -306,7 +308,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
       <ViewToggle semantics="toggle" ariaLabel={t('console.viewLabel', 'Feature settings view')} value={view} onChange={setView} options={[{ value: 'organisation', label: t('console.orgView', 'This organisation') }, { value: 'plans', label: t('console.planDefaultsHeading', 'Plan defaults and limits') }]} />
       {view === 'organisation' && <div data-testid="console-header"><SettingsSection
         title={t('console.organisationHeading', 'Organisation and plan')}
-        notice={anyPending ? <span className="text-control text-muted-foreground">{t('console.saving', 'Saving…')}</span> : undefined}
+        notice={anyPending || pageSaving ? <span role="status" className="text-control text-muted-foreground">{t('console.saving', 'Saving…')}</span> : undefined}
       >
         <SettingRow label={t('console.organisation', 'Organisation')} help={t('console.organisationHelper', 'Effective state shows saved settings. Changes apply when you select Save.')}>
           <Combobox

@@ -194,7 +194,8 @@ export const AgentCostMetrics: React.FC<AgentCostMetricsProps> = ({
   ];
 
   const chartState: Exclude<ChartState, 'error'> = monthlyCacheHit.length >= 2 ? 'ready' : 'empty';
-  const chartSummary = t('agentCost.chartSummary', 'Cache hit-rate by month, {{count}} months.', { count: monthlyCacheHit.length });
+  const chartValues = monthlyCacheHit.map((point) => `${formatMonthTick(point.ts)}: ${formatPercent(point.pct / 100, 1)}`).join(', ');
+  const chartSummary = `${t('agentCost.chartSummary', 'Cache hit-rate by month, {{count}} months.', { count: monthlyCacheHit.length })} ${chartValues}`;
 
   return (
     <div className="flex flex-col gap-5">

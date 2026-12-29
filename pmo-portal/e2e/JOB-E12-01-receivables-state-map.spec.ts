@@ -82,5 +82,6 @@ test('E12-REQ-03 Finance finds one received payment in tab, list row and record 
   await page.goto(`/incoming-payments/${SEEDED_RECEIVED_PAYMENT_ID}`);
   const paymentHeader = page.getByTestId('record-header');
   await expect(paymentHeader).toBeVisible();
+  await expect(page.getByRole('main')).toHaveCount(1); // #2087: one main landmark, the shell's
   await expect(paymentHeader.locator('[data-slot="badge"]', { hasText: 'Diterima' })).toBeVisible();
 });

@@ -148,6 +148,7 @@
     "custodianFilterError": "Filter pemegang kas tidak dapat dimuat.",
     "projectFilterError": "Filter proyek tidak dapat dimuat.",
     "positionUnavailable": "Tidak tersedia",
+    "positionsLoading": "Memuat angka kas…",
     "rowLabel": "Buka {{project}}",
     "search": "Cari kas lapangan",
     "searchPlaceholder": "Cari kas lapangan…",

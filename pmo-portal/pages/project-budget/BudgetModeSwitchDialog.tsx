@@ -156,7 +156,7 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
               {t('projectDetail.budget.modeAssignmentsRequired', 'All fiscal-year assignments are required before switching modes.')}
             </p>
           )}
-          <TableFrame inset className="max-h-[42vh] overflow-auto">
+          <TableFrame inset role="region" tabIndex={0} aria-label={t('projectDetail.budget.modeLineReview', 'Budget line review')} className="max-h-[42vh] overflow-auto">
             <Table containerClassName="contents" className="min-w-full border-collapse text-sm" aria-label={t('projectDetail.budget.modeLineReview', 'Budget line review')}>
               <StickyTableHeader surface="muted" className="text-left text-sm text-muted-foreground">
                 <tr>

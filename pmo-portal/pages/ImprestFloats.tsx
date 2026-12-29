@@ -286,6 +286,8 @@ const ImprestFloatsPage: React.FC = () => {
       showing={!isPending && !listFailed ? { shown: rows.length, total: total ?? rows.length } : undefined}
       exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
+      {/* One announcement for the page: each pending money cell shows only "…" (#2087). */}
+      <span role="status" className="sr-only">{rows.length > 0 && positions.isPending ? t('imprest:list.positionsLoading', 'Loading cash figures…') : ''}</span>
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && listFailed && (
         <ListState variant="error" title={t('imprest:list.error', 'Site cash could not be loaded.')}

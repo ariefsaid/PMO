@@ -92,3 +92,12 @@ describe('AC-NBR-004 receipts list: revenue mode holds only the action cells', (
     expect(screen.getAllByText('Expected').length).toBeGreaterThan(0);
   });
 });
+
+it('#2087 titles the no-access list with a level one heading', () => {
+  render(
+    <ImpersonationProvider realRole="Engineer">
+      <MemoryRouter initialEntries={['/incoming-payments']}><ToastProvider><IncomingPayments /></ToastProvider></MemoryRouter>
+    </ImpersonationProvider>,
+  );
+  expect(screen.getByRole('heading', { level: 1, name: "You don't have access to Incoming Payments" })).toBeInTheDocument();
+});
