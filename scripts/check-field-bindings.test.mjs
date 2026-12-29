@@ -125,7 +125,8 @@ test('the live preference bindings prove each definition and the same two contro
     assert.equal(mounted.length, 2);
     assert.ok(mounted.every((r) => r.dependsOn.includes(ACCOUNT) && r.dependsOn.includes(DEFERRED)));
   }
-  assert.equal(result.records.find((r) => r.file === ACCOUNT && r.keys.includes('effectiveRole')).status, 'unknown');
+  // The two "view as" lists, access level and job role, are not preferences.
+  assert.deepEqual(result.records.filter((r) => r.file === ACCOUNT && !r.preference).map((r) => r.status), ['unknown', 'unknown']);
   assert.ok(!result.records.some((r) => r.file === DEFERRED || r.component === 'Menu.RadioItem' || r.component === 'SettingRow'));
 });
 
