@@ -9,6 +9,7 @@ import { axisTickStyle, tooltipContentStyle, tooltipLabelStyle } from '@/src/com
 import { usePermission } from '@/src/auth/usePermission';
 import { useWorkOrderRevenuePlan } from '@/src/hooks/useWorkOrderRevenuePlan';
 import { cardFigure, formatDay, formatIsoDay, formatNumberMax2, formatShortAmount, formatTableMoney } from '@/src/lib/format';
+import { isReadRefusal } from '@/src/lib/isReadRefusal';
 import { revenueGap } from '@/src/lib/revenuePlan';
 import { RevenuePlanModal } from './RevenuePlanModal';
 import { useAreaHelp } from './useAreaHelp';
@@ -34,7 +35,7 @@ export const RevenuePlanSection: React.FC<Props> = ({ workOrderId, woLabel, froz
   const data = q.data;
   const series = useMemo(() => (data?.series ?? []).map((p) => ({ date: p.date, plan: Number(p.cumPlan), actual: Number(p.cumActual) })), [data]);
   const figureState = q.isPending ? 'loading' : q.isError ? 'error' : 'value';
-  const allowed = (q.error as { code?: string } | null)?.code !== '42501';
+  const allowed = !isReadRefusal(q.error);
   const summaryEntries: PlanFigureEntry[] = allowed && (q.isPending || q.isError || data) ? [
     { key: 'revenueToDate', label: t('figures.plannedRevenueToDate', 'Planned revenue to date'), ...cardFigure(data?.hasPlan ? data.planToDate : null, data?.currency ?? ''), caption: data ? t('figures.planScheduleAsOf', 'Schedule as of {{date}}', { date: formatIsoDay(data.asOf) }) : t('figures.scheduleBasis', 'Revenue plan to date'), reason: data && !data.hasPlan ? t('noPlan', 'No plan entered') : undefined, state: figureState },
     { key: 'revenueTotal', label: t('figures.totalPlannedRevenue', 'Total planned revenue'), ...cardFigure(data?.hasPlan ? data.planTotal : null, data?.currency ?? ''), caption: t('figures.wholeSchedule', 'Entire schedule to completion'), reason: data && !data.hasPlan ? t('noPlan', 'No plan entered') : undefined, state: figureState },
@@ -42,7 +43,7 @@ export const RevenuePlanSection: React.FC<Props> = ({ workOrderId, woLabel, froz
   const inStrip = usePlanFigureReport('revenue', summaryEntries, () => void q.refetch());
 
   if (q.isPending) return <RecordSection title={sectionTitle} data-testid="wo-page-revenue-plan"><ListState variant="loading" rows={3} /></RecordSection>;
-  if ((q.error as { code?: string } | null)?.code === '42501') {
+  if (isReadRefusal(q.error)) {
     return <RecordSection title={sectionTitle} data-testid="wo-page-revenue-plan"><p role="status" className="text-control text-muted-foreground">{t('restricted', 'The revenue plan is restricted for your role.')}</p></RecordSection>;
   }
   if (q.isError) {

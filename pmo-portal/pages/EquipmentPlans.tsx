@@ -14,6 +14,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ReasonLine } from '@/src/components/blocks/ReasonLine';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { BackBar } from '@/src/components/shell';
@@ -280,7 +281,9 @@ const PlanEditor: React.FC<{ projectId: string; month: string; plan: EquipmentPl
 const EquipmentPlansPage: React.FC = () => {
   const { t } = useTranslation('equipmentPlans');
   const navigate = useNavigate();
-  const isAdmin = usePermission()('manage', 'equipmentPlan');
+  const may = usePermission();
+  const isAdmin = may('manage', 'equipmentPlan');
+  const readsAll = may('view', 'equipmentPlanAll');
   const settings = useEquipmentPlanSettings();
   // The narrow picker read gives the same active projects as the full list; nothing reads it while the plan is off (#3757).
   const projectRows = useProjectPickerOptions(settings.data?.enabled === true);
@@ -319,7 +322,10 @@ const EquipmentPlansPage: React.FC = () => {
             {plans.isError && <ListState variant="error" title={t('loadError', 'The plans could not be loaded.')} onRetry={() => void plans.refetch()} />}
             {projectId && plans.data && (
               <>
-                {!plan && <p className="text-muted-foreground">{t('noPlan', 'No plan for this project and month yet.')}</p>}
+                {/* A role that does not read every plan cannot tell "none" from "not yours" (#3845). */}
+                {!plan && (readsAll
+                  ? <p className="text-muted-foreground">{t('noPlan', 'No plan for this project and month yet.')}</p>
+                  : <ReasonLine>{t('noPlanVisible', 'No plan is visible to you for this project and month. You see plans you made and plans of projects where you raised a purchase.')}</ReasonLine>)}
                 <PlanEditor key={`${projectId}:${month}:${plan?.id ?? 'new'}:${plan?.status ?? ''}:${plan?.lines.length ?? 0}`} projectId={projectId} month={month} plan={plan} />
               </>
             )}

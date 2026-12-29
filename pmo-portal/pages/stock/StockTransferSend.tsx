@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { personOption } from '@/src/lib/personLabel';
+import { personLabel, personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +27,7 @@ import { useTransferRefresh, useTransferSettings, useDestinationSupervisor } fro
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { isPositiveDecimal, isWholeQuantity, readQuantity, typedQuantityText } from '@/src/lib/stockFormat';
 import { classifyReadError } from '@/src/lib/analytics/openAttribution';
-import { defaultReceiver, receiverCandidates } from '@/src/lib/stockReceivers';
+import { defaultReceiver, excludedReceiver, receiverCandidates } from '@/src/lib/stockReceivers';
 import { stockTransfersRepository } from '@/src/lib/repositories/stockTransfers';
 
 interface LineState { key: number; itemId: string | null; quantity: string }
@@ -97,6 +97,16 @@ const StockTransferSend: React.FC = () => {
     .filter((p) => !keepersOnly || (keepers.data ?? []).some((k) => k.warehouse_id === to && k.user_id === p.id)), [profiles.data, keepers.data, to, me, keepersOnly, supervisor.data]);
   const receiverValue = receiver ?? defaultReceiver(candidates, supervisor.data);
   const receiverChoices = useMemo(() => candidates.map((p) => ({ ...personOption(p), wrapLabel: true })), [candidates]);
+  // #3845: a typed name that is not offered says why. The people are already read; this reads nothing more.
+  const receiverEmpty = (query: string) => {
+    if (!profiles.data || !keepers.data) return undefined;
+    if (keepersOnly) return t('transfers.receiverKeepersOnly', 'As a site supervisor you send to a keeper of the destination.');
+    if (!query.trim()) return undefined;
+    const excluded = to ? excludedReceiver(profiles.data, candidates, me ?? '', query) : undefined;
+    return excluded
+      ? t('transfers.receiverExcluded', '{{name}} is not a keeper of the destination and has no field account, so cannot be chosen.', { name: personLabel(excluded) })
+      : t('transfers.receiverNoMatch', 'No person matches “{{query}}”. The receiver must keep the destination or hold a field account.', { query: query.trim() });
+  };
   // Item and unit details: say so while they load, offer one Retry for only the failed idle reads, never submit or touch the draft.
   const detailsFailed = [items, units].filter((q) => q.isError);
   const detailsPending = items.isPending || units.isPending;
@@ -212,7 +222,7 @@ const StockTransferSend: React.FC = () => {
             </FormGrid>
             <Combobox searchSurface="person-picker" module="stock" label={t('transfers.receiver')} noun="person" value={receiverValue || null}
               selectedOption={receiverValue ? receiverChoices.find((o) => o.value === receiverValue) ?? null : null}
-              onChange={setReceiver} clearable onClear={() => setReceiver('')} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')}
+              onChange={setReceiver} clearable onClear={() => setReceiver('')} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')} emptyMessage={receiverEmpty}
               loadOptions={() => Promise.resolve(receiverChoices)} />
           </div>
         </FormSection>

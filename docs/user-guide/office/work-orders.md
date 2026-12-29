@@ -91,6 +91,10 @@ project.
 | *Not yet numbered* in place of a number | The order is still a Draft. Issue it to give it its number. |
 | *Cost and plan are hidden for your role.* | Your role cannot read prices. Ask an administrator for access. |
 | A section fails to load | Use that section's retry button. Other sections keep working. |
+| *Your role does not see …* | Retrying does not help, because your role does not read that part. Ask an admin for access. |
+| The **Responsible person** has no picker | Only Admin, Executive, Project Manager and Finance name the site engineer. |
+| A close-out item has no **Update** button | The line under the item names who completes it. Items are completed only while the order is **Issued**. |
+| *“…” did not open* at the top of the **Contract** tab | A link asked for an action you cannot do now. The line says whether it is your role, the status of the order or a setting. Close it with **×**. |
 | *No contract lines are allocated to this work order yet.* | Allocate contract lines with **Allocate contract lines** in the row menu on the project's **Work order** tab. |
 | No **Issue work order** button on a Draft | Your role cannot issue, or the order cannot be issued yet. The server decides, and its refusal message names the remedy. Usually a different person must do the step. |
 ## Bahasa Indonesia
@@ -193,5 +197,9 @@ mengembalikan Anda ke proyek.
 | *Belum bernomor* menggantikan nomor | Pesanan masih Draf. Terbitkan untuk memberinya nomor. |
 | *Biaya dan rencana disembunyikan untuk peran Anda.* | Peran Anda tidak dapat membaca harga. Minta akses kepada administrator. |
 | Satu bagian gagal dimuat | Gunakan tombol coba lagi pada bagian itu. Bagian lain tetap berjalan. |
+| *Peran Anda tidak melihat …* | Mencoba lagi tidak membantu, karena peran Anda tidak membaca bagian itu. Minta akses ke admin. |
+| **Penanggung jawab** tidak punya pilihan | Hanya Admin, Eksekutif, Manajer Proyek dan Finance yang menunjuk insinyur lapangan. |
+| Butir penutupan tidak punya tombol **Perbarui** | Baris di bawah butir menyebut siapa yang menyelesaikannya. Butir hanya diisi selagi pesanan berstatus **Diterbitkan**. |
+| *“…” tidak dibuka* di bagian atas tab **Kontrak** | Tautan meminta tindakan yang belum dapat Anda lakukan. Baris itu menyebut penyebabnya: peran Anda, status pesanan, atau pengaturan. Tutup dengan **×**. |
 | *Belum ada baris kontrak yang dialokasikan ke perintah kerja ini.* | Alokasikan baris kontrak dengan **Alokasikan baris kontrak** di menu baris pada tab **Perintah kerja** proyek. |
 | Tidak ada tombol **Terbitkan Perintah kerja** pada Draf | Peran Anda tidak dapat menerbitkan, atau pesanan belum dapat diterbitkan. Server yang memutuskan, dan pesan penolakannya menyebut jalan keluarnya. Biasanya orang lain yang harus melakukan langkah itu. |

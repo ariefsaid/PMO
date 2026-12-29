@@ -12,6 +12,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { menuPopupOrigin } from '@/src/lib/ui/menuStyles';
 import { MenuOnDemand } from '@/src/components/blocks/MenuOnDemand';
+import { MenuReason } from './MenuReason';
 import { useOverlayPortalContainer } from '@/src/hooks/useOverlayPortalContainer';
 
 export interface RowMenuItem {
@@ -26,9 +27,11 @@ export interface RowMenuItem {
  * Overflow row actions menu on Base UI Menu (focus, roving keys, dismissal, flip/clamp positioning come from the
  * library). Default trigger is a quiet ⋯ glyph; when `label` is passed it is a small outline button showing that text
  * (e.g. "Link…") — exported as `MenuButton` for one labelled action per row; `ariaLabel` names the trigger for its row.
+ * `reason` says at the foot of the menu why it holds fewer actions than the person may expect.
  */
-export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel?: string; onOpenChange?: (open: boolean) => void }> = ({ items, label, ariaLabel, onOpenChange }) => {
+export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel?: string; onOpenChange?: (open: boolean) => void; reason?: string }> = ({ items, label, ariaLabel, onOpenChange, reason }) => {
   const { t } = useTranslation('projects');
+  const reasonId = React.useId();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const portalContainer = useOverlayPortalContainer(rootRef);
   const trigger = {
@@ -59,7 +62,7 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel
           {/* The toast stack is pinned to z-index 1000 (Toaster style) and may overlap the bottom row; keep row actions above it. */}
           {/* Inside a drawer a mouse press here would start the drawer's swipe, which takes the click from the item (#3851). */}
           <Menu.Positioner data-base-ui-swipe-ignore side="bottom" align="end" sideOffset={4} collisionPadding={16} style={{ zIndex: 1010 }}>
-            <Menu.Popup className="popup-anim z-50 min-w-32 origin-(--transform-origin) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none" style={menuPopupOrigin}>
+            <Menu.Popup aria-describedby={reason ? reasonId : undefined} className="popup-anim z-50 min-w-32 origin-(--transform-origin) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none" style={menuPopupOrigin}>
               {items.map((item, i) => {
                 // Spatially separate the first danger item from the non-danger items above it.
                 const needsSep = item.danger && i > 0 && !items[i - 1].danger;
@@ -78,6 +81,7 @@ export const RowMenu: React.FC<{ items: RowMenuItem[]; label?: string; ariaLabel
                   </React.Fragment>
                 );
               })}
+              {reason && <MenuReason id={reasonId}>{reason}</MenuReason>}
             </Menu.Popup>
           </Menu.Positioner>
         </DropdownMenuPortal>
