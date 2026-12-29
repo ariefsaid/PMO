@@ -70,6 +70,12 @@ vi.mock('@/src/components/blocks/Toast', async (importOriginal) => {
   return { ...real, useToast: () => ({ toast: h.toast }) };
 });
 
+const claimSteps = vi.hoisted(() => ({ trace: vi.fn() }));
+vi.mock('@/src/lib/repositories', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/src/lib/repositories')>();
+  return { ...real, repositories: { ...real.repositories, billingStages: { trace: claimSteps.trace } } };
+});
+
 import IncomingPayments from '../IncomingPayments';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n } from '@/test/financeI18nTestInstance';
@@ -465,6 +471,35 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     expect(h.createPaymentMutate).toHaveBeenCalledWith(expect.objectContaining({
       salesInvoiceId: 'si-1', paidAmount: 610_000, receivedAmount: 610_000, date: TODAY(),
     }));
+  });
+
+  describe('#3854 after a payment on a claim invoice', () => {
+    const step = (id: string, completedOn: string | null) => ({ id, position: 1, name: id, completedOn, skippedOn: null, documents: [] });
+    const pay = async () => {
+      const claimInvoice = { ...openInvoice, project_id: 'p-1' };
+      h.invoices.data = [claimInvoice];
+      h.invoices.refetch.mockResolvedValueOnce({ data: [{ ...claimInvoice, status: 'Paid', erp_outstanding_amount: 0 }] });
+      const user = userEvent.setup();
+      renderPage();
+      await pickInvoice(user);
+      await user.click(screen.getByRole('button', { name: 'Record payment' }));
+      await waitFor(() => expect(h.toast).toHaveBeenCalled());
+      return h.toast.mock.calls.at(-1);
+    };
+    it('says the claim left the billing board and where its open steps are', async () => {
+      claimSteps.trace.mockResolvedValue({ stages: [step('a', '2026-10-01'), step('b', null), step('c', null)], retention: null, deadline: null });
+      expect(await pay()).toEqual(['Payment received. INV-2610070001 is now Paid.',
+        "The claim is no longer on the billing board. Its 2 open steps are on the claim, in the project's Contract tab.", 'success']);
+      expect(claimSteps.trace).toHaveBeenCalledWith('si-1', 'p-1');
+    });
+    it('says nothing more when every step is done, or the invoice is not from a claim', async () => {
+      claimSteps.trace.mockResolvedValue({ stages: [step('a', '2026-10-01')], retention: null, deadline: null });
+      expect(await pay()).toEqual(['Payment received. INV-2610070001 is now Paid.', undefined, 'success']);
+    });
+    it('still confirms the payment when the steps cannot be read', async () => {
+      claimSteps.trace.mockRejectedValue(new Error('offline'));
+      expect(await pay()).toEqual(['Payment received. INV-2610070001 is now Paid.', undefined, 'success']);
+    });
   });
 
   it('#3139 after a payment on a PMO invoice, the confirmation names the invoice and its new status', async () => {

@@ -28,6 +28,7 @@ import { statusVariantOf } from '@/src/lib/status/statusMap';
 import { useRevenueMode } from '@/src/hooks/useRevenueMode';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
+import { useClaimMovedNote } from '@/src/hooks/useBillingStages';
 import { odooOwnsRevenueTier } from '@/src/lib/adapterSeam/odoo/ownership';
 import { invoiceNumber, isPartlyPaid, receiptNumber } from '@/src/lib/revenue/nativeInvoice';
 import { salesInvoiceStatusLabel } from './sales-invoices/salesInvoiceListModel';
@@ -114,6 +115,7 @@ const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = fals
     setQueryValue('status', next === 'All' ? '' : next);
   };
 
+  const claimMovedNote = useClaimMovedNote();
   const [formOpen, setFormOpen] = useState(false);
   const [initialInvoiceId, setInitialInvoiceId] = useState<string | undefined>();
   const [cancelTarget, setCancelTarget] = useState<IncomingPaymentRow | null>(null);
@@ -543,12 +545,13 @@ const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = fals
             const paidInvoice = native && input.salesInvoiceId
               ? (await Promise.resolve(refetchInvoiceList()).catch(() => null))?.data?.find((inv) => inv.id === input.salesInvoiceId && inv.pmo_native)
               : undefined;
+            const movedNote = await claimMovedNote(paidInvoice ?? (invoiceList ?? []).find((inv) => inv.id === input.salesInvoiceId));
             toast(paidInvoice
               ? t('finance:receipts.createdOnInvoice', 'Payment received. {{invoice}} is now {{status}}.', {
                 invoice: invoiceNumber(paidInvoice) ?? '',
                 status: salesInvoiceStatusLabel(isPartlyPaid(paidInvoice) ? 'PartlyPaid' : paidInvoice.status, (key, fallback) => t(key, fallback)),
               })
-              : t('financeCopy.paymentCreated', 'Payment created'), undefined, 'success');
+              : t('financeCopy.paymentCreated', 'Payment created'), movedNote, 'success');
             if (paidInvoice && initialInvoiceId === paidInvoice.id) onPaidFromInvoice?.();
           }}
         />

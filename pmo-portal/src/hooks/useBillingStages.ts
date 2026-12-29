@@ -106,6 +106,25 @@ export function useRetentionReleases(claimId: string, projectId: string) {
 }
 
 /**
+ * #3854: an invoiced claim is no longer on the billing board. While it still has open steps, this says where they are.
+ * Undefined when the invoice is not a claim's (a claim's invoice carries the claim's id), no step is open, or the steps cannot be read.
+ */
+export function useClaimMovedNote() {
+  const qc = useQueryClient();
+  const orgId = useAuth().currentUser?.org_id;
+  const { t } = useTranslation('finance');
+  return async (invoice: { id: string; project_id: string | null } | undefined): Promise<string | undefined> => {
+    if (!invoice?.project_id) return undefined;
+    const trace = await qc.fetchQuery({ ...claimBillingTraceQuery(orgId, invoice.id, invoice.project_id), staleTime: 0 }).catch(() => null);
+    const open = trace?.stages.filter((s) => !s.completedOn && !s.skippedOn).length ?? 0;
+    return open > 0
+      ? t('finance:receipts.claimMoved', { count: open, defaultValue_one: "The claim is no longer on the billing board. Its open step is on the claim, in the project's Contract tab.",
+        defaultValue_other: "The claim is no longer on the billing board. Its {{count}} open steps are on the claim, in the project's Contract tab." })
+      : undefined;
+  };
+}
+
+/**
  * #3151: the raise refusal names the stages the invoice still waits for, read fresh when the database refuses (it decides).
  * Falls back to the general sentence when the stages cannot be read.
  */

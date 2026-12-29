@@ -331,6 +331,8 @@
       "receiptNotApplicable": "Pembayaran ini tidak bisa diterapkan lagi. Mungkin sudah dibatalkan.",
       "requestIdReused": "Permintaan ini sudah dipakai untuk pembayaran lain. Tutup jendela ini dan mulai lagi."
     },
+    "claimMoved_one": "Klaim ini tidak lagi ada di papan penagihan. {{count}} langkah yang belum selesai ada pada klaim, di tab Kontrak proyek.",
+    "claimMoved_other": "Klaim ini tidak lagi ada di papan penagihan. {{count}} langkah yang belum selesai ada pada klaim, di tab Kontrak proyek.",
     "createdOnInvoice": "Pembayaran diterima. {{invoice}} kini berstatus {{status}}."
   },
   "statements": {

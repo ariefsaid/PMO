@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
@@ -121,9 +122,10 @@ import { latestPickableDay } from '@/test/dateField';
 const EN_LOCALE = { locale: 'en', numberLocale: 'en-US', timezone: 'UTC' };
 const ID_LOCALE = { locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' };
 
+const queryClient = new QueryClient();
 const renderPage = () =>
   render(
-    <FinanceI18nTestProvider>
+    <QueryClientProvider client={queryClient}><FinanceI18nTestProvider>
       <ImpersonationProvider realRole="Finance">
         <MemoryRouter>
           <ToastProvider>
@@ -131,7 +133,7 @@ const renderPage = () =>
           </ToastProvider>
         </MemoryRouter>
       </ImpersonationProvider>
-    </FinanceI18nTestProvider>,
+    </FinanceI18nTestProvider></QueryClientProvider>,
   );
 
 async function openForm(user: ReturnType<typeof userEvent.setup>) {
@@ -754,7 +756,7 @@ describe('IncomingPayments — a Finance user can actually record a receipt (BLO
     await pick(user, 'Customer', 'Acme Energy');
     await pick(user, /Sales Invoice/, 'SI-ACME');
     hoisted.invoicesState.data = [invoice({ id: 'si-a', si_number: 'SI-ACME', customer_id: 'cust-2', pmo_native: true })];
-    view.rerender(<FinanceI18nTestProvider><ImpersonationProvider realRole="Finance"><MemoryRouter><ToastProvider><IncomingPayments /></ToastProvider></MemoryRouter></ImpersonationProvider></FinanceI18nTestProvider>);
+    view.rerender(<QueryClientProvider client={queryClient}><FinanceI18nTestProvider><ImpersonationProvider realRole="Finance"><MemoryRouter><ToastProvider><IncomingPayments /></ToastProvider></MemoryRouter></ImpersonationProvider></FinanceI18nTestProvider></QueryClientProvider>);
     await user.click(screen.getByRole('button', { name: 'Record payment' }));
     expect(hoisted.createPaymentMutate).not.toHaveBeenCalled();
     expect(screen.getAllByText(/choose the invoice this receipt settles/i).length).toBeGreaterThan(0);

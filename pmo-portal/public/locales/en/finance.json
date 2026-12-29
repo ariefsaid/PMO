@@ -328,6 +328,8 @@
       "receiptNotApplicable": "This payment can no longer be applied. It may have been cancelled.",
       "requestIdReused": "This request was already used for a different payment. Close this window and start again."
     },
+    "claimMoved_one": "The claim is no longer on the billing board. Its open step is on the claim, in the project's Contract tab.",
+    "claimMoved_other": "The claim is no longer on the billing board. Its {{count}} open steps are on the claim, in the project's Contract tab.",
     "createdOnInvoice": "Payment received. {{invoice}} is now {{status}}."
   },
   "statements": {
