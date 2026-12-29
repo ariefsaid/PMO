@@ -114,6 +114,8 @@ export interface ProjectDetailHeaderProps {
   editValueRequest?: number;
   /** Opens the phase planner on the Overview; absent on a deal, which has no running phases. */
   onUpdatePhases?: () => void;
+  /** Each new count returns the focus to "Update phases", or to the menu that holds it. */
+  phasesFocusRequest?: number;
   /** The project's incident register, offered in the header menu when the organisation has incidents. */
   incidentsHref?: string;
   /** Show the health pill beside the lifecycle pill, and say whether the page is still starting its reads (#2133). */
@@ -321,6 +323,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   compact = false,
   editValueRequest = 0,
   onUpdatePhases,
+  phasesFocusRequest = 0,
   incidentsHref,
   healthReads,
   holder,
@@ -342,7 +345,12 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const phone = !useIsDesktop(640);
   const detailsPopupRef = useRef<HTMLDivElement>(null);
   const headerAnchorRef = useRef<HTMLDivElement>(null);
+  const phasesButtonRef = useRef<HTMLButtonElement>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  useEffect(() => {
+    if (!phasesFocusRequest) return;
+    (phasesButtonRef.current ?? headerAnchorRef.current?.querySelector<HTMLElement>('button[aria-haspopup="menu"]'))?.focus();
+  }, [phasesFocusRequest]);
 
   // The page's state verb (Raise invoice, Chase payment) can render nothing: only a button that is actually
   // there takes the one filled slot; otherwise Edit does.
@@ -619,7 +627,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // Phone keeps the header to one row: Edit moves into the menu there.
   // A delivery project's own verb is "Update phases" (owner, 2026-12-23): it takes the filled slot, and Edit the menu.
   const phasesButton = canEdit && onUpdatePhases && !primaryRendered ? (
-    <Button variant="primary" size="sm" className="touch-target w-full sm:w-auto" onClick={onUpdatePhases}>
+    <Button ref={phasesButtonRef} variant="primary" size="sm" className="touch-target w-full sm:w-auto" onClick={onUpdatePhases}>
       <Icon name="pencil" />{t('projectDetail.delivery.manage', 'Update phases')}
     </Button>
   ) : undefined;

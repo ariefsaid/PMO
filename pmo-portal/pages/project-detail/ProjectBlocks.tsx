@@ -1,8 +1,8 @@
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { scrollBehavior } from '@/src/lib/motion';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FigureHiddenLine, ProgressBar, TaxBasisLabel, useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
@@ -452,8 +452,15 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
 /* ── Delivery: phase progress, dated task work, and phase planning ────────────────────────── */
 
 
-/** The header's "Update phases": `requested` opens the planner once, `onOpened` clears the request. */
-export interface PhasePlannerRequest { requested: boolean; onOpened: () => void }
+/** The header's "Update phases": `requested` opens the planner once, `onOpened` clears the request, `onClosed` returns the focus to it. */
+export interface PhasePlannerRequest { requested: boolean; onOpened: () => void; onClosed?: () => void }
+
+/** Bring one element of the page under its top bar. Only the page scrolls: scrollIntoView also moves the app frame around it, which hides the phone's bottom bar. */
+const scrollPageTo = (element: HTMLElement | null | undefined, behavior: ScrollBehavior) => {
+  const page = element?.closest('main');
+  if (element && page) page.scrollBy?.({ top: element.getBoundingClientRect().top - page.getBoundingClientRect().top - 88, behavior });
+};
+const phaseRow = (id: string | null) => (id ? document.querySelector<HTMLElement>(`[data-phase-id="${CSS.escape(id)}"]`) : null);
 
 const DeliveryBlockView: React.FC<{ projectId: string; isPipeline?: boolean; /** The page header holds "Update phases" and asks for the planner here. */ planner?: PhasePlannerRequest; children?: React.ReactNode }> = ({ projectId, isPipeline = false, planner, children }) => {
   const { t } = useTranslation('project');
@@ -480,17 +487,39 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; planner?
   // #2088: phase lateness is judged against the organization's business day, never the UTC day.
   const today = useOrgToday();
   const [managing, setManaging] = useState(false);
-  const { requested = false, onOpened } = planner ?? {};
+  const { requested = false, onOpened, onClosed } = planner ?? {};
+  const q = useMilestones(projectId);
+  // #3592: the calendar opens one phase here (?open=). It comes into view with the focus, once, and stays in view in the form.
+  const [searchParams] = useSearchParams();
+  const asked = searchParams.get('open');
+  const openedPhase = asked && q.data?.some((milestone) => milestone.id === asked) ? asked : null;
+  const landed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!openedPhase || landed.current === openedPhase) return;
+    // After the shell has moved the focus to the page on a change of route.
+    const timer = window.setTimeout(() => {
+      const row = phaseRow(openedPhase);
+      if (!row) return;
+      landed.current = openedPhase;
+      row.tabIndex = -1;
+      row.focus({ preventScroll: true });
+      scrollPageTo(row, 'instant');
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [openedPhase]);
   useEffect(() => {
     if (!requested) return;
     setManaging(true);
-    // Only the page scrolls: scrollIntoView also moves the app frame around it, which hides the phone's bottom bar.
-    const heading = document.getElementById('pd-delivery');
-    const page = heading?.closest('main');
-    if (heading && page) page.scrollBy?.({ top: heading.getBoundingClientRect().top - page.getBoundingClientRect().top - 88, behavior: scrollBehavior() });
+    scrollPageTo(document.getElementById('pd-delivery'), scrollBehavior());
     onOpened?.();
   }, [requested, onOpened]);
-  const q = useMilestones(projectId);
+  useEffect(() => { if (managing) scrollPageTo(phaseRow(openedPhase), scrollBehavior()); }, [managing, openedPhase]);
+  // Closing the form draws the block again without its Done button: the focus goes to the button that opens it.
+  const manageRef = useRef<HTMLSpanElement>(null);
+  const toggleManaging = useCallback(() => {
+    setManaging((open) => !open);
+    if (managing) window.setTimeout(() => { if (onClosed) onClosed(); else manageRef.current?.querySelector('button')?.focus(); }, 0);
+  }, [managing, onClosed]);
   const phases = useHeldFailure(q.isError, q.isPending, { identity: projectId, fetching: q.isFetching });
   const tasks = useTasks(projectId);
   // #2807: a phase's task count reads each piece of work once (a parent is a roll-up of its subtasks).
@@ -498,9 +527,9 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; planner?
   // Task-derived figures (task counts, blocked links) stay unknown until the task read has answered.
   const tasksKnown = !tasks.isPending && !tasks.isError && tasks.data !== undefined;
   const manage = may('edit', 'project') && (
-    <BlockAction onClick={() => setManaging((m) => !m)} expanded={managing}>
+    <span ref={manageRef}><BlockAction onClick={toggleManaging} expanded={managing}>
       {managing ? t('projectDetail.delivery.doneManaging', 'Done') : t('projectDetail.delivery.manage', 'Update phases')}
-    </BlockAction>
+    </BlockAction></span>
   );
   // L10: the task Gantt lives on Tasks › Timeline; the Overview keeps phases and links there.
   const action = (
@@ -574,7 +603,7 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; planner?
             const pct = completionPct(milestone.effective_pct);
             const lateDays = lateDaysOf(milestone);
             return (
-              <div role="row" key={milestone.id} className={cn(PHASE_GRID, 'border-b border-border/70 py-2.5 last:border-b-0')}>
+              <div role="row" key={milestone.id} data-phase-id={milestone.id} className={cn(PHASE_GRID, 'outline-none focus-visible:ring-2 focus-visible:ring-ring border-b border-border/70 py-2.5 last:border-b-0')}>
                 <span role="cell" className={cn('min-w-0 break-words text-foreground max-md:col-span-1', milestone.id === current?.id ? 'font-medium' : 'font-normal')}>
                   {milestone.name}{' '}
                   <span className="whitespace-nowrap text-control font-normal text-muted-foreground max-md:hidden">{t('projectDetail.milestones.weightShare', '{{pct}}% of project', { pct: String(weightShare) })}</span>

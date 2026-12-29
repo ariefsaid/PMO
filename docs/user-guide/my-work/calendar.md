@@ -25,7 +25,9 @@ on that day.
    **Agenda** with only the late items; the **Late** chip removes that filter.
 5. Choose a task or a phase. A panel opens with its facts: **Due**, **Start**, **Assigned to**,
    and its status. **Open task** opens the task on its project's tasks page. **Open phase** opens
-   the project's timeline.
+   the project's timeline at that phase. On a phone it opens the phase on the project's
+   **Overview**, where **Update phases** changes its date. Back returns to the day and the item
+   you chose.
 6. To reschedule, drag a task to another day, or, in the panel, type a date in **Move the due date
    to** and choose **Move to [date]**. A confirmation, **Move task due date?**, says "[task] will
    move from [old date] to [new date]. The current due date will be replaced." Choose **Move
