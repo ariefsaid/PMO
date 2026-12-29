@@ -13,20 +13,21 @@ export async function seedSession(email: string, password = SEED_PASSWORD) {
   return client;
 }
 
-/** Disposable job actors use the same session replay as seed actors, without a login-screen redirect race. */
-export async function signInJourneyActor(page: Page, email: string, password: string) {
+/** Disposable job actors use the same session replay as seed actors, without a login-screen redirect race.
+ *  A journey that starts on one page passes its `path`, which saves the dashboard boot (#2959). */
+export async function signInJourneyActor(page: Page, email: string, password: string, path = '/') {
   const client = await seedSession(email, password);
   const { data, error } = await client.auth.getSession();
   if (error || !data.session) throw error ?? new Error('Journey actor has no session');
   const storageKey = `sb-${new URL(requireMatchingLocalSupabaseUrls(undefined, undefined)).hostname.split('.')[0]}-auth-token`;
-  const path = '**/__journey_session';
-  await page.route(path, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html></html>' }));
-  try { await page.goto('/__journey_session'); } finally { await page.unroute(path); }
+  const blank = '**/__journey_session';
+  await page.route(blank, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html></html>' }));
+  try { await page.goto('/__journey_session'); } finally { await page.unroute(blank); }
   await page.evaluate(({ key, session }) => {
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem(key, JSON.stringify(session));
   }, { key: storageKey, session: data.session });
-  await page.goto('/');
-  await expect(page).toHaveURL(/\/$/);
+  await page.goto(path);
+  await expect(page).toHaveURL(path === '/' ? /\/$/ : (url) => url.pathname === path);
 }

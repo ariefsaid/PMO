@@ -2,6 +2,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dropProject, need, ok, ORG_ID, ownProject, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
+import { signInJourneyActor } from './support/seedSession';
 
 function picker(form: Locator, label: string) {
   return form.getByRole('combobox', { name: label, exact: true });
@@ -124,6 +125,28 @@ async function openTaskForm(page: Page, name: string, action: 'Edit' | 'Add subt
   return page.getByRole('dialog', { name: 'Edit task', exact: true });
 }
 
+test('JOB-3551 Project Manager finds the project by name and opens its tasks', async ({ page }) => {
+  const svc = serviceClient('JOB-3551 project tasks');
+  const run = runId('open-3551');
+  const pm = await roleJobUser(svc, 'project_manager', run);
+  const project = `${run} project`;
+  const name = `${run} task`;
+  let projectId: string | undefined;
+  try {
+    projectId = await ownProject(svc, project, pm.id);
+    ok('task setup', await svc.from('tasks').insert({ org_id: ORG_ID, project_id: projectId, name, status: 'To Do', assignee_id: pm.id }));
+    await pm.signIn(page);
+    await openProjectTasks(page, project);
+    await expect(page.getByRole('button', { name: `Open task ${name}`, exact: true })).toBeVisible();
+  } finally {
+    try {
+      if (projectId) await dropProject(svc, projectId);
+    } finally {
+      await pm.cleanup();
+    }
+  }
+});
+
 test('JOB-3551 Project Manager clears the four task links and reopens the saved edit', async ({ page }) => {
   const svc = serviceClient('JOB-3551 task links');
   const run = runId('tasks-3551');
@@ -153,8 +176,7 @@ test('JOB-3551 Project Manager clears the four task links and reopens the saved 
       milestone_id: phaseId, task_group_id: groupId, work_order_id: orderId, assignee_id: pm.id,
     }));
 
-    await pm.signIn(page);
-    await openProjectTasks(page, project);
+    await signInJourneyActor(page, pm.email, pm.password, `/projects/${projectId}/tasks`);
     const form = await openTaskForm(page, name, 'Edit');
     const links = [
       { label: 'Phase', selected: phaseName, empty: 'No phase', clear: 'Clear phase' },
@@ -236,8 +258,7 @@ test('JOB-3551 Project Manager retries a subtask assignee read and saves the typ
         json: { code: 'TEST_READ_FAILED', message: 'The people lookup is temporarily unavailable' },
       });
     });
-    await pm.signIn(page);
-    await openProjectTasks(page, project);
+    await signInJourneyActor(page, pm.email, pm.password, `/projects/${projectId}/tasks`);
     const form = await openTaskForm(page, parent, 'Add subtask');
     const subtasks = form.getByRole('group', { name: 'Subtasks', exact: true });
     const childName = subtasks.getByRole('textbox', { name: 'Subtask name', exact: true });
