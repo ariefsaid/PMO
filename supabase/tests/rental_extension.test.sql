@@ -4,7 +4,15 @@
 -- Migrations under test: 1350, 1351, 1352. Every denial asserts errcode AND message.
 begin;
 create extension if not exists pgtap;
-select plan(20);
+select plan(21);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('26972000-0000-0000-0000-00000000000a', 'PTE Org',       'IDR', 'Asia/Jakarta'),
@@ -60,6 +68,7 @@ select is((select count(*)::int from procurement_items where procurement_id = '2
 -- AC-PTR-009 order and overlap
 select throws_ok($$ select public.extend_rental_procurement('26972000-0000-0000-0000-000000000e02', '26972000-0000-0000-0000-000000000a01', '2026-01-31', '2026-02-10') $$, '22023',
   'PTYPE_EXT_ORDER: the extension must start after 2026-01-31 (the end of the rental it extends)', 'AC-PTR-009 starting on the original''s last day is refused');
+select is(pg_temp.refusal_figures($$ select public.extend_rental_procurement('26972000-0000-0000-0000-000000000e02', '26972000-0000-0000-0000-000000000a01', '2026-01-31', '2026-02-10') $$), '{"date": "2026-01-31"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select throws_ok($$ select public.extend_rental_procurement('26972000-0000-0000-0000-000000000e03', '26972000-0000-0000-0000-000000000a01', '2026-02-15', '2026-03-15') $$, '22023',
   'PTYPE_EXT_OVERLAP: another extension of this rental already covers part of that period', 'AC-PTR-009 overlapping a sibling extension is refused');
 select lives_ok($$ select public.extend_rental_procurement('26972000-0000-0000-0000-000000000e04', '26972000-0000-0000-0000-000000000e01', '2026-03-01', '2026-03-31') $$,

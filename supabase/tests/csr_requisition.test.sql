@@ -8,7 +8,15 @@
 -- without the action is refused, reads follow the material-request audience · FR-CSR-001/005 create + idempotency.
 begin;
 create extension if not exists pgtap;
-select plan(46);
+select plan(47);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('25850000-0000-0000-0000-00000000020a', 'CSR Req Org', 'IDR', 'Asia/Jakarta'),
@@ -138,6 +146,7 @@ insert into t_ids values ('l1', (select id from client_requisition_lines where r
 select lives_ok($$ select public.csr_record_reservation((select v from t_ids where k = 'l1'), 60, 'CL-RSV-1', current_date, 'first batch') $$, 'FR-CSR-006 a Project Manager records a reservation');
 select throws_ok($$ select public.csr_record_reservation((select v from t_ids where k = 'l1'), 41, 'CL-RSV-2') $$, 'P0001',
   'CSR_OVER_REQUESTED: Reserved would exceed requested by 1', 'AC-CSR-004 a reservation taking reserved to 101 is refused, naming the excess');
+select is(pg_temp.refusal_figures($$ select public.csr_record_reservation((select v from t_ids where k = 'l1'), 41, 'CL-RSV-2') $$), '{"n": "1"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select lives_ok($$ select public.csr_record_reservation((select v from t_ids where k = 'l1'), 40, 'CL-RSV-2') $$, 'AC-CSR-004 a reservation taking reserved to exactly 100 is accepted');
 
 -- ── AC-CSR-015 notification of the creator ────────────────────────────────────────────────────────────────────

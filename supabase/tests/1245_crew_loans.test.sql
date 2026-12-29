@@ -5,7 +5,15 @@
 -- setting crew_loans_enabled (on by default, Admin only).
 begin;
 create extension if not exists pgtap;
-select plan(49);
+select plan(50);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency) values
   ('27040000-0000-0000-0000-00000000000a', 'LOAN Org',       'IDR'),
@@ -179,6 +187,7 @@ select lives_ok($$ insert into crew_loans (id, worker_id, home_crew_id, host_cre
    '27040000-0000-0000-0000-000000000c02', pg_temp.d(-12), pg_temp.d(-10)) $$, 'a loan over days with no approved hours is accepted');
 select throws_ok($$ update crew_loans set valid_from = pg_temp.d(-20) where id = '27040000-0000-0000-0000-0000000001a4' $$,
   '23514', null, 'AC-LOAN-005 extending a loan over an approved day is refused');
+select is(pg_temp.refusal_figures($$ update crew_loans set valid_from = pg_temp.d(-20) where id = '27040000-0000-0000-0000-0000000001a4' $$), jsonb_build_object('date', to_char(pg_temp.d(-20), 'YYYY-MM-DD')), '#2745 the figures of this refusal are in its details');
 reset role;
 insert into attendance_days (org_id, worker_id, work_order_id, project_id, crew_id, work_date, status, hours, source, submitted_at)
   values ('27040000-0000-0000-0000-00000000000a', '27040000-0000-0000-0000-000000000f01', '27040000-0000-0000-0000-000000000402',

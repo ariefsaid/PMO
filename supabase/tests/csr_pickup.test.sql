@@ -11,7 +11,15 @@
 begin;
 create extension if not exists pgtap;
 create extension if not exists dblink;
-select plan(42);
+select plan(44);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('25850000-0000-0000-0000-00000000030a', 'CSR Pickup Org', 'IDR', 'Asia/Jakarta'),
@@ -130,6 +138,7 @@ select is((select string_agg(e.kind || ':' || e.quantity::text, ',' order by e.s
 select is(pg_temp._q($q$select count(*)::text from stock_documents where kind = 'receive' and org_id = '25850000-0000-0000-0000-00000000030a'$q$), '1', 'baseline: one receive exists');
 select throws_ok($$ select public.csr_record_pickup(pg_temp._ln('l1'), 21, '25850000-0000-0000-0000-000000003802') $$, 'P0001',
   'CSR_OVER_COLLECT: only 20 is still to collect', 'AC-CSR-006 a pickup of 21 against 20 still to collect is refused, naming the remainder');
+select is(pg_temp.refusal_figures($$ select public.csr_record_pickup(pg_temp._ln('l1'), 21, '25850000-0000-0000-0000-000000003802') $$), '{"n": "20"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select is(pg_temp._q($q$select count(*)::text from stock_documents where kind = 'receive' and org_id = '25850000-0000-0000-0000-00000000030a'$q$), '1', 'AC-CSR-006 and no stock document was written');
 select is((select count(*)::int from client_requisition_pickups where line_id = pg_temp._ln('l1')), 1, 'AC-CSR-006 nor a pickup row');
 select lives_ok($$ select public.csr_record_pickup(pg_temp._ln('l1'), 20, '25850000-0000-0000-0000-000000003802') $$, 'AC-CSR-006 a pickup of exactly 20 posts');
@@ -139,6 +148,7 @@ select public.csr_record_pickup(pg_temp._ln('l2'), 50, '25850000-0000-0000-0000-
 select pg_temp._as('25850000-0000-0000-0000-0000000003a3');
 select throws_ok($$ select public.csr_record_release(pg_temp._ln('l2'), 30, 'too much') $$, 'P0001',
   'CSR_RELEASE_BELOW_COLLECTED: a release of 30 would take reserved below the 50 already collected', 'AC-CSR-005 a release taking reserved below collected is refused');
+select is(pg_temp.refusal_figures($$ select public.csr_record_release(pg_temp._ln('l2'), 30, 'too much') $$), '{"n": "50"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select lives_ok($$ select public.csr_record_release(pg_temp._ln('l2'), 20, 'ok') $$, 'AC-CSR-005 a release of 20 is accepted');
 
 -- AC-CSR-007: concurrent pickups of 15 against 20: exactly one succeeds (serialised per line).

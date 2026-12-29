@@ -3,7 +3,15 @@
 -- The over-quantity block also covers a claim without a work order.
 begin;
 create extension if not exists pgtap;
-select plan(30);
+select plan(31);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 create function pg_temp.err(q text) returns text language plpgsql as $f$ begin execute q; return null; exception when others then return sqlerrm; end $f$;
 create function pg_temp.act_as(p text) returns void language sql as $f$ select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true) $f$;
 
@@ -90,6 +98,7 @@ update organizations set claim_quantity_over_cap = 'block' where id = '31110000-
 select pg_temp.act_as('31110000-0000-0000-0000-0000000000a1');
 select is(pg_temp.err($q$select create_progress_claim('31110000-0000-0000-0000-0000000000c1', 'progress', p_lines => '[{"boq_item_id":"31110000-0000-0000-0000-0000000000e1","quantity":40.001}]'::jsonb)$q$),
           'CLM_OVER_CONTRACT: only 40 m3 still claimable on this contract line (contract 100, already claimed 60); lower the quantity', 'on block, a claim over the contract quantity is refused');
+select is(pg_temp.refusal_figures($q$select create_progress_claim('31110000-0000-0000-0000-0000000000c1', 'progress', p_lines => '[{"boq_item_id":"31110000-0000-0000-0000-0000000000e1","quantity":40.001}]'::jsonb)$q$), '{"headroom": "40"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select is((select count(*)::int from progress_claims where withdrawn_at is null and kind = 'progress'), 1, 'the refused claim left no claim');
 select lives_ok($q$select create_progress_claim('31110000-0000-0000-0000-0000000000c1', 'progress', p_lines => '[{"boq_item_id":"31110000-0000-0000-0000-0000000000e1","quantity":40}]'::jsonb)$q$, 'on block, exactly the rest of the contract is allowed');
 select alike(pg_temp.err($q$select create_progress_claim('31110000-0000-0000-0000-0000000000c1', 'progress', p_lines => '[{"boq_item_id":"31110000-0000-0000-0000-0000000000e1","quantity":0.001}]'::jsonb)$q$), 'CLM\_OVER\_CONTRACT: only 0 m3%', 'and then nothing more');

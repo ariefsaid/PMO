@@ -7,7 +7,15 @@
 -- Every denial asserts the errcode AND the message, so a different gate moving in front cannot pass it.
 begin;
 create extension if not exists pgtap;
-select plan(51);
+select plan(52);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 -- ── Fixtures (written as the table owner) ─────────────────────────────────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone) values
@@ -90,6 +98,7 @@ select is((select count(*)::int from material_request_steps where request_id = (
 select pg_temp._as('25240000-0000-0000-0000-0000000000a3');
 select throws_ok($$ select public.mrq_decide_step((select v from t_ids where k = 'r1'), 2, 'approve') $$, 'P0001',
   'MRQ_OUT_OF_ORDER: step 2 is not the open step; steps are decided in order', 'AC-MRQ-002 step 2 before step 1 is refused');
+select is(pg_temp.refusal_figures($$ select public.mrq_decide_step((select v from t_ids where k = 'r1'), 2, 'approve') $$), '{"step": "2"}'::jsonb, '#2745 the figures of this refusal are in its details');
 -- …and the PM cannot take step 1 either: not their role.
 select throws_ok($$ select public.mrq_decide_step((select v from t_ids where k = 'r1'), 1, 'approve') $$, '42501',
   'MRQ_NOT_APPROVER: you do not hold this step''s role and stand in for no one who does today',
