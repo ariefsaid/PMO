@@ -1,5 +1,8 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { Role } from './AuthContext';
+import { baseLevelOf } from './builtInRoles';
+import { isViewAsJobRole } from './viewAsJobRoleKeys';
+import { viewOnlyGate } from './viewOnlyGate';
 
 /**
  * Demo-org eligibility for the Admin "view as role" control (FR-AUTH-036/037):
@@ -18,7 +21,13 @@ interface EffectiveRole {
   canImpersonate: boolean;
   // Client-side, view-only (ADR-0008): changes the displayed role/nav gating ONLY.
   // It does NOT alter the Supabase session, JWT, auth.uid(), or RLS evaluation.
-  viewAs: (role: Role | null) => void;
+  // With a job role key (#2794), `role` is that job role's base access level.
+  viewAs: (role: Role | null, jobRoleKey?: string) => void;
+  /**
+   * #2794: the job role being viewed; empty = none. `effectiveRole` is then its base access level. View-only:
+   * `usePermission` offers no write and `viewOnlyGate` refuses mutations until the view ends.
+   */
+  effectiveJobRole?: string | null;
 }
 
 const Ctx = createContext<EffectiveRole | undefined>(undefined);
@@ -34,6 +43,7 @@ export const ImpersonationProvider: React.FC<{
   children: React.ReactNode;
 }> = ({ realRole, demoEligibility = 'pending', children }) => {
   const [viewAsRole, setViewAsRole] = useState<Role | null>(null);
+  const [viewAsKey, setViewAsKey] = useState<string | null>(null);
   // Admin AND a demo org. Anything unresolved or non-demo denies — including a live-org
   // Admin (the restricted case): the control must never appear for them, on any surface.
   const canImpersonate = realRole === 'Admin' && demoEligibility === 'eligible';
@@ -43,8 +53,16 @@ export const ImpersonationProvider: React.FC<{
   // fail-closed per render below, so this only cleans stored state — but it is what prevents
   // a cleared selection from resurrecting if eligibility later returns.
   useEffect(() => {
-    if (!canImpersonate) setViewAsRole(null);
+    if (canImpersonate) return;
+    setViewAsRole(null);
+    setViewAsKey(null);
   }, [canImpersonate]);
+
+  const effectiveJobRole = canImpersonate ? viewAsKey : null;
+  useLayoutEffect(() => {
+    viewOnlyGate.set(effectiveJobRole !== null);
+    return () => viewOnlyGate.set(false);
+  }, [effectiveJobRole]);
 
   const value = useMemo<EffectiveRole>(
     () => ({
@@ -54,11 +72,15 @@ export const ImpersonationProvider: React.FC<{
       effectiveRole: canImpersonate ? (viewAsRole ?? realRole) : realRole,
       canImpersonate,
       // Inert outside an eligible demo org: viewAs can never move effectiveRole off realRole.
-      viewAs: (r) => {
-        if (canImpersonate) setViewAsRole(r);
+      viewAs: (r, jobRoleKey) => {
+        if (!canImpersonate) return;
+        if (jobRoleKey !== undefined && (!isViewAsJobRole(jobRoleKey) || baseLevelOf(jobRoleKey) !== r)) return;
+        setViewAsRole(r);
+        setViewAsKey(jobRoleKey ?? null);
       },
+      effectiveJobRole,
     }),
-    [realRole, viewAsRole, canImpersonate]
+    [realRole, viewAsRole, effectiveJobRole, canImpersonate]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

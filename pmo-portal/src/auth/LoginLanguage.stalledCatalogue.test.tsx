@@ -1,7 +1,7 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -26,7 +26,6 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { orgDefaults: { getLoc
 import LoginPage from './LoginPage';
 import { I18nProvider } from '../lib/i18n/I18nProvider';
 import { resetActiveLocale } from '../lib/locale/activeLocale';
-import { setCatalogueReadTimeoutForTests } from '../lib/i18n';
 
 const catalogue = (lng: string, ns: string) => JSON.parse(readFileSync(resolve(__dirname, `../../public/locales/${lng}/${ns}.json`), 'utf8'));
 const authId = catalogue('id', 'auth');
@@ -44,9 +43,8 @@ beforeEach(() => {
     }
     return Promise.resolve({ ok: true, json: async () => (m ? catalogue(m[1], m[2]) : {}) });
   }));
-
 });
-afterEach(() => { setCatalogueReadTimeoutForTests(); cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); resetActiveLocale(); });
+afterEach(() => { vi.useRealTimers(); cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); resetActiveLocale(); });
 
 const page = () => (
   <QueryClientProvider client={new QueryClient()}>
@@ -55,13 +53,16 @@ const page = () => (
 );
 
 it('English tapped while the English catalogue never answers still ends in English: the pressed button and the form agree', async () => {
-  setCatalogueReadTimeoutForTests(300);
   localStorage.setItem('login.language', 'id');
   render(page());
   await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(authId.login.title), { timeout: 8000 });
   await userEvent.type(screen.getByLabelText(authId.login.email), 'a@b.test');
+  // Fake timers from here, still moving with real time so user-event and waitFor work; the read's time limit is then skipped to.
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   await userEvent.click(screen.getByRole('button', { name: 'English' }));
   expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(authId.login.title);
+  await act(() => vi.advanceTimersByTimeAsync(8000));
   // The unanswered read ends at its time limit; the form then shows the English source text rather than staying Indonesian.
   await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(authEn.login.title), { timeout: 8000 });
   expect(screen.getByLabelText(authEn.login.email)).toHaveValue('a@b.test');

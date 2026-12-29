@@ -153,21 +153,8 @@ export function catalogueBase(): string {
   return base || '/locales';
 }
 
-/**
- * FR-L10N-043 — lazy per-locale load. i18next requests only the ACTIVE language plus `fallbackLng`,
- * so an `en` session fetches `/locales/en/*.json` and never touches `/locales/id/*.json`.
- * `public/` is copied verbatim by Vite, so catalogues are fetched JSON. Build-time English defaults
- * are limited to the static translation calls in each component's JavaScript chunk.
- *
- * A failed fetch reports the error to i18next rather than throwing: a catalogue that 404s degrades
- * to FR-L10N-041's English source string, it does not white-screen the app.
- */
-const DEFAULT_CATALOGUE_READ_TIMEOUT_MS = 8000;
-let catalogueReadTimeoutMs = DEFAULT_CATALOGUE_READ_TIMEOUT_MS;
-/** Test-only: shorten (or, with no argument, restore) the time one catalogue read may take. */
-export function setCatalogueReadTimeoutForTests(ms: number = DEFAULT_CATALOGUE_READ_TIMEOUT_MS): void {
-  catalogueReadTimeoutMs = ms;
-}
+/** How long one catalogue read attempt may take before it is stopped. */
+const CATALOGUE_READ_TIMEOUT_MS = 8000;
 
 /**
  * An attempt the per-attempt time limit or the departing document stopped — terminal for the whole
@@ -181,6 +168,15 @@ class CatalogueReadStoppedError extends Error {
   }
 }
 
+/**
+ * FR-L10N-043 — lazy per-locale load. i18next requests only the ACTIVE language plus `fallbackLng`,
+ * so an `en` session fetches `/locales/en/*.json` and never touches `/locales/id/*.json`.
+ * `public/` is copied verbatim by Vite, so catalogues are fetched JSON. Build-time English defaults
+ * are limited to the static translation calls in each component's JavaScript chunk.
+ *
+ * A failed fetch reports the error to i18next rather than throwing: a catalogue that 404s degrades
+ * to FR-L10N-041's English source string, it does not white-screen the app.
+ */
 export const catalogueBackend: BackendModule = {
   type: 'backend',
   init: () => {},
@@ -199,7 +195,7 @@ export const catalogueBackend: BackendModule = {
       const attempt = new AbortController();
       const stop = () => attempt.abort();
       signal.addEventListener('abort', stop, { once: true });
-      const timer = setTimeout(stop, catalogueReadTimeoutMs);
+      const timer = setTimeout(stop, CATALOGUE_READ_TIMEOUT_MS);
       return fetch(`${base}/${language}/${namespace}.json`, { signal: attempt.signal })
         .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
         .catch((err: unknown) => {

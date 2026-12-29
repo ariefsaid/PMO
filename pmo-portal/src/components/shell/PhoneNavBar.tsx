@@ -13,7 +13,7 @@ import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
 import { FEATURE_ENV_DEFAULT, type OrgFeatureKey } from '@/src/lib/features';
 import { UserRole } from '@/types';
 import { visibleNavItems, type NavItem } from './navVisibility';
-import { usePermission } from '@/src/auth/usePermission';
+import { useMenuPermission } from '@/src/auth/viewAsJobRoles';
 import { PHONE_DESTINATION_SLOTS, ROLE_PHONE_DESTINATIONS } from './navigationOrder';
 
 export interface PhoneNavBarProps {
@@ -75,7 +75,7 @@ const PhoneNavBarContent: React.FC<PhoneNavBarProps & { hasEligibleDecisions: bo
   const { effectiveRole, realRole } = useEffectiveRole();
   const { data: orgFeatures } = useOrgFeatures();
 
-  const may = usePermission();
+  const may = useMenuPermission();
   if (!isNarrow) return null;
   const role = asRole(effectiveRole);
 
