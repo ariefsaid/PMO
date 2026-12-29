@@ -14,6 +14,7 @@ vi.mock('@/src/hooks/useCrews', () => ({
   useWorkOrderRoster: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useWorkOrderCrews: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useCrews: () => ({ data: [{ id: 'c1', code: 'CR-1', name: 'Crew one' }], isPending: false, isError: false }),
+  useCrewAvailability: () => ({ data: {}, isPending: false, isError: false }),
   useCrewSchedule: (id: string | null) => ({ data: id ? h.schedule : undefined }),
   useCrewWorkOrders: () => ({ data: [{ id: 'wo1', wo_number: 'WO-1', title: 'Pipe rack' }, { id: 'wo2', wo_number: 'WO-2', title: 'Tank' }],
     isLoading: false, isError: false, refetch: vi.fn() }),

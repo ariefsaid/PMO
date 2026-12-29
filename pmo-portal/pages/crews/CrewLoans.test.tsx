@@ -21,6 +21,7 @@ vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canMan
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/hooks/useCrews', () => ({
   useCrews: () => ({ data: [{ id: 'a', code: 'A1', name: 'Home crew', archived_at: null }, { id: 'b', code: 'B1', name: 'Host crew', archived_at: null }], refetch: h.refetch, ...h.q.crews }),
+  useCrewAvailability: () => ({ data: {}, isPending: false, isError: false }),
   useCrewSchedule: (crewId: string | null) => ({ data: crewId === 'b' ? h.schedule : [], refetch: h.refetch, ...h.q.schedule }),
   useCrewWorkersByIds: () => ({ data: [{ id: 'w1', display_name: 'Lent Worker' }], refetch: h.refetch, ...h.q.workers }),
   useCrewMembers: (crewId: string | null) => ({ data: crewId === 'a' ? [{ id: 'm1', crew_id: 'a', worker_id: 'w1', valid_from: '2000-01-01', valid_to: null }] : [], refetch: h.refetch, ...h.q.members }),

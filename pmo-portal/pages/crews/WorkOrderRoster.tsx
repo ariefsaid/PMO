@@ -75,7 +75,7 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
       submitError={submitError}>
       <FormGrid>
         <CrewChoice label={t('crews:crew', 'Crew')} required value={crewId} onChange={setCrewId} placeholder={t('crews:pickCrew', 'Choose a crew')}
-          crews={crews.data ?? []} />
+          crews={crews.data ?? []} availableOn={{ from: start, to: end || null }} />
         <DateField label={t('crews:from', 'From')} required value={start} onChange={setStart} />
         <DateField label={t('crews:to', 'To')} value={end} onChange={setEnd} min={start} />
       </FormGrid>
