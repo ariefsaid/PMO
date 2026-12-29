@@ -117,6 +117,10 @@ export interface ProcurementBlockProps {
   onCountChange?: (count: number | null) => void;
   /** Extra company-wide figures that share the stage strip. */
   summaryExtra?: React.ReactNode;
+  /** False on a work queue ("Needs you"): its rows come first, with no stage band or company figures above them. */
+  showStageBand?: boolean;
+  /** Why a purchase waits, by id. It takes the place of the days in stage under the purchase name. */
+  waitingReasons?: ReadonlyMap<string, string>;
 }
 
 const STAGE_ICON: Record<(typeof PROCUREMENT_STAGES)[number], { name: IconName; tone: Tone }> = {
@@ -132,6 +136,7 @@ export const ProcurementStageBand: React.FC<React.PropsWithChildren<{ label: str
   // of this band, not cards inside it (hairline gaps between the segments, the
   // panel edge closes the group; no nested rounded borders).
   <section aria-label={label} className={joined ? "min-w-0" : "panel-card overflow-hidden"}>
+    <h2 className="sr-only">{label}</h2>
     <FigureBandGrid tabIndex={0} className="border-b gap-px bg-border [&>*]:bg-card">{children}</FigureBandGrid>
   </section>
 );
@@ -296,23 +301,32 @@ function ProcurementBudgetLeft({
  * a wizard opening) now skips the whole table, while a change to its own query data or a filter callback
  * still re-renders it — the queries and the store subscriptions trigger it directly.
  */
-/** A request waiting over a month remains highlighted when its age moves beside the requester. */
+/** A request waiting over a month keeps its age highlighted, under the purchase name and on the phone card. */
 const waitingLong = (row: { status: string }, days: number) => row.status === 'Requested' && days > 30;
 
-/** The purchase column may add its number and supplier once; the project has its own column. */
-const purchaseSubtitle = (row: ProcurementWithRefs, projectShown: boolean): React.ReactNode => {
-  const seen = new Set([row.title, ...(projectShown && row.project ? [projectDisplayName(row.project)] : [])]
+/** Project and category open as columns only when a person turns them on; until then the purchase cell names them. */
+const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set(['project', 'category']);
+
+/** The least width of each column, read by the table and by the check that drops the columns that do not fit. */
+const MIN_WIDTH = { procurement: 260, project: 130, category: 128, value: 92, stage: 140, 'next-step': 150, owner: 56 };
+
+/** The grey line under a purchase name: its number and supplier, then the project and category. Each is said once. */
+const purchaseSubtitle = (row: ProcurementWithRefs, ownColumnProject: boolean, places: Array<string | null> = []): React.ReactNode => {
+  const seen = new Set([row.title, ...(ownColumnProject && row.project ? [projectDisplayName(row.project)] : [])]
     .map((value) => value.trim().toLocaleLowerCase()));
-  const parts = [row.code || row.pr_number, row.vendor?.name].flatMap((value, index) => {
+  const once = (value: string | null | undefined) => {
     const text = value?.trim();
     if (!text || seen.has(text.toLocaleLowerCase())) return [];
     seen.add(text.toLocaleLowerCase());
-    return [{ text, number: index === 0 }];
-  });
-  return parts.length ? <>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</> : undefined;
+    return [text];
+  };
+  const parts = [row.code || row.pr_number, row.vendor?.name].flatMap((value, index) => once(value).map((text) => ({ text, number: index === 0 })));
+  const placeText = places.flatMap(once).join(' · ');
+  if (parts.length === 0) return placeText || undefined;
+  return <><span>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</span>{placeText && ` · ${placeText}`}</>;
 };
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra, showStageBand = true, waitingReasons }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
@@ -684,9 +698,37 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     : t('procurement.inStageDaysLong', { count: days, defaultValue_one: '{{count}} day in stage', defaultValue_other: '{{count}} days in stage' })), [t]);
 
 
+  // The columns that do not fit leave first: Raised by, then Project. The width read is the list's own layout width,
+  // so it already follows the person's text size.
+  // The table waits for the first read, which runs before the first paint: without it every row is drawn once with all the
+  // columns and at once again without those that do not fit.
+  const [listWidth, setListWidth] = useState<number | null>(null);
+  const listRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const read = () => setListWidth(el.clientWidth);
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  // Owner tidy ruling 2026-10-29: when every row in view is uncategorized the category carries no information. A project
+  // tab then drops the column; the company list keeps offering it in the column menu.
+  const showsCategoryColumn = !projectId || filteredRows.length === 0 || filteredRows.some((row) => row.budget_category);
+  const shownHidden = useMemo(() => {
+    const hidden = new Set<string>(hiddenColumns ?? (projectId ? [] : HIDDEN_BY_DEFAULT));
+    if (!listWidth) return hidden;
+    const present = (Object.keys(MIN_WIDTH) as Array<keyof typeof MIN_WIDTH>)
+      .filter((key) => (key !== 'project' || !projectId) && (key !== 'category' || showsCategoryColumn) && (key !== 'value' || canSeeMoney));
+    return hideColumnsThatDoNotFit(present.map((key) => ({ key, minSize: MIN_WIDTH[key] })), hidden, listWidth);
+  }, [hiddenColumns, projectId, listWidth, showsCategoryColumn, canSeeMoney]);
+  // The purchase cell names what has no column of its own in view. A project tab is one project, with a category column.
+  const projectInCell = !projectId && shownHidden.has('project');
+  const categoryInCell = !projectId && shownHidden.has('category');
+
   const columns = useMemo<Column<ProcurementWithRefs>[]>(() => {
-    // Owner tidy ruling 2026-10-29: when every row in view is uncategorized the category carries no information.
-    const hideCategory = filteredRows.length > 0 && filteredRows.every((row) => !row.budget_category);
     // #2497: one money column at 1440 — the amount in full, with how much of the invoiced amount is paid under it.
     const paidShare = (row: ProcurementWithRefs) => {
       const money = derivationFor(row).money;
@@ -699,8 +741,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       header: t('projectDetail.procurement.table.value', 'Value'),
       kind: 'money',
       align: 'num',
-      size: 104,
-      minSize: 92,
+      size: 120,
+      minSize: MIN_WIDTH.value,
       sortKey: 'value',
       cell: (row) => {
         const share = paidShare(row);
@@ -727,63 +769,54 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         header: t('projectDetail.procurement.table.procurement', 'Procurement'),
         kind: 'text',
         rowHeader: true,
-        // The name column: a preferred width so a purchase name reads in full at 1440 (two lines at most), shrinking to 220.
-        // The minimum stays at 180 so the Raised by column still fits the 1440 list (the minimums plus padding must stay under its width).
+        // The name column takes the width the fixed columns leave, so the table fits 1440 without a sideways scroll (#2134).
         size: 300,
-        minSize: 180,
+        minSize: MIN_WIDTH.procurement,
         sortKey: 'title',
         lead: () => <RecordHeaderIcon variant="quiet"><Icon name="procurement" /></RecordHeaderIcon>,
-        cell: (row) => (
-          <TwoLineCell
-            // #2135: the title line clips, so it gets 4px of room each way (taken back by the margin) for the button's 24px hit area.
-            className="[&>span:first-child]:-my-1 [&>span:first-child]:py-1"
-            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="hit-target max-w-full text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"><span className="line-clamp-2">{row.title}</span></button>}
-            subtitle={purchaseSubtitle(row, !projectId)}
-          />
-        ),
+        cell: (row) => {
+          const age = derivationFor(row).age;
+          return (
+            <div className="flex min-w-0 flex-col">
+              <TwoLineCell
+                // #2135: the title line clips, so it gets 4px of room each way (taken back by the margin) for the button's 24px hit area.
+                // The grey line may take two lines, so a long supplier or project is not cut.
+                className="[&>span:first-child]:-my-1 [&>span:first-child]:py-1 [&>span:nth-child(2)]:line-clamp-2"
+                title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="hit-target max-w-full text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"><span className="line-clamp-2">{row.title}</span></button>}
+                subtitle={purchaseSubtitle(row, !projectId && !projectInCell, [
+                  projectInCell && row.project ? projectDisplayName(row.project) : null,
+                  categoryInCell && row.budget_category ? categoryLabel(row.budget_category) : null,
+                ])}
+              />
+              {!TERMINAL_STATUSES.includes(row.status) && <span className={`text-label leading-tight ${waitingLong(row, age) ? 'font-medium text-hl-badge-warning-ink' : 'text-muted-foreground'}`}>{waitingReasons?.get(row.id) ?? ageText(age)}</span>}
+            </div>
+          );
+        },
         exportValue: (row) => row.title,
       },
       ...(projectId ? [] : [{
         key: 'project',
         header: t('procurement.projectColumn', 'Project'),
         kind: 'text' as const,
-        // Below 1280 the amount and status keep their room; project and requester move into the purchase cell.
-        colClassName: 'hidden xl:table-cell',
+        defaultHidden: true,
         size: 190,
-        minSize: 130,
+        minSize: MIN_WIDTH.project,
         sortKey: 'project',
-        // The budget category belongs to the project's budget, so it rides under the project name.
-        cell: (row: ProcurementWithRefs) => (
-          <TwoLineCell
-            title={<span className="line-clamp-2 whitespace-normal break-words font-normal text-muted-foreground">{row.project ? projectDisplayName(row.project) : '—'}</span>}
-            subtitle={!hideCategory && row.budget_category ? categoryLabel(row.budget_category) : undefined}
-          />
-        ),
+        cell: (row: ProcurementWithRefs) => <span className="line-clamp-2 whitespace-normal break-words text-muted-foreground">{row.project ? projectDisplayName(row.project) : '—'}</span>,
         exportValue: (row: ProcurementWithRefs) => (row.project ? projectDisplayName(row.project) : ''),
       }]),
-      ...(projectId && !hideCategory ? [{
+      ...(showsCategoryColumn ? [{
         key: 'category',
         header: t('projectDetail.procurement.table.category', 'Category'),
         kind: 'text' as const,
+        defaultHidden: !projectId,
         // #1791: the longest category word stays whole in English and Bahasa ("Subkontraktor" is 80.1px at 14px).
         size: 128,
-        minSize: 128,
+        minSize: MIN_WIDTH.category,
         sortKey: 'category',
         cell: (row: ProcurementWithRefs) => <span className="break-normal">{categoryLabel(row.budget_category)}</span>,
         exportValue: (row: ProcurementWithRefs) => categoryLabel(row.budget_category),
       }] : [exportOnly({ key: 'category', header: t('projectDetail.procurement.table.category', 'Category'), kind: 'text', cell: () => null, exportValue: (row) => categoryLabel(row.budget_category) })]),
-      // The requester shows on a project tab too: a three-column table there left a wide hole before the amount.
-      ...[{
-        key: 'owner',
-        header: t('procurement.raisedBy', 'Raised by'),
-        kind: 'text' as const,
-        colClassName: 'hidden xl:table-cell',
-        size: 210,
-        minSize: 168,
-        sortKey: 'owner',
-        cell: (row: ProcurementWithRefs) => <OwnerCell name={row.requested_by?.full_name} empty={t('projectDetail.procurement.unassigned', 'Unassigned')} detail={TERMINAL_STATUSES.includes(row.status) ? undefined : ageText(derivationFor(row).age)} detailClassName={waitingLong(row, derivationFor(row).age) ? 'font-medium text-hl-badge-warning-ink' : undefined} />,
-        exportValue: (row: ProcurementWithRefs) => row.requested_by?.full_name ?? '',
-      }],
       ...(canSeeMoney ? [valueColumn, exportOnly({
         key: 'settlement',
         header: t('procurement.settlement', 'Paid / invoiced'),
@@ -797,20 +830,19 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       {
         key: 'stage',
         header: t('projectDetail.procurement.table.status', 'Status'),
-        // Age stays with the requester, or under the status when that column is hidden.
         kind: 'text',
-        size: 136,
-        minSize: 120,
+        size: 170,
+        minSize: MIN_WIDTH.stage,
+        maxSize: 170,
         sortKey: 'stage',
-        cell: (row) => {
-          return (
-            <div className="flex flex-col items-start"><Tooltip content={stageDateTooltip(row)}>
-              <span tabIndex={0} className="inline-flex rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
-              </span>
-            </Tooltip>{!TERMINAL_STATUSES.includes(row.status) && <span className={hiddenColumns?.has('owner') ? 'text-label text-muted-foreground' : 'text-label text-muted-foreground xl:hidden'}>{ageText(derivationFor(row).age)}</span>}</div>
-          );
-        },
+        // The pill ends in an ellipsis before it can touch the next step; its whole word is the title.
+        cell: (row) => (
+          <Tooltip content={stageDateTooltip(row)}>
+            <span tabIndex={0} title={statusName(row.status)} className="inline-flex max-w-[150px] overflow-hidden text-ellipsis rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+              <StatusBadge tone={procurementTone(row.status)} className="min-w-0 max-w-full shrink"><span className="min-w-0 overflow-hidden text-ellipsis">{statusName(row.status)}</span></StatusBadge>
+            </span>
+          </Tooltip>
+        ),
         exportValue: (row) => statusName(row.status),
       },
       {
@@ -819,8 +851,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         kind: 'text',
         // The step's words are long in Bahasa ("Minta penawaran atau pesan"): the column prefers room for one line, and
         // the button wraps to two lines rather than push the table past its card when the page is tight.
-        size: 200,
-        minSize: 150,
+        size: 180,
+        minSize: MIN_WIDTH['next-step'],
+        maxSize: 180,
         cell: (row) => {
           const next = TERMINAL_STATUSES.includes(row.status) ? null : nextStepText(row.status, canDecideRow(row), t);
           if (!next) return <span className="text-muted-foreground">—</span>;
@@ -832,32 +865,25 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         },
         exportValue: (row) => nextStepText(row.status, canDecideRow(row), t),
       },
+      {
+        key: 'owner',
+        header: t('procurement.raisedBy', 'Raised by'),
+        kind: 'text',
+        // Initials only (#2134): the full name is the title and the accessible name.
+        size: 56,
+        minSize: MIN_WIDTH.owner,
+        maxSize: 56,
+        sortKey: 'owner',
+        cell: (row) => (row.requested_by?.full_name
+          ? <Avatar name={row.requested_by.full_name} />
+          : <Avatar name={t('projectDetail.procurement.unassigned', 'Unassigned')} initials="—" />),
+        exportValue: (row) => row.requested_by?.full_name ?? '',
+      },
       exportOnly({ key: 'age', header: t('procurement.inStage', 'In stage'), kind: 'number', cell: () => null, exportValue: (row) => derivationFor(row).age }),
     ];
     return tableColumns;
-  }, [canSeeMoney, t, statusName, categoryLabel, canDecideRow, stageDateTooltip, derivationFor, projectId, rowAmount, filteredRows, ageText, navigate, setSelected, hiddenColumns]);
+  }, [canSeeMoney, t, statusName, categoryLabel, canDecideRow, stageDateTooltip, derivationFor, projectId, rowAmount, showsCategoryColumn, ageText, navigate, setSelected, projectInCell, categoryInCell, waitingReasons]);
 
-  // The columns that do not fit leave first: Raised by, then Project. The width read is the list's own layout width,
-  // so it already follows the person's text size.
-  // The table waits for the first read, which runs before the first paint: without it every row is drawn once with all the
-  // columns and at once again without those that do not fit.
-  const [listWidth, setListWidth] = useState<number | null>(null);
-  const listRef = React.useRef<HTMLDivElement>(null);
-  React.useLayoutEffect(() => {
-    const el = listRef.current;
-    if (!el) return;
-    const read = () => setListWidth(el.clientWidth);
-    read();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(read);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  const shownHidden = useMemo(() => {
-    const hidden = new Set(hiddenColumns ?? []);
-    if (!listWidth) return hidden;
-    return hideColumnsThatDoNotFit(columns, hidden, listWidth);
-  }, [columns, hiddenColumns, listWidth]);
   const exportColumns = columns;
   const selectedForExport = selectedRows;
   const onSort = (key: string) => setSort((current) => ({
@@ -1007,7 +1033,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   return (
     <div className="space-y-4">
       {!maySeePrices && data && <WithheldPrice />}
-      {partialTotal === undefined && (summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand)}
+      {showStageBand && partialTotal === undefined && (summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand)}
       <div ref={listRef} className="min-w-0">
       {listWidth !== null && <ProcurementList
         label={heading}

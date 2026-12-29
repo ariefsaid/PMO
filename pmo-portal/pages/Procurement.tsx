@@ -160,6 +160,9 @@ export interface ProcurementPageProps {
   onCountChange?: (count: number | null) => void;
 }
 
+/** Offered after people had stored a column choice: hidden for them until they turn it on. */
+const ADDED_COLUMNS = ['category'] as const;
+
 type ProcurementGroupBy = 'next' | 'status' | 'category' | 'owner';
 
 // The next-step groups, in the order a reader works them: what waits on a decision first, what is done last.
@@ -641,13 +644,15 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   // The column menu lists the table's columns; the block keeps the cells and hides what the menu says.
   const chooserColumns = useMemo<Column<ProcurementWithRefs>[]>(() => [
     { key: 'procurement', header: t('column.procurement', 'Procurement'), kind: 'text', rowHeader: true, cell: () => null },
-    { key: 'project', header: t('column.project', 'Project'), kind: 'text', cell: () => null },
-    { key: 'owner', header: t('filter.raisedBy', 'Raised by'), kind: 'text', cell: () => null },
+    // The purchase cell names the project and category, so their columns start hidden (#2134).
+    { key: 'project', header: t('column.project', 'Project'), kind: 'text', defaultHidden: true, cell: () => null },
+    { key: 'category', header: tProcurement('projectDetail.procurement.table.category', 'Category'), kind: 'text', defaultHidden: true, cell: () => null },
     ...(maySeePrices ? [{ key: 'value', header: t('column.value', 'Value'), kind: 'money' as const, cell: () => null }] : []),
     { key: 'stage', header: t('filter.status', 'Status'), kind: 'text', cell: () => null },
     { key: 'next-step', header: t('column.nextStep', 'Next step'), kind: 'text', cell: () => null },
-  ], [maySeePrices, t]);
-  const columnVisibility = useColumnVisibility('procurement-list', chooserColumns, userId ?? undefined);
+    { key: 'owner', header: t('filter.raisedBy', 'Raised by'), kind: 'text', cell: () => null },
+  ], [maySeePrices, t, tProcurement]);
+  const columnVisibility = useColumnVisibility('procurement-list', chooserColumns, userId ?? undefined, ADDED_COLUMNS);
   const tabs: Array<{ key: ProcurementTab; label: string; count?: number; money: string }> = useMemo(() => [
     { key: 'needs-you', label: t('tab.needsYou', 'Needs you'), count: data === undefined || !linkedReady ? scopedQuery.first?.needsYouTotal : needsYouRows.length, money: maySeePrices && linkedReady ? needsYouMoney : '' },
     { key: 'all', label: t('tab.all', 'All'), count: data === undefined || !linkedReady ? scopedQuery.first?.total : all.length, money: '' },
@@ -655,7 +660,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   ], [scopedQuery.first, all.length, canSeeOrphans, data, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanQuery.data, orphanRows.length, t]);
 
   const showCards = showFigureCards || new URLSearchParams(location.search).get('cards') === '1';
-  const hasStageBand = tab !== 'orphans' && ready && currentView === 'table' && tabRows.length > 0;
+  // Needs you starts with its rows (#2134): its table has no stage band and no company figures above it.
+  const queueTable = tab === 'needs-you' && currentView === 'table';
+  const hasStageBand = tab !== 'orphans' && !queueTable && ready && currentView === 'table' && tabRows.length > 0;
   const extraCards = showCards ? <ListFigureBand className="contents!" items={figureCards.map((card, index) => ({
     key: card.testId ?? index, label: card.label, value: card.value, valueClassName: 'whitespace-normal! break-words',
     sub: <>{card.count}{card.count && card.caption ? ' · ' : null}{card.caption}</>,
@@ -744,7 +751,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         options: tabs.map(({ key, label, count, money }) => ({ value: key, label, count, detail: money || undefined })),
       }}
       summaryPortal={hasStageBand}
-      summary={tab !== 'orphans' && ready && showCards && !hasStageBand ? <ListFigureBandComposition>{extraCards}{positionFigures}</ListFigureBandComposition> : undefined}
+      summary={tab !== 'orphans' && ready && showCards && !hasStageBand && !queueTable ? <ListFigureBandComposition>{extraCards}{positionFigures}</ListFigureBandComposition> : undefined}
       summaryFlush
       columnsConfig={!fixedProjectId && tab !== 'orphans' && ready ? { ...columnVisibility.columnsConfig, hidden: currentView !== 'table' } : undefined}
       groupConfig={tab !== 'orphans' && ready ? {
@@ -811,6 +818,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
 
           {ready && tab !== 'orphans' && currentView !== 'table' && !maySeePrices && <WithheldPrice />}
 
+          {(partialPage || (ready && tab !== 'orphans' && tabRows.length > 0)) && <h2 className="sr-only">{t('headings.list', 'Procurement list')}</h2>}
+
           {ready && tab !== 'orphans' && filtered.length > 0 && currentView === 'board' && (
             <ProcurementBoard procurements={filtered} onOpen={onOpen} viewerRole={realRole as ProcurementListRole} needsYouReasons={currentNeedsReasons} homeCurrency={home} />
           )}
@@ -833,7 +842,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               groupHeader={ready && groupByValue !== 'none' && maySeePrices ? groupTotal : undefined}
               showCreate={false}
               hiddenColumns={fixedProjectId ? undefined : columnVisibility.hiddenColumns}
-              summaryExtra={<>{extraCards}{positionFigures}</>}
+              summaryExtra={queueTable ? undefined : <>{extraCards}{positionFigures}</>}
+              showStageBand={!queueTable}
+              waitingReasons={reasonText}
               filtersOutside
               onClearFilters={clearFilters}
             />
