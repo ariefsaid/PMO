@@ -412,3 +412,28 @@ describe('AC-GANTT-D1: mobile (<640px) Timeline fallback notice', () => {
     expect(screen.getByRole('heading', { name: /open on a larger screen/i })).toBeInTheDocument();
   });
 });
+
+describe('#3592: a timeline opened for one phase', () => {
+  const phases = [
+    makeMilestone({ id: 'old', name: 'Design', target_date: '2024-10-15' }),
+    makeMilestone({ id: 'new', name: 'Handover', target_date: '2099-03-15', sort_order: 1 }),
+  ];
+
+  it('opens on the month of that phase, not on today', () => {
+    render(<ProjectGantt tasks={[]} milestones={phases} onSwitchView={vi.fn()} focusPhaseId="old" />);
+    expect(screen.getByText(/October 2024/)).toBeInTheDocument();
+  });
+
+  it('moves to the phase when the phases arrive after the tasks', () => {
+    const tasks = [makeTask({ id: 'a', name: 'Today work', start_date: '2024-01-01', end_date: '2099-01-01' })];
+    const { rerender } = render(<ProjectGantt tasks={tasks} milestones={[]} onSwitchView={vi.fn()} focusPhaseId="old" />);
+    expect(screen.queryByText(/October 2024/)).toBeNull();
+    rerender(<ProjectGantt tasks={tasks} milestones={phases} onSwitchView={vi.fn()} focusPhaseId="old" />);
+    expect(screen.getByText(/October 2024/)).toBeInTheDocument();
+  });
+
+  it('an id that is no phase of the project keeps the usual opening day', () => {
+    render(<ProjectGantt tasks={[]} milestones={phases} onSwitchView={vi.fn()} focusPhaseId="a-task" />);
+    expect(screen.queryByText(/October 2024/)).toBeNull();
+  });
+});

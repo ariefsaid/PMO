@@ -108,6 +108,12 @@ export interface WorkCalendarProps {
   onViewChange?: (view: WorkViewName) => void;
   date?: Date;
   onDateChange?: (date: Date) => void;
+  /** The day chosen on a phone ('YYYY-MM-DD'), when the host keeps it. A new period or view forgets it. */
+  day?: string;
+  onDayChange?: (iso: string) => void;
+  /** The item the viewer opened and now comes back from: it takes the focus once it is drawn. */
+  returnTo?: string;
+  onReturned?: () => void;
   /**
    * B7 (Director, Part 8): the screen's ONE explanatory line in the toolbar — what the grid holds
    * and what it leaves out. The host supplies the words; nothing is read for it.
@@ -176,7 +182,7 @@ const DayView: React.FC = () => <WorkDaysView view="day" />;
 export const WorkCalendar: React.FC<WorkCalendarProps> = ({
   tasks, milestones, loading, initialDate, withProject, projectName, today, canMoveTask, onMoveTask, onOpenItem,
   onMoveError, onMoveBlocked, onMoveIntent, onMoveSettled, emptyMonth, noMatch, filters, drawer, view: viewProp, onViewChange, date: dateProp,
-  onDateChange, scopeNote, help,
+  onDateChange, day: dayProp, onDayChange, returnTo, onReturned, scopeNote, help,
 }) => {
   const { t } = useTranslation('calendar');
   const phone = useIsNarrow();
@@ -186,13 +192,17 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
   // View and date: the host's when it gives them (its address), else kept here. The agenda is a month.
   const [innerView, setInnerView] = useState<WorkViewName>(phone ? 'agenda' : 'month');
   const [innerDate, setInnerDate] = useState<Date>(() => initialDate ?? (today ? parseLocalDate(today) : new Date()));
+  const [innerDay, setInnerDay] = useState<string>();
+  const day = onDayChange ? dayProp : innerDay;
+  const pickDay = useCallback((iso: string) => { setInnerDay(iso); onDayChange?.(iso); }, [onDayChange]);
   const view = viewProp ?? innerView;
   const date = dateProp ?? innerDate;
   const anchor = useMemo(() => (view === 'agenda' ? startOfMonth(date) : date), [view, date]);
-  const changeView = useCallback((next: WorkViewName) => { setInnerView(next); onViewChange?.(next); }, [onViewChange]);
+  const changeView = useCallback((next: WorkViewName) => { setInnerView(next); setInnerDay(undefined); onViewChange?.(next); }, [onViewChange]);
   const changeDate = useCallback((next: Date) => {
     const settled = view === 'agenda' ? startOfMonth(next) : next;
     setInnerDate(settled);
+    setInnerDay(undefined);
     onDateChange?.(settled);
   }, [onDateChange, view]);
 
@@ -302,6 +312,25 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
       target?.focus({ preventScroll: true });
     }, 0);
   }, []);
+  // Back from an opened item: the focus goes to it, or to its day's "+N more" when the month cell folds it.
+  const returned = useRef(false);
+  useEffect(() => {
+    if (!returnTo || returned.current) return;
+    const iso = shown.find((task) => task.id === returnTo)?.end_date ?? milestones.find((phase) => phase.id === returnTo)?.targetDate;
+    if (!iso) return;
+    // After the shell has moved the focus to the page on a change of route.
+    const timer = window.setTimeout(() => {
+      const root = rootRef.current;
+      const target = root?.querySelector(`[data-work-item="${CSS.escape(returnTo)}"]`)?.closest('button')
+        ?? root?.querySelector<HTMLElement>(`[data-ec-day="${parseLocalDate(iso).getTime()}"] [data-slot=event-calendar-more]`);
+      if (!target) return;
+      returned.current = true;
+      // A viewer who has already moved on keeps their place.
+      if (!document.activeElement || document.activeElement.matches('body, main')) target.focus();
+      onReturned?.();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [returnTo, onReturned, shown, milestones, events, loading]);
   const openedTask = opened?.kind === 'task' ? shown.find((task) => task.id === opened.id) : undefined;
 
   // Every view loads the month grid of the shown day, so only a change of month asks for more.
@@ -328,9 +357,9 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
       ? <p role="status">{t('lib.loading', 'Loading events')}</p>
       : <div className="space-y-2"><p>{t('empty', 'Nothing due in this period')}</p>{emptyMonth?.action}</div>;
   const viewContext = useMemo<WorkViewContextValue>(() => ({
-    today, loading: Boolean(loading), phone, open: openItem, totals: partial?.totals ?? null, empty: emptyNode,
+    today, loading: Boolean(loading), phone, open: openItem, totals: partial?.totals ?? null, day, pickDay, returnTo, empty: emptyNode,
   // eslint-disable-next-line react-hooks/exhaustive-deps -- emptyNode is rebuilt from the inputs listed here
-  }), [today, loading, phone, openItem, partial, emptyMonth?.pending, emptyMonth?.unavailable, emptyMonth?.action, t]);
+  }), [today, loading, phone, openItem, partial, day, pickDay, returnTo, emptyMonth?.pending, emptyMonth?.unavailable, emptyMonth?.action, t]);
 
   const components = useMemo<NonNullable<EventCalendarProps<WorkItem>['components']>>(() => ({
     week: WeekView,

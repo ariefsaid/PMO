@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import React from 'react';
 import i18next from 'i18next';
 import enCalendar from '../../public/locales/en/calendar.json';
@@ -298,7 +298,8 @@ describe('Calendar — floor: toolbar and chip journeys (floor-tests/calendar.md
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Open phase' }));
     const probe = screen.getByTestId('location-probe');
     expect(probe).toHaveTextContent('/projects/p1/tasks');
-    expect(probe.dataset.search).toBe('?view=timeline');
+    // #3592: the address names the phase, so the timeline can bring it into view.
+    expect(probe.dataset.search).toBe('?view=timeline&open=m1');
   });
 
   it('floor 9: a task with no project opens its drawer but has nowhere to go', async () => {
@@ -742,3 +743,110 @@ describe('Calendar — approved redraw: address, finding line, filters, measurem
   });
 });
 
+// #3592: the way to a phase and back, on a phone and with the keyboard.
+describe('Calendar — #3592 to a phase and back', () => {
+  let original: typeof window.matchMedia;
+  const asPhone = () => {
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('max-width: 639px'), media: q, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+  };
+  beforeEach(() => {
+    original = window.matchMedia;
+    calendarState.tasks = [{
+      id: 't1', name: 'Pour slab', status: 'To Do', project_id: 'p1', project_name: 'Tower A',
+      start_date: null, end_date: '2026-10-05', assignee_id: null, assignee_name: null, created_by: null,
+    }];
+    calendarState.milestones = [{ id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-10-14' }];
+    calendarState.milestonesError = false;
+    calendarState.projectsError = false;
+    calendarState.today = '2026-11-10';
+    resetReads();
+    HTMLElement.prototype.scrollTo = vi.fn();
+    may.mockReturnValue(true);
+  });
+  afterEach(() => { window.matchMedia = original; });
+
+  const renderJourney = (url: string) => render(
+    <MemoryRouter initialEntries={[url]}>
+      <ToastProvider>
+        <LocationProbe />
+        <Routes>
+          <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="*" element={<BackButton />} />
+        </Routes>
+      </ToastProvider>
+    </MemoryRouter>,
+  );
+  const openPhase = async () => {
+    fireEvent.click(screen.getByText('Handover').closest('button')!);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Open phase' }));
+  };
+
+  it('on a phone, Open phase goes to the project Overview and names the phase', async () => {
+    asPhone();
+    renderJourney('/calendar?date=2026-10-01');
+    await openPhase();
+    const probe = screen.getByTestId('location-probe');
+    expect(probe.textContent).toBe('/projects/p1');
+    expect(probe.dataset.search).toBe('?open=m1');
+  });
+
+  it.each(['agenda', 'month'])('on a phone, Back shows the day the person chose in the %s', async (view) => {
+    asPhone();
+    renderJourney(`/calendar?date=2026-10-01&view=${view}`);
+    // The agenda's strip shows the week of 5 October; the month shows every day.
+    const name = view === 'agenda' ? /^Thursday, 8 October/ : /^Wednesday, 14 October/;
+    fireEvent.click(screen.getByRole('button', { name }));
+    const chosen = () => screen.getByRole('button', { pressed: true, name });
+    expect(chosen()).toBeInTheDocument();
+    await openPhase();
+    fireEvent.click(await screen.findByRole('button', { name: 'back' }));
+    expect(chosen()).toBeInTheDocument();
+  });
+
+  it('choosing a day adds no step to Back, and another month forgets the day', async () => {
+    asPhone();
+    calendarState.tasks = [{ ...calendarState.tasks[0], end_date: '2026-11-12' }];
+    renderJourney('/calendar?date=2026-10-01&view=month');
+    fireEvent.click(screen.getByRole('button', { name: /^Wednesday, 14 October/ }));
+    expect(screen.getByTestId('location-probe').dataset.search).toContain('day=2026-10-14');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByTestId('location-probe').dataset.search).not.toContain('day=');
+    expect(screen.getByRole('button', { pressed: true, name: /^Tuesday, 10 November/ })).toBeInTheDocument();
+  });
+
+  it.each([['desktop', false], ['phone', true]])('on a %s, Back returns the focus to the phase that was opened, once', async (_name, phone) => {
+    if (phone) asPhone();
+    renderJourney('/calendar?date=2026-10-01');
+    await openPhase();
+    fireEvent.click(await screen.findByRole('button', { name: 'back' }));
+    await waitFor(() => expect(screen.getByText('Handover').closest('button')).toHaveFocus());
+  });
+
+  it('Back shows a late phase that was behind "more late" and gives it the focus', async () => {
+    asPhone();
+    calendarState.milestones = [
+      { id: 'm2', projectId: 'p1', name: 'Survey', targetDate: '2026-10-02', done: false },
+      { id: 'm3', projectId: 'p1', name: 'Design', targetDate: '2026-10-03', done: false },
+      { id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-10-14', done: false },
+    ];
+    renderJourney('/calendar?date=2026-10-01');
+    fireEvent.click(screen.getByRole('button', { name: /more late/ }));
+    await openPhase();
+    fireEvent.click(await screen.findByRole('button', { name: 'back' }));
+    await waitFor(() => expect(screen.getByText('Handover').closest('button')).toHaveFocus());
+  });
+
+  it('Back to a phase inside "+N more" gives the focus to that day\'s more button', async () => {
+    calendarState.tasks = [];
+    calendarState.milestones = ['Alpha', 'Beta', 'Handover'].map((name, i) => ({ id: name === 'Handover' ? 'm1' : `a${i}`, projectId: 'p1', name, targetDate: '2026-10-14' }));
+    renderJourney('/calendar?date=2026-10-01');
+    const more = () => document.querySelector<HTMLElement>('[data-slot=event-calendar-more]')!;
+    fireEvent.click(more());
+    await screen.findByText('Handover');
+    await openPhase();
+    fireEvent.click(await screen.findByRole('button', { name: 'back' }));
+    await waitFor(() => expect(more()).toHaveFocus());
+  });
+});

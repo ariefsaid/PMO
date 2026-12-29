@@ -11,7 +11,7 @@ import { ChartFigureLabel } from '@/src/components/blocks/figures';
  * a11y: the figure is labelled with a screen-reader summary; bars are native buttons (Enter/Space
  * activate); undated tasks are listed in a footer rather than plotted; status is text in the tree.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -44,6 +44,8 @@ interface ProjectGanttProps {
   /** #2807: active task groups; a group linked to a phase nests under it. */
   taskGroups?: { id: string; name: string; milestone_id: string | null }[];
   milestones: MilestoneWithProgress[];
+  /** The phase the timeline was opened for (#3592): it opens there, not on today. Read once, at mount. */
+  focusPhaseId?: string;
   /** Click / Enter / Space on a bar or a tree row. When omitted, bars and rows stay inert. */
   onActivateTask?: (task: ProjectTabTask) => void;
   /** Optional per-task actions, offered on right-click of a bar or a row. */
@@ -106,6 +108,7 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
   allTasks,
   taskGroups,
   milestones,
+  focusPhaseId,
   onActivateTask,
   rowMenu,
   rowMenuReason,
@@ -151,15 +154,38 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
     });
   }, [taskMap]);
 
-  // Open on today when the work spans it, else on the first dated item (never an empty month).
+  // The phase it was opened for, once the phases are read. Opening a task later does not move the timeline.
+  const [askedPhaseId] = useState(focusPhaseId);
+  const focusRow = askedPhaseId && model.events.some((e) => e.id === `${TARGET_ROW}${askedPhaseId}`) ? `${TARGET_ROW}${askedPhaseId}` : null;
+  const figureRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!focusRow) return;
+    // After the shell has put the page at its top on a change of route.
+    const timer = window.setTimeout(() => {
+      const row = figureRef.current?.querySelector<HTMLElement>(`[data-slot=gantt-timeline-pane] [data-gantt-row-id="${CSS.escape(focusRow)}"]`);
+      const pane = row?.closest<HTMLElement>('[data-slot=scroll-area-viewport]');
+      if (!row || !pane) return;
+      // Down the rows only: the gantt itself centres the date, and mirrors the rows into its task panel.
+      pane.scrollTop += row.getBoundingClientRect().top - pane.getBoundingClientRect().top - (pane.clientHeight - row.clientHeight) / 2;
+      // The gantt's frame can end below the fold: the page follows, as far as the row needs.
+      const page = row.closest('main');
+      const hidden = page ? row.getBoundingClientRect().bottom + row.clientHeight - page.getBoundingClientRect().bottom : 0;
+      if (hidden > 0) page?.scrollBy?.({ top: hidden, behavior: 'instant' });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [focusRow]);
+
+  // Open on the phase it was opened for; else on today when the work spans it, else on the first dated item (never an empty month).
   // The gantt reads this once, at mount.
   const defaultDate = useMemo(() => {
     if (model.events.length === 0) return undefined;
+    const asked = model.events.find((e) => e.id === focusRow);
+    if (asked) return asked.start;
     const now = Date.now();
     const first = Math.min(...model.events.map((e) => e.start.getTime()));
     const last = Math.max(...model.events.map((e) => e.end.getTime()));
     return now >= first && now <= last ? undefined : new Date(first);
-  }, [model.events]);
+  }, [model.events, focusRow]);
 
   const events = useMemo(
     () => model.events.map((e) => (overrides.has(e.id) ? { ...e, ...overrides.get(e.id) } : e)),
@@ -360,9 +386,10 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
           })}
         </p>
       )}
-      <figure aria-label={summary} data-scale={scale} className="m-0">
+      <figure ref={figureRef} aria-label={summary} data-scale={scale} className="m-0">
         <TooltipProvider>
           <Gantt<GanttTaskData>
+            key={focusRow ?? 'today'}
             className={FRAME_CLASS}
             timeZone={UTC}
             locale={getDateFnsLocale()}
