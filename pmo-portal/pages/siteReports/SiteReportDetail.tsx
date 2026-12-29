@@ -486,7 +486,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const progressColumns: Column<ProgressRow>[] = [
     { key: 'code', header: t('progress.code', 'Code'), cell: (r) => r.code, exportValue: (r) => r.code },
     { key: 'name', header: t('progress.name', 'Name'), cell: (r) => r.name, exportValue: (r) => r.name },
-    { key: 'quantity', header: t('progress.quantity', 'Quantity'), kind: 'number', cell: (r) => <span className="tabular-nums">{r.quantity}</span>, exportValue: (r) => r.quantity },
+    { key: 'quantity', header: t('progress.quantity', 'Quantity done'), kind: 'number', cell: (r) => <span className="tabular-nums">{r.quantity}</span>, exportValue: (r) => r.quantity },
     { key: 'unit', header: t('progress.unit', 'Unit'), cell: (r) => r.unit || '—', exportValue: (r) => r.unit },
     ...(seeRevenue ? [{
       key: 'amount', header: t('progress.amount', 'Amount'), kind: 'money' as const,
@@ -673,7 +673,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
                         ? <TextField label={t('progress.stage', 'Sub-stage')} value={line.subStage}
                           onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, subStage: v } : p)) })} />
                         : <span aria-hidden />}
-                      <TextField label={`${t('progress.quantity', 'Quantity')}${unit ? ` (${unit})` : ''}`} inputMode="decimal" value={line.quantity} error={errText(`progress.${i}.quantity`)}
+                      <TextField label={`${t('progress.quantity', 'Quantity done')}${unit ? ` (${unit})` : ''}`} inputMode="decimal" value={line.quantity} error={errText(`progress.${i}.quantity`)}
                         onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
                       <Button variant="ghost" onClick={() => update({ progress: form.progress.filter((_, j) => j !== i) })}>{t('form.remove', 'Remove')}</Button>
                     </>
@@ -760,7 +760,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
                 <li key={i} className={showItemPicker ? 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end' : 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end'}>
                   <MaterialItemCombobox label={t('consumables.item', 'Stock item')} mayAddMaterial={can('create', 'stockItem', ctx)} value={c.stockItemId || null} disabled={!editable} error={errText(`consumables.${i}.item`)}
                     onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, stockItemId: v } : p)) })} />
-                  <TextField label={t('consumables.quantity', 'Quantity')} inputMode="decimal" value={c.quantity} disabled={!editable} error={errText(`consumables.${i}.quantity`)}
+                  <TextField label={t('consumables.quantity', 'Quantity used')} inputMode="decimal" value={c.quantity} disabled={!editable} error={errText(`consumables.${i}.quantity`)}
                     onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
                   {showItemPicker && (
                     <ContractItemPicker scope={itemScope} workOrderId={workOrderId} kind="consumable"
