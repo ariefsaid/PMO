@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { rowActionName } from '@/src/lib/ui/rowActionName';
 import { repositories } from '@/src/lib/repositories';
 import type {
   ConnectCensusRow,
@@ -601,6 +602,9 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
           const kindProposals = proposals.filter((p) => p.kind === kind);
           const counts = countsForKind(kind);
           const censusText = formatCensusLine(t, row, kindProposals, counts);
+          const reviewListLabel = reviewListKind === kind
+            ? t('integrations.connect.closeReviewList', 'Close list')
+            : t('integrations.connect.reviewList', 'Review list');
           const canAcceptKind = counts.link + counts.bringIn + counts.send > 0;
           return (
             <Card key={kind} className='flex flex-col justify-between p-4' data-testid={`connect-kind-${kind}`}>
@@ -620,6 +624,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
                 <Button
                   variant='outline'
                   size='sm'
+                  aria-label={rowActionName(reviewListLabel, t(labelKey, defaultLabel))}
                   aria-expanded={reviewListKind === kind}
                   onClick={() => {
                     searchToken.current += 1;
@@ -627,9 +632,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
                     setReviewListKind((current) => current === kind ? null : kind);
                   }}
                 >
-                  {reviewListKind === kind
-                    ? t('integrations.connect.closeReviewList', 'Close list')
-                    : t('integrations.connect.reviewList', 'Review list')}
+                  {reviewListLabel}
                 </Button>
                 <CanWrite
                   action='manage'
@@ -646,6 +649,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
                   <Button
                     variant='outline'
                     size='sm'
+                    aria-label={rowActionName(t('integrations.connect.acceptAll', 'Accept all'), t(labelKey, defaultLabel))}
                     disabled={!canAcceptKind || isWaitingSend}
                     onClick={() => { setAcceptingSelected(false); setAcceptingTarget(kind); }}
                   >
@@ -760,7 +764,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
                   <div className='flex shrink-0 flex-wrap items-center gap-2 sm:justify-end'>
                     {isApplied && proposal.can_unlink && (
                       <CanWrite action='manage' entity='integration' fallback={null}>
-                        <Button variant='outline' size='sm' onClick={() => void handleUnlink(proposal.id)}>
+                        <Button variant='outline' size='sm' aria-label={rowActionName(t('integrations.connect.undo', 'Undo'), label, connectedName(proposal))} onClick={() => void handleUnlink(proposal.id)}>
                           {t('integrations.connect.undo', 'Undo')}
                         </Button>
                       </CanWrite>
@@ -810,6 +814,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
                           <Button
                             variant='outline'
                             size='sm'
+                            aria-label={rowActionName(t('integrations.connect.change', 'Change'), label, connectedName(proposal))}
                             onClick={() => {
                               searchToken.current += 1;
                               setSearchRecords([]);
