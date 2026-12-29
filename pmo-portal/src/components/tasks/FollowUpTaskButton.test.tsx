@@ -146,6 +146,21 @@ describe('#3850 expiry document follow-up', () => {
     });
   });
 
+  it('stands the dialog fields apart with the app standard field spacing', async () => {
+    renderExpiry();
+    await userEvent.click(screen.getByRole('button', { name: 'Create task to renew Road permit of Truck' }));
+    const grid = screen.getByLabelText(/What needs following up/).closest('.grid');
+    expect(grid).not.toBeNull();
+    expect(grid?.className).toContain('gap-y-3.5');
+    expect(grid?.contains(screen.getByLabelText(/End date/))).toBe(true);
+  });
+
+  it('keeps the name field of the other record types in the same spaced grid', async () => {
+    renderIt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Create follow-up task' }));
+    expect(screen.getByLabelText(/What needs following up/).closest('.grid')?.className).toContain('gap-y-3.5');
+  });
+
   it('sends nothing on a second press while the first is saving', async () => {
     h.create.mockReturnValue(new Promise(() => {}));
     renderExpiry();

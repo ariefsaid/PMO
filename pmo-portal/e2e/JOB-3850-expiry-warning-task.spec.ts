@@ -7,7 +7,10 @@
 import { test, expect } from '@playwright/test';
 import { inDays, need, ORG_ID, serviceClient } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
+import { jobRoleUser } from './support/jobRole';
+import { localePatch, overrideProfile } from './support/profile-override';
 import { runId } from './support/jobFixtures';
+import { waitForFonts } from './helpers';
 
 test.setTimeout(150_000);
 const must = need('JOB-3850');
@@ -71,4 +74,45 @@ test('an expired vehicle document starts one task, which closes when the documen
   expect(`${closed.closed_by_record_type}/${closed.closed_by_record_status}`).toBe('expiry_document/renewed');
   await page.goto(`/tasks/${created[0].id}`);
   await expect(page.getByText('Document renewed').first()).toBeVisible({ timeout: 20_000 });
+});
+
+/**
+ * Picture fit: at 1280x720 in Indonesian, a row with a "Disimpan di" value and an open task whose assignee has a long name keeps
+ * the whole Renew button inside the visible table, and the table does not scroll sideways.
+ * On the code before this change it fails: the "Sisa hari" column was measured without wrapping ("Kedaluwarsa 9 hari lalu" on one
+ * line) and the person, document and task columns had no cap, so with the Task column added the columns summed to more than
+ * the table's width. The table then scrolled sideways and the last column, with the Renew button, was cut off.
+ */
+test('Indonesian 1280x720: the Renew button stays whole and the table does not scroll sideways', async ({ page }) => {
+  const assignee = await jobRoleUser({ service: db, jobRole: 'storekeeper', run: runId('expiry-task-long'), displayName: 'Sample Assignee With A Very Long Display Name' });
+  try {
+    must('location', await db.from('expiry_documents').update({ location_note: 'Site office' }).eq('id', documentId).select('id'));
+    must('task', await db.from('tasks').insert({ org_id: ORG_ID, name: `Perpanjang ${run}`, status: 'To Do', assignee_id: assignee.id, created_by: officer.id, end_date: inDays(30), expiry_document_id: documentId }).select('id'));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await officer.signIn(page);
+    await overrideProfile(page, localePatch('id'));
+    await page.goto('/expiring-documents');
+    const row = page.getByRole('row', { name: new RegExp(`${run} truck`) });
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    const renew = row.getByRole('button', { name: new RegExp(`^Perpanjang ${run} permit`) });
+    await expect(renew).toBeVisible();
+    await waitForFonts(page);
+    const fit = await renew.evaluate((button) => {
+      let scroller: HTMLElement | null = button.parentElement;
+      while (scroller && !(scroller.scrollWidth > scroller.clientWidth + 1 || /(auto|scroll)/.test(getComputedStyle(scroller).overflowX))) scroller = scroller.parentElement;
+      const area = (scroller ?? document.documentElement).getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      return {
+        insideLeft: box.left >= area.left - 0.5,
+        insideRight: box.right <= area.right + 0.5,
+        scrollsSideways: scroller ? scroller.scrollWidth > scroller.clientWidth + 1 : false,
+      };
+    });
+    expect(fit.insideRight, 'the whole Renew button lies inside the visible table').toBe(true);
+    expect(fit.insideLeft).toBe(true);
+    expect(fit.scrollsSideways, 'the table does not scroll sideways').toBe(false);
+  } finally {
+    await db.from('tasks').delete().eq('expiry_document_id', documentId);
+    await assignee.cleanup();
+  }
 });

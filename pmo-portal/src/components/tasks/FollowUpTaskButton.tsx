@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { TextField, DateField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { FormGrid } from '@/src/components/blocks/form';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -154,6 +155,7 @@ const FollowUpTask: React.FC<Props> = ({ type, recordId, projectId = null, defau
           submitDisabled={!name.trim()}
           submitError={error}
         >
+          <FormGrid className="sm:grid-cols-1">
           <TextField
             id="follow-up-task-name"
             label={t('linkedRecord.followUp.nameLabel', 'What needs following up?')}
@@ -173,6 +175,7 @@ const FollowUpTask: React.FC<Props> = ({ type, recordId, projectId = null, defau
               fullWidth
             />
           )}
+          </FormGrid>
         </EntityFormModal>
       )}
     </>

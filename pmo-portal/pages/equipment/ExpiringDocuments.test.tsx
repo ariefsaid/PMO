@@ -193,6 +193,23 @@ describe('Task column (#3850)', () => {
     expect(heads.indexOf('Task')).toBeLessThan(heads.length - 1);
   });
 
+  it('keeps the dot with the assignee, so it never starts a line, and the date stays whole', () => {
+    h.q.data = [row(withTask)];
+    renderPage();
+    const line = screen.getByText(/Officer One/);
+    expect(line.textContent).toContain('Officer One\u00A0· ');
+    expect(line.querySelector('.whitespace-nowrap')?.textContent).toBe(formatDay('2026-12-20'));
+  });
+
+  it('lets the days-left text wrap, and keeps its figures on the right', () => {
+    h.q.data = [row({ days_left: -9 }), row({ id: 'd2', days_left: 12 })];
+    renderPage();
+    const cell = screen.getByText('Expired 9 days ago').closest('td') as HTMLElement;
+    expect(cell.className).not.toContain('whitespace-nowrap');
+    expect(cell.className).toContain('text-right');
+    expect((screen.getByText('12').closest('td') as HTMLElement).className).toContain('text-right');
+  });
+
   it('the end date defaults to the expiry date, and to today when already expired', () => {
     h.q.data = [row({ id: 'due', days_left: 4, expires_on: '2026-12-20' }), row({ id: 'gone', days_left: -3, expires_on: '2026-12-10' })];
     renderPage();

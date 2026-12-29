@@ -87,11 +87,11 @@ const ExpiringDocumentsPage: React.FC = () => {
   // The single most urgent row of the screen carries the exception colour; the rest state their age in plain text.
   const mostUrgent = rows.reduce<ExpiringDocumentRow | null>((worst, d) => (worst === null || d.days_left < worst.days_left ? d : worst), null);
   const columns: Column<ExpiringDocumentRow>[] = [
-    { key: 'subject', header: t('equipment:expiry.subject', 'Person / equipment'), kind: 'primary', rowHeader: true,
+    { key: 'subject', header: t('equipment:expiry.subject', 'Person / equipment'), kind: 'primary', rowHeader: true, maxSize: 240,
       cell: (d) => <Link className="font-semibold text-primary-text underline-offset-2 hover:underline" to={recordPath(d)}
         aria-label={t('equipment:expiry.openRecord', 'Open the record of {{name}}', { name: d.subject_name })}>{d.subject_name}</Link>,
       secondaryCell: (d) => d.subject_kind === 'person' ? t('equipment:expiry.kindPerson', 'Person') : t('equipment:expiry.kindEquipment', 'Equipment') },
-    { key: 'type', header: t('equipment:expiry.type', 'Document'),
+    { key: 'type', header: t('equipment:expiry.type', 'Document'), maxSize: 160,
       cell: (d) => <span className="flex flex-col">
         <span>{d.type_name}</span>
         {d.is_medical && d.medical_status
@@ -99,16 +99,17 @@ const ExpiringDocumentsPage: React.FC = () => {
           : d.number ? <span className="record-id text-muted-foreground">{d.number}</span> : null}
       </span> },
     { key: 'expires', header: t('equipment:expiry.expires', 'Expires'), cell: (d) => <span className="whitespace-nowrap">{formatDay(d.expires_on)}</span> },
-    { key: 'left', header: t('equipment:expiry.left', 'Days left'), align: 'num',
-      cell: (d) => <span className={cn('whitespace-nowrap tabular-nums', d.id === mostUrgent?.id && 'text-destructive-text')}>
+    { key: 'left', header: t('equipment:expiry.left', 'Days left'), maxSize: 150, colClassName: 'text-right',
+      cell: (d) => <span className={cn('tabular-nums', d.id === mostUrgent?.id && 'text-destructive-text')}>
         {d.days_left < 0 ? t('equipment:expiry.expired', 'Expired {{count}} days ago', { count: -d.days_left }) : d.days_left}</span> },
     { key: 'where', header: t('equipment:expiry.location', 'Kept at'), cell: (d) => (d.location_note ? <span>{d.location_note}</span> : null) },
-    { key: 'task', header: t('equipment:expiry.task', 'Task'),
+    { key: 'task', header: t('equipment:expiry.task', 'Task'), maxSize: 180,
       cell: (d) => d.task_id
         ? <Link to={openTaskPath({ id: d.task_id })} className="flex flex-col gap-0.5 no-underline"
             aria-label={t('equipment:expiry.openTask', 'Open task: {{name}}', { name: d.task_name ?? '' })}>
             <span><StatusPill record="task" state={d.task_status ?? 'To Do'} /></span>
-            <span className="text-muted-foreground">{[d.task_assignee_name, d.task_end_date ? formatDay(d.task_end_date) : null].filter(Boolean).join(' · ')}</span>
+            {/* The dot stays with the assignee (no-break space), and the date stays whole, so a line never starts with the dot. */}
+            <span className="text-muted-foreground">{d.task_assignee_name}{d.task_assignee_name && d.task_end_date ? '\u00A0· ' : ''}{d.task_end_date && <span className="whitespace-nowrap">{formatDay(d.task_end_date)}</span>}</span>
           </Link>
         : <FollowUpTaskButton type="expiry_document" recordId={d.id} projectId={null} lookup={false}
             // A task is readable by more people than a restricted document, so its name carries neither the type nor the person.
