@@ -12,6 +12,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { ReadState } from '@/src/components/blocks/ReadState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useCrewMembers, useCrewSchedule, useCrewWorkersByIds, useCrews } from '@/src/hooks/useCrews';
@@ -175,6 +176,14 @@ export const CrewLoans: React.FC = () => {
   const [ending, setEnding] = useState<CrewLoanRow | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const today = useOrgToday();
+  // Unknown is not off: the card keeps its place while the setting has no answer (#3546).
+  if (enabled.data === undefined) return (
+    <Card seam className="mt-6" data-testid="crew-loans">
+      <CardHead>{t('crews:loans.title', 'Crew loans')}</CardHead>
+      <CardPad><ReadState query={enabled} errorTitle={t('crews:loans.settingError', 'The crew loans setting could not be loaded.')}
+        retryLabel={t('crews:retry', 'Retry')} loading={{ shape: 'table', rows: 3 }}>{() => null}</ReadState></CardPad>
+    </Card>
+  );
   if (!on) return null;
   const crewName = (id: string) => crews.data?.find((c) => c.id === id)?.name ?? '—';
   const workerName = (id: string) => workers.data?.find((w) => w.id === id)?.display_name ?? '—';

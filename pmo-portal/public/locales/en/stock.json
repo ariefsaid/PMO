@@ -1245,6 +1245,8 @@
       "sub": "An Admin can turn them on under Modules, in Stock. They stay off while an ERP owns the stock."
     },
     "settingError": "The work-order transfer setting could not be loaded.",
+    "settingRetry": "The work-order transfer setting could not be loaded. Retry",
+    "settingLoading": "Loading the work-order transfer setting…",
     "project": "Project",
     "projectPlaceholder": "Choose a project",
     "from": "From work order",
@@ -1308,6 +1310,7 @@
     "itemGone": "No longer held on this work order. Choose another item."
   },
   "reservations": {
+    "settingError": "The reservation setting could not be loaded, so free and reserved quantities are not shown.",
     "column": "Free and reserved",
     "freePlusReserved": "{{free}} free + {{reserved}} reserved",
     "shortBy": "Reserved, short by {{n}}",

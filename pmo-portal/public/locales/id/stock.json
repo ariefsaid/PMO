@@ -1245,6 +1245,8 @@
       "sub": "Admin dapat mengaktifkannya di Modul, pada Stok. Fitur ini tetap mati selama ERP memegang stok."
     },
     "settingError": "Pengaturan transfer antar $t(common:terms.clientWorkOrder) tidak dapat dimuat.",
+    "settingRetry": "Pengaturan transfer antar $t(common:terms.clientWorkOrder) tidak dapat dimuat. Coba lagi",
+    "settingLoading": "Memuat pengaturan transfer antar $t(common:terms.clientWorkOrder)…",
     "project": "Proyek",
     "projectPlaceholder": "Pilih proyek",
     "from": "Dari $t(common:terms.clientWorkOrder)",
@@ -1308,6 +1310,7 @@
     "itemGone": "Tidak lagi ada pada perintah kerja ini. Pilih barang lain."
   },
   "reservations": {
+    "settingError": "Pengaturan pencadangan tidak dapat dimuat, jadi jumlah bebas dan dicadangkan tidak ditampilkan.",
     "column": "Bebas dan dicadangkan",
     "freePlusReserved": "{{free}} bebas + {{reserved}} dicadangkan",
     "shortBy": "Dicadangkan, kurang {{n}}",
