@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages, type PageResult } from '@/src/lib/pagedRead';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { getVisibleOrganizationId } from '@/src/lib/db/organizations';
 import { toStorageAppError } from '@/src/lib/storageError';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { signAttachmentUrl } from '@/src/lib/attachments';
@@ -193,7 +194,9 @@ export async function archiveDocumentType(id: string): Promise<void> {
 }
 
 export async function getDocumentWarningDays(): Promise<number[]> {
-  const { data, error } = await supabase.from('organizations').select('document_warning_days').limit(1);
+  const orgId = await getVisibleOrganizationId(null);
+  if (orgId === null) return DEFAULT_WARNING_DAYS;
+  const { data, error } = await supabase.from('organizations').select('document_warning_days').eq('id', orgId).limit(1);
   if (error) fail(error);
   const days = (data as { document_warning_days: number[] | null }[] | null)?.[0]?.document_warning_days;
   return days && days.length > 0 ? days : DEFAULT_WARNING_DAYS;

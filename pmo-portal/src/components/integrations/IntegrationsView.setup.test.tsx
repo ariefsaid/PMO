@@ -251,6 +251,9 @@ describe('ERP domain setup actions', () => {
     expect(card.getByText('Connected',{exact:true})).toHaveClass('text-muted-foreground');
     const finish=card.getByRole('link',{name:/Finish setup/i});
     expect(finish.getAttribute('href')).toBe('#erp-setup-company-defaults');
+    // #2084: the link takes the keyboard to the step, not only the scroll position.
+    fireEvent.click(finish);
+    expect(document.getElementById('erp-setup-company-defaults')).toHaveFocus();
   });
 
   it('AC-UX-072 preserves the last known readiness and offers an operator handoff after a refresh failure', async () => {

@@ -12,13 +12,13 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useExpenseClaimsAwaitingDecision, type ExpenseClaimAwaiting } from '@/src/hooks/useExpenseClaims';
 import { claimsAwaitingViewer } from '@/src/lib/expenses/expenseRules';
-import { formatCurrency } from '@/src/lib/format';
 import { ReceiptPreviewButton } from '@/src/components/documents/targets/ReceiptPreviewButton';
 import { useExpenseReceipts } from '@/src/hooks/useExpenseReceipts';
 import type { ExpenseReceiptRow } from '@/src/lib/db/expenseReceipts';
 import { useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { useApprovalSearch } from './ApprovalSearchContext';
 import { matchesApprovalSearch } from './approvalSearch';
+import { claimAmountLabel } from './decisionQueueItems';
 
 const receiptName = (path: string) => path.split('/').pop() || path;
 
@@ -40,7 +40,7 @@ export const ExpenseClaimEvidencePreview: React.FC<{ claim: ExpenseClaimAwaiting
     <div className="border-t border-border px-4 py-3">
       <DecisionContextSummary
         identity={claim.claim_number ?? claim.title}
-        amount={formatCurrency(Number(claim.amount), claim.float?.currency ?? claim.currency)}
+        amount={claimAmountLabel(claim) ?? '—'}
       />
       <ul className="mt-3 space-y-2">
       {files.map((file) => {
@@ -101,7 +101,7 @@ export const ExpenseClaimApprovalSection: React.FC<{ selectedClaimId?: string }>
                 {claim.kind === 'advance' && <span className="text-muted-foreground">{expenseKindLabel(claim.kind, t)}</span>}
                 {route?.isException && <StatusPill variant="warn">{t('imprest:plan.exception', 'Out of plan')}</StatusPill>}
                 <span className="text-muted-foreground">{claim.claimant?.full_name ?? '—'}</span>
-                <span className="tabular-nums">{formatCurrency(Number(claim.amount), claim.float?.currency ?? claim.currency)}</span>
+                <span className="tabular-nums">{claimAmountLabel(claim) ?? '—'}</span>
                 <Link to={`/expenses/${claim.id}`} state={returnState} data-return-open="decision" onClick={(e) => remember(e, claim.id, 'decision', evidenceClaimId === claim.id ? `preview:${claim.id}` : undefined)} className={buttonClasses('outline', 'sm')}>{t('expenseClaims:approvals.reviewDecision', 'Review and decide')}</Link>
                 <Button variant="outline" size="sm" data-return-open="preview" aria-expanded={evidenceClaimId === claim.id} onClick={() => setEvidenceClaimId((current) => current === claim.id ? null : claim.id)}>
                   {t('expenses.approvals.previewEvidence', 'Preview claim evidence')}

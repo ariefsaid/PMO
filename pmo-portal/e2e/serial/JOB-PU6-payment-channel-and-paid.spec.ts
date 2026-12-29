@@ -89,8 +89,9 @@ test('JOB-PU6 the officer sets the channel, records the payment, and the stages 
   await page.goto(recorded.url);
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 15_000 });
 
-  // Sourced and received are already on the record; pay holds the bill alone.
-  await expect(stage(page, 'Order')).toContainText('1 order');
+  // Sourced and received are already on the record; pay holds the bill alone. The first check also waits for the page and its linked
+  // documents, because the line above passes before loading has started.
+  await expect(stage(page, 'Order')).toContainText('1 order', { timeout: 20_000 });
   await expect(stage(page, 'Receive')).toContainText('1 receipt');
   await expect(stage(page, 'Pay')).toContainText('1 invoice');
 

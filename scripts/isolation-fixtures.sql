@@ -946,6 +946,12 @@ insert into public.procurement_create_intents (procurement_id, org_id, actor_id,
   values (pg_temp.first_id('procurements'), :a, pg_temp.first_id('profiles'), '{}', '[]') on conflict do nothing;
 insert into public.stock_tags (id, org_id, name)
   values ('a6120000-0000-4000-8000-0000000048cd', :a, 'Isolation tag') on conflict do nothing;
+-- A signed-in user may ask to delete from these three tables, so the delete check needs a row of A to aim at (#2383).
+insert into public.purchase_order_settings (org_id) values (:a) on conflict do nothing;
+insert into public.org_role_names (org_id, role_key, locale, name)
+  select :a, key, 'en', 'Isolation role' from public.built_in_roles order by key limit 1 on conflict do nothing;
+insert into public.org_terminology (org_id, term_key, locale, singular, plural)
+  values (:a, 'project', 'en', 'Isolation', 'Isolations') on conflict do nothing;
 select 'ISO-COPY-SKIPPED ' || tbl || ': ' || why from _iso_skipped order by tbl;
 \endif
 

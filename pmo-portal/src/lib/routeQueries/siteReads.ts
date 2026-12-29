@@ -15,6 +15,9 @@ export const MATERIAL_REQUEST_QUERY_ROOT = 'material-requests';
 export const USAGE_STANDARD_QUERY_ROOT = 'usage-standards';
 export const CHECK_IN_REQUESTS_KEY = 'phone-check-in-requests';
 export const ATTENDANCE_TARGET_KEY = 'attendance-target';
+export const ATTENDANCE_RATE_KEY = 'attendance-rate';
+/** The reads that show attendance days: every write of an attendance day refreshes them. */
+export const ATTENDANCE_QUERY_ROOTS = ['attendance-day', 'attendance-awaiting'] as const;
 
 /** One download per repository, shared by the reads that start together. A failed download is tried again by the next read. */
 const once = <T>(load: () => Promise<T>) => {

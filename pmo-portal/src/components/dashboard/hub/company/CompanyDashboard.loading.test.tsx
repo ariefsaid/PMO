@@ -244,6 +244,7 @@ it('keeps authorised content, focus, and quiet feedback until the dashboard read
   await pressed;
 
   expect(updating()).toHaveAttribute('role', 'status');
+  expect(refresh.querySelector('svg')).toHaveClass('animate-spin');
   expect(within(dashboard).getByRole('region', { name: 'Company figures' })).toHaveTextContent('$8M');
   expect(within(dashboard).getByTestId('project-health')).toHaveTextContent('River project');
   expect(within(dashboard).getByRole('button', { name: 'Refresh dashboard' })).toBe(refresh);
@@ -257,6 +258,7 @@ it('keeps authorised content, focus, and quiet feedback until the dashboard read
     await refreshRequest.promise;
   });
   expect(updating()).not.toBeInTheDocument();
+  expect(refresh.querySelector('svg')).not.toHaveClass('animate-spin');
   expect(within(dashboard).getByRole('region', { name: 'Company figures' })).toHaveTextContent('$8M');
   expect(refresh).toHaveFocus();
   expect(h.dashboardRefetch).toHaveBeenCalled();

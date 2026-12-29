@@ -6,11 +6,18 @@ import type { ProcurementDetail } from '@/src/lib/db/procurementLifecycle';
 import type { ErpPurchaseRow } from '@/src/lib/repositories/erpPurchases';
 import { FigureScope } from '@/src/components/blocks/figures';
 import { setHidePricesActive, setPricesHidden } from '@/src/lib/priceReadPath';
-import { ProcurementBudgetSignal, ProcurementMoneySummary, ProcurementStageTracker, ProcurementTimeline } from './ProcurementDetailPanels';
+import { ProcurementBudgetSignal, ProcurementMoneySummary, ProcurementStageTracker, ProcurementTimeline, StageTrackerWithReceived } from './ProcurementDetailPanels';
 
 vi.mock('../ProcurementFilesSubsection', () => ({ ProcurementFilesSubsection: () => null }));
 vi.mock('@/src/hooks/useProcurementFilesBatch', () => ({ useProcurementFilesBatch: () => ({ data: undefined, isError: false }) }));
 
+const receiving = vi.hoisted(() => ({ enabled: true, statuses: [] as Array<string | undefined>, readFor: [] as string[] }));
+vi.mock('@/src/hooks/useOrderReceiving', () => ({
+  useOrderReceiving: (orderId: string) => {
+    receiving.readFor.push(orderId);
+    return { data: receiving.enabled ? { purchaser: true, requests: [], lines: receiving.statuses.map((status, i) => ({ id: `l-${i}`, name: `Line ${i}`, status })) } : null };
+  },
+}));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/hooks/useBudget', () => ({ useProjectBudget: () => ({ data: 1000, isPending: false, isError: false }) }));
 const positionsState = vi.hoisted(() => ({ spent: '0.00' as string | null }));
@@ -48,6 +55,17 @@ describe('procurement record panels', () => {
     if (invoices) expect(pay).toHaveTextContent('1 invoice');
     if (payments) expect(pay).toHaveTextContent('1 payment');
     expect(pay).not.toHaveTextContent('2 invoices');
+  });
+  it('#3090 an unpaid invoice under Pay says that no payment is recorded, so the invoice never reads as a payment', () => {
+    const unpaid = { ...procurement, status: 'Vendor Invoiced', receipts: [], invoices: [{ amount: 100, invoice_date: '2026-12-26' }] } as unknown as ProcurementDetail;
+    const pay = () => screen.getByText('Pay').closest('li')!;
+    const { rerender } = render(<ProcurementStageTracker procurement={unpaid} linkedDocuments={[]} />);
+    expect(pay()).toHaveTextContent('1 invoice · 0 payments');
+    // An engineer cannot read payments, and a purchase already marked Paid may hold no payment record: neither is "0 payments".
+    rerender(<ProcurementStageTracker procurement={unpaid} linkedDocuments={[]} isEngineer />);
+    expect(pay()).not.toHaveTextContent('payment');
+    rerender(<ProcurementStageTracker procurement={{ ...unpaid, status: 'Paid' }} linkedDocuments={[]} />);
+    expect(pay()).not.toHaveTextContent('payment');
   });
   it('a reader who cannot read payments sees the pay stage as paid from the purchase status, with no count or amount', () => {
     const paid = { ...procurement, status: 'Paid', receipts: [{ id: 'r1', status: 'Complete' }] } as unknown as ProcurementDetail;
@@ -105,6 +123,48 @@ describe('procurement record panels', () => {
     } as unknown as ProcurementDetail;
     render(<ProcurementStageTracker procurement={cancelledLatest} linkedDocuments={[]} />);
     expect(screen.getByTestId('procurement-stage-tracker')).toHaveTextContent('Partly received');
+  });
+
+  describe('#3090 a counted receipt is always stored as Partial, so the received quantities decide', () => {
+    const counted = {
+      ...procurement, status: 'Ordered', purchase_orders: [{ id: 'po-a', amount: 100 }],
+      receipts: [
+        { po_id: 'po-a', status: 'Partial', receipt_date: '2026-09-05', created_at: '2026-09-05T08:00:00Z' },
+        { po_id: 'po-a', status: 'Partial', receipt_date: '2026-09-09', created_at: '2026-09-09T08:00:00Z' },
+      ],
+    } as unknown as ProcurementDetail;
+    const show = (p = counted, mayReadQuantities = true) => {
+      render(<StageTrackerWithReceived procurement={p} linkedDocuments={[]} mayReadQuantities={mayReadQuantities} />);
+      return screen.getByTestId('procurement-stage-tracker');
+    };
+    beforeEach(() => { receiving.enabled = true; receiving.statuses = []; receiving.readFor = []; });
+
+    it('reads as received once every line has arrived in full', () => {
+      receiving.statuses = ['fully_received', 'fully_received'];
+      const tracker = show();
+      expect(receiving.readFor).toContain('po-a');
+      expect(tracker).not.toHaveTextContent('Partly received');
+      expect(tracker).toHaveTextContent('2 receipts');
+    });
+    it.each([
+      ['a line is still owed', ['fully_received', 'partly_received']],
+      ['a line has not arrived', ['fully_received', 'not_received']],
+      ['the reader gets no quantities', [undefined]],
+      ['the purchase has no lines', []],
+    ])('stays partly received when %s', (_case, statuses) => {
+      receiving.statuses = statuses;
+      expect(show()).toHaveTextContent('Partly received');
+    });
+    it('falls back to the latest receipt when counted receiving is off', () => {
+      receiving.statuses = ['fully_received'];
+      receiving.enabled = false;
+      expect(show()).toHaveTextContent('Partly received');
+    });
+    it('reads no quantities when the reader may not see them, or when no counted receipt is on the purchase', () => {
+      const view = render(<StageTrackerWithReceived procurement={counted} linkedDocuments={[]} mayReadQuantities={false} />);
+      view.rerender(<StageTrackerWithReceived procurement={{ ...counted, receipts: [{ po_id: 'po-a', status: 'Complete' }, { po_id: null, status: 'Partial' }] } as unknown as ProcurementDetail} linkedDocuments={[]} mayReadQuantities />);
+      expect(receiving.readFor).toEqual([]);
+    });
   });
 
   it('L6 + C6: overdue is said once, and record figures show their currency', () => {

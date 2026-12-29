@@ -42,6 +42,7 @@ import {
 import type { ProjectWithRefs, TaxTreatment } from '@/src/lib/db/projects';
 import type { Role } from '@/src/auth/AuthContext';
 import { UnknownFigure } from './UnknownFigure';
+import { ProjectHealthPill, type HealthReads } from './ProjectHealthPill';
 import { OtherCurrencyCommitments } from './OtherCurrencyCommitments';
 import { ON_HAND_STATUSES, projectStatusGroup } from '@/src/lib/db/projectTransitions';
 import { projectIconColor } from '../../components/projects';
@@ -115,6 +116,8 @@ export interface ProjectDetailHeaderProps {
   onUpdatePhases?: () => void;
   /** The project's incident register, offered in the header menu when the organisation has incidents. */
   incidentsHref?: string;
+  /** Show the health pill beside the lifecycle pill, and say whether the page is still starting its reads (#2133). */
+  healthReads?: HealthReads;
   /** Who holds the record now, from the data the page reads. Omit when no one is named. */
   holder?: React.ReactNode;
   /** Extra quiet action beside Edit (the Activity drawer button). */
@@ -319,6 +322,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   editValueRequest = 0,
   onUpdatePhases,
   incidentsHref,
+  healthReads,
   holder,
   secondaryAction,
   menuContent,
@@ -685,10 +689,12 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     </Popover>
   ) : undefined;
   const statusPill = <StatusPill record="project" state={status} />;
-  // The days past the end date sit under the project's dates in the facts row, not in a second pill.
-  const statusWithEndDate = statusPill;
+  // A running project only, and only for a person who may read its money: the verdict is made of money facts too.
+  const healthPill = healthReads && isDelivery && isFinanceForward && canViewMoney ? <ProjectHealthPill project={project} reads={healthReads} /> : null;
+  // The days past the end date sit under the project's dates in the facts row, not in a pill.
+  const statusWithHealth = healthPill ? <span className="inline-flex min-w-0 flex-wrap items-center gap-2">{statusPill}{healthPill}</span> : statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{phone && <StatusDotProvider>{statusPill}</StatusDotProvider>}{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !notice && !(phone && !facts) && <span>{orderReference}</span>}</div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{phone && <StatusDotProvider>{statusPill}{healthPill}</StatusDotProvider>}{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !notice && !(phone && !facts) && <span>{orderReference}</span>}</div>
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
   const sodRow = isDelivery || (isLead && canEditValue) ? (
@@ -819,7 +825,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         name={<span title={project.name}>{projectDisplayName(project)}</span>}
         recordNumber={compact ? undefined : project.code}
         // On a phone the pill shares the identity row, as in the approved picture.
-        status={compact && phone ? undefined : statusWithEndDate}
+        status={compact && phone ? undefined : statusWithHealth}
         meta={compact ? compactMeta : plainMeta}
         metaFullWidth={compact}
         actionsOnTitleRow

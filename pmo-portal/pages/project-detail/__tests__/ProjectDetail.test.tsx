@@ -31,7 +31,7 @@ const { roleBox, desktopBox, projectMutations, projectTransition, budgetVersions
   // Records the arguments so a test can prove which project-wide reads a role triggers.
   committedSpendHook: vi.fn(),
   budgetVersionsBox: { value: [] as unknown[] },
-  milestoneBox: { value: [] as Array<{ weight: number; effective_pct: number }> },
+  milestoneBox: { value: [] as Array<{ id: string; weight: number; effective_pct: number }> },
   budgetPositionsBox: { value: {} as Record<string, unknown> },
   roleBox: { value: 'Project Manager' as string },
   desktopBox: { value: true },
@@ -326,8 +326,12 @@ describe('ProjectDetail shell (decomposition)', () => {
   it('S04: puts progress in the project facts row and canonical before-tax budget use in the Budget total row', async () => {
     projectsState.data = [{ ...seed[0], last_update: '2026-11-01T00:00:00Z' } as ProjectWithRefs];
     budgetVersionsBox.value = [{ id: 'bv1', status: 'Active', total: 100, line_items: [{ id: 'li1', category: 'Labor', budgeted_amount: 100 }] }];
-    milestoneBox.value = [{ weight: 1, effective_pct: 50 }];
+    milestoneBox.value = [{ id: 'phase-1', weight: 1, effective_pct: 50 }];
+    const consoleError = vi.spyOn(console, 'error');
     await renderAt('/projects/p1');
+    // The phase rows are keyed by the phase's own id, as the database always returns it.
+    expect(consoleError.mock.calls.filter(([message]) => String(message).includes('unique "key" prop'))).toEqual([]);
+    consoleError.mockRestore();
     const facts = screen.getByRole('region', { name: 'Project facts' });
     const budget = screen.getByRole('region', { name: 'Budget' });
 

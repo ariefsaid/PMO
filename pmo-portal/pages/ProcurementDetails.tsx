@@ -92,7 +92,7 @@ import { PanelCard } from '@/src/components/blocks/PanelCard';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
-import { ProcurementBudgetSignal, ProcurementStageTracker, ProcurementMoneySummary, ProcurementTimeline } from './procurement/detail/ProcurementDetailPanels';
+import { ProcurementBudgetSignal, ProcurementMoneySummary, ProcurementTimeline, StageTrackerWithReceived } from './procurement/detail/ProcurementDetailPanels';
 import type { ErpPurchaseRow } from '@/src/lib/repositories/erpPurchases';
 import { selectedQuotation } from '../components/procurement';
 import { PaymentChannelSection } from './procurement/PaymentChannelSection';
@@ -964,7 +964,7 @@ const ProcurementDetails: React.FC = () => {
   // Under the header: the stage row, then the decision waiting on this viewer, the notes that speak about the header's
   // actions, the supplier risk note, the follow-up task action, and what the accounting system has not settled.
   // A flat band between the facts and the tabs, with no border or corners of its own (the record header picture).
-  const stageRow = <div data-testid="procurement-stage-row" className="px-4 pb-3"><ProcurementStageTracker procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} /></div>;
+  const stageRow = <div data-testid="procurement-stage-row" className="px-4 pb-3"><StageTrackerWithReceived procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} mayReadQuantities={!isEngineer || mayOrderByRole} /></div>;
   const procurementBand = (
     <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4 empty:hidden">
       {decidesHere && decisionAside && (

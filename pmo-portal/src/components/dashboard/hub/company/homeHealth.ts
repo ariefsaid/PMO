@@ -32,15 +32,18 @@ export interface Bullet {
   tone: BulletTone;
 }
 
+type SpendFacts = Pick<AttentionProject, 'spent' | 'actual_complete' | 'actual_currency' | 'budget_currency' | 'currency'>;
+
+/** Spending counts only when it is complete and in the budget's currency; otherwise it is unknown, never a zero. */
+export const spendingKnown = (row: SpendFacts) => row.spent != null && Boolean(row.actual_complete) && (row.actual_currency ?? row.currency) === (row.budget_currency ?? row.currency);
+
 /**
  * Budget against ACTUAL spending for one project: the track is the budget, the fill the share spent, the tick the
  * share delivered. Spending counts only when complete and in the budget's currency; otherwise it is unknown.
  */
-export function bulletFor(project: Pick<AttentionProject, 'budget' | 'spent' | 'actual_complete' | 'actual_currency' | 'budget_currency' | 'currency'>, deliveredPct: number | null): Bullet | null {
-  const budgetCurrency = project.budget_currency ?? project.currency;
+export function bulletFor(project: SpendFacts & Pick<AttentionProject, 'budget'>, deliveredPct: number | null): Bullet | null {
   if (project.budget == null || project.budget <= 0) return null;
-  const known = project.spent != null && Boolean(project.actual_complete) && (project.actual_currency ?? project.currency) === budgetCurrency;
-  const spent = known ? (project.spent as number) / project.budget : null;
+  const spent = spendingKnown(project) ? (project.spent as number) / project.budget : null;
   const delivered = deliveredPct == null ? null : Math.max(0, Math.min(1, deliveredPct / 100));
   const tone: BulletTone = spent === null ? 'data' : spent > 1 ? 'over' : delivered !== null && spent > delivered ? 'ahead' : 'data';
   return { spent, delivered, tone };

@@ -10,7 +10,7 @@ import type { LeaveRequestRow } from '@/src/lib/db/leave';
 import type { AwaitingPlan, AwaitingReplenishment } from '@/src/lib/db/imprest';
 import type { AcceptanceAwaitingConfirmationRow } from '@/src/lib/db/workOrderAcceptances';
 import type { WaitingDecisionRow } from '@/src/lib/db/waitingDecisions';
-import { formatDay, formatDayRange, formatDayYear, formatMonthYearShort, formatNumberExact, formatTableMoney } from '@/src/lib/format';
+import { formatCurrency, formatDay, formatDayRange, formatDayYear, formatMonthYearShort, formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { invoiceGross, invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
 import { matchesApprovalSearch } from './approvalSearch';
 
@@ -114,6 +114,14 @@ function parseFiniteNumber(value: unknown): number | null {
 function formatMoneySafe(amount: number | null, currency: string | null | undefined): string | null {
   if (amount === null || !currency) return null;
   return formatTableMoney(amount, currency);
+}
+
+/** A claim's amount at the precision its record shows (#3568). Null when the amount or the currency is unknown. */
+export function claimAmountLabel(claim: Pick<ExpenseClaimAwaiting['claim'], 'amount' | 'currency' | 'float'> | null | undefined): string | null {
+  const amount = parseFiniteNumber(claim?.amount);
+  const currency = claim?.float?.currency ?? claim?.currency;
+  if (amount === null || !currency || !/^[A-Z]{3}$/.test(currency)) return null;
+  return formatCurrency(amount, currency, { precision: 'minor' });
 }
 
 export function formatWeekLabel(weekStart: string | null | undefined, t: QueueTranslate): string {
@@ -233,7 +241,7 @@ export function mapEntryToDecisionQueueItem(
         projectName,
         amount,
         currency,
-        amountLabel: formatMoneySafe(amount, currency),
+        amountLabel: claimAmountLabel(claim),
         ...timing,
         href: claim?.id ? `/expenses/${claim.id}` : null,
         searchValues: [code, claim?.title, requester, projectName, kindLabel],

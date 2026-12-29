@@ -6,6 +6,7 @@ import { Link, useSearchParams } from 'react-router';
 import { NumberField} from '@/src/components/blocks/fields/NumberField';
 import { ProgressBar } from '@/src/components/blocks/figures';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { TextHelp } from '@/src/components/blocks/HelpPopover';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -54,6 +55,15 @@ interface BudgetProjectionProps {
   onAdjustInDraft: () => void;
   onExport: (payload: BudgetProjectionExport) => void;
 }
+
+/**
+ * A figure in a table row with its source behind it (#2084). It is a help button, not plain text made focusable: hover and
+ * focus show the tooltip, and a press opens the same words, for touch, where a tooltip never opens.
+ */
+const ExplainedFigure: React.FC<{ content: string; children: React.ReactNode }> = ({ content, children }) => {
+  const [pressed, setPressed] = React.useState(false);
+  return <Tooltip content={content} suppress={pressed}><TextHelp content={content} onOpenChange={setPressed}>{children}</TextHelp></Tooltip>;
+};
 
 const moneyText = (value: number | null, currency: string) => value === null ? '—' : formatCurrency(value, currency);
 
@@ -288,21 +298,21 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
       header: t('financeCopy.budget', 'Budget'),
       kind: 'money',
       align: 'num',
-      cell: (row) => <Tooltip content={t('projectDetail.budget.forecastBudgetSource', 'Source: the active budget version, phased to this fiscal year.')}><span tabIndex={0} className="whitespace-nowrap">{moneyText(row.pmoBudgetAmount, budgetCurrency)}</span></Tooltip>,
+      cell: (row) => <ExplainedFigure content={t('projectDetail.budget.forecastBudgetSource', 'Source: the active budget version, phased to this fiscal year.')}><span className="whitespace-nowrap">{moneyText(row.pmoBudgetAmount, budgetCurrency)}</span></ExplainedFigure>,
     },
     {
       key: 'spent',
       header: t('uxs01.recordedSpending', 'Recorded spending'),
       kind: 'money',
       align: 'num',
-      cell: (row) => <Tooltip content={row.actualsAsOf && pmoBasis
+      cell: (row) => <ExplainedFigure content={row.actualsAsOf && pmoBasis
         ? t('projectDetail.budget.forecastActualsSourcePmo', 'Paid purchases before tax, paid expense claims and internal equipment charges in this fiscal year, latest payment {{date}}. Commitments are project-wide and not included in the fiscal-year final-cost formula.', { date: formatDay(row.actualsAsOf) })
         : row.actualsAsOf
         ? t('projectDetail.budget.forecastActualsSource', 'ERP ledger through {{date}}. Commitments are project-wide because their source does not assign a fiscal year; they are shown separately and are not included in the fiscal-year final-cost formula.', { date: row.actualsAsOf })
         : pmoBasis
           ? pmoYearText
           : t('projectDetail.budget.forecastActualsUnknown', 'ERP ledger spending is not available for this project and fiscal year. Commitments, when available, are project-wide and not fiscal-year-attributed.')}
-      ><span data-testid={`forecast-recorded-${row.category}`} tabIndex={0} className="whitespace-nowrap">{moneyText(row.actualsToDate, currency)}</span></Tooltip>,
+      ><span data-testid={`forecast-recorded-${row.category}`} className="whitespace-nowrap">{moneyText(row.actualsToDate, currency)}</span></ExplainedFigure>,
     },
     { key: 'committed', header: t('projectDetail.budget.projectCommitmentsShort', 'Committed · project-wide'), kind: 'money', align: 'num', cell: (row) => canReadCommitments ? moneyText(committedByCategory[row.category] ?? 0, currency) : '—' },
     {
@@ -321,16 +331,16 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
             aria-label={t('projectDetail.budget.costToFinishFor', 'Cost to finish for {{category}}', { category: budgetCategoryLabel(row.category, t) })}
           />
         </div>
-        : <Tooltip content={t('projectDetail.budget.etcSource', 'PM estimate to complete, saved for this fiscal year.')}><span tabIndex={0}>{formatCurrency(row.pmoEtc, currency)}</span></Tooltip>,
+        : <ExplainedFigure content={t('projectDetail.budget.etcSource', 'PM estimate to complete, saved for this fiscal year.')}><span>{formatCurrency(row.pmoEtc, currency)}</span></ExplainedFigure>,
     },
     {
       key: 'final',
       header: t('projectDetail.budget.forecastFinal', 'Forecast final'),
       kind: 'money',
       align: 'num',
-      cell: (row) => <Tooltip content={pmoBasis
+      cell: (row) => <ExplainedFigure content={pmoBasis
         ? t('projectDetail.budget.forecastFinalFormulaPmo', 'Calculated as paid spending to date plus cost to finish.')
-        : t('projectDetail.budget.forecastFinalFormula', 'Calculated as ERP spending to date plus cost to finish.')}><span tabIndex={0} className="whitespace-nowrap">{moneyText(row.projectedFinalCost, currency)}</span></Tooltip>,
+        : t('projectDetail.budget.forecastFinalFormula', 'Calculated as ERP spending to date plus cost to finish.')}><span className="whitespace-nowrap">{moneyText(row.projectedFinalCost, currency)}</span></ExplainedFigure>,
     },
     {
       key: 'remaining',
@@ -340,7 +350,7 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
       >{t('projectTabs:budgetForecast.remainingShort', 'Remaining')}</span>,
       kind: 'money',
       align: 'num',
-      cell: (row) => <Tooltip content={t('projectDetail.budget.forecastRemainingFormula', 'Calculated as fiscal-year budget minus forecast final. Negative values are an overrun.')}><span tabIndex={0} className={row.projectedVariance !== null && row.projectedVariance < 0 ? 'text-destructive-text' : undefined}>{moneyText(row.projectedVariance, currency)}</span></Tooltip>,
+      cell: (row) => <ExplainedFigure content={t('projectDetail.budget.forecastRemainingFormula', 'Calculated as fiscal-year budget minus forecast final. Negative values are an overrun.')}><span className={row.projectedVariance !== null && row.projectedVariance < 0 ? 'text-destructive-text' : undefined}>{moneyText(row.projectedVariance, currency)}</span></ExplainedFigure>,
     },
     {
       key: 'status',
@@ -353,7 +363,7 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
         ? <StatusPill variant="neutral">{t('projectDetail.budget.unavailable', 'Unavailable')}</StatusPill>
         : <span className="flex min-w-28 flex-col gap-1">
           {row.category === worstForecastCategory ? <StatusPill variant={projectionTone(row)}>{row.projectedVariance !== null && row.projectedVariance < 0 ? t('projectDetail.budget.overBudget', 'Over budget') : utilizationPct(row)! >= 90 ? t('projectDetail.budget.atRisk', 'At risk') : utilizationPct(row)! >= 70 ? t('projectDetail.budget.watch', 'Watch') : t('projectDetail.budget.onTrack', 'On track')}</StatusPill> : <span className="text-control text-muted-foreground">{row.projectedVariance !== null && row.projectedVariance < 0 ? t('projectDetail.budget.overBudget', 'Over budget') : utilizationPct(row)! >= 90 ? t('projectDetail.budget.atRisk', 'At risk') : utilizationPct(row)! >= 70 ? t('projectDetail.budget.watch', 'Watch') : t('projectDetail.budget.onTrack', 'On track')}</span>}
-          <Tooltip content={t('projectDetail.budget.forecastUtilizationFormula', 'Forecast final divided by fiscal-year budget.')}><span tabIndex={0} className={row.category !== worstForecastCategory ? '[&_[data-testid=progress-fill]]:!bg-mark-neutral/55' : undefined}><ProgressBar compact value={Math.round(utilizationPct(row)!)} showValue aria-label={`${budgetCategoryLabel(row.category, t)} ${t('projectDetail.budget.forecastUtilization', 'forecast utilization')}`} /></span></Tooltip>
+          <ExplainedFigure content={t('projectDetail.budget.forecastUtilizationFormula', 'Forecast final divided by fiscal-year budget.')}><span className={row.category !== worstForecastCategory ? '[&_[data-testid=progress-fill]]:!bg-mark-neutral/55' : undefined}><ProgressBar compact value={Math.round(utilizationPct(row)!)} showValue aria-label={`${budgetCategoryLabel(row.category, t)} ${t('projectDetail.budget.forecastUtilization', 'forecast utilization')}`} /></span></ExplainedFigure>
         </span>,
     },
   ], [budgetCurrency, canReadCommitments, committedByCategory, currency, editing, etcDraft, etcErrors, changeDraft, pmoBasis, pmoYearText, t, worstForecastCategory]);
@@ -371,14 +381,14 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
       header: t('projectDetail.budget.approvedTotal', 'Approved total'),
       kind: 'money',
       align: 'num',
-      cell: (row) => <Tooltip content={t('projectDetail.budget.wholeBudgetSource', 'Source: the Active budget version, counted once across the project.')}><span tabIndex={0} className="whitespace-nowrap">{moneyText(row.budgetTotal, budgetCurrency)}</span></Tooltip>,
+      cell: (row) => <ExplainedFigure content={t('projectDetail.budget.wholeBudgetSource', 'Source: the Active budget version, counted once across the project.')}><span className="whitespace-nowrap">{moneyText(row.budgetTotal, budgetCurrency)}</span></ExplainedFigure>,
     },
     {
       key: 'recorded',
       header: t('projectDetail.budget.recordedToDate', 'Recorded to date'),
       kind: 'money',
       align: 'num',
-      cell: (row) => <Tooltip content={row.recorded === null
+      cell: (row) => <ExplainedFigure content={row.recorded === null
         ? unavailableRecordedText(row, t, pmoBasis)
         : row.recordedAsOf
           ? pmoBasis
@@ -387,14 +397,14 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
           : pmoBasis
             ? t('projectDetail.budget.wholeRecordedUnknownSourcePmo', 'Source: paid purchases before tax, paid expense claims and internal equipment charges.')
             : t('projectDetail.budget.wholeRecordedUnknownSource', 'Source: mapped ERP ledger. The reading date is unavailable.')}
-      ><span tabIndex={0} className="inline-flex flex-col items-end"><span>{moneyText(row.recorded, currency)}</span>{(row.recorded === null || row.recordedAsOf || !pmoBasis) && <span className="text-sm font-normal text-muted-foreground">{row.recorded === null ? unavailableRecordedText(row, t, pmoBasis) : row.recordedAsOf ? t('projectDetail.budget.recordedAsOf', 'As of {{date}}', { date: formatDay(row.recordedAsOf) }) : t('projectDetail.budget.recordedDateUnknown', 'Date unavailable')}</span>}</span></Tooltip>,
+      ><span className="inline-flex flex-col items-end"><span>{moneyText(row.recorded, currency)}</span>{(row.recorded === null || row.recordedAsOf || !pmoBasis) && <span className="text-sm font-normal text-muted-foreground">{row.recorded === null ? unavailableRecordedText(row, t, pmoBasis) : row.recordedAsOf ? t('projectDetail.budget.recordedAsOf', 'As of {{date}}', { date: formatDay(row.recordedAsOf) }) : t('projectDetail.budget.recordedDateUnknown', 'Date unavailable')}</span>}</span></ExplainedFigure>,
     },
     {
       key: 'remaining',
       header: <span title={t('projectDetail.budget.wholeRemainingFull', 'Approved total remaining after recorded spending')} aria-label={t('projectDetail.budget.wholeRemainingFull', 'Approved total remaining after recorded spending')}>{t('projectDetail.budget.remainingShort', 'Remaining')}</span>,
       kind: 'money',
       align: 'num',
-      cell: (row) => <Tooltip content={t('projectDetail.budget.wholeRemainingFormula', 'Calculated as approved project budget minus recorded project spending. This does not include a forecast.') }><span tabIndex={0} className={compatibleBasis && row.remaining !== null && row.remaining < 0 ? 'text-destructive-text' : undefined}>{moneyText(compatibleBasis ? row.remaining : null, currency)}</span></Tooltip>,
+      cell: (row) => <ExplainedFigure content={t('projectDetail.budget.wholeRemainingFormula', 'Calculated as approved project budget minus recorded project spending. This does not include a forecast.') }><span className={compatibleBasis && row.remaining !== null && row.remaining < 0 ? 'text-destructive-text' : undefined}>{moneyText(compatibleBasis ? row.remaining : null, currency)}</span></ExplainedFigure>,
     },
     {
       key: 'percent',
@@ -402,7 +412,7 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
       kind: 'status',
       cell: (row) => row.percentUsed === null || !compatibleBasis
         ? <StatusPill variant="neutral">{t('projectDetail.budget.unavailable', 'Unavailable')}</StatusPill>
-        : <Tooltip content={t('projectDetail.budget.wholePercentFormula', 'Recorded spending divided by the approved project budget.')}><span tabIndex={0}><ProgressBar compact value={Math.round(row.percentUsed * 100)} showValue aria-label={`${budgetCategoryLabel(row.category, t)} ${t('projectDetail.budget.recordedPercentAria', 'recorded percent of approved budget')}`} /></span></Tooltip>,
+        : <ExplainedFigure content={t('projectDetail.budget.wholePercentFormula', 'Recorded spending divided by the approved project budget.')}><span><ProgressBar compact value={Math.round(row.percentUsed * 100)} showValue aria-label={`${budgetCategoryLabel(row.category, t)} ${t('projectDetail.budget.recordedPercentAria', 'recorded percent of approved budget')}`} /></span></ExplainedFigure>,
     },
   ], [budgetCurrency, compatibleBasis, currency, pmoBasis, t]);
 

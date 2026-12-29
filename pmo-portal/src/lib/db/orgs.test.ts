@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // is awaited directly (thenable), so the builder resolves the queued result.
 const h = vi.hoisted(() => {
   const result = { value: { data: null as unknown, error: null as unknown } };
+  const queue: Array<{ data: unknown; error: unknown }> = []; // answers served before `result`, in order
   const calls = { from: [] as string[], select: [] as unknown[], limit: [] as unknown[], single: [] as unknown[], update: [] as unknown[], eq: [] as unknown[] };
   const builder: Record<string, unknown> = {};
   builder.select = (arg: unknown) => {
@@ -26,14 +27,14 @@ const h = vi.hoisted(() => {
     calls.eq.push(args);
     return builder;
   };
-  builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
+  builder.then = (resolve: (v: unknown) => unknown) => resolve(queue.shift() ?? result.value);
   const from = vi.fn((table: string) => {
     calls.from.push(table);
     return builder;
   });
   const authListeners: Array<() => void> = [];
   const auth = { onAuthStateChange: (cb: () => void) => { authListeners.push(cb); return { data: { subscription: { unsubscribe: () => {} } } }; } };
-  return { from, auth, calls, result, authChange: () => authListeners.forEach((cb) => cb()) };
+  return { from, auth, calls, result, queue, authChange: () => authListeners.forEach((cb) => cb()) };
 });
 
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, auth: h.auth } }));
@@ -142,15 +143,17 @@ describe('AC-CODE-001 organization project-number pattern DAL', () => {
   });
 
   it('reads a successful nullable organization timezone through a strict single-row projection', async () => {
+    h.queue.push({ data: [{ id: 'org-1' }], error: null });
     h.result.value = { data: { default_timezone: 'Asia/Jakarta' }, error: null };
     await expect(getOrgProjectNumberTimezone()).resolves.toEqual({ timezone: 'Asia/Jakarta' });
-    expect(h.calls.from).toEqual(['organizations']);
-    expect(h.calls.select).toEqual(['default_timezone']);
+    expect(h.calls.from).toEqual(['organizations', 'organizations']);
+    expect(h.calls.select).toEqual(['id', 'default_timezone']);
+    expect(h.calls.eq).toEqual([['id', 'org-1']]);
     expect(h.calls.single).toEqual([true]);
-    expect(h.calls.limit).toEqual([]);
   });
 
   it('distinguishes a successfully read null timezone from no row and query failure', async () => {
+    h.queue.push({ data: [{ id: 'org-1' }], error: null });
     h.result.value = { data: { default_timezone: null }, error: null };
     await expect(getOrgProjectNumberTimezone()).resolves.toEqual({ timezone: null });
 
@@ -159,9 +162,13 @@ describe('AC-CODE-001 organization project-number pattern DAL', () => {
 
     h.result.value = { data: null, error: { message: 'read denied', code: '42501' } };
     await expect(getOrgProjectNumberTimezone()).rejects.toMatchObject({ message: 'read denied', code: '42501' });
+
+    h.queue.push({ data: [{ id: 'org-1' }], error: null }); // the organisation is found, then the setting read fails
+    await expect(getOrgProjectNumberTimezone()).rejects.toMatchObject({ message: 'read denied', code: '42501' });
   });
 
   it('rejects a malformed timezone projection rather than treating it as UTC', async () => {
+    h.queue.push({ data: [{ id: 'org-1' }], error: null });
     h.result.value = { data: { default_timezone: 7 }, error: null };
     await expect(getOrgProjectNumberTimezone()).rejects.toMatchObject({ code: 'invalid-numbering-timezone' });
   });

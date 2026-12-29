@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 A=a6120000-0000-4000-8000-00000000000a
 # The made-up company holds a record of every kind, so nothing may skip. Add a row to isolation-fixtures.sql for a new
 # table, never raise a number.
-MAX_SKIPS=0 MIN_CHECKS=1677 MAX_EMPTY_TABLES=0
+MAX_SKIPS=0 MIN_CHECKS=2485 MIN_INSERTS=404 MIN_DELETES=404 MAX_EMPTY_TABLES=0
 usage(){ sed -n '4,8p' "$0" >&2; exit 2; }
 cmd="${1:-}"; dir="${2:-}"
 local_psql(){ docker exec -i "${SUPABASE_DB_CONTAINER:-supabase_db_pmo-portal}" psql -U postgres -d postgres -XqAt -v ON_ERROR_STOP=1 "$@"; }
@@ -72,25 +72,28 @@ load-prod)
   export U
   docker run --rm -i -e U postgres:17-alpine sh -c 'psql "$U" -XqAt -v ON_ERROR_STOP=1 -f -' < "$dir/load.sql" 2>&1 | sed -E 's#postgres(ql)?://[^ ]*#<address>#g' ;;
 judge)
-  line="$(grep -E '^=== checks: [0-9]+ +leaks: [0-9]+ +probe_errors: [0-9]+ +skipped: [0-9]+' "$dir" | tail -1)"
+  line="$(grep -E '^=== checks: [0-9]+ +leaks: [0-9]+ +probe_errors: [0-9]+ +skipped: [0-9]+ +inserts: [0-9]+ +deletes: [0-9]+' "$dir" | tail -1)"
   [ -n "$line" ] || { echo 'company separation: the test did not finish' >&2; exit 1; }
-  read -r checks leaks errors skips <<< "$(sed -E 's/[^0-9]+/ /g' <<< "$line")"
+  read -r checks leaks errors skips inserts deletes <<< "$(sed -E 's/[^0-9]+/ /g' <<< "$line")"
   bad=0
   [ "$leaks" = 0 ] || { echo "company separation: $leaks leak(s)" >&2; bad=1; }
   [ "$errors" = 0 ] || { echo "company separation: $errors check(s) could not run" >&2; bad=1; }
   ! grep -q 'needs disposable tenant A' "$dir" || { echo 'company separation: the throwaway company was not used' >&2; bad=1; }
   [ "$skips" -le "$MAX_SKIPS" ] || { echo "company separation: $skips skips, more than $MAX_SKIPS: a new table has no made-up record" >&2; bad=1; }
   [ "$checks" -ge "$MIN_CHECKS" ] || { echo "company separation: $checks checks, fewer than $MIN_CHECKS" >&2; bad=1; }
+  [ "$inserts" -ge "$MIN_INSERTS" ] || { echo "company separation: $inserts insert checks, fewer than $MIN_INSERTS" >&2; bad=1; }
+  [ "$deletes" -ge "$MIN_DELETES" ] || { echo "company separation: $deletes delete checks, fewer than $MIN_DELETES" >&2; bad=1; }
   [ "$bad" = 0 ] && echo "company separation: PASS, $checks checks, no leak, $skips kinds of check without a made-up record"
   exit "$bad" ;;
 --self-test)
   d="$(mktemp -d)"; trap 'rm -rf "$d"' EXIT
-  t(){ printf '%b=== checks: %s  leaks: %s  probe_errors: %s  skipped: %s\n' "${6:-}" "$2" "$3" "$4" "$5" > "$d/log"
+  t(){ printf '%b=== checks: %s  leaks: %s  probe_errors: %s  skipped: %s  inserts: %s  deletes: %s\n' "${6:-}" "$2" "$3" "$4" "$5" "${7:-$MIN_INSERTS}" "${8:-$MIN_DELETES}" > "$d/log"
     if "$0" judge "$d/log" >/dev/null 2>&1; then got=pass; else got=fail; fi
     [ "$got" = "$1" ] || { echo "self-test FAIL: $*" >&2; exit 1; }; }
   t pass $MIN_CHECKS 0 0 $MAX_SKIPS; t fail $MIN_CHECKS 1 0 0; t fail $MIN_CHECKS 0 1 0
   t fail $MIN_CHECKS 0 0 $((MAX_SKIPS + 1)); t fail $((MIN_CHECKS - 1)) 0 0 0
   t fail $MIN_CHECKS 0 0 1 'SKIPPED x update — needs disposable tenant A\n'
+  t fail $MIN_CHECKS 0 0 0 '' $((MIN_INSERTS - 1)); t fail $MIN_CHECKS 0 0 0 '' $MIN_INSERTS $((MIN_DELETES - 1))
   : > "$d/empty"; ! "$0" judge "$d/empty" >/dev/null 2>&1 || { echo 'self-test FAIL: an unfinished test passed' >&2; exit 1; }
   echo 'separation-company self-test: ok' ;;
 *) usage ;;

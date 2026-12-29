@@ -11,6 +11,8 @@ import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { KPIRow, KPITile, type KPITone } from '@/src/components/blocks/figures';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ListState } from '@/src/components/blocks/ListState';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { ExportButton } from '@/src/components/export/ExportButton';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { DashboardPage, DashboardPair } from '@/src/components/templates/DashboardPage';
 import { ClaimsBoardLink } from '@/src/components/finance/ClaimsBoardLink';
@@ -51,6 +53,7 @@ import { ProjectHealthFrame } from './ProjectHealthFrame';
 import { SalesFunnel } from './SalesFunnel';
 import { PHONE_TABLE_HOLD } from './phoneTableHold';
 import { useSupplierUnpaid } from './financeData';
+import { budgetReviewColumns } from './budgetReviewColumns';
 import { ApprovalItems } from './ApprovalItems';
 import { scopeLabelText } from '@/src/lib/approvals/waitingKinds';
 import { FindingLine, PipelineCurrencyReport, UncheckedReport } from './FindingLine';
@@ -326,10 +329,17 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
 
   const linkClass = 'hit-target inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   const cardLink = (to: string, label: string) => <Link to={to} className={linkClass}><span>{label}</span><Icon name="chev" className="size-4" /></Link>;
+  // The header's Export and Finance's Budget review card save the same rows.
+  const activeStatuses = new Set<string>(ACTIVE_PROJECT_STATUSES);
+  const budgetRows = (budgetReview.data ?? []).filter((row) => activeStatuses.has(row.status)).slice(0, 5);
+  const refreshLabel = t('dashboard:hub.company.refresh', 'Refresh dashboard');
   const refreshAction = (
     <div className="flex flex-wrap items-end gap-2">
       <PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact />
-      <Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button>
+      {!budgetReview.isPending && !budgetReview.isError && budgetRows.length > 0 && (
+        <ExportButton size="sm" rows={budgetRows} columns={budgetReviewColumns(budgetRows, t)} entity={t('dashboard:hub.company.budgetReview', 'Budget review')} label={<span className="max-sm:sr-only">{t('dashboard:hub.company.export', 'Export')}</span>} />
+      )}
+      <Tooltip content={refreshLabel} className="w-auto"><Button variant="ghost" iconOnly onClick={refresh} aria-label={refreshLabel}><Icon name="refresh" className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined} /></Button></Tooltip>
       {refreshing && <span role="status" aria-live="polite" className="text-control text-muted-foreground">{loadingCopy().updating}</span>}
     </div>
   );
@@ -406,8 +416,6 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
 
   // Finance: who owes us, worst first (the full list is Receivables).
   const overdueRows = financePosition.position.overdue.slice(0, 5);
-  const activeStatuses = new Set<string>(ACTIVE_PROJECT_STATUSES);
-  const budgetRows = (budgetReview.data ?? []).filter((row) => activeStatuses.has(row.status)).slice(0, 5);
   const budgetByProject = new Map((budgetReview.data ?? []).map((row) => [row.id, row]));
   const portfolioRows = portfolioProjects.map((project) => {
     const budget = budgetByProject.get(project.id);

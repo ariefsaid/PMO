@@ -29,7 +29,7 @@ test('AC-STK-035: an Engineer requests a purchase for a low item from Stock and 
   const item = await lowItem();
   await openRequest(page, item.code);
   await expect(page.getByLabel(/^title/i)).toHaveValue(new RegExp(item.code));
-  await expect(page.getByRole('button', { name: /^back to stock$/i })).toBeVisible();
+  // On a desktop the form has no back button (#2447): the test below leaves it with Cancel and lands on Stock.
   // The price is not known to an Engineer: it stays empty for them to estimate (never 0).
   const price = page.getByLabel('New item unit price');
   await expect(price).toHaveValue('');

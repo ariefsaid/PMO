@@ -691,6 +691,15 @@
       "dueTooltip": "Task status and due date come from this task record; overdue days are calculated from today.",
       "overdue": "Overdue · {{days}} days"
     },
+    "health": {
+      "over": "Over budget",
+      "behind": "Behind schedule",
+      "invoice": "Invoice overdue",
+      "onTrack": "On track",
+      "unknown": "Cannot judge yet",
+      "missing": "Not known yet: {{what}}",
+      "more": "+{{count}}"
+    },
     "attention": {
       "title": "Needs attention",
       "checkFailed": "Couldn't check {{what}}",

@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { pollEligibility } from '@/src/lib/activePolling';
 import { formatCalendarDayInTimeZone } from '@/src/lib/format';
+import { combinedRead, readState } from '@/src/lib/projectHealth';
 import { useOrgFxContext } from './useOrgFxContext';
 
-export function useFxOrgDay(enabled: boolean, skipUnusedContext = false) {
-  const context = useOrgFxContext(enabled || !skipUnusedContext);
+/** `passive`: use the organisation context only if the page already holds it, and never start its read. */
+export function useFxOrgDay(enabled: boolean, skipUnusedContext = false, passive = false) {
+  const context = useOrgFxContext(!passive && (enabled || !skipUnusedContext));
   const org = useAuth().currentUser?.org_id;
   const timezone = context.data?.timezone;
   const day = useQuery({
@@ -20,6 +22,7 @@ export function useFxOrgDay(enabled: boolean, skipUnusedContext = false) {
     day: day.data ?? null,
     isPending: Boolean(enabled && (context.isPending || (context.data && day.isPending))),
     isError: context.isError || day.isError,
+    read: passive ? combinedRead(readState(context), day.data ? 'known' : context.data ? 'loading' : 'known') : undefined,
     retry: () => {
       void context.refetch();
       if (context.data) void day.refetch();

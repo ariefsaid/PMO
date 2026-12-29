@@ -164,10 +164,13 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
     { key: 'quantity', header: t('costs.col.quantity', 'Quantity'), align: 'num', cell: (r) => r.quantity },
     { key: 'amount', header: t('costs.col.amount', 'Amount'), align: 'num', cell: (r) => r.amount },
   ];
+  // The filter can be the machine's address: it is never shown. No line on that machine reads as the empty text, without an empty table.
+  const machineLabel = !machineFilter ? null : rows.length === 0 ? t('costs.empty', 'No costs are visible to you for this work order.')
+    : oneName(visibleGroups[0]?.lines[0]?.reference ?? null) ?? t('costs.machineUnnamed', 'Equipment');
   return (
     <RecordSection title={title} flush>
-      {machineFilter && <p data-testid="cost-machine-filter" className="px-4 py-2">{oneName(visibleGroups[0]?.lines[0]?.reference ?? null) ?? machineFilter} · <button type="button" className="min-h-11 text-primary-text underline" onClick={onClearMachineFilter}>{t('workOrderPva:categories.showAllCosts', 'Show all costs')}</button></p>}
-      <DataTable<CostRow>
+      {machineFilter && <p data-testid="cost-machine-filter" className="px-4 py-2">{machineLabel} · <button type="button" className="min-h-11 text-primary-text underline" onClick={onClearMachineFilter}>{t('workOrderPva:categories.showAllCosts', 'Show all costs')}</button></p>}
+      {rows.length > 0 && <DataTable<CostRow>
         embedded
         sortable={false}
         rows={rows}
@@ -176,7 +179,7 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
         rowTestId={(r) => r.testId}
         tableId="work-order-costs"
         accessibleName={title}
-      />
+      />}
     </RecordSection>
   );
 };

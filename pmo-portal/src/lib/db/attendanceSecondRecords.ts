@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
+import { getVisibleOrganizationId } from '@/src/lib/db/organizations';
 import type { Json } from '@/src/lib/supabase/database.types';
 
 /**
@@ -113,7 +114,9 @@ export async function decideSecondRecord(input: DecideInput): Promise<void> {
 
 /** The two role settings. Everyone reads; only an Admin writes (the RPC is the authority, ADR-0016). */
 export async function getAttendanceTimeRoles(): Promise<AttendanceTimeRoles> {
-  const { data, error } = await supabase.from('organizations').select('attendance_second_record_roles, attendance_decider_roles').limit(2); // bounded: the read policy shows only the caller's own organisation (id = auth_org_id(), migration 0187), so there is one row
+  const orgId = await getVisibleOrganizationId(null);
+  if (orgId === null) return { secondRecordRoles: [], deciderRoles: [] };
+  const { data, error } = await supabase.from('organizations').select('attendance_second_record_roles, attendance_decider_roles').eq('id', orgId).limit(1);
   if (error) fail(error);
   const row = data?.[0];
   return { secondRecordRoles: row?.attendance_second_record_roles ?? [], deciderRoles: row?.attendance_decider_roles ?? [] };

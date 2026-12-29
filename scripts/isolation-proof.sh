@@ -16,15 +16,17 @@ B_ORG=a6120000-0000-4000-8000-00000000000b
 # 0887 (#895): journal_entries, journal_entry_lines and journal_entry_authors add 3 read-mode skips (read mode never attempts the update; write mode runs it).
 # void_subcontract_bill (#1671): read mode skips it (needs disposable tenant A, +1 skip); write mode runs it (+1 check, 0 skips).
 # Since #2960 every table has a tenant A row. The read-mode skips are the write actions that write mode runs.
-SKIPS_READ=86 SKIPS_WRITE=0 MIN_CHECKS_READ=1228 MIN_CHECKS_WRITE=1677
+# Write mode also tries one insert and one delete on every organisation-scoped table (#2383): 404 of each, counted in the
+# checks and held to their own floor. Read mode defers them all to write mode.
+SKIPS_READ=86 SKIPS_WRITE=0 MIN_CHECKS_READ=1228 MIN_CHECKS_WRITE=2485 MIN_INSERTS_WRITE=404 MIN_DELETES_WRITE=404
 
 # judge <read|write> <probe exit code> <probe output file>: print the counts, return 0 only for a clean run.
 judge(){
-  local mode=$1 rc=$2 log=$3 line checks leaks errors skipped bad=0
-  line=$(grep -E '^=== checks: [0-9]+ +leaks: [0-9]+ +probe_errors: [0-9]+ +skipped: [0-9]+' "$log" | tail -1)
+  local mode=$1 rc=$2 log=$3 line checks leaks errors skipped inserts deletes bad=0
+  line=$(grep -E '^=== checks: [0-9]+ +leaks: [0-9]+ +probe_errors: [0-9]+ +skipped: [0-9]+ +inserts: [0-9]+ +deletes: [0-9]+' "$log" | tail -1)
   [ -n "$line" ] || { echo "isolation-proof[$mode]: probe printed no summary (rc=$rc): crashed or refused to run" >&2; return 1; }
-  read -r checks leaks errors skipped <<< "$(sed -E 's/^=== checks: ([0-9]+) +leaks: ([0-9]+) +probe_errors: ([0-9]+) +skipped: ([0-9]+).*/\1 \2 \3 \4/' <<< "$line")"
-  echo "isolation-proof[$mode]: checks=$checks leaks=$leaks probe_errors=$errors skipped=$skipped (probe rc=$rc)"
+  read -r checks leaks errors skipped inserts deletes <<< "$(sed -E 's/^=== checks: ([0-9]+) +leaks: ([0-9]+) +probe_errors: ([0-9]+) +skipped: ([0-9]+) +inserts: ([0-9]+) +deletes: ([0-9]+).*/\1 \2 \3 \4 \5 \6/' <<< "$line")"
+  echo "isolation-proof[$mode]: checks=$checks leaks=$leaks probe_errors=$errors skipped=$skipped inserts=$inserts deletes=$deletes (probe rc=$rc)"
   local max_skips=$SKIPS_READ min_checks=$MIN_CHECKS_READ
   if [ "$mode" = write ]; then max_skips=$SKIPS_WRITE min_checks=$MIN_CHECKS_WRITE; fi
   [ "$checks" -ge "$min_checks" ] || { echo "  FAIL: $mode: $checks checks, below the floor of $min_checks. Add probes for the new or uncovered tables; do not raise the bound." >&2; bad=1; }
@@ -33,18 +35,20 @@ judge(){
   [ "$errors" = 0 ] || { echo "  FAIL: $errors probe error(s)" >&2; bad=1; }
   [ "$rc" = 0 ] || { echo "  FAIL: probe exit code $rc" >&2; bad=1; }
   if [ "$mode" = write ]; then
+    [ "$inserts" -ge "$MIN_INSERTS_WRITE" ] || { echo "  FAIL: $inserts insert checks, below the floor of $MIN_INSERTS_WRITE" >&2; bad=1; }
+    [ "$deletes" -ge "$MIN_DELETES_WRITE" ] || { echo "  FAIL: $deletes delete checks, below the floor of $MIN_DELETES_WRITE" >&2; bad=1; }
     if grep -q 'needs disposable tenant A' "$log"; then echo "  FAIL: a write probe was skipped for lack of a disposable tenant A" >&2; bad=1; fi
   fi
   [ "$bad" = 0 ]
 }
 
-# Every update deferred by the paired read run must have an actual denial in the write run.
-paired_updates(){
-  local read_log=$1 write_log=$2 table failed=0
-  while IFS= read -r table; do
-    [ -n "$table" ] || continue
-    grep -Fqx "  EXPECTED-DENIAL  table $table update" "$write_log" || { echo "  FAIL: paired write did not prove $table update" >&2; failed=1; }
-  done < <(sed -n 's/^  N\/A  \(.*\) update — paired write run$/\1/p' "$read_log")
+# Every update, insert and delete deferred by the paired read run must have an actual denial in the write run.
+paired_writes(){
+  local read_log=$1 write_log=$2 action failed=0
+  while IFS= read -r action; do
+    [ -n "$action" ] || continue
+    grep -Fqx "  EXPECTED-DENIAL  table $action" "$write_log" || { echo "  FAIL: paired write did not prove $action" >&2; failed=1; }
+  done < <(sed -n 's/^  N\/A  \(.*\) — paired write run$/\1/p' "$read_log")
   [ "$failed" = 0 ]
 }
 
@@ -59,13 +63,13 @@ local_only(){
 
 self_test(){
   local d; d=$(mktemp -d) || exit 2; trap 'rm -rf "$d"' RETURN
-  SKIPS_READ=3 SKIPS_WRITE=5 MIN_CHECKS_READ=40 MIN_CHECKS_WRITE=40
+  SKIPS_READ=3 SKIPS_WRITE=5 MIN_CHECKS_READ=40 MIN_CHECKS_WRITE=40 MIN_INSERTS_WRITE=7 MIN_DELETES_WRITE=6
   local fails=0 n=0
-  # t <pass|fail> <mode> <probe rc> <checks> <leaks> <errors> <skips> [extra log line]
+  # t <pass|fail> <mode> <probe rc> <checks> <leaks> <errors> <skips> [extra log line] [inserts] [deletes]
   t(){
-    n=$((n+1)); printf '%b=== checks: %s  leaks: %s  probe_errors: %s  skipped: %s\n' "${8:-}" "$4" "$5" "$6" "$7" > "$d/$n"
+    n=$((n+1)); printf '%b=== checks: %s  leaks: %s  probe_errors: %s  skipped: %s  inserts: %s  deletes: %s\n' "${8:-}" "$4" "$5" "$6" "$7" "${9:-7}" "${10:-6}" > "$d/$n"
     judge "$2" "$3" "$d/$n" >/dev/null 2>&1; local got=$?
-    if { [ "$1" = pass ] && [ $got != 0 ]; } || { [ "$1" = fail ] && [ $got = 0 ]; }; then echo "self-test FAIL: $2 rc=$3 checks=$4 leaks=$5 errors=$6 skips=$7 expected $1" >&2; fails=1; fi
+    if { [ "$1" = pass ] && [ $got != 0 ]; } || { [ "$1" = fail ] && [ $got = 0 ]; }; then echo "self-test FAIL: $2 rc=$3 checks=$4 leaks=$5 errors=$6 skips=$7 inserts=${9:-7} deletes=${10:-6} expected $1" >&2; fails=1; fi
   }
   t pass read 0 40 0 0 3;  t pass write 0 40 0 0 5; t pass read 0 41 0 0 3; t pass write 0 41 0 0 5
   t fail read 1 40 1 0 3;  t fail write 0 40 1 0 5          # leak
@@ -73,14 +77,21 @@ self_test(){
   t fail read 0 0 0 0 3;   t fail read 0 39 0 0 3; t fail write 0 39 0 0 5   # no checks / the probe shrank
   t fail read 0 40 0 0 4;  t pass read 0 40 0 0 2           # a skip above the ceiling fails, below passes
   t fail write 0 40 0 0 6; t pass write 0 40 0 0 4
+  t fail write 0 40 0 0 5 '' 6 6; t fail write 0 40 0 0 5 '' 7 5   # inserts or deletes below their own floor
+  t pass write 0 40 0 0 5 '' 8 7; t pass read 0 40 0 0 3 '' 0 0      # above it passes; read mode tries none
   t fail read 3 40 0 0 3                                    # probe exit code
   t fail write 0 40 0 0 5 '  SKIPPED  t update - needs disposable tenant A\n'; t pass read 0 40 0 0 3 '  SKIPPED  t update - needs disposable tenant A\n'
   printf 'curl: (7) refused\n' > "$d/none"; judge read 2 "$d/none" >/dev/null 2>&1 && { echo 'self-test FAIL: crashed probe passed' >&2; fails=1; }
-  printf '  N/A  sample update — paired write run\n' > "$d/paired-read"
-  printf '  EXPECTED-DENIAL  table sample update\n' > "$d/paired-write"
-  paired_updates "$d/paired-read" "$d/paired-write" >/dev/null 2>&1 || { echo 'self-test FAIL: paired update proof rejected' >&2; fails=1; }
-  : > "$d/paired-write"
-  if paired_updates "$d/paired-read" "$d/paired-write" >/dev/null 2>&1; then echo 'self-test FAIL: missing write update passed' >&2; fails=1; fi
+  printf '=== checks: 40  leaks: 0  probe_errors: 0  skipped: 0\n' > "$d/uncounted"
+  judge write 0 "$d/uncounted" >/dev/null 2>&1 && { echo 'self-test FAIL: a result line without insert and delete counts passed' >&2; fails=1; }
+  local kind
+  for kind in update insert delete; do
+    printf '  N/A  sample %s — paired write run\n' "$kind" > "$d/paired-read"
+    printf '  EXPECTED-DENIAL  table sample %s\n' "$kind" > "$d/paired-write"
+    paired_writes "$d/paired-read" "$d/paired-write" >/dev/null 2>&1 || { echo 'self-test FAIL: paired '"$kind"' proof rejected' >&2; fails=1; }
+    : > "$d/paired-write"
+    if paired_writes "$d/paired-read" "$d/paired-write" >/dev/null 2>&1; then echo 'self-test FAIL: missing write '"$kind"' passed' >&2; fails=1; fi
+  done
   lo(){ # lo <pass|fail> <api|db> <url>
     local_only "$2" "$3"; local got=$?
     if { [ "$1" = pass ] && [ $got != 0 ]; } || { [ "$1" = fail ] && [ $got = 0 ]; }; then echo "self-test FAIL: host guard $2 $3 expected $1" >&2; fails=1; fi
@@ -91,7 +102,7 @@ self_test(){
   lo pass db postgresql://postgres:postgres@127.0.0.1:54322/postgres;  lo pass db 'postgres://u@[::1]:54322/postgres'
   lo fail db postgresql://postgres:pw@db.example.supabase.co:5432/postgres;  lo fail db 'postgresql://postgres@127.0.0.1:54322/postgres?host=other.example'
   lo fail db postgresql://127.0.0.1:x@other.example:5432/postgres;  lo fail db ''
-  [ "$fails" = 0 ] && echo "isolation-proof self-test: ok (verdicts redden on leak, error, crash, shrunk probe, check below the floor, skip above the ceiling, skipped write probes; host guard refuses non-loopback)"
+  [ "$fails" = 0 ] && echo "isolation-proof self-test: ok (verdicts redden on leak, error, crash, shrunk probe, check, insert or delete below its floor, skip above the ceiling, skipped write probes; host guard refuses non-loopback)"
   return $fails
 }
 
@@ -175,5 +186,5 @@ for mode in read write; do
   judge "$mode" "$rc" "$work/$mode.log" || fail=1
   { echo "isolation-proof[$mode]: $(grep -E '^=== checks' "$work/$mode.log" | tail -1)"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 done
-paired_updates "$work/read.log" "$work/write.log" || fail=1
+paired_writes "$work/read.log" "$work/write.log" || fail=1
 exit $fail

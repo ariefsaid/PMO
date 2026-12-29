@@ -102,6 +102,7 @@ describe('#2544 BudgetReviewCard navigation and export', () => {
       budget('over'),
       budget('within', { spent: 400, variance: -600 }),
       budget('unknown', { spent: null, variance: null, actual_complete: false }),
+      budget('foreign', { spent: 700, variance: null, actual_currency: 'IDR' }),
     ];
     withRouter(<BudgetReviewCard rows={rows} pending={false} error={false} retry={() => {}} />);
     await userEvent.click(screen.getByRole('button', { name: 'Export' }));
@@ -111,7 +112,8 @@ describe('#2544 BudgetReviewCard navigation and export', () => {
     expect(exported.map((r) => columns.map((c) => c.exportValue!(r)))).toEqual([
       ['Project over', 'Over budget', 1000, 1250, 125, 250],
       ['Project within', 'Within budget', 1000, 400, 40, -600],
-      ['Project unknown', 'Spending not recorded', 1000, '', '', ''],
+      ['Project unknown', 'Spending not known', 1000, '', '', ''],
+      ['Project foreign', 'Spending not known', 1000, '', '', ''],
     ]);
   });
 });

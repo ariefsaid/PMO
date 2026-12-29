@@ -2,7 +2,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-m
 vi.mock("@/src/hooks/useProfileNames", () => ({ useProfileNames: () => ({ data: [{ id: "u2", full_name: "Reviewing manager" }], isError: false, isPending: false }) }));
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n } from '@/test/financeI18nTestInstance';
@@ -55,6 +55,20 @@ describe('BillMatchDrawer (#2622)', () => {
     expect(line).toHaveTextContent(/100.*60.*80.*10.*10\.5/);
     expect(within(drawer).getByText('Billed more than received · Rate above the order rate')).toBeVisible();
     expect(within(drawer).getByText('Tolerance: quantity 5% · amount 2%')).toBeVisible();
+  });
+
+  it('#2462 the lines get the wide drawer, and stacked cards where their six columns do not fit', () => {
+    setup();
+    expect(screen.getByRole('dialog').className).toContain('md:w-[min(1200px,96vw)]');
+    cleanup();
+    // The six columns need about 725 px.
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 722, 400));
+    try {
+      setup();
+      const drawer = screen.getByRole('dialog');
+      expect(within(drawer).queryByRole('table')).toBeNull();
+      expect(within(drawer).getByTestId('bill-match-line-i1')).toHaveTextContent(/Ordered.*100/);
+    } finally { box.mockRestore(); }
   });
 
   it('AC-TWM-015 Finance approves the exception with a trimmed reason; the confirm needs a reason first', async () => {
