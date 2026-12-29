@@ -7,7 +7,7 @@ import { BahasaProvider } from '@/test/bahasa';
 import { Rail } from '@/src/components/shell/Rail';
 import ReceivablesPage from '../finance/ReceivablesPage';
 
-const state = vi.hoisted(() => ({ role: 'Finance' as string, revenue: true }));
+const state = vi.hoisted(() => ({ customerOptions: [], role: 'Finance' as string, revenue: true }));
 vi.mock('@/src/auth/useIsOperator', () => ({ useIsOperator: () => false }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: state.role, realRole: state.role }) }));
 vi.mock('@/src/hooks/useUserViews', () => ({ useUserViews: () => ({ data: [] }) }));
@@ -46,7 +46,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   useAssignInvoiceProject: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRevenueMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, submitInvoice: { mutateAsync: vi.fn(), isPending: false }, cancelInvoice: { mutateAsync: vi.fn(), isPending: false }, setReceivedDate: { mutateAsync: vi.fn(), isPending: false }, setEfaktur: { mutateAsync: vi.fn(), isPending: false }, pendingPush: { status: 'idle', lastError: null, lastPushAt: null } }),
 }));
-vi.mock('@/src/hooks/useFkOptions', () => ({ useClientCompanyOptions: () => ({ data: [] }), useInvoiceProjectOptions: () => ({ data: [], isPending: false, refetch: vi.fn(async () => ({ data: [], error: null })) }) }));
+vi.mock('@/src/hooks/useFkOptions', () => ({ useClientCompanyOptions: () => ({ data: state.customerOptions }), useInvoiceProjectOptions: () => ({ data: [], isPending: false, refetch: vi.fn(async () => ({ data: [], error: null })) }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [], isPending: false }) }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [], isPending: false }) }));
 vi.mock('@/src/hooks/useInvoicePdfDownload', () => ({ useInvoicePdfDownload: () => ({ download: vi.fn(), inFlightIds: new Set<string>() }) }));

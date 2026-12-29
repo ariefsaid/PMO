@@ -10,6 +10,8 @@ import type { Role } from '@/src/auth/AuthContext';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   invoices: [] as SalesInvoiceRow[],
   assignProject: vi.fn().mockResolvedValue(undefined),
   refetchProjects: vi.fn().mockResolvedValue({ data: [{ value: 'project-1', label: 'Project One' }], error: null }),
@@ -30,7 +32,7 @@ vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwne
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'erp' }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: [{ value: 'project-1', label: 'Project One' }], refetch: h.refetchProjects }),
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
 }));
 vi.mock('@/src/hooks/useInvoicePdfDownload', () => ({ useInvoicePdfDownload: () => ({ inFlightIds: new Set(), download: vi.fn() }) }));
 vi.mock('@/src/lib/analytics', async (importOriginal) => ({

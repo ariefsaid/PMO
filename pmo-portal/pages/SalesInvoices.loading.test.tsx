@@ -18,6 +18,8 @@ const row = (over: Partial<SalesInvoiceRow>) => ({
 }) as SalesInvoiceRow;
 
 const hoisted = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   mode: 'native' as 'native' | 'erp' | undefined,
   getInvoice: vi.fn(),
   clientOptionsEnabled: [] as unknown[],
@@ -69,7 +71,7 @@ vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => hoisted.mod
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-16', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: [] }),
-  useClientCompanyOptions: (enabled?: boolean) => { hoisted.clientOptionsEnabled.push(enabled); return { data: [] }; },
+  useClientCompanyOptions: (enabled?: boolean) => { hoisted.clientOptionsEnabled.push(enabled); return { data: hoisted.customerOptions }; },
 }));
 vi.mock('@/src/hooks/useTasks', () => ({
   useAssignableProfiles: (opts?: { enabled?: boolean }) => { hoisted.profileReads.push(opts?.enabled); return { data: [] }; },

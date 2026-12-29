@@ -16,6 +16,8 @@ import id from '../../public/locales/id/finance.json';
 import sameAsEnglish from '../../../scripts/i18n-same-as-english-allowlist.json';
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   invoices: [] as SalesInvoiceRow[],
   projectOptions: [{ value: 'project-1', label: 'Project North', contractualName: 'Project North' }],
   projectOptionsPending: false,
@@ -41,7 +43,7 @@ vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeDomainWrite: vi.fn
 vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => ({ data: h.ownership, isError: false }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: h.projectOptions, isPending: h.projectOptionsPending, isError: h.projectOptionsError }),
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
 }));
 type Analytics = typeof import('@/src/lib/analytics');
 vi.mock('@/src/lib/analytics', async importOriginal => ({

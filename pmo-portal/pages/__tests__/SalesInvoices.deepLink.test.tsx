@@ -13,6 +13,8 @@ import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 
 // Mock hooks to provide stable test data
 const hoisted = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   received: vi.fn(async () => {}),
   revenueMode: 'native' as 'native' | 'erp',
   ownership: [] as unknown[],
@@ -173,7 +175,7 @@ vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => hoisted.rev
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-16', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: (...args: unknown[]) => { hoisted.projectOptionsArgs = args; return { data: hoisted.projectOptions }; },
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: hoisted.customerOptions }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [], isPending: false }) }));

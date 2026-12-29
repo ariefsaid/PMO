@@ -10,6 +10,8 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 
 /** FIN-S2: the invoice record page states each fact once and drops "nothing here" sentences. */
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   invoice: null as unknown,
   evidence: { data: { lines: [] as unknown[] | null, contact: null as unknown }, isPending: false, isError: false, refetch: vi.fn() },
   payments: { data: [] as unknown[], isPending: false, isError: false },
@@ -31,7 +33,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-finance', org_id: 'org-1' }, role: 'Finance' }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions, isPending: false, isError: false, refetch: vi.fn() }),
   useInvoiceProjectOptions: () => ({ data: [{ value: 'project-1', label: 'Harbor Retrofit', contractualName: 'Harbor Retrofit', clientId: 'cust-1', subjectToVat: false, taxRate: null, archived: false }], isPending: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-18', isPending: false, isError: false, retry: vi.fn() }) }));
