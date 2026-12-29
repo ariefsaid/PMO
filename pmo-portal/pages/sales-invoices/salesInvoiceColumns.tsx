@@ -16,7 +16,7 @@ import { invoiceGross, invoiceNumber, overpaidBy, paidToDate } from '@/src/lib/r
 import { OdooOutcome } from '@/src/components/revenue/OdooOutcome';
 import type { OdooOutcome as OdooOutcomeValue } from '@/src/lib/procurement/odooOutcome';
 
-import { type Column } from '@/src/components/templates/table';
+import { type CardLines, type Column } from '@/src/components/templates/table';
 interface Props {
   t: ReturnType<typeof useTranslation>['t'];
   all: SalesInvoiceRow[];
@@ -307,37 +307,30 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
     { key: 'efaktur_date', header: t('efaktur.date', 'e-Faktur date'), kind: 'date', cell: (inv) => inv.efaktur_date, exportValue: (inv) => inv.efaktur_date ?? '' },
   ], 'amount', (r) => r.currency);
 
-  const mobileCardDetails = (inv: SalesInvoiceRow) => {
-    const due = deriveArDueDate(inv.invoice_date, inv.erp_payment_terms_days, inv.erp_due_date, inv.received_date);
-    const unknown = (inv.status === 'Unpaid' || inv.status === 'Submitted') && inv.erp_outstanding_amount == null;
+  // Phone cards (#2061): invoice and status, then client and amount. The other figures and dates are in the invoice panel.
+  const cardLines = (inv: SalesInvoiceRow): CardLines => {
+    const number = invoiceNumber(inv);
     const total = invoiceGross(inv);
-    const fullProject = projectLabelOf(inv);
-    const project = inv.customer_name && fullProject?.startsWith(`${inv.customer_name} `) ? fullProject.slice(inv.customer_name.length).replace(/^[\s—–-]+/, '') : fullProject;
-    return <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <div className="flex w-full min-w-0 flex-col gap-0.5 text-control text-muted-foreground">
-        <span className="min-w-0 break-words">{project ? `${project} · ${projectManagerNameOf(inv)}` : projectManagerNameOf(inv)}</span>
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        {statusColumn.cell(inv)}
-        <span className="shrink-0 text-control text-muted-foreground">{due ? formatDay(due) : '—'}</span>
-        {/* The delivery text sits beside the due date. */}
-        <span data-testid="invoice-card-delivery" className="min-w-0 text-control text-muted-foreground">{deliveryLabelOf(inv)}</span>
-      </div>
-      {/* Three label and value lines, the values aligned right (amount, total, balance). */}
-      <div className="grid w-full min-w-0 grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs tabular">
-        <span className="whitespace-nowrap text-muted-foreground">{inv.tax_treatment === 'inclusive' ? t('finance:receivables.mobileInvoiceAmountInclusive', 'Invoice total incl. PPN') : inv.tax_treatment === 'exclusive' ? t('finance:receivables.mobileInvoiceAmount', 'Invoice total excl. PPN') : t('finance:receivables.mobileInvoiceAmountUnspecified', 'Invoice amount')}</span>
-        <span className="text-right">{inv.amount == null ? '—' : listMoney(inv.amount, inv.currency)}</span>
-        {total != null && total !== inv.amount && <>
-          <span className="whitespace-nowrap text-muted-foreground">{inv.status === 'Paid' ? t('finance:receivables.invoiceTotalLabel', 'Invoice total') : t('finance:receivables.totalDueLabel', 'Total due')}</span>
-          <span className="text-right">{listMoney(total, inv.currency)}</span>
-        </>}
-        {!unknown && inv.erp_outstanding_amount != null && inv.status !== 'Paid' && inv.status !== 'Cancelled' && <>
-          <span className="text-muted-foreground">{t('financeCopy.outstanding', 'Outstanding')}</span>
-          <span className="whitespace-nowrap text-right">{listMoney(inv.erp_outstanding_amount, inv.currency)}</span>
-        </>}
-      </div>
-    </div>;
+    return {
+      // A draft has no number yet and is named by its client, so line two does not repeat the client.
+      name: number ?? t('financeCopy.draftInvoiceLabel', 'Draft · {{customer}}', { customer: inv.customer_name ?? '—' }),
+      status: statusColumn.cell(inv),
+      customer: {
+        label: t('finance:receivables.client', 'Client'),
+        content: number ? inv.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded') : null,
+      },
+      value: {
+        label: t('financeCopy.amount', 'Amount'),
+        // One figure: what the client owes in full. The amount before tax is in the panel.
+        content: inv.amount == null ? null : total != null && total !== inv.amount
+          ? inv.status === 'Paid' ? t('finance:receivables.invoiceTotalAmount', 'Invoice total {{amount}}', { amount: listMoney(total, inv.currency) }) : t('financeCopy.totalDueAmount', 'Total due {{amount}}', { amount: listMoney(total, inv.currency) })
+          : <span className="inline-flex flex-wrap items-baseline justify-end gap-x-1.5">
+            <span className="whitespace-nowrap">{listMoney(inv.amount, inv.currency)}</span>
+            <TaxBasisLabel treatment={inv.tax_treatment} showDetails={false} className="whitespace-nowrap" />
+          </span>,
+      },
+    };
   };
 
-  return { projectLabelOf, projectManagerNameOf, deliveryLabelOf, displayColumns, exportColumns, mobileCardDetails };
+  return { projectLabelOf, projectManagerNameOf, deliveryLabelOf, displayColumns, exportColumns, cardLines };
 }

@@ -315,7 +315,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     expect(screen.queryByRole('columnheader', { name: 'e-Faktur' })).not.toBeInTheDocument();
   });
 
-  it('AC-1405 renders an embedded invoice as a compact phone card', () => {
+  it('AC-1405 renders an embedded invoice as a two-line phone card, with the due date and balance in its panel', async () => {
     mockPhoneViewport();
     h.invoices.data = [nativeInvoice({
       status: 'Unpaid', pmo_number: 'INV-MOBILE', invoice_date: '2026-10-01',
@@ -327,11 +327,13 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     expect(card).toHaveTextContent('Acme Energy');
     expect(card).toHaveTextContent('INV-MOBILE');
     expect(card).toHaveTextContent('Partly paid');
-    expect(card).toHaveTextContent('30 Oct');
-    // Amount, total and balance are three label and value lines.
     expect(card).toHaveTextContent(/Total due\s*IDR 1,110,000/);
-    expect(card).toHaveTextContent(/Outstanding\s*IDR 500,000/);
-    expect(card.querySelector('dl')).toBeNull();
+    expect(card.querySelectorAll('[data-card-line]')).toHaveLength(2);
+    // #2061: the due date and the balance left the row; the panel that the row opens states them.
+    await userEvent.click(within(card).getByRole('button', { name: /Open INV-MOBILE/ }));
+    const panel = await screen.findByRole('dialog');
+    expect(panel).toHaveTextContent('30 Oct');
+    expect(panel).toHaveTextContent(/500,000/);
   });
 
   it('AC-1405 a Finance user who is not an invoice author can approve a draft from the drawer', () => {

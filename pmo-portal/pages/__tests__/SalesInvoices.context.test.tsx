@@ -10,7 +10,7 @@ import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 
-/** #2564: the receivables phone cards and record drawer keep the project, project manager and delivery context. */
+/** #2564, #2061: the record drawer a phone row opens keeps the project, project manager and delivery context. */
 const h = vi.hoisted(() => ({
   // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
   customerOptions: [{ value: 'cust-1', label: 'Northwind Services' }],
@@ -127,27 +127,37 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+/** #2061: the phone row is two lines, so this context is one tap away. */
+async function openPanel(name: RegExp) {
+  await userEvent.click(screen.getByRole('button', { name }));
+  return within(await screen.findByRole('dialog'));
+}
+
 describe('#2564 receivables rows keep delivery and project context', () => {
-  it('AC-RECV-CTX-001 the phone card names the project, its manager and the delivery state', () => {
+  it('AC-RECV-CTX-001 the panel a phone row opens names the project, its manager and the delivery state', async () => {
     h.invoices.data = [invoice('INV-001', { project_id: 'project-1', received_date: '2026-10-05' })];
     renderList();
-    expect(screen.getByText(/Contractual Harbor Retrofit · Rina Pratama/)).toBeInTheDocument();
-    expect(screen.getByText(/Delivered 5 Oct/)).toBeInTheDocument();
+    const panel = await openPanel(/Open INV-001/);
+    expect(panel.getAllByText(/Contractual Harbor Retrofit/).length).toBeGreaterThan(0);
+    expect(panel.getByText('Rina Pratama')).toBeInTheDocument();
+    expect(panel.getByText(/Delivered 5 Oct/)).toBeInTheDocument();
   });
 
-  it('AC-RECV-CTX-002 an unassigned manager and an undelivered invoice are said in words', () => {
+  it('AC-RECV-CTX-002 an unassigned manager and an undelivered invoice are said in words', async () => {
     h.invoices.data = [invoice('INV-002', { project_id: null })];
     renderList();
-    expect(screen.getByText('Unassigned PM')).toBeInTheDocument();
-    expect(screen.getByText('Not delivered yet')).toBeInTheDocument();
+    const panel = await openPanel(/Open INV-002/);
+    expect(panel.getByText('Unassigned PM')).toBeInTheDocument();
+    expect(panel.getAllByText('Not delivered yet').length).toBeGreaterThan(0);
   });
 
-  it('AC-RECV-CTX-003 reads in Bahasa on the phone card', async () => {
+  it('AC-RECV-CTX-003 reads in Bahasa in the panel a phone row opens', async () => {
     await financeTestI18n.changeLanguage('id');
     h.invoices.data = [invoice('INV-002', { project_id: null })];
     renderList();
-    expect(screen.getByText('PM belum ditetapkan')).toBeInTheDocument();
-    expect(screen.getByText('Belum dikirim')).toBeInTheDocument();
+    const panel = await openPanel(/INV-002/);
+    expect(panel.getByText('PM belum ditetapkan')).toBeInTheDocument();
+    expect(panel.getAllByText('Belum dikirim').length).toBeGreaterThan(0);
   });
 
   it('AC-RECV-CTX-004 the record drawer lists Project manager and Delivery and leaves the amounts alone', async () => {
