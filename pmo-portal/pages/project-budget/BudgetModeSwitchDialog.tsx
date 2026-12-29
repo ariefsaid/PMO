@@ -38,12 +38,17 @@ interface BudgetModeSwitchDialogProps {
   onCancel: () => void;
 }
 
+function lineCents(line: BudgetLineItemRow): bigint | null {
+  const cents = parseExactCents(String(line.budgeted_amount));
+  return cents === null || cents < 0n ? null : cents;
+}
+
 function toWitness(lines: readonly BudgetLineItemRow[]): BudgetModeSwitchLineWitness[] {
   return [...lines]
     .sort((left, right) => left.id.localeCompare(right.id))
     .map((line) => {
-      const cents = parseExactCents(String(line.budgeted_amount));
-      if (cents === null || cents < 0n) throw new Error('A budget line has an invalid exact amount.');
+      const cents = lineCents(line);
+      if (cents === null) throw new Error('A budget line has an invalid exact amount.');
       return {
         id: line.id,
         category: line.category,
@@ -71,11 +76,8 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
   const [stale, setStale] = useState(false);
   const frozenContext = useRef<string | null>(null);
   const witness = useMemo(() => {
-    try {
-      return { lines: toWitness(lines), error: null };
-    } catch (error) {
-      return { lines: [] as BudgetModeSwitchLineWitness[], error: error instanceof Error ? error.message : String(error) };
-    }
+    const invalidLine = lines.find((line) => lineCents(line) === null);
+    return { lines: invalidLine ? [] : toWitness(lines), invalidLine };
   }, [lines]);
 
   useEffect(() => {
@@ -95,7 +97,7 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
 
   const missingAssignments = targetMode === 'per_year' && lines.some((line) => !assignments[line.id]);
   const noCalendar = targetMode === 'per_year' && fiscalYearNames.length === 0;
-  const confirmDisabled = loading || stale || Boolean(witness.error) || noCalendar || missingAssignments;
+  const confirmDisabled = loading || stale || Boolean(witness.invalidLine) || noCalendar || missingAssignments;
   const description = targetMode === 'whole_project'
     ? t('projectDetail.budget.switchToWholeProjectBody', 'This clears the fiscal-year assignment from each listed line. Every line amount and category is preserved.')
     : t('projectDetail.budget.switchToPerYearBody', 'Assign every line to one of the available fiscal years. Every line amount and category is preserved.');
@@ -145,7 +147,13 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
               </Button>
             </StatusNotice>
           )}
-          {witness.error && <p role="alert" className="text-sm text-destructive-text">{witness.error}</p>}
+          {witness.invalidLine && (
+            <p role="alert" className="text-sm text-destructive-text">
+              {t('projectDetail.budget.modeInvalidAmount', 'The amount on “{{description}}” is not valid. Correct it in the draft, then change the mode again.', {
+                description: witness.invalidLine.description?.trim() || budgetCategoryLabel(witness.invalidLine.category, t),
+              })}
+            </p>
+          )}
           {noCalendar && (
             <p role="status" className="text-sm text-muted-foreground">
               {t('projectDetail.budget.modeCalendarUnavailable', 'A current fiscal-year calendar is needed before assigning lines.')}

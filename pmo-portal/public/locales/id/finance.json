@@ -784,6 +784,7 @@
       "reviewCurrentLines": "Tinjau baris terbaru",
       "modeCalendarUnavailable": "Kalender tahun fiskal terbaru diperlukan sebelum menetapkan baris.",
       "modeAssignmentsRequired": "Semua baris harus mendapat alokasi tahun fiskal sebelum mode diubah.",
+      "modeInvalidAmount": "Jumlah pada “{{description}}” tidak valid. Perbaiki di draf, lalu ubah mode lagi.",
       "modeLineReview": "Tinjauan baris anggaran",
       "description": "Deskripsi",
       "fiscalYearForLine": "Tahun fiskal untuk {{description}}",

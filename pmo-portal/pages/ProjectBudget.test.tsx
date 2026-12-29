@@ -9,6 +9,7 @@ import React from 'react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider, useToast } from '@/src/components/blocks/Toast';
+import { AppError } from '@/src/lib/appError';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { BahasaProvider } from '@/test/bahasa';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -1259,7 +1260,7 @@ describe('ProjectBudget Active version actions', () => {
       { source_kind: 'account', fiscal_year: '2026', erp_budget_name: 'BUD-1', eligible: true, reason: 'eligible', push_state: 'pushed', erp_docstatus: 1 },
     ]);
     mockArchive
-      .mockRejectedValueOnce(new Error('An ERPNext Budget command is unsettled; retry after it completes.'))
+      .mockRejectedValueOnce(new AppError('an ERPNext Budget command is unsettled; retry the archive after it has completed', 'P0001'))
       .mockResolvedValueOnce({ cancelErp: false, liveTargetCount: 1, queuedCount: 0 });
     renderPage();
 
@@ -1380,7 +1381,24 @@ describe('ProjectBudget Active version actions', () => {
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(mockArchive).not.toHaveBeenCalled();
-    expect(await findToastAnnouncement('alert', /inventory unavailable/i)).toBeInTheDocument();
+    const announcement = await findToastAnnouncement('alert', /Check your connection and try again/i);
+    expect(announcement).not.toHaveTextContent(/inventory unavailable/i);
+  });
+
+  it('#2091: a failed archive says what to do next, with no raw error text', async () => {
+    budgetState.data = 4700000;
+    versionsState.data = [activeVersion];
+    mockListArchiveTargets.mockResolvedValue([]);
+    mockArchive.mockRejectedValueOnce(new AppError('Budget archive returned an invalid result', 'commit-rejected'));
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: /^(Manage versions|Kelola versi)$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Archive$/i }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /Archive version/i }));
+
+    const announcement = await findToastAnnouncement('alert', /did not go through\. Try again/i);
+    expect(announcement).toHaveTextContent('Action failed');
+    expect(announcement).not.toHaveTextContent(/invalid result|commit-rejected/i);
   });
 
   it('does not offer ERP cancellation when the active ERPNext v16 binding is unavailable', async () => {

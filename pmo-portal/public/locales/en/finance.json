@@ -781,6 +781,7 @@
       "reviewCurrentLines": "Review current lines",
       "modeCalendarUnavailable": "A current fiscal-year calendar is needed before assigning lines.",
       "modeAssignmentsRequired": "All fiscal-year assignments are required before switching modes.",
+      "modeInvalidAmount": "The amount on “{{description}}” is not valid. Correct it in the draft, then change the mode again.",
       "modeLineReview": "Budget line review",
       "description": "Description",
       "fiscalYearForLine": "Fiscal year for {{description}}",

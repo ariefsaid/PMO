@@ -18,4 +18,11 @@ describe('BudgetModeSwitchDialog', () => {
     await userEvent.click(button);
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ targetMode: 'per_year', assignments: [{ id: 'l1', fiscal_year: '2027' }] }));
   });
+
+  it('#2091: names the line with an unreadable amount and says how to continue', () => {
+    const line = { id: 'l1', category: 'Labor', description: 'Engineering', budgeted_amount: -5, fiscal_year: '2026' } as BudgetLineItemRow;
+    render(<FinanceI18nTestProvider><BudgetModeSwitchDialog open versionId="v1" currentMode="per_year" lines={[line]} fiscalYearNames={['2026']} currency="USD" contextKey="unchanged" onConfirm={() => {}} onCancel={() => {}} /></FinanceI18nTestProvider>);
+    expect(screen.getByRole('alert')).toHaveTextContent('The amount on “Engineering” is not valid. Correct it in the draft, then change the mode again.');
+    expect(screen.getByRole('button', { name: 'Switch to whole-project' })).toBeDisabled();
+  });
 });
