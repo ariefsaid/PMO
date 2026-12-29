@@ -47,6 +47,8 @@ const authReasonCode = (message: string): 'invalid_credentials' | 'auth_error' =
 // the confirm-required state is unreachable in dev by construction (enable_confirmations=false).
 const isEmailNotConfirmed = (message: string) => /email not confirmed/i.test(message);
 const isRateLimited = (message: string) => /for security purposes|rate limit|once every/i.test(message);
+/** Service answers to a link request that the page covers with its one standard notice. */
+const isCoveredByLinkNotice = (message: string) => /signups not allowed for otp|user is banned/i.test(message) || isRateLimited(message);
 
 /** The resend retry interval the rate-limit copy names ("once every 60 seconds"). */
 const RATE_LIMIT_RETRY_MS = 60_000;
@@ -159,13 +161,13 @@ const LoginPage: React.FC = () => {
     setBusy(true);
     const { error } = await signInWithMagicLink(email);
     setBusy(false);
-    if (error) {
-      trackAuthLoginFailed('magic_link', authReasonCode(error));
+    if (error) trackAuthLoginFailed('magic_link', authReasonCode(error));
+    else trackAuthLoginSucceeded('magic_link');
+    if (error && !isCoveredByLinkNotice(error)) {
       setError(error);
       return;
     }
-    trackAuthLoginSucceeded('magic_link');
-    setNotice(t('login.magicLinkSent', 'Check your email for a sign-in link.'));
+    setNotice(t('login.magicLinkSent', 'Check your email. If an account exists for that address, a sign-in link is on its way. Wait a minute before you ask again.'));
   };
 
   const onMicrosoft = async () => {
@@ -214,7 +216,7 @@ const LoginPage: React.FC = () => {
                   {t('login.confirmRequired', 'Confirm your email to finish signing in. We can resend the confirmation link.')}
                 </p>
                 {rateLimited && (
-                  <p className="text-control text-muted-foreground">
+                  <p role="alert" className="text-control text-muted-foreground">
                     {t('login.rateLimited', 'Too many requests. Try again in a minute.')}
                   </p>
                 )}
@@ -379,7 +381,7 @@ const LoginPage: React.FC = () => {
                 href={HELP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={t('login.footer.helpAria', 'Contact support via WhatsApp')}
+                aria-label={t('login.footer.helpAria', 'Help, contact support via WhatsApp')}
                 className="touch-target inline-flex min-h-[var(--control-height)] items-center font-medium text-primary-text hover:underline"
               >
                 {t('login.footer.help', 'Help')}

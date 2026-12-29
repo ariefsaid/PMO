@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { spendingRecords, timeCostRecords, unexplainedSpending } from './spendingRecords';
+
+const claim = (over: Record<string, unknown> = {}) => ({
+  id: 'c1', claim_number: 'EC-1', kind: 'claim', title: 'Fender bolts', budget_category: 'Materials', amount: 1250, currency: 'EUR',
+  status: 'Paid', created_at: '2026-01-01', claimant: { full_name: 'Sam Reed' }, project: null, ...over,
+}) as never;
+const purchase = (over: Record<string, unknown> = {}) => ({
+  id: 'p1', title: 'Steel plate', budget_category: 'Materials', currency: 'EUR', vendor: { name: 'Plate Works' },
+  procurement_invoices: [{ id: 'i1', amount: 500, currency: 'EUR', invoice_date: '2026-02-01', external_ref: null, voided_at: null }], ...over,
+}) as never;
+const cost = (over: Record<string, unknown> = {}) => ({
+  source: 'vendor_bill', recordId: 'i1', workOrderId: null, occurredOn: '2026-02-01', reference: 'VI-7', currency: 'EUR', amount: '400.00', reason: 'unassigned', ...over,
+}) as never;
+const read = (over: Record<string, unknown> = {}) => spendingRecords({ category: 'Materials', pmoBasis: true, claims: [], purchases: [], costLines: [], ...over });
+
+describe('spendingRecords', () => {
+  it('lists paid claims, invoices, purchase balances and stock documents of the category, largest first', () => {
+    const rows = read({
+      claims: [claim(), claim({ id: 'c2', budget_category: 'Labor' }), claim({ id: 'c3', status: 'Approved' }), claim({ id: 'c4', kind: 'advance' })],
+      purchases: [purchase()],
+      costLines: [cost(), cost({ source: 'purchase_balance', recordId: 'p1', amount: '75' }), cost({ source: 'stock_document', recordId: 's1', reference: 'SI-3', amount: '20' })],
+    });
+    expect(rows.map((r) => [r.kind, r.name, r.amount, r.href])).toEqual([
+      ['claim', 'Fender bolts', 1250, '/expenses/c1'],
+      ['invoice', 'VI-7', 400, '/procurement/p1/timeline#cost-i1'],
+      ['purchase', 'Steel plate', 75, '/procurement/p1'],
+      ['stock', 'SI-3', 20, '/stock/documents/s1'],
+    ]);
+  });
+
+  it('never lists an invoice or a purchase that is not in the person\'s own purchase list', () => {
+    expect(read({ costLines: [cost(), cost({ source: 'purchase_balance', recordId: 'p1' })] })).toEqual([]);
+  });
+
+  it('leaves out a cost with no amount or no record', () => {
+    expect(read({ purchases: [purchase()], costLines: [cost({ amount: null }), cost({ recordId: null })] })).toEqual([]);
+  });
+
+  it('puts spending with no category under Uncategorized', () => {
+    expect(read({ category: 'Uncategorized', claims: [claim({ budget_category: null })] })).toHaveLength(1);
+  });
+
+  it('on an accounting ledger lists approved claims and the invoices as recorded, without voided ones', () => {
+    const rows = read({
+      pmoBasis: false, claims: [claim({ status: 'Approved' })],
+      purchases: [purchase(), purchase({ id: 'p2', procurement_invoices: [{ id: 'i2', amount: 9, currency: 'EUR', invoice_date: null, external_ref: 'X', voided_at: '2026-03-01' }] })],
+      costLines: [cost()],
+    });
+    expect(rows.map((r) => [r.key, r.amount])).toEqual([['claim:c1', 1250], ['invoice:i1', 500]]);
+  });
+});
+
+describe('timeCostRecords', () => {
+  const orders = [{ id: 'w1', wo_number: 'WO-1', title: 'Quay' }];
+  it('adds the hours of a readable work order into one row', () => {
+    const line = { source: 'timesheet_entry', workOrderId: 'w1' };
+    expect(timeCostRecords([cost({ ...line, recordId: 't1', amount: '10.10' }), cost({ ...line, recordId: 't2', amount: '20.20' })], orders))
+      .toMatchObject([{ name: 'WO-1 · Quay', amount: 30.3, href: '/work-orders/w1' }]);
+  });
+  it('shows nothing for grouped labour money or a work order the person cannot read', () => {
+    expect(timeCostRecords([
+      cost({ source: 'timesheet_entry', recordId: null, workOrderId: 'w1' }), cost({ source: 'timesheet_entry', recordId: 't1', workOrderId: 'hidden' }),
+    ], orders)).toEqual([]);
+  });
+});
+
+describe('unexplainedSpending', () => {
+  const rows = read({ claims: [claim()] });
+  it('states the rest of Spent, or that nothing is left', () => {
+    expect(unexplainedSpending(1300.5, 'EUR', rows)).toBe(50.5);
+    expect(unexplainedSpending(1250, 'EUR', rows)).toBe(0);
+  });
+  it('states nothing across currencies or without a known Spent', () => {
+    expect(unexplainedSpending(1250, 'USD', rows)).toBeNull();
+    expect(unexplainedSpending(null, 'EUR', rows)).toBeNull();
+  });
+});

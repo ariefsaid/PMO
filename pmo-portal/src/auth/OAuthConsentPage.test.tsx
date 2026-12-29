@@ -252,7 +252,7 @@ describe('OAuthConsentPage (AC-CLI-006)', () => {
     consent.decideConsent.mockRejectedValueOnce(new Error('network'));
     renderAt('/oauth/consent?authorization_id=auth-1');
     await userEvent.click(await screen.findByRole('button', { name: 'Allow' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your answer could not be sent.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your answer could not be sent. Check your connection and try again.');
     expect(assign).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Allow' })).toBeEnabled();
   });

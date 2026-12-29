@@ -249,7 +249,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
     const check = needsCheck(l) ? ` (${t('quality.summary', { passed: typedQuantityText(l.quality.passed), rejected: typedQuantityText(l.quality.rejected) })})` : '';
-    return `${item ? `${item.name} · ${item.code}` : ''}: ${typedQuantityText(l.quantity)} ${unitCodeOfLine(l)}${check}`.trim();
+    return `${item ? `${item.name} · ${item.code}` : ''}: ${typedQuantityText(l.quantity)} ${stockUnitCode(unitCodeOfLine(l), t)}${check}`.trim();
   });
 
   async function submit(post = true) {

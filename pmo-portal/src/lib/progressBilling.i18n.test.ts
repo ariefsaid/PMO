@@ -18,6 +18,10 @@ const quantities = (catalogue: unknown) => leaves((catalogue as Tree).contractQu
 const KEY = /'projectTabs:contractQuantities\.([A-Za-z.]+)'/g;
 const usedQuantityKeys = (files: string[]) =>
   files.flatMap((file) => [...readFileSync(join(process.cwd(), file), 'utf8').matchAll(KEY)].map((match) => match[1]));
+// A counted message is one key in the code (`pending`) and `_one`/`_other` in the catalogue.
+const PLURAL = /_(?:one|other)$/;
+const withoutPlural = (catalogue: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(catalogue).map(([key, value]) => [key.replace(PLURAL, ''), value]));
 const WORK_ORDER_SCREENS = [
   'pages/project-detail/tabs/WorkOrdersTab.tsx',
   'pages/project-detail/tabs/WorkOrderCustomerOrderCard.tsx',
@@ -26,6 +30,7 @@ const WORK_ORDER_SCREENS = [
   'pages/project-detail/tabs/WorkOrdersDrawers.tsx',
   'pages/project-detail/tabs/WorkOrdersModals.tsx',
   'pages/project-detail/WorkOrderLinesModal.tsx',
+  'pages/project-detail/WorkOrderLineRows.tsx',
   'pages/project-detail/WorkOrderAcceptanceModal.tsx',
   'pages/project-detail/WorkOrderAcceptances.tsx',
 ];
@@ -71,8 +76,8 @@ describe('progress billing strings', () => {
   });
 
   it('AC-CQ-019 every key the contract-quantity screens use is in the catalogue, in both languages', () => {
-    const english = quantities(tabsEn);
-    const indonesian = quantities(tabsId);
+    const english = withoutPlural(quantities(tabsEn));
+    const indonesian = withoutPlural(quantities(tabsId));
     const used = usedQuantityKeys([...SCREENS, ...WORK_ORDER_SCREENS]);
     expect(used.length).toBeGreaterThan(100);
     expect(used.filter((key) => !(key in english))).toEqual([]);

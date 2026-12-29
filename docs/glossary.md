@@ -709,7 +709,8 @@ of a work order.
 
 **Check before issue** (work order) — something one named person must answer before a Draft work order is issued: a task on the Draft
 with an owner and a due date, closed by its owner with a note and proof. A check never blocks Issue; the Issue confirm names the
-checks still open (#2898).
+checks still open (#2898). The task carries the mark "Check before the work order is issued". A work task without the mark is not
+listed as a check and is not named in the confirm (#3847).
 
 **Standard checks for a new work order** — the organisation's "Checks" task template, applied automatically when a work order is
 captured as a Draft (#3194). Each check names a job role and a number of days.

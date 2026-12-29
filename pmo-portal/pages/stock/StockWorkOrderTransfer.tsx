@@ -2,6 +2,7 @@ import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { StockTabs } from '@/src/components/stock/StockTabs';
@@ -223,9 +224,9 @@ const StockWorkOrderTransfer: React.FC = () => {
             <FramedListItem inset key={l.key} className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
               <Combobox searchSurface="stock-item-picker" module="stock" label={`${t('form.item')} ${i + 1}`} required value={l.itemId || null}
                 disabled={!from || holdsNothing} selectedOption={h ? itemOption(h) : (l.itemId && returnable.data ? { value: l.itemId, label: t('workOrderTransfer.itemGone'), wrapLabel: true } : null)} onChange={(v) => { setLine(l.key, { itemId: v, boqItemId: '' }); clearRefusal(l.key); }}
-                loadOptions={() => Promise.resolve((returnable.data ?? []).map((r) => itemOption(r, `${formatQuantity(r.quantity, loc)} ${r.unitCode}`)))} listNote={t('workOrderTransfer.itemsHeldOnly')}
+                loadOptions={() => Promise.resolve((returnable.data ?? []).map((r) => itemOption(r, `${formatQuantity(r.quantity, loc)} ${stockUnitCode(r.unitCode, t)}`)))} listNote={t('workOrderTransfer.itemsHeldOnly')}
                 placeholder={t(!from ? 'workOrderTransfer.fromFirst' : holdsNothing ? 'workOrderTransfer.nothingToChoose' : 'workOrderTransfer.itemPlaceholder')} noun="item"
-                helper={h ? t('workOrderTransfer.available', { qty: formatQuantity(h.quantity, loc), unit: h.unitCode }) : undefined} error={errors[`item${l.key}`]} />
+                helper={h ? t('workOrderTransfer.available', { qty: formatQuantity(h.quantity, loc), unit: stockUnitCode(h.unitCode, t) }) : undefined} error={errors[`item${l.key}`]} />
               <TextField label={`${t('form.quantity')} ${i + 1}`} required inputMode="decimal" value={l.quantity} onChange={(v) => setLine(l.key, { quantity: v })} error={errors[`qty${l.key}`]} />
               {lines.length > 1 && <Button variant="ghost" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>{t('form.removeLine')}</Button>}
               {asksWorkItem(l) && (

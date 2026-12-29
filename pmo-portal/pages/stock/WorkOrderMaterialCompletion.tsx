@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ListState } from '@/src/components/blocks/ListState';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
@@ -74,7 +75,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
       <span>
         <span className="font-mono font-medium">{r.itemCode}</span> {r.itemName}
         <span className="block text-xs text-muted-foreground">
-          {r.unitCode}
+          {stockUnitCode(r.unitCode, t)}
           {moves(r)}
         </span>
       </span>) },
@@ -109,7 +110,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
               footer={<>
                 {data.totals.map((x, i) => (
                   <tr key={x.unitCode} className="break-inside-avoid" data-testid="material-completion-total">
-                    <th scope="row" className="py-2 px-2 sm:px-3 text-left text-sm font-semibold">{i === 0 ? t('materialCompletion.totals') : ''} <span className="font-normal text-muted-foreground">{x.unitCode}{moves(x)}</span></th>
+                    <th scope="row" className="py-2 px-2 sm:px-3 text-left text-sm font-semibold">{i === 0 ? t('materialCompletion.totals') : ''} <span className="font-normal text-muted-foreground">{stockUnitCode(x.unitCode, t)}{moves(x)}</span></th>
                     <td className={cell}>{num(x.issued)}</td><td className={cell}>{num(x.used)}</td><td className={cell}>{num(x.returned)}</td>
                     <td className={cell}>{num(x.countedDifference)}</td><td className={cn(cell, 'font-semibold')}>{num(x.balance)}</td>
                     {showValue && <><td /><td /></>}

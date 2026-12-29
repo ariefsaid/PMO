@@ -994,6 +994,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           canStructure={canStructure && !externallyOwned}
           canLinkWorkOrder={may('linkWorkOrder', 'task') && !externallyOwned}
           canRequireProof={may('requireProof', 'task') && !externallyOwned}
+          canMarkCheck={!externallyOwned}
           canSetDependencies={canStructure || realRole === 'Finance' || currentUser?.built_in_role === 'planner'}
           pendingPushState={
             formTarget.task && externallyOwned

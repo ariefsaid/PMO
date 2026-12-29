@@ -41,6 +41,7 @@ it('requests an explicit task and group projection without wildcard columns', as
   expect(select).not.toMatch(/tasks!tasks_project_id_fkey\(\*/);
   expect(select).not.toMatch(/groups!task_groups_project_id_fkey\(\*/);
   expect(select).not.toMatch(/price|amount|value/i);
+  expect(select).toContain('work_order_check'); // #3847: the task form opens from this read
 });
 
 it('keeps an archived child out of progress without losing its unarchive state', async () => {

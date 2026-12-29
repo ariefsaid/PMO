@@ -184,6 +184,20 @@ const MyTasks: React.FC = () => {
     next.set('open', taskId);
     return `?${next.toString()}`;
   }, [searchParams]);
+  // Closing the panel returns the focus to the task that opened it. A panel that was already open when the page came up (Back, or a link)
+  // was opened by no task here, so its focus goes to that task in the list.
+  const arrivedOpen = React.useRef(openTaskId);
+  React.useEffect(() => {
+    const taskId = arrivedOpen.current;
+    if (!taskId || openTaskId === taskId) return;
+    arrivedOpen.current = null;
+    if (openTaskId) return;
+    // Two frames: the panel first gives the focus back to where it was before the panel opened.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="my-task-row-${CSS.escape(taskId)}"] a`)?.focus());
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openTaskId]);
   const queue = searchParams.get('queue') === 'completed' ? 'completed'
     : searchParams.get('queue') === 'overdue' ? 'overdue' : 'open';
   const setQueue = (next: 'open' | 'overdue' | 'completed') => setParams({ queue: next === 'open' ? '' : next, page: '' });

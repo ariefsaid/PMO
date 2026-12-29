@@ -826,6 +826,11 @@
       "distributionMethod_by_days": "Menurut hari proyek",
       "distributionMethod_percent_by_year": "Menurut persentase",
       "distributionMethod_amount_by_year": "Menurut bobot jumlah",
+      "distributionNoStart": "Isi tanggal mulai proyek sebelum mengalokasikan anggaran ini.",
+      "distributionNoCalendar": "Tahun fiskal tidak dapat dibaca. Muat ulang halaman, lalu coba lagi.",
+      "distributionSpan": "Tahun fiskal tidak mencakup tanggal proyek. Periksa tanggal mulai dan selesai proyek, atau minta administrator memperbaiki tahun fiskal.",
+      "distributionAmount": "Ada baris anggaran dengan jumlah yang tidak dapat dialokasikan. Perbaiki jumlahnya, lalu coba lagi.",
+      "distributionPreviewFailed": "Pratinjau tidak dapat dibuat. Periksa nilainya, lalu coba lagi.",
       "sharedYearWeights": "Bobot tahun fiskal bersama",
       "sharedInputForYear": "Masukan bersama untuk {{year}}",
       "distributionPercentHint": "Masukkan persentase dengan total 100%. Setiap kategori memakai proporsi ini kecuali memiliki alokasi khusus.",
@@ -1342,5 +1347,27 @@
     "overview": "Ringkasan",
     "invoiceSections": "Bagian invoice",
     "receiptSections": "Bagian penerimaan"
+  },
+  "budgetRecords": {
+    "loadFailed": "Catatan tidak dapat dibaca",
+    "ledgerNote": "Angka Terpakai berasal dari buku besar akuntansi. Buku besar dapat memuat jumlah tanpa catatan di sini, sehingga total catatan ini bisa berbeda dari Terpakai.",
+    "unlisted": "{{amount}} dari Terpakai tidak memiliki catatan yang dapat Anda buka di sini, misalnya biaya alat.",
+    "none": "Belum ada pengeluaran di kategori ini.",
+    "doNotAddUp": "Total catatan ini tidak sama dengan Terpakai.",
+    "table": "Catatan sumber pengeluaran {{category}}",
+    "timeTitle": "Biaya waktu per perintah kerja",
+    "timeNote": "Biaya waktu dihitung dari jam kerja yang dicatat. Biaya ini tidak ditambahkan ke Terpakai.",
+    "kind": {
+      "claim": "Klaim biaya",
+      "invoice": "Invoice supplier",
+      "purchase": "Pembelian",
+      "stock": "Dokumen stok",
+      "time": "Perintah kerja"
+    },
+    "record": "Catatan",
+    "amount": "Jumlah",
+    "showAll": "Tampilkan semua catatan",
+    "allYears": "Catatan ditampilkan untuk semua tahun sekaligus.",
+    "open": "Lihat catatan"
   }
 }

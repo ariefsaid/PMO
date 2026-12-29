@@ -165,61 +165,81 @@ describe('AC-CQ-014 WorkOrderLinesModal allocation editor', () => {
       {...fns} {...over} /></ToastProvider>);
     return { ...fns, user: userEvent.setup() };
   }
+  type User = ReturnType<typeof userEvent.setup>;
+  const openOrder = (user: User) => user.click(screen.getByRole('tab', { name: /On this work order/ }));
+  /** The first tab: type a quantity in the result row and press Add. */
+  const addLine = async (user: User, code: string, quantity: string) => {
+    await user.type(screen.getByLabelText(new RegExp(`${code} —`)), quantity);
+    await user.click(screen.getByRole('button', { name: `Add ${code}` }));
+  };
 
-  it('AC-CQ-014 waits for an allocation save before allowing Done', async () => {
+  it('AC-CQ-014 waits for an allocation save before allowing Done, and a second press sends nothing twice', async () => {
     let finish!: () => void;
     const onCreate = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
     const { user, onClose } = renderModal({ allocations: [], onCreate });
-    await user.type(screen.getByLabelText(/SURVEY —/), '1000');
-    await user.click(screen.getByRole('button', { name: 'Save SURVEY' }));
+    await addLine(user, 'SURVEY', '1000');
+    const save = screen.getByRole('button', { name: 'Save 1 change' });
+    await user.click(save);
     expect(onCreate).toHaveBeenCalledWith('b1', 1000);
-    const done = screen.getByRole('button', { name: 'Done' });
-    expect(done).toBeDisabled();
-    await user.click(done);
+    expect(save).toBeDisabled();
+    await user.click(save);
     // Enter in a field submits the form even though the button is disabled.
-    fireEvent.submit(done.closest('form')!);
+    fireEvent.submit(save.closest('form')!);
+    expect(onCreate).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     finish();
+    const done = await screen.findByRole('button', { name: 'Done' });
     await waitFor(() => expect(done).toBeEnabled());
     await user.click(done);
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('AC-CQ-014 each line shows its contract balance and this order\'s quantity', () => {
-    renderModal();
-    expect(screen.getByLabelText(/SURVEY —/)).toHaveValue('1,000');
+  it('AC-CQ-014 each line shows its contract balance and this order\'s quantity', async () => {
+    const { user } = renderModal();
+    // First tab: a line already on the order has no second field, it says so.
+    expect(screen.getByTestId('lines-result-b1')).toHaveTextContent('Already on this work order · 1,000 km');
     expect(screen.getByLabelText(/STATION —/)).toHaveValue('');
     expect(screen.getByTestId('lines-balance-b1')).toHaveTextContent('900');
     expect(screen.getByTestId('lines-balance-b2')).toHaveTextContent('5');
+    await openOrder(user);
+    expect(screen.getByLabelText(/SURVEY —/)).toHaveValue('1,000');
+    expect(screen.queryByLabelText(/STATION —/)).not.toBeInTheDocument();
   });
 
-  it('AC-CQ-014 a new allocation is created one row at a time and an existing one is updated', async () => {
+  it('AC-CQ-014 one Save creates a new allocation and updates an existing one, one call each', async () => {
     const { onCreate, onUpdate, user } = renderModal();
-    await user.type(screen.getByLabelText(/STATION —/), '2');
-    await user.click(screen.getByRole('button', { name: 'Save STATION' }));
-    expect(onCreate).toHaveBeenCalledWith('b2', 2);
+    await addLine(user, 'STATION', '2');
+    await openOrder(user);
     const survey = screen.getByLabelText(/SURVEY —/);
     await user.clear(survey);
     await user.type(survey, '950');
-    await user.click(screen.getByRole('button', { name: 'Save SURVEY' }));
-    expect(onUpdate).toHaveBeenCalledWith('l1', 950);
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(onUpdate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save 2 changes' }));
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith('l1', 950));
+    expect(onCreate).toHaveBeenCalledWith('b2', 2);
     expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onUpdate).toHaveBeenCalledTimes(1);
   });
 
   it('AC-CQ-014 over-ordering is warned in words but still saves', async () => {
     const { onCreate, user } = renderModal();
     await user.type(screen.getByLabelText(/STATION —/), '6');
     expect(screen.getByText(/Over-ordered by 1 unit/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Save STATION' }));
-    expect(onCreate).toHaveBeenCalledWith('b2', 6);
+    await user.click(screen.getByRole('button', { name: 'Add STATION' }));
+    await openOrder(user);
+    expect(screen.getByText(/Over-ordered by 1 unit/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith('b2', 6));
   });
 
   it('AC-CQ-014 an Issued order\'s own allocation counts as available to itself', async () => {
-    renderModal();
+    const { user } = renderModal();
+    await openOrder(user);
     const survey = screen.getByLabelText(/SURVEY —/);
-    await userEvent.setup().clear(survey);
-    await userEvent.setup().type(survey, '1,900');
+    await user.clear(survey);
+    await user.type(survey, '1,900');
     expect(screen.queryByText(/Over-ordered/)).not.toBeInTheDocument();
   });
 
@@ -230,33 +250,38 @@ describe('AC-CQ-014 WorkOrderLinesModal allocation editor', () => {
 
   it('XP4R-001 a quantity below the latest confirmed acceptance is refused without a call; equal is allowed', async () => {
     const { onUpdate, user } = renderModal({ contractLines: withAccepted(400) });
+    await openOrder(user);
+    expect(screen.getByText(/A confirmed BAST accepted 400 km: the lower limit/)).toBeInTheDocument();
     const survey = screen.getByLabelText(/SURVEY —/);
     await user.clear(survey);
     await user.type(survey, '399');
-    await user.click(screen.getByRole('button', { name: 'Save SURVEY' }));
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
     const surveyLine = survey.closest('li');
     expect(surveyLine).not.toBeNull();
     expect(await within(surveyLine!).findByText(/already accepted 400 km\. The allocation cannot go below it\./)).toBeInTheDocument();
     expect(onUpdate).not.toHaveBeenCalled();
     await user.clear(survey);
     await user.type(survey, '400');
-    await user.click(screen.getByRole('button', { name: 'Save SURVEY' }));
-    expect(onUpdate).toHaveBeenCalledWith('l1', 400);
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith('l1', 400));
   });
 
   it('XP4R-001 an allocation with a confirmed acceptance cannot be removed; without one it can', async () => {
-    renderModal({ contractLines: withAccepted(400) });
+    const { user } = renderModal({ contractLines: withAccepted(400) });
+    await openOrder(user);
     expect(screen.getByRole('button', { name: 'Remove SURVEY' })).toBeDisabled();
     cleanup();
-    renderModal({ contractLines: withAccepted(null) });
+    const second = renderModal({ contractLines: withAccepted(null) });
+    await openOrder(second.user);
     expect(screen.getByRole('button', { name: 'Remove SURVEY' })).toBeEnabled();
   });
 
   it.each(['0', '1.2345', ''])('AC-CQ-014 a quantity of "%s" is refused without a call', async (value) => {
     const { onCreate, onUpdate, user } = renderModal();
-    const station = screen.getByLabelText(/STATION —/);
-    if (value) await user.type(station, value);
-    await user.click(screen.getByRole('button', { name: 'Save STATION' }));
+    if (value) await user.type(screen.getByLabelText(/STATION —/), value);
+    await user.click(screen.getByRole('button', { name: 'Add STATION' }));
+    // An empty field stages nothing. Any other text is checked when everything is saved.
+    if (value) await user.click(await screen.findByRole('button', { name: 'Save 1 change' }));
     expect(await screen.findByText('Enter a quantity above 0 with at most 3 decimal places')).toBeInTheDocument();
     expect(onCreate).not.toHaveBeenCalled();
     expect(onUpdate).not.toHaveBeenCalled();
@@ -265,8 +290,8 @@ describe('AC-CQ-014 WorkOrderLinesModal allocation editor', () => {
   it('AC-CQ-014 a refused save stays on the row with the typed value and the server wording', async () => {
     const onCreate = vi.fn().mockRejectedValue(new Error('this work order is closed'));
     const { onError, user } = renderModal({ onCreate });
-    await user.type(screen.getByLabelText(/STATION —/), '2');
-    await user.click(screen.getByRole('button', { name: 'Save STATION' }));
+    await addLine(user, 'STATION', '2');
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
     // findAllByRole resolves on the FIRST alert present; wait for the one that carries the line's error.
     const dialogError = await waitFor(() => {
       const node = screen.getAllByRole('alert').find((n) => n.textContent?.includes('STATION'));
@@ -275,11 +300,13 @@ describe('AC-CQ-014 WorkOrderLinesModal allocation editor', () => {
     });
     expect(dialogError).toHaveTextContent('closed');
     expect(screen.getByLabelText(/STATION —/)).toHaveValue('2');
+    expect(screen.getByText('Failed to save')).toBeInTheDocument();
     expect(onError).toHaveBeenCalled();
   });
 
   it('AC-CQ-014 removing an allocation asks first, then deletes that row only', async () => {
     const { onDelete, user } = renderModal();
+    await openOrder(user);
     await user.click(screen.getByRole('button', { name: 'Remove SURVEY' }));
     expect(onDelete).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove allocation' }));
@@ -292,7 +319,10 @@ describe('AC-CQ-014 WorkOrderLinesModal allocation editor', () => {
   ])('AC-CQ-014 %s the editor is read-only', (_name, over) => {
     renderModal(over as never);
     expect(screen.getByTestId('lines-readonly-b1')).toHaveTextContent('1,000');
-    expect(screen.queryByRole('button', { name: /^Save / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/STATION/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Save|Add) / })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
   });
 });

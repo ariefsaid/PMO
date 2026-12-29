@@ -4,6 +4,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { pageWindow } from '@/src/lib/ui/pageWindow';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { cn } from '@/src/lib/ui/cn';
 import { formatNumberWhole } from '@/src/lib/format';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 
@@ -21,6 +22,8 @@ export interface PaginationState {
   /** Hold controls while a server read is in flight. */
   disabled?: boolean;
   pageSizes?: number[];
+  /** The caller fixes the page size (a window, not a page): no size text, the position at the left, and arrows alone on a phone. */
+  fixedSize?: boolean;
   statusTestId?: string;
   /** Label a partial loaded total without implying the server has counted all rows. */
   rangeLabel?: (range: { from: string; to: string; total: string }) => string;
@@ -33,7 +36,7 @@ export interface PaginationState {
 export const PaginationFooter: React.FC<{ pagination: PaginationState; total: number; shown: number; note?: React.ReactNode }> = ({ pagination, total, shown, note }) => {
   const { t } = useTranslation(['projects', 'ui']);
   const wide = useIsDesktop();
-  const { page, pageSize, onPageChange } = pagination;
+  const { page, pageSize, onPageChange, fixedSize } = pagination;
   const pageCount = pagination.pageCount ?? Math.max(1, Math.ceil(total / pageSize));
   const from = shown === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = shown === 0 ? 0 : (page - 1) * pageSize + shown;
@@ -45,26 +48,26 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
   const cell = 'min-h-11 min-w-11 px-2 sm:min-h-8 sm:min-w-8 tabular-nums';
   return (
     <div className="flex flex-col gap-2 border-t px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      {!fixedSize && <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span>{t('ui:listPage.rowsPerPage', 'Rows per page')}</span>
         {pagination.onPageSizeChange ? (
           <NativeSelect size="sm" aria-label={t('ui:listPage.rowsPerPage', 'Rows per page')} value={pageSize} disabled={pagination.disabled} onChange={(event) => pagination.onPageSizeChange?.(Number(event.target.value))}>
             {[...new Set([...(pagination.pageSizes ?? [25, 50, 100]), pageSize])].sort((a, b) => a - b).map((size) => <option key={size} value={size}>{size}</option>)}
           </NativeSelect>
         ) : <span className="tabular-nums text-foreground">{pageSize}</span>}
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      </div>}
+      <div className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1', fixedSize && 'w-full justify-between')}>
       {/* An empty list says so in its body; "Showing 0 to 0 of 0" adds nothing. */}
       {total > 0 && <p role="status" data-testid={pagination.statusTestId} className="text-xs text-muted-foreground tabular-nums">
         {pagination.rangeLabel?.({ from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) }) ?? t('listPage.showingRange', { defaultValue: 'Showing {{from}} to {{to}} of {{total}}', from: formatNumberWhole(from), to: formatNumberWhole(to), total: formatNumberWhole(total) })}
       </p>}
       {note && <span className="text-control text-muted-foreground">{note}</span>}
       {pageCount > 1 && (
-        <nav aria-label={t('pagination.label', 'Pagination')} className="flex items-center sm:gap-1">
+        <nav aria-label={t('pagination.label', 'Pagination')} className={cn('flex items-center sm:gap-1', fixedSize && 'ml-auto')}>
           <Button variant="ghost" size="sm" className={`${cell} ${page <= 1 ? dead : ''}`} disabled={pagination.disabled || page <= 1}
             aria-label={t('pagination.previousAria', 'Previous page')} onClick={() => onPageChange(page - 1)}>
             <Icon name="chev" aria-hidden className="size-3.5 rotate-180" />
-            {t('pagination.previous', 'Previous')}
+            <span className={fixedSize ? 'max-sm:hidden' : undefined}>{t('pagination.previous', 'Previous')}</span>
           </Button>
           {pageWindow(page, pageCount, wide ? 1 : 0).map((p, i) => p === 'gap'
             ? <span key={`gap-${i}`} aria-hidden="true" className="px-1 text-muted-foreground">…</span>
@@ -77,7 +80,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
             ))}
           <Button variant="ghost" size="sm" className={`${cell} ${page >= pageCount ? dead : ''}`} disabled={pagination.disabled || page >= pageCount}
             aria-label={t('pagination.nextAria', 'Next page')} onClick={() => onPageChange(page + 1)}>
-            {t('pagination.next', 'Next')}
+            <span className={fixedSize ? 'max-sm:hidden' : undefined}>{t('pagination.next', 'Next')}</span>
             <Icon name="chev" aria-hidden className="size-3.5" />
           </Button>
         </nav>

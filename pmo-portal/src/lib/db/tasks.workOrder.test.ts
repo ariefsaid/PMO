@@ -84,6 +84,17 @@ describe('task writes carry the work order and the proof flag', () => {
     expect('work_order_id' in ins2).toBe(false);
     expect('proof_required' in ins2).toBe(false);
   });
+  it('#3847 create and update send the check mark only when stated', async () => {
+    h.result.value = { data: { id: 'new' }, error: null };
+    await createTask({ project_id: 'p1', name: 'x', status: 'To Do', assignee_id: null, work_order_id: 'wo-1', work_order_check: true });
+    await createTask({ project_id: 'p1', name: 'y', status: 'To Do', assignee_id: null, work_order_id: 'wo-1' });
+    const inserts = h.calls.filter(([m]) => m === 'insert').map(([, a]) => a[0] as Record<string, unknown>);
+    expect(inserts[0].work_order_check).toBe(true);
+    expect('work_order_check' in inserts[1]).toBe(false);
+    h.result.value = { data: [{ id: 't1' }], error: null };
+    await updateTask('t1', { work_order_check: false });
+    expect(h.calls.find(([m]) => m === 'update')![1][0]).toEqual({ work_order_check: false });
+  });
   it('update sends only the keys present; null clears the link', async () => {
     h.result.value = { data: [{ id: 't1' }], error: null };
     await updateTask('t1', { work_order_id: null });

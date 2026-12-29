@@ -71,6 +71,7 @@ async function createChecksFixture() {
           owners.map((o) => ({
             project_id: projectId,
             work_order_id: workOrderId,
+            work_order_check: true,
             name: o.check,
             status,
             assignee_id: o.user.id,

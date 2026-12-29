@@ -33,7 +33,7 @@ const LookupNote: React.FC<{ testId: string; tone: 'status' | 'alert'; text: str
   const inFlight = useRef(false);
   const busy = !!retry?.isFetching;
   return (
-    <p role={tone} data-testid={testId} className={`sm:col-span-2 text-sm ${tone === 'alert' ? 'text-destructive-text' : 'text-muted-foreground'}`}>
+    <p role={tone} data-testid={testId} className={`col-span-full text-sm ${tone === 'alert' ? 'text-destructive-text' : 'text-muted-foreground'}`}>
       {text}
       {retry && (
         <Button variant="outline" size="sm" className="ml-2" aria-disabled={busy || undefined}
@@ -135,7 +135,7 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
         {form.values.host && hostSchedule.isError && <LookupNote testId="loan-schedule-status" tone="alert" text={t('crews:loans.scheduleError', "The host crew's work orders couldn't be checked, so days without cover can't be shown.")} retry={hostSchedule} focusId="crew-loan-host-crew" />}
         {uncovered.length > 0 && (
           <p role={hostNeverScheduled ? 'alert' : 'status'} data-testid="loan-host-coverage"
-            className={`sm:col-span-2 text-sm ${hostNeverScheduled ? 'text-destructive-text' : 'text-warning-foreground'}`}>
+            className={`col-span-full text-sm ${hostNeverScheduled ? 'text-destructive-text' : 'text-warning-foreground'}`}>
             {hostNeverScheduled
               ? t('crews:loans.hostNotScheduled', '{{crew}} is not on any work order on these days, so this person would show on no roster and no hours would count. Schedule {{crew}} on a work order first, or choose another crew.', { crew: hostName })
               : t('crews:loans.hostPartlyScheduled', '{{crew}} is not on any work order on {{days}}. On those days this person stays on the {{home}} roster.', { crew: hostName, days: uncovered.map((d) => formatDay(d)).join(', '), home: homeName })}

@@ -11,6 +11,7 @@ import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
+import stockIdn from '@/public/locales/id/stock.json';
 import { pickOption } from '@/src/test/pickCombobox';
 
 const { master, documents, reports, workOrder, orgFx } = vi.hoisted(() => ({
@@ -763,4 +764,15 @@ describe('#3362 count sheet grid', () => {
     expect(await screen.findByLabelText(/^Reason/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Reason for the difference/)).toBeNull();
   });
+});
+
+it('#2445 prints the unit beside the system quantity and the variance in the language of the screen', async () => {
+  i18next.addResourceBundle('id', 'stock', stockIdn, true, true);
+  await i18next.changeLanguage('id');
+  onTestFinished(async () => { await i18next.changeLanguage('en'); });
+  documents.get.mockResolvedValue(draft({ lines: [{ ...draft().lines[0], item_id: 'i1', counted_quantity: '9', item: { code: 'CEM', name: 'Cement 50kg', unit: { code: 'bag', whole_only: true } } }] }));
+  reports.onHand.mockResolvedValue([{ ...onHand('i1', 'CEM', '10'), unitCode: 'bag' }]);
+  renderAt('/stock/documents/d1/edit');
+  await waitFor(() => expect(screen.getByTestId('system-1')).toHaveTextContent('10 sak'));
+  expect(screen.getByTestId('variance-1')).toHaveTextContent('-1 sak');
 });

@@ -36884,6 +36884,13 @@
           "ordinal": 32,
           "description": null,
           "select": true
+        },
+        {
+          "name": "work_order_check",
+          "udt_name": "bool",
+          "ordinal": 33,
+          "description": "True = a check before the work order is issued. It never blocks the issue.",
+          "select": true
         }
       ]
     },
