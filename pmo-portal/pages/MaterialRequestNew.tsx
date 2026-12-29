@@ -34,6 +34,7 @@ import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useStockItemsByIds, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMaterialRequestMutations } from '@/src/hooks/useMaterialRequests';
+import { useConsumablePlan } from '@/src/hooks/useUsageStandards';
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
@@ -41,6 +42,7 @@ import { isPositiveDecimal, isWholeQuantity, parseQuantity, readQuantity, unitCo
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
 import { useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
 import { UsageWarning } from './materialRequests/UsageWarning';
+import { planAwaitsApproval, usePlanApprover } from './work-order-detail/planApproval';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 
 interface FormLine { key: string; itemId: string; quantity: string; reason: string }
@@ -185,6 +187,10 @@ const MaterialRequestNewPage: React.FC = () => {
   const planRetry = lookupRecovery(plans);
   const usage = useUsageThresholds();
   const planOf = (itemId: string) => plans.data?.find((p) => p.itemId === itemId);
+  // #3853: only when a line has no usable plan, ask whether a plan was made and waits for approval. No answer keeps the plain hint.
+  const orderPlan = useConsumablePlan(itemIds.some((itemId) => { const p = planOf(itemId); return p && hasNoPlan(p.planSource); }) ? workOrderId || undefined : undefined);
+  const approverOf = usePlanApprover();
+  const waitingFor = orderPlan.data && planAwaitsApproval(orderPlan.data) ? approverOf(orderPlan.data.approval.authorIsPcm) : undefined;
   // #2576: an optional live section of the work order, with its own allocation checked beside the work order's plan.
   const sections = useLiveSections(workOrderId || undefined);
   const sectionPlans = useSectionLinePlans(workOrderId || undefined, sectionId || undefined, itemIds, requestId);
@@ -382,6 +388,7 @@ const MaterialRequestNewPage: React.FC = () => {
             const st = p ? linePlanStatus({ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity), sectionPlanQty: sp?.sectionPlanQty, sectionPriorQty: sp?.sectionPriorQty }) : null;
             const err = touched ? errors[i] : undefined;
             const noPlan = Boolean(p) && hasNoPlan(p?.planSource);
+            const planWaits = noPlan && Boolean(waitingFor);
             const q = quantityOf(l.quantity);
             const exceeds = (prior: number, plan: number) => Math.round((prior + q) * 1000) > Math.round(plan * 1000);
             const orderOver = Boolean(p) && exceeds(p!.priorQty, p!.planQty);
@@ -408,7 +415,7 @@ const MaterialRequestNewPage: React.FC = () => {
                     error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined} />
                 </div>
                 <div className="contents" data-testid={figures ? 'mrq-plan' : undefined}>
-                  {figures ? <PlanCell plan={p!.planQty} unit={unit} /> : <PlanFigureGap />}
+                  {figures ? <PlanCell plan={p!.planQty} unit={unit} waiting={planWaits} /> : <PlanFigureGap />}
                   {figures ? <PriorCell prior={p!.priorQty} unit={unit} open={open} onToggle={() => togglePrior(l.key)} /> : <PlanFigureGap />}
                   <div className="min-w-0 sheet-card:order-6 sheet-card:col-span-3">
                     <NumberField label={t('form.quantity', 'Quantity{{unit}}', { unit: unit ? ` (${unit})` : '' })} required hideLabel={sheet.grid} suffix={unit || undefined} className="[@media(pointer:fine)]:sheet-grid:min-h-[calc(var(--control-height)-2px)]!" helper={unitHint && <span role="status">{unitHint}</span>}
@@ -417,10 +424,10 @@ const MaterialRequestNewPage: React.FC = () => {
                         : touched && extraErrors[i] === 'wholeOnly' ? t('form.wholeOnly', 'This item is counted in whole units. Enter a whole number.')
                         : err === 'quantityRequired' ? t('form.quantityRequired', 'Enter a quantity above zero.') : undefined} />
                   </div>
-                  {figures ? <TotalCell newTotal={st?.newTotal} unit={unit} overPlan={orderOver && !noPlan} noPlan={noPlan} /> : <PlanFigureGap />}
+                  {figures ? <TotalCell newTotal={st?.newTotal} unit={unit} overPlan={orderOver && !noPlan} noPlan={noPlan} waiting={planWaits} /> : <PlanFigureGap />}
                   {sheet.grid && (removeButton ?? <span aria-hidden />)}
                   {figures && open ? <PriorRequestsList workOrderId={workOrderId} itemId={l.itemId} excludeRequestId={requestId} prior={p!.priorQty} open unit={unit} /> : null}
-                  {figures ? <PlanNotes workOrderId={workOrderId} unit={unit} noPlan={noPlan ? { project: projectRecord.data ?? null } : null}
+                  {figures ? <PlanNotes workOrderId={workOrderId} unit={unit} noPlan={noPlan ? { project: projectRecord.data ?? null, waitingFor } : null}
                     source={p!.planSource ? t(`form.planSource.${p!.planSource}`, { standard: 'From usage standards', adjusted: 'Adjusted by the planner', allowance: 'From material allowance', none: 'No plan' }[p!.planSource]) : undefined}
                     section={!allocationRetry.visible && sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0, newTotal: Math.round(((sp.sectionPriorQty ?? 0) + q) * 1000) / 1000, over: sectionOver } : null} /> : null}
                 </div>

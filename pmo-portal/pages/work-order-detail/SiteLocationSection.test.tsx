@@ -16,7 +16,10 @@ const dal = vi.hoisted(() => ({ getDsrStockSettings: vi.fn(), listSiteLocations:
 vi.mock('@/src/lib/db/dsrStockIssue', () => dal);
 const repo = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { workOrder: { get: repo.get } } }));
-vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+const gate = vi.hoisted(() => ({ may: (() => true) as (action: string, entity: string) => boolean }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => gate.may }));
+const orgLists = vi.hoisted(() => ({ area: [] as object[], group: [] as object[] }));
+vi.mock('@/src/lib/repositories/workOrderLists', () => ({ workOrderListRepository: { list: async (kind: 'area' | 'group') => orgLists[kind] } }));
 
 import { SiteLocationSection } from './SiteLocationSection';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
@@ -46,6 +49,7 @@ const renderSection = (siteWarehouseId: string | null) => {
 
 describe('SiteLocationSection', () => {
   beforeEach(() => {
+    gate.may = () => true; orgLists.area = []; orgLists.group = [];
     dal.getDsrStockSettings.mockResolvedValue({ enabled: true });
     dal.listSiteLocations.mockResolvedValue(LOCATIONS);
     dal.setWorkOrderSiteLocation.mockResolvedValue(undefined);
@@ -88,5 +92,79 @@ describe('SiteLocationSection', () => {
     expect(repo.get).toHaveBeenCalledTimes(1); // exactly the invalidation refetch — the cache did not expire into it
     view.unmount();
     client.clear();
+  });
+
+  describe('#3846 site and placement', () => {
+    const AREAS = [{ id: 'a1', code: 'N', name: 'North yard', archived_at: null }];
+    const GROUPS = [{ id: 'g1', code: 'S', name: 'Structural', archived_at: null }];
+    const renderPlacement = (over: Partial<React.ComponentProps<typeof SiteLocationSection>> = {}) => render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <AuthContext.Provider value={{ currentUser: { org_id: 'o1' } } as never}>
+          <MemoryRouter><SiteLocationSection workOrderId="w1" projectId="p1" siteWarehouseId="l1" areaId="a1" groupId="g1" checkInRadius={150} status="Draft" {...over} /></MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+    const rows = async () => {
+      await screen.findByRole('heading', { name: 'Site and placement' });
+      return screen.getAllByRole('term').map((term) => term.textContent);
+    };
+    const valueOf = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling;
+    const EDIT = '/projects/p1/contract?wo=w1&action=edit&from=wo';
+
+    it('shows the four places with a link to where each one is set', async () => {
+      orgLists.area = AREAS; orgLists.group = GROUPS;
+      renderPlacement();
+      expect(await rows()).toEqual(['Area', 'Group', 'Site location', 'Check-in area']);
+      expect(valueOf('Area')).toHaveTextContent('North yard');
+      expect(valueOf('Group')).toHaveTextContent('Structural');
+      expect(valueOf('Check-in area')).toHaveTextContent('Radius 150 m');
+      expect(screen.getByRole('combobox')).toHaveTextContent('Site store');
+      expect(screen.getByRole('link', { name: 'Change: Area' })).toHaveAttribute('href', EDIT);
+      expect(screen.getByRole('link', { name: 'Change: Group' })).toHaveAttribute('href', EDIT);
+      expect(screen.getByRole('link', { name: 'Change: Check-in area' })).toHaveAttribute('href', '/crews?view=roster');
+    });
+
+    it('says Not set, and offers to set it up', async () => {
+      orgLists.area = AREAS; orgLists.group = GROUPS;
+      renderPlacement({ areaId: null, groupId: null, checkInRadius: null });
+      await rows();
+      for (const label of ['Area', 'Group', 'Check-in area']) {
+        expect(valueOf(label)).toHaveTextContent('Not set');
+        expect(screen.getByRole('link', { name: `Set up: ${label}` })).toBeInTheDocument();
+      }
+    });
+
+    it('shows the values without links to a role that may not set them', async () => {
+      orgLists.area = AREAS; orgLists.group = GROUPS;
+      gate.may = () => false;
+      renderPlacement();
+      expect(await rows()).toHaveLength(4);
+      expect(valueOf('Check-in area')).toHaveTextContent('Radius 150 m');
+      expect(screen.queryByRole('link')).toBeNull();
+      expect(screen.queryByRole('combobox')).toBeNull();
+    });
+
+    it('keeps the check-in link when only the order itself may no longer be edited', async () => {
+      orgLists.area = AREAS; orgLists.group = GROUPS;
+      gate.may = (action) => action !== 'edit';
+      renderPlacement({ status: 'Issued' });
+      await rows();
+      expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/crews?view=roster']);
+    });
+
+    it('keeps its old title and only the site location without an area or group list', async () => {
+      renderPlacement({ areaId: null, groupId: null });
+      expect(await screen.findByRole('heading', { name: 'Site location' })).toBeInTheDocument();
+      await screen.findByRole('combobox');
+      expect(screen.queryByText('Check-in area')).toBeNull();
+      expect(screen.queryByRole('link')).toBeNull();
+    });
+
+    it('leaves out the site location row while the organisation has that setting off', async () => {
+      orgLists.area = AREAS; orgLists.group = GROUPS;
+      dal.getDsrStockSettings.mockResolvedValue({ enabled: false });
+      renderPlacement();
+      expect(await rows()).toEqual(['Area', 'Group', 'Check-in area']);
+    });
   });
 });

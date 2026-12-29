@@ -34,6 +34,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   usePriorRequests: (_wo: string, _item: string, _ex: unknown, enabled: boolean) => ({ data: enabled ? h.prior : undefined, isPending: false, isError: false }),
   useLinePlans: () => ({ data: h.linePlans ?? [{ itemId: 'i1', planQty: 10, priorQty: 4, planSource: h.planSource }], isPending: false, isError: false, ...h.query.plans }),
 }));
+vi.mock('@/src/hooks/useUsageStandards', () => ({ useConsumablePlan: () => ({ data: undefined, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
   useLiveSections: () => ({ data: h.sections, isPending: false, isError: false, ...h.query.sections }),
   useSectionLinePlans: () => ({ data: h.sectionError ? undefined : h.sectionPlans, isPending: false, isError: h.sectionError, refetch: vi.fn(), ...h.query.sectionPlans }),
@@ -315,6 +316,8 @@ describe('raise a material request on a section (#2576)', () => {
     expect(within(list).getByText('Stock already sent to this work order').closest('li')).toHaveTextContent('1');
     // the last row adds up to the figure in the same column
     expect(within(list).getByText('Requested before').closest('li')).toHaveTextContent('4');
+    // #3853: the opened list ends by saying what the figure counts
+    expect(within(list).getByText(/^Counted: requests that are pending or approved, and stock already moved to the project\./)).toBeVisible();
   });
 
   it('FR-WOS-015 a line within the work order\'s plan but over its section\'s allocation asks for a reason, and the header carries the section', async () => {

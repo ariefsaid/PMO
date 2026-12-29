@@ -41,7 +41,7 @@ import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRou
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { deriveScopeProgress } from '@/src/lib/workOrderProgress';
 import { buildCostView } from '@/src/lib/workOrderCostView';
-import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
+import { formatDay, formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { missingStepsFromSource } from '@/src/lib/workOrderMissing';
 import { useWorkOrderSteps } from '@/src/hooks/useBillingSteps';
 import { workOrderStepsQuery } from '@/src/lib/routeQueries/useBillingSteps';
@@ -55,6 +55,7 @@ import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
 import { AreaHelpButton, AreaHelpProvider, AreaNotes } from './work-order-detail/AreaHelp';
 import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
 import { PlanFiguresProvider } from './work-order-detail/PlanFiguresProvider';
+import { MATERIAL_SECTION } from './work-order-detail/materialSections';
 import { WorkOrderCancellation } from './work-order-detail/WorkOrderCancellation';
 import { WorkOrderHistoryDrawer } from './work-order-detail/WorkOrderHistoryDrawer';
 
@@ -98,6 +99,7 @@ const SurveySection = lazySection(() => import('./work-order-detail/SurveySectio
 const QuantityChangesSection = lazySection(() => import('./work-order-detail/QuantityChangesSection').then((module) => ({ default: module.QuantityChangesSection })));
 const ConsumablePlanSection = lazySection(() => import('./work-order-detail/ConsumablePlanSection').then((module) => ({ default: module.ConsumablePlanSection })));
 const InspectionsSection = lazySection(() => import('./work-order-detail/InspectionsSection').then((module) => ({ default: module.InspectionsSection })));
+const MaterialIndex = lazySection(() => import('./work-order-detail/MaterialIndex').then((module) => ({ default: module.MaterialIndex })));
 const ClientMaterialSection = lazySection(() => import('./work-order-detail/ClientMaterialSection').then((module) => ({ default: module.ClientMaterialSection })));
 const WorkOrderEquipmentSection = lazySection(() => import('./work-order-detail/WorkOrderEquipmentSection').then((module) => ({ default: module.WorkOrderEquipmentSection })));
 const IncidentsList = lazySection(() => import('./incidents/IncidentsList').then((module) => ({ default: module.IncidentsList })));
@@ -171,6 +173,13 @@ const WorkOrderDetail: React.FC = () => {
   const machineFilter = machineSelection && machineSelection.workOrderId === id ? machineSelection.machine : null;
   // The cost ledger is not drawn under the breakdown. It opens from a "view lines in cost ledger" link and stays open until the work order changes.
   const [ledgerOpenFor, setLedgerOpenFor] = useState<string | null>(null);
+  // #3873: `?machine=<asset id>` (the equipment section's link) opens the ledger on that machine, like the breakdown's own button.
+  const machineParam = area === 'cost' ? new URLSearchParams(location.search).get('machine') : null;
+  useEffect(() => {
+    if (!id || !machineParam) return;
+    setMachineSelection({ workOrderId: id, machine: `/equipment/assets/${encodeURIComponent(machineParam)}` });
+    setLedgerOpenFor(id);
+  }, [id, machineParam]);
   const ledgerOpen = ledgerOpenFor === id;
   useEffect(() => {
     if (ledgerOpen) document.getElementById('work-order-cost-ledger')?.scrollIntoView?.({ block: 'start' });
@@ -322,6 +331,13 @@ const WorkOrderDetail: React.FC = () => {
     [allocations.data, boq.data, acceptances],
   );
   const groups = useMemo(() => (costLines.data ? buildCostView(flatLines, money.data ?? {}) : null), [costLines.data, flatLines, money.data]);
+  // A machine is matched by its asset link, so its rows wait for the links; the page then scrolls to them once the blocks above have their size.
+  const machineLinksPending = machineFilter !== null && flatLines.length > 0 && links.isPending;
+  const machineArrived = Boolean(machineParam && ledgerOpen && wo.data && groups) && !machineLinksPending
+    && !(canPlanView && pva.isPending) && !(pva.data?.rollup.restricted === false && categoryRollup.isPending);
+  useEffect(() => {
+    if (machineArrived) document.getElementById('work-order-cost-ledger')?.scrollIntoView?.({ block: 'start' });
+  }, [machineArrived, machineParam]);
   // The cost read's reason per record, so a line says why it carries no amount (PU16), from the one read that decides it.
   const costReasons = useMemo(() => Object.fromEntries((pva.data?.costLines ?? []).flatMap((l) => l.recordId ? [[`${l.source}:${l.recordId}`, l.reason]] : [])), [pva.data]);
   const woFolderDoc = useMemo(
@@ -390,6 +406,12 @@ const WorkOrderDetail: React.FC = () => {
       : {};
   }
   const orgId = currentUser?.org_id;
+  const frozen = row.status === 'Cancelled' || row.status === 'Closed';
+  // #3873: the plan and target figures and the daily target (#2672, same switch and role gate as the revenue plan) follow the cost figures.
+  const planAndTarget = <>
+    <PlanFiguresStrip />
+    <DailyTargetGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={frozen} costGroups={groups} />
+  </>;
   // Pointer over or focus on a tab starts that tab's reads, so opening it is instant (read from the tab's id; the Tabs component stays shared and untouched).
   const prefetchFromTab = (e: React.SyntheticEvent) => {
     const tab = (e.target as HTMLElement).closest?.('[role="tab"]');
@@ -483,6 +505,8 @@ const WorkOrderDetail: React.FC = () => {
                   : progress?.overallPercent == null
                     ? { label: t('headerFacts.progress', 'Progress'), value: null, state: 'unknown' as const, caption: t('headerFacts.unknown', 'Not yet known') }
                     : { label: t('headerFacts.progress', 'Progress'), figure: true, value: <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span>, caption: progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress accepted yet') : t('headerFacts.progressBasis', 'Weighted by contract line value') },
+              { label: t('headerFacts.start', 'Start'), value: <span data-testid="wo-start-date">{row.start_date ? formatDay(row.start_date) : '—'}</span> },
+              { label: t('headerFacts.end', 'End'), value: <span data-testid="wo-end-date">{row.end_date ? formatDay(row.end_date) : '—'}</span> },
             ]}></RecordHeader></div>
         }
         beforeTabs={
@@ -514,7 +538,8 @@ const WorkOrderDetail: React.FC = () => {
             </React.Suspense>
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />
             <WhenNearViewport rootMargin="0px" minHeight={0} force={location.hash === '#site-location'}>
-              <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
+              <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null}
+                areaId={row.area_id} groupId={row.group_id} checkInRadius={row.area_radius_m} status={row.status} />
             </WhenNearViewport>
             <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} responsiblePerson={row.responsible_person} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
@@ -539,15 +564,13 @@ const WorkOrderDetail: React.FC = () => {
           {area === 'cost' && <PlanFiguresProvider key={row.id}>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}
             {(!maySeePrices || !canPlanView) && <p role="status" className="text-control text-muted-foreground">{t('costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')} {' '}<Link className="text-primary-text underline" to={costRecords ? location.pathname : `${location.pathname}?costRecords=1`}>{costRecords ? t('costs.backToCost', 'Back to cost') : t('costs.openRecords', 'Open cost records')}</Link></p>}
-            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineSelection({ workOrderId: row.id, machine }); setLedgerOpenFor(row.id); }} onOpenLedger={() => { setMachineSelection(null); setLedgerOpenFor(row.id); }} idleScope={{ key: costScope.key, read: costScope.read.idle, invalidate: costScope.read.invalidate }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} categoryRollup={categoryRollup.data ?? null} categoryRead={categoryRollup} />}
-            {(ledgerOpen || costRecords) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineSelection(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
+            {canPlanView && <PlanVsActualSection afterFigures={planAndTarget} workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineSelection({ workOrderId: row.id, machine }); setLedgerOpenFor(row.id); }} onOpenLedger={() => { setMachineSelection(null); setLedgerOpenFor(row.id); }} idleScope={{ key: costScope.key, read: costScope.read.idle, invalidate: costScope.read.invalidate }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} categoryRollup={categoryRollup.data ?? null} categoryRead={categoryRollup} />}
+            {(ledgerOpen || costRecords) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineSelection(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending || machineLinksPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
               onRetry={() => { void costLines.refetch(); void refreshCostInput().then(() => money.refetch()); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} /></div>}
-            <PlanFiguresStrip />
+            {!canPlanView && planAndTarget}
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
-            <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} />
+            <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={frozen} />
             {!costGatePending && <PerformanceIndices projectId={row.project_id} workOrderId={row.id} recordedProgress={progress?.overallPercent} scope={{ key: costScope.key, read: costScope.read.performance, invalidate: costScope.read.invalidate }} />}
-            {/* #2672: the daily target view; same switch and role gate as the plan above. */}
-            <DailyTargetGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} costGroups={groups} />
             {/* Last under the table, as the approved picture orders it. */}
             <WorkOrderCostVariations card workOrderId={row.id} currency={row.currency ?? ''} />
           </PlanFiguresProvider>}
@@ -596,20 +619,22 @@ const WorkOrderDetail: React.FC = () => {
           </>}
           {area === 'material' && <>
             <WorkOrderUsageWarningBanner workOrderId={row.id} />
+            <MaterialIndex workOrderId={row.id} showStock={stockOn} showClient={may('view', 'clientRequisition')} />
             {/* #2885: quantities for the stock roles, who have no Contract area; value shows only where the server sends it. */}
             {/* What is on site for it, framed like its siblings: the table flush to the panel, a message or link on the inset. */}
             {stockOn && (
               <RecordSection title={t('stock:siteWork.balance.open', 'Stock for this work order')} actions={<span className="flex flex-wrap gap-x-4 gap-y-2">
                   <Link to={`/work-orders/${encodeURIComponent(row.id)}/material-completion`} className="text-control text-primary-text hover:underline">{t('stock:materialCompletion.title', 'Material completion')}</Link>
                   <Link to="/stock" className="text-control text-primary-text hover:underline">{t('stockOpen', 'Open stock')}</Link>
-                </span>} flush data-testid="wo-stock"
+                </span>} flush headingId={MATERIAL_SECTION.stock} data-testid="wo-stock"
                 bodyClassName="pb-[var(--panel-inset)] [&>section>p]:px-[var(--panel-inset)]">
                 <WorkOrderStockBalance workOrderId={row.id} currency={row.currency} />
               </RecordSection>
             )}
             {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project} />}
-            <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
-            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} siteWarehouseId={row.site_warehouse_id ?? null} />}
+            <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} costHref={canPlanView ? `/work-orders/${encodeURIComponent(row.id)}/cost` : null} />
+            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} siteWarehouseId={row.site_warehouse_id ?? null}
+              markedRequisitionId={new URLSearchParams(location.search).get('csr')} />}
           </>}
           {area === 'checks' && checksReady && <>
             <InspectionsSection workOrderId={row.id} currency={row.currency} />

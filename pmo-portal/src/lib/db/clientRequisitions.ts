@@ -187,6 +187,17 @@ export async function getWorkOrderClientMaterial(workOrderId: string): Promise<W
   };
 }
 
+export type PickupTaskRequisition = Pick<ClientRequisitionRow, 'id' | 'number' | 'workOrderId' | 'clientReference' | 'status'>;
+
+/** #3853: the requisition a pickup task was made for; null for any other task. The work order narrows it to that order's few rows. */
+export async function getPickupTaskRequisition(taskId: string, workOrderId: string): Promise<PickupTaskRequisition | null> {
+  const { data, error } = await supabase.from('client_requisitions').select('id, number, work_order_id, client_reference, status')
+    .eq('work_order_id', workOrderId).eq('pickup_task_id', taskId).limit(1);
+  if (error) fail(error);
+  const r = data?.[0];
+  return r ? { id: r.id, number: r.number, workOrderId: r.work_order_id, clientReference: r.client_reference, status: r.status as ClientRequisitionStatus } : null;
+}
+
 // ── writes (one RPC each) ─────────────────────────────────────────────────────────────────────────────────────
 
 const toLinesJson = (lines: ClientRequisitionLineInput[]): Json =>
@@ -225,8 +236,9 @@ export async function cancelClientRequisition(id: string, reason?: string | null
   if (error) fail(error);
 }
 
-export async function scheduleClientPickup(input: { requisitionId: string; projectId: string; number: string; workOrderNumber: string; date: string; assigneeId: string; taskName?: string; taskId?: string; onCreated?: (id: string) => void }): Promise<void> {
-  const taskId = input.taskId ?? (await createTask({ project_id: input.projectId, name: input.taskName ?? input.number, status: 'To Do', assignee_id: input.assigneeId, end_date: input.date, description: `${input.number} · ${input.workOrderNumber}` })).id;
+/** #3853: `workOrderId` links the task to its work order (given only when the person may make that link); `description` says what to collect. */
+export async function scheduleClientPickup(input: { requisitionId: string; projectId: string; number: string; workOrderNumber: string; date: string; assigneeId: string; taskName?: string; workOrderId?: string; description?: string; taskId?: string; onCreated?: (id: string) => void }): Promise<void> {
+  const taskId = input.taskId ?? (await createTask({ project_id: input.projectId, name: input.taskName ?? input.number, status: 'To Do', assignee_id: input.assigneeId, end_date: input.date, description: input.description || `${input.number} · ${input.workOrderNumber}`, ...(input.workOrderId ? { work_order_id: input.workOrderId } : {}) })).id;
   input.onCreated?.(taskId);
   const { error } = await supabase.rpc('csr_schedule_pickup', { p_requisition_id: input.requisitionId, p_pickup_on: input.date, p_task_id: taskId });
   if (error) fail(error);

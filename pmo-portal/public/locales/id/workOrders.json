@@ -29,10 +29,17 @@
     "hiddenValue": "Nilai pesanan disembunyikan untuk peran Anda. Minta akses kepada administrator.",
     "hiddenFix": "Minta akses kepada administrator",
     "progress": "Kemajuan",
+    "start": "Mulai",
+    "end": "Selesai",
     "helpProgressTitle": "Kemajuan",
     "helpProgressBody": "Bagian baris kontrak yang sudah diterima, berbobot nilai tiap baris.",
     "helpValueTitle": "Nilai pesanan",
     "helpValueBody": "Nilai yang disepakati untuk SPK ini. Disembunyikan untuk peran yang tidak boleh melihat harga."
+  },
+  "drawer": {
+    "stepsLink_one": "{{count}} langkah penagihan terbuka",
+    "stepsLink_other": "{{count}} langkah penagihan terbuka",
+    "none": "Tidak ada"
   },
   "recordFrame": {
     "reports": "Laporan harian untuk perintah kerja ini.",
@@ -75,7 +82,15 @@
       "planned": "Rencana",
       "actual": "Aktual",
       "summary": "Kurva kemajuan perintah kerja: aktual {{actual}}, rencana {{planned}} pada {{date}}."
-    }
+    },
+    "placement": "Lokasi dan penempatan",
+    "area": "Area",
+    "group": "Grup",
+    "checkIn": "Area check-in",
+    "notSet": "Belum diatur",
+    "radius": "Radius {{m}} m",
+    "change": "Ubah",
+    "setUp": "Atur"
   },
   "costs": {
     "title": "Biaya",
@@ -338,6 +353,8 @@
     "machine": "Mesin",
     "clientRef": "Referensi klien",
     "clientPass": "Izin klien",
+    "daysLink": "Lihat hari kerja",
+    "hoursLink": "Lihat jam kerja",
     "pick": "Mesin untuk dimasukkan ke $t(common:terms.clientWorkOrder) ini",
     "choose": "Pilih mesin",
     "putOn": "Masukkan ke $t(common:terms.clientWorkOrder)",
@@ -349,6 +366,19 @@
     "truncated": "Hanya menampilkan mesin pertama.",
     "error": "Peralatan pada $t(common:terms.clientWorkOrder) ini tidak dapat dimuat",
     "action": "Tindakan"
+  },
+  "materialIndex": {
+    "label": "Bagian tab ini",
+    "stock": "Stok",
+    "consumablesName": "Bahan habis pakai",
+    "consumables_one": "Bahan habis pakai · {{count}} tanpa standar",
+    "consumables_other": "Bahan habis pakai · {{count}} tanpa standar",
+    "equipmentName": "Peralatan",
+    "equipment": "Peralatan · {{n}}",
+    "clientName": "Material klien",
+    "clientNone": "Material klien · 0",
+    "clientOpen_one": "Material klien · {{count}} terbuka",
+    "clientOpen_other": "Material klien · {{count}} terbuka"
   },
   "clientMaterial": {
     "activity": "Aktivitas material klien",
@@ -364,7 +394,13 @@
       "choose": "Pilih penjaga gudang",
       "morePeople": "Tampilkan lebih banyak penjaga gudang",
       "scheduled": "Pengambilan dijadwalkan pada {{date}}",
-      "task": "Ambil material klien {{number}}"
+      "task": "Ambil material klien {{number}} · {{wo}}",
+      "item": "Ambil {{qty}} {{unit}} {{item}}"
+    },
+    "taskPanel": {
+      "title": "Permintaan material klien",
+      "note": "Diambil dari klien, diterima di gudang proyek",
+      "open": "Buka permintaan"
     },
     "awaiting": "Menunggu reservasi",
     "cancel": "Batalkan",

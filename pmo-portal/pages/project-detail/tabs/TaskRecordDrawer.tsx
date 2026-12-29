@@ -9,6 +9,7 @@ import type { ProjectTabTask } from '@/src/lib/db/tasks';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { useRowReturn } from '@/src/hooks/useRowReturn';
 import { TaskRecordBody } from '@/src/components/tasks/TaskRecordBody';
+import { ClientPickupPanel } from '../../task-detail/ClientPickupPanel';
 
 import { MenuButton } from '@/src/components/templates/table';
 interface TaskRecordDrawerProps {
@@ -99,6 +100,7 @@ const TaskRecordDrawer: React.FC<TaskRecordDrawerProps> = ({
       pendingPush={pendingPush}
       sourceIssueId={sourceIssueId}
       layout="drawer"
+      afterDescription={task.work_order_id ? <ClientPickupPanel taskId={task.id} workOrderId={task.work_order_id} asRecordSection={false} /> : undefined}
       onOpenTask={(candidate, taskId) => {
         if (candidate) {
           openTask(candidate);

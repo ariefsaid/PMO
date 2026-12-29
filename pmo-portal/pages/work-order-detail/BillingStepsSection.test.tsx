@@ -76,9 +76,9 @@ const steps = (): WorkOrderStep[] => [
   step({ id: 's3', position: 3, name: 'Step three', optional: true }),
 ];
 
-function renderIt(props: Partial<React.ComponentProps<typeof BillingStepsSection>> = {}) {
+function renderIt(props: Partial<React.ComponentProps<typeof BillingStepsSection>> = {}, entry = '/') {
   const auth = { currentUser: { id: 'me', built_in_role: h.key } } as unknown as AuthContextValue;
-  render(<QueryClientProvider client={new QueryClient()}><AuthContext.Provider value={auth}><MemoryRouter>
+  render(<QueryClientProvider client={new QueryClient()}><AuthContext.Provider value={auth}><MemoryRouter initialEntries={[entry]}>
     <BillingStepsSection workOrderId="w1" projectId="p1" status="Issued" today="2026-03-11" {...props} /></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
   return userEvent.setup();
 }
@@ -91,6 +91,16 @@ beforeEach(() => {
 });
 
 describe('BillingStepsSection', () => {
+  it.each([['/work-orders/w1/billing#billing-steps', 1], ['/work-orders/w1/billing', 0]])('#3846 at %s scrolls to its heading %i time(s)', (entry, times) => {
+    const scrolled = vi.fn();
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoView() { scrolled(this.id); };
+    try {
+      renderIt({}, entry);
+      expect(document.getElementById('billing-steps')).toContainElement(screen.getAllByTestId('wo-billing-step')[0]);
+      expect(scrolled.mock.calls.filter(([id]) => id === 'billing-steps')).toHaveLength(times);
+    } finally { Element.prototype.scrollIntoView = before; }
+  });
   it('#3861 puts a separator between the step number and its name', () => {
     renderIt();
     expect(screen.getAllByTestId('wo-billing-step')[1]).toHaveTextContent(/^2\. Step two/);

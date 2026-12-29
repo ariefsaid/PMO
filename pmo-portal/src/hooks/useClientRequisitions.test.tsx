@@ -5,16 +5,16 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   forWorkOrder: vi.fn(), create: vi.fn(), updateDraft: vi.fn(), send: vi.fn(), cancel: vi.fn(),
-  recordReservation: vi.fn(), recordRelease: vi.fn(),
+  recordReservation: vi.fn(), recordRelease: vi.fn(), forPickupTask: vi.fn(),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org-1' } }) }));
 vi.mock('@/src/lib/repositories/clientRequisitions', () => ({
   clientRequisitionRepository: {
     forWorkOrder: h.forWorkOrder, create: h.create, updateDraft: h.updateDraft, send: h.send,
-    cancel: h.cancel, recordReservation: h.recordReservation, recordRelease: h.recordRelease,
+    cancel: h.cancel, recordReservation: h.recordReservation, recordRelease: h.recordRelease, forPickupTask: h.forPickupTask,
   },
 }));
-import { CLIENT_REQUISITION_QUERY_ROOT, useClientRequisitionMutations, useWorkOrderClientMaterial } from './useClientRequisitions';
+import { CLIENT_REQUISITION_QUERY_ROOT, useClientRequisitionMutations, usePickupTaskRequisition, useWorkOrderClientMaterial } from './useClientRequisitions';
 
 const wrapper = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -77,4 +77,11 @@ it('a successful write refreshes the requisition family AND the stock balances i
   const keys = spy.mock.calls.map(([a]) => (a as { queryKey: readonly unknown[] }).queryKey[0]);
   expect(keys).toContain(CLIENT_REQUISITION_QUERY_ROOT);
   expect(keys).toContain('wo-stock-balance');
+});
+
+it('#3853 the request of a pickup task is read inside its work order, under the root every write refreshes', async () => {
+  h.forPickupTask.mockResolvedValue({ id: 'cr1' });
+  const { result } = renderHook(() => usePickupTaskRequisition('t1', 'wo1'), { wrapper: wrapper() });
+  await waitFor(() => expect(result.current.data).toEqual({ id: 'cr1' }));
+  expect(h.forPickupTask).toHaveBeenCalledWith('t1', 'wo1');
 });

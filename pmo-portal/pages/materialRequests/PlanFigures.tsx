@@ -4,21 +4,25 @@ import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { cn } from '@/src/components/shadcn/cn';
 import { Link } from 'react-router';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { PriorRequestsToggle } from './PriorRequests';
 
-/** #3098: where to plan, for the person who may (Engineer level and up); everyone else is told who to ask. */
-const NoPlanHint: React.FC<{ workOrderId: string; project: object | null }> = ({ workOrderId, project }) => {
+/** #3098: where to plan, for the person who may (Engineer level and up); everyone else is told who to ask. #3853: when a plan is made and waits for approval, it says who approves and opens that plan instead. */
+const NoPlanHint: React.FC<{ workOrderId: string; project: object | null; waitingFor?: string }> = ({ workOrderId, project, waitingFor }) => {
   const { t } = useTranslation('materialRequests');
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   const canPlan = may('generate', 'consumablePlan', { record: { ...(project ?? {}), viewOnly: realRole !== effectiveRole } });
+  const link = 'font-medium text-primary-text hover:underline';
   return (
     <p className="text-control text-muted-foreground" data-testid="mrq-no-plan-hint">
+      {waitingFor && <>{t('form.noPlan.waitingHint', 'A plan was made and waits for {{approver}}. Until it is approved, give a reason for this request.', { approver: waitingFor })}{' '}
+        <Link to={`/work-orders/${workOrderId}/material`} className={link}>{t('form.noPlan.viewPlan', 'View the plan')}</Link>{canPlan && ' · '}</>}
       {canPlan
-        ? <Link to={`/work-orders/${workOrderId}`} className="font-medium text-primary-text hover:underline">{t('form.noPlan.link', 'Plan from the usage standard')}</Link>
-        : t('form.noPlan.ask', 'Ask an Engineer to plan this work order from the usage standard.')}
+        ? <Link to={`/work-orders/${workOrderId}`} className={link}>{t('form.noPlan.link', 'Plan from the usage standard')}</Link>
+        : !waitingFor && t('form.noPlan.ask', 'Ask an Engineer to plan this work order from the usage standard.')}
     </p>
   );
 };
@@ -50,11 +54,11 @@ const Figure: React.FC<{ n: number | undefined; unit: string }> = ({ n, unit }) 
  * the total it is about. The Quantity field is the line's own cell, between Requested before and New total, so it never moves
  * or remounts when these figures arrive. Render them as children of a `SheetLine`.
  */
-export const PlanCell: React.FC<{ plan: number; unit: string; source?: React.ReactNode }> = ({ plan, unit }) => {
+export const PlanCell: React.FC<{ plan: number; unit: string; source?: React.ReactNode; waiting?: boolean }> = ({ plan, unit, waiting }) => {
   const { t } = useTranslation('materialRequests');
   return (
     <FigureCell label={t('form.figures.plan', 'Plan')}>
-      <div className={valueClass} data-testid="mrq-plan-qty"><Figure n={plan} unit={unit} /></div>
+      <div className={valueClass} data-testid="mrq-plan-qty">{waiting ? <StatusPill variant="warn">{t('form.noPlan.waiting', 'Awaiting approval')}</StatusPill> : <Figure n={plan} unit={unit} />}</div>
     </FigureCell>
   );
 };
@@ -70,12 +74,12 @@ export const PriorCell: React.FC<{ prior: number; unit: string; open: boolean; o
   );
 };
 
-export const TotalCell: React.FC<{ newTotal: number | undefined; unit: string; overPlan: boolean; noPlan: boolean }> = ({ newTotal, unit, overPlan, noPlan }) => {
+export const TotalCell: React.FC<{ newTotal: number | undefined; unit: string; overPlan: boolean; noPlan: boolean; waiting?: boolean }> = ({ newTotal, unit, overPlan, noPlan, waiting }) => {
   const { t } = useTranslation('materialRequests');
   return (
     <FigureCell label={t('form.figures.total', 'New total')} end>
       <div className={cn(valueClass, 'text-end')} data-testid="mrq-new-total"><Figure n={newTotal} unit={unit} /></div>
-      {noPlan && <div className={captionClass} data-testid="mrq-no-plan">{t('form.noPlan.label', 'No plan yet')}</div>}
+      {noPlan && !waiting && <div className={captionClass} data-testid="mrq-no-plan">{t('form.noPlan.label', 'No plan yet')}</div>}
       {overPlan && !noPlan && <div className={captionClass}>{t('form.overPlan', 'Over plan')}</div>}
     </FigureCell>
   );
@@ -89,7 +93,7 @@ export const PlanFigureGap: React.FC = () => (
 /** What goes under the row: where the plan comes from, the section's own figures, and where to plan when there is no plan. */
 export const PlanNotes: React.FC<{
   workOrderId: string; unit: string; source?: React.ReactNode;
-  noPlan?: { project: object | null } | null;
+  noPlan?: { project: object | null; waitingFor?: string } | null;
   /** The section's own plan and earlier requests, when the request names a section. */
   section?: { label: string; plan: number; prior: number; newTotal?: number; over?: boolean } | null;
 }> = ({ workOrderId, unit, source, noPlan, section }) => {
@@ -97,7 +101,7 @@ export const PlanNotes: React.FC<{
   if (!section && !noPlan && !source) return null;
   return (
     <div className="min-w-0 space-y-2 sheet-card:order-7 sheet-card:col-span-full sheet-grid:col-span-full">
-      {source && <p className="text-control text-muted-foreground" data-testid="mrq-plan-source">{source}</p>}
+      {source && !noPlan?.waitingFor && <p className="text-control text-muted-foreground" data-testid="mrq-plan-source">{source}</p>}
       {section && (
         <div className="grid grid-cols-3 gap-x-3 rounded-md bg-secondary px-3 py-2 sheet-grid:-mx-4 sheet-grid:gap-x-4 sheet-grid:rounded-none sheet-grid:bg-secondary/40 sheet-grid:px-4 sheet-grid:[grid-template-columns:var(--form-lines-cols)]" data-testid="mrq-section-plan">
           <span className="col-span-3 text-control text-muted-foreground sheet-grid:col-span-1">{t('form.figures.sectionPlan', '{{section}} plan', { section: section.label })}</span>
@@ -107,7 +111,7 @@ export const PlanNotes: React.FC<{
           {section.over && <span className={cn(captionClass, 'col-span-3 sheet-grid:col-span-1 sheet-grid:col-start-5 sheet-grid:text-right')} data-testid="mrq-section-over">{t('form.figures.sectionOver', 'Over {{section}} plan', { section: section.label.toLowerCase() })}</span>}
         </div>
       )}
-      {noPlan && <NoPlanHint workOrderId={workOrderId} project={noPlan.project} />}
+      {noPlan && <NoPlanHint workOrderId={workOrderId} project={noPlan.project} waitingFor={noPlan.waitingFor} />}
     </div>
   );
 };

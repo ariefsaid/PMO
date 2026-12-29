@@ -81,6 +81,7 @@ export const PriorRequestsList: React.FC<Props & { open: boolean; unit?: string 
                   <span className={qtyCell}>{qty(prior)}</span>
                 </li>
               </ul>
+              <p className="py-2.5 text-muted-foreground" data-testid="mrq-prior-counted">{t('form.prior.counted', 'Counted: requests that are pending or approved, and stock already moved to the project. Draft, rejected and cancelled requests are not counted.')}</p>
             </>
           )}
     </SheetSubRows>
