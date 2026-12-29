@@ -494,3 +494,27 @@ it('fix/walk-people item 11: a file whose headers are exactly the template goes 
   act(() => result.current.selectPaste('Company name\nAcme\n'));
   expect(result.current.step).toBe('mapping');
 });
+
+it('a read of the existing records that ends after the wizard closed changes nothing', async () => {
+  (parseWorkbook as ReturnType<typeof vi.fn>).mockResolvedValue({ headers: ['Company name', 'Type'], rows: [['Acme', 'Client']] });
+  let finish!: (keys: string[]) => void;
+  const load = vi.fn(() => new Promise<string[]>((resolve) => { finish = resolve; }));
+  const { result, unmount } = renderHook(() => useImportWizard({ ...makeDescriptor(vi.fn()), existingKeys: { load, keyOf: (c: Co) => c.name, alreadyThere: 'there', unavailable: 'unavailable', nothingNew: 'nothing new' } }));
+  await act(async () => { await result.current.selectFile(file()); });
+  if (!load.mock.calls.length) act(() => result.current.goPreview());
+  expect(load).toHaveBeenCalledTimes(1);
+  unmount();
+  // As in CI: the page is gone when the read ends. A state change would then throw "window is not defined".
+  const late: unknown[] = [];
+  const onLate = (error: unknown) => { late.push(error); };
+  process.on('unhandledRejection', onLate);
+  vi.stubGlobal('window', undefined);
+  try {
+    finish(['Acme']);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  } finally {
+    vi.unstubAllGlobals();
+    process.off('unhandledRejection', onLate);
+  }
+  expect(late).toEqual([]);
+});
