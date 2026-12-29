@@ -566,7 +566,7 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; planner?
             <span role="columnheader" className="md:text-right">{t('projectDetail.delivery.colTasks', 'Tasks')}</span>
             <span role="columnheader">{t('projectDetail.delivery.colProgress', 'Progress')}</span>
           </div>
-          {all.map((milestone) => {
+          {all.map((milestone, index) => {
             const phaseTasks = countedProjectTasks.filter((task) => taskMilestoneIds(task).includes(milestone.id));
             const doneTasks = phaseTasks.filter((task) => task.status === 'Done').length;
             const blockingTasks = phaseTasks.filter((task) => task.status === 'Blocked');
@@ -591,7 +591,8 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; planner?
                 <span aria-hidden="true" className="text-right tabular-nums text-foreground md:hidden">{pct}%</span>
                 <span role="cell" className="min-w-0 max-md:col-span-2">
                   <Tooltip block content={t('projectDetail.delivery.phaseProgressTooltip', 'Manual phase progress when set; otherwise done phase tasks divided by the phase task count. Source: the project phase plan.')}>
-                    <span tabIndex={0} className="flex w-full min-w-0">
+                    {/* One help for every row: the keyboard reads it on the first and is not stopped again. */}
+                    <span tabIndex={index === 0 ? 0 : undefined} className="flex w-full min-w-0">
                       {/* Delivery progress stays primary until the phase is complete, then success. */}
                       <ProgressBar value={pct} tone={milestone.effective_pct >= 100 ? 'success' : 'primary'} showValue widthless className="w-full [&>span:last-child]:w-12 max-md:[&>span:last-child]:hidden"
                         aria-label={t('projectDetail.delivery.phaseProgressAria', '{{name}} {{pct}}% complete', { name: milestone.name, pct })} />

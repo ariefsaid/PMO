@@ -28,6 +28,7 @@ import { RecordShell } from '@/src/components/templates/RecordShell';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { Dialog, DialogPopup, DialogPortal } from '@/src/components/shadcn/dialog';
 import { Combobox, TextArea } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
@@ -265,6 +266,7 @@ const ProcurementDetails: React.FC = () => {
   // there is no archive/delete (Cancel is a lifecycle transition, in the action zone).
   const [headerEditOpen, setHeaderEditOpen] = useState(false);
   const [vendorPickerOpen, setVendorPickerOpen] = useState(false);
+  const [vendorDialogHost, setVendorDialogHost] = useState<HTMLElement | null>(null);
   // The supplier list serves the quotes tab, the open supplier picker and the open withholding form; no other view reads it.
   const vendorQuery = useVendorOptions({ enabled: tab === 'quotes' || vendorPickerOpen || Boolean(withholding.recordInvoice) });
   const { data: vendorOptions } = vendorQuery;
@@ -1126,8 +1128,12 @@ const ProcurementDetails: React.FC = () => {
               itemsNet={itemsNetTotal(p.items)}
               gates={gates}
             /> : null}
-            {vendorPickerOpen && canSetVendor && (
-              <div role="dialog" aria-label={t('bupot.setVendor', 'Set supplier')} className="panel-card flex flex-wrap items-end gap-3 p-[var(--panel-inset)]">
+            {/* The library dialog, drawn in its place in the tab: the record behind it stays readable, so it is not modal. */}
+            <div ref={setVendorDialogHost} className="empty:hidden" />
+            <Dialog open={vendorPickerOpen && canSetVendor} onOpenChange={setVendorPickerOpen} modal={false} disablePointerDismissal>
+              <DialogPortal container={vendorDialogHost}>
+              <DialogPopup aria-label={t('bupot.setVendor', 'Set supplier')}>
+              <PanelCard><div className="flex flex-wrap items-end gap-3">
                 <Combobox searchSurface="vendor-picker" module="procurement"
                   label={t('bupot.vendor', 'Supplier')}
                   noun={t('bupot.vendor', 'Supplier').toLowerCase()}
@@ -1165,8 +1171,10 @@ const ProcurementDetails: React.FC = () => {
                   }}
                 >{t('bupot.saveVendor', 'Save supplier')}</Button>
                 <Button variant="outline" size="sm" onClick={() => setVendorPickerOpen(false)}>{t('bupot.cancelSetVendor', 'Cancel')}</Button>
-              </div>
-            )}
+              </div></PanelCard>
+              </DialogPopup>
+              </DialogPortal>
+            </Dialog>
             {(afterFirstData || Boolean(location.hash)) && <>
               {!isEngineer && <LinkedErpDocuments procurementId={p.id} />}
               {!isEngineer && <AttachedJournalLines procurementId={p.id} projectId={p.project_id} />}

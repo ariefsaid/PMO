@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Autocomplete } from '@base-ui/react/autocomplete';
 import { useAuth } from '@/src/auth/useAuth';
 import { useCommentMutations } from '@/src/hooks/useComments';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
@@ -81,8 +82,13 @@ export const CommentComposer: React.FC<{ entityType: CommentEntityType; entityId
       .slice(0, 5);
   }, [query, profiles.data, currentUser?.id]);
 
+  // Escape puts the list away for the words as they stand; the next change offers it again.
+  const [dismissedBody, setDismissedBody] = useState<string | null>(null);
   const mentionCount = new Set(mentions.map((s) => s.id)).size;
   const mentionsFull = mentionCount >= MAX_MENTIONS;
+
+  const listOpen = suggestions.length > 0 && !mentionsFull && dismissedBody !== body;
+  const mentionLabel = t('comments.mentionList', 'Mention a colleague');
 
   const pick = (id: string, name: string) => {
     if (mentionsFull && !mentions.some((s) => s.id === id)) return;
@@ -128,32 +134,67 @@ export const CommentComposer: React.FC<{ entityType: CommentEntityType; entityId
   return (
     <>
       <div className="space-y-2" onFocus={() => setFocused(true)}>
-        <TextArea
-          label={t('comments.label', 'Add a comment')}
-          placeholder={t('comments.placeholder', 'Write a comment. Type @ to mention a colleague.')}
+        {/* The library moves the highlight and picks with Enter. The list stays in the page under the box, so it is `inline`. */}
+        <Autocomplete.Root
+          inline
+          mode="none"
+          items={suggestions}
+          itemToStringValue={(p) => p.full_name}
           value={body}
-          onChange={changeBody}
-          error={tooLong ? t('comments.tooLong', 'Comments are limited to 4000 characters.') : undefined}
-          fullWidth
-        />
-        {mentionsFull && (
-          <p className="text-sm text-muted-foreground">{t('comments.mentionsFull', 'You can mention at most 20 colleagues in one comment.')}</p>
-        )}
-        {suggestions.length > 0 && !mentionsFull && (
-          <ul role="listbox" aria-label={t('comments.mentionList', 'Mention a colleague')} className="rounded-lg border border-border bg-background">
-            {suggestions.map((p) => (
-              <li key={p.id} role="option" aria-selected={false}>
-                <button
-                  type="button"
-                  className="w-full px-3 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          // A pick writes `@Name` over the query (`pick`), never the bare name the library offers.
+          onValueChange={(next, { reason }) => { if (reason === 'input-change') changeBody(next); }}
+        >
+          <Autocomplete.Input
+            // It stays a text box that offers a list: a multi-line comment is not a one-value combobox.
+            role={undefined}
+            aria-expanded={undefined}
+            onKeyDown={(event) => {
+              if (listOpen && event.key === 'Escape') {
+                // Only the list closes; the drawer around the comment stays open.
+                event.stopPropagation();
+                setDismissedBody(body);
+              }
+              // Without a list, and for the caret keys, the box is a plain text area.
+              if (!listOpen || ['Escape', 'Home', 'End'].includes(event.key)) event.preventBaseUIHandler();
+            }}
+            render={(props) => {
+              // The library types these props for any element; this one is the text area.
+              const { onChange, value, ...rest } = props as React.ComponentPropsWithRef<'textarea'>;
+              return (
+                <TextArea
+                  {...rest}
+                  label={t('comments.label', 'Add a comment')}
+                  placeholder={t('comments.placeholder', 'Write a comment. Type @ to mention a colleague.')}
+                  value={String(value ?? '')}
+                  onChange={() => undefined}
+                  onChangeCapture={onChange as React.FormEventHandler<HTMLTextAreaElement>}
+                  error={tooLong ? t('comments.tooLong', 'Comments are limited to 4000 characters.') : undefined}
+                  fullWidth
+                />
+              );
+            }}
+          />
+          {mentionsFull && (
+            <p className="text-sm text-muted-foreground">{t('comments.mentionsFull', 'You can mention at most 20 colleagues in one comment.')}</p>
+          )}
+          {listOpen && (
+            <Autocomplete.List aria-label={mentionLabel} className="rounded-lg border border-border bg-background">
+              {(p: (typeof suggestions)[number]) => (
+                <Autocomplete.Item
+                  key={p.id}
+                  value={p}
+                  className="cursor-pointer px-3 py-1.5 text-left text-sm data-[highlighted]:bg-accent"
                   onClick={() => pick(p.id, p.full_name)}
                 >
                   {p.full_name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+                </Autocomplete.Item>
+              )}
+            </Autocomplete.List>
+          )}
+        </Autocomplete.Root>
+        <span aria-live="polite" className="sr-only">
+          {listOpen ? `${mentionLabel}: ${suggestions.map((p) => p.full_name).join(', ')}` : ''}
+        </span>
         {post.isError && <p role="alert" className="text-sm text-destructive-text">{t('comments.postError', "Couldn't post the comment. Try again.")}</p>}
         {deleteError && <p role="alert" className="text-sm text-destructive-text">{t('comments.deleteError', "Couldn't delete the comment.")}</p>}
         <div className="flex justify-end">

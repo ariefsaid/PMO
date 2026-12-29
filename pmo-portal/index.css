@@ -1053,7 +1053,7 @@
 /* ---------- Menus/popovers grow from their trigger: --menu-origin is set inline per
    placement (e.g. "top right" under the trigger, "bottom left" when flipped up).
    A menu opened from the keyboard appears instantly (#2122): Base UI marks such an open with
-   data-instant (the Combobox and the hand-rolled NotificationBell and ProjectStatusControl set it themselves). ---------- */
+   data-instant (the Combobox and the hand-rolled ProjectStatusControl set it themselves). ---------- */
 .menu-pop-anim { transform-origin: var(--menu-origin, top left); animation: menuPopIn var(--motion-menu-in) var(--ease-out); }
 /* Scale only, no fade: a menu is an opaque surface from its first frame (a fade reads as see-through). */
 @keyframes menuPopIn { from { transform: scale(0.96); } to { transform: none; } }

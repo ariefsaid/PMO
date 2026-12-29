@@ -96,6 +96,17 @@ describe('TasksTab board drag', () => {
     expect(board!.className.split(/\s+/).filter((name) => /^(?:[a-z0-9-]+:)*grid-cols-/.test(name))).toEqual([]);
   });
 
+  it('#2044 the due dates on the cards share one help, so only the first card takes a tab stop for it', async () => {
+    taskState.current = ['To Do', 'To Do', 'Done'].map((status, i) => ({ ...seedTask, id: `t${i}`, name: `Task ${i}`, status, end_date: '2099-01-02' }));
+    renderBoard('Project Manager', 'pm-1');
+    await screen.findByText('Task 2');
+    const stops = document.querySelectorAll<HTMLElement>('.kanban span[tabindex="0"]');
+    expect(stops).toHaveLength(1);
+    expect(stops[0].closest('[data-drag-state], [data-drag-disabled], div')?.parentElement).toHaveTextContent('Task 0');
+    act(() => stops[0].focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Due date from the task record');
+  });
+
   it('AC-DND-009: an Engineer drops their own task To Do → In Progress: written with no confirm, "Status updated" shown', async () => {
     renderBoard('Engineer', 'eng-1');
     await screen.findByTestId('task-col-To Do');
