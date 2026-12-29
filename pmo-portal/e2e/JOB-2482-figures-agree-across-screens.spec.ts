@@ -64,7 +64,10 @@ async function cellUnder(table: Locator, column: string): Promise<Locator> {
   await expect(row).toBeVisible(FIRST_LOAD);
   const headers = table.getByRole('columnheader');
   await expect(headers.filter({ hasText: column })).toHaveCount(1);
-  const index = (await headers.allTextContents()).findIndex((text) => text.includes(column));
+  // An empty column is taken away once the rows are read, so the place is counted again until it stops moving.
+  const place = async () => (await headers.allTextContents()).findIndex((text) => text.includes(column));
+  let index = -1;
+  await expect.poll(async () => { const before = index; index = await place(); return index >= 0 && index === before; }, { intervals: [500], ...FIRST_LOAD }).toBe(true);
   return row.locator('th, td, [role="cell"], [role="gridcell"], [role="rowheader"]').nth(index);
 }
 
