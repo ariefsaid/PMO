@@ -35,6 +35,8 @@ export interface DrawerProps {
   /** Optional subtitle (e.g. the type/status pill) → aria-describedby. */
   subtitle?: React.ReactNode;
   onClose: () => void;
+  /** Set while the content holds unsaved work: called in place of `onClose`, and the drawer stays open (it asks to discard). */
+  onHeldClose?: () => void;
   /** Mutation in flight: Esc/scrim lockout + close button disabled. */
   loading?: boolean;
   /**
@@ -84,6 +86,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   title,
   subtitle,
   onClose,
+  onHeldClose,
   loading = false,
   nestedOpen = false,
   width = 'sm',
@@ -120,8 +123,13 @@ export const Drawer: React.FC<DrawerProps> = ({
       details.cancel();
       return;
     }
+    const close = () => {
+      if (!onHeldClose) return onClose();
+      details.cancel();
+      onHeldClose();
+    };
     if (details.reason === 'close-press') {
-      onClose();
+      close();
       return;
     }
     // Escape, outside press, focus-out, swipe: a nested dialog or a drawer above owns them.
@@ -133,7 +141,7 @@ export const Drawer: React.FC<DrawerProps> = ({
       details.cancel();
       return;
     }
-    onClose();
+    close();
   };
 
   // CW-3a: when record-header props are supplied the drawer header renders the shared

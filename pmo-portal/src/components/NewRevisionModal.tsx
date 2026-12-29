@@ -64,6 +64,10 @@ export const NewRevisionModal: React.FC<NewRevisionModalProps> = ({
   const [revision, setRevision] = useState(bumpRevision(parent.revision));
   const [docDate, setDocDate] = useState('');
 
+  // What the form opened with: an untouched form closes without a question (#2080).
+  const [opened] = useState({ title, code, revision, docDate });
+  const dirty = title !== opened.title || code !== opened.code || revision !== opened.revision || docDate !== opened.docDate;
+
   const canSubmit = title.trim().length > 0 && category.trim().length > 0;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -92,7 +96,7 @@ export const NewRevisionModal: React.FC<NewRevisionModalProps> = ({
       onSubmit={handleSubmit}
       onClose={onClose}
       loading={loading}
-      dirty={true}
+      dirty={dirty}
       submitDisabled={readOnly || !canSubmit}
     >
       {error && (

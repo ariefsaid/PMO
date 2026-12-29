@@ -48,3 +48,20 @@ describe('ProgressAssessmentModal — older copy', () => {
     expect(props.onClose).not.toHaveBeenCalled();
   });
 });
+
+describe('ProgressAssessmentModal unsaved work (#2080)', () => {
+  it('closes an untouched form on Escape without a question', async () => {
+    const props = open();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([/SURVEY/, /STATION/, /note/i])('asks before a change in %s is dropped', async (field) => {
+    const props = open();
+    await userEvent.type(screen.getByLabelText(field), '7');
+    await userEvent.keyboard('{Escape}');
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+});

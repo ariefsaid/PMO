@@ -693,3 +693,39 @@ describe('ContactDetail record header', () => {
     expect(header.queryByTestId('record-header-hidden-line')).toBeNull();
   });
 });
+
+describe('ContactDetail unsaved activity (#2080)', () => {
+  const back = () => userEvent.click(screen.getByRole('button', { name: /back to contacts/i, hidden: true }));
+
+  it('asks before Back drops a typed activity; Keep editing keeps it, Discard leaves', async () => {
+    renderPage();
+    await userEvent.click(screen.getByTestId('contact-log-activity'));
+    const notes = screen.getByRole('textbox', { name: 'Notes' });
+    await userEvent.type(notes, 'Agreed the date');
+    await back();
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(notes).toHaveValue('Agreed the date');
+
+    await back();
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(await screen.findByTestId('Contacts index-probe')).toBeInTheDocument();
+  });
+
+  it('leaves an untouched activity form without a question', async () => {
+    renderPage();
+    await userEvent.click(screen.getByTestId('contact-log-activity'));
+    await back();
+    expect(await screen.findByTestId('Contacts index-probe')).toBeInTheDocument();
+  });
+
+  it('leaves without a question after the activity is saved', async () => {
+    renderPage();
+    await userEvent.click(screen.getByTestId('contact-log-activity'));
+    const notes = screen.getByRole('textbox', { name: 'Notes' });
+    await userEvent.type(notes, 'Agreed the date');
+    await userEvent.click(within(notes.closest('form')!).getByRole('button', { name: 'Log activity' }));
+    await vi.waitFor(() => expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument());
+    await back();
+    expect(await screen.findByTestId('Contacts index-probe')).toBeInTheDocument();
+  });
+});

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { rowActionName } from '@/src/lib/ui/rowActionName';
@@ -53,6 +53,8 @@ interface ContactActivityPanelProps {
   canLog: boolean;
   logFormOpen: boolean;
   onLogFormOpenChange: (open: boolean) => void;
+  /** The page holds its exits while the log form has unsaved entries. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export const ContactActivityPanel: React.FC<ContactActivityPanelProps> = ({
@@ -60,6 +62,7 @@ export const ContactActivityPanel: React.FC<ContactActivityPanelProps> = ({
   canLog,
   logFormOpen,
   onLogFormOpenChange,
+  onDirtyChange,
 }) => {
   const { t } = useTranslation();
   const may = usePermission();
@@ -76,8 +79,15 @@ export const ContactActivityPanel: React.FC<ContactActivityPanelProps> = ({
 
   const [kind, setKind] = useState<CrmActivityKind>('Call');
   const [activityDate, setActivityDate] = useState(() => todayInActiveTimeZone());
+  const [openedDate, setOpenedDate] = useState(activityDate);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+
+  const dirty = subject !== '' || body !== '' || kind !== 'Call' || activityDate !== openedDate;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   // Edit modal state
   const [editingActivity, setEditingActivity] = useState<CrmActivityRow | null>(null);
@@ -124,7 +134,9 @@ export const ContactActivityPanel: React.FC<ContactActivityPanelProps> = ({
       setSubject('');
       setBody('');
       setKind('Call');
-      setActivityDate(todayInActiveTimeZone());
+      const today = todayInActiveTimeZone();
+      setActivityDate(today);
+      setOpenedDate(today);
       onLogFormOpenChange(false);
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
