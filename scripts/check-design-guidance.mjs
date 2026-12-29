@@ -149,7 +149,7 @@ function check(root) {
   ]);
   requireText(contentByPath.get('docs/ux/screen-workflow.md') ?? '', 'docs/ux/screen-workflow.md', [
     'bmad-agent-ux-designer',
-    'bmad-build',
+    'bmad-agent-dev',
     'bmad-review',
     'For a known defect, make a focused correction',
     'For a redesign, compose the whole screen once',
