@@ -104,6 +104,7 @@ export function ErpSendStates({ enabled, tier = 'erpnext' }: { enabled: boolean;
       case 'planFirst': return t('administration:integrations.send.refusal.planFirst', 'Choose the cost-account plan for projects first, then send this project again.');
       case 'projectNumber': return t('administration:integrations.send.refusal.projectNumber', 'This project has no project number yet, so its cost account cannot be named. Give it one, then send it again.');
       case 'unitUnmapped': return t('administration:integrations.send.refusal.unitUnmapped', 'The ERP refused this {{noun}}: its unit has no match in Odoo yet.', { noun });
+      case 'categoryMissing': return t('administration:integrations.send.refusal.categoryMissing', 'The ERP refused this {{noun}}: Odoo has no top-level product category named Goods. Add it in Odoo, then send again.', { noun });
       case 'notApplied': return t('administration:integrations.send.refusal.notApplied', 'This row could not be applied.');
       case 'companyGone': return t('administration:integrations.send.refusal.companyGone', 'This company is no longer in PMO.');
       case 'projectGone': return t('administration:integrations.send.refusal.projectGone', 'This project is no longer in PMO.');

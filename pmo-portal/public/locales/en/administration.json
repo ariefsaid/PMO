@@ -429,6 +429,7 @@
         "planFirst": "Choose the cost-account plan for projects first, then send this project again.",
         "projectNumber": "This project has no project number yet, so its cost account cannot be named. Give it one, then send it again.",
         "unitUnmapped": "The ERP refused this {{noun}}: its unit has no match in Odoo yet.",
+        "categoryMissing": "The ERP refused this {{noun}}: Odoo has no top-level product category named Goods. Add it in Odoo, then send again.",
         "notApplied": "This row could not be applied.",
         "companyGone": "This company is no longer in PMO.",
         "projectGone": "This project is no longer in PMO.",
