@@ -43,6 +43,9 @@ const ProgressAssessmentModal: React.FC<ProgressAssessmentModalProps> = ({
       : line.earning_basis === 'lump_sum' ? fractionToPercentInput(assessedByBoqItem[line.id]) : formatMoneyInputValue(assessedByBoqItem[line.id])]),
   ));
   const [note, setNote] = useState('');
+  const [openedQuantities] = useState(quantities);
+  const dirty = month !== opened.month || note !== ''
+    || Object.keys(quantities).some((id) => quantities[id] !== (openedQuantities[id] ?? ''));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
@@ -95,7 +98,7 @@ const ProgressAssessmentModal: React.FC<ProgressAssessmentModalProps> = ({
       submitError={saveError}
       onClose={onClose}
       loading={saving}
-      dirty
+      dirty={dirty}
     >
       <FormSection legend={t('projectDetail.billing.assessment.title', 'Record progress')}>
         <FormGrid>
