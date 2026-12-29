@@ -38,6 +38,10 @@ vi.mock('@/src/hooks/useProjects', () => ({
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: (h.viewAs ?? h.role) as Role }) }));
 vi.mock('@/src/hooks/useGoverningCurrency', () => ({ useGoverningCurrency: () => ({ status: 'ready', currency: 'IDR', source: 'org' }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
+vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useAccountCatalogue', () => ({ useAccountCatalogue: () => ({ isSuccess: true, isError: false, data: { source: 'mirror', accounts: [
+  ['Depreciation', false], ['Fuel hire', false], ['Fixed Assets', true],
+].map(([account, isGroup]) => ({ account, accountName: account, accountNumber: null, parentAccount: null, rootType: 'Expense', isGroup, disabled: false })) } }) }));
 vi.mock('./EquipmentRentalTerms', () => ({ EquipmentRentalTerms: () => null }));
 vi.mock('./ExpiryDocumentsCard', () => ({ ExpiryDocumentsCard: () => null }));
 
@@ -73,11 +77,13 @@ const openForm = async () => {
   await user.click(screen.getByRole('button', { name: 'Change costing' }));
   return { user, dialog: await screen.findByRole('dialog') };
 };
+const chooseAccount = async (dialog: HTMLElement, user: ReturnType<typeof userEvent.setup>, field: string | RegExp, option: string) => {
+  await user.click(within(dialog).getByRole('combobox', { name: field }));
+  await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: option }));
+};
 const chooseActualCost = async (dialog: HTMLElement, user: ReturnType<typeof userEvent.setup>) => {
   await user.click(within(dialog).getByRole('radio', { name: 'Actual cost by usage' }));
-  const account = within(dialog).getByRole('textbox', { name: 'Ledger account' });
-  await user.clear(account);
-  await user.type(account, 'Depreciation');
+  await chooseAccount(dialog, user, 'Ledger account', 'Depreciation');
 };
 
 describe('EquipmentAssetDetail — floor (floor-tests/equipment-asset-record.md)', () => {
@@ -214,10 +220,10 @@ describe('EquipmentAssetDetail — floor (floor-tests/equipment-asset-record.md)
     expect(h.preview).toHaveBeenCalledWith(expect.objectContaining({ basis: 'hire_rate', rate_unit: 'days' }));
   });
 
-  it('floor: a typed account group reaches the preview draft', async () => {
+  it('floor: a chosen account group reaches the preview draft', async () => {
     const { user, dialog } = await openForm();
     await chooseActualCost(dialog, user);
-    await user.type(within(dialog).getByRole('textbox', { name: /Account group/ }), 'Fixed Assets');
+    await chooseAccount(dialog, user, /Account group/, 'Fixed Assets');
     await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
     expect(h.preview).toHaveBeenCalledWith(expect.objectContaining({ account_group: 'Fixed Assets' }));
   });
@@ -291,13 +297,11 @@ describe('EquipmentAssetDetail — floor (floor-tests/equipment-asset-record.md)
 
   it('floor: cancelling a dirty draft asks first; Keep editing keeps it, Discard closes', async () => {
     const { user, dialog } = await openForm();
-    const account = within(dialog).getByRole('textbox', { name: 'Ledger account' });
-    await user.clear(account);
-    await user.type(account, 'Fuel hire');
+    await chooseAccount(dialog, user, 'Ledger account', 'Fuel hire');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     const discard = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
     await user.click(within(discard).getByRole('button', { name: 'Keep editing' }));
-    expect(within(screen.getByRole('dialog')).getByRole('textbox', { name: 'Ledger account' })).toHaveValue('Fuel hire');
+    expect(within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Ledger account' })).toHaveTextContent('Fuel hire');
     expect(h.save).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await user.click(within(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).getByRole('button', { name: 'Discard' }));
