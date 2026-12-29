@@ -164,6 +164,10 @@ describe('TasksTab board drag', () => {
     await drop('t1', 'In Progress');
     await waitFor(() => expect(taskRepo.list).toHaveBeenCalledTimes(2));
     expect(cardIn('In Progress')!.closest('[data-drag-state]')).toHaveAttribute('data-drag-state', 'saving');
+    // #2087: announced from outside the card, which is aria-busy while it saves.
+    const announced = screen.getAllByRole('status').filter((el) => el.textContent === 'Saving…');
+    expect(announced).toHaveLength(1);
+    expect(announced[0].closest('[data-drag-state]')).toBeNull();
     expect(cardIn('To Do')).toBeNull();
     taskState.current = [{ ...seedTask, status: 'In Progress' }];
     await act(async () => { finishRefetch(); });

@@ -117,6 +117,30 @@ beforeEach(() => {
 });
 
 describe('AC-PLN-012 — Operator console', () => {
+  it('#2087 announces "Saving…" once while switches are being saved', async () => {
+    const release: Array<() => void> = [];
+    api.toggle.mockImplementation(() => new Promise<void>((resolve) => { release.push(resolve); }));
+    let announcements = 0;
+    renderConsole();
+    const phoneRows = await screen.findByTestId('feature-phone-rows');
+    const saving = () => screen.queryAllByRole('status').filter((el) => el.textContent === 'Saving…').length;
+    let shown = 0;
+    const observer = new MutationObserver(() => { const now = saving(); if (now > shown) announcements += 1; shown = now; });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    for (const key of ['incidents', 'crm']) {
+      fireEvent.click(within(within(phoneRows).getByTestId(`feature-phone-row-${key}`)).getByRole('switch', { name: /override for this organisation/i }));
+    }
+    fireEvent.click(screen.getByText('Save', { selector: 'button' }));
+    await waitFor(() => expect(release).toHaveLength(1));
+    await waitFor(() => expect(saving()).toBe(1));
+    release[0]();
+    await waitFor(() => expect(release).toHaveLength(2));
+    release[1]();
+    await waitFor(() => expect(saving()).toBe(0));
+    observer.disconnect();
+    expect(announcements).toBe(1);
+  });
+
   it('keeps resolved states and per-organisation switches available in stacked phone rows', async () => {
     renderConsole();
 

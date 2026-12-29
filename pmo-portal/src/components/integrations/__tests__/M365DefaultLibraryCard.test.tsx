@@ -87,6 +87,16 @@ describe('M365DefaultLibraryCard choose', () => {
     expect(mock.setDefault).not.toHaveBeenCalled();
   });
 
+  it('#2087 a failed read of the Microsoft sites is an alert', async () => {
+    mock.browseSites.mockRejectedValue(new Error('offline'));
+    view();
+    await userEvent.click(screen.getByRole('button', { name: 'Choose default library' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /^Site/ }));
+    const message = await within(dialog).findByText('Microsoft locations could not be loaded. Close this dialog and try again.');
+    expect(message).toHaveAttribute('role', 'alert');
+  });
+
   it('AC-M365DOC-060 a member sees the labels only: no choose or clear', () => {
     mock.manage = false; mock.docs = docs({ defaultLibrary: library });
     view();
