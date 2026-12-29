@@ -189,7 +189,11 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     // The tab also opens claims in place. Share the route query so both entry points reuse the same read.
     void prefetchClient.prefetchQuery(claimBillingTraceQuery(orgId, openRecordId, projectId));
   }, [openRecordType, openRecordId, canReadClaims, orgId, projectId, prefetchClient]);
+  // The record that was asked for last. The address shows it a moment later, and a quick Escape must not wait for that.
+  const askedRecord = useRef<string | null>(null);
+  useEffect(() => { askedRecord.current = openRecordId; }, [openRecordId]);
   const setOpenRecord = (id: string, type: 'billingBoq' | 'billingClaim') => {
+    askedRecord.current = id;
     const next = new URLSearchParams(searchParams);
     next.set('open', id);
     next.set('openType', type);
@@ -200,7 +204,8 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     else setClaimDetailFor(claimRows.find((row) => row.id === id) ?? null);
   };
   const closeRecord = (id: string, type: 'billingBoq' | 'billingClaim') => {
-    if (openRecordId === id && openRecordType === type) {
+    if (askedRecord.current === id) {
+      askedRecord.current = null;
       const next = new URLSearchParams(searchParams);
       next.delete('open');
       next.delete('openType');
