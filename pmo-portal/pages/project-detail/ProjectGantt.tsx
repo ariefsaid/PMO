@@ -160,10 +160,19 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
   const figureRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!focusRow) return;
-    const row = figureRef.current?.querySelector<HTMLElement>(`[data-slot=gantt-timeline-pane] [data-gantt-row-id="${CSS.escape(focusRow)}"]`);
-    const pane = row?.closest<HTMLElement>('[data-slot=scroll-area-viewport]');
-    // Down the rows only: the gantt itself centres the date, and mirrors the rows into its task panel.
-    if (row && pane) pane.scrollTop += row.getBoundingClientRect().top - pane.getBoundingClientRect().top - (pane.clientHeight - row.clientHeight) / 2;
+    // After the shell has put the page at its top on a change of route.
+    const timer = window.setTimeout(() => {
+      const row = figureRef.current?.querySelector<HTMLElement>(`[data-slot=gantt-timeline-pane] [data-gantt-row-id="${CSS.escape(focusRow)}"]`);
+      const pane = row?.closest<HTMLElement>('[data-slot=scroll-area-viewport]');
+      if (!row || !pane) return;
+      // Down the rows only: the gantt itself centres the date, and mirrors the rows into its task panel.
+      pane.scrollTop += row.getBoundingClientRect().top - pane.getBoundingClientRect().top - (pane.clientHeight - row.clientHeight) / 2;
+      // The gantt's frame can end below the fold: the page follows, as far as the row needs.
+      const page = row.closest('main');
+      const hidden = page ? row.getBoundingClientRect().bottom + row.clientHeight - page.getBoundingClientRect().bottom : 0;
+      if (hidden > 0) page?.scrollBy?.({ top: hidden, behavior: 'instant' });
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [focusRow]);
 
   // Open on the phase it was opened for; else on today when the work spans it, else on the first dated item (never an empty month).
