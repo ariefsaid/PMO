@@ -67,9 +67,10 @@ function makeBox(t) {
     await sleep(300);
     fs.rmSync(box, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
+  const env = {};
   const start = (...args) => {
     const child = spawn('bash', [SCRIPT, ...args], {
-      env: { ...process.env, PATH: `${path.join(box, 'bin')}:${process.env.PATH}`, FAKE_BOX: box, PMO_TEST_BOX: 'fake.invalid' },
+      env: { ...process.env, PATH: `${path.join(box, 'bin')}:${process.env.PATH}`, FAKE_BOX: box, PMO_TEST_BOX: 'fake.invalid', ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const r = { child, out: '', err: '' };
@@ -87,7 +88,7 @@ function makeBox(t) {
     return r;
   };
   const calls = () => (fs.existsSync(path.join(box, 'calls')) ? fs.readFileSync(path.join(box, 'calls'), 'utf8') : '');
-  return { start, startRun, finish, alive, calls, file };
+  return { env, start, startRun, finish, alive, calls, file };
 }
 
 test('the start prints the run id and the log path on the box', opts, async (t) => {
@@ -150,6 +151,47 @@ test('follow refuses a malformed id before it contacts the box', opts, async (t)
   for (const args of [[], ...bad.map((id) => [id]), ['20260101-000000-1', 'extra']]) {
     const r = box.start('follow', ...args);
     assert.equal(await r.exit, 2, JSON.stringify(args));
+  }
+  assert.equal(box.calls(), '');
+});
+
+test('a run that nobody follows for the set time stops, and follow says why', opts, async (t) => {
+  const box = makeBox(t);
+  box.env.TEST_BOX_UNFOLLOWED_STOP = '3';
+  const run = await box.startRun();
+  await sleep(5000);
+  assert.ok(box.alive(run.id), 'a followed run must continue past the set time');
+  run.child.kill('SIGTERM');
+  assert.equal(await run.exit, 143);
+  await sleep(500);
+  assert.ok(box.alive(run.id), 'TERM alone must not stop the run');
+  await until(() => !box.alive(run.id), 'the run nobody follows to stop');
+  assert.ok(!fs.existsSync(box.file(run.id, 'rc')), 'a stopped run has no exit code');
+
+  const late = box.start('follow', run.id);
+  assert.equal(await late.exit, 1);
+  assert.match(late.out, /nobody followed this run for 3 seconds/);
+});
+
+test('a follower whose connection dropped does not keep a quiet run alive', opts, async (t) => {
+  const box = makeBox(t);
+  box.env.TEST_BOX_UNFOLLOWED_STOP = '3';
+  const run = await box.startRun();
+  run.child.kill('SIGTERM');
+  await run.exit;
+  // sshd can hand tail a socket, and tail notices a closed socket only when it next writes to it.
+  const dropped = spawn('tail', ['-n', '+1', '-f', box.file(run.id, 'log')], { stdio: ['ignore', 'pipe', 'ignore'] });
+  t.after(() => dropped.kill('SIGKILL'));
+  await until(() => dropped.pid && dropped.stdout.readableLength > 0, 'the dropped follower to start');
+  dropped.stdout.destroy();
+  await until(() => !box.alive(run.id), 'the run nobody follows to stop');
+});
+
+test('a set time that is not a whole number is refused before the box is contacted', opts, async (t) => {
+  const box = makeBox(t);
+  for (const bad of ['0', '4h', '1;id', '-5']) {
+    box.env.TEST_BOX_UNFOLLOWED_STOP = bad;
+    assert.equal(await box.start('some-branch', 'unit').exit, 2, bad);
   }
   assert.equal(box.calls(), '');
 });
