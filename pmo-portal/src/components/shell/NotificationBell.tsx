@@ -22,7 +22,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useAgentRuntimeContext } from '@/src/lib/agent/runtime/AgentRuntimeContext';
 import { repositories } from '@/src/lib/repositories';
@@ -31,6 +30,8 @@ import type { NotificationCursor, NotificationListItem as NotificationRow } from
 import { entityRoute, readMetadata } from './notificationEntity';
 import { useAfterFirstData } from './afterFirstDataContext';
 
+// The popover library is not needed to open a page: it loads when somebody reaches for the bell.
+const NotificationInbox = lazyWithPreload(() => import('./NotificationInbox').then((module) => ({ default: module.NotificationInbox })));
 const NotificationItem = lazyWithPreload(() => import('./NotificationItem').then((module) => ({ default: module.NotificationItem })));
 
 type InboxState =
@@ -45,8 +46,11 @@ export const NotificationBell: React.FC = () => {
   const { openRun } = useAgentRuntimeContext();
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
+  // #2122: a keyboard press arrives as a click with `detail === 0`. The list then opens with no motion.
+  const [instant, setInstant] = useState(false);
   // Set when a notice opens a record or the assistant: the destination takes the focus, not the bell.
   const leaving = useRef(false);
+  const bell = useRef<HTMLButtonElement>(null);
   const [inbox, setInbox] = useState<InboxState>({ status: 'idle' });
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState(false);
@@ -196,11 +200,15 @@ export const NotificationBell: React.FC = () => {
   );
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
+    <>
+      <button
+        ref={bell}
+        type="button"
+        aria-expanded={open}
+        onPointerEnter={() => void NotificationInbox.preload()}
+        onFocus={() => void NotificationInbox.preload()}
+        onClick={(event) => { setInstant(event.detail === 0); setOpen((v) => !v); }}
         aria-label={t('shell.notifications.bellLabel', 'Notifications, {{count}} unread', { count: unread })}
-        // #2086: the inbox is a labelled group, so the bell only says whether it is open.
-        aria-haspopup={undefined}
         className="touch-target relative grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-[17px]"
       >
         <Icon name="bell" />
@@ -217,16 +225,9 @@ export const NotificationBell: React.FC = () => {
             {unread > 99 ? '99+' : unread}
           </span>
         )}
-      </PopoverTrigger>
+      </button>
 
-      <PopoverContent
-        role="group"
-        aria-labelledby="notification-bell-inbox-heading"
-        align="end"
-        sideOffset={8}
-        finalFocus={() => !leaving.current}
-        className="block w-80 max-w-[calc(100vw-2rem)] p-1.5"
-      >
+      {open && <React.Suspense fallback={null}><NotificationInbox bell={bell} instant={instant} leaving={leaving} onClose={() => setOpen(false)}>
           <h2 id="notification-bell-inbox-heading" className="sr-only">
             {t('shell.notifications.inboxHeading', 'Notifications inbox')}
           </h2>
@@ -274,7 +275,7 @@ export const NotificationBell: React.FC = () => {
               )}
             </ul>
           )}
-      </PopoverContent>
-    </Popover>
+      </NotificationInbox></React.Suspense>}
+    </>
   );
 };

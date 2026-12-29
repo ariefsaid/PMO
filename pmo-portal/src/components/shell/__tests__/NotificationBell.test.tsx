@@ -469,6 +469,21 @@ describe('NotificationBell', () => {
     expect(bell).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('a second press on the bell closes the inbox, and so does Escape while the bell has the focus', async () => {
+    renderBell();
+    const bell = await screen.findByRole('button', { name: /notifications/i });
+    const inbox = () => screen.queryByRole('group', { name: 'Notifications inbox' });
+    await userEvent.click(bell);
+    await screen.findByRole('group', { name: 'Notifications inbox' });
+    await userEvent.click(bell);
+    await waitFor(() => expect(inbox()).not.toBeInTheDocument());
+    await userEvent.click(bell);
+    await screen.findByRole('group', { name: 'Notifications inbox' });
+    act(() => bell.focus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(inbox()).not.toBeInTheDocument());
+  });
+
   it('#2044 a press outside closes the inbox', async () => {
     render(<MemoryRouter><NotificationBell /><p>Elsewhere</p></MemoryRouter>);
     await userEvent.click(await screen.findByRole('button', { name: /notifications/i }));
