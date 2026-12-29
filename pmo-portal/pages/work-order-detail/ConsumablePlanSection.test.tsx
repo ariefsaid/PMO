@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { loadSonner } from '@/src/components/blocks/toastLibrary';
 import i18n from '@/src/lib/i18n';
 
 const q = (data: unknown, over: Record<string, unknown> = {}) => ({ data, isPending: false, isError: false, isSuccess: true, refetch: vi.fn(), ...over });
@@ -33,6 +34,9 @@ const line = (over: Record<string, unknown> = {}) => ({
 const plan = (over: Record<string, unknown> = {}) => ({ workOrderId: 'w1', workOrderStatus: 'Issued', generatedAt: '2026-11-20T01:00:00Z', outOfDate: false,
   approval: { authorId: 'eng-1', authorIsPcm: false, approved: false, approvedBy: null, approvedAt: null }, lines: [line()], noStandard: [], unplanned: [], ...over });
 const renderSection = (status = 'Issued') => render(<ToastProvider><ConsumablePlanSection workOrderId="w1" workOrderStatus={status} project={{ project_manager_id: 'pm-1' }} /></ToastProvider>);
+
+// The first notice is redrawn when the notice library arrives, so a test that holds it would hold the replaced element.
+beforeAll(async () => { await loadSonner(); });
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
