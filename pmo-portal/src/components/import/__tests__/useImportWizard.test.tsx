@@ -499,7 +499,7 @@ it('a read of the existing records that ends after the wizard closed changes not
   (parseWorkbook as ReturnType<typeof vi.fn>).mockResolvedValue({ headers: ['Company name', 'Type'], rows: [['Acme', 'Client']] });
   let finish!: (keys: string[]) => void;
   const load = vi.fn(() => new Promise<string[]>((resolve) => { finish = resolve; }));
-  const { result, unmount } = renderHook(() => useImportWizard({ ...makeDescriptor(vi.fn()), existingKeys: { load, keyOf: (c: Co) => c.name, alreadyThere: 'there', unavailable: 'unavailable', nothingNew: 'nothing new' } }));
+  const { result, unmount } = renderHook(() => useImportWizard({ ...makeDescriptor(vi.fn()), existingKeys: { load, keyOf: (c) => c.name, alreadyThere: 'there', unavailable: 'unavailable', nothingNew: 'nothing new' } }));
   await act(async () => { await result.current.selectFile(file()); });
   if (!load.mock.calls.length) act(() => result.current.goPreview());
   expect(load).toHaveBeenCalledTimes(1);
