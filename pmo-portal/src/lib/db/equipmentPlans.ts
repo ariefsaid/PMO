@@ -6,6 +6,7 @@ import { fetchAllPages } from '@/src/lib/pagedRead';
 import { arePricesHidden, isHidePricesActive, waitForPriceVisibility } from '@/src/lib/priceReadPath';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { formatDecimal, mulRound } from '@/src/lib/exactDecimal';
+import { lastDayOfMonth } from '@/src/lib/reports/months';
 import type { UserRole } from './adminUsers';
 
 /**
@@ -57,13 +58,12 @@ export interface PlanLineInput {
 
 const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
-/** The first day of the month holding `d` as `YYYY-MM-01`. */
-export const monthStart = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+/** The first day of the month holding `d` on the host clock as `YYYY-MM-01`. */
+export { monthStartOnHostClock as monthStart } from '@/src/lib/reports/months';
 
 /** The last day of the month that starts on `month` (`YYYY-MM-01`) as `YYYY-MM-DD`. */
 export function monthEnd(month: string): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  return `${month.slice(0, 8)}${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+  return `${month.slice(0, 8)}${lastDayOfMonth(month)}`;
 }
 
 /** The plan total: each line's quantity times rate rounded once to the cent, then summed, all in exact BigInt cents — no float arithmetic on money. */

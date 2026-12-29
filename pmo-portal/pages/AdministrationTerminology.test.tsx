@@ -1,6 +1,6 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -258,4 +258,32 @@ it('marks a staged term field and clears the mark on the section Reset without w
   expect(within(row).queryByText('Changed')).not.toBeInTheDocument();
   expect(singular).toHaveValue('Job card');
   expect(save).not.toHaveBeenCalled();
+});
+
+describe('#2989 a refetch that lands under typed terms', () => {
+  const mount = async (administration: boolean) => {
+    const { MemoryRouter } = await import('react-router');
+    permissions.write = true;
+    vi.mocked(listOrgTerminology).mockResolvedValue({ en: { workOrder: { singular: 'Job card', plural: 'Job cards' } }, id: { workOrder: { singular: 'Kartu', plural: 'Kartu' } } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration={administration}><SettingsSaveAction /><AdministrationTerminology /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+    const field = (locale: string, name: string) => within(screen.getByTestId(`term-row-workOrder-${locale}`)).getByRole('textbox', { name });
+    await screen.findByTestId('term-card-workOrder');
+    fireEvent.change(field('en', 'Singular'), { target: { value: 'Typed' } });
+    vi.mocked(listOrgTerminology).mockResolvedValue({ en: { workOrder: { singular: 'Remote', plural: 'Remotes' } }, id: { workOrder: { singular: 'Baru', plural: 'Baru-baru' } } });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(field('id', 'Singular')).toHaveValue('Baru'));
+    return field;
+  };
+  it('Administration keeps the whole edited language and follows the other one', async () => {
+    const field = await mount(true);
+    expect(field('en', 'Singular')).toHaveValue('Typed');
+    expect(field('en', 'Plural')).toHaveValue('Job cards');
+    expect(field('id', 'Plural')).toHaveValue('Baru-baru');
+  });
+  it('the standalone card takes the stored wording', async () => {
+    const field = await mount(false);
+    expect(field('en', 'Singular')).toHaveValue('Remote');
+    expect(field('en', 'Plural')).toHaveValue('Remotes');
+  });
 });

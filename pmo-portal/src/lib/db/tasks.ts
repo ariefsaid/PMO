@@ -1,4 +1,5 @@
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import { compareText } from '@/src/lib/sortOrder';
 import { fetchAllPages, fetchAllPagesParallel, mapBounded } from '@/src/lib/pagedRead';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
@@ -263,8 +264,6 @@ type CompactCalendar = {
   people: [id: string, full_name: string][];
   phases: [id: string, name: string][];
 };
-
-const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * Live, unarchived tasks due in `[from, to)` (YYYY-MM-DD) for the calendar views. ONE query for the

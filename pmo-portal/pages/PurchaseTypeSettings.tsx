@@ -14,6 +14,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { usePermission } from '@/src/auth/usePermission';
+import { useFollowedDraft } from '@/src/hooks/useFollowedDraft';
 import { usePurchaseTypeMutations, usePurchaseTypes, usePurchaseTypesEnabled } from '@/src/hooks/usePurchaseTypes';
 import { type PurchaseType } from '@/src/lib/repositories/purchaseTypes';
 
@@ -22,32 +23,31 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
   const { toast } = useToast();
   const refusal = useRefusalLine();
   const m = usePurchaseTypeMutations();
-  const [name, setName] = useState(type?.name ?? '');
-  const [nameId, setNameId] = useState(type?.nameId ?? '');
-  const [isRental, setIsRental] = useState(type?.isRental ?? false);
+  const { draft, baseline, setDraft, accept } = useFollowedDraft({ name: type?.name ?? '', nameId: type?.nameId ?? '', isRental: type?.isRental ?? false });
+  const { name, nameId, isRental } = draft;
   const [error, setError] = useState<string | null>(null);
-  const [baseline, setBaseline] = useState({ name: type?.name ?? '', nameId: type?.nameId ?? '', isRental: type?.isRental ?? false });
-  const [active, setActive] = useState(type?.active ?? true);
-  const [savedActive, setSavedActive] = useState(type?.active ?? true);
+  const activation = useFollowedDraft({ active: type?.active ?? true });
+  const { active } = activation.draft;
+  const savedActive = activation.baseline.active;
   const dirty = name !== baseline.name || nameId !== baseline.nameId || isRental !== baseline.isRental;
   const save = async () => {
     setError(null);
     try {
       await m.upsert.mutateAsync({ id: type?.id ?? null, name: name.trim(), nameId: nameId.trim() || null, isRental, position: type?.position ?? nextPosition });
       toast(t('settings.saved', 'Purchase types updated'), undefined, 'success');
-      if (!type) { setName(''); setNameId(''); setIsRental(false); setBaseline({ name: '', nameId: '', isRental: false }); onDone?.(); }
-      else setBaseline({ name, nameId, isRental });
+      if (!type) { setDraft(baseline); onDone?.(); }
+      else accept({ name, nameId, isRental });
     } catch (err) { setError(refusal(err)); throw err; }
   };
-  const pageSave = useSettingsSaveEntry(canManage ? { dirty, invalid: !name.trim(), busy: m.upsert.isPending, save, reset: () => { setName(baseline.name); setNameId(baseline.nameId); setIsRental(baseline.isRental); setError(null); } } : null);
+  const pageSave = useSettingsSaveEntry(canManage ? { dirty, invalid: !name.trim(), busy: m.upsert.isPending, save, reset: () => { setDraft(baseline); setError(null); } } : null);
   const activeShared = useSettingsSaveEntry(type && canManage ? {
     dirty: active !== savedActive, busy: m.setActive.isPending,
     save: async () => {
       setError(null);
-      try { await m.setActive.mutateAsync({ id: type.id, active }); setSavedActive(active); }
+      try { await m.setActive.mutateAsync({ id: type.id, active }); activation.accept({ active }); }
       catch (err) { setError(refusal(err)); throw err; }
     },
-    reset: () => { setActive(savedActive); setError(null); },
+    reset: () => { activation.setDraft({ active: savedActive }); setError(null); },
   } : null);
   return (
     <TypeRowFrame type={type} label={type ? type.name : t('settings.add', 'Add type')}>
@@ -55,15 +55,15 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
       {type && !active && <p className="text-sm text-muted-foreground">{t('settings.retired', 'Retired')}</p>}
       <div className="flex w-full flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1 basis-48">
-          <TextField label={t('settings.name', 'Name (English)')} value={name} onChange={setName} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
+          <TextField label={t('settings.name', 'Name (English)')} value={name} onChange={(v) => setDraft((d) => ({ ...d, name: v }))} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
           <SettingsChangedMark changed={pageSave && name !== baseline.name} />
         </div>
         <div className="min-w-0 flex-1 basis-48">
-          <TextField label={t('settings.nameId', 'Name in Bahasa Indonesia')} value={nameId} onChange={setNameId} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
+          <TextField label={t('settings.nameId', 'Name in Bahasa Indonesia')} value={nameId} onChange={(v) => setDraft((d) => ({ ...d, nameId: v }))} disabled={!canManage} wrapperClassName="min-w-0" fullWidth />
           <SettingsChangedMark changed={pageSave && nameId !== baseline.nameId} />
         </div>
         <div className="flex min-h-11 flex-col justify-center md:mt-6">
-          <label className="flex items-center gap-2 text-control"><Switch checked={isRental} onChange={setIsRental} disabled={!canManage} label={t('settings.isRental', 'This type has a rental period')} /><span>{t('settings.isRental', 'This type has a rental period')}</span></label>
+          <label className="flex items-center gap-2 text-control"><Switch checked={isRental} onChange={(v) => setDraft((d) => ({ ...d, isRental: v }))} disabled={!canManage} label={t('settings.isRental', 'This type has a rental period')} /><span>{t('settings.isRental', 'This type has a rental period')}</span></label>
           <SettingsChangedMark changed={pageSave && isRental !== baseline.isRental} />
         </div>
       {canManage && (
@@ -72,7 +72,7 @@ const TypeRow: React.FC<{ type: PurchaseType | null; canManage: boolean; nextPos
             {(!pageSave || !type) && <Button variant={type ? 'outline' : 'outline'} size="sm" disabled={!dirty || !name.trim()} loading={m.upsert.isPending} onClick={() => { void save().catch(() => undefined); }}>
               {type ? t('settings.save', 'Save') : t('settings.add', 'Add type')}
             </Button>}
-            {type && <Button variant="outline" size="sm" onClick={() => setActive(!active)}>{active ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
+            {type && <Button variant="outline" size="sm" onClick={() => activation.setDraft({ active: !active })}>{active ? t('settings.retire', 'Retire') : t('settings.restore', 'Restore')}</Button>}
           </span>
           <SettingsChangedMark changed={activeShared && active !== savedActive} />
         </>
@@ -114,7 +114,7 @@ const TypeList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
           <ul className="divide-y divide-border">
             {list.map((x) => <TypeRow key={x.id} type={x} canManage={canManage} nextPosition={0} />)}
           </ul>
-          {showForm && <TypeRow key={`new-${list.length}`} type={null} canManage nextPosition={list.length + 1} />}
+          {showForm && <TypeRow key="new" type={null} canManage nextPosition={list.length + 1} />}
           {canManage && !showForm && (
             <div className="px-4 py-4">
               <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" />{t('settings.addType', 'Add purchase type')}</Button>

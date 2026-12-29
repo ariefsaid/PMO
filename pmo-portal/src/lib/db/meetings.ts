@@ -1,4 +1,5 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
+import { compareText } from '@/src/lib/sortOrder';
 import { supabase } from '@/src/lib/supabase/client';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { assertNoBinary, type NoteBlock } from '@/src/lib/meetingNotes';
@@ -200,7 +201,7 @@ export async function countMeetings(params?: MeetingListParams): Promise<number 
 
 function sortMeetingRows(rows: MeetingListItem[]): MeetingListItem[] {
   return rows.sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at)
-    || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    || compareText(a.id, b.id));
 }
 
 async function readMeetingPrefix(
