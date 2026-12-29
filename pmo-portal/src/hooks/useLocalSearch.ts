@@ -61,8 +61,7 @@ export function useLocalSearch<T>(items: readonly T[], fields: LocalSearchFields
       }
     }
     return [...byCode, ...byText];
-    // `code` and `text` are read when the needle or the list changes; callers pass stable accessors.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `code` and `text` are read when the needle or the list changes; callers pass stable accessors
   }, [items, needle]);
 
   const words = useMemo(() => (needle === '' ? [] : needle.split(/\s+/)), [needle]);
