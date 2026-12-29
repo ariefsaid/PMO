@@ -24,6 +24,7 @@ import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from 
 import type { ListColumnsConfig } from '@/src/components/templates/table/useColumnVisibility';
 import type { IconName } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
+import type { FirstContentState } from '@/src/components/shell/firstContentState';
 
 const Drawer = lazyWithPreload(() => import('./Drawer').then((module) => ({ default: module.Drawer })));
 
@@ -281,6 +282,8 @@ export interface ListPageProps {
   keepBodyHeight?: boolean;
   /** Body — the table / board / cards / calendar render + list states. */
   children?: React.ReactNode;
+  /** Marks this page as the screen's first content, for the reads that wait for it. Give it `firstContentState(query)`. */
+  firstContent?: FirstContentState;
   /** Optional inset for a non-table body, such as a form in the page frame. */
   bodyClassName?: string;
   className?: string;
@@ -371,6 +374,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   children,
   bodyClassName,
   className,
+  firstContent,
 }) => {
   const { t } = useTranslation(['common', 'ui']);
   const count = resultsPending ? undefined : resultCount;
@@ -915,7 +919,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   );
 
   return (
-    <div className={cnMerge('min-w-0', className)}>
+    <div className={cnMerge('min-w-0', className)} data-first-content={firstContent}>
       {hideHeader && parentExportTarget && exportImport && createPortal(parentExportTarget.hasAttribute('data-export-inline') ? exportImport.content : exportImportMenu, parentExportTarget)}
       {dashboard ? (
         <DashboardPage
