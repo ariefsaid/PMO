@@ -217,7 +217,7 @@ describe('S01 budget figure agreement on real screens', () => {
         consumptionVariance: variance, riskEligible: false, atRisk: false,
       });
       const view = route === projectBudgetRoute ? await renderBudgetAgreementRoute() : renderFigureAgreementRoute(route);
-      // Every surface names the same figure "budget used" (the list header says it as a share: "% of budget used").
+      // Every surface names the same figure "budget used" , the list header included.
       // The Overview says it in money: with no category split of the spending there is no total row to carry the share.
       if (route !== projectOverviewRoute) await waitFor(() => expect(view.container.textContent).toMatch(/budget used/iu));
       await waitFor(() => { if (route === projectBudgetRoute) expect(view.container.querySelector('[aria-label="Budget figures"]')).toBeInTheDocument(); });
@@ -240,7 +240,10 @@ describe('S01 budget figure agreement on real screens', () => {
     });
     const list = renderFigureAgreementRoute(tableRoute);
     await screen.findByRole('row', { name: /S01 Primary Project/u });
-    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Budget used/u })).not.toBeInTheDocument());
+    // The column stays, and its cell says no share: a dash or nothing, never a percentage.
+    const heads = await screen.findAllByRole('columnheader');
+    const budgetIndex = heads.indexOf(screen.getByRole('columnheader', { name: 'Budget used' }));
+    await waitFor(() => expect(screen.getByRole<HTMLTableRowElement>('row', { name: /S01 Primary Project/u }).cells[budgetIndex].textContent).toMatch(/^—?$/u));
     expect(screen.getByRole('row', { name: /S01 Primary Project/u }).querySelector('[aria-label*="budget"]')).toBeNull();
     list.unmount();
     const cards = renderFigureAgreementRoute(cardRoute);

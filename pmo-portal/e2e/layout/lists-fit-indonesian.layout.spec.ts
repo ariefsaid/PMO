@@ -9,6 +9,14 @@ const LISTS = [
   '/companies', '/contacts', '/expenses', '/imprest',
 ];
 
+/** Every dollar amount in an answer, as the same amount in rupiah. */
+const inRupiah = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(inRupiah);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, inRupiah(part)]));
+  if (value === 'USD') return 'IDR';
+  return typeof value === 'number' && Math.abs(value) > 1000 ? value * 16_000 : value;
+};
+
 test('main lists show every column at 1440 in Indonesian', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -22,11 +30,16 @@ test('main lists show every column at 1440 in Indonesian', async ({ page }) => {
     const response = await route.fetch({ maxRetries: 2 });
     const rows: unknown = await response.json().catch(() => null);
     if (!Array.isArray(rows)) return route.fulfill({ response });
-    await route.fulfill({ response, json: rows.map((row) => row.code === 'P003' && 'project_manager_id' in row
+    await route.fulfill({ response, json: (inRupiah(rows) as typeof rows).map((row) => row.code === 'P003' && 'project_manager_id' in row
       ? { ...row, project_manager_id: null, pm: null }
       : row.code === 'P013' && 'project_manager_id' in row
         ? { ...row, name: 'Area-7-Pipe-Identifiers-1798007813971', short_name: null, code: 'CLIENT-1798007813971',
           pm: { full_name: 'Alexandria-Montgomery-Featherstone' }, currency: 'IDR', contract_value: 9123456789012 } : row) });
+  });
+  // Money in rupiah is about 40 px wider per column than in dollars, so the Spent column gets it too.
+  await page.route(/rpc\/(get_projects_money_collection|project_list_health|project_budget_positions)/, async (route) => {
+    const response = await route.fetch({ maxRetries: 2 });
+    await route.fulfill({ response, json: inRupiah(await response.json()) });
   });
   // One site cash row, so the list shows its table whatever the database holds.
   await page.route('**/rest/v1/imprest_floats?*', async (route) => {

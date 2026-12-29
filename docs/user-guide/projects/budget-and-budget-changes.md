@@ -73,7 +73,7 @@ Open the project, then the **Budget** tab.
   the version list under **Manage versions** (Draft, Active, Archived).
 - Money tiles read: **Budget** (before tax, with **Budget used**), **Spent**, **Committed** and
   **Left after open orders**. The table adds **Left after spending** for each category.
-- The project list's **% of budget used** column and the **Budget** panel on the **Overview**
+- The project list's **Budget used** column and the **Budget** panel on the **Overview**
   tab follow the active budget, so "over budget" means the same figure everywhere.
 - If your organisation connects an accounting system, the active budget is sent to it; the tab
   shows the send status (**Queued**, **Sending**, **Not sent**, **On hold**, **Not enforced**)
