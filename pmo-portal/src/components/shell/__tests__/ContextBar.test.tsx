@@ -86,6 +86,23 @@ describe('ContextBar', () => {
     expect(onOpenPalette).toHaveBeenCalled();
   });
 
+  it.each([
+    ['Windows', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Ctrl K'],
+    ['Linux', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36', 'Ctrl K'],
+    ['Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', '⌘K'],
+    ['iPad', 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15', '⌘K'],
+  ])('#2046: on %s the search hint names the key that keyboard has', (_device, userAgent, hint) => {
+    const spy = vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+    try {
+      renderBar();
+      const trigger = screen.getByRole('button', { name: /command palette/i });
+      expect(within(trigger).getByText(/K$/)).toHaveTextContent(new RegExp(`^${hint}$`));
+      expect(trigger).toHaveAttribute('aria-keyshortcuts', 'Meta+K Control+K');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('keeps header Search out of the phone layout where the bottom bar owns Search', () => {
     renderBar();
     expect(screen.getByRole('button', { name: /command palette/i }).className).toContain('max-[639px]:hidden');
