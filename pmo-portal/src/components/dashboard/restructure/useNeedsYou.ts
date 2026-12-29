@@ -391,7 +391,9 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
   const snapshot = useHomeNeedsSnapshot(role, false, enabled);
   const { read, waiting } = snapshot;
   // The company home already reads the executive dashboard; the at-risk facts join that one read (E02-REQ-09).
-  const dashboardQuery = useDashboard(companyRole && enabled);
+  // Not held by `enabled`: the company home, its only caller for these roles, already reads this summary, and switching a
+  // failed read on asks for it again, which held this list, which let go, for as long as the read kept failing (#3630).
+  const dashboardQuery = useDashboard(companyRole);
   const salesInvoiceQuery = read<HomeInvoiceSummary | OverdueInvoiceFact[]>("salesInvoices");
   const supplierTotalsQuery = read<ReturnType<typeof useSupplierPayablesTotals>["data"]>("supplierTotals");
   const workOrdersQuery = read<ReturnType<typeof useUnbilledWorkOrders>["data"]>("workOrders");

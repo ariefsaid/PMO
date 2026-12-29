@@ -1,3 +1,4 @@
+import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -173,5 +174,37 @@ describe('Finance attention floor controls', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  describe('the projects read behind the overdue rows (#3630)', () => {
+    const inProject = { ...invoice('104'), project_id: 'p-1' } as ReturnType<typeof invoice>;
+    const position: FinancePosition = { ...emptyPosition, overdue: [{ invoice: inProject, daysOverdue: 104, outstanding: 625_000 }], overdueTotals: { IDR: 625_000 }, receivablesCount: 1 };
+    const mountWith = (projectsRead: React.ComponentProps<typeof FinanceAttention>['projectsRead'], retry = vi.fn()) => {
+      render(<MemoryRouter><FinanceAttention position={position} scope="all" canAct isPending={false} isError={false} onRetry={retry} withLayout={(path) => path} orgCurrency="IDR" projectsRead={projectsRead} /></MemoryRouter>);
+      return retry;
+    };
+
+    it('held: the project is loading, not unavailable', () => {
+      mountWith({ isPending: true, isError: false, refetch: vi.fn() });
+      expect(screen.getByRole('cell', { name: 'Loading…' })).toBeInTheDocument();
+      expect(screen.queryByText('Project unavailable')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    });
+
+    it('failed: the list keeps its rows, names the failure, and Retry reads the projects only', () => {
+      const refetch = vi.fn();
+      const retry = mountWith({ isPending: false, isError: true, refetch });
+      expect(screen.getByRole('link', { name: 'Open Client 104 invoice INV-104' })).toBeInTheDocument();
+      expect(screen.queryByText('Project unavailable')).toBeNull();
+      expect(screen.getByText('Projects could not be loaded.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(refetch).toHaveBeenCalledOnce();
+      expect(retry).not.toHaveBeenCalled();
+    });
+
+    it('answered: a project the reader cannot see is still "Project unavailable"', () => {
+      mountWith({ isPending: false, isError: false, refetch: vi.fn() });
+      expect(screen.getAllByText('Project unavailable').length).toBeGreaterThan(0);
+    });
   });
 });
