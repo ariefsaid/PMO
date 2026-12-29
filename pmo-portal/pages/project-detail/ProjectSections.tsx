@@ -138,12 +138,14 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
   });
 }
 
+const preloadAreas = (next: Area[]) => next.forEach((area) => preloadProjectTab(area));
+
 /** The project's areas as tabs under one header (owner pick A+C, #1402); activity opens from the Overview foot. */
 const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, tabsEnd, back, overviewPending = false, planner }) => {
   const lens = useLens();
   const firstContentReady = useAfterFirstData();
   const { ready: budgetContentReady } = useBudgetFirstContent();
-  const preloadOnIntent = useDeferredRoutePreload(preloadProjectTab, firstContentReady);
+  const preloadOnIntent = useDeferredRoutePreload(preloadAreas, firstContentReady);
   const { t } = useTranslation('project');
   const labels = useAreaLabels();
   const sectionsLabel = t('projectDetail.tabs.ariaLabel', 'Project sections');
@@ -173,12 +175,11 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     return afterPaintIdle(() => setActivityProject(project.id));
   }, [overviewPending, panel, project.id, budgetContentReady]);
   useEffect(() => {
-    if (!firstContentReady || (overviewPending && panel === 'overview')) return;
-    return afterPaintIdle(() => {
-      // Overview readies every section. Another section readies Tasks, the most opened one, once its own content shows.
-      for (const next of panel === 'overview' ? AREAS : ['tasks'] as const) preloadProjectTab(next);
-    });
-  }, [project.id, overviewPending, panel, firstContentReady]);
+    // Another section readies Tasks, the most opened one, once its own content shows. Overview readies none: every section
+    // together was a quarter of the page's code, for people who mostly open one (#2972). The pointer or the focus readies it.
+    if (!firstContentReady || panel === 'overview') return;
+    return afterPaintIdle(() => preloadProjectTab('tasks'));
+  }, [project.id, panel, firstContentReady]);
   const items: TabItem<Area>[] = areas.map((a) => {
     if (a === 'procurement' || a === 'tasks' || a === 'issues' || a === 'documents') {
       return { value: a, label: labels[a], count: currentCounts[a] ?? null, countPresentation: 'inline' };
@@ -194,11 +195,14 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
   // click, where it lands behind the Suspense boundary as one more serial
   // step. preloadProjectTab is memoized per chunk, so repeats are free.
   const preloadTab = (event: React.PointerEvent<HTMLElement> | React.FocusEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    // A phone shows one button that opens a list of the sections, so reaching for that button readies them all.
+    if (target.closest('[aria-haspopup="dialog"]')) { preloadOnIntent(areas.filter((a) => a !== panel)); return; }
     const prefix = `${tabId('project-detail', '')}`;
-    const tab = (event.target as HTMLElement).closest('[role="tab"]');
+    const tab = target.closest('[role="tab"]');
     if (!tab || !tab.id.startsWith(prefix)) return;
     const next = tab.id.slice(prefix.length) as Area;
-    preloadOnIntent(next);
+    preloadOnIntent([next]);
   };
   const { realRole } = useEffectiveRole();
   const parentHref = isPipeline ? '/sales' : '/projects';

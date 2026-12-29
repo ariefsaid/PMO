@@ -86,11 +86,17 @@ describe('fxRates DAL', () => {
     await expect(existingFxRates(['2026-10-09'])).rejects.toMatchObject({ code: '42501' });
     harness.state.error = null;
     harness.state.data = { new: 1, changed: 0, unchanged: 0 };
-    await upsertFxRates([{ rate_date: '2026-10-09', rate: 16234.56 }]);
+    expect(await upsertFxRates([{ rate_date: '2026-10-09', rate: 16234.56 }])).toEqual({ new: 1, changed: 0, unchanged: 0 });
     expect(harness.rpc).toHaveBeenLastCalledWith('upsert_fx_rates', {
       p_rows: [{ rate_date: '2026-10-09', rate: 16234.56 }],
     });
   });
+
+  it.each([null, {}, { new: 1, changed: 0 }, { new: 1, changed: 0, unchanged: 0, extra: 1 }, { new: -1, changed: 0, unchanged: 0 }, { new: 1.5, changed: 0, unchanged: 0 }, { new: '1', changed: 0, unchanged: 0 }])(
+    '#2972 refuses a save answer that is not the three counts: %j', async (answer) => {
+      harness.state.data = answer;
+      await expect(upsertFxRates([{ rate_date: '2026-10-09', rate: 16234.56 }])).rejects.toThrow();
+    });
 
   it('requires the org currency and only defaults an absent timezone to UTC', async () => {
     harness.state.data = [{ default_currency: 'IDR', default_timezone: null }];

@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { supabase } from '@/src/lib/supabase/client';
 import { readOrgSettings } from '@/src/lib/db/orgs';
 import type {
@@ -9,11 +8,18 @@ import type {
   FxRateRow,
 } from '@/src/lib/repositories/types';
 
-const commitCountsSchema: z.ZodType<FxCommitCounts> = z.strictObject({
-  new: z.number().int().nonnegative(),
-  changed: z.number().int().nonnegative(),
-  unchanged: z.number().int().nonnegative(),
-});
+const COUNT_KEYS = ['new', 'changed', 'unchanged'] as const;
+/**
+ * The save's answer: these three whole numbers and nothing else. Checked by hand because every project page loads this
+ * file, and the checking library is 91 kB (#2972).
+ */
+function parseCommitCounts(data: unknown): FxCommitCounts {
+  const counts = (data ?? {}) as Record<string, unknown>;
+  const valid = Object.keys(counts).length === COUNT_KEYS.length
+    && COUNT_KEYS.every((key) => Number.isSafeInteger(counts[key]) && (counts[key] as number) >= 0);
+  if (!valid) throw new Error('The exchange rate save returned an unexpected answer.');
+  return data as FxCommitCounts;
+}
 
 /** Rates per page; the reader takes one extra row as the "there is more" sentinel. */
 export const FX_RATE_PAGE_SIZE = 50;
@@ -77,7 +83,7 @@ export async function upsertFxRates(rows: FxRateInput[]): Promise<FxCommitCounts
     p_rows: rows.map(({ rate_date, rate }) => ({ rate_date, rate })),
   });
   if (error) throw error;
-  return commitCountsSchema.parse(data);
+  return parseCommitCounts(data);
 }
 
 export async function fxContext(): Promise<{ currency: string; timezone: string }> {
