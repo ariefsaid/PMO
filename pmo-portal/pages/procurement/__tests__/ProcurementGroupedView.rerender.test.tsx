@@ -76,7 +76,7 @@ function Harness({ rows, withNavButton = false }: { rows: ProcurementWithRefs[];
     {withNavButton && (
       <button type="button" onClick={() => navigate('/procurement?other=1')}>navigate</button>
     )}
-    <ProcurementGroupedView rows={rows} role="Project Manager" reasonText={new Map()} />
+    <ProcurementGroupedView rows={rows} role="Project Manager" reasonText={new Map()} onOpen={() => navigate('/procurement?open=pr-1')} />
   </>;
 }
 

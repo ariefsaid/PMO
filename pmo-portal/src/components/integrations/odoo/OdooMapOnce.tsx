@@ -131,7 +131,7 @@ export function OdooMapOnce() {
         </fieldset>
       </div>
 
-      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-destructive-text">{error}</p>}
       {saved && !error && <p role="status" className="mt-3 text-sm text-muted-foreground">{t('administration:odoo.mapOnce.saved', 'Saved.')}</p>}
       <div className="mt-3">
         <Button size="sm" loading={save.isPending} disabled={!dirty} onClick={() => void accept()}>{t('administration:odoo.mapOnce.acceptAll', 'Accept all')}</Button>

@@ -181,7 +181,7 @@ export const ClaimBillingStages: React.FC<ClaimBillingStagesProps> = ({ claimId,
         ? t('projectDetail.billing.stages.gateBefore', 'Complete the stages before {{stage}} to raise the invoice.', { stage: invoiceStep.name })
         : t('projectDetail.billing.stages.gate', 'Complete every stage before raising the invoice.')}
     </p>}
-    {refusal && <p role="alert" className="mt-2 text-sm text-destructive">{refusal}</p>}
+    {refusal && <p role="alert" className="mt-2 text-sm text-destructive-text">{refusal}</p>}
 
     {trace.stages.length > 0 && <ol aria-label={t('projectDetail.billing.stages.title', 'Billing stages')} className="divide-y divide-border">
       {trace.stages.map((stage, index) => {

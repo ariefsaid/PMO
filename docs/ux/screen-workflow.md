@@ -74,6 +74,11 @@ decisions. Use the [evidence format](evidence-check.md) for the original invento
 8. **Verify and share.** Record the revision, command and result, pattern, retained actions, gaps
    and follow-up. Compare the working screen against the approved picture and exercise moved actions.
    Use `node scripts/proof.mjs /route --ref <url>` for the live library comparison.
+   Judge a shared part once on the component gallery. Run `npm run dev` in `pmo-portal/` and open
+   `/component-gallery`. It shows every shared part in the states it has, in English and Indonesian.
+   `node scripts/proof.mjs /component-gallery --ref <url>` captures it beside the library. A preview
+   build has the page too. For a local preview, build with `COMPONENT_GALLERY=1 npm run build`.
+   A production build does not contain it.
    In the private gallery, use the approved picture as `reference.png` and run
    `node scripts/screen-gallery.mjs <screen>` to compare it with the before and after states.
    Correct failures and retest. Keep any proposed removal in place until explicitly authorised.

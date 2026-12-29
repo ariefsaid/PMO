@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
+import { createInstance } from 'i18next';
+import { I18nextProvider, initReactI18next } from 'react-i18next';
+import idTasks from '../../../public/locales/id/tasks.json';
 import TaskFormModal from './TaskFormModal';
 
 const h = vi.hoisted(() => ({
@@ -292,5 +295,23 @@ describe('TaskFormModal dependencies (#3847)', () => {
     render(<TaskFormModal task={null} projectId="project-1" allTasks={siblings}
       onClose={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onError={vi.fn()} />);
     expect(screen.queryByRole('combobox', { name: 'Add a dependency' })).not.toBeInTheDocument();
+  });
+});
+
+describe('TaskFormModal priority names (#3090)', () => {
+  it('shows the priorities in Bahasa and still saves the stored value', async () => {
+    h.profiles = { data: [], isPending: false, isError: false };
+    const user = userEvent.setup();
+    const create = vi.fn(async () => undefined);
+    const i18n = createInstance();
+    await i18n.use(initReactI18next).init({ lng: 'id', resources: { id: { tasks: idTasks } }, initImmediate: false });
+    render(<I18nextProvider i18n={i18n}><TaskFormModal task={null} projectId="project-1" allTasks={[]}
+      onClose={vi.fn()} onCreate={create} onUpdate={vi.fn()} onError={vi.fn()} /></I18nextProvider>);
+    await user.type(screen.getByLabelText(/Task name/), 'Cor lantai');
+    const select = screen.getByLabelText('Priority');
+    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['No priority', 'Mendesak', 'Tinggi', 'Normal', 'Rendah']);
+    await user.selectOptions(select, 'Mendesak');
+    await user.click(screen.getByRole('button', { name: /create task/i }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ priority: 'Urgent' }), []);
   });
 });

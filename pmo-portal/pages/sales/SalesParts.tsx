@@ -11,7 +11,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { formatCurrency, formatDay } from '@/src/lib/format';
+import { formatDay, formatTableMoney } from '@/src/lib/format';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import {
   dealJourneySteps, formatPercent, daysSince, daysSinceLatestTouch, isNeedsAttention, isStaleBid, weightedValue,
@@ -244,10 +244,10 @@ export const DealPreview: React.FC<{ m: SalesModel; deal: PipelineProject | null
       <div className="space-y-4">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
           <div><dt className="text-control text-muted-foreground">{t('projectDetail.pipeline.stat.value', 'Value')}</dt>
-            <dd>{deal.contract_value == null ? dash : <Figure>{formatCurrency(deal.contract_value, deal.currency)}</Figure>}</dd>
+            <dd>{deal.contract_value == null ? dash : <Figure>{formatTableMoney(deal.contract_value, deal.currency)}</Figure>}</dd>
             <dd className="text-control text-muted-foreground"><TaxBasisLabel treatment={deal.tax_treatment} taxRate={deal.tax_rate} taxBaseNumerator={deal.tax_base_numerator} taxBaseDenominator={deal.tax_base_denominator} /></dd></div>
           <div><dt className="text-control text-muted-foreground">{t('projectDetail.pipeline.stat.weighted', 'Weighted')}</dt>
-            <dd>{deal.contract_value == null || (deal.go_probability ?? deal.win_probability) == null ? dash : <Figure>{formatCurrency(weightedValue(deal), deal.currency)}</Figure>}</dd></div>
+            <dd>{deal.contract_value == null || (deal.go_probability ?? deal.win_probability) == null ? dash : <Figure>{formatTableMoney(weightedValue(deal), deal.currency)}</Figure>}</dd></div>
           <div><dt className="text-control text-muted-foreground">{t('sales:goProbability', '% Go')}</dt>
             <dd className="tabular">{formatPercent(deal.go_probability ?? deal.win_probability)}</dd></div>
           <div><dt className="text-control text-muted-foreground">{t('sales:getProbability', '% Get')}</dt>

@@ -146,7 +146,7 @@ export const LinkErpDocumentsDialog: React.FC<LinkErpDocumentsDialogProps> = ({ 
       <p className="mb-3 text-sm text-foreground tabular">{summary}</p>
       {purchasesPending && <p className="mb-2 text-sm text-muted-foreground">{t('erpLinks.loadingPurchases', 'Loading purchases…')}</p>}
       {purchasesError && (
-        <div role="alert" className="mb-2 flex items-center gap-2 text-sm text-destructive">
+        <div role="alert" className="mb-2 flex items-center gap-2 text-sm text-destructive-text">
           <span>{t('erpLinks.purchasesLoadFailed', 'Purchases could not be loaded.')}</span>
           <button type="button" className="underline" onClick={() => void refetchPurchases()}>{t('erpLinks.retry', 'Retry')}</button>
         </div>

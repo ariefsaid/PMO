@@ -505,7 +505,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
       line_items: [{ id: 'line-1', budget_version_id: 'bv-1', category: 'Labor', description: 'Project team', budgeted_amount: 1000 }], editor_ids: [], total: 1000,
     }]);
     renderProjectDetail('/budget');
-    await screen.findByRole('button', { name: 'Return to drafter' });
+    await screen.findByRole('button', { name: 'Return' });
     expect(endpointLabels()).not.toContain('rpc:budget_activation_mode');
     await act(async () => {
       frames.splice(0).forEach((frame) => frame(0));

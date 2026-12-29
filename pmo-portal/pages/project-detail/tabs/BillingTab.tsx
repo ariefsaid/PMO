@@ -26,6 +26,7 @@ import type {
 } from '@/src/lib/db/progressBilling';
 import { useBoqItems, useProgressBillingMutations, useProjectBilling, useProjectClaims } from '@/src/hooks/useProgressBilling';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { useLatestRead } from '@/src/hooks/useLatestRead';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useProjectWorkOrderLines } from '@/src/hooks/useWorkOrderAcceptances';
 import { useDocuments } from '@/src/hooks/useDocuments';
@@ -172,14 +173,11 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const boqImportDescriptor = useMemo(() => makeContractLineImportDescriptor(projectId, t, currency), [projectId, t, currency]);
   const claimRows = useMemo(() => claims.data ?? [], [claims.data]);
   const [catalogueLocations, setCatalogueLocations] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (!toolsDataOpen || mode === 'contract-time-materials' || !boqRows.some((row) => row.catalogue_variant_id)) return;
-    let active = true;
-    void repositories.rateCatalogue.listVariants(projectId).then((variants) => {
-      if (active) setCatalogueLocations(Object.fromEntries(variants.map((variant) => [variant.id, variant.name])));
-    }).catch(() => { if (active) setCatalogueLocations({}); });
-    return () => { active = false; };
-  }, [boqRows, projectId, toolsDataOpen, mode]);
+  const needsLocations = toolsDataOpen && mode !== 'contract-time-materials' && boqRows.some((row) => row.catalogue_variant_id);
+  const readLocations = useCallback(() => repositories.rateCatalogue.listVariants(projectId), [projectId]);
+  useLatestRead(needsLocations ? readLocations : null, (answer) => {
+    if (answer.status !== 'loading') setCatalogueLocations(answer.status === 'ready' ? Object.fromEntries(answer.data.map((variant) => [variant.id, variant.name])) : {});
+  }, boqRows);
   const canViewMoney = may('view', 'salesInvoice');
   const canReadClaims = may('view', 'progressClaim');
   const openRecordId = searchParams.get('open');

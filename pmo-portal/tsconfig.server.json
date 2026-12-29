@@ -14,6 +14,7 @@
     "tsBuildInfoFile": "../.tsbuild/server.tsbuildinfo"
   },
   "files": [
+    "../scripts/sourcemapPolicy.mjs",
     "../supabase/functions/_shared/erpPushOutcome.ts",
     "../supabase/functions/_shared/errorLog.ts",
     "../supabase/functions/_shared/fetchWithDeadline.ts",
@@ -32,7 +33,6 @@
     "src/components/documents/index.ts",
     "src/components/integrations/odoo/OdooItemPicker.tsx",
     "src/components/projects/StackedBar.tsx",
-    "src/components/shadcn/select.tsx",
     "src/deno-global.d.ts",
     "src/hooks/useSavedListViews.ts",
     "src/lib/adapterSeam/applyEngine.ts",
@@ -232,6 +232,7 @@
     "src/lib/build/apiPreconnect.ts",
     "src/lib/build/appFileCache.ts",
     "src/lib/build/catalogueVersion.ts",
+    "src/lib/build/componentGallery.ts",
     "src/lib/build/importGraph.testkit.ts",
     "src/lib/build/inlineEnglishFallback.ts",
     "src/lib/build/pageFiles.ts",

@@ -1558,7 +1558,7 @@
       "numberingDescription": "Atur nomor dan daftar proyek.",
       "siteDescription": "Kelola pengaturan laporan harian lapangan.",
       "workOrdersDescription": "Kelola pengaturan perintah kerja.",
-      "issuesDescription": "Kelola jenis masalah dan pelaporan.",
+      "issuesDescription": "Kelola jenis isu dan pelaporan.",
       "accountingTax": "Pajak dan tahun buku",
       "accountingApprovals": "Persetujuan pengeluaran",
       "accountingOrders": "Aturan pembelian",
@@ -1566,7 +1566,7 @@
       "projectsNumbering": "Penomoran dan daftar proyek",
       "projectsSite": "Laporan harian lapangan",
       "projectsWorkOrders": "Perintah kerja",
-      "projectsIssues": "Masalah",
+      "projectsIssues": "Isu",
       "peopleSettings": "Pengaturan"
     },
     "workLinks": {

@@ -175,6 +175,17 @@ describe('TasksTab board drag', () => {
     expect(cardIn('In Progress')).toBeInTheDocument();
   });
 
+  it('#2130: a card dips when pressed, except when the press is on its own menu', async () => {
+    renderBoard('Project Manager', 'pm-1');
+    await waitFor(() => expect(cardIn('To Do')).toBeInTheDocument());
+    // The menu opens on press: a card that shrank under it would move the menu's anchor.
+    expect(cardIn('To Do')!.closest('.bg-card')).toHaveClass(
+      'transition-transform',
+      'not-has-[[aria-haspopup]:active]:active:scale-[0.98]',
+      'motion-reduce:not-has-[[aria-haspopup]:active]:active:scale-100',
+    );
+  });
+
   it('AC-DND-016: a card has no status dropdown; "Move to" in its menu is the keyboard path to the same write', async () => {
     renderBoard('Project Manager', 'pm-1');
     await waitFor(() => expect(cardIn('To Do')).toBeInTheDocument());

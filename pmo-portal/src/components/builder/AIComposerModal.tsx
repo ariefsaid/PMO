@@ -104,7 +104,8 @@ const AIComposerModal: React.FC<AIComposerModalProps> = ({
             inert={confirmDiscard || undefined}
             aria-hidden={confirmDiscard || undefined}
             aria-describedby={displayError ? errorId : undefined}
-            className="relative z-[810] w-full max-w-[520px] rounded-lg border border-border bg-popover p-5 shadow-[0_10px_30px_hsl(240_10%_8%/0.16),0_2px_6px_hsl(240_10%_8%/0.08)]"
+            // The shared entrance only: confirm-anim also brings an exit, which stays off here (#2130).
+            className="confirm-anim motion-reduce:animate-none data-ending-style:animate-none! origin-center relative z-[810] w-full max-w-[520px] rounded-lg border border-border bg-popover p-5 shadow-[0_10px_30px_hsl(240_10%_8%/0.16),0_2px_6px_hsl(240_10%_8%/0.08)]"
           >
             {/* Heading */}
             <Dialog.Title className="mb-4 text-[18px] font-semibold leading-[1.3] text-popover-foreground">
@@ -149,7 +150,7 @@ const AIComposerModal: React.FC<AIComposerModalProps> = ({
                 <span className="text-muted-foreground">{t('viewBuilder.generatingView', 'Generating your view…')}</span>
               )}
               {displayError && !isLoading && (
-                <span className="text-destructive">{displayError}</span>
+                <span className="text-destructive-text">{displayError}</span>
               )}
             </div>
 

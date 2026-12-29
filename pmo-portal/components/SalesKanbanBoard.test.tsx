@@ -396,3 +396,20 @@ describe('SalesKanbanBoard stage line + Signed pill (#1638)', () => {
     expect(screen.getByTestId('signed-pill-w2')).toHaveTextContent(/^Signed$/);
   });
 });
+
+describe.each(['board', 'list'] as const)('SalesKanbanBoard %s card value (#2199)', (presentation) => {
+  const cardWith = (contract_value: number | null) => {
+    render(<SalesKanbanBoard projects={[{ ...projects[0], contract_value: contract_value as number }]} onOpen={vi.fn()} presentation={presentation} />);
+    return within(screen.getByTestId('project-card'));
+  };
+
+  it('shows an amount under one unit exactly, never as zero', () => {
+    expect(cardWith(0.25).getByText('$0.25')).toBeInTheDocument();
+  });
+
+  it('shows an unknown value as unknown, never as zero', () => {
+    const card = cardWith(null);
+    expect(card.getByText('—', { selector: '[data-figure-tier]' })).toBeInTheDocument();
+    expect(card.queryByText('$0')).toBeNull();
+  });
+});

@@ -648,7 +648,7 @@ describe('RecordHistory — enum values use the module label helpers (AC-CHG-015
     expect(screen.getByText('Alone → Consortium')).toBeInTheDocument();
     // the same stage word the procurement header pill shows for Received
     expect(screen.getByText('Purchase Order → Goods Receipt')).toBeInTheDocument();
-    expect(screen.getByText('Supplier invoice → Paid')).toBeInTheDocument();
+    expect(screen.getByText('Supplier Invoice → Paid')).toBeInTheDocument();
     expect(screen.getByText('Draft → Issued')).toBeInTheDocument();
     expect(screen.getByText('Draft → Active')).toBeInTheDocument();
     expect(screen.getByText('Labor → Materials')).toBeInTheDocument();
@@ -1022,7 +1022,7 @@ describe('RecordHistory — project kind filter (FR-CHG-012)', () => {
     );
     renderIt({ includeChildren: true, kindFilters: true });
     await screen.findAllByText('Created');
-    await userEvent.click(screen.getByRole('button', { name: 'Work orders' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Work order' }));
     expect(await screen.findByText('No work order changes')).toBeInTheDocument();
     expect(screen.queryByText('No changes recorded yet')).toBeNull();
     expect(screen.queryByText(/History begins/)).toBeNull();

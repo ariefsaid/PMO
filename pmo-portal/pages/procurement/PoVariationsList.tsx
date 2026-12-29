@@ -1,10 +1,11 @@
 import { FramedListItem } from '@/src/components/blocks/FramedList';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Combobox, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { focusAfterRow, focusWrongInRow, handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -60,6 +61,7 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
   const [linkChoices, setLinkChoices] = useState<Record<string, string>>({});
   const [linkReasons, setLinkReasons] = useState<Record<string, string>>({});
   const [linkErrors, setLinkErrors] = useState<Record<string, string>>({});
+  const savingLink = useRef(false);
 
   const fail = (error: unknown) => {
     const rawCode = (error as { message?: string; details?: string })?.details ?? (error as { message?: string })?.message ?? '';
@@ -124,16 +126,26 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
   const saveLink = async (variation: PoVariationWithLines) => {
     const choice = linkChoices[variation.id] ?? variation.work_order_id ?? (variation.not_passed_reason ? 'not-passed' : '');
     const reason = (linkReasons[variation.id] ?? variation.not_passed_reason ?? '').trim();
-    if (!choice) return;
+    if (!choice || savingLink.current) return;
     if (choice === 'not-passed' && !reason) {
       setLinkErrors((state) => ({ ...state, [variation.id]: t('subcontract.variations.notPassedRequired', 'Give a reason this variation was not passed on.') }));
+      focusWrongInRow(() => document, variation.id);
       return;
     }
     setLinkErrors((state) => ({ ...state, [variation.id]: '' }));
+    savingLink.current = true;
     try {
       await mutations.linkVariation.mutateAsync({ variationId: variation.id, workOrderId: choice === 'not-passed' ? null : choice, reason: choice === 'not-passed' ? reason : null });
       toast(t('subcontract.variations.linked', 'Variation link saved'), undefined, 'success');
-    } catch (error) { fail(error); }
+    } catch (error) { fail(error); } finally { savingLink.current = false; }
+  };
+  /** Esc: what was typed for this variation goes, so the row shows its saved link again. */
+  const cancelLink = (id: string) => {
+    const without = (state: Record<string, string>) => Object.fromEntries(Object.entries(state).filter(([key]) => key !== id));
+    setLinkChoices(without);
+    setLinkReasons(without);
+    setLinkErrors(without);
+    focusAfterRow(() => document.getElementById(`variation-link-${id}`));
   };
 
   return <section aria-label={t('subcontract.variations.title', 'Cost variations')} className="flex flex-col gap-2" data-testid="po-variations">
@@ -147,6 +159,7 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
           const canIssue = variation.status === 'Approved' && !isApprover && may('revise', 'poVariation', { currentUserId });
           const selection = linkChoices[variation.id] ?? variation.work_order_id ?? (variation.not_passed_reason ? 'not-passed' : '');
           const notPassed = selection === 'not-passed';
+          const linkReasonId = selection || workOrders.isPending || workOrders.isError ? undefined : `variation-link-reason-${variation.id}`;
           return <FramedListItem key={variation.id} data-testid={`po-variation-${variation.id}`} roomy className="text-sm">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-semibold">{variation.number}</span>
@@ -169,7 +182,12 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
                 {t('subcontract.variations.issueRevision', 'Issue revision')}
               </Button>}
             </div>
-            {canLink ? <div className="flex flex-wrap items-end gap-2 border-t border-border pt-2">
+            {canLink ? <div className="flex flex-wrap items-end gap-2 border-t border-border pt-2" data-line-row={variation.id}
+              onKeyDown={(event) => handleInlineRowKeys(event, {
+                busy: () => mutations.linkVariation.isPending || savingLink.current,
+                onSave: () => void saveLink(variation),
+                onCancel: cancelLink,
+              })}>
               <div className="min-w-56 flex-1">
                 <Combobox searchSurface="work-order-picker" module="procurement" id={`variation-link-${variation.id}`} label={t('subcontract.variations.linkLabel', 'Client work order')} noun="work order"
                   value={selection || null} selectedOption={workOrderOptions.find((o) => o.value === selection) ?? null}
@@ -180,10 +198,11 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
               {notPassed && <div className="min-w-56 flex-1">
                 <TextField id={`variation-not-passed-${variation.id}`} label={t('subcontract.variations.notPassedReason', 'Reason not passed on')}
                   value={linkReasons[variation.id] ?? variation.not_passed_reason ?? ''}
-                  onChange={(value) => setLinkReasons((state) => ({ ...state, [variation.id]: value }))}
+                  onChange={(value) => { setLinkReasons((state) => ({ ...state, [variation.id]: value })); setLinkErrors((state) => ({ ...state, [variation.id]: '' })); }}
                   required error={linkErrors[variation.id]} />
               </div>}
-              <Button variant="outline" size="sm" onClick={() => void saveLink(variation)} disabled={!selection || mutations.linkVariation.isPending}>
+              {linkReasonId && <span id={linkReasonId} className="self-center text-control text-muted-foreground">{t('subcontract.variations.chooseFirst', 'Choose a work order first')}</span>}
+              <Button variant="outline" size="sm" onClick={() => void saveLink(variation)} disabled={!selection || mutations.linkVariation.isPending} aria-describedby={linkReasonId}>
                 {t('subcontract.variations.saveLink', 'Save link')}
               </Button>
               {workOrders.isPending && <span role="status" className="text-sm text-muted-foreground">{t('subcontract.variations.workOrdersLoading', 'Loading project work orders…')}</span>}

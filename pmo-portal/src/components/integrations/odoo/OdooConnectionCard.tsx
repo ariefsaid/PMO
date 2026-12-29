@@ -171,7 +171,7 @@ export function OdooConnectionCard() {
           )}
           {notActivated && !may.manage && <p className="text-sm text-muted-foreground">{t('administration:odoo.card.askAdmin', 'An administrator needs to choose the Odoo company.')}</p>}
 
-          {error && !formOpen && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && !formOpen && <p role="alert" className="text-sm text-destructive-text">{error}</p>}
           {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
 
           <div className="flex flex-wrap items-center gap-2">

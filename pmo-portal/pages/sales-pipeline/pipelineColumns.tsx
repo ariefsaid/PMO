@@ -2,7 +2,7 @@ import React from 'react';
 import type { TFunction } from 'i18next';
 import { TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
-import { formatCurrency, formatPercent } from '@/src/lib/format';
+import { formatPercent, formatTableMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import {
@@ -108,7 +108,7 @@ export function buildPipelineColumns({
       align: 'num',
       cell: (r) => (
         <span className="inline-flex items-baseline gap-1.5">
-          {r.contract_value == null ? '—' : formatCurrency(r.contract_value, r.currency)}
+          {formatTableMoney(r.contract_value, r.currency) ?? '—'}
           {!(hideExclusiveTaxBasis && r.tax_treatment === 'exclusive') && <TaxBasisLabel
             treatment={r.tax_treatment}
             taxRate={r.tax_rate}
@@ -128,7 +128,7 @@ export function buildPipelineColumns({
       minSize: 110,
       align: 'num',
       cell: (r) => (
-        <span className="text-muted-foreground">{r.contract_value == null || (r.go_probability ?? r.win_probability) == null ? '—' : formatCurrency(weightedValue(r), r.currency)}</span>
+        <span className="text-muted-foreground">{r.contract_value == null || (r.go_probability ?? r.win_probability) == null ? '—' : formatTableMoney(weightedValue(r), r.currency)}</span>
       ),
       exportValue: (r) => r.contract_value == null || (r.go_probability ?? r.win_probability) == null ? '' : weightedValue(r),
     },

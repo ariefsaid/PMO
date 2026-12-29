@@ -146,7 +146,7 @@ export default function OrgDownPaymentItem() {
             {binding.isPending && <p role="status" className="text-control text-muted-foreground">{t('uxs11.checkingBinding', 'Checking ERPNext setup…')}</p>}
             {binding.isError && <div role="status" className="space-y-2 text-control text-muted-foreground"><p>{t('uxs11.bindingLoadError', "Couldn't check ERPNext setup. Retry before deciding whether a connection is needed.")}</p><Button type="button" variant="outline" size="sm" onClick={() => void binding.refetch()}>{t('uxs11.retryBinding', 'Check setup again')}</Button></div>}
             {!binding.isPending && !binding.isError && !hasActiveBinding && <p role="status" className="text-control text-muted-foreground">{t('uxs11.bindingRequired', 'An active ERPNext connection is needed to load these choices.')}</p>}
-            {itemLoadError && <p role="status" className="text-control text-destructive">{t('uxs11.downPaymentItemsError', 'Couldn\'t load ERPNext items. Retry.')}</p>}
+            {itemLoadError && <p role="status" className="text-control text-destructive-text">{t('uxs11.downPaymentItemsError', 'Couldn\'t load ERPNext items. Retry.')}</p>}
             {loadedItems?.length === 0 && <p role="status" className="text-control text-muted-foreground">{t('uxs11.downPaymentNoItems', 'No ERPNext sales items were returned.')}</p>}
             {loadedItems && draft && !loadedItems.some((item) => item.value === draft) && <p role="status" className="text-control text-muted-foreground">{t('uxs11.downPaymentItemUnavailable', 'Saved item is not in the current item list; it remains saved until replaced.')}</p>}
             {error && !(saveConflict && !remoteChanged) && <FieldError>{error}</FieldError>}

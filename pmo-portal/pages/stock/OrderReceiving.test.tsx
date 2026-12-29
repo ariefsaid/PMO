@@ -32,7 +32,11 @@ vi.mock('@/src/hooks/useOrderReceiving', async (importOriginal) => ({
   useOrderReceivingEnabled: () => ({ data: true, isPending: false, isError: false }),
   useOrderReceiving: () => ({ data: { purchaser: h.purchaser, lines: [{ id: 'line', name: 'Goods', stock_name: 'Goods', unit: 'pc', stock_item_id: 'stock', needs_quality_check: h.flagged, ...(h.purchaser ? { ordered: '10', received: '4', outstanding: '6', status: 'partly_received' } : {}) }], requests: h.requests }, isPending: false, isError: false, refetch: h.retry }),
 }));
-vi.mock('@/src/components/stock/ItemPicker', () => ({ ItemPicker: ({ onChange }: { onChange: (id: string) => void }) => <button onClick={() => onChange('stock-new')}>Map stock</button> }));
+vi.mock('@/src/components/stock/ItemPicker', () => ({ ItemPicker: ({ onChange, mayAddMaterial, onAddNew, requestContext }: { onChange: (id: string) => void; mayAddMaterial?: boolean; onAddNew?: (name: string) => void; requestContext?: string }) => <>
+  <button onClick={() => onChange('stock-new')}>Map stock</button>
+  <button data-context={requestContext} data-may-add={String(mayAddMaterial)} onClick={() => onAddNew?.('PVC pipe')}>Missing item</button>
+</> }));
+vi.mock('./MaterialForm', () => ({ default: ({ initialName, onDone, onClose }: { initialName?: string; onDone: (isEdit: boolean, id?: string) => void; onClose: () => void }) => <div role="dialog" aria-label={`New item ${initialName}`}><button onClick={() => onDone(false, 'stock-created')}>Create item</button><button onClick={onClose}>Close form</button></div> }));
 vi.mock('@/src/lib/repositories/orderReceiving', () => ({
   orderReceivingRepository: { searchOrders: h.searchOrders, orderById: h.orderById, receive: h.receive, map: h.map, approve: h.approve, reverse: h.reverse, setEnabled: h.setEnabled },
 }));
@@ -57,6 +61,32 @@ beforeEach(() => {
   h.orderById.mockReset().mockResolvedValue({ id: 'po', number: 'PO-1', title: 'PO-1' });
   h.receive.mockResolvedValue({ id: 'count', status: 'posted', document_id: 'doc' }); h.map.mockResolvedValue(undefined); h.approve.mockResolvedValue(undefined);
   h.setEnabled.mockResolvedValue(undefined);
+});
+describe('an item missing from the mapping row (#2793)', () => {
+  it('the request names the order, and a person who may not add items is not offered the form', async () => {
+    h.purchaser = true;
+    await mount();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Missing item' })).toHaveAttribute('data-context', 'Receive against order PO-1'));
+    expect(screen.getByRole('button', { name: 'Missing item' })).toHaveAttribute('data-may-add', 'false');
+  });
+  it('a person who may add items creates it in the form, and the order line is mapped to it', async () => {
+    h.purchaser = true; h.role = 'Admin';
+    const user = await mount();
+    const missing = screen.getByRole('button', { name: 'Missing item' });
+    expect(missing).toHaveAttribute('data-may-add', 'true');
+    await user.click(missing);
+    await user.click(within(await screen.findByRole('dialog', { name: 'New item PVC pipe' })).getByRole('button', { name: 'Create item' }));
+    await waitFor(() => expect(h.map).toHaveBeenCalledWith('line', 'stock-created'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('closing the form maps nothing', async () => {
+    h.purchaser = true; h.role = 'Admin';
+    const user = await mount();
+    await user.click(screen.getByRole('button', { name: 'Missing item' }));
+    await user.click(await screen.findByRole('button', { name: 'Close form' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(h.map).not.toHaveBeenCalled();
+  });
 });
 describe('receive against order workflow', () => {
   it('shows a disabled bar with view-as guidance', async () => {

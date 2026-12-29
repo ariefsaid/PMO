@@ -376,7 +376,7 @@ function UploadStep<Input>({ wiz, descriptor, maxRows }: { wiz: Wiz<Input>; desc
       </div>
       {wiz.parsing && <p role="status">{t('import:upload.reading', 'Reading file…')}</p>}
       {wiz.parseError && (
-        <p role="alert" className="flex items-start gap-1.5 text-control text-destructive">
+        <p role="alert" className="flex items-start gap-1.5 text-control text-destructive-text">
           <Icon name="alert" className="mt-px size-4 shrink-0" />
           {wiz.parseError}
         </p>
@@ -404,7 +404,7 @@ function MappingStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: 
         />
       ))}
       {!wiz.allRequiredMapped && (
-        <p role="alert" className="text-control text-destructive">
+        <p role="alert" className="text-control text-destructive-text">
           {t('import:mapping.requiredAlert', 'Map every required field to continue.')}
         </p>
       )}
@@ -504,7 +504,7 @@ function PreviewStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: 
         {pill}
         {changeLines(v)}
         {v.already && <span className="break-words text-control text-muted-foreground">{alreadyText}</span>}
-        {messages.map((message) => <span key={message} className="break-words text-control text-destructive">{message}</span>)}
+        {messages.map((message) => <span key={message} className="break-words text-control text-destructive-text">{message}</span>)}
       </span>
     );
   };
@@ -563,7 +563,7 @@ function PreviewStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: 
         const col = wiz.mapping[field.key];
         const raw = col == null ? '' : (rows[v.index]?.[col] ?? '');
         if (field.key === primaryField?.key) return raw || <span className="text-muted-foreground">—</span>;
-        return <>{raw || <span className="text-muted-foreground">—</span>}{v.errors[field.key] && <span className="mt-0.5 block text-control text-destructive">{v.errors[field.key]}</span>}</>;
+        return <>{raw || <span className="text-muted-foreground">—</span>}{v.errors[field.key] && <span className="mt-0.5 block text-control text-destructive-text">{v.errors[field.key]}</span>}</>;
       },
       ...(field.key === primaryField?.key ? {
         primaryTitle: (v: (typeof wiz.validation)[number]) => {
@@ -571,7 +571,7 @@ function PreviewStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: 
           return col == null ? '' : (rows[v.index]?.[col] ?? '');
         },
         secondaryCell: (v: (typeof wiz.validation)[number]) => v.errors[field.key]
-          ? <span className="mt-0.5 block text-control text-destructive">{v.errors[field.key]}</span>
+          ? <span className="mt-0.5 block text-control text-destructive-text">{v.errors[field.key]}</span>
           : null,
       } : {}),
     })),
@@ -584,7 +584,7 @@ function PreviewStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: 
           {pill}
           {changeLines(v)}
           {v.already && <span className="text-control text-muted-foreground">{alreadyText}</span>}
-          {hiddenErrors.map((message) => <span key={message} className="text-control text-destructive">{message}</span>)}
+          {hiddenErrors.map((message) => <span key={message} className="text-control text-destructive-text">{message}</span>)}
         </span>
       );
     } },

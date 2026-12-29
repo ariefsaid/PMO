@@ -85,7 +85,7 @@ const TemplateForm: React.FC<{ template: StepTemplate | null; onClose: () => voi
     loading={save.isPending} dirty={dirty} submitError={submitError}>
     <TextField label={t('projectDetail.billing.templates.name', 'Template name')} value={name} onChange={(v) => { setName(v); setDirty(true); }}
       error={errors.name ? t('projectDetail.billing.templates.nameMissing', 'Name the template.') : undefined} />
-    {errors.steps && <p role="alert" className="mt-2 text-sm text-destructive">{t('projectDetail.billing.templates.stepsMissing', 'Add at least one step and name every step.')}</p>}
+    {errors.steps && <p role="alert" className="mt-2 text-sm text-destructive-text">{t('projectDetail.billing.templates.stepsMissing', 'Add at least one step and name every step.')}</p>}
     <ol className="mt-3 space-y-4">
       {rows.map((row, index) => <li key={row.key}>
         <FormSection framed aria-label={t('projectDetail.billing.terms.stageN', 'Stage {{n}}', { n: index + 1 })}>
@@ -171,7 +171,7 @@ const BillingStepTemplatesModalBody: React.FC<{ onClose: () => void }> = ({ onCl
     hideSubmit cancelLabel={t('common.close', 'Close')} submitLabel={t('common.close', 'Close')} onSubmit={(e) => { e.preventDefault(); onClose(); }} onClose={onClose}>
     {(templates.data?.length ?? 0) > 0 && <p className="text-sm text-muted-foreground">{t('projectDetail.billing.templates.help', "A template is a list of steps your team uses. Load one onto a project or a claim; it is copied, so later edits to a template change nothing already made.")}</p>}
     {templates.isError && <p className="mt-2 text-sm text-muted-foreground" role="status">{t('projectDetail.billing.templates.loadError', 'The templates could not be loaded.')}</p>}
-    {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
+    {error && <p role="alert" className="mt-2 text-sm text-destructive-text">{error}</p>}
     {defaults.query.isPending && <ListState variant="loading" rows={1} />}
     {defaults.query.isError && <ListState variant="error" title={t('projectDetail.billing.templates.loadError', 'The templates could not be loaded.')} onRetry={() => void defaults.query.refetch()} />}
     {!templates.isPending && !templates.isError && (templates.data?.length ?? 0) === 0 && <p className="mt-3 text-sm text-muted-foreground">{t('projectDetail.billing.templates.empty', 'No templates yet.')}</p>}

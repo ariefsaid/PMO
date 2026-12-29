@@ -76,7 +76,7 @@ describe('Procurement list floors', () => {
     expect(ordered).toHaveClass('whitespace-nowrap', 'text-xl', 'font-semibold', 'tabular-nums');
   });
 
-  it('shows only distinct purchase numbers and suppliers below the title', () => {
+  it('shows only distinct purchase numbers and suppliers below the title, then the project and category', () => {
     procState.data = [
       { ...rows[0], code: '', pr_number: null, vendor: null },
       { ...rows[1], code: 'Order case', vendor: { name: 'Order case' } },
@@ -84,9 +84,9 @@ describe('Procurement list floors', () => {
     ];
     renderPage();
     const purchaseCell = (title: string) => screen.getByRole('button', { name: `Open ${title}` }).closest('div')!;
-    expect(purchaseCell('Request case')).toHaveTextContent(/^Request case$/);
-    expect(purchaseCell('Order case')).toHaveTextContent(/^Order case$/);
-    expect(purchaseCell('Receipt case')).toHaveTextContent('Receipt casePR-REC · Alpha Supply');
+    expect(purchaseCell('Request case')).toHaveTextContent(/^Request caseBridge project · Materials$/);
+    expect(purchaseCell('Order case')).toHaveTextContent(/^Order casePlant project · Services$/);
+    expect(purchaseCell('Receipt case')).toHaveTextContent('Receipt casePR-REC · Alpha Supply · Bridge project · Materials');
   });
 
   it('does not substitute the project for missing purchase details on a phone', () => {
@@ -95,6 +95,74 @@ describe('Procurement list floors', () => {
     renderPage();
     const purchaseCell = screen.getByRole('button', { name: 'Open Request case' }).closest('div');
     expect(purchaseCell).toHaveTextContent(/^Request case$/);
+  });
+
+  // #2134: the four acceptance checks of the purchase list.
+  it('#2134 Needs you starts with its rows: no stage band and no company figures', () => {
+    const { unmount } = renderPage('/procurement?tab=needs-you&view=table');
+    expect(screen.getByRole('button', { name: 'Open Request case' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Procurement stages' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('summary-total-unpaid')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('summary-total-ordered')).not.toBeInTheDocument();
+    unmount();
+    renderPage('/procurement?tab=all&view=table');
+    expect(screen.getByRole('region', { name: 'Procurement stages' })).toBeInTheDocument();
+    expect(screen.getByTestId('summary-total-ordered')).toBeInTheDocument();
+  });
+
+  it('#2134 the figure cards stay off the Needs you table too, and its card view keeps the position row', () => {
+    const { unmount } = renderPage('/procurement?tab=needs-you&view=table&cards=1');
+    expect(screen.queryByTestId('procurement-card-needs-approval')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('summary-total-ordered')).not.toBeInTheDocument();
+    unmount();
+    renderPage('/procurement?tab=needs-you&view=grouped');
+    expect(screen.getByTestId('summary-total-ordered')).toBeInTheDocument();
+  });
+
+  it('#2134 a screen reader finds a heading for the stages and one for the list', () => {
+    const headings = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    const { unmount } = renderPage('/procurement?tab=all&view=table');
+    expect(headings()).toEqual(['Procurement stages', 'Procurement list']);
+    for (const heading of screen.getAllByRole('heading', { level: 2 })) expect(heading).toHaveClass('sr-only');
+    unmount();
+    const needsYou = renderPage('/procurement?tab=needs-you&view=table');
+    expect(headings()).toEqual(['Procurement list']);
+    needsYou.unmount();
+    renderPage('/procurement?tab=all&view=board');
+    expect(screen.getByRole('heading', { level: 2, name: 'Procurement list' })).toBeInTheDocument();
+  });
+
+  it('#2134 the other filters sit behind Add filter, and the active ones are counted', async () => {
+    const view = renderPage();
+    expect(await screen.findByRole('button', { name: /^add filter$/i }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Supplier' })).not.toBeInTheDocument();
+    view.unmount();
+    // The narrow toolbar folds the builder behind one control that carries the count.
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+    renderPage();
+    await addBuilderFilter(userEvent.setup(), 'Supplier', { value: 'Alpha Supply' });
+    await waitFor(() => expect(renderedTitles()).toEqual(['Request case', 'Receipt case']));
+    expect(screen.getByRole('button', { name: /^Options/ })).toHaveTextContent(/1/);
+    expect(within(screen.getByRole('toolbar', { name: /active filters/i })).getByRole('button', { name: 'Supplier filter options' })).toBeInTheDocument();
+  });
+
+  it('#2134 Category and Project wait in the Columns menu, and a stored choice is kept', async () => {
+    const headers = () => screen.getAllByRole('columnheader').map((header) => header.getAttribute('data-col-key')).filter((key) => key && !key.startsWith('__'));
+    localStorage.clear();
+    const { unmount } = renderPage();
+    expect(headers()).toEqual(['procurement', 'value', 'stage', 'next-step', 'owner']);
+    unmount();
+    // This person hid Next step before Category was offered: Project stays on, and Category stays off until chosen.
+    localStorage.setItem('pmo.table.procurement-list.columns.v1:u-finance', JSON.stringify(['next-step']));
+    renderPage();
+    expect(headers()).toEqual(['procurement', 'project', 'value', 'stage', 'owner']);
+    localStorage.clear();
+  });
+
+  it('#2134 a waiting purchase says why it waits on its third line in Needs you', () => {
+    renderPage('/procurement?tab=needs-you&view=table');
+    const row = screen.getByRole('button', { name: 'Open Request case' }).closest('tr')!;
+    expect(within(row).getByText(/^Waiting for your approval · \d+ days?$/)).toBeInTheDocument();
   });
 
   it('defers the orphan count until first content, but reads a directly opened orphan view', () => {

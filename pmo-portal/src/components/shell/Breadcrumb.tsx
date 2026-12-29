@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -39,44 +39,10 @@ interface BreadcrumbProps {
 }
 
 /** Wayfinding links remain visible and truncate within the header at every width.
- * Below the rail breakpoint, a page with its own title bounds the current crumb. */
-/** The width at or below which the phone layout applies (matches the `max-[1100px]` classes below). */
-const NARROW_QUERY = '(max-width: 1100px)';
-
-/** True while the page body carries its own visible h1 (the phone top bar then stays empty).
- * Only the narrow layout uses the answer, so the page is watched only while that layout is active. */
-const usePageHasTitle = (): boolean => {
-  const [has, setHas] = useState(false);
-  useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
-    const main = document.querySelector('main, #main-content, [role="main"]');
-    if (!main) return undefined;
-    const query = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY) : null;
-    let observer: MutationObserver | null = null;
-    const check = () => setHas(Boolean(main.querySelector('h1')));
-    const sync = () => {
-      observer?.disconnect();
-      observer = null;
-      if (query && !query.matches) return;
-      check();
-      if (typeof MutationObserver !== 'undefined') {
-        observer = new MutationObserver(check);
-        observer.observe(main, { childList: true, subtree: true });
-      }
-    };
-    sync();
-    query?.addEventListener('change', sync);
-    return () => {
-      query?.removeEventListener('change', sync);
-      observer?.disconnect();
-    };
-  }, []);
-  return has;
-};
-
+ * Below the rail breakpoint, a page with its own title bounds the current crumb. The stylesheet
+ * reads that title, so a late one counts without a script that watches the page (#2974). */
 export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
   const { t } = useTranslation();
-  const pageHasTitle = usePageHasTitle();
   // The signed-in role (never a preview role): it decides which pages actually open.
   const realRole = useContext(AuthContext)?.role ?? null;
   // A parent crumb is a doorway only when this person can open it: a project manager on an invoice
@@ -147,7 +113,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
                 className={cn(
                   'min-w-0 truncate font-semibold text-foreground',
                   visibleParts.length > 2 && 'min-[1101px]:min-w-[4rem] min-[1101px]:flex-1 min-[1101px]:max-w-[18rem]',
-                  pageHasTitle && 'max-[1100px]:max-w-[12rem]',
+                  'max-[1100px]:[body:has(main_h1)_&]:max-w-[12rem]',
                 )}
               >
                 {label}

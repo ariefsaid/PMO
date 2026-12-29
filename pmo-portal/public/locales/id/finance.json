@@ -770,6 +770,7 @@
       "versionsTitle": "Versi anggaran",
       "newVersion": "Versi baru",
       "manageVersions": "Kelola versi",
+      "enterVersionName": "Isi nama versi dulu",
       "sourcesEnforcement": "Sumber dan penerapan anggaran",
       "sourceDescription": "Total anggaran memakai baris versi sebelum pajak. Pengeluaran berasal dari keuangan proyek. Komitmen berasal dari catatan pengadaan yang memenuhi syarat. Proyeksi menggunakan buku besar ERP dan estimasi untuk tahun fiskal klien yang dipilih.",
       "budgetLineItems": "Baris anggaran",

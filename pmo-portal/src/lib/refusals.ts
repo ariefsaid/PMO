@@ -26,9 +26,10 @@ const OPENING_STOCK_CODES = ['OPN_ROW_INVALID', 'OPN_UNKNOWN_ITEM', 'OPN_UNKNOWN
 
 /**
  * Figures a migration writes into the sentence and no `details`. Each reads one wording; a code absent here carries none.
+ * `CTR_QTY_EXCEEDS_USABLE` writes its count as a bare number in `details`, so the sentence is only the fallback.
  * ponytail: remove an entry when its migration moves the figure into `details` (stock already does).
  */
-const FIGURES: Record<string, (text: string) => Record<string, string>> = {
+const FIGURES: Record<string, (text: string, details: unknown) => Record<string, string>> = {
   IMPORT_ROW: (s) => ({ row: first(/^row (\d+)/, s)[0] ?? '', reason: s.replace(/^row \d+:\s*/, '') }),
   ATT_DAY_CEILING: (s) => { const [hours = '', workOrder = ''] = first(/already has ([\d.]+) hours on (.+) that day/, s); return { hours, workOrder }; },
   ATT_DATE_WINDOW: (s) => ({ date: day(s) }),
@@ -38,7 +39,7 @@ const FIGURES: Record<string, (text: string) => Record<string, string>> = {
   HC_DATE_OLD: (s) => ({ date: day(s) }),
   LOAN_HOURS_LOCKED: (s) => ({ date: day(s) }),
   PTYPE_EXT_ORDER: (s) => ({ date: day(s) }),
-  CTR_QTY_EXCEEDS_USABLE: (s) => ({ usable: first(/only (\d+) usable/, s)[0] ?? '0' }),
+  CTR_QTY_EXCEEDS_USABLE: (s, details) => ({ usable: typeof details === 'string' && /^\d+$/.test(details) ? details : first(/only (\d+) usable/, s)[0] ?? '0' }),
   CWO_NOT_READY: (s) => ({ names: s.split('not ready:')[1]?.trim() ?? '' }),
   CLM_OVER_CONTRACT: (s) => ({ headroom: qty(first(/only ([\d.]+) .*still claimable/, s)[0]) }),
   CLM_OVER_CAP: (s) => ({ headroom: qty(first(/only ([\d.]+) .*still claimable/, s)[0]) }),
@@ -76,7 +77,7 @@ export function parseRefusal(err: unknown): Refusal | null {
   if (!m) return null;
   const code = `${m[1]}_${m[2]}`;
   const text = m[3];
-  const values = { ...FIGURES[code]?.(text), ...detailsValues(details) };
+  const values = { ...FIGURES[code]?.(text, details), ...detailsValues(details) };
   if (code === 'RGO_FX_MISSING' && values.date) values.date = day(values.date);
   // RSV and STK figures: the first number of the sentence is the one the copy names.
   if (m[1] === 'RSV') values.n = qty(/\d+(?:\.\d+)?/.exec(text)?.[0]);

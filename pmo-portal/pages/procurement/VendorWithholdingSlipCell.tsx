@@ -18,7 +18,7 @@ export interface VendorWithholdingSlipCellProps {
 export function VendorWithholdingSlipCell({ row, isLoading = false, isError = false, canWrite = false, onRetry, onRecord, onView, onHistory, vendorMissing = false, onSetVendor }: VendorWithholdingSlipCellProps) {
   const { t } = useTranslation();
   if (isLoading) return <span className="text-sm text-muted-foreground" role="status">{t('bupot.loading', 'Loading bukti potong…')}</span>;
-  if (isError) return <span className="inline-flex items-center gap-1 text-sm text-destructive">{t('bupot.loadError', 'Bukti potong unavailable')} <button type="button" className="underline" onClick={onRetry}>{t('admin.retry', 'Retry')}</button></span>;
+  if (isError) return <span className="inline-flex items-center gap-1 text-sm text-destructive-text">{t('bupot.loadError', 'Bukti potong unavailable')} <button type="button" className="underline" onClick={onRetry}>{t('admin.retry', 'Retry')}</button></span>;
   if (!row) return <span className="text-sm text-muted-foreground">{t('bupot.unavailable', 'Unavailable')}</span>;
   const labels: Record<string, string> = {
     slipped: t('bupot.state.slipped', 'Slipped'), 'needs-review': t('bupot.state.needsReview', 'Needs review'),

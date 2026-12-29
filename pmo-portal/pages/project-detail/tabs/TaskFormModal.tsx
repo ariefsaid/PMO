@@ -23,6 +23,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
 import { IDLE_PENDING_PUSH, type PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import { PartialTreeError, type ProjectTabTask, type TaskStatus, type TaskPriority, type TaskInput, type TaskPatch, type SubtaskDraft } from '@/src/lib/db/tasks';
+import { taskPriorityLabel } from '@/src/lib/tasks/taskPriorityLabel';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 import { SubtaskDraftsEditor } from './SubtaskDrafts';
 import { countDrafts, namedDrafts, newDraft } from './subtaskDraftModel';
@@ -34,11 +35,10 @@ import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 // explicit unset (value="" → null): the column is nullable, so "no priority" must stay expressible
 // AND clearable (a disabled placeholder couldn't be re-selected after a value was set).
 const PRIORITIES: TaskPriority[] = ['Urgent', 'High', 'Normal', 'Low'];
-/** ⚑ The four priority labels are the DB enum values themselves (untranslated -- see
- *  the status-vocabulary note in the handover); only the leading unset option is UI copy. */
+/** The option values are the DB enum values; only the labels are translated. */
 const priorityOptions = (t: TFunction) => [
   { value: '', label: t('projectDetail.tasks.noPriority', 'No priority') },
-  ...PRIORITIES.map((p) => ({ value: p, label: p })),
+  ...PRIORITIES.map((p) => ({ value: p, label: taskPriorityLabel(p, t) })),
 ];
 
 export interface FormValues {

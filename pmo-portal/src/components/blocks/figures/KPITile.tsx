@@ -259,7 +259,8 @@ export function KPITile({
     // Hover-lift is an interaction affordance — only a drillable (link) tile gets it,
     // so a plain tile reads as a static surface and never promises a click it can't honor
     // (design-review I1: shared hover lift was a false affordance on plain tiles).
-    isLink && ('transition-colors hover:bg-accent/60'),
+    // The press follows the tile's own link, so its help control does not move the tile.
+    isLink && 'transition-[background-color,box-shadow,scale] hover:bg-accent/60 has-[>a:active]:scale-[0.98] motion-reduce:has-[>a:active]:scale-100',
     className
   );
 

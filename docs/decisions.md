@@ -4335,3 +4335,17 @@ the list or writes its fields, and nothing is refused. The CLI, the assistant ca
 
 The form screens always send what they opened. Only a form may be wrong about what the record looked like. A programme has no
 opened copy, and a refusal would only stop it. This rule needs the owner's confirmation.
+
+## OD-BST-2L — The work order's billing steps and the claim's billing stages stay two lists (coordinator, 2026-12-29, #3865)
+
+The owner approved the drawing for #3865 in advance and has not ruled on the two lists. This entry holds until the owner says otherwise.
+
+Both lists are kept, and nothing copies or synchronises progress between them.
+
+| List | Belongs to | Holds the invoice |
+|---|---|---|
+| Billing stages (Tahap penagihan) | The progress claim | Yes |
+| Billing steps (Langkah penagihan) | The work order | No. It is a guide |
+
+The two Indonesian words stay different because they help tell the lists apart. The claim shows the work order's steps as
+read-only text with a link. It says that this list does not hold the invoice. The work order shows no line about its claims.

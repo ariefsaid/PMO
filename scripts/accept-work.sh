@@ -29,12 +29,13 @@ for head in $(gh pr list --base dev --state open --json headRefName,author --jq 
 done
 if ! git merge --no-ff --no-commit "$branch" >/dev/null 2>&1; then
   # The two baseline files are generated counts, so a conflict in them alone is settled by counting again.
-  # The checks then fail if any count rose against dev.
+  # The checks then fail if any count rose against dev. The colour check runs before its --write, because
+  # --write records a higher count as readily as a lower one.
   other="$(git diff --name-only --diff-filter=U | grep -vxE 'scripts/(ui-library|colour-tokens)-baseline\.json' || true)"
   if [ -n "$other" ] || [ -z "$(git diff --name-only --diff-filter=U)" ]; then git merge --abort 2>/dev/null; echo "accept-work: $branch does not merge cleanly here. Send it back to be rebased." >&2; exit 1; fi
   git checkout --ours scripts/ui-library-baseline.json scripts/colour-tokens-baseline.json 2>/dev/null
-  node scripts/check-ui-library.mjs --update >/dev/null && node scripts/check-colour-tokens.mjs --write >/dev/null \
-    && node scripts/check-ui-library.mjs && node scripts/check-colour-tokens.mjs \
+  node scripts/check-colour-tokens.mjs && node scripts/check-colour-tokens.mjs --write >/dev/null \
+    && node scripts/check-ui-library.mjs --update >/dev/null && node scripts/check-ui-library.mjs \
     || { git merge --abort; echo "accept-work: a count in a baseline file rose with $branch. Send it back." >&2; exit 1; }
   git add scripts/ui-library-baseline.json scripts/colour-tokens-baseline.json
   echo "accept-work: the baseline files conflicted and were counted again."

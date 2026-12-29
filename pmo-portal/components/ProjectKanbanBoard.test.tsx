@@ -259,7 +259,7 @@ describe('ProjectKanbanBoard', () => {
   it('each card renders a StatusPill with the project status text', () => {
     renderBoard();
     const wonCol = screen.getByTestId('kanban-col-won');
-    expect(within(wonCol).getAllByText('Won, Pending KoM').length).toBeGreaterThanOrEqual(1);
+    expect(within(wonCol).getAllByText('Won, pending kickoff').length).toBeGreaterThanOrEqual(1);
     const holdCol = screen.getByTestId('kanban-col-onhold');
     expect(within(holdCol).getAllByText('On Hold').length).toBeGreaterThanOrEqual(2);
   });

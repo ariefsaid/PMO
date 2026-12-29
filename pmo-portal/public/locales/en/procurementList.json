@@ -26,6 +26,9 @@
   "summary": {
     "label": "Procurement summary"
   },
+  "headings": {
+    "list": "Procurement list"
+  },
   "stage": {
     "request": "Request",
     "order": "Order",

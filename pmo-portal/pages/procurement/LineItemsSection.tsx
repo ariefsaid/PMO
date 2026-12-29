@@ -5,6 +5,7 @@ import { useMoneyInputMask } from '@/src/components/blocks/fields';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FieldError } from '@/src/components/blocks/form';
+import { focusWrongInRow, handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { Combobox } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -119,9 +120,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
   const sectionRef = useRef<HTMLDivElement>(null);
   const savingEdit = useRef(false);
   // Runs after the render that shows the message. Looks in one row only: the other row can hold its own error.
-  const focusFirstWrong = (row: 'add' | 'edit') => window.setTimeout(() => {
-    sectionRef.current?.querySelector<HTMLElement>(`[data-line-row="${row}"] [aria-invalid="true"]`)?.focus();
-  }, 0);
+  const focusFirstWrong = (row: 'add' | 'edit') => focusWrongInRow(() => sectionRef.current, row);
   const addRateMask = useMoneyInputMask(draft.rate, (rate) => {
     updateAddDraft({ rate });
     setAddErrors((prev) => ({ ...prev, rate: undefined }));
@@ -237,18 +236,11 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
     }, 0);
   };
   // Enter saves and Esc cancels in both rows. This is not a nested form: the create page is already a form around this section.
-  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Enter' && event.key !== 'Escape') return;
-    // A pop-up list of the item search is outside the row in the page, so its own Enter and Esc stay with it.
-    const target = event.target as HTMLElement;
-    const row = target.closest<HTMLElement>('[data-line-row]')?.dataset.lineRow;
-    if (!row || event.nativeEvent.isComposing) return;
-    if (event.key === 'Enter' && target.tagName !== 'INPUT') return; // a button keeps its own Enter
-    event.preventDefault();
-    if (busy || savingEdit.current || event.repeat) return;
-    if (row === 'add') { if (event.key === 'Enter') void submitAdd(); else cancelAdd(); }
-    else if (editingId) { if (event.key === 'Enter') void submitEdit(editingId); else closeEdit(editingId); }
-  };
+  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => handleInlineRowKeys(event, {
+    busy: () => Boolean(busy) || savingEdit.current,
+    onSave: (row) => { if (row === 'add') void submitAdd(); else if (editingId) void submitEdit(editingId); },
+    onCancel: (row) => { if (row === 'add') cancelAdd(); else if (editingId) closeEdit(editingId); },
+  });
   const startEdit = (it: ProcurementItemRow) => {
     setEditingId(it.id);
     setEditDraft({ name: it.name, description: it.description ?? '', quantity: formatMoneyInputValue(Number(it.quantity)), rate: maySeePrices ? formatMoneyInputValue(Number(it.rate)) : '', stockItemId: it.stock_item_id ?? null });

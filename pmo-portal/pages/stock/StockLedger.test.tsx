@@ -153,6 +153,29 @@ describe('StockLedger (FR-STK-041, AC-STK-032)', () => {
     expect(within(table).getByRole('link', { name: 'ISS-2611130002' })).toBeInTheDocument();
   });
 
+  it('cuts a long work-item or warehouse code with an ellipsis and keeps the whole code as its title (#2404)', async () => {
+    reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(3, {
+      warehouseCode: 'WAREHOUSE-SITE-A-REAR-STORE',
+      boqItemCode: 'PIPEMWP7SEGMENT2XPIPESPOOLRUN07',
+    })], nextBeforeSeq: null });
+    renderPage();
+    const table = await screen.findByRole('table');
+
+    for (const [testId, code] of [
+      ['stock-ledger-warehouse-code', 'WAREHOUSE-SITE-A-REAR-STORE'],
+      ['stock-ledger-boq-code', 'PIPEMWP7SEGMENT2XPIPESPOOLRUN07'],
+    ]) {
+      const cell = within(table).getByTestId(testId);
+      expect(cell).toHaveTextContent(code);
+      expect(cell).toHaveAttribute('title', code);
+      // `record-id` holds a code on one line. `text-ellipsis` tells the table that the column may be narrower than the code.
+      expect(cell).toHaveClass('record-id', 'text-ellipsis');
+      expect(cell).not.toHaveClass('whitespace-normal');
+      // The shared table makes a `.truncate` span wrap, so that class cannot cut a code here.
+      expect(cell).not.toHaveClass('truncate');
+    }
+  });
+
   it('FR-STK-041 a back-dated movement shows its occurred date apart from the post time', async () => {
     renderPage();
     await findActorNames();

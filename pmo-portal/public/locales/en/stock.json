@@ -590,6 +590,9 @@
     "itemRequestAsk": "Ask for \"{{name}}\" to be added",
     "itemRequestSent": "Sent. The people who maintain the catalogue were told. This form stays as it is.",
     "itemRequestNobody": "Nobody in your organisation can add materials yet. Ask an administrator.",
+    "itemAddHere": "Add \"{{name}}\" as a new item",
+    "itemRequestContext": "Receive goods",
+    "itemRequestContextOrder": "Receive against order {{number}}",
     "submitCount": {
       "transfer_one": "Post stock transfer of {{count}} item",
       "transfer_other": "Post stock transfer of {{count}} items",

@@ -92,7 +92,7 @@ export const AttachJournalLineDialog: React.FC<{ line: ErpJournalLine; onClose: 
       </p>
       {isPending && <p className="mb-2 text-sm text-muted-foreground">{t('erpLinks.loadingPurchases', 'Loading purchases…')}</p>}
       {isError && (
-        <div role="alert" className="mb-2 flex items-center gap-2 text-sm text-destructive">
+        <div role="alert" className="mb-2 flex items-center gap-2 text-sm text-destructive-text">
           <span>{t('erpLinks.purchasesLoadFailed', 'Purchases could not be loaded.')}</span>
           <button type="button" className="underline" onClick={() => void refetch()}>{t('erpLinks.retry', 'Retry')}</button>
         </div>

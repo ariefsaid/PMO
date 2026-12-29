@@ -119,7 +119,7 @@ function useApprovalDecision(onDecided?: () => string | void, blocked = false, i
       pending.kind === 'approve'
         ? t('timesheets:approvalQueue.approvedDetail', "{{name}}'s week approved", { name: pending.name })
         : t('timesheets:approvalQueue.returnedDetail', 'Sent back to {{name}} for changes', { name: pending.name });
-    // The reason rides in the transition's existing optional `notes`; the server does not store it yet.
+    // The reason rides in the transition's `notes`; the server stores it as the timesheet's rejection reason and sends it to the person.
     try {
       await mutation.mutateAsync(
         pending.kind === 'return' ? { id: pending.id, notes: reason } : { id: pending.id },
