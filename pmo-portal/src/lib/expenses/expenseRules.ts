@@ -1,4 +1,5 @@
 import type { Role } from '@/src/auth/AuthContext';
+import { APPROVER_ROLES } from '@/src/auth/policy';
 import { mayDecideRoutedApproval, type ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
 import type { AgingBucket, ExpenseClaimRow } from '@/src/lib/db/expenseClaims';
 
@@ -8,8 +9,6 @@ import type { AgingBucket, ExpenseClaimRow } from '@/src/lib/db/expenseClaims';
  */
 export type ExpenseAction = 'submit' | 'reopen' | 'approve' | 'reject' | 'pay' | 'cancel' | 'recordReturn';
 
-/** `holds_spend_approval_authority`: rank ≥ Project Manager (ADR-0070). */
-const APPROVAL_RANK: readonly Role[] = ['Admin', 'Executive', 'Finance', 'Project Manager'];
 /** Pay, cancel an approved record, record a return. */
 const FINANCE_OR_ADMIN: readonly Role[] = ['Admin', 'Finance'];
 
@@ -40,7 +39,7 @@ export function availableExpenseActions(ctx: ExpenseActionContext): ExpenseActio
   const isCustodian = onFloat && ctx.floatCustodianId === userId;
   if (s === 'Draft' && isClaimant) out.push('submit');
   if (s === 'Rejected' && isClaimant) out.push('reopen');
-  if (s === 'Submitted' && !isClaimant && !isCustodian && APPROVAL_RANK.includes(realRole) && mayDecideRoutedApproval(ctx.route, userId, isAdmin)) {
+  if (s === 'Submitted' && !isClaimant && !isCustodian && APPROVER_ROLES.includes(realRole) && mayDecideRoutedApproval(ctx.route, userId, isAdmin)) {
     out.push('approve', 'reject');
   }
   const mayPay = onFloat ? isCustodian : financeOrAdmin;
@@ -73,7 +72,7 @@ interface AwaitingRow {
 export function isAwaitingViewer(row: AwaitingRow, userId: string | null | undefined, realRole: Role | null | undefined): boolean {
   if (!userId || !realRole) return false;
   if (row.claim.status !== 'Submitted' || row.claim.claimant_id === userId) return false;
-  if (!APPROVAL_RANK.includes(realRole)) return false;
+  if (!APPROVER_ROLES.includes(realRole)) return false;
   const route = row.route;
   if (!route || route.route === 'flat') return true;
   if (route.route === 'admin') return realRole === 'Admin';
@@ -86,7 +85,7 @@ export function claimsAwaitingViewer<T extends AwaitingRow>(rows: T[], userId: s
 
 /** The person's own Submitted claim, shown locked in the approvals queue. It never waits for them, so it is not `isAwaitingViewer`. */
 export function ownClaimsForViewer<T extends AwaitingRow>(rows: T[], userId: string | null | undefined, realRole: Role | null | undefined): T[] {
-  if (!userId || !realRole || !APPROVAL_RANK.includes(realRole)) return [];
+  if (!userId || !realRole || !APPROVER_ROLES.includes(realRole)) return [];
   return rows.filter((r) => r.claim.status === 'Submitted' && r.claim.claimant_id === userId);
 }
 

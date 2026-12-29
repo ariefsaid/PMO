@@ -1,4 +1,5 @@
 import type { Role } from '@/src/auth/AuthContext';
+import { APPROVER_ROLES } from '@/src/auth/policy';
 
 /** #1515 — the FE projection of the imprest RPCs (0422-0424). UX ONLY (ADR-0016): the RPCs decide. Money in cents. */
 export type ImprestAction =
@@ -7,12 +8,11 @@ export type ImprestAction =
   | 'submitPlan' | 'reopenPlan' | 'cancelPlan' | 'approvePlan' | 'rejectPlan'
   | 'approveFloatChange' | 'rejectFloatChange';
 
-const APPROVAL_RANK: readonly Role[] = ['Admin', 'Executive', 'Finance', 'Project Manager'];
 const FINANCE_OR_ADMIN: readonly Role[] = ['Admin', 'Finance'];
 
 /** Whether this role can ever decide a site-cash plan or top-up. A role outside it has no row to be shown on "Site cash awaiting you",
  *  so the screens do not read the list for them (the database still decides everything; this only skips a read with no possible row). */
-export const canDecideImprest = (realRole: Role | null | undefined): boolean => Boolean(realRole) && APPROVAL_RANK.includes(realRole as Role);
+export const canDecideImprest = (realRole: Role | null | undefined): boolean => Boolean(realRole) && APPROVER_ROLES.includes(realRole as Role);
 
 /** A money string from an RPC (`'1234.50'`) or number to integer cents; never float arithmetic on money. */
 export function toCents(v: string | number | null | undefined): number {
@@ -102,7 +102,7 @@ export function availablePlanActions(c: PlanCtx): ImprestAction[] {
   if (c.plan.status === 'Draft' && author) out.push('submitPlan');
   if (c.plan.status === 'Rejected' && author) out.push('reopenPlan');
   if (['Draft', 'Submitted', 'Rejected'].includes(c.plan.status) && (author || FINANCE_OR_ADMIN.includes(c.realRole))) out.push('cancelPlan');
-  if (c.plan.status === 'Submitted' && !author && c.userId !== c.custodianId && APPROVAL_RANK.includes(c.realRole) && c.builtInRoleKey !== 'billing_officer') {
+  if (c.plan.status === 'Submitted' && !author && c.userId !== c.custodianId && APPROVER_ROLES.includes(c.realRole) && c.builtInRoleKey !== 'billing_officer') {
     out.push('approvePlan', 'rejectPlan');
   }
   return out;
@@ -121,5 +121,5 @@ export interface FloatChangeCtx {
 export function availableFloatChangeActions(c: FloatChangeCtx): ImprestAction[] {
   if (!c.userId || !c.realRole) return [];
   if (c.change.status !== 'Proposed' || c.userId === c.change.proposed_by || c.userId === c.custodianId) return [];
-  return APPROVAL_RANK.includes(c.realRole) && c.builtInRoleKey !== 'billing_officer' ? ['approveFloatChange', 'rejectFloatChange'] : [];
+  return APPROVER_ROLES.includes(c.realRole) && c.builtInRoleKey !== 'billing_officer' ? ['approveFloatChange', 'rejectFloatChange'] : [];
 }

@@ -17,6 +17,7 @@ const routeTableFile = routeTableIndex === -1
   : resolve(process.argv[routeTableIndex + 1] ?? '');
 const navigationFile = join(appDirectory, 'src/components/shell/navRegistry.ts');
 const rolesFile = join(appDirectory, 'types.ts');
+const policyFile = join(appDirectory, 'src/auth/policy.ts');
 
 const readSource = (path) => ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const appSource = readSource(appFile);
@@ -112,6 +113,9 @@ for (const statement of navSource.statements) {
     if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue;
     if (ts.isArrayLiteralExpression(declaration.initializer)) {
       roleConstants[declaration.name.text] = roleValues(declaration.initializer, roleConstants);
+    } else if (ts.isAsExpression(declaration.initializer) && declaration.initializer.expression.getText(navSource) === 'APPROVER_ROLES') {
+      // #1072: the Approvals entry reads its roles from the one list in policy.ts.
+      roleConstants[declaration.name.text] = roleValues(declarationInitializer(readSource(policyFile), 'APPROVER_ROLES'), roleConstants);
     }
   }
 }
