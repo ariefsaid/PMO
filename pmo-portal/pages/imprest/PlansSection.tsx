@@ -132,7 +132,7 @@ export const PlansSection: React.FC<{ floatId: string; custodianId: string; curr
     >
       {seed && <PlanSeedEditor floatId={floatId} month={month} seed={seed} onDone={(planId) => { if (planId) setOpen(planId); onSeedDone?.(); }} />}
       {usage != null && <div className={listHidden ? 'pb-[var(--panel-inset)]' : undefined}>{usage}</div>}
-      {!listHidden && <div className={cn('px-[var(--panel-inset)] pb-2', usage != null && 'border-t border-border')}>
+      {!listHidden && <div className={cn('mx-[var(--panel-inset)] pb-2', usage != null && 'border-t border-border')}>
         {plans.isPending && <ListState variant="loading" rows={2} />}
         {!plans.isPending && (plans.isError || !plans.data) && (
           <ListState variant="error" title={t('imprest:plan.error', 'Plans could not be loaded.')} onRetry={() => void plans.refetch()} />

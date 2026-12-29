@@ -73,6 +73,12 @@ describe('FR-IMP-071 plans section', () => {
     await user.click(newPlan);
     await waitFor(() => expect(h.m.createPlan.mutateAsync).toHaveBeenCalledWith({ floatId: 'f1', month: '2026-11-01' }));
   });
+  it('#2401 the line between the month plan and the plan list is inset like the row lines', () => {
+    render(<ToastProvider><PlansSection floatId="f1" custodianId="u-cust" currency="IDR" currentMonth="2026-11-01" usage={<p>Month plan</p>} /></ToastProvider>);
+    const line = screen.getByRole('heading', { name: 'All plans' }).closest('.border-t');
+    expect(line).toHaveClass('mx-[var(--panel-inset)]');
+    expect(line).not.toHaveClass('px-[var(--panel-inset)]');
+  });
   it('C21 the empty plans state makes New plan the named primary action', async () => {
     const user = userEvent.setup();
     h.plans = ok({ rows: [], truncated: false });
