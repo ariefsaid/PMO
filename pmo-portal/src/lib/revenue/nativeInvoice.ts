@@ -93,11 +93,11 @@ export function invoiceNet(inv: { amount: number | null; tax_amount: number; tax
   return inv.amount;
 }
 
-/** What the client owes in full, by 0188's rule: an inclusive amount already holds its tax. */
+/** What the client owes in full, by 0188's rule: an inclusive amount already holds its tax. Null when it is not a finite number. */
 export function invoiceGross(inv: { amount: number | null; tax_amount: number; tax_treatment: string }): number | null {
   if (inv.amount == null) return null;
-  if (inv.tax_treatment === 'inclusive') return inv.amount;
-  return Math.round((inv.amount + inv.tax_amount) * 100) / 100;
+  const gross = inv.tax_treatment === 'inclusive' ? inv.amount : Math.round((inv.amount + inv.tax_amount) * 100) / 100;
+  return Number.isFinite(gross) ? gross : null;
 }
 
 /** A submitted/unpaid invoice with a known balance below gross reads "Partly paid". Never stored. */
