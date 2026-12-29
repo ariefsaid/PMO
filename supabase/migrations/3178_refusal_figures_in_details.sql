@@ -1,9 +1,9 @@
--- 3163_refusal_figures_in_details.sql — #2745: the figures of a coded refusal (a date, a quantity, a row number) travel in DETAIL as a
+-- 3178_refusal_figures_in_details.sql — #2745: the figures of a coded refusal (a date, a quantity, a row number) travel in DETAIL as a
 -- JSON object of strings, so the app does not read them out of the English sentence. The sentences stay as they are.
 -- What is refused, for whom and when is unchanged: every condition, SQLSTATE, message and check order is the same. No grant changes.
--- Each body is the one the database held before this file, with only the raise lines changed.
+-- Each body is the one the database held before this file (the submit checks are the ones of 3164), with only the raise lines changed.
 -- Proven by the "#2745" assertions beside each refusal in supabase/tests.
--- Reverse: rollback/3163_refusal_figures_in_details_down.sql
+-- Reverse: rollback/3178_refusal_figures_in_details_down.sql
 
 -- drops: attendance_generate_timesheet(uuid,date) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
 -- drops: attendance_generate_timesheet(uuid,date) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
@@ -1101,113 +1101,59 @@ begin
   return v_n;
 end $function$;
 
--- drops: mrq_submit(uuid,uuid) | "to_char(v_cutoff, 'HH24:MI'), v_earliest using errcode = 'P0001';" | the same refusal, now with its figures in DETAIL
--- drops: mrq_submit(uuid,uuid) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
--- drops: mrq_submit(uuid,uuid) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
--- drops: mrq_submit(uuid,uuid) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
-CREATE OR REPLACE FUNCTION public.mrq_submit(p_request_id uuid, p_client_request_id uuid DEFAULT NULL::uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare
-  v_org uuid; v_uid uuid := auth.uid(); r public.material_requests; v_wo_status public.work_order_status;
-  v_cutoff time; v_tz text; v_earliest date; l record; v_plan numeric; v_src text; v_prior numeric; v_over boolean := false;
-  v_splan numeric; v_sprior numeric;
-  v_round integer; v_steps integer;
+-- The three checks of the material request submit (3164) that name a figure.
+-- drops: mrq_check_cutoff(time,text,date) | "to_char(p_cutoff, 'HH24:MI'), v_earliest using errcode = 'P0001';" | the same refusal, now with its figures in DETAIL
+-- drops: mrq_check_line_plan(integer,numeric,text,numeric,text,numeric) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
+-- drops: mrq_check_line_plan(integer,numeric,text,numeric,text,numeric) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
+-- drops: mrq_check_line_section_plan(integer,uuid,numeric,text,uuid,uuid) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
+create or replace function public.mrq_check_cutoff(p_cutoff time, p_tz text, p_needed_by date) returns void
+  language plpgsql volatile security invoker set search_path = public, pg_temp as $$
+declare v_earliest date;
 begin
-  perform public.assert_not_light();
-  perform public.assert_is_active_member();
-  v_org := public.auth_org_id();
-  perform public.assert_feature_on(v_org, 'stock');
-  select * into r from public.material_requests x where x.id = p_request_id and x.org_id = v_org for update;
-  if not found then raise exception 'MRQ_NOT_FOUND: the request is not in your organisation' using errcode = 'P0001'; end if;
-  if r.created_by <> v_uid then
-    raise exception 'MRQ_NOT_AUTHOR: only the person who raised the request can change or submit it' using errcode = '42501'; end if;
-  if p_client_request_id is not null and exists (
-    select 1 from public.material_request_events e where e.request_id = r.id and e.action = 'submitted'
-      and e.client_request_id = p_client_request_id
-  ) then
-    return;                                                                 -- FR-MRQ-004 replay, including earlier rounds
-  end if;
-  if r.status <> 'draft' then
-    raise exception 'MRQ_NOT_DRAFT: only a draft request can be changed or submitted' using errcode = 'P0001'; end if;
-  select w.status into v_wo_status from public.work_orders w where w.id = r.work_order_id;
-  if v_wo_status not in ('Draft','Issued') then
-    raise exception 'MRQ_WORK_ORDER: the work order is closed or cancelled' using errcode = 'P0001'; end if;
-
-  select s.cutoff_time into v_cutoff from public.material_request_settings s where s.org_id = v_org;
-  select o.default_timezone into v_tz from public.organizations o where o.id = v_org;
-  v_earliest := public.mrq_cutoff_earliest(v_cutoff, v_tz, r.needed_by, now());
+  v_earliest := public.mrq_cutoff_earliest(p_cutoff, p_tz, p_needed_by, now());
   if v_earliest is not null then
     raise exception 'MRQ_CUTOFF: requests for tomorrow close at %; the earliest date you can request is %',
-      to_char(v_cutoff, 'HH24:MI'), v_earliest using errcode = 'P0001', detail = jsonb_build_object('time', to_char(v_cutoff, 'HH24:MI'), 'date', to_char(v_earliest, 'YYYY-MM-DD'))::text;
+      to_char(p_cutoff, 'HH24:MI'), v_earliest using errcode = 'P0001',
+      detail = jsonb_build_object('time', to_char(p_cutoff, 'HH24:MI'), 'date', to_char(v_earliest, 'YYYY-MM-DD'))::text;
   end if;
+end $$;
 
-  -- #3098: the earliest request day is a setting (0 = today allowed). Org-local today, as the cut-off reads it.
-  if r.needed_by < (now() at time zone coalesce(v_tz, 'UTC'))::date
-       + coalesce((select s.min_lead_days from public.material_request_settings s where s.org_id = v_org), 0) then
-    raise exception 'MRQ_NEEDED_BY: the earliest date you can request is %',
-      (now() at time zone coalesce(v_tz, 'UTC'))::date
-        + coalesce((select s.min_lead_days from public.material_request_settings s where s.org_id = v_org), 0) using errcode = 'P0001';
-  end if;
-
-  -- Serialize submissions sharing a work order before reading prior quantities.
-  perform pg_advisory_xact_lock(hashtextextended('mrq-plan:' || r.work_order_id::text, 0));
-  for l in select * from public.material_request_lines x where x.request_id = r.id order by x.line_no for update loop
-    select f.plan_qty, f.plan_source into v_plan, v_src from public.mrq_plan_figure(r.work_order_id, l.item_id) f;
-    v_prior := public.mrq_prior_quantity(r.work_order_id, l.item_id, r.id);
-    if v_prior + l.quantity > v_plan then
-      v_over := true;
-      if l.over_plan_reason is null then                                                               -- mut:over_plan
-        if v_src = 'none' then                                                                         -- mut:no_plan
-          raise exception 'MRQ_NO_PLAN_REASON: line % has no plan yet and needs a reason (1 to 500 characters)', l.line_no
-            using errcode = '23514', detail = jsonb_build_object('line', l.line_no::text)::text;
-        end if;
-        raise exception 'MRQ_OVER_PLAN_REASON: line % is over plan and needs a reason (1 to 500 characters)', l.line_no
-          using errcode = '23514', detail = jsonb_build_object('line', l.line_no::text)::text;
+create or replace function public.mrq_check_line_plan(p_line_no integer, p_quantity numeric, p_reason text, p_plan numeric, p_source text, p_prior numeric) returns boolean
+  language plpgsql volatile security invoker set search_path = public, pg_temp as $$
+begin
+  if p_prior + p_quantity > p_plan then
+    if p_reason is null then                                                                           -- mut:over_plan
+      if p_source = 'none' then                                                                        -- mut:no_plan
+        raise exception 'MRQ_NO_PLAN_REASON: line % has no plan yet and needs a reason (1 to 500 characters)', p_line_no
+          using errcode = '23514', detail = jsonb_build_object('line', p_line_no::text)::text;
       end if;
+      raise exception 'MRQ_OVER_PLAN_REASON: line % is over plan and needs a reason (1 to 500 characters)', p_line_no
+        using errcode = '23514', detail = jsonb_build_object('line', p_line_no::text)::text;
     end if;
-    -- #2576 FR-WOS-015: the section's own allocation, when one is set, is a second check beside the work order's;
-    -- the stricter applies, and both ask for the one existing over-plan reason. A section with no allocation for the
-    -- item is checked against the work order's plan only.
-    v_splan := null; v_sprior := null;
-    if r.section_id is not null then
-      v_splan := public.mrq_section_plan_quantity(r.section_id, l.item_id);
-      if v_splan is not null then
-        v_sprior := public.mrq_section_prior_quantity(r.section_id, l.item_id, r.id);
-        if v_sprior + l.quantity > v_splan then                                                          -- mut:section_plan
-          v_over := true;
-          if l.over_plan_reason is null then
-            raise exception 'MRQ_OVER_PLAN_REASON: line % is over its section''s plan and needs a reason (1 to 500 characters)', l.line_no
-              using errcode = '23514', detail = jsonb_build_object('line', l.line_no::text)::text;
-          end if;
+    return true;
+  end if;
+  return false;
+end $$;
+
+create or replace function public.mrq_check_line_section_plan(p_line_no integer, p_item uuid, p_quantity numeric, p_reason text, p_section uuid, p_request uuid,
+    out o_plan numeric, out o_prior numeric, out o_over boolean) returns record
+  language plpgsql volatile security invoker set search_path = public, pg_temp as $$
+begin
+  o_over := false;
+  if p_section is not null then
+    o_plan := public.mrq_section_plan_quantity(p_section, p_item);
+    if o_plan is not null then
+      o_prior := public.mrq_section_prior_quantity(p_section, p_item, p_request);
+      if o_prior + p_quantity > o_plan then                                                              -- mut:section_plan
+        o_over := true;
+        if p_reason is null then
+          raise exception 'MRQ_OVER_PLAN_REASON: line % is over its section''s plan and needs a reason (1 to 500 characters)', p_line_no
+            using errcode = '23514', detail = jsonb_build_object('line', p_line_no::text)::text;
         end if;
       end if;
     end if;
-    update public.material_request_lines set plan_qty = v_plan, plan_source = v_src, prior_qty = v_prior,
-           section_plan_qty = v_splan, section_prior_qty = v_sprior where id = l.id;
-  end loop;
-
-  perform public.mrq_usage_check(r.id);                                    -- 1332 carried: #2686 warns only; a no-op while both thresholds are unset
-
-  v_round := r.round + 1;
-  insert into public.material_request_steps (org_id, request_id, round, position, role, job_role, label, status)
-  select v_org, r.id, v_round, row_number() over (order by c.position), c.role, c.job_role, c.label, 'waiting'   -- mut:snapshot_job_role
-    from public.approval_chain_steps c
-   where c.org_id = v_org and (not c.only_over_plan or v_over);
-  get diagnostics v_steps = row_count;
-  if v_steps = 0 then
-    raise exception 'MRQ_NO_CHAIN: no approval chain is set up for material requests; ask an Admin' using errcode = 'P0001'; end if;
-  update public.material_request_steps set status = 'open' where request_id = r.id and round = v_round and position = 1;
-  update public.material_requests
-     set status = 'pending', round = v_round, submitted_at = now(), submit_request_id = p_client_request_id,
-         decided_at = null, updated_at = now()
-   where id = r.id;
-  insert into public.material_request_events (org_id, request_id, action, from_status, to_status, actor_id, client_request_id)
-  values (v_org, r.id, 'submitted', 'draft', 'pending', v_uid, p_client_request_id);
-end $function$;
+  end if;
+end $$;
 
 -- drops: mrq_decide_step(uuid,integer,text,text,uuid) | "using errcode = 'P0001';" | the same refusal, now with its figures in DETAIL
 CREATE OR REPLACE FUNCTION public.mrq_decide_step(p_request_id uuid, p_step_position integer, p_decision text, p_reason text DEFAULT NULL::text, p_source_warehouse_id uuid DEFAULT NULL::uuid)
