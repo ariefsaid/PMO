@@ -147,7 +147,7 @@ describe('StockMovementForm', () => {
     expect(quantity.closest('.grid')?.className).toContain('grid-cols-2');
     expect(screen.getByLabelText(/^Date/).closest('.grid')).toBe(screen.getByLabelText(/^Note/).closest('.grid'));
     await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
-    const remove = screen.getAllByRole('button', { name: 'Remove line' })[0];
+    const remove = screen.getByRole('button', { name: 'Remove line 1' });
     // Top right of the line card at every width, beside the item title, as drawn.
     expect(remove.className).toMatch(/(^|\s)absolute(\s|$)/);
     expect(remove.className).not.toContain('sm:absolute');
