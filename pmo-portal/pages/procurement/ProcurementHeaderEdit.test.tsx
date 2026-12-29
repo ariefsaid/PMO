@@ -170,3 +170,27 @@ describe('AC-PROC-002 ProcurementHeaderEdit (Draft-header inline edit)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ProcurementHeaderEdit unsaved work (#2080)', () => {
+  it('Cancel closes an untouched card without a question', async () => {
+    const { onClose } = renderEdit();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Cancel asks before a typed title is dropped; Keep editing keeps it, Discard closes', async () => {
+    const { onClose, onSave } = renderEdit();
+    const title = screen.getByLabelText(/title/i);
+    await userEvent.type(title, ' Q3');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(title).toHaveValue('Welding consumables Q3');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});

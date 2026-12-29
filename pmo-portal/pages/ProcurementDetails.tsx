@@ -249,6 +249,7 @@ const ProcurementDetails: React.FC = () => {
 
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [captureDirty, setCaptureDirty] = useState(false);
+  const [headerDirty, setHeaderDirty] = useState(false);
   const [pendingCaptureLeave, setPendingCaptureLeave] = useState<(() => void) | null>(null);
   const [notesInput, setNotesInput] = useState('');
   const [showCreateGR, setShowCreateGR] = useState(false);
@@ -338,7 +339,7 @@ const ProcurementDetails: React.FC = () => {
   // breadcrumb reads the same context via App.tsx's `contextualListReturnNavigation`.
   const { returnToList } = useListReturn({ list: 'procurement' });
   const guardCaptureLeave = useUnsavedChangesGuard({
-    dirty: captureDirty,
+    dirty: captureDirty || headerDirty,
     guardHistory: true,
     onBlocked: (leave) => setPendingCaptureLeave(() => leave),
   });
@@ -1032,6 +1033,7 @@ const ProcurementDetails: React.FC = () => {
           busy={crud.updateHeader.isPending}
           onError={onMutationError}
           onClose={() => setHeaderEditOpen(false)}
+          onDirtyChange={setHeaderDirty}
           onSave={async (patch) => {
             await crud.updateHeader.mutateAsync(patch);
             toast(
@@ -1322,6 +1324,7 @@ const ProcurementDetails: React.FC = () => {
           const leave = pendingCaptureLeave;
           setPendingCaptureLeave(null);
           setCaptureDirty(false);
+          if (headerDirty) setHeaderEditOpen(false);
           leave?.();
         }}
         onCancel={() => setPendingCaptureLeave(null)}
