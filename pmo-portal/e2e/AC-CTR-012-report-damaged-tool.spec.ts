@@ -78,9 +78,10 @@ test('AC-CTR-012 a field controller reports a damaged tool with a photo; the cre
     await pickComboboxOption(page, page, /^Crew$/, exactly(`${run} crew`), run);
   }
   // On a phone the table is a list of cards, one per tool.
-  const card = page.getByRole('listitem').filter({ hasText: toolName });
+  // The open reports are cards above them and name the tool too: a tool's card is the one that says how many are usable.
+  const card = page.getByRole('listitem').filter({ hasText: toolName }).filter({ hasText: / usable of / });
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await expect(card).toContainText(/Usable\s*6/);
+  await expect(card).toContainText('6 usable of 6');
 
   // 2. Tap 1: report a problem. Tap 2: the photo. Tap 3: send. Damaged is the default kind.
   await card.getByRole('button', { name: 'Report a problem' }).click();
@@ -89,9 +90,8 @@ test('AC-CTR-012 a field controller reports a damaged tool with a photo; the cre
   await expect(visibleToast(page, 'Reported. The equipment coordinator has a task.')).toBeVisible({ timeout: 20_000 });
 
   // 3. The crew screen shows 5 usable and the open report.
-  await expect(card.first()).toContainText(/Damaged\s*1/, { timeout: 15_000 });
-  await expect(card.first()).toContainText(/Usable\s*5/);
-  await expect(page.getByRole('listitem').filter({ hasText: `${toolName} x1` })).toBeVisible();
+  await expect(card).toContainText('5 usable of 6', { timeout: 15_000 });
+  await expect(page.getByRole('listitem').filter({ hasText: `${toolName} x1` })).toContainText('Damaged');
 
   // 4. Goal: the coordinator holds one task and one notification naming the tool.
   if (!admin) throw new Error('AC-CTR-012: no admin client');
