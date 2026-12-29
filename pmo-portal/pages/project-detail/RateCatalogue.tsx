@@ -25,15 +25,15 @@ const Marked: React.FC<{ parts: HighlightPart[] }> = ({ parts }) => (
 
 /**
  * A rate is old when a newer rate for the same location already applies today, the same "in force on a date" rule
- * as `rateAt`. A rate that starts later is neither current nor old. On a page of older rates the newer ones are on
- * the page before, so every rate that has started is old.
+ * as `rateAt`. A rate that starts later is neither current nor old. Only the loaded rows are compared: on the page of
+ * older rates a location whose newer rates are not loaded gets no label, because it may still be the valid one.
  */
-export function oldRates(rates: CatalogueRate[], today: string, olderPage: boolean): Set<CatalogueRate> {
+export function oldRates(rates: CatalogueRate[], today: string): Set<CatalogueRate> {
   const current = new Map<string, string>();
   for (const r of rates) {
     if (r.effective_from <= today && r.effective_from > (current.get(r.variant_id) ?? '')) current.set(r.variant_id, r.effective_from);
   }
-  return new Set(rates.filter((r) => r.effective_from <= today && (olderPage || r.effective_from < (current.get(r.variant_id) ?? ''))));
+  return new Set(rates.filter((r) => r.effective_from <= today && r.effective_from < (current.get(r.variant_id) ?? '')));
 }
 
 interface Paging { projectId: string; search: string; items: number; rates: number }
@@ -115,7 +115,7 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
       cell: (item) => {
         const own = ratesByItem.get(item.id) ?? [];
         if (own.length === 0) return <span className="text-muted-foreground">{t('rateCatalogue.noRate', 'No rate yet')}</span>;
-        const old = oldRates(own, today, olderPage);
+        const old = oldRates(own, today);
         return (
           <span className="block min-w-0 space-y-0.5 text-control">
             {own.map((rate) => (

@@ -92,11 +92,16 @@ describe('SurveyModal document picker (#3851)', () => {
     expect(screen.getByText(/SS-2 · B · Survey sheet · 5 Nov 2026/)).toBeInTheDocument();
   });
 
-  it('shows the chosen sheets of a saved draft, also when a sheet is not in the selectable list any more', () => {
-    open(many(20), { initialDocumentIds: ['d4', 'gone'] });
-    expect(screen.getByLabelText('Sheet 004')).toBeChecked();
-    expect(screen.getByText('Chosen 2 · 1 not matching the search')).toBeInTheDocument();
-    expect(screen.getByTestId('chosen-chip-gone')).toBeInTheDocument();
+  it('shows every chosen sheet as a chip, also one that matches and is ticked in the list', async () => {
+    const { user } = open(many(40));
+    await user.click(screen.getByLabelText('Sheet 003'));
+    await user.click(screen.getByLabelText('Sheet 005'));
+    expect(screen.getByText('Chosen 2')).toBeInTheDocument();
+    expect(screen.getByTestId('chosen-chip-d3')).toBeInTheDocument();
+    expect(screen.getByTestId('chosen-chip-d5')).toBeInTheDocument();
+    await user.type(search(), '005');
+    expect(await screen.findByText('Chosen 2 · 1 not matching the search')).toBeInTheDocument();
+    expect(screen.getAllByTestId(/chosen-chip-/)).toHaveLength(2);
   });
 
   it('shows loading, not the no-documents sentence, while the register is read', () => {

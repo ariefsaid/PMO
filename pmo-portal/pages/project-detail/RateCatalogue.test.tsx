@@ -175,4 +175,22 @@ describe('Rate catalogue: one row per item (#3851)', () => {
     expect(await screen.findByText('Rates could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search by item code or name' })).toHaveValue('x');
   });
+
+  it('on the older-rates page marks a rate old only when a newer started rate of the same location is loaded', async () => {
+    const rate = (variant: string, effective_from: string) => ({ item_id: 'i', variant_id: variant, rate: 100, effective_from });
+    // Remote has many rates (this window holds its 3rd to 5th newest); Coastal has one old rate that is still the valid one.
+    api.listPage.mockImplementation(async (_p: string, _i: number, ratePage: number) => page([weld], ratePage === 0
+      ? [rate('v1', '2026-05-01')]
+      : [rate('v1', '2025-03-01'), rate('v1', '2025-02-01'), rate('v1', '2025-01-01'), rate('v2', '2020-01-01')], 1, ['i']));
+    render(<RateCatalogue projectId="p1" currency="USD" canWrite={false} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Older rates' }));
+    await waitFor(() => expect(api.listPage).toHaveBeenCalledWith('p1', 0, 1, ''));
+    const lines = await screen.findAllByTestId('rate-line');
+    expect(lines).toHaveLength(4);
+    // newest first: v1 2025-03 (newest loaded, no label), v1 2025-02 (old), v1 2025-01 (old), v2 2020 (only rate: no label)
+    expect(within(lines[0]).queryByText('Old')).not.toBeInTheDocument();
+    expect(within(lines[1]).getByText('Old')).toBeInTheDocument();
+    expect(within(lines[2]).getByText('Old')).toBeInTheDocument();
+    expect(within(lines[3]).queryByText('Old')).not.toBeInTheDocument();
+  });
 });

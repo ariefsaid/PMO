@@ -44,8 +44,6 @@ export interface SurveyModalProps {
   /** The register read: while it loads or fails, the form says so and never claims there are no documents. */
   documentsState?: 'ready' | 'loading' | 'error';
   onRetryDocuments?: () => void;
-  /** Sheets already chosen when the form opens (a saved draft), shown even when one is no longer in `documents`. */
-  initialDocumentIds?: string[];
   /** A correction: the confirmed survey it supersedes (its line is fixed). */
   correcting?: { id: string; boqItemId: string } | null;
   today: string;
@@ -59,7 +57,7 @@ const lineOption = (l?: SurveyLineOption) => (l ? { value: l.id, label: l.label,
 interface Person { name: string; company: string; role: string }
 const BLANK: Person = { name: '', company: '', role: '' };
 
-const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents, documentsState = 'ready', onRetryDocuments, initialDocumentIds = [], correcting = null, today, onClose, onSave, onRetryAttachments }) => {
+const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents, documentsState = 'ready', onRetryDocuments, correcting = null, today, onClose, onSave, onRetryAttachments }) => {
   const { t } = useTranslation('survey');
   const refusal = useRefusalText();
   const [boqItemId, setBoqItemId] = useState(correcting?.boqItemId ?? '');
@@ -68,7 +66,7 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
   const [quality, setQuality] = useState('');
   const [note, setNote] = useState('');
   const [people, setPeople] = useState<Person[]>([{ ...BLANK }]);
-  const [docIds, setDocIds] = useState<string[]>(initialDocumentIds);
+  const [docIds, setDocIds] = useState<string[]>([]);
   const [docPage, setDocPage] = useState(1);
   const docSearch = useLocalSearch(documents, DOCUMENT_FIELDS);
   useEffect(() => { setDocPage(1); }, [docSearch.applied]);
@@ -198,9 +196,8 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
                 ? t('form.chosenHidden', 'Chosen {{n}} · {{m}} not matching the search', { n: formatNumberWhole(docIds.length), m: formatNumberWhole(hidden.length) })
                 : t('form.chosen', 'Chosen {{n}}', { n: formatNumberWhole(docIds.length) })}
             </p>
-            {hidden.length > 0 && (
               <ul className="flex flex-wrap gap-2">
-                {hidden.map((id) => {
+                {docIds.map((id) => {
                   const d = known.get(id);
                   const name = d?.title ?? t('form.unlisted', 'Document no longer in the list');
                   return (
@@ -211,7 +208,6 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
                   );
                 })}
               </ul>
-            )}
           </div>
         )}
         {total === 0 ? (
