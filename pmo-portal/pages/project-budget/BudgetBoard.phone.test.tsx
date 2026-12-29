@@ -30,4 +30,13 @@ describe('BudgetBoard on a phone', () => {
       expect(amount).toHaveClass('px-1.5', '-ml-1.5');
     }
   });
+
+  it('#2426 wraps a long category name instead of cutting it', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
+    render(<MemoryRouter><BudgetBoard {...props} rows={[row({ name: 'Perjalanan & akomodasi' }), row({ id: 'rest', name: 'Not split by category', openable: false })]} /></MemoryRouter>);
+    for (const name of ['Perjalanan & akomodasi', 'Not split by category']) {
+      expect(screen.getByText(name)).toHaveClass('break-words');
+      expect(screen.getByText(name)).not.toHaveClass('truncate');
+    }
+  });
 });

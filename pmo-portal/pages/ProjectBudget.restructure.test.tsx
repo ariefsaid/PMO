@@ -153,7 +153,7 @@ const draft = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const queryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-const RouteSearch = () => <output data-testid="route-search">{useLocation().search}</output>;
+const RouteSearch = () => { const { pathname, search } = useLocation(); return <><output data-testid="route-path">{pathname}</output><output data-testid="route-search">{search}</output></>; };
 const renderPage = (initialEntries: string[] = ['/projects/p-1/budget']) => render(
   <FinanceI18nTestProvider>
     <QueryClientProvider client={queryClient()}>
@@ -767,6 +767,33 @@ describe('ProjectBudget rulings (C4/C5/C6/F11/B1/L12)', () => {
     expect(screen.getByRole('row', { name: /Uncategorized/ })).toHaveTextContent('Not budgeted');
     expect(screen.queryByText(/Unavailable|unavailable$/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Author unavailable/)).not.toBeInTheDocument();
+  });
+
+  it.each([['its name', 'button'], ['the row', 'row']])('#2426 activating the Uncategorized row by %s opens the project purchases without a category', async (_case, target) => {
+    state.versions.data = [active() as unknown as BudgetVersionWithItems];
+    state.position.rows = [{ category: 'Labor', budget: 100, actual: 35 }];
+    state.procurements.data = [{ status: 'Ordered', budget_category: null, approved_total_value: 40, total_value: 40, currency: 'USD' }];
+    renderPage();
+    const row = screen.getByRole('row', { name: /Uncategorized/ });
+    const name = within(row).getByRole('button', { name: 'See the purchases without a category' });
+    await userEvent.click(target === 'row' ? within(row).getByText('Not budgeted') : name);
+    expect(screen.getByTestId('route-path')).toHaveTextContent('/projects/p-1/procurement');
+    expect(screen.getByTestId('route-search')).toHaveTextContent('?category=none');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['no purchase lacks a category', { status: 'Ordered', budget_category: 'Labor' }],
+    ['the only purchase without a category is not ordered yet', { status: 'Draft', budget_category: null }],
+  ])('#2426 the Uncategorized row keeps its own records when %s', async (_case, purchase) => {
+    state.versions.data = [active() as unknown as BudgetVersionWithItems];
+    state.position.rows = [{ category: 'Labor', budget: 100, actual: 35 }];
+    Object.assign(state.position, { uncategorized: { amount: 300 } });
+    state.procurements.data = [{ ...purchase, approved_total_value: 40, total_value: 40, currency: 'USD' }];
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Open Uncategorized budget details' }));
+    expect(screen.getByTestId('route-path')).toHaveTextContent('/projects/p-1/budget');
+    expect(screen.getByRole('dialog', { name: 'Uncategorized' })).toBeInTheDocument();
   });
 
   it('L12: the Committed tile is the same shared total the Overview shows, Uncategorized included', () => {

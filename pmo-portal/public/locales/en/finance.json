@@ -647,6 +647,7 @@
       "spentExcludes_other": "Excludes {{count}} unmapped categories",
       "projectTeam": "Project team",
       "openCategory": "Open {{category}} budget details",
+      "openUncategorizedPurchases": "See the purchases without a category",
       "versionAuthorSource": "Version author and creation date. Category-level ownership and line update time are not recorded.",
       "versionAuthor": "Version author: {{author}}",
       "versionCreated": "Version created {{date}}",
