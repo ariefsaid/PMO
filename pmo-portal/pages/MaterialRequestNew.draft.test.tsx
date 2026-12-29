@@ -119,6 +119,14 @@ describe('an unsaved new material request survives an interruption', () => {
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
+  it('a deliberate discard removes the copy, so the discarded request is not offered again (#3570)', async () => {
+    render(form());
+    await startRequest();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
   it('a sign-out removes the copy, and a copy from an earlier sign-in is never offered', async () => {
     const first = render(form());
     await startRequest();

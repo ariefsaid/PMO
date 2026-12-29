@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   preload: vi.fn(),
   note: vi.fn(),
   subscribe: vi.fn(),
+  watchSignOut: vi.fn(),
 }));
 vi.mock('./App', () => ({
   RoutedApp: () => <main>Routed app</main>,
@@ -12,6 +13,7 @@ vi.mock('./App', () => ({
   preloadForPath: state.preload,
 }));
 vi.mock('./src/lib/pwa', () => ({ noteNavigation: state.note }));
+vi.mock('./src/lib/formDraft/store', () => ({ watchSignOutForFormDrafts: state.watchSignOut }));
 
 it('checks for updates only when the pathname changes', async () => {
   window.history.replaceState({}, '', '/projects');
@@ -26,4 +28,10 @@ it('checks for updates only when the pathname changes', async () => {
   onNavigate({ location: { pathname: '/approvals' } });
   expect(state.note).toHaveBeenCalledTimes(1);
   window.history.replaceState({}, '', '/');
+});
+
+it('removes kept forms at sign-out from the start, whatever screen the person is on (#3570)', async () => {
+  vi.resetModules();
+  await import('./startupApp');
+  expect(state.watchSignOut).toHaveBeenCalledTimes(1);
 });
