@@ -126,7 +126,7 @@ describe('SectionMaterialModal (FR-WOS-013)', () => {
   });
 
   it('AC-WOS-008 a figure above the plan is refused by the database and the screen says so in plain words', async () => {
-    h.set.mockRejectedValue(Object.assign(new Error('WOS_ALLOCATION_CAP: the allocations would be 110.000 against a work-order plan of 100.000'), { code: '23514' }));
+    h.set.mockRejectedValue(Object.assign(new Error('WOS_ALLOCATION_CAP: the allocations would be 110.000 against a work-order plan of 100.000'), { code: '23514', details: '{"total":"110.000","plan":"100.000"}' }));
     await mount();
     await pickItem(/Cable/);
     await userEvent.type(screen.getByLabelText('Planned quantity'), '110');

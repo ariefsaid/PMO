@@ -20,12 +20,12 @@ describe('opening stock refusals', () => {
       expect(cat[`${code}_figures`].endsWith('.')).toBe(true);
     }
   });
-  it('AC-OSH-015 a refusal that names a row reads its number from the database text', () => {
-    expect(parseRefusal({ message: 'OPN_OVER_ISSUE: row 7' })?.values).toEqual({ row: '7' });
-    expect(parseRefusal({ message: 'STK_ZERO_COST: row 3' })?.values).toEqual({ row: '3' });
+  it('AC-OSH-015 a refusal that names a row reads its number from the details', () => {
+    expect(parseRefusal({ message: 'OPN_OVER_ISSUE: row 7', details: '{"row":"7"}' })?.values).toEqual({ row: '7' });
+    expect(parseRefusal({ message: 'STK_ZERO_COST: row 3', details: '{"row":"3"}' })?.values).toEqual({ row: '3' });
   });
   it('AC-OSH-015 the screen shows the row sentence when a row is named, and the plain sentence for the table cell', () => {
-    expect(refusalText({ message: 'OPN_OVER_ISSUE: row 7' }, tReal).headline).toMatch(/^Row 7: this out row is larger/);
+    expect(refusalText({ message: 'OPN_OVER_ISSUE: row 7', details: '{"row":"7"}' }, tReal).headline).toMatch(/^Row 7: this out row is larger/);
     expect(refusalText({ message: 'OPN_OVER_ISSUE: ' }, tReal).headline).toMatch(/^This out row is larger/);
   });
 });

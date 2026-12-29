@@ -69,7 +69,7 @@ delete from org_imprest_settings where org_id = '15150000-0000-0000-0000-0000000
 set local role authenticated;
 select pg_temp.act_as('15150000-0000-0000-0000-0000000000a1');
 select throws_like($$ select establish_imprest_float('15150000-0000-0000-0000-0000000000c3', '15150000-0000-0000-0000-0000000000a3', 10000000) $$,
-  '%procurement limit%', 'AC-IMP-001 no procurement limit: establishing a float is refused naming the limit');
+  'IMP_LIMIT_MISSING:%procurement limit%', 'AC-IMP-001 no procurement limit: establishing a float is refused naming the limit');
 select lives_ok($$ select set_imprest_procurement_limit(2000000) $$, 'AC-IMP-001 an Admin sets the procurement limit');
 select isnt((select establish_imprest_float('15150000-0000-0000-0000-0000000000c3', '15150000-0000-0000-0000-0000000000a3', 10000000)), null,
   'AC-IMP-001 a Finance custodian: the float is established');

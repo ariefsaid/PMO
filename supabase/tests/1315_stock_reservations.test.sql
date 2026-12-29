@@ -6,6 +6,14 @@
 begin;
 create extension if not exists pgtap;
 select * from no_plan();
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency, default_timezone) values ('26930000-0000-0000-0000-00000000000a', 'RSV Org', 'IDR', 'UTC'), ('26930000-0000-0000-0000-00000000000b', 'RSV Other Org', 'IDR', 'UTC');
 -- reservations are on by default now; these cases start from organisations that switched them off
@@ -81,6 +89,7 @@ select is(rsv_t_n($$ select count(*) from stock_reservation_events $$), 1::bigin
 
 -- AC-RSV-002
 select throws_ok($$ select reserve_stock('26930000-0000-0000-0000-000000000402', '26930000-0000-0000-0000-000000001001', '26930000-0000-0000-0000-000000002002', 7) $$, 'P0001', 'RSV_EXCEEDS_FREE: only 6 is free at this location', 'AC-RSV-002 7 of 6 free is refused');
+select is(pg_temp.refusal_figures($$ select reserve_stock('26930000-0000-0000-0000-000000000402', '26930000-0000-0000-0000-000000001001', '26930000-0000-0000-0000-000000002002', 7) $$), '{"n": "6"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select is(rsv_t_n($$ select count(*) from stock_reservations $$), 1::bigint, 'AC-RSV-002 and nothing is written');
 select lives_ok($$ select reserve_stock('26930000-0000-0000-0000-000000000402', '26930000-0000-0000-0000-000000001001', '26930000-0000-0000-0000-000000002002', 3) $$, 'AC-RSV-002 3 for B is fine');
 select lives_ok($$ select reserve_stock('26930000-0000-0000-0000-000000000402', '26930000-0000-0000-0000-000000001001', '26930000-0000-0000-0000-000000002002', 3) $$, 'AC-RSV-002 a second 3 for B is fine (3 free)');
@@ -98,6 +107,7 @@ select is(release_reservation((select id from stock_reservations where work_orde
 select is(rsv_t_res('26930000-0000-0000-0000-000000000402'), '6.000/0.000/2.000/active', 'AC-RSV-006 a partial release leaves the rest active');
 select is(rsv_t_free('free_qty'), '2', 'AC-RSV-006 the released 2 are free again');
 select throws_ok($$ select release_reservation((select id from stock_reservations where work_order_id = '26930000-0000-0000-0000-000000000402'), 5, 'too much') $$, 'P0001', 'RSV_EXCEEDS_REMAINING: only 4 remains on this reservation', 'AC-RSV-006 more than remains is refused');
+select is(pg_temp.refusal_figures($$ select release_reservation((select id from stock_reservations where work_order_id = '26930000-0000-0000-0000-000000000402'), 5, 'too much') $$), '{"n": "4"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select throws_ok($$ select release_reservation((select id from stock_reservations where work_order_id = '26930000-0000-0000-0000-000000000402'), 1, null) $$, 'P0001', 'RSV_INVALID: a release needs a reason (1 to 500 characters)', 'AC-RSV-006 a release needs a reason');
 select lives_ok($$ select reserve_stock('26930000-0000-0000-0000-000000000402', '26930000-0000-0000-0000-000000001001', '26930000-0000-0000-0000-000000002002', 1) $$, 'AC-RSV-005 a planner reserves');
 select rsv_as('26930000-0000-0000-0000-0000000000a1');

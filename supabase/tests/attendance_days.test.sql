@@ -7,7 +7,15 @@
 -- Dates are relative to the organisation's today because the back-date window is.
 begin;
 create extension if not exists pgtap;
-select plan(26);
+select plan(28);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 -- #2617: "today" is the organisation's local date (the function under test uses it), so the fixtures use it too.
 create or replace function pg_temp.today() returns date language sql stable as $$
   select public.equipment_org_today('25280000-0000-0000-0000-00000000010a')
@@ -115,6 +123,8 @@ select throws_ok($$ select attendance_record('25280000-0000-0000-0000-0000000014
   '[{"worker_id": "25280000-0000-0000-0000-000000001f02", "status": "present", "hours": 17}]') $$,
   '23514', 'ATT_DAY_CEILING: this person already has 8.00 hours on ATT WO one that day; a day holds at most 24',
   'AC-CRW-007 17 more hours on work order two the same day are refused, naming the other work order');
+select is(pg_temp.refusal_figures($$ select attendance_record('25280000-0000-0000-0000-000000001402', pg_temp.d('today'), 'roster_tick',
+  '[{"worker_id": "25280000-0000-0000-0000-000000001f02", "status": "present", "hours": 17}]') $$), '{"hours": "8.00", "workOrder": "ATT WO one"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select is(attendance_record('25280000-0000-0000-0000-000000001402', pg_temp.d('today'), 'roster_tick',
   '[{"worker_id": "25280000-0000-0000-0000-000000001f02", "status": "present", "hours": 16}]'), 1,
   'AC-CRW-007 16 more hours fit the day');
@@ -155,6 +165,8 @@ select throws_ok(format($$ select attendance_record('25280000-0000-0000-0000-000
   '[{"worker_id": "25280000-0000-0000-0000-000000001f01", "status": "present", "hours": 8}]') $$, pg_temp.d('too_old')),
   '23514', 'ATT_DATE_WINDOW: the earliest date open for attendance is ' || to_char(pg_temp.d('earliest'), 'YYYY-MM-DD'),
   'AC-CRW-013 a date beyond the back-date limit is refused, naming the earliest allowed date');
+select is(pg_temp.refusal_figures(format($$ select attendance_record('25280000-0000-0000-0000-000000001401', %L, 'roster_tick',
+  '[{"worker_id": "25280000-0000-0000-0000-000000001f01", "status": "present", "hours": 8}]') $$, pg_temp.d('too_old'))), jsonb_build_object('date', to_char(pg_temp.d('earliest'), 'YYYY-MM-DD')), '#2745 the figures of this refusal are in its details');
 
 -- AC-CRW-014: an Engineer who controls no crew cannot record and reads only their own records.
 select pg_temp.act_as('25280000-0000-0000-0000-0000000001a6');

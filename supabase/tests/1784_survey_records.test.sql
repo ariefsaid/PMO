@@ -6,7 +6,15 @@
 --   confirm_survey: delete the superseded_at update ........ 'AC-SCR-005 the corrected record no longer counts'
 begin;
 create extension if not exists pgtap;
-select plan(58);
+select plan(59);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 create function pg_temp.err(q text) returns text language plpgsql as $f$ begin execute q; return null; exception when others then return sqlerrm; end $f$;
 
 insert into organizations(id,name,built_in_roles_enabled) values ('17840000-0000-0000-0000-000000000001','Svy Org A',true),('17840000-0000-0000-0000-000000000002','Svy Org B',true);
@@ -140,6 +148,7 @@ select ok((select basis='surveyed' and ceiling=6 from work_order_line_headroom('
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"17840000-0000-0000-0000-000000000012","role":"authenticated"}';
 select alike(pg_temp.err($q$select create_progress_claim('17840000-0000-0000-0000-000000000021','progress',p_work_order_id=>'17840000-0000-0000-0000-000000000031',p_lines=>'[{"boq_item_id":"17840000-0000-0000-0000-000000000041","quantity":6.001}]'::jsonb)$q$), 'CLM_OVER_CAP:%surveyed%', 'AC-SCR-007 on block a claim over the surveyed quantity is refused');
+select is(pg_temp.refusal_figures($q$select create_progress_claim('17840000-0000-0000-0000-000000000021','progress',p_work_order_id=>'17840000-0000-0000-0000-000000000031',p_lines=>'[{"boq_item_id":"17840000-0000-0000-0000-000000000041","quantity":6.001}]'::jsonb)$q$), '{"headroom": "6"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select lives_ok($q$select create_progress_claim('17840000-0000-0000-0000-000000000021','progress',p_work_order_id=>'17840000-0000-0000-0000-000000000031',p_lines=>'[{"boq_item_id":"17840000-0000-0000-0000-000000000041","quantity":6}]'::jsonb)$q$, 'AC-SCR-007 a claim at the surveyed quantity is created');
 reset role;
 -- AC-SCR-008 another organisation

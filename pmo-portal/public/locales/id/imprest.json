@@ -112,8 +112,7 @@
     "submit": "Tetapkan kas lapangan",
     "subtitle": "Kas lapangan adalah uang tunai yang dipegang di lokasi oleh satu pemegang kas untuk satu proyek.",
     "title": "Tetapkan kas lapangan",
-    "toast": "Kas lapangan ditetapkan",
-    "needsLimit": "Kas lapangan belum bisa ditetapkan: organisasi belum punya batas kas lapangan. Admin mengaturnya di Administrasi, Persetujuan pengeluaran, Aturan pembelian."
+    "toast": "Kas lapangan ditetapkan"
   },
   "exception": {
     "admin": "Ini di luar rencana kas lapangan yang disetujui. Tidak ada penyetuju senior yang dapat bertindak, jadi Admin yang memutuskan.",

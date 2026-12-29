@@ -8,7 +8,15 @@
 -- Every denial asserts the errcode AND the message.
 begin;
 create extension if not exists pgtap;
-select plan(88);
+select plan(89);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 -- ── Fixtures: org A (several roles), org B (another tenant). Written as the table owner. ─────────────────
 insert into organizations (id, name, default_currency) values
@@ -266,6 +274,8 @@ select pg_temp.act_as('25190000-0000-0000-0000-0000000000a2');
 select throws_ok($$ select public.set_shared_cost_split('25190000-0000-0000-0000-0000000000d1',
                     '[{"work_order_id":"25190000-0000-0000-0000-000000000401","percent":"50"},{"work_order_id":"25190000-0000-0000-0000-000000000402","percent":"49.9999"}]') $$,
   '23514', 'WPVA_SPLIT_SUM: the percentages add up to 99.9999, not 100', 'AC-WPVA-006 a split not summing to 100 is refused');
+select is(pg_temp.refusal_figures($$ select public.set_shared_cost_split('25190000-0000-0000-0000-0000000000d1',
+                    '[{"work_order_id":"25190000-0000-0000-0000-000000000401","percent":"50"},{"work_order_id":"25190000-0000-0000-0000-000000000402","percent":"49.9999"}]') $$), '{"sum": "99.9999"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select throws_ok($$ select public.set_shared_cost_split('25190000-0000-0000-0000-0000000000d1',
                     '[{"work_order_id":"25190000-0000-0000-0000-000000000401","percent":"100"}]') $$,
   '23514', 'WPVA_SPLIT_WORK_ORDERS: the split names every live work order of this project, and only those', 'a split missing a live work order is refused');
