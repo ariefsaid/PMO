@@ -48,6 +48,8 @@
   },
   "validation": {
     "generic": "The view is not valid yet. Review the panels and save again.",
+    "panelNamed": "Check panel {{number}} ({{type}}). {{problem}}",
+    "panel": "Check panel {{number}}. {{problem}}",
     "unknownEntity": "A panel asks for a data source the app does not have. Open that panel and choose an existing data source.",
     "unknownColumn": "A panel uses a column the app does not have. Open that panel and choose an existing column.",
     "unknownOp": "A filter compares in a way the app does not support. Open that filter and choose another comparison.",

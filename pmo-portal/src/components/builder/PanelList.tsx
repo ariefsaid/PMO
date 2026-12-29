@@ -5,6 +5,7 @@ import React from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { panelLabels } from '@/src/lib/viewspec/panelLabels';
 import type { PanelSpec } from '@/src/lib/viewspec/types';
 
 export interface PanelListProps {
@@ -15,7 +16,6 @@ export interface PanelListProps {
   onMoveDown: (index: number) => void;
 }
 
-const panelLabels: Record<string, string> = { StatTiles: 'Summary figures', KPITile: 'Key figure', DataTable: 'Table', Funnel: 'Pipeline', StatusBarChart: 'Bar chart', ProgressBar: 'Progress' };
 function panelSummary(p: PanelSpec, t: TFunction): string {
   const cols = p.querySpec.select.slice(0, 3).map(field => t('viewBuilder:fieldLabels.' + field, field === 'id' ? 'Reference' : field.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()))).join(', ');
   const more = p.querySpec.select.length > 3 ? ` +${p.querySpec.select.length - 3}` : '';

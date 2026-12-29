@@ -48,6 +48,8 @@
   },
   "validation": {
     "generic": "Tampilan ini belum valid. Periksa panel lalu simpan lagi.",
+    "panelNamed": "Periksa panel {{number}} ({{type}}). {{problem}}",
+    "panel": "Periksa panel {{number}}. {{problem}}",
     "unknownEntity": "Ada panel yang meminta sumber data yang tidak ada di aplikasi. Buka panel itu dan pilih sumber data yang ada.",
     "unknownColumn": "Ada panel yang memakai kolom yang tidak ada di aplikasi. Buka panel itu dan pilih kolom yang ada.",
     "unknownOp": "Ada filter yang memakai perbandingan yang tidak didukung aplikasi. Buka filter itu dan pilih perbandingan lain.",
