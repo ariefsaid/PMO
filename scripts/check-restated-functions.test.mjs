@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  FLOOR, analyze, listMigrations, parseDefinitions, readMigrations, selfTestProblems,
+  FLOOR, SIGNATURE_FLOOR, analyze, listMigrations, parseDefinitions, readMigrations, selfTestProblems,
 } from './check-restated-functions.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -173,8 +173,60 @@ test('two overloads of one name are compared separately, and a new overload is n
   assert.deepEqual([...problems], []);
 });
 
+/** The restatement that changes the parameters: the old signature is dropped, the new one is created. */
+const resigned = (body, { drop = 'uuid', marker = null } = {}) => [
+  `drop function if exists public.demo_fn(${drop});`,
+  migration(body, { args: 'p_id uuid, p_note text default null', marker }),
+].join('\n');
+
+test('a restatement under a new signature keeps the lines of the signature it drops', () => {
+  const before = "begin\n  if p_id is null then raise exception 'no id'; end if;\n  return true;\nend;";
+  const old = [SIGNATURE_FLOOR - 1, migration(before)];
+  const dropped = analyze(files([old, [SIGNATURE_FLOOR, resigned('begin\n  return true;\nend;')]]));
+  assert.equal(dropped.problems.length, 1);
+  assert.match(dropped.problems[0], /demo_fn\(uuid,text\) drops 1 line/);
+  assert.match(dropped.problems[0], /no id/);
+  const kept = analyze(files([old, [SIGNATURE_FLOOR, resigned(before)]]));
+  assert.deepEqual([...kept.problems], []);
+  assert.equal(kept.checked, 1);
+  const marker = `demo_fn(uuid,text) | "if p_id is null then raise exception 'no id'; end if;" | the caller checks it`;
+  const named = analyze(files([old, [SIGNATURE_FLOOR, resigned('begin\n  return true;\nend;', { marker })]]));
+  assert.deepEqual([...named.problems], []);
+  assert.equal(named.exemptions.length, 1);
+});
+
+test('a new signature is compared with the overload the file drops, not with one that stays', () => {
+  const entries = files([
+    [SIGNATURE_FLOOR - 2, migration('begin\n  perform 1;\n  return true;\nend;')],
+    [SIGNATURE_FLOOR - 1, migration('begin\n  return false;\nend;', { args: 'p_code text' })],
+    [SIGNATURE_FLOOR, resigned('begin\n  return true;\nend;')],
+  ]);
+  const { problems } = analyze(entries);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /perform 1/);
+  assert.doesNotMatch(problems[0], /return false/);
+});
+
+test('a dropped signature spelled another way falls back to the newest definition of the name', () => {
+  const { problems } = analyze(files([
+    [SIGNATURE_FLOOR - 1, migration('begin\n  perform 1;\n  return true;\nend;', { args: 'p_at timestamptz' })],
+    [SIGNATURE_FLOOR, resigned('begin\n  return true;\nend;', { drop: 'timestamp with time zone' })],
+  ]));
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /perform 1/);
+});
+
+test('a signature change below its own floor is history', () => {
+  const { problems } = analyze(files([
+    [FLOOR, migration('begin\n  perform 1;\n  return true;\nend;')],
+    [SIGNATURE_FLOOR - 1, resigned('begin\n  return true;\nend;')],
+  ]));
+  assert.deepEqual([...problems], []);
+});
+
 test('the floor is the first migration written with the rule in place', () => {
   assert.equal(FLOOR, 1490);
+  assert.equal(SIGNATURE_FLOOR, 3149);
 });
 
 test('readMigrations orders by number and ignores the rollback directory', () => {
