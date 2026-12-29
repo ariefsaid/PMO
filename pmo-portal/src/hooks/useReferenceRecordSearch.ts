@@ -4,8 +4,8 @@ import { useAuth } from '@/src/auth/useAuth';
 import { can } from '@/src/auth/policy';
 import { searchRecordReferencesRepository } from '@/src/lib/repositories/recordReferenceSearch';
 
-const REFERENCE_QUERY_MIN_LENGTH = 2;
-const REFERENCE_QUERY_MAX_LENGTH = 120;
+export const REFERENCE_QUERY_MIN_LENGTH = 2;
+export const REFERENCE_QUERY_MAX_LENGTH = 120;
 
 /** Query-specific read for palette references, bounded by the caller's real role and tenant. */
 export function useReferenceRecordSearch(query: string, opts: { enabled: boolean }) {
