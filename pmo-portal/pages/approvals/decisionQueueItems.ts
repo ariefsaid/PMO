@@ -546,3 +546,26 @@ export function paginateDecisionQueueItems(
   const to = slice.length === 0 ? 0 : start + slice.length;
   return { page, pageSize: safeSize, pageCount, total, from, to, items: slice };
 }
+
+export interface DecisionQueueGroup {
+  /** Null for the person's own claims, which follow the groups under no line. */
+  urgency: Urgency | null;
+  items: DecisionQueueItem[];
+  /** Every item of this urgency in the filtered list, on any page. */
+  total: number;
+  /** The page starts inside this group. */
+  continued: boolean;
+}
+
+/** The page's rows cut at each change of urgency. The order is the queue's own, so each urgency is one run. */
+export function groupDecisionQueuePage(page: readonly DecisionQueueItem[], all: readonly DecisionQueueItem[]): DecisionQueueGroup[] {
+  const groups: DecisionQueueGroup[] = [];
+  for (const item of page) {
+    const urgency = item.own ? null : item.urgency;
+    const current = groups[groups.length - 1];
+    if (current && current.urgency === urgency) { current.items.push(item); continue; }
+    const same = urgency === null ? [] : all.filter((entry) => !entry.own && entry.urgency === urgency);
+    groups.push({ urgency, items: [item], total: same.length, continued: same.length > 0 && same[0].key !== item.key });
+  }
+  return groups;
+}

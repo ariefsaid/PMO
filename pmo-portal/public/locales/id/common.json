@@ -651,8 +651,7 @@
     "caughtUp": {
       "and": "dan",
       "noKinds": "persetujuan",
-      "sub": "Tidak ada {{kinds}} menunggu di PMO. Dokumen ERPNext disetujui di ERPNext.",
-      "title": "Tidak ada yang menunggu Anda."
+      "sub": "Tidak ada {{kinds}} menunggu di PMO. Dokumen ERPNext disetujui di ERPNext."
     },
     "employeeLinks": {
       "uxs30": {

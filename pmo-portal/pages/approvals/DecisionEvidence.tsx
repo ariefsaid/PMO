@@ -15,7 +15,7 @@ export const DecisionEvidenceFacts: React.FC<{ item: FactsItem }> = ({ item }) =
   const age = item.ageDays === null
     ? '—'
     : item.ageDays === 0
-      ? t('row.today', 'Today')
+      ? t('row.underDay', 'Under 1 day')
       : t('row.waitingDays', { count: item.ageDays, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' });
   const since = item.createdAt ? formatDay(item.createdAt) : '—';
   const facts: Array<{ label: string; value: React.ReactNode; testId?: string }> = [

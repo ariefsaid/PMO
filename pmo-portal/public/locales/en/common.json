@@ -651,8 +651,7 @@
     "caughtUp": {
       "and": "and",
       "noKinds": "approvals",
-      "sub": "No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.",
-      "title": "Nothing is waiting on you."
+      "sub": "No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext."
     },
     "employeeLinks": {
       "uxs30": {
