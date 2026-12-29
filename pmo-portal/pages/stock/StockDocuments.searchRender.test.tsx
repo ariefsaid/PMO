@@ -58,14 +58,16 @@ describe('StockDocuments — typing in the search (#2478)', () => {
     expect(await screen.findByText('ISS-60')).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByText('East store')).toHaveLength(25)); // The first rows show first, the rest right after.
 
+    const since = tableProbe.renders.length;
     const typed = await typeKeystrokes(input, 'West');
 
     console.info(`[perf #2478] 4 keystrokes (60 stock documents): firstRenderPaints=${JSON.stringify(typed.firstRenderPaints)} burst=${JSON.stringify(paints(typed.renders))}`);
     // No keystroke's urgent render runs the filter or paints a row.
-    expect(typed.firstRenderKeptRows).toEqual([true, true, true, true]);
-    expect(typed.firstRenderPaints).toEqual([0, 0, 0, 0]);
-    // The deferred renders apply the filter.
-    expect(typed.renders.some((tableRender) => !tableRender.sameRows)).toBe(true);
+    // #2079: the search box holds the typed text, so a key may cause no table render at all (-1).
+    expect(typed.firstRenderPaints.every((painted) => painted <= 0)).toBe(true);
+    await waitFor(() => expect(document.body.textContent?.includes('East store')).toBe(false), { timeout: 5_000 });
+    // The renders after typing settles apply the filter.
+    expect(tableProbe.renders.slice(since).some((tableRender) => !tableRender.sameRows)).toBe(true);
     expect(input).toHaveValue('West');
     expect(screen.getAllByText('West store')).toHaveLength(30);
     expect(screen.queryByText('East store')).not.toBeInTheDocument();

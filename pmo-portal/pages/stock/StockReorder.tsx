@@ -1,7 +1,7 @@
 import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useReducer, useState } from 'react';
 import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
@@ -46,7 +46,7 @@ const StockReorder: React.FC = () => {
   const canEdit = may('edit', 'reorderLevel', { record: { viewOnly: realRole !== effectiveRole } });
 
   const { canRequest, request: requestPurchase } = useRequestPurchase();
-  const { values: filters, setFilters } = useUrlFilters(['item', 'warehouse']);
+  const { values: filters, setFilters } = useUrlFilters(['item', 'warehouse', 'q']);
   const itemId = filters.item;
   const warehouseId = filters.warehouse;
   const [editing, setEditing] = useState(false);
@@ -56,7 +56,8 @@ const StockReorder: React.FC = () => {
   const [pendingLeave, setPendingLeave] = useState<{ leave: () => void; stay: () => void } | null>(null);
   const [formErrors, setFormErrors] = useState<{ level?: string; quantity?: string }>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
-  const [search, setSearch] = useState('');
+  const search = filters.q;
+  const [searchResetKey, resetSearchBox] = useReducer((n: number) => n + 1, 0);
   const [group, setGroup] = useState<'none' | 'warehouse'>('none');
   const [clearTarget, setClearTargetRaw] = useState<ClearTarget | null>(null);
   const setClearTarget = (target: ClearTarget | null) => { setSubmitError(null); setClearTargetRaw(target); };
@@ -77,8 +78,8 @@ const StockReorder: React.FC = () => {
   const dirty = editing && editBaseline !== null && (level !== editBaseline.level || quantity !== editBaseline.quantity);
   const holdLeave = useCallback((leave: () => void, stay: () => void) => setPendingLeave({ leave, stay }), []);
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: holdLeave });
-  const pick = (nextItem: string, nextWarehouse: string, after?: () => void) => {
-    const apply = () => { setFilters({ item: nextItem, warehouse: nextWarehouse }); setEditing(false); setEditBaseline(null); setSubmitError(null); setFormErrors({}); after?.(); };
+  const pick = (nextItem: string, nextWarehouse: string, after?: () => void, nextSearch = search) => {
+    const apply = () => { setFilters({ item: nextItem, warehouse: nextWarehouse, q: nextSearch }); setEditing(false); setEditBaseline(null); setSubmitError(null); setFormErrors({}); after?.(); };
     if (dirty && (after !== undefined || nextItem !== itemId || nextWarehouse !== warehouseId)) guardLeave(apply);
     else apply();
   };
@@ -168,7 +169,7 @@ const StockReorder: React.FC = () => {
       count={state === undefined ? rows.length : undefined}
       toolbarCount={unknown ? undefined : listCountText(t, { shown: rows.length, total: loaded.length, noun: t('countNoun', { count: loaded.length, defaultValue_one: 'item', defaultValue_other: 'items' }) })}
       searchConfig={{
-        value: search, onChange: setSearch,
+        value: search, onChange: (q) => setFilters({ q }, { replace: true }), settled: true, resetKey: searchResetKey,
         placeholder: t('reorder.worklist.columns.item'),
         ariaLabel: t('reorder.worklist.columns.item'),
         module: unknown ? undefined : 'stock', searchSurface: unknown ? undefined : 'stock-reorder', resultCount: unknown ? undefined : rows.length,
@@ -202,7 +203,7 @@ const StockReorder: React.FC = () => {
       {state === 'empty' && <DataTable<BelowReorderRow> rows={[]} columns={columns} rowKey={(r) => `${r.itemId}:${r.warehouseId}`} state="empty"
         recordName={t('reorder.worklist.recordName', 'items')}
         emptyTitle={t('reorder.worklist.emptyTitle')} emptySub={t('reorder.worklist.emptySub')}
-        filteredEmpty={loaded.length > 0 ? { onClearFilters: () => { setSearch(''); pick(itemId, ''); } } : undefined}
+        filteredEmpty={loaded.length > 0 ? { onClearFilters: () => { resetSearchBox(); pick(itemId, '', undefined, ''); } } : undefined}
         tableId="stock-below-reorder-empty" accessibleName={t('reorder.worklist.title')} />}
       {state === undefined && (
         <DataTable<BelowReorderRow>

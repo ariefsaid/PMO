@@ -1,3 +1,4 @@
+import { MemoryRouter, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -31,7 +32,7 @@ describe('Procurement timeline floor controls', () => {
       canWriteFiles={false}
       uploadedById={null}
       onFullHistory={() => undefined}
-    />);
+    />, { wrapper: MemoryRouter });
     const filters = within(screen.getByRole('group', { name: 'Timeline filter' }));
     await userEvent.click(filters.getByRole('button', { name: 'Financial' }));
     expect(screen.queryByText('Approved')).not.toBeInTheDocument();
@@ -40,4 +41,18 @@ describe('Procurement timeline floor controls', () => {
     expect(screen.getByText('Approved')).toBeInTheDocument();
     expect(screen.getByText('PINV-1')).toBeInTheDocument();
   });
+});
+
+it('#2078 the timeline filter reopens from the address, and All or an unknown value is the default', async () => {
+  const Search = () => <div data-testid="address">{useLocation().search}</div>;
+  const at = (entry: string) => render(<MemoryRouter initialEntries={[entry]}><Search /><ProcurementTimeline procurement={procurement} ledgerRows={[]} linkedDocuments={[accountingInvoice]}
+    isEngineer={false} canWriteFiles={false} uploadedById={null} onFullHistory={() => undefined} /></MemoryRouter>);
+  const { unmount } = at('/?timeline=financial');
+  expect(screen.queryByText('Approved')).not.toBeInTheDocument();
+  expect(screen.getByText('PINV-1')).toBeInTheDocument();
+  await userEvent.click(within(screen.getByRole('group', { name: 'Timeline filter' })).getByRole('button', { name: 'All' }));
+  expect(screen.getByTestId('address')).toBeEmptyDOMElement();
+  unmount();
+  at('/?timeline=nonsense');
+  expect(screen.getByText('Approved')).toBeInTheDocument();
 });

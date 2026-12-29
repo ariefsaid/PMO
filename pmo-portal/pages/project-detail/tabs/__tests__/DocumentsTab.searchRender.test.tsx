@@ -28,7 +28,7 @@ import { mockDocumentRegisterPage } from './mockDocumentRegisterPage';
 import type { DocumentRegisterPageOptions } from '@/src/lib/db/documents';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
@@ -203,7 +203,7 @@ afterEach(() => vi.unstubAllGlobals());
 const FIXTURE_TIMEOUT = 40_000;
 
 describe('DocumentsTab — typing in the search (#2478)', () => {
-  it('the first render after a keystroke keeps the previous rows; a later render applies the filter', async () => {
+  it('a keystroke renders neither the tab nor its table; the settled search applies the filter', async () => {
     renderTab();
     const input = screen.getByLabelText(/Search documents/i);
     await settle();
@@ -213,15 +213,16 @@ describe('DocumentsTab — typing in the search (#2478)', () => {
     const searchesBefore = pageSearches.length;
 
     fireEvent.change(input, { target: { value: 'Report' } });
-    expect(pageSearches.slice(searchesBefore)[0]).toBe('');
+    // #2079: the search box holds the typed text, so a keystroke renders neither the tab nor its table.
+    expect(pageSearches).toHaveLength(searchesBefore);
+    expect(tableProbe.renders).toHaveLength(before);
+    await waitFor(() => expect(document.body.textContent?.includes('Report 002')).toBe(true), { timeout: 5_000 });
     expect(pageSearches.slice(searchesBefore)).toContain('Report');
 
     const renders = tableProbe.renders.slice(before);
     console.info(`[perf #2478] one keystroke (120 documents, page of 50): ${JSON.stringify(paints(renders))} perRender=${JSON.stringify(renders.map((tableRender) => [tableRender.rowCount, tableRender.sameRows, tableRender.sameColumns, tableRender.rowRenders]))}`);
-    // The keystroke's urgent render applies the typed character, keeps the rows it had, and paints none.
-    expect(renders[0]).toMatchObject({ sameRows: true, rowCount: 50, rowRenders: 0 });
-    // The interruptible deferred render runs the filter.
-    expect(renders.slice(1).some((tableRender) => !tableRender.sameRows)).toBe(true);
+    // The settled search reaches the table as an interruptible router transition, which runs the filter.
+    expect(renders.some((tableRender) => !tableRender.sameRows)).toBe(true);
     expect(input).toHaveValue('Report');
     expect(screen.queryByRole('checkbox', { name: 'Select Drawing 003' })).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Select Report 002' })).toBeInTheDocument();
@@ -235,21 +236,21 @@ describe('DocumentsTab — typing in the search (#2478)', () => {
     await user.click(input);
     await act(async () => {});
 
-    // Typed one key at a time: the first table render after a key is that key's urgent render.
+    // Typed one key at a time: a key causes no table render, or one that paints no row.
     const keys = 'Drawing 01';
     const burstStart = tableProbe.renders.length;
     const firstRenderPaints: number[] = [];
     for (const key of keys) {
       const before = tableProbe.renders.length;
       await user.type(input, key);
-      firstRenderPaints.push(tableProbe.renders[before]?.rowRenders ?? -1);
+      firstRenderPaints.push(tableProbe.renders[before]?.rowRenders ?? 0);
       await act(async () => {});
     }
 
     console.info(`[perf #2478] ${keys.length} keystrokes, one at a time (120 documents, page of 50): firstRenderPaints=${JSON.stringify(firstRenderPaints)} burst=${JSON.stringify(paints(tableProbe.renders.slice(burstStart)))}`);
     expect(firstRenderPaints).toEqual(keys.split('').map(() => 0));
     expect(input).toHaveValue(keys);
-    expect(screen.getAllByRole('checkbox', { name: /^Select Drawing / })).toHaveLength(5);
+    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: /^Select Drawing / })).toHaveLength(5));
   }, FIXTURE_TIMEOUT);
 
   it('while the search narrows the register, a row that stays listed is not painted again', async () => {
@@ -263,7 +264,7 @@ describe('DocumentsTab — typing in the search (#2478)', () => {
     const before = tableProbe.renders.length;
 
     await user.type(input, 'Drawing 01');
-    await act(async () => {});
+    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: /^Select Drawing / })).toHaveLength(5));
 
     // The five matching rows were all listed before the search: they stay, forty-five rows leave,
     // and no row is painted again.
@@ -274,7 +275,7 @@ describe('DocumentsTab — typing in the search (#2478)', () => {
     expect(input).toHaveValue('Drawing 01');
   }, FIXTURE_TIMEOUT);
 
-  it('on the phone card list, the first render after a keystroke paints no card', async () => {
+  it('on the phone card list, a keystroke paints no card; the settled search applies the filter', async () => {
     phoneViewport();
     renderTab();
     const input = screen.getByLabelText(/Search documents/i);
@@ -284,11 +285,12 @@ describe('DocumentsTab — typing in the search (#2478)', () => {
     const before = tableProbe.renders.length;
 
     fireEvent.change(input, { target: { value: 'Report' } });
+    expect(tableProbe.renders).toHaveLength(before);
+    await waitFor(() => expect(document.body.textContent?.includes('Report 002')).toBe(true), { timeout: 5_000 });
 
     const renders = tableProbe.renders.slice(before);
     console.info(`[perf #2478] one keystroke on the phone card list (120 documents, page of 50): ${JSON.stringify(paints(renders))}`);
-    expect(renders[0]).toMatchObject({ sameRows: true, rowCount: 50, rowRenders: 0 });
-    expect(renders.slice(1).some((tableRender) => !tableRender.sameRows)).toBe(true);
+    expect(renders.some((tableRender) => !tableRender.sameRows)).toBe(true);
     expect(screen.getByRole('checkbox', { name: 'Select Report 002' })).toBeInTheDocument();
   }, FIXTURE_TIMEOUT);
 });

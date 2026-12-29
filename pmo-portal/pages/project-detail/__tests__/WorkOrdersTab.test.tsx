@@ -15,7 +15,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
 import type { Role } from '@/src/auth/AuthContext';
@@ -148,6 +148,7 @@ const row = (over: Partial<WorkOrderRow> = {}): WorkOrderRow =>
     ...over,
   }) as WorkOrderRow;
 
+const Address = () => <div data-testid="address">{useLocation().search}</div>;
 const renderTab = (role: Role = 'Project Manager', initialEntry = '/') => {
   realRole = role;
   return render(
@@ -155,6 +156,7 @@ const renderTab = (role: Role = 'Project Manager', initialEntry = '/') => {
       <ToastProvider>
         <WorkOrdersTabInClient projectId="p1" currency="USD" />
       </ToastProvider>
+      <Address />
     </MemoryRouter>,
   );
 };
@@ -750,5 +752,29 @@ describe('over-commitment: the server refuses, the human answers, nothing auto-r
       expect(screen.queryByRole('button', { name: 'Acknowledge and issue' })).not.toBeInTheDocument(),
     );
     expect(mutations.transition.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('#2079 the order and status filters live in the address', () => {
+  const twoOrders = () => { listState.data = [row({ status: 'Closed' }), row({ id: 'wo-2', wo_number: 'WO-02', title: 'Phase 2 fabrication', status: 'Issued' })]; };
+
+  it('a link reopens the status and the order, and All leaves the address', async () => {
+    twoOrders();
+    const { unmount } = renderTab('Project Manager', '/?status=Issued');
+    expect(screen.queryByTestId('customer-order-wo-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('customer-order-wo-2')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'all');
+    expect(screen.getByTestId('address')).toBeEmptyDOMElement();
+    unmount();
+    renderTab('Project Manager', '/?order=wo-1');
+    expect(screen.getByTestId('customer-order-wo-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('customer-order-wo-2')).not.toBeInTheDocument();
+  });
+
+  it('an unknown status or order shows every order', () => {
+    twoOrders();
+    renderTab('Project Manager', '/?status=Nope&order=gone');
+    expect(screen.getByTestId('customer-order-wo-1')).toBeInTheDocument();
+    expect(screen.getByTestId('customer-order-wo-2')).toBeInTheDocument();
   });
 });

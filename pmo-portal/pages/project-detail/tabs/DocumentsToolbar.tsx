@@ -13,6 +13,9 @@ import type { DocStatus } from '@/src/lib/db/documents';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
 import { Toolbar, SearchMini } from '@/src/components/templates/table';
+import { SettledText } from '@/src/components/templates/table/SettledText';
+export const DOC_STATUSES: readonly DocStatus[] = ['Draft', 'Issued', 'Approved', 'Rejected', 'Closed', 'Superseded'];
+
 /** Register rows, register rows grouped by category, or the linked Microsoft folder as a tree. */
 export type DocumentsView = 'register' | 'grouped' | 'folders';
 
@@ -33,6 +36,7 @@ export interface DocumentAddOption {
  */
 const DocumentsToolbar: React.FC<{
   search: string;
+  /** Runs once typing settles. */
   setSearch: (value: string) => void;
   categories: string[];
   categoryFilter: string;
@@ -98,13 +102,13 @@ const DocumentsToolbar: React.FC<{
             : t('projectDetail.documents.heading', 'Document register')}
         </h2>
         {/* One field finds a document by its name, number, category, status or revision. */}
-        {finding && <SearchMini
+        {finding && <SettledText value={search} onSettled={setSearch}>{(text, setText) => <SearchMini
           placeholder={t('projectDetail.documents.searchPlaceholder', 'Search documents…')}
           aria-label={t('projectDetail.documents.searchAriaLabel', 'Search documents')}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
           containerClassName="min-w-0 flex-1 max-sm:min-h-11 sm:max-w-60 sm:flex-none [&_input]:max-sm:text-base"
-        />}
+        />}</SettledText>}
         {narrow && !finding && <div className="min-w-0 flex-1">{viewToggle}</div>}
         {narrow && finding && (
           <Button
@@ -122,7 +126,7 @@ const DocumentsToolbar: React.FC<{
         {finding && (!narrow || filtersOpen) && (
           <div id="documents-filters" className={narrow ? 'flex w-full min-w-0 flex-col gap-2' : 'contents'}>
           <SelectField id="documents-category-filter" hideLabel label={t('projectDetail.documents.filter.category', 'Filter by category')} value={categoryFilter} onChange={setCategoryFilter} options={[{ value: '', label: t('projectDetail.documents.filter.allCategories', 'All categories') }, ...categories.map((category) => ({ value: category, label: category }))]} />
-          <SelectField id="documents-status-filter" hideLabel label={t('projectDetail.documents.filter.status', 'Filter by status')} value={statusFilter} onChange={(value) => setStatusFilter(value as DocStatus | '')} options={[{ value: '', label: t('projectDetail.documents.filter.allStatuses', 'All statuses') }, ...(['Draft', 'Issued', 'Approved', 'Rejected', 'Closed', 'Superseded'] as DocStatus[]).map((status) => ({ value: status, label: statusLabel('document', status, t) }))]} />
+          <SelectField id="documents-status-filter" hideLabel label={t('projectDetail.documents.filter.status', 'Filter by status')} value={statusFilter} onChange={(value) => setStatusFilter(value as DocStatus | '')} options={[{ value: '', label: t('projectDetail.documents.filter.allStatuses', 'All statuses') }, ...DOC_STATUSES.map((status) => ({ value: status, label: statusLabel('document', status, t) }))]} />
           <SelectField id="documents-source-filter" hideLabel label={t('projectDetail.documents.filter.source', 'Filter by source')} value={sourceFilter} onChange={(value) => setSourceFilter(value as 'upload' | 'onedrive' | '')} options={[{ value: '', label: t('projectDetail.documents.filter.allSources', 'All sources') }, { value: 'upload', label: t('projectDetail.documents.source.upload', 'Upload') }, { value: 'onedrive', label: t('projectDetail.documents.source.sharePoint', 'SharePoint') }]} />
             {narrow && viewToggle}
           </div>

@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { BahasaProvider } from '@/test/bahasa';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -784,5 +784,23 @@ describe('AC-POP-001 / AC-POP-002: purchase order print action in ledger', () =>
     expect(trigger).toBeInTheDocument();
     fireEvent.click(trigger);
     expect(await screen.findByRole('menuitem', { name: /print purchase order/i })).toBeInTheDocument();
+  });
+});
+
+describe('#2078 the ledger filter lives in the address', () => {
+  const Search = () => <div data-testid="address">{useLocation().search}</div>;
+  const at = (entry: string) => render(<MemoryRouter initialEntries={[entry]}><Search /><QueryClientProvider client={new QueryClient()}><ProcurementLedger {...BASE_PROPS} /></QueryClientProvider></MemoryRouter>);
+
+  it('a link reopens the filter, All leaves the address, and an unknown value shows all', () => {
+    const { unmount } = at('/?tab=records&records=has-file');
+    expect(screen.getByText('GR-2026-0061')).toBeInTheDocument();
+    expect(screen.queryByText('PAY-2026-0033')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getByTestId('address')).toHaveTextContent(/^\?tab=records$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Financial' }));
+    expect(screen.getByTestId('address')).toHaveTextContent('?tab=records&records=financial');
+    unmount();
+    at('/?records=nonsense');
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

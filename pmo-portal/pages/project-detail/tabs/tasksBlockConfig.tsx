@@ -52,6 +52,7 @@ export interface TasksToolbarInputs {
   filterDefs: ListFilterDef[];
   searchText: string;
   onSearchText: (value: string) => void;
+  searchResetKey: number;
   groupMode: GroupMode;
   onGroupMode: (mode: GroupMode) => void;
   columnsConfig?: ListColumnsConfig;
@@ -62,7 +63,7 @@ export interface TasksToolbarInputs {
 /** The block props for the task register's toolbar. */
 export function tasksToolbar({
   t, view, onView, scope, onScope, filter, onFilter, filterDefs,
-  searchText, onSearchText, groupMode, onGroupMode, columnsConfig, shown, total,
+  searchText, onSearchText, searchResetKey, groupMode, onGroupMode, columnsConfig, shown, total,
 }: TasksToolbarInputs): TasksBlockConfig {
   return {
     layouts: {
@@ -82,6 +83,8 @@ export function tasksToolbar({
     searchConfig: {
       value: searchText,
       onChange: onSearchText,
+      settled: true,
+      resetKey: searchResetKey,
       placeholder: t('project:projectDetail.tasks.searchPlaceholder', 'Search tasks…'),
       ariaLabel: t('project:projectDetail.tasks.search', 'Search tasks'),
       searchSurface: 'project-tasks',

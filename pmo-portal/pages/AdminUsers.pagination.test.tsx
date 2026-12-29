@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -627,6 +627,8 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     await userEvent.type(search, 'Person');
     // Wait for the debounced term to be COMMITTED to the page's server query, not merely typed.
     await waitFor(() => expect(h.state.pageCalls.at(-1)?.search).toBe('Person'));
+    // The address commits as a transition: the Clear button is on screen once that render has landed.
+    await screen.findByText('Clear', undefined, { timeout: 5_000 });
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
     await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
 
@@ -740,6 +742,8 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     const search = screen.getByLabelText(/Search users/i);
     await userEvent.type(search, 'Person');
     await waitFor(() => expect(h.state.pageCalls.at(-1)?.search).toBe('Person'));
+    // The address commits as a transition: the Clear button is on screen once that render has landed.
+    await screen.findByText('Clear', undefined, { timeout: 5_000 });
     await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
     await waitFor(() => expect(range()).toHaveTextContent('Showing 51 to 100 of 120'));
 
@@ -812,5 +816,37 @@ describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
     );
     expect(range()).toHaveTextContent('Showing 101 to 120 of 120');
     expect(rowFor('person-110@meridian.example')).toBeInTheDocument();
+  });
+});
+
+describe('#2078 the directory view lives in the URL', () => {
+  const Probe = () => <div data-testid="search">{useLocation().search}</div>;
+  const renderAt = (entry: string) => render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ToastProvider><MemoryRouter initialEntries={[entry]}><Probe /><AdminUsers /></MemoryRouter></ToastProvider>
+    </QueryClientProvider>,
+  );
+
+  it('choosing rows per page returns to page 1 and keeps the search', async () => {
+    renderAt('/administration/users?q=person&page=2');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rows per page' }), '25');
+    await waitFor(() => expect(h.state.pageCalls.at(-1)).toMatchObject({ page: 1, pageSize: 25, search: 'person' }));
+    expect(Object.fromEntries(new URLSearchParams(screen.getByTestId('search').textContent ?? ''))).toEqual({ q: 'person' });
+  });
+
+  it('reopens page, search, access level and status from a link, and one Clear empties the address', async () => {
+    renderAt('/administration/users?q=person&page=2&role=Engineer,Nonsense&status=active');
+    expect(h.state.pageCalls[0]).toMatchObject({ page: 2, search: 'person', roles: ['Engineer'], status: 'active' });
+    expect(screen.getByLabelText(/Search users/i)).toHaveValue('person');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByTestId('search')).toBeEmptyDOMElement();
+    expect(h.state.pageCalls.at(-1)).toEqual({ page: 1, pageSize: 50, search: '' });
+  });
+
+  it('an unknown page, access level or status reads the plain first page', async () => {
+    renderAt('/administration/users?page=zero&role=Nonsense&status=gone');
+    expect(h.state.pageCalls[0]).toEqual({ page: 1, pageSize: 50, search: '' });
+    await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
+    expect(new URLSearchParams(screen.getByTestId('search').textContent ?? '').get('page')).toBe('2');
   });
 });

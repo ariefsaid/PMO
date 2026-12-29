@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -66,7 +67,7 @@ const renderTimeline = (canWriteRequestFiles = false) =>
         <ProcurementTimeline procurement={procurement} ledgerRows={rows} linkedDocuments={[]} isEngineer={false}
           canWriteFiles={false} canWriteRequestFiles={canWriteRequestFiles} uploadedById={canWriteRequestFiles ? '27000000-0000-0000-0000-0000000000e1' : null} onFullHistory={vi.fn()} />
       </ToastProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>, { wrapper: MemoryRouter },
   );
 
 const summaryOf = (row: HTMLElement) => row.querySelector('summary') as HTMLElement;
@@ -94,7 +95,7 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
           <ProcurementTimeline procurement={purchase} ledgerRows={rows} linkedDocuments={[]} isEngineer={false}
             canWriteFiles={false} uploadedById={null} onFullHistory={vi.fn()} />
         </ToastProvider>
-      </QueryClientProvider>,
+      </QueryClientProvider>, { wrapper: MemoryRouter },
     );
     await userEvent.click(summaryOf(screen.getAllByTestId('procurement-timeline-row')[1]));
     expect(await screen.findByText('spec-rec-0.pdf')).toBeInTheDocument();
@@ -134,7 +135,7 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
           <ProcurementTimeline procurement={procurement} ledgerRows={rows} linkedDocuments={[]} isEngineer={false} canWriteFiles={false}
             uploadedById={null} onFullHistory={vi.fn()} focusedRecordId="rec-0" />
         </ToastProvider>
-      </QueryClientProvider>,
+      </QueryClientProvider>, { wrapper: MemoryRouter },
     );
     await waitFor(() => expect(h.listForParents).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('spec-rec-0.pdf')).toBeInTheDocument();

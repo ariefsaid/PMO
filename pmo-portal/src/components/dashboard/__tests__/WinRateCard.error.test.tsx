@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
@@ -22,7 +23,7 @@ vi.mock('@/src/hooks/useDashboard', () => ({
 
 import { WinRateCard } from '../WinRateCard';
 
-const renderCard = () => render(<WinRateCard currency="USD" />);
+const renderCard = () => render(<WinRateCard currency="USD" />, { wrapper: MemoryRouter });
 
 describe('WinRateCard — error state (AC-W2-4-02)', () => {
   beforeEach(() => {

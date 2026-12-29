@@ -49,6 +49,7 @@ import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { PROGRESS_RECORDABLE_PROJECT_STATUSES } from '@/src/lib/dashboardConstants';
 
 import { DataTable, MenuButton, Toolbar, type Column } from '@/src/components/templates/table';
+import { SettledText } from '@/src/components/templates/table/SettledText';
 const RecordProgressModal = lazyWithPreload(() => import('@/src/components/reports/RecordProgressModal').then((module) => ({ default: module.RecordProgressModal })));
 type Measure = 'recognisedToDate' | 'invoicedToDate' | 'unbilled' | 'leftToBill';
 type TotalsMeasure = 'planned' | 'recognised' | 'invoiced' | 'unbilled' | 'leftToBill';
@@ -132,7 +133,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const { exportTable, busy } = useExport();
   const [progressFor, setProgressFor] = useState<PackRow | null>(null);
   const [monthlyTotalsExpanded, setMonthlyTotalsExpanded] = useState(false);
-  const [search, setSearch] = useState('');
+  const search = params.get('q') ?? '';
   // Delivery feeds only the Record progress modal: read it for the project being recorded, when it opens.
   const { data: delivery } = useProjectsDelivery(progressFor?.projectId ? [progressFor.projectId] : []);
   // 3019: the pack carries the manager names and the invoice counts, so the page reads no other list.
@@ -158,12 +159,13 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     ? <>{amount}<span className="block text-control text-muted-foreground">{noValueNote(count)}</span></>
     : amount;
 
-  const setMonth = (key: 'from' | 'to', value: string) => {
-    const next = new URLSearchParams(params);
-    if (monthInputToIso(value)) next.set(key, value);
+  const setParam = (key: 'from' | 'to' | 'q', value: string) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (value) next.set(key, value);
     else next.delete(key);
-    setParams(next, { replace: true });
-  };
+    return next;
+  }, { replace: true });
+  const setMonth = (key: 'from' | 'to', value: string) => setParam(key, monthInputToIso(value) ? value : '');
 
   const exportLabels: ManagementPackExportLabels = {
     period: t('financeHub:managementPack.col.period', 'Period'),
@@ -657,7 +659,9 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           <DateField id="pack-from" label={t("managementPack.from", "From")} value={(params.get("from") ?? pack?.from.slice(0, 7)) ? (params.get("from") ?? pack?.from.slice(0, 7)) + "-01" : ""} onChange={(v) => setMonth("from", v.slice(0, 7))} />
           <DateField id="pack-as-at" label={t("managementPack.asAt", "As at")} value={(params.get("to") ?? pack?.to.slice(0, 7)) ? (params.get("to") ?? pack?.to.slice(0, 7)) + "-01" : ""} onChange={(v) => setMonth("to", v.slice(0, 7))} />
         </div>
-        <TextField id="pack-search" type="search" label={t('financeHub:managementPack.search', 'Search projects')} value={search} onChange={setSearch} />
+        <SettledText value={search} onSettled={(q) => setParam('q', q)}>{(typed, setTyped) => (
+          <TextField id="pack-search" type="search" label={t('financeHub:managementPack.search', 'Search projects')} value={typed} onChange={setTyped} />
+        )}</SettledText>
         {pack && state === undefined && <ViewToggle wrap semantics="toggle" variant="segmented" ariaLabel={t('finance:area.reportView', 'Report view')}
           value={monthlyTotalsExpanded ? 'both' : 'projects'} onChange={(value) => setMonthlyTotalsExpanded(value === 'both')}
           options={[

@@ -104,16 +104,11 @@ const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = fals
   const search = searchParams.get('q') ?? '';
   // #1461: the list status is URL-owned so a dashboard drill (`status=Paid&from&to`) lands on
   // exactly the receipts the Collected figure sums, and a copied link reproduces the view.
-  const [statusFilter, setStatusFilterState] = useState<StatusFilter>(() => {
-    const requested = searchParams.get('status');
-    return requested && ['All', 'Scheduled', 'Paid', 'Received', 'Cancelled'].includes(requested)
-      ? requested as StatusFilter
-      : 'All';
-  });
-  const setStatusFilter = (next: StatusFilter) => {
-    setStatusFilterState(next);
-    setQueryValue('status', next === 'All' ? '' : next);
-  };
+  const requestedStatus = searchParams.get('status');
+  const statusFilter: StatusFilter = requestedStatus && ['Scheduled', 'Paid', 'Received', 'Cancelled'].includes(requestedStatus)
+    ? requestedStatus as StatusFilter
+    : 'All';
+  const setStatusFilter = (next: StatusFilter) => setQueryValue('status', next === 'All' ? '' : next);
 
   const claimMovedNote = useClaimMovedNote();
   const [formOpen, setFormOpen] = useState(false);
@@ -408,6 +403,7 @@ const IncomingPaymentsList: React.FC<IncomingPaymentsProps> = ({ embedded = fals
       searchConfig={state !== 'loading' ? {
         value: search,
         onChange: (value) => setQueryValue('q', value),
+        settled: true,
         placeholder: t('financeCopy.searchPayments', 'Search payments…'),
         ariaLabel: t('financeCopy.searchIncomingPayments', 'Search incoming payments'),
         searchSurface: 'incoming-payments-list',
