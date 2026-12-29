@@ -4,7 +4,8 @@ import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useScopedPurchaseList } from '@/src/hooks/useScopedPurchaseList';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
@@ -64,8 +65,8 @@ import { GroupHeader } from '@/src/components/blocks/GroupHeader';
 import type { Tone } from '@/src/components/blocks/tone';
 
 import { type Column } from '@/src/components/templates/table';
-const ImportWizard = lazy<React.ComponentType<ImportWizardProps<NewProcurementInput>>>(() => import('@/src/components/import/ImportWizard').then((module) => ({ default: module.ImportWizard })));
-const ProcurementCycleImportWizard = lazy(() => import('@/src/components/import/procurementCycle/ProcurementCycleImportWizard').then((module) => ({ default: module.ProcurementCycleImportWizard })));
+const ImportWizard = lazyWithPreload<React.ComponentType<ImportWizardProps<NewProcurementInput>>>(() => import('@/src/components/import/ImportWizard').then((module) => ({ default: module.ImportWizard })));
+const ProcurementCycleImportWizard = lazyWithPreload(() => import('@/src/components/import/procurementCycle/ProcurementCycleImportWizard').then((module) => ({ default: module.ProcurementCycleImportWizard })));
 type StatusFilter = 'All' | 'Needs approval' | 'Open' | 'Ordered' | 'Vendor Invoiced' | 'Paid';
 type ProcurementRouteView = ProcurementView | 'grouped';
 

@@ -6,6 +6,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { TaxRateFields } from '@/src/components/blocks/TaxRateFields';
 import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 import React, { useEffect, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useNavigate } from 'react-router';
 import { Trans, useTranslation } from 'react-i18next';
 import { StatTiles, TaxBasisLabel, type StatTile } from '@/src/components/blocks/figures';
@@ -46,9 +47,9 @@ import { ON_HAND_STATUSES, projectStatusGroup } from '@/src/lib/db/projectTransi
 import { projectIconColor } from '../../components/projects';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
 
-const ProjectStatusControl = React.lazy(() => import('../../components/ProjectStatusControl'));
-const ProjectErpLink = React.lazy(() => import('./ProjectErpLink').then((m) => ({ default: m.ProjectErpLink })));
-const ProjectApprovalPins = React.lazy(() => import('./ProjectApprovalPins').then((m) => ({ default: m.ProjectApprovalPins })));
+const ProjectStatusControl = lazyWithPreload(() => import('../../components/ProjectStatusControl'));
+const ProjectErpLink = lazyWithPreload(() => import('./ProjectErpLink').then((m) => ({ default: m.ProjectErpLink })));
+const ProjectApprovalPins = lazyWithPreload(() => import('./ProjectApprovalPins').then((m) => ({ default: m.ProjectApprovalPins })));
 
 /**
  * Finance-forward roles: Admin · Executive · Finance · Project Manager (the PM owns the P&L).

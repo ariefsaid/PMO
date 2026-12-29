@@ -1,6 +1,7 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
-import React, { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { EarnedAgainstContract, EarnedInvoicedTrend } from '@/src/components/reports/ReportCharts';
 import { useTranslation } from 'react-i18next';
@@ -48,7 +49,7 @@ import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { PROGRESS_RECORDABLE_PROJECT_STATUSES } from '@/src/lib/dashboardConstants';
 
 import { DataTable, MenuButton, Toolbar, type Column } from '@/src/components/templates/table';
-const RecordProgressModal = lazy(() => import('@/src/components/reports/RecordProgressModal').then((module) => ({ default: module.RecordProgressModal })));
+const RecordProgressModal = lazyWithPreload(() => import('@/src/components/reports/RecordProgressModal').then((module) => ({ default: module.RecordProgressModal })));
 type Measure = 'recognisedToDate' | 'invoicedToDate' | 'unbilled' | 'leftToBill';
 type TotalsMeasure = 'planned' | 'recognised' | 'invoiced' | 'unbilled' | 'leftToBill';
 type TotalsRow = PackTotalsMonth & { currency: string };

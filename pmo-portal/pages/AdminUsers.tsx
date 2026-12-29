@@ -1,5 +1,6 @@
 import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import type { SubmitError } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -22,9 +23,9 @@ import { UserDirectory } from './admin-users/UserDirectory';
 import type { InviteSubmission } from './admin-users/UserForms';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 
-const InviteFormModal = lazy(() => import('./admin-users/UserForms').then((module) => ({ default: module.InviteFormModal })));
-const RoleFormModal = lazy(() => import('./admin-users/UserForms').then((module) => ({ default: module.RoleFormModal })));
-const ManagerFormModal = lazy(() => import('./admin-users/UserForms').then((module) => ({ default: module.ManagerFormModal })));
+const InviteFormModal = lazyWithPreload(() => import('./admin-users/UserForms').then((module) => ({ default: module.InviteFormModal })));
+const RoleFormModal = lazyWithPreload(() => import('./admin-users/UserForms').then((module) => ({ default: module.RoleFormModal })));
+const ManagerFormModal = lazyWithPreload(() => import('./admin-users/UserForms').then((module) => ({ default: module.ManagerFormModal })));
 
 /**
  * Administration › Users (CRUD+RBAC program, plan §9.10; rbac-visibility §J; ops-admin-surface

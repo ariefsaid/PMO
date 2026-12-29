@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQueueBack } from '@/src/hooks/useRowReturn';
@@ -57,7 +58,7 @@ import { WorkOrderHistoryDrawer } from './work-order-detail/WorkOrderHistoryDraw
 // late section started loading, which shrank the page and threw the reader back to the top.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same bound as React.lazy
 function lazySection<T extends React.ComponentType<any>>(load: () => Promise<{ default: T }>) {
-  const Lazy = React.lazy(load);
+  const Lazy = lazyWithPreload(load);
   return function LazySection(props: React.ComponentProps<T>) {
     return <React.Suspense fallback={<span data-section-loading hidden />}><Lazy {...props} /></React.Suspense>;
   };
