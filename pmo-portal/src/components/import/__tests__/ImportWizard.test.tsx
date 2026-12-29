@@ -270,8 +270,21 @@ describe('ImportWizard', () => {
     expect(screen.queryByRole('button', { name: /^next$/i })).not.toBeInTheDocument();
   });
 
+  it('#3595: Back from a preview that skipped the matching returns to upload', async () => {
+    const user = userEvent.setup();
+    render(<ImportWizard descriptor={descriptor} onClose={vi.fn()} />);
+
+    await user.upload(screen.getByLabelText(/choose an \.xlsx file/i), file());
+    await screen.findByTestId('import-summary');
+    await user.click(screen.getByRole('button', { name: /^back$/i }));
+    expect(screen.getByLabelText(/choose an \.xlsx file/i)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /match columns/i })).not.toBeInTheDocument();
+  });
+
   it('Back from preview returns to mapping; Back from mapping returns to upload', async () => {
     const user = userEvent.setup();
+    // A column the template does not have: the matching step is shown.
+    (parseWorkbook as ReturnType<typeof vi.fn>).mockResolvedValue({ headers: ['Company name', 'Type', 'Notes'], rows: [['Acme', 'Client', 'x']] });
     render(<ImportWizard descriptor={descriptor} onClose={vi.fn()} />);
 
     await user.upload(screen.getByLabelText(/choose an \.xlsx file/i), file());
