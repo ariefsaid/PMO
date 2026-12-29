@@ -237,7 +237,7 @@
     "remove": "Remove",
     "removeNamed": "Remove file {{name}}",
     "removeTitle": "Remove this attachment?",
-    "removeBody": "This removes \"{{name}}\" from this record. It can be re-uploaded if needed."
+    "removeBody": "This removes “{{name}}” from this record. It can be re-uploaded if needed."
   },
   "recordStatus": {
     "draft": "Draft",

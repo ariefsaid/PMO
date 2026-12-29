@@ -556,7 +556,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
                       const customMessage = typeof emptyMessage === 'function' ? emptyMessage(query) : emptyMessage;
                       if (customMessage !== undefined) return customMessage;
                       return query
-                        ? t('combobox.empty.withQuery', { defaultValue: 'No {{noun}} matches "{{query}}". Try a different search.', noun, query })
+                        ? t('combobox.empty.withQuery', { defaultValue: 'No {{noun}} matches “{{query}}”. Try a different search.', noun, query })
                         : t('combobox.empty.bare', { defaultValue: 'Nothing is available to select yet. Check this field’s prerequisites or ask an administrator to add an option.' });
                     })()}
                   </BaseCombobox.Empty>

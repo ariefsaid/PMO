@@ -237,7 +237,7 @@
     "remove": "Hapus",
     "removeNamed": "Hapus file {{name}}",
     "removeTitle": "Hapus lampiran ini?",
-    "removeBody": "Lampiran \"{{name}}\" akan dihapus dari catatan ini. File dapat diunggah ulang bila perlu."
+    "removeBody": "Lampiran “{{name}}” akan dihapus dari catatan ini. File dapat diunggah ulang bila perlu."
   },
   "recordStatus": {
     "draft": "Draf",

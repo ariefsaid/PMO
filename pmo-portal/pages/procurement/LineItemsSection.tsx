@@ -28,7 +28,7 @@ function num(v: string): number { return parseMoneyInputAtScale(v, 2) ?? 0; }
 function describeFormatError(label: string, locale = getNumberLocale()): string {
   const { decimal, group } = numberSymbols(locale);
   const example = formatMoneyInputValue(1234.56, locale);
-  return `${label} must use "${group}" to group thousands and "${decimal}" for decimals — for example ${example}.`;
+  return `${label} must use “${group}” to group thousands and “${decimal}” for decimals — for example ${example}.`;
 }
 interface LineNumMessages {
   required: (label: string) => string;
@@ -169,7 +169,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       format: (label) => {
         const { decimal, group } = numberSymbols(getNumberLocale());
         const example = formatMoneyInputValue(1234.56, getNumberLocale());
-        return t('lineItems.validation.format', '{{label}} must use "{{group}}" to group thousands and "{{decimal}}" for decimals — for example {{example}}.', { label, group, decimal, example });
+        return t('lineItems.validation.format', '{{label}} must use “{{group}}” to group thousands and “{{decimal}}” for decimals — for example {{example}}.', { label, group, decimal, example });
       },
     };
     const nameError = pending.name.trim() ? undefined : t('lineItems.validation.itemRequired', 'Item is required.');
