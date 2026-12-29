@@ -51,6 +51,7 @@ export function BudgetOdooActuals({ projectId }: { projectId: string }) {
           unmapped={health.data.unmapped}
           unattributed={health.data.unattributed}
           unlinked={health.data.unlinked}
+          stockCostsHeld={health.data.stockCostsHeld}
           currency={currency}
         />
       )}

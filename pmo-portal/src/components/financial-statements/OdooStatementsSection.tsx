@@ -128,6 +128,7 @@ export function OdooStatementsSection({ projectId }: { projectId?: string }) {
             check={complete?.viewKind === 'account_breakdown' ? lastCheck(prov) : undefined}
             unattributed={prov.unattributed}
             unlinked={prov.unlinked}
+            stockCostsHeld={prov.stockCostsHeld}
           />
           {prov.caughtUp === false && (
             <p role="status" className="rounded-md border border-warning/30 bg-warning/[0.07] px-3 py-2 text-sm text-foreground">

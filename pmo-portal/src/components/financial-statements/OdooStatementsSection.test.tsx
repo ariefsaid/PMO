@@ -169,6 +169,15 @@ describe('OdooStatementsSection: populated', () => {
     expect(await screen.findByText('Not checked against Odoo')).toBeInTheDocument();
   });
 
+  it('#1507: says how many issued-material costs wait, instead of "Up to date" and "Matches Odoo"', async () => {
+    h.statement.mockResolvedValue(tb({ provenance: prov({ stockCostsHeld: 4, unlinked: { count: 1, debit: '1.00', credit: '0.00', accounts: ['Head office'] } }) }));
+    mount();
+    expect(await screen.findByText('4 issued-material costs wait for an expense account')).toBeInTheDocument();
+    expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    expect(screen.queryByText('Matches Odoo')).not.toBeInTheDocument();
+    expect(screen.getByText(/In cost accounts no project is linked to \(Head office\)/)).toBeInTheDocument();
+  });
+
   it('a ledger last read long ago is stale', () => {
     expect(statementLedgerState({ ...prov(), ledgerAsOf: new Date(Date.now() - 45 * 60_000).toISOString() } as never)).toBe('stale');
     expect(statementLedgerState({ ...prov(), caughtUp: false } as never)).toBe('catching-up');

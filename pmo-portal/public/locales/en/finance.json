@@ -999,7 +999,9 @@
       "fresh": "Up to date",
       "stale": "Not updated for over 30 minutes",
       "catchingUp": "Still reading Odoo history",
-      "unavailable": "Odoo not reachable, showing the last data"
+      "unavailable": "Odoo not reachable, showing the last data",
+      "costsHeld_one": "{{count}} issued-material cost waits for an expense account",
+      "costsHeld_other": "{{count}} issued-material costs wait for an expense account"
     },
     "check": {
       "notChecked": "Not checked against Odoo",
@@ -1023,7 +1025,9 @@
       "unattributed_one": "Belong to no project: debits {{debit}}, credits {{credit}} ({{count}} line).",
       "unattributed_other": "Belong to no project: debits {{debit}}, credits {{credit}} ({{count}} lines).",
       "unlinked_one": "In cost accounts no project is linked to: debits {{debit}}, credits {{credit}} ({{count}} line).",
-      "unlinked_other": "In cost accounts no project is linked to: debits {{debit}}, credits {{credit}} ({{count}} lines)."
+      "unlinked_other": "In cost accounts no project is linked to: debits {{debit}}, credits {{credit}} ({{count}} lines).",
+      "unlinkedNamed_one": "In cost accounts no project is linked to ({{accounts}}): debits {{debit}}, credits {{credit}} ({{count}} line).",
+      "unlinkedNamed_other": "In cost accounts no project is linked to ({{accounts}}): debits {{debit}}, credits {{credit}} ({{count}} lines)."
     },
     "amountsIn": "Amounts in {{currency}}",
     "mode": {

@@ -1002,7 +1002,9 @@
       "fresh": "Terbaru",
       "stale": "Belum diperbarui lebih dari 30 menit",
       "catchingUp": "Masih membaca riwayat Odoo",
-      "unavailable": "Odoo tidak terjangkau, menampilkan data terakhir"
+      "unavailable": "Odoo tidak terjangkau, menampilkan data terakhir",
+      "costsHeld_one": "{{count}} biaya pengeluaran material menunggu akun beban",
+      "costsHeld_other": "{{count}} biaya pengeluaran material menunggu akun beban"
     },
     "check": {
       "notChecked": "Belum dicocokkan dengan Odoo",
@@ -1026,7 +1028,9 @@
       "unattributed_one": "Tidak termasuk proyek mana pun: debit {{debit}}, kredit {{credit}} ({{count}} baris).",
       "unattributed_other": "Tidak termasuk proyek mana pun: debit {{debit}}, kredit {{credit}} ({{count}} baris).",
       "unlinked_one": "Di akun biaya yang belum ditautkan ke proyek: debit {{debit}}, kredit {{credit}} ({{count}} baris).",
-      "unlinked_other": "Di akun biaya yang belum ditautkan ke proyek: debit {{debit}}, kredit {{credit}} ({{count}} baris)."
+      "unlinked_other": "Di akun biaya yang belum ditautkan ke proyek: debit {{debit}}, kredit {{credit}} ({{count}} baris).",
+      "unlinkedNamed_one": "Di akun biaya yang belum ditautkan ke proyek ({{accounts}}): debit {{debit}}, kredit {{credit}} ({{count}} baris).",
+      "unlinkedNamed_other": "Di akun biaya yang belum ditautkan ke proyek ({{accounts}}): debit {{debit}}, kredit {{credit}} ({{count}} baris)."
     },
     "amountsIn": "Jumlah dalam {{currency}}",
     "mode": {

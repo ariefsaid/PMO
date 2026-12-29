@@ -73,7 +73,7 @@ export function OdooLedgerCard() {
       {health.isError && <ListState variant="error" title={t('odooLedger.card.loadFailed', 'The Odoo ledger status could not be read')} onRetry={() => void health.refetch()} retryLabel={tc('financialStatements.retry', 'Retry')} />}
       {h && (
         <div className="mt-3 space-y-3">
-          <LedgerProvenance state={h.state} asOf={h.asOf} check={h.check} unmapped={h.unmapped} unattributed={h.unattributed} unlinked={h.unlinked} />
+          <LedgerProvenance state={h.state} asOf={h.asOf} check={h.check} unmapped={h.unmapped} unattributed={h.unattributed} unlinked={h.unlinked} stockCostsHeld={h.stockCostsHeld} />
           {!mode.onLedger && (
             <div className="space-y-2">
               {blocker && <p role="status" className="text-sm text-muted-foreground">{reasonText[blocker]}</p>}
