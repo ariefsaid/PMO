@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { pickOption } from '@/src/test/pickCombobox';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ create: vi.fn(), createRented: vi.fn(), update: vi.fn(), org: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() } }));
@@ -17,9 +17,10 @@ vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [
 
 import { AssetFormModal } from './AssetFormModal';
 
+const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
 const open = (props: Partial<React.ComponentProps<typeof AssetFormModal>> = {}) => {
   const onClose = vi.fn();
-  render(<MemoryRouter><ToastProvider><AssetFormModal onClose={onClose} {...props} /></ToastProvider></MemoryRouter>);
+  render(<MemoryRouter><ToastProvider><AssetFormModal onClose={onClose} {...props} /><Where /></ToastProvider></MemoryRouter>);
   return onClose;
 };
 
@@ -36,6 +37,23 @@ describe('asset form', () => {
     expect(h.createRented).not.toHaveBeenCalled();
   });
 
+  it('#3854 the new unit opens after it is saved', async () => {
+    h.create.mockResolvedValue({ id: 'new-1' });
+    open();
+    await userEvent.type(screen.getByLabelText(/^Code/), 'EX-2');
+    await userEvent.type(screen.getByLabelText(/^Name/), 'Loader');
+    await userEvent.click(screen.getByRole('button', { name: 'Create asset' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/equipment/assets/new-1'));
+  });
+
+  it('#3854 an edited machine does not leave the list', async () => {
+    const onClose = open({ asset: { id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours' } as never });
+    await userEvent.type(screen.getByLabelText(/^Name/), ' 20t');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/);
+  });
+
   it('AC-EQM-002 a rented machine takes vendor, rate and start on the same form and is saved in one step', async () => {
     open();
     await userEvent.type(screen.getByLabelText(/^Code/), 'CR-7');
@@ -49,6 +67,7 @@ describe('asset form', () => {
     await waitFor(() => expect(h.createRented).toHaveBeenCalledWith(expect.objectContaining({
       code: 'CR-7', name: 'Crane', vendor_id: 'v1', rate: '1500000', basis: 'day', currency: 'IDR', rented_from: '2026-11-02', rented_to: null,
     })));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/equipment/assets/a9')); // #3854
     expect(h.create).not.toHaveBeenCalled();
   });
 

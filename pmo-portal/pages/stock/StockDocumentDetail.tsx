@@ -232,10 +232,10 @@ const StockDocumentDetail: React.FC = () => {
     holderProps = {};
   }
 
-  const run = async (fn: () => Promise<unknown>, okKey: string): Promise<boolean> => {
+  const run = async (fn: () => Promise<unknown>, okKey: string, okSub?: string): Promise<boolean> => {
     try {
       await fn();
-      toast(t(okKey), undefined, 'success');
+      toast(t(okKey), okSub, 'success');
       return true;
     } catch (err) {
       notify(err);
@@ -363,7 +363,8 @@ const StockDocumentDetail: React.FC = () => {
         confirmLabel={t('detail.post')}
         loading={m.post.isPending}
         onConfirm={() => {
-          if (d) void run(() => m.post.mutateAsync({ id: d.id, revision: d.revision }), 'detail.posted').then((succeeded) => {
+          if (d) void run(() => m.post.mutateAsync({ id: d.id, revision: d.revision }), 'detail.posted',
+            d.kind === 'issue' && d.work_order ? t('form.issuedTo', 'Issued to {{order}}', { order: [d.work_order.wo_number, d.work_order.title].filter(Boolean).join(' - ') }) : undefined).then((succeeded) => {
             if (succeeded) setConfirmPost(false);
           });
         }}
