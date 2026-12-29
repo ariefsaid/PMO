@@ -68,7 +68,24 @@
       "qualityOver": "The quality-ready quantity cannot be more than the surveyed quantity",
       "person": "Add at least one person, each with a name"
     },
-    "surveyedHelp": "Only what this survey measured. Each confirmed survey adds to the certified quantity; a mistaken one is changed with Correct."
+    "surveyedHelp": "Only what this survey measured. Each confirmed survey adds to the certified quantity; a mistaken one is changed with Correct.",
+    "documentSearch": "Search by code, title or category",
+    "documentsLoading": "Loading documents…",
+    "documentsLoadError": "The documents could not be loaded.",
+    "documentsRetry": "Retry",
+    "groupOwn": "Documents of this work order · {{n}}",
+    "groupOther": "Other project documents · {{n}}",
+    "chosen": "Chosen {{n}}",
+    "chosenHidden": "Chosen {{n}} · {{m}} not matching the search",
+    "removeChosen": "Remove {{title}}",
+    "unlisted": "Document no longer in the list",
+    "documentNoMatch": "No document for “{{q}}”",
+    "documentNoMatchHint": "Check the spelling, or search by part of the code, for example “SS-12”.",
+    "documentClear": "Clear search",
+    "countAll_one": "{{n}} document · showing {{from}}–{{to}}",
+    "countAll_other": "{{n}} documents · showing {{from}}–{{to}}",
+    "matchOf_one": "{{n}} document matches of {{total}} · showing {{from}}–{{to}}",
+    "matchOf_other": "{{n}} documents match of {{total}} · showing {{from}}–{{to}}"
   },
   "refusal": {
     "generic": "The survey could not be saved. Try again."

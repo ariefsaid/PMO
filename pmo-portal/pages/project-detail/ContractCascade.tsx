@@ -38,6 +38,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectDrawdown from './ProjectDrawdown';
 
 import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { ContractLineSearch, MatchedCode, MatchedText } from './ContractLineSearch';
 type InvoiceRowWithWorkOrder = SalesInvoiceRow & { work_order_id?: string | null };
 
 interface UnorderedLine {
@@ -46,8 +47,8 @@ interface UnorderedLine {
   balance: number;
   allocations: import('@/src/lib/progressBilling').AllocationFacts[];
 }
+const UNORDERED_SEARCH_FIELDS = { code: (line: UnorderedLine) => line.item.item_code ?? '', text: (line: UnorderedLine) => line.item.description ?? '' };
 
-const LINES_PAGE_SIZE = 50;
 const qty = (n: number) => formatNumberMax2(n);
 
 const BILLABILITY_STATE_ICONS = {
@@ -65,7 +66,6 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const cardMoney = (amount: number) => { const { short, exact } = shortAndExact(amount, project.currency, (v) => formatTableMoney(v, project.currency)); return { value: short, exact }; };
   const { t } = useTranslation('project');
   const [searchParams, setSearchParams] = useSearchParams();
-  const [linesPage, setLinesPage] = React.useState({ page: 1, size: LINES_PAGE_SIZE });
   const openRecordId = searchParams.get('open');
   const openRecordType = searchParams.get('openType');
   // Work-order links may request an action as soon as the tab opens.
@@ -230,7 +230,6 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
     const balance = facts.get(item.id)?.contractBalance ?? 0;
     return balance > 0 ? [{ key: item.id, item, balance, allocations: facts.get(item.id)?.allocations ?? [] }] : [];
   });
-  const lineRowsPage = Math.min(linesPage.page, Math.max(1, Math.ceil(unorderedRows.length / linesPage.size)));
   // With no customer order every line is untouched, so the table is named for what it lists.
   const linesTitle = hasCustomerOrders
     ? t('projectDetail.cascade.notOrderedTitle', 'Not yet ordered')
@@ -398,7 +397,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
       {!isCascadeError && hasReadingLayer && unorderedRows.length > 0 && (() => {
         const columns: Column<UnorderedLine>[] = [
           { key: 'item', header: t('projectDetail.cascade.colItem', 'Item'), kind: 'primary', rowHeader: true, size: 560,
-            cell: (line) => <span>{line.item.item_code && <span className="mr-2 text-sm text-muted-foreground">{line.item.item_code}</span>}{line.item.description}</span> },
+            cell: (line) => <span>{line.item.item_code && <span className="mr-2 text-sm text-muted-foreground"><MatchedCode value={line.item.item_code} /></span>}<MatchedText value={line.item.description} /></span> },
           { key: 'contract', header: t('projectDetail.cascade.colContract', 'Contract'), align: 'num', kind: 'number',
             cell: (line) => <Tooltip content={t('projectDetail.cascade.source.contractQuantity', 'Source: priced contract line quantity.') }><span className="cursor-help tabular-nums">{qty(Number(line.item.quantity))} {line.item.unit}</span></Tooltip>,
             exportValue: (line) => Number(line.item.quantity) },
@@ -422,29 +421,28 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
           <section aria-labelledby="pd-not-ordered" className="panel-card min-w-0">
             <CardHead level={3} id="pd-not-ordered">{linesTitle}</CardHead>
             <CardPad className="pt-0">
-            <DataTable<UnorderedLine>
-              embedded
-              rows={unorderedRows}
-              columns={columns}
-              rowKey={(line) => line.key}
-              rowLabel={(line) => t('projectDetail.cascade.openUnorderedLine', 'Open {{item}} quantity history', { item: line.item.description })}
-              accessibleName={linesTitle}
-              onActivate={openBoqLine}
-              rowMenu={menu}
-              cardBelow={720}
-              tableId="project-detail-not-yet-ordered"
-              // Every row drawn is about 26 elements: a 2,400-line contract drew 60,000 and slowed each window opened over it (#3851).
-              {...(unorderedRows.length > LINES_PAGE_SIZE ? {
-                total: unorderedRows.length,
-                paginateRows: true,
-                pagination: {
-                  page: lineRowsPage,
-                  pageSize: linesPage.size,
-                  onPageChange: (page: number) => setLinesPage((current) => ({ ...current, page })),
-                  onPageSizeChange: (size: number) => setLinesPage({ page: 1, size }),
-                },
-              } : {})}
-            />
+            <ContractLineSearch rows={unorderedRows} fields={UNORDERED_SEARCH_FIELDS}>
+              {(view) => (
+                <>
+                  {view.control && <div className="mb-2 flex flex-col gap-1">{view.control}{view.count}</div>}
+                  <DataTable<UnorderedLine>
+                    embedded
+                    rows={view.rows}
+                    columns={columns}
+                    rowKey={(line) => line.key}
+                    rowLabel={(line) => t('projectDetail.cascade.openUnorderedLine', 'Open {{item}} quantity history', { item: line.item.description })}
+                    accessibleName={linesTitle}
+                    onActivate={openBoqLine}
+                    rowMenu={menu}
+                    cardBelow={720}
+                    tableId="project-detail-not-yet-ordered"
+                    state={view.noMatch ? 'empty' : undefined}
+                    filteredEmpty={view.filteredEmpty}
+                    {...view.paging}
+                  />
+                </>
+              )}
+            </ContractLineSearch>
             </CardPad>
           </section>
         );

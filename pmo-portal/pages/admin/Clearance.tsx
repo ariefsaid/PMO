@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
@@ -16,6 +16,8 @@ import {
 } from '@/src/hooks/useClearance';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { clearanceOverdueByPerson } from '@/src/lib/checklistDue';
+import { Marked } from '@/src/components/blocks/Marked';
+import { splitHighlight } from '@/src/hooks/useLocalSearch';
 import { usePageSize } from '@/src/hooks/usePageSize';
 import { useClampPage } from '@/src/hooks/usePageParam';
 
@@ -66,7 +68,7 @@ export const ChecklistItemsButton: React.FC = () => {
   );
 };
 
-const PeopleSection: React.FC = () => {
+const PeopleSection: React.FC<{ search?: string; onClearSearch?: () => void }> = ({ search = '', onClearSearch }) => {
   const { t } = useTranslation('administration');
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -75,7 +77,7 @@ const PeopleSection: React.FC = () => {
   const requestedPage = Number(params.get('page'));
   const page = Math.max(1, Number.isInteger(requestedPage) ? requestedPage : 1);
   // One page of people, then the checklist state of those people only (#3757).
-  const people = usePeoplePage({ status: 'active', page, pageSize });
+  const people = usePeoplePage({ status: 'active', page, pageSize, search });
   const visiblePeople = people.data?.rows ?? [];
   const personIds = people.data?.rows.map((p) => p.id);
   const summary = useClearanceSummary(personIds);
@@ -85,6 +87,11 @@ const PeopleSection: React.FC = () => {
   const overdueByPerson = useMemo(() => clearanceOverdueByPerson(due.data ?? []), [due.data]);
   const failed = people.isError || summary.isError || due.isError;
   const total = people.data?.total ?? 0;
+  const term = search.trim();
+  // The count of all active people is known only from an answer that had no search: no extra read for it.
+  const allPeople = useRef<number | undefined>(undefined);
+  if (!term && people.data && !people.isPlaceholderData) allPeople.current = people.data.total;
+  const searching = Boolean(term) && people.isPlaceholderData;
   const setPage = (nextPage: number, options?: { replace: boolean }) => {
     const next = new URLSearchParams(params);
     if (nextPage === 1) next.delete('page'); else next.set('page', String(nextPage));
@@ -96,11 +103,23 @@ const PeopleSection: React.FC = () => {
     <section data-first-content={firstContent} aria-label={t('clearance.people.heading', 'Who is cleared')} className="px-[var(--space-content-inset)] py-2">
       {failed ? <ListState variant="error" title={t('clearance.people.loadError', 'The people could not be loaded.')} onRetry={() => { void people.refetch(); if (personIds?.length) { void summary.refetch(); void due.refetch(); } }} />
         : people.isPending ? <ListState variant="loading" rows={4} />
-        : total === 0 ? (
+        : total === 0 && term ? (
+          <ListState variant="empty" title={t('clearance.people.noMatchTitle', 'No people for “{{q}}”', { q: term })}
+            sub={t('clearance.people.noMatchSub', 'Check the spelling, or try the person code, for example P-012.')}
+            action={{ label: t('clearance.people.clearSearch', 'Clear search'), onClick: () => onClearSearch?.() }} actionVariant="outline" />
+        ) : total === 0 ? (
           <ListState variant="empty" title={t('clearance.people.emptyTitle', 'No people in the register')} sub={t('clearance.people.emptySub', 'Add people under People first. Then their checklist appears here.')}
             action={{ label: t('clearance.people.openPeople', 'Open People'), onClick: () => navigate('/people') }} actionVariant="outline" />
         ) : summary.isPending || due.isPending ? <ListState variant="loading" rows={4} /> : (
-          <>
+          <div aria-busy={searching || undefined} className={searching ? 'opacity-60' : undefined}>
+          {term && (
+            <p role="status" className="pb-1 text-control text-muted-foreground">
+              {searching ? t('clearance.people.searching', 'Searching…')
+                : allPeople.current !== undefined && allPeople.current >= total
+                  ? t('clearance.people.matchOf', '{{count}} of {{total}} people match', { count: total, total: allPeople.current })
+                  : t('clearance.people.matchCount', { count: total, defaultValue_one: '{{count}} person matches', defaultValue_other: '{{count}} people match' })}
+            </p>
+          )}
           <ul className="divide-y divide-border">
             {visiblePeople.map((p) => {
               const s = byPerson.get(p.id);
@@ -108,7 +127,7 @@ const PeopleSection: React.FC = () => {
               return (
                 <li key={p.id}>
                   <Link to={`${pathname.startsWith('/administration/') ? '/administration/clearance' : '/clearance'}/${p.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-sm py-2 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                    <span className="min-w-0 break-words"><span className="font-medium">{p.name}</span> <span className="record-id">{p.code}</span></span>
+                    <span className="min-w-0 break-words"><span className="font-medium"><Marked parts={splitHighlight(p.name, [term])} /></span> <span className="record-id"><Marked parts={splitHighlight(p.code, [term])} /></span></span>
                     <span className="flex items-center gap-2 text-control text-muted-foreground">
                       {s && s.required_count > 0 && <span>{t('clearance.people.progress', '{{done}} of {{total}} required', { done: s.satisfied_count, total: s.required_count })}</span>}
                       {overdue > 0 && (
@@ -124,14 +143,14 @@ const PeopleSection: React.FC = () => {
             })}
           </ul>
           <PaginationFooter pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: setPageSize }} total={total} shown={visiblePeople.length} />
-          </>
+          </div>
         )}
     </section>
   );
 };
 
 /** The Clearance list (#2707): who is cleared. A not-enabled state while the setting is off. */
-export default function Clearance() {
+export default function Clearance({ search, onClearSearch }: { search?: string; onClearSearch?: () => void } = {}) {
   const { t } = useTranslation('administration');
   const enabled = useOrgSwitch('clearance');
   if (enabled.isError) return <ListState variant="error" title={t('clearance.setting.loadError', 'This setting could not be loaded.')} onRetry={() => void enabled.refetch()} />;
@@ -142,5 +161,5 @@ export default function Clearance() {
         sub={t('clearance.off.sub', 'An Admin can turn it on under Modules, in People and crews.')} /></div>
     );
   }
-  return <PeopleSection />;
+  return <PeopleSection search={search} onClearSearch={onClearSearch} />;
 }

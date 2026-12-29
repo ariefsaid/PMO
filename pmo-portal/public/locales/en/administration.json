@@ -1439,7 +1439,16 @@
       "emptySub": "Add people under People first. Then their checklist appears here.",
       "openPeople": "Open People",
       "progress": "{{done}} of {{total}} required",
-      "overdue": "Overdue: {{count}}"
+      "overdue": "Overdue: {{count}}",
+      "searchPlaceholder": "Search name or code",
+      "searchLabel": "Search people",
+      "matchCount_one": "{{count}} person matches",
+      "matchCount_other": "{{count}} people match",
+      "matchOf": "{{count}} of {{total}} people match",
+      "searching": "Searching…",
+      "noMatchTitle": "No people for “{{q}}”",
+      "noMatchSub": "Check the spelling, or try the person code, for example P-012.",
+      "clearSearch": "Clear search"
     },
     "cleared": "Cleared",
     "notCleared": "Not cleared",

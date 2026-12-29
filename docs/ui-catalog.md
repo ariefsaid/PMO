@@ -118,6 +118,7 @@ until their move lands.
 | `KPITile` | Block | One figure with a label, a delta and an optional colour highlight | A dashboard or summary shows one number | `pages/ManagementPack.tsx` |
 | `StatTiles` | Block | A row of figure tiles with equal widths. A tile that sets `highlight` is drawn tinted from the figure roles, with an optional icon and bar | A page shows three to five figures together | `pages/procurement/ProcurementOverviewTab.tsx` |
 | `StatusBadge` | Block | A status as one coloured chip, with an optional icon, from the badge highlight roles | A row or a record shows a status | `pages/Procurement.tsx` |
+| `Marked` | Block | Text with the parts a search matched drawn as a mark. The parts come from `splitHighlight` in `src/hooks/useLocalSearch.ts` | A list or a picker narrows by typed text and shows why a row matched | `pages/project-detail/RateCatalogue.tsx` |
 | `StatusPill` | Block | A record's state mapped to a label and a colour, through the status map. It does not replace `StatusBadge`: `StatusBadge` draws a tone you give it | A row or a record shows its own state (for example a billing or task status) | `pages/BillingBoard.tsx` |
 | `FigureCard` | Block | One figure with a coloured dot, a count chip and a caption. It is a button when it filters the list | A list page shows what needs you, what waits and what is next | `pages/Procurement.tsx` |
 | `GroupHeader` | Block | The line that opens a group of rows: a coloured dot, the name, a hint and the row count | A list groups its rows (for example by next step) | `pages/Procurement.tsx` |
