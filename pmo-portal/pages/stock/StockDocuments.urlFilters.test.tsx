@@ -85,3 +85,18 @@ describe('floor: a listed document opens its record', () => {
     expect(await screen.findByText('document page')).toBeInTheDocument();
   });
 });
+
+describe('#2079 the stock document search lives in the URL', () => {
+  it('a link reopens the search, and unknown kind and status read every document', async () => {
+    documents.list.mockResolvedValue([doc(1), doc(2)]);
+    renderPage('/stock/documents?q=ISS-2&kind=nonsense&status=nonsense');
+    expect(await screen.findByText('ISS-2')).toBeInTheDocument();
+    expect(screen.queryByText('ISS-1')).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveValue('ISS-2');
+    expect(documents.list.mock.calls[0][0]).not.toMatchObject({ kind: 'nonsense' });
+    expect(documents.list.mock.calls[0][0]).not.toMatchObject({ status: 'nonsense' });
+    await userEvent.clear(screen.getByRole('searchbox'));
+    expect(await screen.findByText('ISS-1')).toBeInTheDocument();
+    expect(screen.getByTestId('location-probe').dataset.search).not.toContain('q=');
+  });
+});
