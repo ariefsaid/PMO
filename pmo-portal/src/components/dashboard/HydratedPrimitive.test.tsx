@@ -1,8 +1,9 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { HydratedPrimitive } from './HydratedPrimitive';
+import { registry } from '@/src/lib/viewspec/registry';
 import type { CompiledPanel } from '@/src/lib/viewspec/types';
 import i18next from 'i18next';
 import viewBuilderEn from '@/public/locales/en/viewBuilder.json';
@@ -32,5 +33,11 @@ describe('hydrated unknown figures', () => {
     expect(screen.queryByText('0%')).not.toBeInTheDocument();
     view.rerender(<MemoryRouter><HydratedPrimitive panel={panel('ProgressBar')} data={[{ value: 0 }]} /></MemoryRouter>);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  });
+  it('#2087 the scrolling fallback is a named region the keyboard can reach', () => {
+    // Only a registered primitive with no case of its own reaches the fallback; none exists today.
+    vi.spyOn(registry, 'get').mockReturnValueOnce(registry.get('Card'));
+    render(<MemoryRouter><HydratedPrimitive panel={panel('NotWiredYet')} data={[{ value: 1 }]} /></MemoryRouter>);
+    expect(screen.getByRole('region', { name: 'metric' })).toHaveAttribute('tabindex', '0');
   });
 });

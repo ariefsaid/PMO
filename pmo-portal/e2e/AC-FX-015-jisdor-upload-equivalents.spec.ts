@@ -101,6 +101,10 @@ test('AC-FX-015 Finance uploads isolated JISDOR rates, sees equivalents, and can
   await expect(dialog.getByText('2 new', { exact: true })).toBeVisible();
   await expect(dialog.getByText('16,234.56')).toBeVisible();
   await expect(dialog.getByText('16,300')).toBeVisible();
+  // #2087: a keyboard user can land on the scrolling preview.
+  const previewRows = dialog.getByRole('region', { name: 'Normalized rate preview' });
+  await previewRows.focus();
+  await expect(previewRows).toBeFocused();
   const previewCount = await admin
     .from('fx_rates')
     .select('id', { count: 'exact', head: true })

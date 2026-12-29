@@ -13,6 +13,7 @@ describe('BudgetModeSwitchDialog', () => {
     render(<FinanceI18nTestProvider><BudgetModeSwitchDialog open versionId="v1" currentMode="whole_project" lines={[line]} fiscalYearNames={['2026', '2027']} currency="USD" contextKey="unchanged" onConfirm={confirm} onCancel={() => {}} /></FinanceI18nTestProvider>);
     const button = screen.getByRole('button', { name: 'Switch to per-year' });
     expect(button).toBeDisabled();
+    expect(screen.getByRole('region', { name: 'Budget line review' })).toHaveAttribute('tabindex', '0');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Fiscal year for Engineering' }), '2027');
     expect(button).toBeEnabled();
     await userEvent.click(button);

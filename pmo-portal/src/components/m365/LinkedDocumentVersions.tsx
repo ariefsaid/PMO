@@ -79,7 +79,7 @@ export function LinkedDocumentVersionsModal({ reference, pinned, onClose }: Vers
           <ListState variant="empty" title={t('m365Documents.versions.emptyTitle', 'No versions listed')} sub={t('m365Documents.versions.emptySub', 'Microsoft lists no earlier versions of this file.')} className="py-6" />
         )}
         {state.versions.length > 0 && (
-          <ul aria-label={t('m365Documents.versions.list', 'Versions')} className="max-h-72 overflow-auto rounded-md border border-border">
+          <ul tabIndex={0} aria-label={t('m365Documents.versions.list', 'Versions')} className="max-h-72 overflow-auto rounded-md border border-border">
             {state.versions.map((version) => (
               <li key={version.id} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border px-3 py-2 text-control last:border-b-0">
                 {/* F1 (Director sitting 11-13): the version label MICROSOFT gives. Numbering by
