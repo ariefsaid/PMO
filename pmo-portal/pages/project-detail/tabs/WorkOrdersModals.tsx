@@ -134,6 +134,9 @@ const WorkOrdersModals: React.FC<{
   } = props;
   const { t } = useTranslation('project');
   const may = usePermission();
+  // The form's code is here before the click: downloaded on the click, its first draw waited behind the tables (#3512).
+  const mayClaim = may('create', 'progressClaim');
+  React.useEffect(() => { if (mayClaim) ProgressClaimModalForOrg.preload().catch(() => undefined); }, [mayClaim]);
   // #3847: read only while an Issue confirm is open; the confirm waits for it, whatever it then says.
   const checksLoading = useWorkOrderChecks(projectId, pending?.to === 'Issued' ? pending.row.id : '').isPending;
 

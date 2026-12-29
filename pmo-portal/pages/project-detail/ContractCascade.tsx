@@ -25,6 +25,7 @@ import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useSalesInvoices } from '@/src/hooks/useRevenue';
 import { useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
+import { useAfterDraw } from '@/src/hooks/useAfterDraw';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
 import { formatNumberMax2, formatTableMoney } from '@/src/lib/format';
@@ -96,9 +97,12 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const cascadeHold = useHeldFailure(!cascadeLoading && (boq.isError || billing.isError || orders.isError || !billing.data), cascadeLoading, { identity: project.id });
   const isCascadePending = cascadeHold.pending;
   const isCascadeError = cascadeHold.failed;
-  // The parts below the figures draw right after them, with no wait for the page to settle (#3757).
+  // The parts below the figures draw right after them, with no wait for the page to settle (#3757). When the reads have
+  // answered before the section's first draw, the figures and a claim drawer opened by a link still show first (#3512).
   const afterFirstData = useAfterFirstData();
-  const lowerReady = React.useDeferredValue(!isCascadePending) || afterFirstData;
+  const lowerReady = useAfterDraw(!isCascadePending || afterFirstData);
+  // The contract lines are a table: they are drawn after the figures, the drawer and the buttons above them (#3512).
+  const linesReady = useAfterDraw(!isCascadePending, true);
 
   const items = boq.data ?? [];
   const facts = new Map((billing.data?.contractLines ?? []).map((line) => [line.boqItemId, line]));
@@ -428,7 +432,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
             <CardHead level={3} id="pd-not-ordered">{linesTitle}</CardHead>
             <CardPad className="pt-0">
             <ContractLineSearch rows={unorderedRows} fields={UNORDERED_SEARCH_FIELDS}>
-              {(view) => (
+              {(view) => !linesReady ? <ListState variant="loading" shape="table" rows={6} /> : (
                 <>
                   {view.control && <div className="mb-2 flex flex-col gap-1">{view.control}{view.count}</div>}
                   <DataTable<UnorderedLine>
@@ -454,7 +458,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
         );
       })()}
 
-      {(lowerReady || openBillingRecord || billingStarted) && !isCascadeError && timeAndMaterials && (
+      {(lowerReady || ((openBillingRecord || billingStarted) && openRecordType !== 'billingClaim')) && !isCascadeError && timeAndMaterials && (
         <WhenNearViewport force={openBillingRecord || billingStarted}>{timeAndMaterials}</WhenNearViewport>
       )}
 
