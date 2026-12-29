@@ -314,6 +314,7 @@
     "back": "Back to the list",
     "oneOf": "Check-in {{n}} of {{total}}",
     "photoAlt": "Photo taken at clock-in by {{name}}",
+    "photoLoading": "Loading photo…",
     "photoGone": "The photo is not available.",
     "noPhoto": "No photo: the camera was blocked on their phone.",
     "sentAt": "Time of clock-in",

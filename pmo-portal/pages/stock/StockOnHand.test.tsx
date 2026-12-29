@@ -145,6 +145,8 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     const notice = screen.getByText('Prices are hidden from requesters.');
     expect(notice).toBeVisible();
     expect(notice).toHaveTextContent(/^Prices are hidden from requesters\.$/);
+    // #3861: the list card insets its own <p> children; a bare span touches the card edge.
+    expect(notice.parentElement?.tagName).toBe('P');
     expect(notice.closest('h1')).toBeNull();
     // #3285: the notice sits above the list body, not inside a hand-built toolbar row.
     expect(notice).toBeInTheDocument();
@@ -177,7 +179,9 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     const summary = screen.getByTestId('list-page-summary');
     expect(summary).toHaveTextContent(/Items/);
     expect(summary).toHaveTextContent(/Warehouses/);
-    expect(summary).toHaveTextContent(/Site balances/);
+    // #3861: these two count lines of the list, so they say so.
+    expect(summary).toHaveTextContent(/Central stock lines/);
+    expect(summary).toHaveTextContent(/Site stock lines/);
     expect(summary).toHaveTextContent(/Value/);
     expect(summary).toHaveTextContent(/4,000/);
   });

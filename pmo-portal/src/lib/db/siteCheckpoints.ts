@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { BY_IDS_CHUNK } from './limits';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
 import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
@@ -32,6 +33,8 @@ export interface CrewPunctuality { crew_id: string; crew_name: string; days: num
 export interface PunctualityResult { from: string; to: string; truncated: boolean; crews: CrewPunctuality[] }
 export interface LostTimeRow { reason_id: string; label: string; archived: boolean; minutes: number }
 export interface LostTimeResult { from: string; to: string; total_minutes: number; report_count: number; rows: LostTimeRow[] }
+/** What a missed day's link says: the order's number and title. Absent when the reader may not open that order. */
+export interface PunctualityWorkOrder { id: string; number: string | null; title: string | null }
 export interface PunctualityFilter { from: string; to: string; projectId?: string | null; workOrderId?: string | null }
 
 export const SITE_CHECKPOINT_PHOTOS_BUCKET = 'site-checkpoint-photos';
@@ -148,6 +151,19 @@ export async function getCrewPunctuality(filter: PunctualityFilter): Promise<Pun
       };
     }),
   };
+}
+
+/** The number and title of the work orders behind the missed days on screen (the rollup carries only their ids). */
+export async function listPunctualityWorkOrders(workOrderIds: string[]): Promise<PunctualityWorkOrder[]> {
+  const ids = [...new Set(workOrderIds)];
+  const chunks = Array.from({ length: Math.ceil(ids.length / BY_IDS_CHUNK) }, (_, i) => ids.slice(i * BY_IDS_CHUNK, (i + 1) * BY_IDS_CHUNK));
+  const pages = await Promise.all(chunks.map(async (chunk) => {
+    const { data, error } = await supabase.from('work_orders').select('id, wo_number, title').in('id', chunk).limit(chunk.length); // bounded: one work order per id
+    if (error) fail(error);
+    if (!Array.isArray(data)) return malformed('work orders');
+    return data.map((r) => ({ id: str(r.id, 'work order'), number: strOrNull(r.wo_number ?? null, 'work order number'), title: strOrNull(r.title ?? null, 'work order title') }));
+  }));
+  return pages.flat();
 }
 
 export async function getLostTimeByCause(filter: PunctualityFilter): Promise<LostTimeResult> {

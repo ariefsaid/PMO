@@ -14,10 +14,13 @@ const h = vi.hoisted(() => ({
   lost: { isPending: false, isError: false, error: null as unknown, refetch: vi.fn() },
   lostData: { from: '2026-02-10', to: '2026-03-10', total_minutes: 0, report_count: 0, rows: [] } as LostTimeResult,
   crewsEnabled: [] as boolean[],
+  workOrders: [] as { id: string; number: string | null; title: string | null }[],
+  workOrderIds: [] as string[],
   lostEnabled: [] as boolean[],
 }));
 vi.mock('@/src/hooks/useSiteCheckpoints', () => ({
   useCrewPunctuality: (_filter: unknown, enabled = true) => { h.crewsEnabled.push(enabled); return { ...h.crews, data: h.crewsData }; },
+  usePunctualityWorkOrders: (ids: string[]) => { h.workOrderIds = ids; return { data: h.workOrders }; },
   useLostTimeByCause: (_filter: unknown, enabled = true) => { h.lostEnabled.push(enabled); return { ...h.lost, data: h.lostData }; },
 }));
 
@@ -42,6 +45,8 @@ beforeEach(() => {
   h.lost = { isPending: false, isError: false, error: null, refetch: vi.fn() };
   h.lostData = { from: '2026-02-10', to: '2026-03-10', total_minutes: 0, report_count: 0, rows: [] };
   h.crewsEnabled = [];
+  h.workOrders = [];
+  h.workOrderIds = [];
   h.lostEnabled = [];
 });
 
@@ -76,6 +81,15 @@ describe('CrewPunctuality', () => {
     expect(row).toHaveTextContent(/Target/);
     expect(row).toHaveTextContent('20 min late');
     expect(screen.getAllByRole('link', { name: 'Work order' })).toHaveLength(5);
+  });
+
+  it('#3861 each link names its work order by number and title, and reads only the days on screen', () => {
+    h.crewsData = { ...h.crewsData, crews: [crew()] };
+    h.workOrders = [{ id: 'w1', number: 'WO-0001', title: 'Slab works' }, { id: 'w2', number: null, title: 'Pipe racks' }];
+    view();
+    expect(screen.getByRole('link', { name: 'WO-0001 · Slab works' })).toHaveAttribute('href', '/work-orders/w1');
+    expect(screen.getByRole('link', { name: 'Pipe racks' })).toHaveAttribute('href', '/work-orders/w2');
+    expect(h.workOrderIds).toEqual(['w1', 'w2']);
   });
 
   it('on-time days are not listed as misses', () => {

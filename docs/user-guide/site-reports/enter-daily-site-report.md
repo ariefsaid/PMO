@@ -17,7 +17,7 @@ work order.
 3. Choose **Start report**. The draft opens.
 4. Fill the sections you have:
    - **Progress** — for each contract item on the work order, choose **Add progress**, then the
-     **Contract item**, an optional **Sub-stage**, and the **Quantity** done that day (more than 0, up to 3
+     **Contract item**, an optional **Sub-stage**, and the **Quantity done** that day (more than 0, up to 3
      decimals). The unit comes from the contract item. Where the work order has sections, each line
      also has a **Section**. Each line shows its day revenue; a line without a rate shows "No rate"
      and adds nothing.
@@ -25,7 +25,7 @@ work order.
    - **Work time** — **Start**, **End** and **Total** hours, plus **Add idle time**: the **Idle
      minutes** and a **Reason** from your organisation's list.
    - **Weather** — pick the day's weather and add an optional **Weather note**.
-   - **Consumables used** — choose **Add consumable**, then the **Stock item**, the **Quantity**
+   - **Consumables used** — choose **Add consumable**, then the **Stock item**, the **Quantity used**
      and, if you can, **Used on contract item**. When the report is validated, each line that can be
      issued is issued from stock. The **Stock** panel names each line that will not post, and why.
    - **Equipment hours** — shown from the equipment usage recorded for that work order and date.
@@ -92,7 +92,7 @@ perintah kerja.
 3. Pilih **Mulai laporan**. Draf terbuka.
 4. Isi bagian yang tersedia:
    - **Progres** — untuk setiap item kontrak pada perintah kerja, pilih **Tambah progres**, lalu
-     **Item kontrak**, **Sub-tahap** opsional, dan **Jumlah** yang diselesaikan hari itu (lebih dari 0,
+     **Item kontrak**, **Sub-tahap** opsional, dan **Jumlah dikerjakan** hari itu (lebih dari 0,
      paling banyak 3 desimal). Satuan mengikuti item kontrak. Bila perintah kerja punya bagian, setiap
      baris juga punya **Bagian**. Setiap baris menampilkan pendapatannya; baris tanpa tarif
      menampilkan "Tanpa tarif" dan tidak menambah apa pun.
@@ -100,7 +100,7 @@ perintah kerja.
    - **Waktu kerja** — jam **Mulai**, **Selesai**, dan **Total**, ditambah **Tambah waktu menganggur**:
      **Menit menganggur** dan **Alasan** dari daftar organisasi Anda.
    - **Cuaca** — pilih cuaca hari itu dan tambahkan **Catatan cuaca** bila perlu.
-   - **Bahan habis pakai** — pilih **Tambah bahan habis pakai**, lalu **Barang stok**, **Jumlah**, dan
+   - **Bahan habis pakai** — pilih **Tambah bahan habis pakai**, lalu **Barang stok**, **Jumlah dipakai**, dan
      bila bisa, **Dipakai pada butir kontrak**. Saat laporan divalidasi, setiap baris yang dapat
      dikeluarkan dikeluarkan dari stok. Panel **Stok** menyebut baris yang tidak akan diposting, beserta
      alasannya.

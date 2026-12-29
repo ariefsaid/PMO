@@ -7,7 +7,7 @@ import { wrap } from './repositoryErrors';
 import type { SiteCheckpointRepository } from './contracts/siteCheckpoints';
 
 export type {
-  CheckpointTemplateItem, DayCheckpoint, CheckpointState, CrewPunctuality, PunctualityDay, PunctualityResult, LostTimeResult, LostTimeRow,
+  CheckpointTemplateItem, DayCheckpoint, CheckpointState, CrewPunctuality, PunctualityDay, PunctualityResult, PunctualityWorkOrder, LostTimeResult, LostTimeRow,
   PunctualityFilter, PunctualityStatus, RecordInput,
 } from '@/src/lib/db/siteCheckpoints';
 
@@ -19,5 +19,6 @@ export const siteCheckpointRepository: SiteCheckpointRepository = {
   recordRefs: (id) => wrap(() => dal.getCheckpointRecordRefs(id)),
   photoUrl: (path) => wrap(() => dal.checkpointPhotoUrl(path)),
   punctuality: (filter) => wrap(() => dal.getCrewPunctuality(filter)),
+  punctualityWorkOrders: (ids) => wrap(() => dal.listPunctualityWorkOrders(ids)),
   lostTime: (filter) => wrap(() => dal.getLostTimeByCause(filter)),
 };

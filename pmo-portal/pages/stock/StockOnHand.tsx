@@ -388,7 +388,7 @@ const StockOnHand: React.FC = () => {
       )}
     >
       <ProofChaseCard />
-      {!maySeePrices && onHand.isSuccess && <WithheldPrice />}
+      {!maySeePrices && onHand.isSuccess && <p><WithheldPrice /></p>}
       <div className="flex flex-col">
       {state === 'loading' && <ListState variant="loading" rows={6} />}
       {state === 'error' && (

@@ -91,6 +91,10 @@ beforeEach(() => {
 });
 
 describe('BillingStepsSection', () => {
+  it('#3861 puts a separator between the step number and its name', () => {
+    renderIt();
+    expect(screen.getAllByTestId('wo-billing-step')[1]).toHaveTextContent(/^2\. Step two/);
+  });
   it.each(['docsError', 'usersError'] as const)('offers retry for %s inside the update drawer', async (key) => {
     h[key] = true;
     try {

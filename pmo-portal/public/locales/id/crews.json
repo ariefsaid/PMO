@@ -314,6 +314,7 @@
     "back": "Kembali ke daftar",
     "oneOf": "Absen {{n}} dari {{total}}",
     "photoAlt": "Foto absen {{name}}",
+    "photoLoading": "Memuat foto…",
     "photoGone": "Foto tidak tersedia.",
     "noPhoto": "Tanpa foto: kamera diblokir di ponselnya.",
     "sentAt": "Waktu absen",

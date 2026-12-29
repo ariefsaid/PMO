@@ -312,7 +312,7 @@ describe('site report record — walk fixes', () => {
     expect(popup.queryByRole('option', { name: 'W-1 · Weld' })).not.toBeInTheDocument();
     await user.click(match);
     expect(picker).toHaveTextContent('V-26 · Late valve');
-    expect(progress.getByRole('textbox', { name: 'Quantity (ea)' })).toHaveValue('10');
+    expect(progress.getByRole('textbox', { name: 'Quantity done (ea)' })).toHaveValue('10');
     expect(progress.getByLabelText('Section')).toHaveValue('section-a');
     await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
@@ -336,7 +336,7 @@ describe('site report record — walk fixes', () => {
     await userEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(picker).toHaveTextContent('W-1 · Weld'), { timeout: 10_000 });
     expect(h.getItems.mock.calls).toEqual([['w1', ['l1']], ['w1', ['l1']]]);
-    expect(progress.getByRole('textbox', { name: 'Quantity (m)' })).toHaveValue('10');
+    expect(progress.getByRole('textbox', { name: 'Quantity done (m)' })).toHaveValue('10');
     expect(note).toHaveValue('Checked on site');
   });
 
@@ -450,7 +450,7 @@ describe('site report record', () => {
     renderPage();
     const table = within(screen.getByTestId('dsr-progress')).getByRole('table');
     const welded = (await within(table).findByRole('cell', { name: /^Weld$/ })).closest('tr')!;
-    for (const name of ['Code', 'Name', 'Quantity', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
+    for (const name of ['Code', 'Name', 'Quantity done', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
     expect(within(welded).getByRole('cell', { name: /^m$/ })).toBeInTheDocument();
     expect(h.getItems).toHaveBeenCalledWith('w1', ['l1', 'l2']);
     expect(h.searchItems).not.toHaveBeenCalled();

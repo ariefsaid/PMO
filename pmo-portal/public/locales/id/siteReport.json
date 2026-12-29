@@ -38,7 +38,7 @@
     "anyItem": "Tidak disebut",
     "item": "Barang stok",
     "pickItem": "Pilih barang",
-    "quantity": "Jumlah",
+    "quantity": "Jumlah dipakai",
     "title": "Bahan habis pakai",
     "workItem": "Dipakai pada butir kontrak"
   },
@@ -313,7 +313,7 @@
     "savedItemsError": "Item kontrak yang tersimpan tidak dapat dimuat.",
     "itemNoun": "item kontrak",
     "pickItem": "Pilih item",
-    "quantity": "Jumlah",
+    "quantity": "Jumlah dikerjakan",
     "stage": "Sub-tahap",
     "title": "Progres",
     "unrated_one": "{{count}} baris tanpa tarif",
@@ -323,7 +323,7 @@
     "code": "Kode",
     "name": "Nama",
     "unit": "Satuan",
-    "amount": "Jumlah"
+    "amount": "Nilai"
   },
   "queue": {
     "due_one": "Jatuh tempo {{count}} hari",
