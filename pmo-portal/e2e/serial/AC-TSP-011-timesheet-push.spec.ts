@@ -39,11 +39,11 @@ import {
   seedTsp,
 } from './_tspHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { formatDay } from '../../src/lib/format';
 
-/** The queue's own week label (`pages/Approvals.tsx` weekLabel) — the text the manager actually reads. */
+/** The queue's own week label (`pages/approvals/decisionQueueItems.ts` formatWeekLabel) — the text the manager actually reads. */
 function weekUiLabel(weekStart: string): string {
-  const [y, m, d] = weekStart.split('-').map(Number);
-  return `Week of ${new Date(y, (m ?? 1) - 1, d ?? 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  return `Week of ${formatDay(weekStart)}`;
 }
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
