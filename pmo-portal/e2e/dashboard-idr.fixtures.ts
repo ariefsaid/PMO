@@ -149,7 +149,7 @@ function financeInvoiceFixture(body: unknown): unknown {
   if (!Array.isArray(body)) return body;
   return [{
     id: uuid(9001), project_id: uuid(9003), customer_id: null, currency: 'IDR',
-    status: 'Unpaid', amount: FINANCE_FIXTURE.receivable,
+    status: 'Unpaid', amount: FINANCE_FIXTURE.receivable, tax_amount: 0, tax_treatment: 'exclusive',
     erp_outstanding_amount: FINANCE_FIXTURE.receivable, invoice_date: '2020-01-01',
     erp_due_date: '2020-01-31', received_date: null, created_at: '2020-01-01T00:00:00Z',
     author_user_id: null, sales_invoice_authors: [], companies: null,
