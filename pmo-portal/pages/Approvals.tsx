@@ -65,6 +65,9 @@ import { useWorkOrderNumbersByIds } from '@/src/hooks/useWorkOrderNumbers';
 import { useWaitingForYou } from '@/src/hooks/useWaitingForYouDetails';
 import { useDecisionStanding } from '@/src/hooks/useWaitingDecisions';
 import { useMaterialRequestHeaders } from '@/src/hooks/useMaterialRequests';
+import { useOrderRoleNames } from '@/src/hooks/useOrderRoleNames';
+import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
+import type { NextApprovalNames } from '@/src/lib/approvals/nextAfterApproval';
 import type { MaterialRequestHeaderRow } from '@/src/lib/repositories/materialRequests';
 import { DATABASE_LISTED_KINDS, WAITING_KINDS, scopeLabelText, type WaitingKind } from '@/src/lib/approvals/waitingKinds';
 import { WaitingDecisionSection } from './approvals/WaitingDecisionSection';
@@ -143,7 +146,7 @@ const MaterialHeadersLoader: React.FC<{
     void (headers as { refetch?: () => unknown }).refetch?.();
   };
   const signature = `${idsKey}|${isPending ? '1' : '0'}|${isError ? '1' : '0'}|${rows
-    .map((row) => `${row.id}:${row.number ?? ''}:${row.workOrder?.wo_number ?? ''}:${row.workOrder?.title ?? ''}`)
+    .map((row) => `${row.id}:${row.number ?? ''}:${row.workOrder?.wo_number ?? ''}:${row.workOrder?.title ?? ''}:${(row.steps ?? []).map((step) => `${step.round}.${step.position}.${step.status}`).join(',')}`)
     .join('|')}`;
   const lastSignatureRef = useRef<string | null>(null);
   useEffect(() => {
@@ -596,6 +599,14 @@ const ApprovalsPageBody: React.FC = () => {
     return excluded;
   }, [tsError, procError]);
 
+  // #3568: one read for the page, and none while no purchase waits.
+  const orderRoles = useOrderRoleNames(allProcurementRows.length > 0);
+  const roleLabel = usePersonRoleLabel();
+  const nextNames = useMemo<NextApprovalNames>(
+    () => ({ orderRoles, stepRole: (step) => roleLabel({ role: step.role, built_in_role: step.jobRole }) }),
+    [orderRoles, roleLabel],
+  );
+
   const filteredQueueItems = useMemo<DecisionQueueItem[]>(
     () => [
       ...buildDecisionQueueItems({
@@ -610,10 +621,11 @@ const ApprovalsPageBody: React.FC = () => {
         invoiceProjectNames,
         invoiceAuthorNames: invoiceLookups.authorNames,
         invoiceWorkOrderNumbers: invoiceLookups.workOrderNumbers,
+        nextNames,
       }),
-      ...buildOwnClaimQueueItems(ownExpenseRows, { scope: activeScope ?? 'all', search, scopeLabels, t: translate }),
+      ...buildOwnClaimQueueItems(ownExpenseRows, { scope: activeScope ?? 'all', search, scopeLabels, t: translate, nextNames }),
     ],
-    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames, invoiceLookups, ownExpenseRows],
+    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames, invoiceLookups, nextNames, ownExpenseRows],
   );
 
   const materialSearchWaiting = Boolean(search.trim()) && materialHeadersPending && (!activeScope || activeScope === 'all' || activeScope === 'material');

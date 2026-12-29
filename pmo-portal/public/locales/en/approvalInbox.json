@@ -28,7 +28,11 @@
     "unknownRequester": "Unknown requester",
     "invoiceFallback": "Customer invoice",
     "ownClaim": "You submitted this claim",
-    "you": "You"
+    "you": "You",
+    "budget": "Budget: {{name}}",
+    "noBudgetCategory": "No budget category",
+    "noProjectBudget": "No project budget",
+    "goesTo": "Goes to {{name}}"
   },
   "pagination": {
     "showing": "Showing {{from}} to {{to}} of {{total}}",
@@ -88,7 +92,10 @@
       "expense": "Open claim",
       "invoice": "Open invoice"
     },
-    "project": "Project"
+    "project": "Project",
+    "budget": "Budget",
+    "afterApproval": "After approval",
+    "lastApproval": "Last approval"
   },
   "chain": {
     "title": "Approval chain",

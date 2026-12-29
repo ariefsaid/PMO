@@ -28,7 +28,11 @@
     "unknownRequester": "Pemohon tidak diketahui",
     "invoiceFallback": "Invoice klien",
     "ownClaim": "Anda yang mengajukan",
-    "you": "Anda"
+    "you": "Anda",
+    "budget": "Anggaran: {{name}}",
+    "noBudgetCategory": "Tanpa kategori anggaran",
+    "noProjectBudget": "Tanpa anggaran proyek",
+    "goesTo": "Diteruskan ke {{name}}"
   },
   "pagination": {
     "showing": "Menampilkan {{from}}–{{to}} dari {{total}}",
@@ -88,7 +92,10 @@
       "expense": "Buka klaim",
       "invoice": "Buka invoice"
     },
-    "project": "Proyek"
+    "project": "Proyek",
+    "budget": "Anggaran",
+    "afterApproval": "Setelah disetujui",
+    "lastApproval": "Persetujuan terakhir"
   },
   "chain": {
     "title": "Rantai persetujuan",
