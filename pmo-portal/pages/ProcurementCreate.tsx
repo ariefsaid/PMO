@@ -9,6 +9,7 @@ import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FormBar, FormGrid } from '@/src/components/blocks/form';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -325,15 +326,17 @@ export default function ProcurementCreate() {
     setHave(choice);
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!have || savingRef.current) return;
     if (!title.trim()) {
       setErrors({ title: t('titleRequired', 'A procurement title is required.') });
+      focusFirstInvalid(event.currentTarget);
       return;
     }
     if (have === 'need' && (periodErrors.from || periodErrors.to)) {
       setPeriodTouched(true);
+      focusFirstInvalid(event.currentTarget);
       return;
     }
     setErrors({});
@@ -459,6 +462,15 @@ export default function ProcurementCreate() {
     : needForm && purchaseType.isRental && (!purchaseType.from || !purchaseType.to)
       ? t('bar.enterRentalPeriod', 'Enter the rental period first')
       : undefined;
+  // A browser ignores Enter while the save button is off (#2081). Send it to the same check, which shows the missing field and moves there.
+  const showMissingOnEnter = (event: React.KeyboardEvent<HTMLFormElement>) => {
+    const target = event.target as HTMLElement;
+    if (event.key !== 'Enter' || !barReason || submitBusy || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing) return;
+    // A picker's search box keeps its own Enter.
+    if (target.tagName !== 'INPUT' || target.getAttribute('role') === 'combobox' || !event.currentTarget.contains(target)) return;
+    event.preventDefault();
+    event.currentTarget.requestSubmit();
+  };
   const changeType = () => {
     // An uncertain attempt stays intact in the chooser, with its original type locked for retry.
     if (attempt && !saving) {
@@ -477,7 +489,7 @@ export default function ProcurementCreate() {
   return (
     <div className="mx-auto w-full max-w-[880px] pb-24 sm:pb-6">
       <BackBar label={backLabel} onBack={backToProcurement} />
-      <form id="procurement-create-form" className="mx-auto w-full max-w-[880px]" onSubmit={submit} noValidate>
+      <form id="procurement-create-form" className="mx-auto w-full max-w-[880px]" onSubmit={submit} onKeyDown={showMissingOnEnter} noValidate>
         <header className="mb-6 flex items-center justify-between gap-4 border-b border-border pb-4">
           <h1 className="text-page font-bold tracking-[-0.02em]">{t('heading', 'New procurement')}</h1>
           {canCaptureDocuments && <Button type="button" variant="outline" onClick={changeType}>{t('changeType', 'Change type')}</Button>}

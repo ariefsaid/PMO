@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { focusAfterRow, handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { Input } from '@/src/components/shadcn/input';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useBudgetArchiveTargets, useBudgetMutations, useBudgetActivationPrecheck } from '@/src/hooks/useBudget';
@@ -323,7 +324,11 @@ export function useBudgetVersionActions({ projectId, versions, draftVersion, can
     />
   ));
 
-  const newVersionForm = renderNewVersionForm({ onSubmit: requestCreate, onCancel: () => setShowNewVersionForm(false), value: newVersionName, onChange: setNewVersionName, t });
+  const closeNewVersionForm = () => {
+    setShowNewVersionForm(false);
+    focusAfterRow(() => document.querySelector<HTMLElement>('#budget-primary-action, #budget-versions-trigger'));
+  };
+  const newVersionForm = renderNewVersionForm({ onSubmit: requestCreate, onCancel: closeNewVersionForm, value: newVersionName, onChange: setNewVersionName, t });
   return { newVersionForm, showNewVersionForm, setShowNewVersionForm, pendingConfirm, budgetConfirm, requestActivate, requestReturn, requestResubmit, requestClone, requestArchive, requestDeleteDraft, requestDeleteLineItem };
 }
 
@@ -338,8 +343,10 @@ const renderNewVersionForm = ({ onSubmit, onCancel, value, onChange, t }: {
   onChange: (v: string) => void;
   t: ReturnType<typeof useTranslation>['t'];
 }) => {
+  const submit = () => { if (value.trim()) onSubmit(value.trim()); };
+  const reasonId = value.trim() ? undefined : 'budget-version-name-reason';
   return (
-    <Toolbar standalone className="items-center">
+    <Toolbar standalone className="items-center" data-line-row="new-version" onKeyDown={(event) => handleInlineRowKeys(event, { onSave: submit, onCancel })}>
     <Input
       type="text"
       aria-label={t('financeCopy.versionName', "Version name")}
@@ -349,7 +356,8 @@ const renderNewVersionForm = ({ onSubmit, onCancel, value, onChange, t }: {
       className="min-w-56 flex-1"
       autoFocus
     />
-    <Button variant="primary" onClick={() => value.trim() && onSubmit(value.trim())} disabled={!value.trim()}>
+    {reasonId && <span id={reasonId} className="text-control text-muted-foreground">{t('finance:projectDetail.budget.enterVersionName', 'Enter a version name first')}</span>}
+    <Button variant="primary" onClick={submit} disabled={!value.trim()} aria-describedby={reasonId}>
       {t('financeCopy.create', "Create")}</Button>
     <Button variant="outline" onClick={onCancel}>
       {t('financeCopy.cancel', "Cancel")}</Button>
