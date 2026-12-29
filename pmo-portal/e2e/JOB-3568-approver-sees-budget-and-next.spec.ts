@@ -46,7 +46,7 @@ test.beforeEach(async () => {
 
 test.afterEach(async () => {
   if (orgId) removeJobOrganization(orgId);
-  for (const person of people) ok('login cleanup', await db.auth.admin.deleteUser(person.id));
+  for (const person of people) await person.remove();
 });
 
 const rows = (page: Page) => page.getByTestId('approvals-queue-list').locator('button[data-queue-key]');
