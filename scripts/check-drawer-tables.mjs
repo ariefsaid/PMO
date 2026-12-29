@@ -23,6 +23,7 @@ const EXEMPT = {
   'pages/equipment/EquipmentAvailability.tsx': 'the table is a page section; the drawer holds settings fields',
   'pages/leave/LeaveRequestList.tsx': 'the table is the page list; the drawer holds one request as a list of figures',
   'pages/project-detail/WorkOrderPlanVsActual.tsx': 'four columns fit the 560 px drawer (measured in Chromium: 527 of 527 px); the other tables are page sections',
+  'pages/project-detail/tabs/BillingTab.tsx': 'the contract lines panel gets its approved width and columns in #3887',
   'pages/stock/StockSetup.tsx': 'the table is the page list; the drawer holds a list of checkboxes',
   'src/components/procurement/ProcurementBlock.tsx': 'the table is the purchase list; the drawer holds one purchase as figures and lists',
 };
