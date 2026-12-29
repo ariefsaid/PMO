@@ -55,7 +55,7 @@ export const MUTATIONS = [
   { id: 'preview-source-required', file: HANDLE_PREVIEW, tag: 'mutation-witness:preview-source-required',
     apply: (line) => line.replace('return NOT_AVAILABLE();', 'return UNREADABLE();'), killedBy: 'RLS hides the row' },
   { id: 'preview-child-parent', file: HANDLE_PREVIEW, tag: 'mutation-witness:preview-child-parent',
-    apply: (line) => line.replace('parent.id !== source.itemId', 'false'),
+    apply: (line) => line.replace('parentId === source.itemId', 'parentId !== ""'),
     killedBy: 'parent id differs (a file elsewhere in the library) fails closed with no preview POST' },
   { id: 'refreshed-preview-grant', file: READ, tag: 'mutation-witness:refreshed-preview-grant',
     apply: (line) => line.replace('requireScope && !requireScope(connection.scopes ?? [])', 'false'),

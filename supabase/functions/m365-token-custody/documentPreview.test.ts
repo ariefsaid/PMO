@@ -279,7 +279,7 @@ Deno.test("document-preview AC-003 the shipped handler returns an ephemeral embe
   });
 });
 
-Deno.test("document-preview AC-003 a folder child is previewable only as a direct file child of the referenced folder", async (t) => {
+Deno.test("document-preview AC-003 a folder child is previewable only inside the referenced folder", async (t) => {
   const CHILD = "synthetic-child";
   const childPath = `/drives/${DRIVE}/items/${CHILD}`;
   const folder = () => msRow({ ms_item_kind: "folder" });
@@ -288,6 +288,12 @@ Deno.test("document-preview AC-003 a folder child is previewable only as a direc
   });
   const childPreview = gpost(`/drives/${DRIVE}/items/${CHILD}/preview`, () => jsonResponse({ getUrl: EMBED }));
   const body = previewBody({ child_item_id: CHILD });
+  const itemPath = (id: string) => `/drives/${DRIVE}/items/${id}`;
+  const parentFolder = (id: string, parentId: string | null, over: Record<string, unknown> = {}) =>
+    gget(itemPath(id), () => jsonResponse({
+      id, name: id, webUrl: "https://example.invalid/f", folder: {},
+      parentReference: parentId === null ? { driveId: DRIVE } : { driveId: DRIVE, id: parentId }, ...over,
+    }));
 
   await t.step("a direct file child previews, named from Microsoft metadata", async () => {
     const { res, json, calls } = await serve(newWorld({ documents: [folder()], graph: [gget(childPath, () => jsonResponse(meta())), childPreview] }), body);
@@ -306,10 +312,41 @@ Deno.test("document-preview AC-003 a folder child is previewable only as a direc
   ];
   for (const [label, item] of refused) {
     await t.step(`${label} fails closed with no preview POST`, async () => {
-      const { res, json, calls } = await serve(newWorld({ documents: [folder()], graph: [gget(childPath, () => jsonResponse(item)), childPreview] }), body);
+      const { res, json, calls } = await serve(newWorld({ documents: [folder()], graph: [gget(childPath, () => jsonResponse(item)), parentFolder("other-folder", null), childPreview] }), body);
       assertEquals(res.status, 404);
       assertEquals(json, { error: "SOURCE_NOT_FOUND", message: NOT_AVAILABLE });
       assertFalse(graphSummary(calls).some((line) => line.startsWith("POST")));
+    });
+  }
+
+  const inSub = () => gget(childPath, () => jsonResponse(meta({ parentReference: { driveId: DRIVE, id: "sub-2" } })));
+
+  await t.step("#1588 a file two sub-folders down previews once every folder up to the linked one is read as the caller", async () => {
+    const { res, json, calls } = await serve(newWorld({
+      documents: [folder()], graph: [inSub(), parentFolder("sub-2", "sub-1"), parentFolder("sub-1", REF_ITEM), childPreview],
+    }), body);
+    assertEquals(res.status, 200);
+    assertEquals(json, { name: "Child.docx", get_url: EMBED });
+    assertEquals(graphSummary(calls), [
+      `GET ${childPath}`, `GET ${itemPath("sub-2")}`, `GET ${itemPath("sub-1")}`, `POST ${childPath}/preview`,
+    ]);
+  });
+
+  const brokenChains: Array<[string, ReturnType<typeof parentFolder>[], number, string]> = [
+    ["the chain ends at the library root", [parentFolder("sub-2", "root"), parentFolder("root", null)], 404, "SOURCE_NOT_FOUND"],
+    ["a folder on the way is in another drive", [parentFolder("sub-2", REF_ITEM, { parentReference: { driveId: "other-drive", id: REF_ITEM } })], 404, "SOURCE_NOT_FOUND"],
+    ["an item on the way is not a folder", [parentFolder("sub-2", REF_ITEM, { folder: undefined, file: {} })], 404, "SOURCE_NOT_FOUND"],
+    ["the folders loop", [parentFolder("sub-2", "sub-1"), parentFolder("sub-1", "sub-2")], 404, "SOURCE_NOT_FOUND"],
+    ["Microsoft denies a folder on the way", [gget(itemPath("sub-2"), () => graphError(403, "accessDenied"))], 403, "SOURCE_ACCESS_DENIED"],
+    ["a folder on the way is gone", [gget(itemPath("sub-2"), () => graphError(404, "itemNotFound"))], 404, "SOURCE_NOT_FOUND"],
+    ["Microsoft fails on a folder on the way", [gget(itemPath("sub-2"), () => graphError(500, "generalException"))], 502, "GRAPH_ERROR"],
+  ];
+  for (const [label, parents, status, code] of brokenChains) {
+    await t.step(`#1588 ${label}: no preview POST and a bounded number of reads`, async () => {
+      const { res, json, calls } = await serve(newWorld({ documents: [folder()], graph: [inSub(), ...parents, childPreview] }), body);
+      assertEquals([res.status, json?.error], [status, code]);
+      assertFalse(graphSummary(calls).some((line) => line.startsWith("POST")));
+      assert(graphCalls(calls).length <= 11);
     });
   }
 
