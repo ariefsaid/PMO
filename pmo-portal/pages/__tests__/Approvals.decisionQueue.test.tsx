@@ -32,6 +32,11 @@ const state = vi.hoisted(() => ({
   materialHeadersPending: false,
   materialHeadersError: false,
   materialHeadersRefetch: vi.fn(),
+  procTransition: vi.fn(),
+  leaveDecide: vi.fn(),
+  authorNames: { data: undefined as Array<{ id: string; full_name: string }> | undefined, isPending: false, isError: false },
+  orderNumbers: { data: undefined as Array<{ id: string; wo_number: string | null }> | undefined, isPending: false, isError: false },
+  orderNumberIds: vi.fn(),
 }));
 
 vi.mock('@/src/auth/useAuth', () => ({
@@ -49,7 +54,7 @@ vi.mock('@/src/hooks/useProcurementDetail', () => ({
     isError: false,
     refetch: vi.fn(),
   }),
-  useProcurementMutations: () => ({ transition: { mutateAsync: vi.fn(), isPending: false } }),
+  useProcurementMutations: () => ({ transition: { mutateAsync: state.procTransition, isPending: false } }),
 }));
 vi.mock('@/src/components/procurement/DecisionSupportPanel', () => ({
   DecisionSupportPanel: ({ onEvidenceStateChange }: { onEvidenceStateChange?: (value: 'ready') => void }) => { React.useEffect(() => { onEvidenceStateChange?.('ready'); }, [onEvidenceStateChange]); return <div data-testid="decision-support">Budget</div>; },
@@ -79,6 +84,10 @@ vi.mock('@/src/hooks/useExpenseClaims', () => ({
 vi.mock('@/src/hooks/useExpenseReceipts', () => ({
   useExpenseReceipts: () => ({ list: { data: [], isPending: false, isError: false }, download: vi.fn() }),
 }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => state.authorNames, useProfileNamesByIds: () => state.authorNames }));
+vi.mock('@/src/hooks/useWorkOrderNumbers', () => ({
+  useWorkOrderNumbersByIds: (ids: readonly string[]) => { state.orderNumberIds(ids); return state.orderNumbers; },
+}));
 vi.mock('@/src/hooks/useInvoicesAwaitingViewer', () => ({ useInvoicesAwaitingViewer: () => state.invoice }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: state.invoiceProjectsPending ? undefined : state.invoiceProjects, isPending: state.invoiceProjectsPending }),
@@ -105,7 +114,7 @@ vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ da
 vi.mock('@/src/hooks/useLeave', () => ({
   useLeaveRequests: () => state.leave,
   useLeaveMutations: () => ({
-    decide: { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false },
+    decide: { mutate: vi.fn(), mutateAsync: state.leaveDecide, isPending: false },
     cancel: { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false },
   }),
 }));
@@ -202,6 +211,11 @@ beforeEach(() => {
   state.materialHeadersPending = false;
   state.materialHeadersError = false;
   state.materialHeadersRefetch = vi.fn();
+  state.procTransition = vi.fn().mockResolvedValue(undefined);
+  state.leaveDecide = vi.fn().mockResolvedValue(undefined);
+  state.authorNames = { data: undefined, isPending: false, isError: false };
+  state.orderNumbers = { data: undefined, isPending: false, isError: false };
+  state.orderNumberIds = vi.fn();
 });
 
 afterEach(() => {
@@ -631,7 +645,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
       ],
     };
     state.invoice.rows = [{
-      id: 'inv-1', project_id: 'proj-1', customer_name: 'Acme Energy', si_number: 'SI-01',
+      id: 'inv-1', project_id: 'proj-1', customer_name: 'Acme Energy', si_number: 'SI-01', author_user_id: 'u-7', author_user_ids: ['u-7'],
       amount: 5000, tax_amount: 0, tax_treatment: 'exclusive', currency: 'USD', created_at: '2026-11-12T08:00:00Z',
     }];
 
@@ -641,7 +655,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     expect(within(preview).getByRole('link', { name: 'REP-1' })).toBeInTheDocument();
     expect(within(preview).queryByRole('link', { name: 'REP-2' })).toBeNull();
 
-    // Invoice row displays contractual project name and matches project-name search
+    // Until the author's name arrives the invoice row displays the contractual project name; it matches project-name search
     const invRow = within(screen.getByTestId('approvals-queue-list')).getByRole('button', { name: /Acme Energy/i });
     expect(within(invRow).getByTestId('queue-row-requester')).toHaveTextContent('Contractual Alpha Programme');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search approvals' }), 'Contractual Alpha');
@@ -1076,5 +1090,206 @@ describe('empty queue', () => {
     renderApprovals('/approvals', 1440);
     expect(screen.getByTestId('approvals-caught-up')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /open approved history/i })).toBeNull();
+  });
+});
+
+describe('#3863 — after a decision nothing is selected and the next item is one deliberate press', () => {
+  const steel = () => makeProc('p1', 'Cement', '2026-11-10T08:00:00Z', 100);
+  const three = () => [steel(), makeProc('p2', 'Rebar', '2026-11-11T08:00:00Z', 200), makeProc('p3', 'Paint', '2026-11-12T08:00:00Z', 300)];
+  const mount = (path = '/approvals?scope=procurement', width = 1440) => {
+    stubViewport(width);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = () => <QueryClientProvider client={qc}><MemoryRouter initialEntries={[path]}><ImpersonationProvider realRole={state.role}><ToastProvider><ApprovalsPage /><LocationProbe /></ToastProvider></ImpersonationProvider></MemoryRouter></QueryClientProvider>;
+    const view = render(tree());
+    return { ...view, refresh: () => view.rerender(tree()) };
+  };
+  const queueRow = (name: RegExp) => within(screen.getByTestId('approvals-queue-list')).queryByRole('button', { name });
+  const approveOpenItem = async () => {
+    await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('button', { name: 'Approve' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
+  };
+  const nothingSelected = () => {
+    const list = screen.queryByTestId('approvals-queue-list');
+    if (list) for (const button of list.querySelectorAll('button[data-queue-key]')) expect(button).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('decision-bar').className).toMatch(/(^| )hidden( |$)/);
+    expect(within(screen.getByTestId('decision-bar')).queryByRole('button', { name: 'Approve' })).toBeNull();
+  };
+
+  it('hides the approved row at once, selects nothing, and opens the next item from the success line', async () => {
+    state.proc.data = three();
+    const view = mount();
+    expect(queueRow(/Cement/)).toHaveAttribute('aria-pressed', 'true');
+    await approveOpenItem();
+
+    // The list read has not returned: the mock still holds the approved purchase.
+    expect(await screen.findByTestId('decision-outcome')).toHaveTextContent('Next: Rebar');
+    expect(queueRow(/Cement/)).toBeNull();
+    nothingSelected();
+    expect(screen.getByText('Pick an item above to see it and decide.')).toBeInTheDocument();
+    const open = screen.getByRole('button', { name: 'Open next: Rebar' });
+    await waitFor(() => expect(open).toHaveFocus());
+
+    // A redraw and the read that drops the purchase do not select anything by themselves.
+    state.proc = { ...state.proc, data: (state.proc.data as unknown[]).slice(1) };
+    view.refresh();
+    nothingSelected();
+
+    await userEvent.click(open);
+    expect(queueRow(/Rebar/)).toHaveAttribute('aria-pressed', 'true');
+    expect(queueRow(/Rebar/)).toHaveFocus();
+    expect(within(screen.getByTestId('decision-bar')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open next: Rebar' })).toBeNull();
+  });
+
+  it('picking a row by hand works after a decision and turns the first selection back on', async () => {
+    state.proc.data = three();
+    state.database.data = [{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'Site log', createdAt: '2026-11-20T08:00:00Z' }];
+    mount('/approvals');
+    await approveOpenItem();
+    await screen.findByTestId('decision-outcome');
+    await userEvent.click(queueRow(/Paint/)!);
+    expect(queueRow(/Paint/)).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(screen.getByRole('group', { name: 'Approvals scope' })).getByRole('button', { name: /Daily reports/i }));
+    expect(queueRow(/Site log/)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows the row again when the read returns it changed, as for a second step the same person decides', async () => {
+    state.proc.data = three();
+    const view = mount();
+    await approveOpenItem();
+    await screen.findByTestId('decision-outcome');
+    expect(queueRow(/Cement/)).toBeNull();
+    state.proc = { ...state.proc, data: [{ ...steel(), total_value: 150 }, ...(state.proc.data as unknown[]).slice(1)] };
+    view.refresh();
+    expect(queueRow(/Cement/)).toBeInTheDocument();
+    nothingSelected();
+  });
+
+  it('a decided row is gone from the counts and from the bulk selection too', async () => {
+    state.proc.data = three();
+    mount();
+    expect(screen.getByText(/^3 eligible$/i)).toBeInTheDocument();
+    await approveOpenItem();
+    await screen.findByTestId('decision-outcome');
+    expect(screen.getByText(/^2 eligible$/i)).toBeInTheDocument();
+    expect(screen.getByTestId('approvals-waiting-count')).toHaveTextContent('2');
+  });
+
+  it('a failed decision keeps the row, the selection and the error in the dialog', async () => {
+    state.proc.data = three();
+    state.procTransition = vi.fn().mockRejectedValue(new Error('network down'));
+    mount();
+    await approveOpenItem();
+    await waitFor(() => expect(state.procTransition).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('decision-outcome')).toBeNull();
+    const kept = document.querySelector('[data-queue-key="procurement:p1"]');
+    expect(kept).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the success line after the last item, with no button and with the empty queue message', async () => {
+    state.proc.data = [steel()];
+    mount();
+    await approveOpenItem();
+    const line = await screen.findByTestId('decision-outcome');
+    expect(line).toHaveTextContent('Cement has been approved');
+    expect(within(line).queryByRole('button', { name: /Open next/ })).toBeNull();
+    expect(screen.getByText('Nothing is waiting on you.')).toBeInTheDocument();
+  });
+
+  it('opens a next item that sits on another page', async () => {
+    state.proc.data = Array.from({ length: 26 }, (_, i) => makeProc(`p${i + 1}`, `Order ${i + 1}`, new Date(Date.UTC(2026, 9, 1 + i, 8)).toISOString(), 1000));
+    mount('/approvals?scope=procurement&page=2');
+    expect(queueRow(/Order 26/)).toHaveAttribute('aria-pressed', 'true');
+    await approveOpenItem();
+    expect(await screen.findByTestId('decision-outcome')).toHaveTextContent('Next: Order 1');
+    await waitFor(() => expect(screen.getByTestId('dq-location')).not.toHaveTextContent('page='));
+    nothingSelected();
+    await userEvent.click(screen.getByRole('button', { name: 'Open next: Order 1' }));
+    expect(document.querySelector('[data-queue-key="procurement:p1"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('selects nothing when the read drops the decided item before the decision call returns', async () => {
+    state.role = 'Admin';
+    const leave = (id: string, name: string, day: string) => ({ id, person_name: name, type_name: 'Annual Leave', start_date: day, end_date: day, days: 1, reason: 'Rest', status: 'Pending', can_decide: true, waiting_for_names: [] });
+    state.leave.data = [leave('l1', 'Dewi', '2026-11-12'), leave('l2', 'Budi', '2026-11-13')];
+    let finish: () => void = () => undefined;
+    state.leaveDecide = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const view = mount('/approvals?scope=leave');
+    const openKeys = () => [...document.querySelectorAll('button[data-queue-key][aria-pressed="true"]')].map((b) => b.getAttribute('data-queue-key'));
+    expect(openKeys()).toEqual(['leave:l1']);
+    await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^Approve/ }));
+    expect(state.leaveDecide).toHaveBeenCalledTimes(1);
+    state.leave = { ...state.leave, data: (state.leave.data as unknown[]).slice(1) };
+    view.refresh();
+    expect(openKeys()).toEqual([]);
+    await act(async () => { finish(); });
+    expect(await screen.findByTestId('decision-outcome')).toHaveTextContent('Next:');
+    expect(openKeys()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: /^Open next/ }));
+    expect(openKeys()).toEqual(['leave:l2']);
+  });
+
+  it('still opens the first item when a stale one leaves the list before the person pressed anything', () => {
+    state.proc.data = three();
+    const view = mount();
+    expect(queueRow(/Cement/)).toHaveAttribute('aria-pressed', 'true');
+    state.proc = { ...state.proc, data: (state.proc.data as unknown[]).slice(1) };
+    view.refresh();
+    expect(queueRow(/Rebar/)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows the list with no preview on a phone after a decision', async () => {
+    state.proc.data = three();
+    mount('/approvals?scope=procurement', 390);
+    await userEvent.click(queueRow(/Cement/)!);
+    await approveOpenItem();
+    await screen.findByTestId('decision-outcome');
+    expect(screen.queryByTestId('approvals-preview-region')).toBeNull();
+    nothingSelected();
+    await userEvent.click(screen.getByRole('button', { name: 'Open next: Rebar' }));
+    expect(screen.getByTestId('approvals-preview-region')).toBeInTheDocument();
+  });
+});
+
+describe('#3863 — an invoice names its work order and the person', () => {
+  const invoice = (extra: Record<string, unknown> = {}) => ({
+    id: 'inv-1', project_id: 'proj-1', customer_name: 'Acme Energy', reference_number: '4500012345', pmo_native: true,
+    author_user_id: 'u-7', author_user_ids: ['u-7'], work_order_id: 'wo-1',
+    amount: 5000, tax_amount: 0, tax_treatment: 'exclusive', currency: 'USD', created_at: '2026-11-12T08:00:00Z', ...extra,
+  });
+
+  it('shows the work order number, the author and the project, and finds the row by work order number', async () => {
+    state.role = 'Finance';
+    state.invoice.rows = [invoice()];
+    state.authorNames.data = [{ id: 'u-7', full_name: 'Sinta Wibowo' }];
+    state.orderNumbers.data = [{ id: 'wo-1', wo_number: 'WO-0042' }];
+    renderApprovals('/approvals?scope=invoice', 1440);
+    const line = within(screen.getByTestId('approvals-queue-list')).getByRole('button', { name: /Acme Energy/ });
+    expect(within(line).getByTestId('queue-row-code')).toHaveTextContent('WO-0042');
+    expect(within(line).getByTestId('queue-row-requester')).toHaveTextContent('Sinta Wibowo');
+    expect(screen.getByTestId('decision-evidence-code')).toHaveTextContent('WO-0042');
+    expect(screen.getByText('Requested by').nextSibling).toHaveTextContent('Sinta Wibowo');
+    expect(screen.getByTestId('decision-evidence-project')).toHaveTextContent('Contractual Alpha Programme');
+    expect(state.orderNumberIds).toHaveBeenCalledWith(['wo-1']);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search approvals' }), 'WO-0042');
+    expect(within(screen.getByTestId('approvals-queue-list')).getByRole('button', { name: /Acme Energy/ })).toBeInTheDocument();
+  });
+
+  it('keeps the project name in the row while the names are read or after that read failed', () => {
+    state.role = 'Finance';
+    state.invoice.rows = [invoice()];
+    state.authorNames = { data: undefined, isPending: true, isError: false };
+    renderApprovals('/approvals?scope=invoice', 1440);
+    expect(screen.getByTestId('queue-row-requester')).toHaveTextContent('Contractual Alpha Programme');
+    expect(screen.getByTestId('queue-row-code')).toHaveTextContent('4500012345');
+  });
+
+  it('holds the empty-search message while the work order numbers are still being read', () => {
+    state.role = 'Finance';
+    state.invoice.rows = [invoice()];
+    state.orderNumbers = { data: undefined, isPending: true, isError: false };
+    renderApprovals('/approvals?scope=invoice&q=WO-0042', 1440);
+    expect(screen.queryByText('No approvals match your current filter.')).toBeNull();
   });
 });
