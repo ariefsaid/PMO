@@ -22,7 +22,7 @@ vi.mock('../lazyProjectChunks', () => {
   };
 });
 
-vi.mock('../ProjectActivity', () => { state.activityLoads += 1; return { ProjectActivity: () => null, ProjectSideActivity: () => null, MyOpenTasks: () => null }; });
+vi.mock('../ProjectActivity', () => { state.activityLoads += 1; return { ProjectActivity: () => null, ProjectSideActivity: () => null }; });
 vi.mock('zod', async (actual) => { state.checkLibraryLoads += 1; return actual(); });
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => state.desktop }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Finance', effectiveRole: 'Finance' }) }));
