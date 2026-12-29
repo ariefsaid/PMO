@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -7,8 +7,10 @@ import { Combobox, NumberField, TextArea, TextField } from '@/src/components/blo
 import { Button } from '@/src/components/blocks/ActionButton';
 import { DateField } from '@/src/components/blocks/fields';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { PaginationFooter, SearchMini } from '@/src/components/templates/table';
+import { useLocalSearch, type HighlightPart } from '@/src/hooks/useLocalSearch';
 import { useRefusalText } from '@/src/lib/refusals';
-import { formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
+import { formatIsoDay, formatNumberExact, formatNumberWhole, parseMoneyInputAtScale } from '@/src/lib/format';
 import { milli } from '@/src/lib/progressBilling';
 import type { RecordedSurvey, RecordSurveyInput, SurveyAttachmentFailure } from '@/src/lib/db/surveyRecords';
 
@@ -18,12 +20,32 @@ import type { RecordedSurvey, RecordSurveyInput, SurveyAttachmentFailure } from 
  * re-checks everything (quality-ready within surveyed, who may record, the work order issued).
  */
 export interface SurveyLineOption { id: string; label: string; unit: string }
-export interface SurveyDocumentOption { id: string; title: string }
+export interface SurveyDocumentOption {
+  id: string; title: string;
+  code?: string | null; revision?: string | null; category?: string | null; docDate?: string | null;
+  /** The work order the document is filed on, when it is one: its documents come first. */
+  workOrderId?: string | null;
+}
+
+/** Documents drawn per page; the search and the chosen-sheet chips show only above this many. */
+const DOCUMENTS_PER_PAGE = 8;
+const DOCUMENT_FIELDS = { code: (d: SurveyDocumentOption) => d.code ?? '', text: (d: SurveyDocumentOption) => `${d.title} ${d.category ?? ''}` };
+
+const Marked: React.FC<{ parts: HighlightPart[] }> = ({ parts }) => (
+  <>{parts.map((part, index) => (part.hit
+    ? <mark key={index} className="rounded-sm bg-warning/15 text-inherit">{part.text}</mark>
+    : <React.Fragment key={index}>{part.text}</React.Fragment>))}</>
+);
 
 export interface SurveyModalProps {
   workOrderId: string;
   lines: SurveyLineOption[];
   documents: SurveyDocumentOption[];
+  /** The register read: while it loads or fails, the form says so and never claims there are no documents. */
+  documentsState?: 'ready' | 'loading' | 'error';
+  onRetryDocuments?: () => void;
+  /** Sheets already chosen when the form opens (a saved draft), shown even when one is no longer in `documents`. */
+  initialDocumentIds?: string[];
   /** A correction: the confirmed survey it supersedes (its line is fixed). */
   correcting?: { id: string; boqItemId: string } | null;
   today: string;
@@ -37,7 +59,7 @@ const lineOption = (l?: SurveyLineOption) => (l ? { value: l.id, label: l.label,
 interface Person { name: string; company: string; role: string }
 const BLANK: Person = { name: '', company: '', role: '' };
 
-const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents, correcting = null, today, onClose, onSave, onRetryAttachments }) => {
+const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents, documentsState = 'ready', onRetryDocuments, initialDocumentIds = [], correcting = null, today, onClose, onSave, onRetryAttachments }) => {
   const { t } = useTranslation('survey');
   const refusal = useRefusalText();
   const [boqItemId, setBoqItemId] = useState(correcting?.boqItemId ?? '');
@@ -46,7 +68,16 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
   const [quality, setQuality] = useState('');
   const [note, setNote] = useState('');
   const [people, setPeople] = useState<Person[]>([{ ...BLANK }]);
-  const [docIds, setDocIds] = useState<string[]>([]);
+  const [docIds, setDocIds] = useState<string[]>(initialDocumentIds);
+  const [docPage, setDocPage] = useState(1);
+  const docSearch = useLocalSearch(documents, DOCUMENT_FIELDS);
+  useEffect(() => { setDocPage(1); }, [docSearch.applied]);
+  const docView = useMemo(() => {
+    // This work order's documents first, then the rest; each group keeps the match order (code matches first).
+    const own = docSearch.matches.filter((d) => d.workOrderId === workOrderId);
+    const other = docSearch.matches.filter((d) => d.workOrderId !== workOrderId);
+    return { own, other, ordered: [...own, ...other] };
+  }, [docSearch.matches, workOrderId]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
@@ -118,6 +149,94 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
     );
   }
 
+  const toggleDoc = (id: string, next: boolean) => setDocIds((cur) => (next ? [...cur, id] : cur.filter((x) => x !== id)));
+  const renderPicker = () => {
+    const matched = new Set(docView.ordered.map((d) => d.id));
+    const known = new Map(documents.map((d) => [d.id, d]));
+    const hidden = docIds.filter((id) => !matched.has(id));
+    const total = docView.ordered.length;
+    const lastPage = Math.max(1, Math.ceil(total / DOCUMENTS_PER_PAGE));
+    const shownPage = Math.min(docPage, lastPage);
+    const first = (shownPage - 1) * DOCUMENTS_PER_PAGE;
+    const pageDocs = docView.ordered.slice(first, first + DOCUMENTS_PER_PAGE);
+    const heads = docView.own.length > 0 && docView.other.length > 0;
+    const row = (d: SurveyDocumentOption) => {
+      // Code, revision, category and date tell two documents with one title apart.
+      const facts: React.ReactNode[] = [d.code ? <Marked parts={docSearch.highlightCode(d.code)} /> : null, d.revision, d.category, d.docDate ? formatIsoDay(d.docDate) : null].filter((x): x is React.ReactNode => Boolean(x));
+      return (
+      <li key={d.id}>
+        <Checkbox label={d.title} checked={docIds.includes(d.id)} onChange={(next) => toggleDoc(d.id, next)}>
+          <span className="flex min-w-0 flex-col text-left">
+            <span className="break-words"><Marked parts={docSearch.highlightText(d.title)} /></span>
+            {facts.length > 0 && (
+              <span className="break-words text-sm text-muted-foreground">
+                {facts.map((fact, i) => <React.Fragment key={i}>{i > 0 ? ' · ' : ''}{fact}</React.Fragment>)}
+              </span>
+            )}
+          </span>
+        </Checkbox>
+      </li>
+      );
+    };
+    const list = (heading: string | null, rows: SurveyDocumentOption[]) => rows.length === 0 ? null : (
+      <React.Fragment>
+        {heading && <h4 className="mt-3 text-sm font-medium">{heading}</h4>}
+        <ul className="mt-1 space-y-1">{rows.map(row)}</ul>
+      </React.Fragment>
+    );
+    return (
+      <div className="mt-2">
+        <SearchMini value={docSearch.query} onChange={(e) => docSearch.setQuery(e.target.value)}
+          aria-label={t('form.documentSearch', 'Search by code, title or category')} placeholder={t('form.documentSearch', 'Search by code, title or category')}
+          containerClassName="w-full"
+          // Enter in the search field never saves the survey.
+          onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
+        {docIds.length > 0 && (
+          <div className="mt-2 space-y-1">
+            <p role="status" className="text-sm text-muted-foreground">
+              {hidden.length > 0
+                ? t('form.chosenHidden', 'Chosen {{n}} · {{m}} not matching the search', { n: formatNumberWhole(docIds.length), m: formatNumberWhole(hidden.length) })
+                : t('form.chosen', 'Chosen {{n}}', { n: formatNumberWhole(docIds.length) })}
+            </p>
+            {hidden.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {hidden.map((id) => {
+                  const d = known.get(id);
+                  const name = d?.title ?? t('form.unlisted', 'Document no longer in the list');
+                  return (
+                    <li key={id} data-testid={`chosen-chip-${id}`} className="flex max-w-full items-center gap-1 rounded-md bg-muted py-1 pl-2 pr-1 text-sm">
+                      <span className="min-w-0 break-words"><span>{name}</span>{d?.code && <span className="ml-1 text-muted-foreground">{d.code}</span>}</span>
+                      <Button variant="ghost" size="sm" className="min-h-8 min-w-8 px-1" aria-label={t('form.removeChosen', 'Remove {{title}}', { title: name })} onClick={() => toggleDoc(id, false)}>✕</Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+        {total === 0 ? (
+          <div role="status" className="flex flex-col items-start gap-1 py-3 text-sm">
+            <p className="font-medium">{t('form.documentNoMatch', 'No document for “{{q}}”', { q: docSearch.applied })}</p>
+            <p className="text-muted-foreground">{t('form.documentNoMatchHint', 'Check the spelling, or search by part of the code, for example “SS-12”.')}</p>
+            <Button type="button" variant="outline" size="sm" onClick={docSearch.clear}>{t('form.documentClear', 'Clear search')}</Button>
+          </div>
+        ) : heads ? (
+          <>
+            {list(t('form.groupOwn', 'Documents of this work order · {{n}}', { n: formatNumberWhole(docView.own.length) }), pageDocs.filter((d) => d.workOrderId === workOrderId))}
+            {list(t('form.groupOther', 'Other project documents · {{n}}', { n: formatNumberWhole(docView.other.length) }), pageDocs.filter((d) => d.workOrderId !== workOrderId))}
+          </>
+        ) : list(null, pageDocs)}
+        <div className="[&>div]:px-0">
+          <PaginationFooter total={total} shown={pageDocs.length}
+            pagination={{ page: shownPage, pageSize: DOCUMENTS_PER_PAGE, fixedSize: true, onPageChange: setDocPage,
+              rangeLabel: ({ from, to }) => (docSearch.searching
+                ? t('form.matchOf', { defaultValue_one: '{{n}} document matches of {{total}} · showing {{from}}–{{to}}', defaultValue_other: '{{n}} documents match of {{total}} · showing {{from}}–{{to}}', count: total, n: formatNumberWhole(total), total: formatNumberWhole(documents.length), from, to })
+                : t('form.countAll', { defaultValue_one: '{{n}} document · showing {{from}}–{{to}}', defaultValue_other: '{{n}} documents · showing {{from}}–{{to}}', count: total, n: formatNumberWhole(total), from, to })) }} />
+        </div>
+      </div>
+    );
+  };
+
   return (
     <EntityFormModal open width="lg" title={title}
       submitLabel={t('form.submit', 'Save draft')} onSubmit={submit} submitError={saveError} onClose={onClose} loading={saving} appValidates
@@ -151,18 +270,25 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
         {people.length < 30 && <div className="mt-3"><Button variant="outline" size="sm" onClick={() => setPeople((cur) => [...cur, { ...BLANK }])}>{t('form.addPerson', 'Add a person')}</Button></div>}
       </FormSection>
       <FormSection legend={t('form.documents', 'Survey sheet and quality documents')}>
-        {documents.length === 0
+        {documentsState === 'loading'
+          ? <p role="status" className="text-sm text-muted-foreground">{t('form.documentsLoading', 'Loading documents…')}</p>
+          : documentsState === 'error'
+            ? <div role="alert" className="space-y-2 text-sm"><p>{t('form.documentsLoadError', 'The documents could not be loaded.')}</p>
+                <Button variant="outline" size="sm" onClick={() => onRetryDocuments?.()}>{t('form.documentsRetry', 'Retry')}</Button></div>
+            : documents.length === 0 && docIds.length === 0
           ? <p className="text-sm text-muted-foreground">{t('form.noDocuments', 'No issued document with a file in the project register yet. Upload and issue the survey sheet there first; a survey cannot be confirmed without one.')}</p>
           : <>
               <p className="text-sm text-muted-foreground">{t('form.documentsHelp', "Attach at least the survey sheet to confirm; add the quality documents for the quality-ready quantity. From this project's register: issued or approved, with a file.")}</p>
-              <ul className="mt-2 space-y-1">
-                {documents.map((d) => (
-                  <li key={d.id}>
-                    <Checkbox label={d.title} checked={docIds.includes(d.id)}
-                      onChange={(next) => setDocIds((cur) => (next ? [...cur, d.id] : cur.filter((x) => x !== d.id)))}>{d.title}</Checkbox>
-                  </li>
-                ))}
-              </ul>
+              {documents.length > DOCUMENTS_PER_PAGE ? renderPicker() : (
+                <ul className="mt-2 space-y-1">
+                  {documents.map((d) => (
+                    <li key={d.id}>
+                      <Checkbox label={d.title} checked={docIds.includes(d.id)}
+                        onChange={(next) => setDocIds((cur) => (next ? [...cur, d.id] : cur.filter((x) => x !== d.id)))}>{d.title}</Checkbox>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>}
       </FormSection>
       <TextArea id="survey-note" label={t('form.note', 'Note (optional)')} value={note} onChange={setNote} maxLength={500} rows={2} fullWidth />

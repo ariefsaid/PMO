@@ -55,7 +55,10 @@ const SurveyBody: React.FC<SurveySectionProps> = ({ workOrderId, projectId, stat
   const register = useDocuments(projectId, Boolean(form));
   const documents = { data: register.data ?? named.data };
   const lineOf = (id: string) => lines.find((l) => l.id === id);
-  const eligible = useMemo(() => (documents.data ?? []).filter((d) => (d.status === 'Issued' || d.status === 'Approved') && Boolean(d.file_path)).map((d) => ({ id: d.id, title: d.title ?? d.id })), [documents.data]);
+  // The picker lists the whole register read; the by-id read names attached documents only and never stands in for it.
+  const eligible = useMemo(() => (register.data ?? []).filter((d) => (d.status === 'Issued' || d.status === 'Approved') && Boolean(d.file_path))
+    .map((d) => ({ id: d.id, title: d.title ?? d.id, code: d.code, revision: d.revision, category: d.category, docDate: d.doc_date, workOrderId: d.work_order_id })), [register.data]);
+  const documentsState = register.isError ? 'error' : register.data ? 'ready' : 'loading';
   const titleOf = (id: string) => (documents.data ?? []).find((d) => d.id === id)?.title ?? t('documents_one', '{{count}} document', { count: 1 });
 
   const title = t('title', 'Surveys');
@@ -141,7 +144,7 @@ const SurveyBody: React.FC<SurveySectionProps> = ({ workOrderId, projectId, stat
         </ul>
       </>
     )}
-    {form && <SurveyModal workOrderId={workOrderId} lines={lines} documents={eligible} correcting={form.correcting} today={today}
+    {form && <SurveyModal workOrderId={workOrderId} lines={lines} documents={eligible} documentsState={documentsState} onRetryDocuments={() => void register.refetch()} correcting={form.correcting} today={today}
       onClose={() => setForm(null)} onSave={(input) => record.mutateAsync(input)}
       onRetryAttachments={(id, documentIds) => attachDocuments.mutateAsync({ id, documentIds })} />}
     <ConfirmDialog open={confirming !== null} title={t('confirmTitle', 'Confirm this survey')} confirmLabel={t('confirmAction', 'Confirm survey')}
