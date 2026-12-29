@@ -113,11 +113,11 @@ export function projectFunnelModel(
       totalValue: s?.total_value ?? 0,
       weightedValue: weighted,
       // ONE scale across the band: the largest stage is the full bar. A stage whose figure is
-      // withheld (a mixed pipeline) draws no bar — a bar over a sum the band refuses to print
+      // withheld (a mixed pipeline, an unknown figure) draws no bar — a bar over a sum the band refuses to print
       // would be a second, invented number.
       byCurrency: splitByCurrency(col.statuses),
       unavailable,
-      barPct: mixedPipeline || !s || s.total_value == null || s.count === 0
+      barPct: mixedPipeline || unavailable || !s || s.count === 0
         ? undefined
         : maxTotalValue > 0
           ? (s.total_value / maxTotalValue) * 100

@@ -26,6 +26,11 @@ export interface PipelineFunnelProps {
 // Whole units, but never a non-zero amount drawn as zero (screen-rules "Numbers").
 const money = (amount: number, currency: string) => formatTileMoney(amount, currency) ?? '';
 
+/** A short figure; when the full amount differs, a screen reader hears the full amount instead (the caller keeps the hover title). */
+const spokenExact = (short: string, exact: string | null | undefined) => !exact || exact === short ? short : (
+  <><span aria-hidden="true">{short}</span><span className="sr-only">{exact}</span></>
+);
+
 /** The funnel's frame: its own card, or a section of the page card when `bare`. */
 const Wrapper: React.FC<{ bare: boolean; title: string; actions?: React.ReactNode; children: React.ReactNode }> = ({ bare, title, actions, children }) => bare ? (
   <section role="region" aria-label={title} className="min-w-0 border-b px-3 py-3">
@@ -72,22 +77,23 @@ export const PipelineFunnel: React.FC<PipelineFunnelProps> = ({
       p.byCurrency.map((c) => ({ currency: c.currency, amount: c.total })), p.stageCurrency, 'tile',
     ).lines;
     const exactCurrency = formatMoneyLines(p.byCurrency.map((c) => ({ currency: c.currency, amount: c.total })), p.stageCurrency, 'table').lines;
+    const exactTotal = formatTableMoney(p.totalValue, p.stageCurrency);
+    const weightedText = (value: string | null) => t('sales.funnel.weighted', '{{value}} weighted', { value });
+    const exactWeighted = weightedText(formatTableMoney(p.weightedValue, p.stageCurrency));
     const value = p.unavailable
       ? unavailableTotal
       : empty
         ? money(0, p.stageCurrency)
         : p.mixedStage
-          ? <>{perCurrency.map((line) => <div key={line} title={exactCurrency[perCurrency.indexOf(line)]}>{line}</div>)}</>
-          : <span title={formatTableMoney(p.totalValue, p.stageCurrency) ?? undefined}>{money(p.totalValue, p.stageCurrency)}</span>;
+          ? <>{perCurrency.map((line, i) => <div key={line} title={exactCurrency[i]}>{spokenExact(line, exactCurrency[i])}</div>)}</>
+          : <span title={exactTotal ?? undefined}>{spokenExact(money(p.totalValue, p.stageCurrency), exactTotal)}</span>;
     return {
       name: stageLabel(p.col),
       dotColor: p.col.dotColor,
       value,
       weighted: p.unavailable || empty || p.mixedStage
         ? undefined
-        : <span title={t('sales.funnel.weighted', '{{value}} weighted', { value: formatTableMoney(p.weightedValue, p.stageCurrency) })}>{t('sales.funnel.weighted', '{{value}} weighted', {
-            value: money(p.weightedValue, p.stageCurrency),
-          })}</span>,
+        : <span title={exactWeighted}>{spokenExact(weightedText(money(p.weightedValue, p.stageCurrency)), exactWeighted)}</span>,
       barPct: p.barPct,
     };
   });
@@ -99,6 +105,8 @@ export const PipelineFunnel: React.FC<PipelineFunnelProps> = ({
         stages={funnelStages}
         presentation="flat"
         compact
+        // Each stage pads itself by 8px: pull the band out by the same, so figures start on the heading's left edge.
+        className="-mx-2 max-w-none"
         fit
         selectedIndex={selectedIndex ?? undefined}
         onSelect={(i) => {
