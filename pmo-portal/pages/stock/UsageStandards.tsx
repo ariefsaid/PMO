@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -35,6 +36,7 @@ type Values = { itemId: string; workUnit: string; boqCodePrefix: string; qtyPerU
 /** Consumable usage standards (#2577): "this consumable, this much per unit of work", the organisation's list that work-order consumable plans are generated from. */
 const UsageStandards: React.FC = () => {
   const { t } = useTranslation('usageStandards');
+  const { t: tStock } = useTranslation('stock');
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   // View-as shares the real login, so the server cannot tell it apart: the page keeps it read-only.
@@ -100,7 +102,7 @@ const UsageStandards: React.FC = () => {
       { key: 'prefix', header: t('columns.prefix', 'Contract line code'), cell: (r) => <span className={dim(r)}>{r.boqCodePrefix ? t('columns.startsWith', 'starts with {{prefix}}', { prefix: r.boqCodePrefix }) : t('columns.anyLine', 'any line')}</span> },
       { key: 'qty', header: t('columns.qty', 'Quantity'), align: 'num', cell: (r) => {
         const it = itemOf.get(r.itemId);
-        return <span className={`tabular-nums ${dim(r)}`}>{formatNumberExact(Number(r.qtyPerUnit))} {it ? unitCode.get(it.unit_id) ?? '' : ''}</span>;
+        return <span className={`tabular-nums ${dim(r)}`}>{formatNumberExact(Number(r.qtyPerUnit))} {it ? stockUnitCode(unitCode.get(it.unit_id) ?? '', tStock) : ''}</span>;
       }, exportValue: (r) => plain(r.qtyPerUnit) },
       { key: 'margin', header: t('columns.margin', 'Waste margin'), align: 'num', cell: (r) => <span className={`tabular-nums ${dim(r)}`}>{plain(r.marginPct)}%</span> },
       { key: 'matches', header: t('columns.matches', 'Matches now'), align: 'num', cell: (r) => {
@@ -238,6 +240,7 @@ const StandardForm: React.FC<{
   onSave: (input: UsageStandardInput) => Promise<void>;
 }> = ({ row, known, unitCode, errorCopy, onClose, onSave }) => {
   const { t } = useTranslation('usageStandards');
+  const { t: tStock } = useTranslation('stock');
   const all = useStockItems(true);
   const items = (all.data ?? []).filter((i) => !i.archived_at || i.id === row?.itemId);
   const isEdit = row !== null;
@@ -283,7 +286,7 @@ const StandardForm: React.FC<{
           value={f.unit.value} onChange={f.unit.onChange} onBlur={f.unit.onBlur} error={f.unit.error} fullWidth />
         <TextField id={f.prefix.id} label={t('form.prefix', 'Contract line code starts with (optional)')} helper={t('form.prefixHelp', 'Leave empty to apply to every contract line with this unit.')}
           value={f.prefix.value} onChange={f.prefix.onChange} onBlur={f.prefix.onBlur} error={f.prefix.error} code fullWidth />
-        <TextField id={f.qty.id} label={t('form.qty', 'Quantity per unit of work{{unit}}', { unit: chosen ? ` (${unitCode.get(chosen.unit_id) ?? ''})` : '' })} required inputMode="decimal"
+        <TextField id={f.qty.id} label={t('form.qty', 'Quantity per unit of work{{unit}}', { unit: chosen ? ` (${stockUnitCode(unitCode.get(chosen.unit_id) ?? '', tStock)})` : '' })} required inputMode="decimal"
           value={f.qty.value} onChange={f.qty.onChange} onBlur={f.qty.onBlur} error={f.qty.error} />
         <TextField id={f.margin.id} label={t('form.margin', 'Waste margin %')} helper={t('form.marginHelp', 'Added on top. Leave empty for none.')} inputMode="decimal"
           value={f.margin.value} onChange={f.margin.onChange} onBlur={f.margin.onBlur} error={f.margin.error} />
