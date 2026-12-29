@@ -98,6 +98,7 @@ import { RecordHistoryLink } from '@/src/components/history/RecordHistoryLink';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
 import { ProcurementOverview } from './procurement/ProcurementOverview';
 import { PanelCard } from '@/src/components/blocks/PanelCard';
+import { handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
@@ -291,6 +292,7 @@ const ProcurementDetails: React.FC = () => {
     [vendorOptions],
   );
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
+  const savingVendor = useRef(false);
   // O3 (AC-W3-O3): "Mark Vendor Invoiced" inline capture — open when the user
   // clicks the action so invoice details are captured BEFORE the transition fires.
   const [showVICapture, setShowVICapture] = useState(false);
@@ -648,6 +650,29 @@ const ProcurementDetails: React.FC = () => {
   const onMutationError = (err: unknown) => {
     const { headline, detail } = classifyMutationError(err);
     toast(headline, detail, 'warning');
+  };
+  const saveVendor = async () => {
+    if (!selectedVendorId || !vendorReferencesReady || savingVendor.current) return;
+    savingVendor.current = true;
+    try {
+      await crud.updateVendor.mutateAsync(canSetVendorAsBuyer ? { vendorId: selectedVendorId, byBuyer: true } : selectedVendorId);
+      setVendorPickerOpen(false);
+      toast(t('bupot.vendorSet', 'Supplier set'), undefined, 'success');
+    } catch (err) {
+      if ((err as { code?: string })?.code === 'VENDOR_ALREADY_SET') {
+        setVendorPickerOpen(false);
+        toast(
+          t('bupot.vendorAlreadySet', 'A supplier was already set. Refresh to see it.'),
+          undefined,
+          'warning',
+        );
+        await detailQuery.refetch();
+        return;
+      }
+      onMutationError(err);
+    } finally {
+      savingVendor.current = false;
+    }
   };
   // 0349: where payment is blocked because the billed amount exceeds the approved amount, an eligible
   // approver (the Approve role set, never the requester) may approve the higher amount. UX only — the
@@ -1166,7 +1191,12 @@ const ProcurementDetails: React.FC = () => {
             <Dialog open={vendorPickerOpen && canSetVendor} onOpenChange={setVendorPickerOpen} modal={false} disablePointerDismissal>
               <DialogPortal container={vendorDialogHost}>
               <DialogPopup aria-label={t('bupot.setVendor', 'Set supplier')}>
-              <PanelCard><div className="flex flex-wrap items-end gap-3">
+              <PanelCard><div className="flex flex-wrap items-end gap-3" data-line-row="supplier" onKeyDown={(event) => handleInlineRowKeys(event, {
+                pickerSaves: Boolean(selectedVendorId),
+                busy: () => crud.updateVendor.isPending || savingVendor.current,
+                onSave: () => void saveVendor(),
+                onCancel: () => setVendorPickerOpen(false),
+              })}>
                 <Combobox searchSurface="vendor-picker" module="procurement"
                   label={t('bupot.vendor', 'Supplier')}
                   noun={t('bupot.vendor', 'Supplier').toLowerCase()}
@@ -1177,31 +1207,14 @@ const ProcurementDetails: React.FC = () => {
                   placeholder={t('bupot.selectVendor', 'Select a supplier…')}
                   compact
                 />
-                {!vendorReferencesReady && <div role="status">{vendorQuery.isPending ? t('procurementCreate:references.loadingSuppliers', 'Loading suppliers…') : <>{t('procurementCreate:references.suppliersError', 'Suppliers could not be loaded.')} <Button type="button" variant="outline" onClick={() => void vendorQuery.refetch()}>{t('procurementCreate:references.retrySuppliers', 'Retry suppliers')}</Button></>}</div>}
+                {!vendorReferencesReady && <div id="set-supplier-reason" role="status">{vendorQuery.isPending ? t('procurementCreate:references.loadingSuppliers', 'Loading suppliers…') : <>{t('procurementCreate:references.suppliersError', 'Suppliers could not be loaded.')} <Button type="button" variant="outline" onClick={() => void vendorQuery.refetch()}>{t('procurementCreate:references.retrySuppliers', 'Retry suppliers')}</Button></>}</div>}
+                {vendorReferencesReady && !selectedVendorId && <span id="set-supplier-reason" className="self-center text-control text-muted-foreground">{t('procurement:vendorQuotes.supplierFirst', 'Choose a supplier first')}</span>}
                 <Button
                   variant="primary"
                   size="sm"
                   disabled={!vendorReferencesReady || !selectedVendorId || crud.updateVendor.isPending}
-                  onClick={async () => {
-                    if (!selectedVendorId) return;
-                    try {
-                      await crud.updateVendor.mutateAsync(canSetVendorAsBuyer ? { vendorId: selectedVendorId, byBuyer: true } : selectedVendorId);
-                      setVendorPickerOpen(false);
-                      toast(t('bupot.vendorSet', 'Supplier set'), undefined, 'success');
-                    } catch (err) {
-                      if ((err as { code?: string })?.code === 'VENDOR_ALREADY_SET') {
-                        setVendorPickerOpen(false);
-                        toast(
-                          t('bupot.vendorAlreadySet', 'A supplier was already set. Refresh to see it.'),
-                          undefined,
-                          'warning',
-                        );
-                        await detailQuery.refetch();
-                        return;
-                      }
-                      onMutationError(err);
-                    }
-                  }}
+                  aria-describedby={!vendorReferencesReady || !selectedVendorId ? 'set-supplier-reason' : undefined}
+                  onClick={() => void saveVendor()}
                 >{t('bupot.saveVendor', 'Save supplier')}</Button>
                 <Button variant="outline" size="sm" onClick={() => setVendorPickerOpen(false)}>{t('bupot.cancelSetVendor', 'Cancel')}</Button>
               </div></PanelCard>
