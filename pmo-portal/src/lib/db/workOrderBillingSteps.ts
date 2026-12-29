@@ -188,6 +188,13 @@ export async function saveWorkOrderChecklistAsTemplate(workOrderId: string, name
   return String(data);
 }
 
+/** Copies an active template onto an issued work order that has no steps (migration 3145); the number of steps copied. */
+export async function applyStepTemplateToWorkOrder(workOrderId: string, templateId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('apply_billing_step_template_to_work_order', { p_work_order: workOrderId, p_template: templateId });
+  if (error) fail(error);
+  return Number(data);
+}
+
 export async function assignWorkOrderStep(stepId: string, personId: string | null): Promise<void> {
   const { error } = await supabase.rpc('assign_work_order_step', { p_step: stepId, p_person: nullableArg(personId) });
   if (error) fail(error);

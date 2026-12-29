@@ -27,7 +27,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { useDocuments, useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
-import { useStepTemplateMutations, useWorkOrderStepMutations, useWorkOrderSteps } from '@/src/hooks/useBillingSteps';
+import { useStepTemplateMutations, useStepTemplates, useWorkOrderStepMutations, useWorkOrderSteps } from '@/src/hooks/useBillingSteps';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useRefusalLine, useRefusalText } from '@/src/lib/refusals';
 import { formatIsoDay } from '@/src/lib/format';
@@ -259,6 +259,38 @@ const SaveTemplateModal: React.FC<{ workOrderId: string; steps: WorkOrderStep[];
   </EntityFormModal>;
 };
 
+/** Copy one of the organisation's templates onto this work order, which has no steps yet (#3514). An order with steps is refused by the database. */
+const ApplyTemplateModal: React.FC<{ workOrderId: string; onClose: () => void }> = ({ workOrderId, onClose }) => {
+  const { t } = useTranslation('billingSteps');
+  const templates = useStepTemplates();
+  const { applyTemplate } = useWorkOrderStepMutations();
+  const refusalText = useRefusalText();
+  const [templateId, setTemplateId] = useState('');
+  const [submitError, setSubmitError] = useState<SubmitError | null>(null);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (templateId === '') return;
+    try {
+      await applyTemplate.mutateAsync({ workOrderId, templateId });
+      onClose();
+    } catch (err) {
+      const r = refusalText(err);
+      setSubmitError(r.known ? { headline: r.headline, detail: r.detail || undefined } : classifyMutationError(err));
+    }
+  };
+  return <EntityFormModal open width="sm" title={t('applyTemplateTitle', 'Apply a billing template')} submitLabel={t('applyTemplateSubmit', 'Apply template')}
+    onSubmit={(e) => void submit(e)} onClose={onClose} loading={applyTemplate.isPending} dirty={templateId !== ''} submitError={submitError} submitDisabled={templateId === ''}>
+    {templates.isError ? <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void templates.refetch()} />
+      : templates.isPending ? <ListState variant="loading" rows={1} />
+      : (templates.data ?? []).length === 0 ? <p className="text-control text-muted-foreground">{t('applyTemplateNone', 'No templates yet.')}</p>
+      : <>
+        <SelectField label={t('applyTemplatePick', 'Template')} value={templateId} onChange={setTemplateId} placeholder={t('applyTemplateChoose', 'Choose a template')}
+          options={(templates.data ?? []).map((tpl) => ({ value: tpl.id, label: tpl.name }))} />
+        <p className="text-control text-muted-foreground">{t('applyTemplateHelp', 'Its steps are copied to this work order. The first step starts today.')}</p>
+      </>}
+  </EntityFormModal>;
+};
+
 const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, projectId, status, today: todayProp }) => {
   const orgDay = useOrgToday();
   const today = todayProp ?? orgDay;
@@ -276,6 +308,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
   const [refusal, setRefusal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [applying, setApplying] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const title = t('title', 'Billing steps');
@@ -299,6 +332,8 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
   const steps = query.data;
   const left = steps.filter((s) => stepStatus(s) !== 'done' && stepStatus(s) !== 'skipped').length;
   const canSave = !viewOnly && checklistEnabled && steps.length > 0 && may('edit', 'billingStage');
+  // The right of the template administration (Finance or an Admin); the database checks it again and refuses an order that has steps.
+  const canApply = !viewOnly && issued && may('edit', 'billingStage');
   const actions = canAdd || canSave
     ? <span className="flex flex-wrap gap-2">
         {canAdd && <Button variant="outline" size="sm" aria-expanded={adding} aria-controls={adding ? formId : undefined}
@@ -310,6 +345,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
     {steps.length === 0
       ? <p className="text-control text-muted-foreground" data-testid="wo-billing-steps-empty">
           {t('emptyShort', 'No billing steps to show.')} {!viewOnly && may('edit', 'billingStage') && <button type="button" onClick={() => setTemplatesOpen(true)} className="text-primary-text hover:underline">{t('openTemplates', 'Open billing templates')}</button>}
+          {canApply && <>{' · '}<button type="button" onClick={() => setApplying(true)} className="text-primary-text hover:underline">{t('applyTemplate', 'Apply a template')}</button></>}
         </p>
       : <>
         <p className="text-control text-muted-foreground" data-testid="wo-billing-steps-summary">
@@ -323,6 +359,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
     {adding && canAdd && <AddStepForm id={formId} workOrderId={workOrderId} steps={steps} onClose={() => setAdding(false)} onError={setRefusal} />}
     {refusal && <p role="alert" className="mt-2 text-control text-destructive">{refusal}</p>}
     {templatesOpen && <BillingStepTemplatesModal onClose={() => setTemplatesOpen(false)} />}
+    {applying && canApply && <ApplyTemplateModal workOrderId={workOrderId} onClose={() => setApplying(false)} />}
     {saving && canSave && <SaveTemplateModal workOrderId={workOrderId} steps={steps} onClose={() => setSaving(false)} onSaved={(n) => { setSaved(n); setSaving(false); }} />}
     {saved && <p role="status" className="mt-2 text-control text-muted-foreground" data-testid="wo-billing-step-template-saved">
       {t('templateSaved', 'Saved as template "{{name}}".', { name: saved })}</p>}

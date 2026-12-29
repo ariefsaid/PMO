@@ -88,5 +88,12 @@
   "updateNamed": "Update {{item}}",
   "emptyShort": "No billing steps to show.",
   "openTemplates": "Open billing templates",
+  "applyTemplate": "Apply a template",
+  "applyTemplateTitle": "Apply a billing template",
+  "applyTemplateSubmit": "Apply template",
+  "applyTemplatePick": "Template",
+  "applyTemplateChoose": "Choose a template",
+  "applyTemplateNone": "No templates yet.",
+  "applyTemplateHelp": "Its steps are copied to this work order. The first step starts today.",
   "personUnnamed": "Unnamed person"
 }
