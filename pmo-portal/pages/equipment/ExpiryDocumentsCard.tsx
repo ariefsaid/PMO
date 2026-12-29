@@ -178,7 +178,7 @@ export const ExpiryDocumentsCard: React.FC<{ kind: SubjectKind; subjectId: strin
     { key: 'file', header: t('equipment:expiryEdit.attachment', 'Attachment'),
       cell: (d) => d.attachment_path
         ? <Button variant="ghost" size="sm" onClick={() => void open(d.attachment_path as string)}>{t('equipment:expiryEdit.openFile', 'Open file')}</Button> : null },
-    { key: 'actions', header: <span className="sr-only">{t('equipment:expiryEdit.actions', 'Actions')}</span>,
+    { key: 'actions', stickyEnd: true, header: <span className="sr-only">{t('equipment:expiryEdit.actions', 'Actions')}</span>,
       cell: (d) => (canEdit(d) || canArchive(d)) ? (
         <span className="flex gap-1">
           {canEdit(d) && <Button variant="ghost" size="sm" aria-label={t('equipment:expiryEdit.editLabel', 'Edit {{name}}', { name: label(d) })} onClick={() => { safeTrack(() => { trackJobStarted('CF-EQ-5'); if (kind === 'person') trackJobStarted('CF-HR-2'); }); setEditing(d); }}>{t('equipment:expiryEdit.edit', 'Edit')}</Button>}
