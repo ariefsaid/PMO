@@ -222,6 +222,7 @@ const ROUTE_PATTERNS: readonly RoutePattern[] = [
   { segments: ['crews'], route: '/crews', page_type: 'list' },
   { segments: ['leave'], route: '/leave', page_type: 'list' },
   { segments: ['people'], route: '/people', page_type: 'list' },
+  { segments: ['people', ':personId'], route: '/people/:personId', page_type: 'record' },
   { segments: ['clearance'], route: '/clearance', page_type: 'list' },
   { segments: ['clearance', ':personId'], route: '/clearance/:personId', page_type: 'record' },
   { segments: ['expiring-documents'], route: '/expiring-documents', page_type: 'list' },

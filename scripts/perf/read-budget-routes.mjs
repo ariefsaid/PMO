@@ -83,7 +83,7 @@ export function buildRoutes(id) {
     ['/work-orders/', id.wo, ':id'], ['/safety-days/', id.safetyDay, ':dayId'], ['/imprest/', id.imprest, ':floatId'],
     ['/equipment/assets/', id.asset, ':assetId'], ['/site-reports/', id.siteReport, ':reportId'],
     ['/quantity-changes/', id.qcr, ':requestId'], ['/subcontract-certificates/', id.cert, ':certificateId'],
-    ['/equipment/people/', id.person, ':personId'], ['/clearance/', id.person, ':personId'],
+    ['/people/', id.person, ':personId'], ['/clearance/', id.person, ':personId'],
     ['/sales-invoices/', id.invoice, ':invoiceId'], ['/incoming-payments/', id.receipt, ':receiptId'],
     ['/views/', id.view, ':viewId'], ['/stock/documents/', id.stockDoc, ':documentId'],
     ['/stock/transfers/', id.transfer, ':transferId'], ['/stock/work-order-transfer/', id.woTransfer, ':transferId'],

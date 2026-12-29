@@ -117,7 +117,7 @@ const PeoplePage: React.FC = () => {
 
   const columns: Column<PersonListRow>[] = useMemo(() => [
     { key: 'name', header: t('administration:people.name', 'Name'), label: t('administration:people.name', 'Name'), kind: 'primary', rowHeader: true, sortKey: 'name',
-      cell: (p) => <Link className="font-semibold text-foreground underline-offset-2 hover:underline" to={`/equipment/people/${p.id}`}>{p.name}</Link> },
+      cell: (p) => <Link className="font-semibold text-foreground underline-offset-2 hover:underline" to={`/people/${p.id}`}>{p.name}</Link> },
     { key: 'code', header: t('administration:people.code', 'Person code'), label: t('administration:people.code', 'Person code'), sortKey: 'code', cell: (p) => <span className="record-id">{p.code}</span> },
     { key: 'title', header: t('administration:people.jobTitle', 'Job title'), label: t('administration:people.jobTitle', 'Job title'), cell: (p) => (p.job_title ? <span>{p.job_title}</span> : null) },
     ...(staffView === 'active' ? [] : [{
@@ -240,7 +240,7 @@ const PeoplePage: React.FC = () => {
             cardBelow={760}
             // The phone card: the name with the code under it, then the other facts; no "Person code" row.
             mobileCardTitle={(p) => <span className="block min-w-0">
-              <Link className="block font-semibold text-foreground underline-offset-2 hover:underline" to={`/equipment/people/${p.id}`}>{p.name}</Link>
+              <Link className="block font-semibold text-foreground underline-offset-2 hover:underline" to={`/people/${p.id}`}>{p.name}</Link>
               {p.code && <span className="record-id block text-label text-muted-foreground">{p.code}</span>}
             </span>}
             mobileCardDetails={(p) => <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
