@@ -252,7 +252,7 @@ it('an unpaid invoice keeps the "Ready to send" prompt with its handoff download
   );
 
   // The held line names no person it cannot know, says so and gives the next step.
-  expect(screen.getByTestId('invoice-holder')).toHaveTextContent('No holder is named. Next: Ready to send · Download the PDF and send it to your client yourself.');
+  expect(screen.getByTestId('invoice-holder')).toHaveTextContent('Held by Finance. Next: Ready to send · Download the PDF and send it to your client yourself.');
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
   expect(await screen.findByRole('menuitem', { name: 'Download approved PDF' })).toBeVisible();
 });
@@ -654,4 +654,23 @@ it('does not offer a PDF when the viewer lacks download permission', () => {
   render(<FinanceI18nTestProvider><MemoryRouter><SalesInvoiceDetail viewTarget={target} isPending={false} isError={false} data={[target]} organizationToday="2026-10-16" onBack={vi.fn()} refetch={vi.fn()}
     recordPrimaryAction={null} invoiceDisplayLabel={() => 'SI-2026-0001'} may={(() => false) as never} pdfDownload={{ download: vi.fn(), inFlightIds: new Set<string>() } as never} dialogs={null} /></MemoryRouter></FinanceI18nTestProvider>);
   expect(within(screen.getByTestId('record-header')).queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+});
+
+describe('#3852 the invoice names who holds it beside its next step', () => {
+  const line = (over: Partial<typeof target>, primary: unknown = null) => {
+    const invoice = { ...target, ...over };
+    render(<FinanceI18nTestProvider><MemoryRouter><SalesInvoiceDetail viewTarget={invoice} projectName="Northwind Build" isPending={false} isError={false} data={[invoice]}
+      organizationToday="2026-10-16" onBack={vi.fn()} refetch={vi.fn()} recordPrimaryAction={primary as never} invoiceDisplayLabel={() => 'SI-2026-0001'} may={(() => false) as never}
+      pdfDownload={{ download: vi.fn(), inFlightIds: new Set<string>() } as never} dialogs={null} /></MemoryRouter></FinanceI18nTestProvider>);
+    return screen.getByTestId('invoice-holder');
+  };
+  it('an approved PMO invoice waits for Finance to record the delivery', () => {
+    expect(line({ pmo_native: true, erp_docstatus: null, status: 'Unpaid', received_date: null })).toHaveTextContent('Held by Finance. Next: record the delivery to the client.');
+  });
+  it('a delivered invoice waits for Finance to record the payment', () => {
+    expect(line({ status: 'Unpaid', received_date: '2026-10-10' })).toHaveTextContent('Held by Finance. Next: wait for payment. Received by client');
+  });
+  it('a paid invoice is held by no one and names no next step', () => {
+    expect(line({ status: 'Paid', received_date: null })).toHaveTextContent('Held by no one. No next step.');
+  });
 });

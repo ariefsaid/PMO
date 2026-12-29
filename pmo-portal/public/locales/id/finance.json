@@ -10,7 +10,8 @@
     "downPaymentRecovered": "Ada klaim yang sudah memotong uang muka ini. Tarik klaim tersebut, atau batalkan invoice-nya, terlebih dahulu.",
     "holder": {
       "none": "Tidak dipegang siapa pun.",
-      "nextPayment": "tunggu pembayaran."
+      "nextPayment": "tunggu pembayaran.",
+      "nextDelivery": "catat pengiriman ke klien."
     },
     "waiting": {
       "nobody": "Saat ini tidak ada Keuangan atau Admin lain yang dapat menyetujui invoice ini.",
