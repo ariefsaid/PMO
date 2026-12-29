@@ -1,7 +1,7 @@
 /** Org-scoped ERP Item picker. Catalog authority stays in ERPNext; React Query caches the read.
  *  #520: `purpose: 'purchase-tax-templates'` lists the binding company's enabled Purchase Taxes and Charges Templates
  *  for the vendor-invoice picker (the company comes from the binding, never the caller). */
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   bearerToken,
   verifyCallerJwt,
@@ -12,6 +12,7 @@ import { listErpItems } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/it
 import { listPurchaseTaxTemplates } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/erpPurchaseTaxRows.ts';
 import { fetchStatementAccounts } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/accountFetch.ts';
 import { listOdooItems } from '../../../pmo-portal/src/lib/adapterSeam/odoo/itemCatalog.ts';
+import { listOdooAccounts, toPostingAccounts, type OdooAccountRow } from '../../../pmo-portal/src/lib/adapterSeam/odoo/accountCatalogue.ts';
 import { readExternalItemCatalog } from '../../../pmo-portal/src/lib/adapterSeam/externalItemCatalog.ts';
 import { bindCall } from '../../../pmo-portal/src/lib/adapterSeam/odoo/client.ts';
 import { erpClientForOrg } from '../_shared/erpClientForOrg.ts';
@@ -39,6 +40,48 @@ function json(body: unknown, status = 200): Response {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** #1507: the account chart of an organisation on Odoo, or null when it has no Odoo binding. */
+async function readOdooAccounts(service: SupabaseClient, orgId: string): Promise<Response | null> {
+  const unreachable = () => json({ error: 'external-unreachable', message: 'Could not load the Odoo account chart. Try again.' }, 502);
+  const { data: binding, error } = await service
+    .from('external_org_bindings')
+    .select('status,activated_at,config')
+    .eq('org_id', orgId)
+    .eq('external_tier', 'odoo')
+    .maybeSingle();
+  if (error) return unreachable();
+  if (!binding) return null;
+  if (binding.status !== 'active' || !binding.activated_at)
+    return json({ error: 'config-rejected', message: 'Odoo binding is not active' }, 422);
+  const companyId = (binding.config as Record<string, unknown> | null)?.odoo_company_id;
+  if (!Number.isInteger(companyId)) return json({ error: 'config-rejected', message: 'Odoo company is not set' }, 422);
+  try {
+    const stored = await fetchAllPages((from, to) =>
+      service
+        .from('external_master_records')
+        .select('code, name, active, attrs')
+        .eq('org_id', orgId)
+        .eq('external_tier', 'odoo')
+        .eq('kind', 'account')
+        .is('tombstoned_at', null)
+        .contains('attrs', { company_ids: [String(companyId)] })
+        .order('code')
+        .order('id')
+        .range(from, to) as never
+    ) as OdooAccountRow[];
+    if (stored.length) return json({ accounts: toPostingAccounts(stored), source: 'mirror' });
+    const connection = await odooClientForOrg(service, orgId, { requireActivated: true, requireCompany: true });
+    if ('refusal' in connection) {
+      return connection.refusal === 'invalid-site'
+        ? json({ error: 'config-rejected', message: 'Odoo site URL is not permitted' }, 422)
+        : unreachable();
+    }
+    return json({ accounts: await listOdooAccounts(bindCall(connection.client), companyId as number), source: 'erp-fallback' });
+  } catch {
+    return unreachable();
+  }
 }
 
 export async function handleItemsRequest(req: Request): Promise<Response> {
@@ -144,6 +187,10 @@ export async function handleItemsRequest(req: Request): Promise<Response> {
       .eq('org_id', profile.org_id)
       .eq('external_tier', 'erpnext')
       .maybeSingle();
+    if (!bindingError && (binding?.status !== 'active' || !binding.activated_at)) {
+      const odoo = await readOdooAccounts(service, profile.org_id);
+      if (odoo) return odoo;
+    }
     if (bindingError || !binding) return json({ error: 'BINDING_NOT_FOUND' }, 404);
     if (binding.status !== 'active' || !binding.activated_at)
       return json({ error: 'config-rejected', message: 'ERPNext binding is not active' }, 422);
