@@ -580,6 +580,12 @@ export function formatTileMoney(amount: number | string | null, currency: string
   }).format(value));
 }
 
+/** Money in a card row (#3849): the short figure, with the full whole-unit amount for hover, focus, touch and the accessible name. */
+export function cardMoney(amount: number | string | null, currency: string): { value: string | null; exactValue?: string } {
+  const value = formatTileMoney(amount, currency);
+  return value === null ? { value } : { value, exactValue: formatTableMoney(amount, currency) ?? undefined };
+}
+
 /** Compact list-band money never shows fractional units; exact amounts belong in the figure's help text. */
 export function formatBandMoney(amount: number | string | null, currency: string, opts: { code?: boolean } = {}): string | null {
   const value = amount === null ? null : Number(amount);
