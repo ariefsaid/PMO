@@ -54,6 +54,7 @@
     "required": "Wajibkan bukti penyelesaian",
     "workOrder": "$t(common:terms.clientWorkOrder)",
     "noWorkOrder": "Tanpa $t(common:terms.clientWorkOrder)",
+    "workOrderCheck": "Pemeriksaan sebelum $t(common:terms.clientWorkOrder) terbit",
     "workOrderLoadingLink": "Memuat $t(common:terms.clientWorkOrder)…",
     "workOrderLoadFailedLink": "$t(common:terms.clientWorkOrder) tidak dapat dimuat",
     "workOrderUnavailableLink": "$t(common:terms.clientWorkOrder) tertaut tidak tersedia",

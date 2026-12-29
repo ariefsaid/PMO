@@ -69,6 +69,9 @@ test('AC-TTPL-016 JOB-3192 the captured work order shows its standard checks in 
 
   const wo = need('work order', await svc.from('work_orders').select('id').eq('project_id', projectId).eq('title', title).single());
   await expect.poll(async () => (await svc.from('tasks').select('task_group_id').eq('work_order_id', wo.id as string)).data?.filter((t) => t.task_group_id).length, { timeout: 15_000 }).toBe(2);
+  // #3847: the capture template marks its tasks as checks, so the Draft lists both.
+  await page.reload();
+  await expect(page.getByTestId('wo-checks').getByRole('listitem')).toHaveCount(2, { timeout: 20_000 });
 
   // 2. The project's tasks show one group named after the work order, holding both checks, none done yet.
   await page.goto(`/projects/${projectId}/tasks?scope=all`);

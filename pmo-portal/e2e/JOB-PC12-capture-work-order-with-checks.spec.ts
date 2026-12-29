@@ -3,6 +3,7 @@
 // check before it is issued is a task with an owner, found in that owner's My tasks and closed there with a note and
 // proof; the project manager issues it. A second Draft is cancelled with a reason and stays readable.
 import { expect, type Page } from '@playwright/test';
+import { ok, ORG_ID } from './support/jobFixtures';
 import { signInJourneyActor } from './support/seedSession';
 import { test } from './support/workOrderChecksFixture';
 import { openWorkOrderArea } from './support/workOrderArea';
@@ -156,9 +157,12 @@ test('JOB-PC12 the project manager sees the open checks before Issue can be pres
   page,
   checksFixture,
 }) => {
-  const { pm, owners } = checksFixture;
+  const { svc, run, pm, owners, projectId } = checksFixture;
   const workOrderId = await checksFixture.draft();
   await checksFixture.checks(workOrderId);
+  // A plain work task on the same Draft is not a check: the confirm does not name it.
+  const workTask = `${run} pour the slab`;
+  ok('work task', await svc.from('tasks').insert({ org_id: ORG_ID, project_id: projectId, work_order_id: workOrderId, name: workTask, status: 'To Do' }));
   // Hold the read of this work order's checks, as a slow connection does.
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
@@ -175,6 +179,7 @@ test('JOB-PC12 the project manager sees the open checks before Issue can be pres
   await expect(confirm).toBeDisabled();
   release();
   for (const o of owners) await expect(dialog.getByTestId('wo-issue-open-checks')).toContainText(o.check, { timeout: 15_000 });
+  await expect(dialog.getByTestId('wo-issue-open-checks')).not.toContainText(workTask);
   await expect(confirm).toBeEnabled();
 });
 

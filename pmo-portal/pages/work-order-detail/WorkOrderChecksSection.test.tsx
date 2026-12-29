@@ -22,9 +22,10 @@ vi.mock('@/src/hooks/useTasks', () => ({
 vi.mock('@/src/lib/repositories', () => ({ repositories: { task: { list: vi.fn(async () => h.rows) } } }));
 
 import { WorkOrderChecksSection } from './WorkOrderChecksSection';
+import { OpenChecksWarning } from './OpenChecksWarning';
 
 const task = (id: string, name: string, status: string, owner: string | null, due: string | null) =>
-  ({ id, name, status, assignee_id: owner ? `id-${owner}` : null, assignee: owner ? { full_name: owner } : null, end_date: due, archived_at: null });
+  ({ id, name, status, assignee_id: owner ? `id-${owner}` : null, assignee: owner ? { full_name: owner } : null, end_date: due, archived_at: null, work_order_check: true });
 
 const renderSection = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -59,7 +60,7 @@ describe('AC-WOC-003 a Draft work order shows its checks before issue', () => {
     await userEvent.type(screen.getByLabelText('Check'), 'Permit checked');
     await userEvent.click(screen.getByRole('button', { name: 'Add check' }));
     expect(h.create).toHaveBeenCalledWith(
-      { project_id: 'p-1', work_order_id: 'wo-1', name: 'Permit checked', status: 'To Do', assignee_id: null, end_date: null },
+      { project_id: 'p-1', work_order_id: 'wo-1', name: 'Permit checked', status: 'To Do', assignee_id: null, end_date: null, work_order_check: true },
       expect.anything(),
     );
   });
@@ -70,6 +71,29 @@ describe('AC-WOC-003 a Draft work order shows its checks before issue', () => {
     expect(await screen.findByText('No checks yet.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add check' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Check')).not.toBeInTheDocument();
+  });
+});
+
+describe('#3847 a work task on the work order is not a check', () => {
+  beforeEach(() => {
+    h.role = 'Project Manager';
+    h.rows = [{ ...task('t1', 'Pour the slab', 'To Do', null, null), work_order_check: false }, task('t2', 'Permit checked', 'To Do', null, null)];
+  });
+
+  it('is not listed and not counted', async () => {
+    renderSection();
+    expect(await screen.findByText('Permit checked')).toBeInTheDocument();
+    expect(screen.queryByText('Pour the slab')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wo-checks-open')).toHaveTextContent('1 of 1 open');
+  });
+
+  it('is not named in the Issue confirm', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <OpenChecksWarning workOrderId="wo-1" projectId="p-1" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId('wo-issue-open-checks')).toHaveTextContent(/^Still open: Permit checked$/);
   });
 });
 
@@ -95,7 +119,7 @@ describe('#3404 the owner picker leaves out people who have left', () => {
     ];
   });
   it('does not offer a disabled person, but an existing owner still shows, marked inactive', async () => {
-    h.rows = [{ id: 't1', name: 'Permit checked', status: 'To Do', assignee_id: 'p3', assignee: { full_name: 'Gone Gina' }, end_date: null, archived_at: null }];
+    h.rows = [{ id: 't1', name: 'Permit checked', status: 'To Do', assignee_id: 'p3', assignee: { full_name: 'Gone Gina' }, end_date: null, archived_at: null, work_order_check: true }];
     renderSection();
     const list = await screen.findByRole('list', { name: 'Checks before issue' });
     expect(within(list).getByText(/Gone Gina/)).toHaveTextContent('Inactive');

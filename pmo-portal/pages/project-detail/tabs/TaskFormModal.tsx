@@ -99,6 +99,8 @@ interface TaskFormModalProps {
   onRetryWorkOrders?: () => void;
   /** 2879: the Project Administrator may require proof on a NEW work-order task (the database admits it on insert only). */
   canRequireProof?: boolean;
+  /** #3847: may the viewer mark a work-order task as a check before issue (false where a connected system owns the task fields). */
+  canMarkCheck?: boolean;
   /** #3847: may the viewer add a dependency to a NEW task (the database refuses other creators one). */
   canSetDependencies?: boolean;
   /** FR-CUA-070 breadth (review fix #4): the edit-modal save is an external write origin — its
@@ -129,6 +131,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   canStructure = false,
   canLinkWorkOrder = false,
   canRequireProof = false,
+  canMarkCheck = false,
   canSetDependencies = false,
   pendingPushState = IDLE_PENDING_PUSH,
   onClose,
@@ -163,7 +166,10 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   const [workOrderId, setWorkOrderId] = useState<string | null>(initialWorkOrderId);
   const initialProofRequired = task?.proof_required ?? false;
   const [proofRequired, setProofRequired] = useState<boolean>(initialProofRequired);
-  const woDirty = workOrderId !== initialWorkOrderId || proofRequired !== initialProofRequired;
+  const initialCheck = task?.work_order_check ?? false;
+  const [check, setCheck] = useState<boolean>(initialCheck);
+  const showCheck = canMarkCheck && !!workOrderId;
+  const woDirty = workOrderId !== initialWorkOrderId || proofRequired !== initialProofRequired || (showCheck && check !== initialCheck);
   const { t: tTasks } = useTranslation('tasks');
   const workOrderOptions: ComboboxOption[] = workOrders
     // A Cancelled work order takes no new tasks; an existing link to one stays visible.
@@ -288,6 +294,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
               milestone_id: milestoneId,
               ...(canStructure && taskGroupId !== initialTaskGroupId ? { task_group_id: taskGroupId } : {}),
               ...((canStructure || canLinkWorkOrder) && workOrderId !== initialWorkOrderId ? { work_order_id: workOrderId } : {}),
+              ...(showCheck && check !== initialCheck ? { work_order_check: check } : {}),
               ...(canStructure && proofRequired !== initialProofRequired ? { proof_required: proofRequired } : {}),
             },
             delta,
@@ -300,6 +307,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             milestone_id: milestoneId,
             parent_task_id: null,
             ...((canStructure || canLinkWorkOrder || fixedWorkOrderId) && workOrderId ? { work_order_id: workOrderId } : {}),
+            ...(showCheck && check ? { work_order_check: true } : {}),
             ...((canStructure || canRequireProof) && proofRequired ? { proof_required: true } : {}),
             ...(canStructure && taskGroupId ? { task_group_id: taskGroupId } : {}),
           };
@@ -462,6 +470,11 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
               placeholder={tTasks('proof.noWorkOrder')}
               noun="work order"
             />
+          )}
+          {showCheck && (
+            <Checkbox checked={check} onChange={setCheck} label={tTasks('proof.workOrderCheck')}>
+              {tTasks('proof.workOrderCheck')}
+            </Checkbox>
           )}
           {(canStructure || (canRequireProof && !task)) && (
             <Checkbox
