@@ -590,6 +590,35 @@ describe('Payables page', () => {
     expect(screen.getByTestId('list-page-summary')).toHaveTextContent('$62,000');
   });
 
+  it('#2191: linked invoices in another currency than the purchase show, total and export under their own currency', async () => {
+    const base = payablesFixture();
+    const row = {
+      ...base.payables[0],
+      procurement: { ...base.payables[0].procurement, id: 'procurement-erp', title: 'Inverter replacement', code: 'PR-105', vendor: { name: 'Second Supplier' }, vendor_id: 'supplier-3', currency: 'IDR', procurement_invoices: [], payments: [] },
+      ageDays: 27,
+      amount: null,
+    } as FinancePosition['payables'][number];
+    state.erpDocuments = [
+      { id: 'doc-1', doctype: 'Purchase Invoice', name: 'PINV-1', procurementId: 'procurement-erp', grandTotal: 62_000, outstanding: 62_000, currency: 'USD' },
+      { id: 'doc-2', doctype: 'Purchase Invoice', name: 'PINV-2', procurementId: 'procurement-erp', grandTotal: 500_000, outstanding: 500_000, currency: 'IDR' },
+    ];
+    renderPage('Finance', { ...base, payables: [base.payables[0], row], payablesUnknownCount: 1 });
+
+    const cells = within(screen.getByRole('row', { name: /Second Supplier/ }));
+    expect(cells.getByText('$62,000')).toBeInTheDocument();
+    expect(cells.getByText(/500,000/)).toBeInTheDocument();
+    expect(cells.queryByText(/562,000/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('list-page-summary')).toHaveTextContent('$62,000');
+    expect(screen.queryByText(/balances? unknown/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Export' }));
+    const [rows, columns] = state.exportXlsx.mock.calls[0] as [Array<{ procurement: { id: string } }>, Array<{ key: string; exportValue: (value: unknown) => unknown }>];
+    const amount = columns.find((column) => column.key === 'amount')!;
+    expect(amount.exportValue(rows.find((entry) => entry.procurement.id === 'procurement-erp'))).toBe('IDR 500000; USD 62000');
+    expect(amount.exportValue(rows.find((entry) => entry.procurement.id === 'procurement-1'))).toBe(62_400_000);
+  });
+
   it('L12(b): ageing places each invoice by its real age; an old invoice with an unknown balance is counted over 90 days, not in 0–30', () => {
     const base = payablesFixture();
     const old = { ...base.payables[0], procurement: { ...base.payables[0].procurement, id: 'procurement-old', vendor: { name: 'Old Supplier' } }, ageDays: 101, amount: null } as FinancePosition['payables'][number];
