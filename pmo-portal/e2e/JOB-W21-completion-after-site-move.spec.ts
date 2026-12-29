@@ -65,8 +65,8 @@ test('JOB-W21 after a move to the site store the completion page reads issued 8,
       await p.goto(`/work-orders/${workOrderId}/material-completion`);
       const cells = completionRow(p).getByRole('cell');
       await expect(completionRow(p)).toBeVisible({ timeout: 20_000 });
-      await expect(cells.nth(2)).toHaveText(issued);
-      await expect(cells.nth(3)).toHaveText(used);
+      await expect(cells.nth(1)).toHaveText(issued);
+      await expect(cells.nth(2)).toHaveText(used);
       await expect(cells.last()).toHaveText(left);
     };
     await reads(page, '8', '0', '8');
