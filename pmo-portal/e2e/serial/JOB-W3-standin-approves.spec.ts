@@ -1,8 +1,8 @@
-// @e2e-isolation: serial — sets the org-wide material-request approval chain (an engineer step, then construction) and a stand-in, which every material-request journey reads; the prior chain is put back and the stand-ins are cleared after each run.
+// @e2e-isolation: serial — sets the org-wide material-request approval chain (an engineer step, then construction) and a stand-in, which every material-request journey reads; the prior chain is put back, the request withdrawn and the stand-ins cleared after each run.
 /** JOB-W3 — three approvers and a stand-in: a request waits on its engineer step, the person the engineer named as stand-in approves it, the
  *  request moves on to construction, and the history shows the stand-in approved for the engineer. */
 import { test, expect } from '@playwright/test';
-import { need, ORG_ID, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
+import { need, ok, ORG_ID, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { inDays, orgToday } from '../support/jobJourney';
 import { clearStandIns, mrqSetup, submittedRequest } from '../support/mrqJobFixture';
 import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
@@ -30,9 +30,10 @@ test('JOB-W3 a named stand-in approves the engineer step and the history shows w
     { role: 'Project Manager', label: 'Construction check', job_role: 'construction_manager' },
   ] as unknown as Array<{ role: string; label: string }>;
   const { admin, item, wo } = await mrqSetup(steps);
+  let requestId = '';
   try {
     // The requester raises it; the engineer named as stand-in decides the engineer step.
-    const requestId = await submittedRequest('engineer@acme.test', wo.id, item.id);
+    requestId = await submittedRequest('engineer@acme.test', wo.id, item.id);
     // Other requests may wait at an engineer step too (any engineer is eligible): this run's own row is the one that names its number.
     const number = need('request number', await admin.from('material_requests').select('number').eq('id', requestId).single()).number as string;
     const today = orgToday();
@@ -72,5 +73,7 @@ test('JOB-W3 a named stand-in approves the engineer step and the history shows w
     sqlAsOwner(`delete from approval_stand_ins where delegator_id in ('${engineer.id}', '${standIn.id}') or stand_in_id in ('${engineer.id}', '${standIn.id}');`);
     await engineer.cleanup();
     await standIn.cleanup();
+    // A request left open at its engineer step waits on every Engineer (#3336). Its history is append-only, so its requester withdraws it.
+    if (requestId) ok('withdraw request', await (await userClient('engineer@acme.test')).rpc('mrq_cancel', { p_request_id: requestId, p_reason: 'e2e cleanup' }));
   }
 });
