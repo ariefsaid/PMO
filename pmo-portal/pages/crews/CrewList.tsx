@@ -16,6 +16,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
@@ -322,7 +323,7 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
   const canPlace = may('edit', 'crew', { record: { viewOnly } });
   const crews = useCrews();
   useEffect(() => { onCount?.(crews.isPending || crews.isError ? undefined : crews.data?.length); }, [onCount, crews.data, crews.isPending, crews.isError]);
-  const users = useUsers();
+  const users = useProfileNames();
   // One read for every crew. The list does not wait for it: the two cells fill in when it answers.
   const today = useOrgToday();
   const availability = useCrewAvailability(today, today);

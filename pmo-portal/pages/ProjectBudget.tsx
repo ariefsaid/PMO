@@ -20,7 +20,7 @@ import {
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useUsers } from '@/src/hooks/useUsers';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { useProjectProcurements } from '@/src/hooks/useProcurements';
 import { useErpnextBinding } from '@/src/hooks/useErpnextBinding';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
@@ -158,7 +158,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
   const { ready: budgetContentReady, markReady: markBudgetContentReady } = useBudgetFirstContent();
-  const usersQuery = useUsers({ enabled: useAfterFirstData() && budgetContentReady });
+  const usersQuery = useProfileNames(useAfterFirstData() && budgetContentReady);
   // #1507 S7 (FR-ODA-052): an Odoo-ledger project with no linked cost account shows no actual cost rather than a zero.
   const odooActuals = useOdooProjectActuals(projectId, budgetContentReady);
   const currentUserId = currentUser?.id ?? null;
@@ -1099,7 +1099,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         onExportSelected={() => exportRows(displayRows.filter((row) => selectedRows.has(row.category)), 'ProjectBudgetSelected')}
         onAdjustSelected={canWrite ? adjustInDraft : undefined}
         aboveGrid={<>
-          {view === 'actual' && selectedVersion && selectedVersion.status !== 'Active' && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.viewingVersion', 'Viewing {{status}} v{{version}}; project spending and commitments reflect the current project totals.', { status: selectedVersion.status, version: selectedVersion.version })}</p>}
+          {view === 'actual' && selectedVersion && selectedVersion.status !== 'Active' && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.viewingVersion', 'Viewing {{status}} v{{version}}; project spending and commitments reflect the current project totals.', { status: statusLabel('budgetVersion', selectedVersion.status, tCommon), version: selectedVersion.version })}</p>}
           {draftEditor}
           {readonlyDistributionReadiness}
           {budgetContentReady && view === 'actual' && selectedVersion && <React.Suspense fallback={null}><BudgetOdooActuals projectId={projectId} /></React.Suspense>}

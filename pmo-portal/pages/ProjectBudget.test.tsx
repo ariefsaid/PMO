@@ -130,7 +130,7 @@ vi.mock('@/src/hooks/useBudget', () => ({
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => procurementsState }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => positionState }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: (opts?: { enabled?: boolean }) => { userReadGate.enabled = opts?.enabled !== false; return { data: [], isPending: false }; } }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: (enabled = true) => { userReadGate.enabled = enabled; return { data: [], isPending: false }; } }));
 vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false }) }));
 vi.mock('@/src/lib/repositories/budgetProjection', () => ({
   fetchActiveBudgetCategoryPhasing: vi.fn().mockResolvedValue({ years: {}, unphased: {} }),
@@ -838,6 +838,15 @@ describe('ProjectBudget version status display', () => {
     await userEvent.click(screen.getByRole('button', { name: /^(Manage versions|Kelola versi)$/i }));
     expect(within(screen.getByRole('dialog', { name: 'Budget versions' })).getByText('Active')).toBeInTheDocument();
     resetState();
+  });
+
+  it('#2426: the line naming the version you look at gives its status in Bahasa', async () => {
+    budgetState.data = 0;
+    versionsState.data = [archivedVersion];
+    await financeTestI18n.changeLanguage('id');
+    renderPage();
+    expect(screen.getByText(/^Menampilkan Diarsipkan v0;/)).toBeInTheDocument();
+    expect(screen.queryByText(/Archived/)).not.toBeInTheDocument();
   });
 
   it('shows Archived status in the Versions drawer', async () => {

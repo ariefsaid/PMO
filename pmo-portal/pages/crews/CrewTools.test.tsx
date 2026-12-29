@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => h.allow[action] === true }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => h.users }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users }));
 vi.mock('@/src/hooks/useCrews', () => ({
   useCrews: () => ({ data: h.crews, isPending: false, isError: false }),

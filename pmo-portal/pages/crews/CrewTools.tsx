@@ -18,6 +18,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useCrews } from '@/src/hooks/useCrews';
 import { useOpenToolReports, useToolKit, useToolLines, useToolMayManage, useToolMutations, useToolSettings } from '@/src/hooks/useCrewTools';
@@ -386,7 +387,7 @@ export const CrewTools: React.FC = () => {
   const { realRole, effectiveRole } = useEffectiveRole();
   const viewOnly = realRole !== effectiveRole;
   const crews = useCrews();
-  const users = useUsers();
+  const users = useProfileNames();
   const [crewId, setCrewId] = useState<string | null>(null);
   const [reporting, setReporting] = useState<ToolLineRow | null>(null);
   const [draftReportIds, setDraftReportIds] = useState<Record<string, string>>({});
