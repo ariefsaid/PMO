@@ -1359,7 +1359,7 @@
     "timeNote": "Biaya waktu dihitung dari jam kerja yang dicatat. Biaya ini tidak ditambahkan ke Terpakai.",
     "kind": {
       "claim": "Klaim biaya",
-      "invoice": "Faktur pemasok",
+      "invoice": "Invoice supplier",
       "purchase": "Pembelian",
       "stock": "Dokumen stok",
       "time": "Perintah kerja"
