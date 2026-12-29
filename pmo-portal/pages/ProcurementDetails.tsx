@@ -1258,7 +1258,7 @@ const ProcurementDetails: React.FC = () => {
       />}
 
       {payDialog?.kind === 'match' && <BillMatchDrawer invoiceId={payDialog.billId} billLabel={payDialog.label} rental={p.rental_from != null} requestedById={p.requested_by_id} onClose={() => setPayDialog(null)} />}
-      {payDialog?.kind === 'lines' && <MatchLinesEditor kind="bill" targetId={payDialog.billId} procurementId={p.id} label={payDialog.label} onClose={() => setPayDialog(null)} />}
+      {payDialog?.kind === 'lines' && <MatchLinesEditor kind="bill" targetId={payDialog.billId} procurementId={p.id} label={payDialog.label} prefillFromOrder={payGate.noOtherBillHasLines(payDialog.billId)} onClose={() => setPayDialog(null)} />}
 
       {linkDialogOpen && <Suspense fallback={null}><LinkErpDocumentsDialog
         docs={(erpOrphanQuery.data ?? []) as ErpPurchaseRow[]}
