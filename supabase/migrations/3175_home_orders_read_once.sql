@@ -4,6 +4,9 @@
 -- (0651_committed_spend_equivalence.test.sql), so every figure stays the same.
 -- No change to permissions, row rules, volatility or the result (3175_home_orders_read_once.test.sql).
 -- drops: spend_approval_line_figures(uuid[]) | "sum(greatest(0, public.procurement_open_commitment(pr))) as amount," | the same amount comes from the list function, joined by order
+-- drops: spend_approval_line_figures(uuid[]) | "select pr.project_id, pr.budget_category as category," | the orders are read first in "ord", with the same row conditions
+-- drops: spend_approval_line_figures(uuid[]) | "bool_or(pr.currency is distinct from v.currency) as foreign_amount" | worked out for each order in "ord", then joined with bool_or
+-- drops: spend_approval_line_figures(uuid[]) | "group by pr.project_id, pr.budget_category" | the same grouping, on the columns of "ord"
 -- Source: the head definition (3112). Rollback: rollback/3175_home_orders_read_once_down.sql.
 
 CREATE OR REPLACE FUNCTION public.spend_approval_line_figures(p_project_ids uuid[])
