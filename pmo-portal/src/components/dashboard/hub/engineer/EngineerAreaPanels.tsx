@@ -20,7 +20,7 @@ interface PanelState {
   onRetry: () => void;
 }
 
-const linkClass = 'inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const linkClass = 'hit-target inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 /** A finding clause: the fact and its way into the list that owns it, in the line itself. */
 const findingLinkClass = 'touch-target inline-flex items-center tabular underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const CardLink: React.FC<{ to: string; children: React.ReactNode }> = ({ to, children }) => (

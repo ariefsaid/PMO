@@ -49,7 +49,7 @@ export const ProjectHealthTable: React.FC<{
         const href = budgetLinkOnOverBudget && overBudget(row) ? `/projects/${row.id}/budget` : `/projects/${row.id}`;
         return (
           <span className="grid gap-0.5">
-            <Link to={href} title={name !== row.name ? row.name : undefined} className="break-words font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{name}</Link>
+            <Link to={href} title={name !== row.name ? row.name : undefined} className="hit-target break-words font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{name}</Link>
             {row.status === 'Won, Pending KoM' && <span className="text-control text-muted-foreground">{ts('project.kickoffDetail', 'Waiting for kickoff')}</span>}
           </span>
         );

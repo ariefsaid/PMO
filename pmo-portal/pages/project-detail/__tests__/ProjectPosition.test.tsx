@@ -668,6 +668,7 @@ describe('contract billing block', () => {
     renderWithQueryClient(<MemoryRouter><MoneyBlock project={project()} /></MemoryRouter>);
 
     const details = screen.getByRole('button', { name: 'Details' });
+    expect(details).toHaveClass('hit-target'); // #2135: 24px hit area on a mouse
     expect(details).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('Project finances')).not.toBeInTheDocument();
 
