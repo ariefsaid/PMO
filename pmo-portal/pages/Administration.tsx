@@ -17,7 +17,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { SelectField } from '@/src/components/blocks/fields';
 import type { TFunction } from 'i18next';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { SETTINGS_GROUPS, settingsGroupForHash, settingsGroupLabel, type SettingsGroupId } from './admin/settingsGroups';
+import { SETTINGS_GROUPS, settingsGroupForHash, settingsGroupLabel, type SettingsGroupId } from '@/src/lib/admin/settingsGroups';
 import { ORG_SETTING_GROUPS, ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 import { orgSettingGroupLabels } from '@/src/lib/orgSettingsText';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';

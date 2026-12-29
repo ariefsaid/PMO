@@ -397,11 +397,11 @@ it('integrations: the page finds the connections, and the checks of the ones tha
 it.each([
   ['/administration/integrations', ['integrations', 'bindings', 'org-1']],
   ['/administration/accounting', ['org-tax-default', 'org-1']],
-])('%s: the first read starts at once, not after one more code file (#3392)', (path, key) => {
+])('%s: the first read starts with the route, before the page draws (#3392)', async (path, key) => {
   r.taxDefault.mockResolvedValue('exclusive');
   const client = fresh();
   prefetchPrimaryRoute(client, path, identity);
-  expect(client.getQueryState(key)?.fetchStatus).toBe('fetching');
+  await waitFor(() => expect(client.getQueryState(key)).toBeDefined());
 });
 
 it('integrations: with no connection on, no check starts', async () => {

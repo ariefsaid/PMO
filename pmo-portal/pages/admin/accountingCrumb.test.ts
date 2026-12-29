@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withAccountingGroupCrumb } from './settingsGroups';
+import { withAccountingGroupCrumb } from '@/src/lib/admin/settingsGroups';
 
 const t = ((_key: string, fallback: string) => fallback) as never;
 const parts = [{ label: 'Administration', href: '/administration/users' }, { label: 'Accounting setup', i18nKey: 'admin.nav.accounting' }];

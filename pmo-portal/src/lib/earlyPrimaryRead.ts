@@ -22,7 +22,6 @@ import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from './procurement/procurementHeadline';
 import { projectAreaReads, projectTabCountReads } from './projectAreaReads';
 import { PAGE_FIRST_READ_PATHS, RECORD_FIRST_READ } from './routeQueries/pageFirstReadPaths';
-import { startAccountingReads, startIntegrationsReads } from './routeQueries/adminFirstReads';
 import { erpOrphansQuery, moneyScopeQuery } from './routeQueries/projectArea';
 import { recordHistoryQuery } from './recordHistoryQuery';
 import { repositories } from './repositories';
@@ -99,8 +98,12 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     if (!(integrations ? can('manage', 'integration', viewer) : can('view', 'user', viewer))) return;
     // Only a page's first read starts here; its own hook owns every later one.
     const context = { orgId: identity.orgId, hash: url.hash, isCurrent: identity.isCurrent, start: (query: Parameters<typeof prefetch>[2]) => client.getQueryState(query.queryKey)?.data === undefined ? prefetch(client, identity, query) : Promise.resolve() };
-    if (integrations) void startIntegrationsReads(client, context);
-    else startAccountingReads(client, context);
+    // Loaded on demand: every page would download it otherwise.
+    void import('./routeQueries/adminFirstReads').then(({ startAccountingReads, startIntegrationsReads }) => {
+      if (!identity.isCurrent()) return;
+      if (integrations) void startIntegrationsReads(client, context);
+      else startAccountingReads(client, context);
+    }).catch(() => undefined);
     return;
   }
   if (path === '/expenses') {

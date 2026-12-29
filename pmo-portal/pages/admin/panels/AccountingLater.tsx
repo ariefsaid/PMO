@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { AdminSection, SettingSlot } from '../SettingSlot';
-import { settingsGroupLabel, type SettingsGroupId } from '../settingsGroups';
+import { settingsGroupLabel, type SettingsGroupId } from '@/src/lib/admin/settingsGroups';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
 import SpendApprovers from '../SpendApprovers';

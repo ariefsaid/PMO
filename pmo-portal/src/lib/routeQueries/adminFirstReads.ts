@@ -5,8 +5,8 @@ import { erpSetupQuery, integrationBindingsQuery, integrationHealthQuery, orgTax
 import { orgSwitchKey } from './useOrgSwitch';
 
 /**
- * The first reads of two administration pages (#3392). They start from the startup code: a file loaded on demand waits
- * behind the hundred files of the page's own section, which held these reads back 300 ms on a slow computer.
+ * The first reads of two administration pages (#3392). They have a small file of their own: the shared file of
+ * first reads brings the reads of every other page with it.
  */
 interface Context { orgId: string; hash: string; isCurrent: () => boolean; start: (query: { queryKey: QueryKey; queryFn: () => Promise<unknown> }) => Promise<void> }
 
