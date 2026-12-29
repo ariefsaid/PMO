@@ -1,5 +1,6 @@
 {
   "definer_functions": [
-    "apply_billing_step_template_to_work_order(uuid,uuid)"
+    "apply_billing_step_template_to_work_order(uuid,uuid)",
+    "copy_billing_step_template_to_work_order(uuid,uuid,uuid,uuid)"
   ]
 }
