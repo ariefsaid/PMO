@@ -374,6 +374,8 @@ const ProjectDetailBody: React.FC = () => {
   const header = (
     <>
       <ProjectDetailHeader project={project} holder={brief || !(awaiting || holderName) ? undefined : <div className="[&>div]:max-sm:flex-row">{awaiting ? <AwaitingHolderLine viewer={awaiting} onHistory={openHistory} /> : <RecordHolderLine holder={holderName} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={openHistory} />}</div>} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest} onUpdatePhases={updatePhases}
+        // Overview reads every fact of the health pill, so one it does not hold yet is on its way. Another tab reads only some.
+        healthReads={showsOverview || !afterFirstData || !budgetContentReady || contractBatchPending ? 'opening' : 'settled'}
         notice={awaiting && !brief ? <AwaitingNotice project={project} viewer={awaiting} /> : undefined}
         // An invoice cannot be raised while the value waits, so the confirm action takes the slot, for the person who may confirm.
         primaryAction={awaiting ? (awaiting === 'confirmer' && !brief ? <ConfirmContractValueAction project={project} /> : undefined) : primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
