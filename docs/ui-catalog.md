@@ -11,6 +11,9 @@ A part that stores a record id, a label or a currency is checked by the [field b
 Every screen is built in five tiers. Each tier uses only the tier directly below it. Build a screen
 from the pieces on this page. Do not rebuild a piece by hand.
 
+See every part, block and template at `/component-gallery` on the development server. A new piece needs an
+entry in `pmo-portal/src/gallery/parts/`. `ComponentGallery.source.test.ts` names a piece that is missing.
+
 ## The five tiers
 
 | Tier | What it holds | Where it lives |
