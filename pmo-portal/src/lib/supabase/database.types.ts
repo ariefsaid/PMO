@@ -42515,6 +42515,7 @@ export type Database = {
           remaining_working_days: number
         }[]
       }
+      withdraw_absence_report: { Args: never; Returns: boolean }
       withdraw_progress_claim: { Args: { p_id: string }; Returns: undefined }
       withdraw_subcontract_acceptance: {
         Args: { p_id: string }

@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "withdraw_absence_report()"
+  ]
+}

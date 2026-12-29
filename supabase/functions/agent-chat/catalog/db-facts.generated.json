@@ -63298,6 +63298,13 @@
     },
     {
       "schema": "public",
+      "name": "withdraw_absence_report",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "withdraw_progress_claim",
       "arguments": "p_id uuid",
       "argumentNames": [
