@@ -1,0 +1,2 @@
+# #3238 absence report withdrawal: client-callable SECURITY DEFINER name (authenticated only; anon revoked in 3147).
+withdraw_absence_report  # 3147: removes only the caller's own absence report for today; notifies the people report_absence told

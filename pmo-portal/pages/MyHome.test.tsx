@@ -9,11 +9,11 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   role: 'foreman' as string,
-  get: vi.fn(), deliveries: vi.fn(), setStatus: vi.fn(), record: vi.fn(), checkIn: vi.fn(), myAbsence: vi.fn(), reportAbsence: vi.fn(),
+  get: vi.fn(), deliveries: vi.fn(), setStatus: vi.fn(), record: vi.fn(), checkIn: vi.fn(), myAbsence: vi.fn(), reportAbsence: vi.fn(), withdrawAbsence: vi.fn(),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', built_in_role: h.role } }) }));
 vi.mock('@/src/lib/repositories/myHome', () => ({
-  myHomeRepository: { get: h.get, deliveries: h.deliveries, setTaskStatus: h.setStatus, seatReport: vi.fn(), myAbsence: h.myAbsence, reportAbsence: h.reportAbsence },
+  myHomeRepository: { get: h.get, deliveries: h.deliveries, setTaskStatus: h.setStatus, seatReport: vi.fn(), myAbsence: h.myAbsence, reportAbsence: h.reportAbsence, withdrawAbsence: h.withdrawAbsence },
 }));
 vi.mock('@/src/lib/repositories/crews', () => ({ attendanceRepository: { record: h.record } }));
 vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({ phoneCheckInRepository: { checkIn: h.checkIn, uploadPhoto: vi.fn() } }));
@@ -54,6 +54,7 @@ beforeEach(() => {
   h.checkIn.mockResolvedValue({ status: 'recorded', outcome: 'no_area' });
   h.myAbsence.mockResolvedValue(null);
   h.reportAbsence.mockResolvedValue(undefined);
+  h.withdrawAbsence.mockResolvedValue(true);
 });
 
 describe('AC-LA-011 phone home screen', () => {
@@ -191,6 +192,34 @@ describe('#3238 a day holds a clock-in or an absence report, not both', () => {
     mount();
     expect(await screen.findByTestId('clock-in-absent')).toHaveTextContent('You reported not coming in today');
     expect(screen.queryByRole('button', { name: /Clock in/ })).toBeNull();
+  });
+
+  it('the clock-in card withdraws the report, and then offers Clock in', async () => {
+    h.myAbsence.mockResolvedValue({ reason: 'sick', note: null });
+    h.withdrawAbsence.mockImplementation(async () => { h.myAbsence.mockResolvedValue(null); return true; });
+    mount();
+    const card = within(await screen.findByRole('region', { name: 'Clock in' }));
+    await userEvent.setup().click(await card.findByRole('button', { name: 'Withdraw my report' }));
+    expect(await card.findByRole('button', { name: 'Clock in' })).toBeInTheDocument();
+    expect(h.withdrawAbsence).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('clock-in-absent')).toBeNull();
+    expect(screen.queryByTestId('absent-reported')).toBeNull();
+  });
+
+  it('a withdrawal that fails says so, and Clock in stays closed', async () => {
+    h.myAbsence.mockResolvedValue({ reason: 'sick', note: null });
+    h.withdrawAbsence.mockRejectedValue(new Error('offline'));
+    mount();
+    const card = within(await screen.findByRole('region', { name: 'Clock in' }));
+    await userEvent.setup().click(await card.findByRole('button', { name: 'Withdraw my report' }));
+    expect(await card.findByRole('alert')).toHaveTextContent('Could not send. Check your connection and try again.');
+    expect(screen.queryByRole('button', { name: /Clock in/ })).toBeNull();
+  });
+
+  it('with no report there is nothing to withdraw', async () => {
+    mount();
+    await screen.findByRole('button', { name: 'Clock in' });
+    expect(screen.queryByRole('button', { name: 'Withdraw my report' })).toBeNull();
   });
 
   it('the person still sees the work order they are rostered on', async () => {

@@ -61,6 +61,10 @@ The home screen has **Not coming in today?** Choose **I am not coming in today**
 (**I am sick** or **Another reason**) and an optional note for your crew leader. Your crew leader
 is told; the card shows what you reported and lets you change it.
 
+While the report stands, you cannot clock in. If you do come in, tap **Withdraw my report** on the **Clock in**
+card. The people who were told about your absence are told that you withdrew the report, and **Clock in** is
+offered again.
+
 ## Deciding a clock-in request (supervisor)
 
 Open **Crews** (in the **HR** group of the menu). When clock-ins wait for you, **Check-ins waiting
@@ -158,6 +162,10 @@ Formulir menulis **Absen belum terkirim** dan menyimpan foto Anda. Waktu dicatat
 Beranda punya bagian **Tidak masuk hari ini?** Pilih **Saya tidak masuk hari ini**, sebutkan
 alasannya (**Saya sakit** atau **Alasan lain**) dan catatan opsional untuk mandor Anda. Mandor
 Anda diberi tahu; kartunya menunjukkan apa yang Anda laporkan dan membiarkan Anda mengubahnya.
+
+Selama laporan itu ada, Anda tidak bisa absen masuk. Bila Anda ternyata datang, ketuk **Tarik laporan saya** pada
+kartu **Absen masuk**. Orang yang sudah diberi tahu mendapat kabar bahwa laporan itu ditarik, dan **Absen masuk**
+tersedia lagi.
 
 ## Memutuskan permintaan absen (pengawas)
 

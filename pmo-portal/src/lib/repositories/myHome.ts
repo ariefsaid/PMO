@@ -12,6 +12,7 @@ export const myHomeRepository = {
   setTaskStatus: (taskId: string, status: Parameters<typeof db.setMyTaskStatus>[1]) => wrap(() => db.setMyTaskStatus(taskId, status)),
   deliveries: (userId: string) => wrap(() => db.getMyDeliveries(userId)),
   reportAbsence: (reason: db.AbsenceReason, note: string) => wrap(() => db.reportAbsence(reason, note)),
+  withdrawAbsence: () => wrap(() => db.withdrawAbsence()),
   myAbsence: (workDate: string, personId: string) => wrap(() => db.getMyAbsence(workDate, personId)),
   seatReport: () => wrap(() => db.getSeatReport()),
 };
