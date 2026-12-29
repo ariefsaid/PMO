@@ -75,6 +75,27 @@ describe('TasksBulkBar — bulk reassign picker (#3551)', () => {
   });
 });
 
+describe('TasksBulkBar — bulk due date (#2431, #2497)', () => {
+  it('takes a typed date through the shared date field, never the browser date control', async () => {
+    const props = baseProps();
+    render(<TasksBulkBar {...props} bulkAction="due" />);
+    const field = screen.getByLabelText('Due date for selected tasks');
+    expect(field).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Open calendar' })).toBeEnabled();
+    await userEvent.type(field, '16 Nov 2026{Enter}');
+    expect(props.setBulkDueDate).toHaveBeenLastCalledWith('2026-11-16');
+    expect(props.setBulkClearDueDate).toHaveBeenLastCalledWith(false);
+  });
+
+  it('shows the chosen date in words, and locks the field and its calendar while the date is cleared', () => {
+    const { rerender } = render(<TasksBulkBar {...baseProps()} bulkAction="due" bulkDueDate="2025-11-16" />);
+    expect(screen.getByLabelText('Due date for selected tasks')).toHaveValue('16 Nov 2025');
+    rerender(<TasksBulkBar {...baseProps()} bulkAction="due" bulkClearDueDate />);
+    expect(screen.getByLabelText('Due date for selected tasks')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Open calendar' })).toBeDisabled();
+  });
+});
+
 describe('TasksBulkBar', () => {
   it('renders nothing without a selection', () => {
     const { container } = render(<TasksBulkBar {...baseProps()} selectedCount={0} />);
