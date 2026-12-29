@@ -56,8 +56,7 @@ const FieldMessage: React.FC<{ id: string; message: string }> = ({ id, message }
   <span
     id={id}
     role="alert"
-    className="mt-1.5 flex items-center gap-1.5 text-control font-medium"
-    style={{ color: 'hsl(0 72% 45%)' }}
+    className="mt-1.5 flex items-center gap-1.5 text-control font-medium text-destructive-text"
   >
     {message}
   </span>

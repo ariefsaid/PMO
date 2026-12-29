@@ -37,8 +37,8 @@ const PATTERNS = [
 /** How many hard-coded colours a source text holds. */
 export const count = (text) => PATTERNS.reduce((n, p) => n + (text.match(p)?.length ?? 0), 0);
 
-/** Sign-in text colours still to move to a token, each at its known count. Only ever lower or remove an entry. */
-const LITERAL_TEXT_KNOWN = { 'src/auth/UpdatePasswordPage.tsx': 1, 'src/auth/authFormPrimitives.tsx': 1 };
+/** Files with an inline text colour still to move to a token, each at its known count. It is empty: add no entry. */
+const LITERAL_TEXT_KNOWN = {};
 /** The line of each inline text colour that does not follow the theme: color: 'hsl(0 72% 42%)', or style={{ color: 'red' }}. */
 export const literalTextColours = (text) => {
   const fn = /(?<![\w-])color\s*:[^,;}\n]*?['"`]\s*(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\((?!\s*var\()/g;
