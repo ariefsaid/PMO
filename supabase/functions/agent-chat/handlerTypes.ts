@@ -92,6 +92,11 @@ export interface HandlerDeps {
   rateGuard?: RateGuard;
   now?: () => Date;
   /**
+   * The run's time limit (agent-dispatch builds it from the automation's timeout_s). When it aborts, the
+   * run stops and is recorded as errored/TIMED_OUT. Interactive chat passes none and has no limit.
+   */
+  signal?: AbortSignal;
+  /**
    * FR-AUC-002/004/018: optional usage-recording dep, separate from `persistence` so a
    * usage row is inserted regardless of whether the ADR-0043 persistence flag is on
    * (AC-AUC-018). In production this is the same caller-JWT client as `deps.supabase`,

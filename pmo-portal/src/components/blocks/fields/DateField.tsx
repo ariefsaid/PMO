@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useTranslation } from 'react-i18next';
 import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
 import { formatIsoDay } from '@/src/lib/format';
@@ -11,7 +12,7 @@ import { formControlShell } from '@/src/components/shadcn/input';
 import { Icon } from '@/src/components/blocks/Icon';
 
 // The calendar (and react-day-picker) loads when a popover first opens, not with every form page.
-const Calendar = React.lazy(() => import('./DateFieldCalendar'));
+const Calendar = lazyWithPreload(() => import('./DateFieldCalendar'));
 
 // Same box as a month grid (7 day cells of 1.75rem + padding), so the popover does not jump when the calendar arrives.
 const CalendarPlaceholder = () => <div data-testid="date-field-calendar-loading" className="h-[17.5rem] w-[13.25rem]" aria-hidden="true" />;

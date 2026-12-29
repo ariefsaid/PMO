@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { personOption } from '@/src/lib/personLabel';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { rowActionName } from '@/src/lib/ui/rowActionName';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Combobox, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
@@ -110,7 +111,7 @@ const MeetingAttendees: React.FC<MeetingAttendeesProps> = ({ meetingId, canEdit,
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={t('meetingDetail.attendees.remove', 'Remove attendee')}
+                      aria-label={rowActionName(t('meetingDetail.attendees.remove', 'Remove attendee'), attendeeName(attendee))}
                       onClick={() => setPendingRemoval(attendee)}
                     >
                       <span aria-hidden="true">✕</span>

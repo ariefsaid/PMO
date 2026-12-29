@@ -4,6 +4,7 @@ import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { rowActionName } from '@/src/lib/ui/rowActionName';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -188,10 +189,10 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
               key: 'variation', header: t('subcontract.variations.request', 'Variation'), kind: 'actions' as const, align: 'num' as const, keepWhenBlank: true,
               cell: (r: SubcontractPoPositionRow) => (
                 <div className="flex flex-wrap justify-end gap-1.5">
-                  <Button variant="ghost" size="sm" onClick={() => setVariation({ row: r, origin: 'pre_work' })}>
+                  <Button variant="ghost" size="sm" aria-label={rowActionName(t('subcontract.variations.preWorkAction', 'Pre-work'), r.item_code, r.description)} onClick={() => setVariation({ row: r, origin: 'pre_work' })}>
                     {t('subcontract.variations.preWorkAction', 'Pre-work')}
                   </Button>
-                  {r.verified_not_on_po > 0 && <Button variant="outline" size="sm" onClick={() => setVariation({ row: r, origin: 'post_work' })}>
+                  {r.verified_not_on_po > 0 && <Button variant="outline" size="sm" aria-label={rowActionName(t('subcontract.variations.postWorkAction', 'Post-work'), r.item_code, r.description)} onClick={() => setVariation({ row: r, origin: 'post_work' })}>
                     {t('subcontract.variations.postWorkAction', 'Post-work')}
                   </Button>}
                 </div>

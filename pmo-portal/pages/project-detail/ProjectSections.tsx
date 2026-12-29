@@ -1,4 +1,5 @@
 import React, { useCallback, useState, useEffect } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
@@ -33,8 +34,8 @@ import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
 
-const ProjectActivity = React.lazy(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectActivity })));
-const ProjectSideActivity = React.lazy(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectSideActivity })));
+const ProjectActivity = lazyWithPreload(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectActivity })));
+const ProjectSideActivity = lazyWithPreload(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectSideActivity })));
 
 type Lens = 'money' | 'delivery';
 

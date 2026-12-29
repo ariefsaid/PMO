@@ -415,6 +415,8 @@ describe('AC-W3-O3: mark supplier invoiced opens inline capture and performs tra
     expect(screen.getByTestId('vi-inline-capture')).toBeInTheDocument();
     expect(screen.getByTestId('vi-status-select')).toBeInTheDocument();
     expect(screen.getByTestId('vi-date-input')).toBeInTheDocument();
+    // #2552: as high as the fields beside it on a phone.
+    expect(screen.getByTestId('vi-date-input')).toHaveClass('min-h-11');
     // #505/#548: and the two tax fields, the treatment pre-selected to the ORG's default (OD-TAX-1)
     // rather than empty — a starting point the recorder can change, never a forced answer.
     await waitFor(() =>

@@ -44,7 +44,21 @@
     "saving": "Saving…",
     "moveTo": "Move to",
     "winTitle": "Win — enter contract details",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "error": {
+      "illegalMove": "This project cannot move to that status from its current one. Refresh this page to see its current status.",
+      "notFound": "This project was not found. Refresh this page.",
+      "pipelineOff": "The sales pipeline is turned off for your organisation, so this status is not available. Ask an Admin.",
+      "reasonRequired": "A reason is required when a deal is lost or declined.",
+      "noteRequired": "Add a note when the reason is Other.",
+      "noteTooLong": "Shorten the note to 500 characters or fewer.",
+      "winDetails": "Enter the customer contract reference and the contract date to win this project.",
+      "earlierStageDate": "An earlier stage is dated after {{date}}. Change that stage date first.",
+      "contractDateAfter": "The contract date is after {{date}}. Correct the contract date first.",
+      "permission": "You do not have permission to change this project's status.",
+      "timeout": "We could not confirm whether the status was saved. Refresh this page to check.",
+      "generic": "The status was not changed. Refresh this page and try again."
+    }
   },
   "column": {
     "empty": "No items"

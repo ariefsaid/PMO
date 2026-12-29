@@ -140,8 +140,10 @@ describe('StockMovementForm floor', () => {
     await screen.findByLabelText(/^Quantity/);
     await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
     expect(screen.getByLabelText(/^Quantity 2/)).toBeInTheDocument();
+    // #2085: each button names its line; the visible text stays the same.
+    expect(screen.getByRole('button', { name: 'Remove line 1' })).toHaveTextContent(/^Remove line$/);
 
-    await userEvent.click(screen.getAllByRole('button', { name: 'Remove line' })[1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove line 2' }));
 
     expect(screen.getAllByLabelText(/^Quantity/)).toHaveLength(1);
     expect(screen.queryByLabelText(/^Quantity 2/)).not.toBeInTheDocument();

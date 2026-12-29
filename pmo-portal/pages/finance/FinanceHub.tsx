@@ -1,4 +1,5 @@
 import React from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { BillingPlanLink } from '@/src/components/finance/BillingPlanLink';
@@ -44,7 +45,7 @@ import { OrdersToReceiveCard } from '@/src/components/finance/OrdersToReceiveCar
  * download before FinanceHub could even mount. Kept local (not a route rule) so the chunk starts
  * with the page's first render, in parallel with the figures, and never gates them.
  */
-const FinanceRevenueTrend = React.lazy(() => import('@/src/components/finance/FinanceRevenueTrend'));
+const FinanceRevenueTrend = lazyWithPreload(() => import('@/src/components/finance/FinanceRevenueTrend'));
 
 /**
  * Holds the chart card's space until its chunk lands, so the page does not jump (#3392).

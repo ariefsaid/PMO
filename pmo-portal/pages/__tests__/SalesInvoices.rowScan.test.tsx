@@ -16,6 +16,8 @@ import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
  * deterministically — no wall-clock threshold and nothing load-dependent.
  */
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }],
   invoices: [] as SalesInvoiceRow[],
   payments: [] as IncomingPaymentRow[],
   commands: [] as { kind: string; recordId: string; state: string; updatedAt: string; lastError: string | null }[],
@@ -50,7 +52,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }], isPending: false }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions, isPending: false }),
   useInvoiceProjectOptions: () => ({ data: [{ value: 'proj-1', label: 'Alpha Platform', contractualName: 'Alpha Platform', sub: 'ALP-01', clientId: 'cust-1', subjectToVat: true, taxRate: 12, archived: false }], isPending: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [], isPending: false }) }));

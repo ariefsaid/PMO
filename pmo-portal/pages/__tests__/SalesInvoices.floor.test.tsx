@@ -15,6 +15,8 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
  * every money transition is asserted on the mutation call, never a real write.
  */
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }, { value: 'cust-2', label: 'Borealis Marine', sub: 'Client' }],
   submitMutate: vi.fn(async () => undefined),
   cancelMutate: vi.fn(async () => undefined),
   setReceivedDateMutate: vi.fn(async () => undefined),
@@ -62,7 +64,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }, { value: 'cust-2', label: 'Borealis Marine', sub: 'Client' }] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [
     { value: 'proj-1', label: 'Alpha Platform', contractualName: 'Alpha Platform', sub: 'ALP-01', clientId: 'cust-1', subjectToVat: true, taxRate: 12, archived: false },
     { value: 'proj-2', label: 'Beta Norates', contractualName: 'Beta Norates', sub: 'BNR-01', clientId: 'cust-1', subjectToVat: true, taxRate: null, archived: false },

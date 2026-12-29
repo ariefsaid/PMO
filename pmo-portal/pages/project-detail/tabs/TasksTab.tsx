@@ -1,4 +1,5 @@
 import React, { useCallback, useDeferredValue, useMemo, useState, useEffect, useRef } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -30,8 +31,8 @@ import { IDLE_PENDING_PUSH, type PendingPushState } from '@/src/lib/adapterSeam/
 import { recordLinkOf, type ProjectTabTask, type TaskStatus, type TaskPatch } from '@/src/lib/db/tasks';
 
 // The Gantt chart and the ReUI calendar (~100 KB) are heavy; only their own views pay for them.
-const ProjectGantt = React.lazy(() => import('../ProjectGantt'));
-const TaskCalendarView = React.lazy(() => import('./TaskCalendarView').then((m) => ({ default: m.TaskCalendarView })));
+const ProjectGantt = lazyWithPreload(() => import('../ProjectGantt'));
+const TaskCalendarView = lazyWithPreload(() => import('./TaskCalendarView').then((m) => ({ default: m.TaskCalendarView })));
 import TaskBoard from './TaskBoard';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import MilestoneGroupedList, { type TaskRowMenuItem, type TaskSelection } from './MilestoneGroupedList';
@@ -52,8 +53,8 @@ import {
 } from './tasksListView';
 
 import { cycleSort, useColumnVisibility, type SortState } from '@/src/components/templates/table';
-const TaskRecordDrawer = React.lazy(() => import('./TaskRecordDrawer'));
-const TaskFormModal = React.lazy(() => import('./TaskFormModal'));
+const TaskRecordDrawer = lazyWithPreload(() => import('./TaskRecordDrawer'));
+const TaskFormModal = lazyWithPreload(() => import('./TaskFormModal'));
 /** The column factory needs a tree for its cells only: the chooser asks for the labels, not the fold state. */
 const EMPTY_TREE: TaskTreeView = { depths: new Map(), rollups: new Map(), collapsed: new Set(), onToggle: () => undefined };
 

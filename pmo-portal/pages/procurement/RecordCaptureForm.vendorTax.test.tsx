@@ -87,6 +87,13 @@ describe('standalone bill (PMO authors the tax) — AC-VWH-030', () => {
     }));
   });
 
+  it('gives the invoice date the same control height as the status beside it', () => {
+    renderVI();
+    const date = screen.getByLabelText(/invoice date/i);
+    expect(screen.getByLabelText('Invoice status')).toHaveClass('min-h-11');
+    expect(date).toHaveClass('min-h-11', 'sm:min-h-[var(--control-height)]');
+  });
+
   it('shows the bill currency beside the PPh amount and stages the exact amount in a foreign currency', async () => {
     const onStage = renderVI({ vendorId: 'vendor-1', currency: 'USD' });
     await userEvent.type(screen.getByTestId('vi-amount-input'), '1000000');

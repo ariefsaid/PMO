@@ -8,6 +8,7 @@ import { TaxRateFields } from '@/src/components/blocks/TaxRateFields';
 import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 import { initials } from '@/src/lib/initials';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { projectStatusGroup } from '@/src/lib/db/projectTransitions';
 import { can, projectPeopleRights } from '@/src/auth/policy';
@@ -68,7 +69,7 @@ import { DateField } from '@/src/components/blocks/fields';
 // Strictly DESIGN.md-tokened (it composes the shipped form primitives only).
 // ---------------------------------------------------------------------------
 
-const NewClientCompany = React.lazy(() => import('./NewClientCompany'));
+const NewClientCompany = lazyWithPreload(() => import('./NewClientCompany'));
 
 /** A two-letter avatar for a combobox option (client / PM chips). */
 const initialsOf = (name: string): string => initials(name, { style: 'tile' });

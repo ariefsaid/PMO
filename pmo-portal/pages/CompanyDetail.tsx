@@ -354,7 +354,8 @@ const CompanyDetail: React.FC = () => {
             toast(t('companyDetail.toast.contactCreated', 'Contact created'), input.full_name, 'success');
             setAddContactOpen(false);
           }}
-          onError={onMutationError}
+          // The form shows the reason (#3833): classifying here only records the one `save_failed` event.
+          onError={(err) => { classifyMutationError(err); }}
         />
       )}
 
@@ -381,7 +382,8 @@ const CompanyDetail: React.FC = () => {
             toast(t('companyDetail.toast.updated', 'Company updated'), input.name, 'success');
             setEditOpen(false);
           }}
-          onError={onMutationError}
+          // The form shows the reason (#3833): classifying here only records the one `save_failed` event.
+          onError={(err) => { classifyMutationError(err); }}
         />
       )}
 

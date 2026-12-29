@@ -14,6 +14,15 @@ describe('HelpPopover', () => {
     await user.keyboard('{Enter}');
     expect(await screen.findByText('Source explanation')).toBeVisible();
   });
+  it('names the opened box after its button', async () => {
+    const user = userEvent.setup();
+    render(<><HelpPopover subject="Pipeline">Weighted.</HelpPopover><HelpPopover subject="Pipeline" ariaLabel="About this page">Page facts.</HelpPopover><TextHelp content="Source explanation"><span>Value 42</span></TextHelp></>);
+    for (const name of ['About Pipeline', 'About this page', 'Value 42']) {
+      await user.click(screen.getByRole('button', { name }));
+      expect(await screen.findByRole('dialog', { name })).toBeVisible();
+      await user.keyboard('{Escape}');
+    }
+  });
   it('builds no popover for a value nobody has asked about, and keeps the press from the row behind it', async () => {
     const user = userEvent.setup();
     let rowPresses = 0;

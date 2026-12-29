@@ -26,6 +26,8 @@ import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocal
 import { formatDateOnly } from '@/src/lib/format';
 
 const hoisted = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   payments: [] as Array<Record<string, unknown>>,
   invoices: [] as Array<Record<string, unknown>>,
   captured: [] as ArrayBuffer[],
@@ -58,7 +60,7 @@ vi.mock('@/src/lib/export', async (orig) => {
   };
 });
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: hoisted.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
