@@ -187,6 +187,12 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
                       <div className="min-w-[10rem] flex-1">
                         <NumberField id={`wo-line-${item.id}`} label={label} value={values[item.id] ?? ''}
                           onChange={(value) => { setValues((current) => ({ ...current, [item.id]: value })); setError(item.id, null); }}
+                          // Enter saves this row; it never submits the dialog, whose submit is Done (#2080).
+                          onKeyDown={(e) => {
+                            if (e.key !== 'Enter') return;
+                            e.preventDefault();
+                            if (busy === null && (values[item.id] ?? '') !== (persistedValues[item.id] ?? '')) void save(item);
+                          }}
                           localeAware />
                       </div>
                       <Button type="button" variant="outline" size="sm" loading={busy === item.id} disabled={busy !== null || !sourcesReady}
