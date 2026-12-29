@@ -8,6 +8,8 @@
 -- Restated: record_native_receipt and record_native_on_account_receipt, from 0731 (their newest definition). 2690 only set their
 -- search_path (public, pg_temp), kept here in the declaration. 2895 guards them with a trigger on incoming_payments, not in the body.
 -- A new argument is a new signature: the old signatures are dropped first, so no call can reach an old overload. Grants are set again.
+-- One more line differs from 0731: `public.auth_org_id()` in the ownership test of record_native_receipt is written (select public.auth_org_id()),
+-- as the slow-sql guard requires. The value is the same.
 -- Test: supabase/tests/3124_client_payment_bank_reference.test.sql. Rollback: rollback/3124_client_payment_bank_reference_down.sql.
 -- NOT RUN: the live bodies were not compared with these files (no database access in this build).
 
@@ -41,7 +43,7 @@ begin
   if not found then
     raise exception 'sales invoice not found' using errcode = 'P0002';
   end if;
-  if v_si.org_id is distinct from public.auth_org_id() then
+  if v_si.org_id is distinct from (select public.auth_org_id()) then
     raise exception 'not authorized' using errcode = '42501';
   end if;
   if v_role is null or v_role not in ('Admin','Finance') then
