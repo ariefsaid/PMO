@@ -30,7 +30,8 @@ if [ "${1:-}" != --baseline ] && [ "${1:-}" != --capture ]; then
   else node scripts/perf/read-budget-ratchet.mjs || echo 'READ BUDGET ratchet failed (report only)' >&2; fi
 fi
 supabase db reset --local
-psql "$PERF_DB_URL" -v ON_ERROR_STOP=1 -f scripts/perf/large-org-seed.sql -f scripts/perf/large-org-field-seed.sql
+# The recorded ceilings were measured without the large invoice and timesheet sets (#2480); keep the same data.
+psql "$PERF_DB_URL" -v ON_ERROR_STOP=1 -v invoices=0 -v timesheet_lines=0 -f scripts/perf/large-org-seed.sql -f scripts/perf/large-org-field-seed.sql
 (cd pmo-portal && npx vite build --mode perf --outDir /tmp/pmo-read-budget-dist)
 (cd pmo-portal && exec node node_modules/vite/bin/vite.js preview --outDir /tmp/pmo-read-budget-dist --host 127.0.0.1 --port "${PERF_URL##*:}" --strictPort) &
 preview_pid=$!
