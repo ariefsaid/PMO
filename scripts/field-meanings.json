@@ -29,6 +29,12 @@
     "DateField": {
       "kind": "date"
     },
+    "TimeField": {
+      "kind": "time"
+    },
+    "MonthField": {
+      "kind": "month"
+    },
     "ItemPicker": {
       "kind": "search-select",
       "entity": "item",

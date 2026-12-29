@@ -11,6 +11,8 @@ const FOLDERS = ['shadcn', 'reui', 'blocks', 'templates'] as const;
 /** A file that another part draws. It is seen on the page inside that part. */
 const DRAWN_INSIDE: Record<string, string> = {
   'blocks/fields/DateFieldCalendar': 'blocks/fields/DateField',
+  'blocks/fields/PickerField': 'blocks/fields/DateField',
+  'blocks/fields/PickerGrid': 'blocks/fields/TimeField',
   'templates/table/DataTableDesktop': 'templates/table/DataTable',
   'templates/table/DataTableGrid': 'templates/table/DataTable',
   'templates/table/DataTableMobile': 'templates/table/DataTable',
