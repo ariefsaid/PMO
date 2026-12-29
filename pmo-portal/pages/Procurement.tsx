@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { useOpenParam } from '@/src/hooks/useOpenParam';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -328,7 +329,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const search = urlFilters.values.q;
   // The typed text stays local and reaches the address after a pause, so the list is filtered once for the word, not once for each letter.
   const [typedSearch, setTypedSearch] = useUrlSearchInput(search, (q) => updateQuery({ q }));
-  const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
+  useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
 
   // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
   // Older cached rows have no embedded document list. Never treat missing evidence as zero.
@@ -460,10 +461,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     return <GroupHeader label={label} tone={meta?.tone} hint={meta ? t(meta.hintKey, meta.hintFallback) : undefined} count={procurementGroupCounts.get(label) ?? 0} />;
   }, [groupByValue, procurementGroupCounts, t]);
 
-  const onOpen = useCallback((row: ProcurementWithRefs) => {
+  // #2054: a Board card and a Grouped row open the drawer the table rows open, over the list. Back closes it.
+  const [openId, setOpenId] = useOpenParam();
+  const onOpenCard = useCallback((row: ProcurementWithRefs) => {
     trackProcurementDetailOpened('/procurement/:procurementId', 'card');
-    openRecord(`/procurement/${row.id}`);
-  }, [openRecord]);
+    setOpenId(row.id);
+  }, [setOpenId]);
 
   // The list itself renders through ProcurementBlock (which owns the table's columns); this module owns the
   // page's description of the collection — the export's columns, the chips' fields and the view switch.
@@ -821,11 +824,16 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           {(partialPage || (ready && tab !== 'orphans' && tabRows.length > 0)) && <h2 className="sr-only">{t('headings.list', 'Procurement list')}</h2>}
 
           {ready && tab !== 'orphans' && filtered.length > 0 && currentView === 'board' && (
-            <ProcurementBoard procurements={filtered} onOpen={onOpen} viewerRole={realRole as ProcurementListRole} needsYouReasons={currentNeedsReasons} homeCurrency={home} />
+            <ProcurementBoard procurements={filtered} onOpen={onOpenCard} selectedId={openId ?? undefined} viewerRole={realRole as ProcurementListRole} needsYouReasons={currentNeedsReasons} homeCurrency={home} />
           )}
 
           {ready && tab !== 'orphans' && filtered.length > 0 && currentView === 'grouped' && (
-            <ProcurementGroupedView rows={filtered} role={realRole as ProcurementListRole} reasonText={reasonText} />
+            <ProcurementGroupedView rows={filtered} role={realRole as ProcurementListRole} reasonText={reasonText} onOpen={setOpenId} openId={openId} />
+          )}
+
+          {/* Every row the person may list, not the filtered ones: a shared ?open= link opens a purchase the filter hides. */}
+          {ready && tab !== 'orphans' && currentView !== 'table' && all.length > 0 && (
+            <ProcurementBlock drawerOnly projectId={fixedProjectId} providedRows={all} providedMayOrder={scopedPurchaseRead ? mayOrder : undefined} />
           )}
 
           {(partialPage || (ready && tab !== 'orphans' && tabRows.length > 0 && currentView === 'table')) && (

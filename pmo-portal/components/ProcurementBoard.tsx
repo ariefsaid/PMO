@@ -11,7 +11,7 @@ import { MoneyTotalLines } from '@/pages/procurement/list/MoneyTotalLines';
 
 interface ProcurementBoardProps {
   procurements: ProcurementWithRefs[];
-  /** Drill into the procurement lifecycle detail (opens a workspace record tab). */
+  /** Open the procurement's drawer over the board. A modified click opens its page in a new tab instead. */
   onOpen: (procurement: ProcurementWithRefs) => void;
   /** Currently-open procurement id — highlights its card. */
   selectedId?: string;
@@ -72,7 +72,16 @@ const PrCard: React.FC<{
     : 'Most real amount: paid, then supplier invoice, then purchase order, then request.');
 
   return (
-    <KanbanCard selected={selected} onActivate={onActivate} aria-label={t('board.open', { title: pr.title, defaultValue: `Open ${pr.title}` })}>
+    <KanbanCard
+      selected={selected}
+      onActivate={onActivate}
+      onClickCapture={(event) => {
+        if (!(event.metaKey || event.ctrlKey || event.shiftKey)) return;
+        event.stopPropagation();
+        window.open(`/procurement/${pr.id}`, '_blank', 'noopener');
+      }}
+      aria-label={t('board.open', { title: pr.title, defaultValue: `Open ${pr.title}` })}
+    >
       <div className="line-clamp-2 text-sm font-semibold leading-snug" title={pr.title}>
         {pr.title}
       </div>

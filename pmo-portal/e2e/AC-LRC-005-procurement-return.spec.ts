@@ -23,6 +23,20 @@ async function waitReady(page: Page) {
   await expect(page.getByTestId('liststate-loading')).toHaveCount(0, { timeout: 20_000 });
 }
 
+const ROW = 'PV Modules — Meridian 4.2 MW';
+/** #2054: a grouped row opens the drawer over the list; the full page is one press further. */
+async function openFullPage(page: Page) {
+  await page.getByRole('link', { name: ROW }).click();
+  await page.getByRole('dialog', { name: ROW }).getByRole('link', { name: 'Open full page' }).click();
+  await expect(page).toHaveURL(/\/procurement\/[0-9a-f-]+$/i, { timeout: 15_000 });
+}
+/** The return restores the list as it was left, the drawer included: close it to read the rows under it. */
+async function closeDrawer(page: Page) {
+  const drawer = page.getByRole('dialog', { name: ROW });
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+}
+
 /** "Nearby position" (FR-LRC-005): the restored offset lands within one row of the captured one. */
 const SCROLL_TOLERANCE_PX = 48;
 async function expectScrollRestored(main: Locator, captured: number) {
@@ -63,8 +77,7 @@ test(
     const scrolledTop = await main.evaluate((el) => el.scrollTop);
 
     // ── Open the request; capture its canonical URL for the direct-visit check below ─────────
-    await page.getByRole('link', { name: 'PV Modules — Meridian 4.2 MW' }).click();
-    await expect(page).toHaveURL(/\/procurement\/[0-9a-f-]+$/i, { timeout: 15_000 });
+    await openFullPage(page);
     const recordUrl = page.url();
     await expect(page.getByTestId('record-header')).toContainText('PV Modules — Meridian 4.2 MW');
 
@@ -73,6 +86,7 @@ test(
     await expect(page).toHaveURL(/[?&]status=Paid/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Meridian/);
     await waitReady(page);
+    await closeDrawer(page);
     await expect(builderFilter(page, 'Status', 'Paid')).toBeVisible();
     await expect(search).toHaveValue('Meridian');
     // The narrowed SET came back, not just the URL: the searched-out and filtered-out rows stay
@@ -92,12 +106,12 @@ test(
     await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await page.getByRole('link', { name: 'PV Modules — Meridian 4.2 MW' }).scrollIntoViewIfNeeded();
     const mobileScrolledTop = await main.evaluate((el) => el.scrollTop);
-    await page.getByRole('link', { name: 'PV Modules — Meridian 4.2 MW' }).click();
-    await expect(page).toHaveURL(/\/procurement\/[0-9a-f-]+$/i, { timeout: 15_000 });
+    await openFullPage(page);
     await returnTo(page, 'Procurement');
     await expect(page).toHaveURL(/[?&]status=Paid/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Meridian/);
     await waitReady(page);
+    await closeDrawer(page);
     // Scope to the row's title `<link>` role so the locator can't transiently match the
     // breadcrumb/heading of the just-departed detail page during the return transition
     // (strict-mode ambiguity), the same class of race as the record-header/breadcrumb overlap.
