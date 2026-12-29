@@ -44,6 +44,10 @@ export const UNCATEGORIZED = 'Uncategorized';
 
 const COMMITTED_STATUSES = new Set(['Ordered', 'Received', 'Vendor Invoiced', 'Paid']);
 
+/** Whether an ordered or later purchase has no budget category, so the Uncategorized row has purchases to open. */
+export const hasUncategorizedPurchase = (purchases: readonly { status: string; budget_category?: string | null }[] | undefined): boolean =>
+  (purchases ?? []).some((purchase) => COMMITTED_STATUSES.has(purchase.status) && !purchase.budget_category);
+
 export interface CategoryBudgetRollup<T> {
   category: string;
   budget: number;

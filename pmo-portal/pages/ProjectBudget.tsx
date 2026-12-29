@@ -10,7 +10,7 @@ import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext'
 import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   useBudgetVersions,
   useBudgetMutations,
@@ -48,7 +48,7 @@ import { useFxIdrRate } from '@/src/hooks/useFxIdrRate';
 import { idrPosition } from '@/src/lib/budget/idrPosition';
 import { formatFxEquivalent, formatIdrApprox, fxRateCaption, fxRateSourceNote } from '@/src/lib/fxEquivalent';
 import { useOdooProjectActuals } from '@/src/hooks/useOdooLedger';
-import { buildBudgetSummaryRows, resolveProjectCommitment, UNCATEGORIZED, type BudgetSummaryRow } from '@/src/lib/budget/budgetModel';
+import { buildBudgetSummaryRows, hasUncategorizedPurchase, resolveProjectCommitment, UNCATEGORIZED, type BudgetSummaryRow } from '@/src/lib/budget/budgetModel';
 import type { BudgetProjectionExport } from '@/src/lib/budget/budgetProjectionExport';
 import { PiggyBankIcon, ReceiptIcon, ShoppingCartIcon, WalletIcon } from 'lucide-react';
 import BudgetBoard, { type BudgetBoardRow, type BudgetTile } from './project-budget/BudgetBoard';
@@ -163,6 +163,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const odooActuals = useOdooProjectActuals(projectId, budgetContentReady);
   const currentUserId = currentUser?.id ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const requestedForecast = searchParams.get('budgetView') === 'forecast';
   const setBudgetView = (nextView: 'actual' | 'forecast') => {
     const next = new URLSearchParams(searchParams);
@@ -173,6 +174,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   };
   const openCategory = (row: BudgetSummaryRow) => {
     if (isNotSplitRow(row)) return; // A display-only remainder has no category drawer.
+    if (opensPurchases(row)) {
+      void navigate(`/projects/${encodeURIComponent(projectId)}/procurement?category=none`);
+      return;
+    }
     const next = new URLSearchParams(searchParams);
     next.set('open', row.category);
     setSearchParams(next);
@@ -589,6 +594,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   // than reading as a $0 that contradicts the Spent card.
   const NOT_SPLIT_CATEGORY = 'not-split-by-category';
   const isNotSplitRow = (row: Pick<BudgetSummaryRow, 'category'>) => row.category === NOT_SPLIT_CATEGORY;
+  // Uncategorized opens the project's purchases without a category (#2426). With no such purchase its spending comes from
+  // other records, such as expense claims, and those are listed in its drawer.
+  const uncategorizedPurchases = canSeeCommitments && hasUncategorizedPurchase(procurementsQuery.data);
+  const opensPurchases = (row: Pick<BudgetSummaryRow, 'category'>) => row.category === UNCATEGORIZED && uncategorizedPurchases;
   const notSplitSpent = spentNotSplitByCategory ? totalSpent! - enrichedRows.reduce((sum, row) => sum + (row.spent ?? 0), 0) : null;
   const categoryRows = enrichedRows.filter((row) => !(row.category === UNCATEGORIZED && row.budget === 0 && row.spent === 0 && (row.committed ?? 0) === 0));
   const displayRows: (typeof enrichedRows) = notSplitSpent !== null && notSplitSpent !== 0
@@ -849,6 +858,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       name: budgetRowName(row),
       note: row.category === UNCATEGORIZED && position.uncategorized && canSeeActuals ? t('projectDetail.budget.uncategorizedRowReason', 'Paid with no budget category') : undefined,
       openable: !remainder,
+      openLabel: opensPurchases(row) ? t('projectDetail.budget.openUncategorizedPurchases', 'See the purchases without a category') : undefined,
       budget: remainder ? null : row.budget,
       // The not-split spending has no budget line, so its Budget cell stays empty, never a $0.
       budgetText: remainder ? null : formatBudget(row.budget),

@@ -650,6 +650,7 @@
       "spentExcludes_other": "Tidak termasuk {{count}} kategori",
       "projectTeam": "Tim proyek",
       "openCategory": "Buka detail anggaran {{category}}",
+      "openUncategorizedPurchases": "Lihat pembelian tanpa kategori",
       "versionAuthorSource": "Penulis versi dan tanggal pembuatannya. Pemilik kategori dan waktu pembaruan baris tidak dicatat.",
       "versionAuthor": "Penulis versi: {{author}}",
       "versionCreated": "Versi dibuat {{date}}",
