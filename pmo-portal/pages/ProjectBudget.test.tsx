@@ -603,8 +603,8 @@ describe('ProjectBudget (AC-726, NFR-BV-UI-001)', () => {
     expect(body.find((row) => row.name.includes('Uncategorized'))?.spent).toMatch(/1,650,000/);
     expect(sum).toBe(1830000);
     expect(amount(total)).toBe(1830000);
-    // The strip says it once, in full, with the currency.
-    const strip = screen.getAllByText('$1,650,000 paid has no budget category, so it is shown as Uncategorized.');
+    // The finding line says it once, with the currency.
+    const strip = screen.getAllByText('$1,650,000 paid has no budget category');
     expect(strip).toHaveLength(1);
     expect(screen.getByRole('region', { name: 'Budget figures' })).not.toHaveTextContent('no budget category');
   });
@@ -621,7 +621,7 @@ describe('ProjectBudget (AC-726, NFR-BV-UI-001)', () => {
     const { table, body } = spentCells();
     expect(body.find((row) => row.name.includes('Uncategorized'))?.spent).toBe('Unknown');
     expect(within(table).getByRole('row', { name: /Uncategorized/ })).toHaveTextContent('Paid with no budget category');
-    expect(screen.getAllByText('Some paid spending has no budget category, so it is shown as Uncategorized.')).toHaveLength(1);
+    expect(screen.getAllByText('Some paid spending has no budget category')).toHaveLength(1);
     expect(within(table).getByRole('row', { name: /Labor/ })).toHaveTextContent('55');
   });
 
@@ -1768,6 +1768,94 @@ describe('ProjectBudget Create budget form (empty state)', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
     expect(screen.queryByPlaceholderText(/Version name/i)).not.toBeInTheDocument();
     resetState();
+  });
+});
+
+describe('#2426 the budget page names the exception first', () => {
+  const rows = (labor: number, materials: number, contingency = 0) => {
+    versionsState.data = [activeVersion, archivedVersion];
+    positionState.ledgerBasis = 'pmo';
+    positionState.budgetComparisonKnown = true;
+    positionState.rows = [{ category: 'Labor', budget: 2000000, actual: labor }, { category: 'Materials', budget: 1700000, actual: materials }, { category: 'Contingency', budget: 1000000, actual: contingency }];
+    positionState.spent = labor + materials + contingency;
+  };
+  afterEach(resetState);
+
+  it('names the largest overrun, opens it, and filters on the others', async () => {
+    rows(2100000, 2000000, 950000);
+    renderPage();
+    const line = await screen.findByTestId('budget-finding');
+    expect(within(line).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Materials is $300,000 over budget', '1 more over budget', '1 at risk']);
+    // Between the title and the four figures.
+    expect(line.compareDocumentPosition(screen.getByRole('heading', { name: 'Project budget' })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(line.compareDocumentPosition(screen.getByRole('region', { name: 'Budget figures' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const filter = screen.getByRole('group', { name: 'Filter by status' });
+    await userEvent.click(within(line).getByRole('button', { name: '1 more over budget' }));
+    expect(within(filter).getByRole('button', { name: 'Over budget' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(line).getByRole('button', { name: '1 at risk' }));
+    expect(within(filter).getByRole('button', { name: 'At risk' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(line).getByRole('button', { name: 'Materials is $300,000 over budget' }));
+    expect(await screen.findByRole('dialog', { name: 'Materials' })).toBeInTheDocument();
+  });
+
+  it('is not there when nothing is wrong, when spending is not known and for another version', async () => {
+    rows(10, 10);
+    const quiet = renderPage();
+    await screen.findByRole('table', { name: 'Budget vs actual by category' });
+    expect(screen.queryByTestId('budget-finding')).not.toBeInTheDocument();
+    quiet.unmount();
+    rows(2100000, 10);
+    positionState.spent = null;
+    const unknown = renderPage();
+    await screen.findByRole('table', { name: 'Budget vs actual by category' });
+    expect(screen.queryByTestId('budget-finding')).not.toBeInTheDocument();
+    unknown.unmount();
+    rows(2100000, 10);
+    renderPage();
+    expect(await screen.findByTestId('budget-finding')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Version' }), { target: { value: 'v-arch' } });
+    expect(screen.queryByTestId('budget-finding')).not.toBeInTheDocument();
+  });
+});
+
+describe('#2426 a new budget starts with the category rows', () => {
+  const emptyDraft = { ...draftVersion, id: 'v-new', version: 1, name: 'Budget v1', budget_mode: 'whole_project', line_items: [], total: 0 };
+  afterEach(resetState);
+
+  it('says what the draft starts with, and opens the editor after Create budget', async () => {
+    versionsState.data = [];
+    renderPage();
+    expect(screen.getByText('The draft starts with the 10 budget categories. You enter the amounts.')).toBeInTheDocument();
+    mockCreateVersion.mockImplementationOnce(async () => { versionsState.data = [emptyDraft]; return { id: 'v-new' }; });
+    await userEvent.click(screen.getByRole('button', { name: 'Create budget' }));
+    await userEvent.type(screen.getByPlaceholderText(/Version name/i), 'Budget v1');
+    await userEvent.click(screen.getByRole('button', { name: /^Create$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Create version/i }));
+    expect(await screen.findAllByRole('textbox', { name: /^Amount, / })).toHaveLength(10);
+    expect(screen.getByTestId('budget-draft-editor')).toBeVisible();
+  });
+
+  it('asks before Paste rows drops typed amounts, and not when nothing is typed', async () => {
+    versionsState.data = [emptyDraft];
+    renderPage();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Amount, Labor' }), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Paste rows' }));
+    const ask = screen.getByRole('alertdialog', { name: 'Discard your changes?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByRole('textbox', { name: 'Amount, Labor' })).toHaveValue('5');
+    await userEvent.click(screen.getByRole('button', { name: 'Paste rows' }));
+    await userEvent.click(within(screen.getByRole('alertdialog', { name: 'Discard your changes?' })).getByRole('button', { name: 'Discard' }));
+    expect(await screen.findByRole('dialog', { name: 'Paste rows' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Amount, Labor', hidden: true })).toHaveValue('');
+  });
+
+  it('Close does not ask while no amount is typed', async () => {
+    versionsState.data = [emptyDraft];
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Amount, Labor' });
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('budget-draft-editor')).not.toBeVisible();
   });
 });
 
