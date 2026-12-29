@@ -31,6 +31,7 @@
     "progress": "Kemajuan",
     "start": "Mulai",
     "end": "Selesai",
+    "progressHidden": "Disembunyikan untuk peran Anda",
     "helpProgressTitle": "Kemajuan",
     "helpProgressBody": "Bagian baris kontrak yang sudah diterima, berbobot nilai tiap baris.",
     "helpValueTitle": "Nilai pesanan",
@@ -240,6 +241,7 @@
     "unavailable": "Insinyur lapangan yang tersimpan tidak dapat ditampilkan.",
     "none": "Belum diatur",
     "noneReadOnly": "Belum diatur. Minta manajer proyek menunjuk insinyur lapangan.",
+    "readOnlyWho": "Hanya Admin, Eksekutif, Manajer Proyek dan Finance yang menunjuk insinyur lapangan.",
     "help": "Peringatan pemakaian material untuk perintah kerja ini dikirim ke orang ini. Selama belum diatur, peringatan dikirim ke manajer proyek."
   },
   "inspections": {

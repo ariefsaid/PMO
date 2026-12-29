@@ -734,6 +734,12 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(screen.getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
   });
 
+  it('#3845 draws why a work order link did not open as the first line of the tab', async () => {
+    renderCascade('/?wo=missing&action=edit', <QueryClientTestProvider><ToastProvider><WorkOrdersTab projectId={project.id} currency={project.currency} showOrderList={false} /></ToastProvider></QueryClientTestProvider>);
+    const line = await screen.findByText('This work order is not in this project, or your role does not see it.');
+    expect(document.querySelector('[data-first-content]')?.firstElementChild).toContainElement(line);
+  });
+
   it('mounts children concurrently while cascade queries are pending', () => {
     h.boq = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
     h.billing = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };

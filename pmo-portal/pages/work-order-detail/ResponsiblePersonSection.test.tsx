@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { BahasaProvider } from '@/test/bahasa';
 
-const h = vi.hoisted(() => ({ own: [] as boolean[], candidates: [] as boolean[], canEdit: true, current: null as string | null | undefined, mutate: vi.fn(), currentError: false, peopleError: false, peoplePending: false, fetching: false, retry: vi.fn(),
+const h = vi.hoisted(() => ({ own: [] as boolean[], candidates: [] as boolean[], canEdit: true, current: null as string | null | undefined, mutate: vi.fn(), asked: [] as string[], cause: null as unknown, currentError: false, peopleError: false, peoplePending: false, fetching: false, retry: vi.fn(),
   people: [{ id: 'p1', name: 'Eli Engineer', status: 'active' }, { id: 'p2', name: 'Pia Manager', status: 'active' }] as Array<{ id: string; name: string; status: string }> }));
-vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canEdit }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, entity: string) => { h.asked.push(`${action} ${entity}`); return h.canEdit; } }));
 vi.mock('@/src/hooks/useWorkOrderResponsible', () => ({
-  useWorkOrderResponsiblePerson: (_id: string, enabled = true) => { h.own.push(enabled); return { data: h.currentError ? undefined : h.current, isError: h.currentError, refetch: h.retry }; },
+  useWorkOrderResponsiblePerson: (_id: string, enabled = true) => { h.own.push(enabled); return { data: h.currentError ? undefined : h.current, isError: h.currentError, error: h.currentError ? h.cause : null, refetch: h.retry }; },
   useResponsibleCandidates: (enabled: boolean) => { h.candidates.push(enabled); return { data: !enabled || h.peopleError || h.peoplePending ? undefined : h.people, isError: h.peopleError, isFetching: h.fetching, refetch: h.retry }; },
   useSetResponsiblePerson: () => ({ mutate: h.mutate, isPending: false, isError: false, error: null }),
 }));
@@ -59,6 +60,36 @@ describe('AC-UW-011 the work order names its responsible person', () => {
     h.current = null;
     rerender(<ResponsiblePersonSection workOrderId="w1" />);
     expect(screen.getByText('Not set. Ask a project manager to name the site engineer.')).toBeInTheDocument();
+  });
+  describe('#3845 why the field is read only', () => {
+    const show = (locale: 'en' | 'id') => render(<BahasaProvider locale={locale} namespaces={['workOrders']}><ResponsiblePersonSection workOrderId="w1" /></BahasaProvider>);
+    it.each([
+      ['en', 'Only Admin, Executive, Project Manager and Finance name the site engineer.'],
+      ['id', 'Hanya Admin, Eksekutif, Manajer Proyek dan Finance yang menunjuk insinyur lapangan.'],
+    ] as const)('names who may set it (%s)', (locale, text) => {
+      h.canEdit = false; h.current = 'p2'; h.asked.length = 0;
+      show(locale);
+      expect(screen.getByText('Pia Manager')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(text);
+      expect(h.asked).toContain('edit workOrderResponsible');
+    });
+    it('adds no second line while nobody is named, and none for a role that may set it', () => {
+      h.canEdit = false;
+      const view = show('en');
+      expect(screen.queryByRole('status')).toBeNull();
+      view.unmount();
+      h.canEdit = true; h.current = 'p2';
+      show('en');
+      expect(screen.queryByText(/^Only Admin/)).toBeNull();
+    });
+    it('a refused read says the role does not see it, with no Retry', () => {
+      h.canEdit = false; h.currentError = true; h.cause = { code: '42501' };
+      try {
+        show('en');
+        expect(screen.getByRole('status')).toHaveTextContent('Your role does not see responsible person. Ask an admin for access.');
+        expect(screen.queryByRole('button')).toBeNull();
+      } finally { h.currentError = false; h.cause = null; }
+    });
   });
   it('renders nothing until the value is read', () => {
     h.current = undefined;

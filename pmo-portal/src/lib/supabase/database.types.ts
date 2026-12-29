@@ -23868,6 +23868,7 @@ export type Database = {
           client_request_id: string | null
           from_warehouse_id: string
           id: string
+          material_request_id: string | null
           note: string | null
           number: string
           org_id: string
@@ -23891,6 +23892,7 @@ export type Database = {
           client_request_id?: string | null
           from_warehouse_id: string
           id?: string
+          material_request_id?: string | null
           note?: string | null
           number: string
           org_id: string
@@ -23914,6 +23916,7 @@ export type Database = {
           client_request_id?: string | null
           from_warehouse_id?: string
           id?: string
+          material_request_id?: string | null
           note?: string | null
           number?: string
           org_id?: string
@@ -23943,6 +23946,13 @@ export type Database = {
             columns: ["from_warehouse_id"]
             isOneToOne: false
             referencedRelation: "stock_warehouses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfers_material_request_id_fkey"
+            columns: ["material_request_id"]
+            isOneToOne: false
+            referencedRelation: "material_requests"
             referencedColumns: ["id"]
           },
           {

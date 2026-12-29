@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Combobox, type ComboboxOption, type ComboboxProps } from '@/src/components/blocks/fields';
 import { useProjectIdentitiesByIds, useProjectIdentityById } from '@/src/hooks/useProjectIdentities';
 
 export interface WarehouseChoice { id: string; code: string; name: string; project_id?: string | null }
@@ -22,6 +22,8 @@ export interface WarehouseFieldProps {
   error?: React.ReactNode;
   helper?: React.ReactNode;
   disabled?: boolean;
+  /** What an empty result says for the typed text; undefined keeps the standard copy. */
+  emptyMessage?: ComboboxProps['emptyMessage'];
 }
 
 /**
@@ -31,7 +33,7 @@ export interface WarehouseFieldProps {
  * once the menu is opened. A site that is loading, unreadable or failed says so; it is never silently left out.
  * Stores only the chosen warehouse id.
  */
-export const WarehouseField: React.FC<WarehouseFieldProps> = ({ label, id, value, warehouses, onChange, excludeId, required, clearable, placeholder, searchPlaceholder, error, helper, disabled }) => {
+export const WarehouseField: React.FC<WarehouseFieldProps> = ({ label, id, value, warehouses, onChange, excludeId, required, clearable, placeholder, searchPlaceholder, error, helper, disabled, emptyMessage }) => {
   const { t } = useTranslation('stock');
   const [menuSeen, setMenuSeen] = useState(false);
   const [query, setQuery] = useState('');
@@ -90,6 +92,7 @@ export const WarehouseField: React.FC<WarehouseFieldProps> = ({ label, id, value
       placeholder={placeholder}
       searchPlaceholder={searchPlaceholder}
       noun={t('warehouseField.noun', 'location')}
+      emptyMessage={emptyMessage}
       error={error}
       helper={retry ?? helper}
       disabled={disabled}

@@ -60,6 +60,8 @@ const StockTransferPrint: React.FC = () => {
             { label: t('transfers.print.date'), value: formatDayYear(transfer.sentAt) },
             { label: t('transfers.print.from'), value: wh(transfer.fromWarehouseId) },
             { label: t('transfers.print.to'), value: wh(transfer.toWarehouseId) },
+            ...(transfer.workOrderId ? [{ label: t('transfers.detail.workOrder'), value: transfer.workOrderLabel ?? t('transfers.detail.hidden') }] : []),
+            ...(transfer.materialRequestId ? [{ label: t('transfers.detail.request'), value: transfer.materialRequestNumber ?? t('transfers.detail.hidden') }] : []),
             ...(transfer.referenceLabel ? [{ label: t('transfers.reference.detail'), value: transfer.referenceLabel }] : []),
             ...(transfer.note ? [{ label: t('form.note'), value: transfer.note }] : []),
           ]} />

@@ -444,6 +444,15 @@ describe('WorkOrderDetail', () => {
     expect(header.getByTestId('wo-end-date').textContent).toBe(end ? formatDay(end) : '—');
   });
 
+  it('#3845 says progress is hidden for the role, with no Retry, when a source is refused', async () => {
+    h.basts = q(undefined, { isError: true, error: { code: '42501' } });
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Hidden for your role')).toBeVisible();
+    expect(within(header).queryByText('Could not load')).toBeNull();
+    expect(within(header).queryByRole('button', { name: /retry|try again/i })).toBeNull();
+  });
+
   it('#3088 waits to read site-location settings until the section approaches the viewport', async () => {
     const callbacks: IntersectionObserverCallback[] = [];
     vi.stubGlobal('IntersectionObserver', class {

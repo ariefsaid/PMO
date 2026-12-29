@@ -307,4 +307,11 @@ describe('consumable plan section (#2577)', () => {
     expect(screen.getByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
     expect(screen.queryByText(/No consumable plan yet/)).not.toBeInTheDocument();
   });
+
+  it('#3845 a refused plan read says the role does not see it, with no Retry', () => {
+    h.plan = q(undefined, { isError: true, isSuccess: false, error: { code: '42501' } });
+    renderSection();
+    expect(screen.getByText('Your role does not see consumables. Ask an admin for access.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeInTheDocument();
+  });
 });

@@ -500,6 +500,8 @@
     "fromWarehouse": "Dari gudang",
     "toWarehouse": "Ke gudang",
     "warehousePlaceholder": "Pilih gudang",
+    "storeKeptBy": "{{store}} dikelola {{keepers}}. Hanya penjaga lokasi yang menerima barang di sini.",
+    "storeKeptByOther": "{{store}} dikelola penjaga lain. Hanya penjaga lokasi yang menerima barang di sini.",
     "returnWarehouseDiffers": "Material yang dikeluarkan dari {{from}} akan dikembalikan ke {{to}}.",
     "project": "Proyek",
     "projectPlaceholder": "Pilih proyek",
@@ -921,6 +923,7 @@
       "activity": "Aktivitas pergerakan stok",
       "activityUnavailable": "Rincian pergerakan tidak tersedia.",
       "activityCoverage": "Hanya dokumen terposting yang terlihat yang ditampilkan; kuantitas berasal dari setiap dokumen.",
+      "fromRequest": "{{transfer}} · permintaan {{request}}",
       "showAllActivity": "Tampilkan semua pergerakan",
       "movementKind": {
         "issue": "Pengeluaran",
@@ -969,7 +972,24 @@
     "scopeNoCost": "Lokasi yang menyimpan stok. Peran Anda tidak menampilkan nilai atau perlindungan; stok di bawah batas ada di Pemesanan ulang."
   },
   "transfers": {
-    "noteHelp": "Gunakan untuk hal di luar dokumen: alasan khusus atau pengecualian. Contoh: pipa untuk SPK 12, diambil sebelum surat terbit.",
+    "noteHelp": "Gunakan untuk hal di luar dokumen: alasan khusus atau pengecualian.",
+    "workOrder": "Perintah kerja (opsional)",
+    "workOrderHelp": "Stok yang diterima dicatat untuk perintah kerja ini.",
+    "request": "Permintaan material (opsional)",
+    "requestHelp": "Permintaan yang disetujui untuk perintah kerja ini.",
+    "requestNoun": "permintaan",
+    "requestPlaceholder": "Pilih permintaan",
+    "requestNeeded": "butuh {{date}}",
+    "fieldsNeedDestination": "Pilih gudang tujuan dulu.",
+    "noProject": "Gudang ini tidak punya proyek.",
+    "siteToSite": "Transfer dari lokasi proyek tidak mencantumkan perintah kerja.",
+    "requestNeedsWorkOrder": "Pilih perintah kerja dulu.",
+    "noRequest": "Tidak ada permintaan yang disetujui untuk perintah kerja ini.",
+    "detail": {
+      "workOrder": "Perintah kerja",
+      "request": "Permintaan material",
+      "hidden": "Tidak terlihat untuk peran Anda"
+    },
     "reference": {
       "label": "Dokumen rujukan (opsional)",
       "noun": "dokumen",
@@ -1022,6 +1042,9 @@
     "receiver": "Penerima (opsional)",
     "receiverNone": "Siapa pun penjaga tujuan",
     "receiverHelp": "Pilih orang yang akan menghitung barang saat tiba: penjaga gudang tujuan atau akun lapangan. Anda tidak bisa memilih diri sendiri.",
+    "receiverExcluded": "{{name}} bukan penjaga gudang tujuan dan tidak memakai akun lapangan, jadi tidak bisa dipilih.",
+    "receiverNoMatch": "Tidak ada orang yang cocok dengan “{{query}}”. Penerima harus penjaga gudang tujuan atau pemegang akun lapangan.",
+    "receiverKeepersOnly": "Sebagai pengawas lapangan Anda mengirim ke penjaga gudang tujuan.",
     "viewOnly": "Anda melihat sebagai peran lain, jadi tidak ada yang bisa dikirim.",
     "noAccess": {
       "title": "Anda tidak memiliki akses ke transfer stok",

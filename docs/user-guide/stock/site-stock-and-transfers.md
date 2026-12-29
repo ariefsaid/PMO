@@ -20,7 +20,11 @@ draft. Everyone can read stock.
      to receive against a purchase order instead of typing the lines.
    - **Stock transfer**: the **From warehouse** and a different **To warehouse**. A transfer into a
      site, yard or staging location of a project may also name that project's **Work order**
-     (and a **Discipline**).
+     (and a **Discipline**). If your organisation uses two-step transfers, open
+     **Stock → Stock transfers** and send the transfer there. Under **Details** you may choose the **Work order** and then one of
+     its approved requests in **Material request**. Both are optional. The receiver sees both on the
+     transfer and does not type them again. A transfer that leaves a site does not name a
+     work order.
    - **Issue to project**: the **Warehouse** and the **Project**. You may also choose a **Work order**
      and a **Discipline**. Then choose the **Work item** the material is used on in each line.
    - **Stock return from project**: the **Warehouse** and the **Project**, then pick the original
@@ -56,6 +60,10 @@ draft. Everyone can read stock.
 
 - **"Only a keeper of this warehouse can do this."** — ask an administrator to make you a keeper
   of that warehouse.
+- **"… is kept by …. Only its keeper receives goods here."** — you typed a location that another person
+  keeps. Ask that keeper to record the receipt.
+- **"… is not a keeper of the destination and has no field account, so cannot be chosen."** — choose a
+  keeper of the destination or a field account as the receiver.
 - **"Sisa hanya &lt;available&gt;; Anda meminta &lt;requested&gt;." / "Not enough stock on hand for
   this movement."** — the warehouse does not hold that quantity. Receive first, or lower the
   quantity.
@@ -98,7 +106,11 @@ oleh orang yang menulis drafnya. Semua orang dapat membaca stok.
      untuk menerima sesuai pesanan pembelian, tanpa mengetik barisnya.
    - **Transfer stok**: **Dari gudang** dan **Ke gudang** yang berbeda. Transfer ke lokasi proyek,
      halaman proyek, atau area penyiapan sebuah proyek juga boleh menyebut **Perintah kerja**
-     proyek itu (dan **Disiplin**).
+     proyek itu (dan **Disiplin**). Bila organisasi Anda memakai transfer dua langkah, buka **Stok →
+     Transfer stok** dan kirim transfernya di sana. Di bagian **Detail** Anda boleh memilih **Perintah
+     kerja**, lalu salah satu permintaannya yang disetujui di **Permintaan material**. Keduanya
+     opsional. Penerima melihat keduanya di halaman transfer dan tidak mengetiknya lagi.
+     Transfer dari lokasi proyek tidak mencantumkan perintah kerja.
    - **Pengeluaran ke proyek**: **Gudang** dan **Proyek**. Anda juga boleh memilih **Perintah kerja**
      dan **Disiplin**. Lalu pilih **Item pekerjaan** tempat material dipakai pada setiap baris.
    - **Pengembalian stok dari proyek**: **Gudang** dan **Proyek**, lalu pilih **Pengeluaran yang
@@ -134,6 +146,10 @@ oleh orang yang menulis drafnya. Semua orang dapat membaca stok.
   penjaga gudang itu.
 - **"Sisa hanya &lt;available&gt;; Anda meminta &lt;requested&gt;."** — gudang tidak menyimpan
   kuantitas itu. Terima stok lebih dulu, atau turunkan kuantitasnya.
+- **"… dikelola …. Hanya penjaga lokasi yang menerima barang di sini."** — lokasi yang Anda ketik
+  dijaga orang lain. Minta penjaga itu mencatat penerimaannya.
+- **"… bukan penjaga gudang tujuan dan tidak memakai akun lapangan, jadi tidak bisa dipilih."** — pilih
+  penjaga gudang tujuan atau akun lapangan sebagai penerima.
 - **"Barang ini harus diterima tanpa biaya."** — barang itu membawa label tanpa biaya (titipan
   klien) organisasi Anda. Isi 0 sebagai biaya satuannya.
 - **"Label ini tidak dapat diubah setelah stok bergerak."** — label sebuah barang terkunci setelah

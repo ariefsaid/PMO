@@ -4,12 +4,13 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
 
-const h = vi.hoisted(() => ({ reset: vi.fn(), mutate: vi.fn(), proofUrl: vi.fn(), unproven: false, diff: '500.00', searchScope: vi.fn(), searchPages: {} as Record<string, Array<{ id: string; code: string; name: string }>> }));
+const h = vi.hoisted(() => ({ reset: vi.fn(), mutate: vi.fn(), proofUrl: vi.fn(), unproven: false, diff: '500.00', searchScope: vi.fn(), searchPages: {} as Record<string, Array<{ id: string; code: string; name: string }>>,
+  userId: 'u1', metrics: vi.fn(), metricsState: { data: undefined as unknown, isError: false, isFetching: false }, refetchMetrics: vi.fn() }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({ useRentalCheck: () => ({
   data: { rental_amount: '30000.00', deduction: '3000.00', expected_amount: '27000.00', difference: h.diff, currency: 'IDR', unproven_days: h.unproven ? ['2026-09-22'] : [], included_unproven_reason: null,
     days: [{ date: '2026-09-21', status: 'broken', proven: true, deducted: true, proofs: [{ id: 'p1', file_name: 'ticket.pdf', file_path: 'org/a/p/ticket.pdf' }] }] },
   mutateAsync: h.mutate, reset: h.reset, isPending: false,
-}) }));
+}), useEquipmentMetrics: (...args: unknown[]) => { h.metrics(...args); return { ...h.metricsState, refetch: h.refetchMetrics }; } }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { equipmentAvailability: { proofUrl: h.proofUrl } } }));
 vi.mock('@/src/hooks/useEquipmentAssetSearch', async () => {
   const React = await import('react');
@@ -28,12 +29,13 @@ vi.mock('@/src/hooks/useEquipmentAssetSearch', async () => {
 vi.mock('@/src/hooks/useEquipmentAssetIdentities', () => ({
   useEquipmentAssetIdentityById: () => ({ data: undefined, isError: false, isFetching: false, refetch: () => undefined }),
 }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1' } }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'org1' } }) }));
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
+vi.mock('./HourlyRentalCheck', () => ({ default: ({ from, to, onChecked }: { from: string; to: string; onChecked: () => void }) => <button type="button" onClick={onChecked}>{`hourly ${from} ${to}`}</button> }));
 import RentalInvoiceCheck from './RentalInvoiceCheck';
 
 beforeEach(() => {
-  vi.clearAllMocks(); h.unproven = false; h.diff = '500.00'; h.proofUrl.mockResolvedValue('https://example.test/proof'); h.mutate.mockResolvedValue(undefined);
+  vi.clearAllMocks(); localStorage.clear(); h.userId = 'u1'; h.metricsState = { data: [], isError: false, isFetching: false }; h.unproven = false; h.diff = '500.00'; h.proofUrl.mockResolvedValue('https://example.test/proof'); h.mutate.mockResolvedValue(undefined);
   h.searchPages = { '': [{ id: 'a', code: 'EQU-1', name: 'Machine' }] };
 });
 const renderCheck = () => render(<RentalInvoiceCheck assets={[{ id: 'a', code: 'EQU-1', name: 'Machine' }]} today="2026-09-30" monthFrom="2026-09-01" statusLabel={() => 'Broken'} />);
@@ -197,5 +199,184 @@ describe('E13 CF-EQ-3 job events', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Check invoice' }));
     await vi.waitFor(() => expect(h.mutate).toHaveBeenCalledTimes(1));
     expect(jobTap()).toEqual(['started:CF-EQ-3']);
+  });
+});
+
+describe('#3862 the check opens on the whole month', () => {
+  const at = (today: string, monthFrom: string) => render(<RentalInvoiceCheck assets={[]} today={today} monthFrom={monthFrom} statusLabel={() => 'Broken'} />);
+  const from = () => screen.getByLabelText('Invoice period from');
+  const to = () => screen.getByLabelText('Invoice period to');
+  const type = async (field: HTMLElement, text: string) => { await userEvent.clear(field); await userEvent.type(field, `${text}{Enter}`); };
+
+  it.each([['2026-12-18', '2026-12-01', '31 Dec 2026'], ['2026-02-10', '2026-02-01', '28 Feb 2026'], ['2028-02-10', '2028-02-01', '29 Feb 2028']])(
+    'on %s the period ends on the last day of the month', (today, monthFrom, end) => {
+      at(today, monthFrom);
+      expect(to()).toHaveValue(end);
+    });
+
+  it('the month switcher sets the first and the last day, across a year', async () => {
+    at('2026-12-18', '2026-12-01');
+    const month = screen.getByRole('group', { name: 'Invoice month' });
+    expect(month).toHaveTextContent('Dec 2026');
+    await userEvent.click(within(month).getByRole('button', { name: 'Next month' }));
+    expect(month).toHaveTextContent('Jan 2027');
+    expect(from()).toHaveValue('1 Jan 2027');
+    expect(to()).toHaveValue('31 Jan 2027');
+    await userEvent.click(within(month).getByRole('button', { name: 'Previous month' }));
+    await userEvent.click(within(month).getByRole('button', { name: 'Previous month' }));
+    expect(from()).toHaveValue('1 Nov 2026');
+    expect(to()).toHaveValue('30 Nov 2026');
+    expect(h.reset).toHaveBeenCalled(); // an old result never stands beside a new period
+  });
+
+  it('a typed end date is kept until the month changes', async () => {
+    at('2026-12-18', '2026-12-01');
+    await type(to(), '20 Dec 2026');
+    await type(from(), '5 Dec 2026');
+    expect(to()).toHaveValue('20 Dec 2026');
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(to()).toHaveValue('30 Nov 2026');
+  });
+
+  it('a typed start date moves the default end to the end of its month', async () => {
+    at('2026-12-18', '2026-12-01');
+    await type(from(), '3 Feb 2026');
+    expect(to()).toHaveValue('28 Feb 2026');
+    expect(screen.getByRole('group', { name: 'Invoice month' })).toHaveTextContent('Feb 2026');
+  });
+
+  it('a full-month bill checked mid-month sends the same arguments as the typed full month and shows the same amounts', async () => {
+    h.diff = '0.00';
+    at('2026-09-18', '2026-09-01');
+    await pickMachine(/Machine · EQU-1/);
+    await userEvent.type(screen.getByLabelText('Vendor invoice amount'), '27000');
+    await userEvent.click(screen.getByRole('button', { name: 'Check invoice' }));
+    expect(h.mutate).toHaveBeenCalledTimes(1);
+    expect(h.mutate).toHaveBeenCalledWith({ assetId: 'a', from: '2026-09-01', to: '2026-09-30', invoice: '27000', reason: undefined });
+    for (const amount of ['IDR 30,000', 'IDR 3,000', 'IDR 27,000']) expect(screen.getByText(amount)).toBeInTheDocument();
+    expect(screen.getByText('The invoice matches the expected amount')).toBeInTheDocument();
+  });
+
+  it('the hourly check gets the whole month too, and no list of days without a status', async () => {
+    h.metricsState.data = [{ asset_id: 'a', bucket_start: '2026-12-05', unrecorded_days: 1 }];
+    at('2026-12-18', '2026-12-01');
+    await userEvent.click(screen.getByLabelText('Hourly rental'));
+    expect(screen.getByRole('button', { name: 'hourly 2026-12-01 2026-12-31' })).toBeInTheDocument();
+    expect(screen.queryByText(/with no status, counted as/)).not.toBeInTheDocument();
+  });
+});
+
+describe('#3862 the days without a status', () => {
+  const day = (date: string, unrecorded: number) => ({ asset_id: 'a', bucket_start: date, unrecorded_days: unrecorded });
+  const open = async (props: { from?: string; onOpenStatus?: (id: string) => void } = {}) => {
+    render(<RentalInvoiceCheck assets={[]} today="2026-09-30" monthFrom={props.from ?? '2026-09-01'} statusLabel={() => 'Broken'} onOpenStatus={props.onOpenStatus} />);
+    await pickMachine(/Machine · EQU-1/);
+  };
+
+  it('lists only the days with no status, and opens the status view for the machine', async () => {
+    h.metricsState.data = [day('2026-09-04', 0), day('2026-09-05', 1), day('2026-09-06', 1), day('2026-09-07', 0)];
+    const onOpenStatus = vi.fn();
+    await open({ onOpenStatus });
+    expect(h.metrics).toHaveBeenLastCalledWith(['a'], '2026-09-01', '2026-09-30', 'day', true);
+    const list = screen.getByRole('list', { name: '2 days with no status, counted as rented days' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/^Sat 5 Sep/), expect.stringMatching(/^Sun 6 Sep/)]);
+    expect(screen.getByText(/Days with no status recorded are counted as rented/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Record status for this machine' }));
+    expect(onOpenStatus).toHaveBeenCalledWith('a');
+  });
+
+  it('leaves out the days still to come: nobody can record them yet', async () => {
+    h.metricsState.data = [day('2026-09-29', 1), day('2026-09-30', 1), day('2026-10-01', 1), day('2026-10-02', 1)];
+    await open();
+    expect(within(screen.getByRole('list', { name: /2 days with no status/ })).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('shows nothing when every day has a status', async () => {
+    h.metricsState.data = [day('2026-09-04', 0)];
+    await open();
+    expect(screen.queryByText(/with no status, counted as/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record status for this machine' })).not.toBeInTheDocument();
+  });
+
+  it('asks for 93 days, and says why there is no list above that', async () => {
+    h.metricsState.data = [day('2026-07-05', 1)];
+    await open({ from: '2026-07-01' });
+    const to = screen.getByLabelText('Invoice period to');
+    await userEvent.clear(to); await userEvent.type(to, '1 Oct 2026{Enter}'); // 1 Jul to 1 Oct = 93 days
+    expect(h.metrics).toHaveBeenLastCalledWith(['a'], '2026-07-01', '2026-10-01', 'day', true);
+    expect(screen.getByRole('list', { name: /1 day with no status/ })).toBeInTheDocument();
+    await userEvent.clear(to); await userEvent.type(to, '2 Oct 2026{Enter}');
+    expect(h.metrics.mock.lastCall?.[4]).toBe(false);
+    expect(screen.queryByText(/with no status, counted as/)).not.toBeInTheDocument();
+    expect(screen.getByText('The list of days without a status is shown for periods up to 93 days')).toBeInTheDocument();
+  });
+
+  it('keeps the result and offers Retry when the list cannot load', async () => {
+    h.metricsState = { data: undefined, isError: true, isFetching: false };
+    await open();
+    expect(screen.getByText('Over-billed by IDR 500')).toBeInTheDocument();
+    expect(screen.getByText('IDR 27,000')).toBeInTheDocument();
+    expect(screen.getByText('The days without a status could not be loaded.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(h.refetchMetrics).toHaveBeenCalled();
+  });
+});
+
+describe("#3862 last month's machines", () => {
+  const at = (today: string) => render(<RentalInvoiceCheck assets={[]} today={today} monthFrom={`${today.slice(0, 7)}-01`} statusLabel={() => 'Broken'} />);
+  const checked = async (today: string) => {
+    const view = at(today);
+    await pickMachine(/Machine · EQU-1/);
+    await userEvent.type(screen.getByLabelText('Vendor invoice amount'), '43210');
+    await userEvent.click(screen.getByRole('button', { name: 'Check invoice' }));
+    await vi.waitFor(() => expect(h.mutate).toHaveBeenCalled());
+    view.unmount();
+  };
+  const chips = () => screen.queryByRole('group', { name: 'You checked these last month' });
+
+  it('a machine checked last month is a chip this month, and a tap picks it', async () => {
+    await checked('2026-11-18');
+    at('2026-12-18');
+    await userEvent.click(within(chips()!).getByRole('button', { name: 'EQU-1 Machine' }));
+    expect(screen.getByRole('combobox', { name: 'Rented machine' })).toHaveTextContent('Machine · EQU-1');
+    expect(screen.getByLabelText('Vendor invoice amount')).toHaveValue('');
+    h.mutate.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Check invoice' }));
+    expect(h.mutate).toHaveBeenCalledWith({ assetId: 'a', from: '2026-12-01', to: '2026-12-31', invoice: '', reason: undefined });
+  });
+
+  it('never stores the amount', async () => {
+    await checked('2026-11-18');
+    expect(localStorage).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem(localStorage.key(0)!)!)).toEqual({ '2026-11': [{ id: 'a', code: 'EQU-1', name: 'Machine' }] });
+  });
+
+  it('shows no chips in the same month, two months later, or to another person in the same browser', async () => {
+    await checked('2026-11-18');
+    for (const today of ['2026-11-19', '2027-01-04']) { const view = at(today); expect(chips()).toBeNull(); view.unmount(); }
+    h.userId = 'u2';
+    at('2026-12-18');
+    expect(chips()).toBeNull();
+  });
+
+  it('a refused check is not remembered; an hourly check is', async () => {
+    h.mutate.mockRejectedValueOnce(new Error('refused'));
+    await checked('2026-11-18');
+    expect(localStorage).toHaveLength(0);
+    const view = at('2026-11-18');
+    await pickMachine(/Machine · EQU-1/);
+    await userEvent.click(screen.getByLabelText('Hourly rental'));
+    await userEvent.click(screen.getByRole('button', { name: /^hourly / }));
+    view.unmount();
+    at('2026-12-18');
+    expect(chips()).not.toBeNull();
+  });
+
+  it('unreadable stored text shows no chips and does not break the form', async () => {
+    await checked('2026-11-18');
+    localStorage.setItem(localStorage.key(0)!, '{"2026-11":"x"');
+    at('2026-12-18');
+    expect(chips()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Check invoice' })).toBeInTheDocument();
   });
 });

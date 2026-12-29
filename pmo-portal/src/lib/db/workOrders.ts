@@ -227,6 +227,16 @@ export async function listProjectWorkOrderNames(projectId: string): Promise<Work
   });
 }
 
+/** The numbers of the listed orders only. An order the reader may not see is simply missing. */
+export async function listWorkOrderNumbersByIds(ids: readonly string[]): Promise<Array<Pick<WorkOrderName, 'id' | 'wo_number'>>> {
+  if (ids.length === 0) return [];
+  return fetchAllRowsByKeyset<Pick<WorkOrderName, 'id' | 'wo_number'>>(async (afterId, limit) => {
+    let q = supabase.from('work_orders').select('id, wo_number').in('id', [...ids]).order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit);
+  });
+}
+
 /**
  * The status of every work order on several projects, in ONE paged read, for a screen that only needs to know
  * whether a project has an order it can use. Per project, newest first (the order `listProjectWorkOrders` gives).

@@ -26,6 +26,7 @@ export const SEARCH_SURFACE_MODULES = {
   'issue-line-picker': 'stock',
   'job-role-picker': 'administration',
   'material-item-picker': 'stock',
+  'material-request-picker': 'stock',
   'odoo-analytic-plan-picker': 'administration',
   'odoo-cost-account-picker': 'administration',
   'odoo-desk-journal-picker': 'administration',

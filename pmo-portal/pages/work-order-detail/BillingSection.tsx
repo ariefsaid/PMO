@@ -1,4 +1,5 @@
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
+import { isReadRefusal } from '@/src/lib/isReadRefusal';
 import { useAreaHelp } from './useAreaHelp';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,12 +17,14 @@ interface Props {
   /** Walk BQ3/BQ13: claims, terms and reconciliation live on the project's Contract tab; this opens it on this work order. */
   contractHref?: string | null;
   /** null = the caller may not see billing (section hidden); undefined row = no figures for this work order. */
-  billing: { row: WorkOrderBillingRow | null; isPending: boolean; isError: boolean; onRetry: () => void } | null;
+  billing: { row: WorkOrderBillingRow | null; isPending: boolean; isError: boolean; error?: unknown; onRetry: () => void } | null;
   /** Billed per month: null = the caller may not see billing (no block, no read). */
-  perMonth?: { months: WorkOrderBilledMonths | undefined; isPending: boolean; isError: boolean; onRetry: () => void } | null;
+  perMonth?: { months: WorkOrderBilledMonths | undefined; isPending: boolean; isError: boolean; error?: unknown; onRetry: () => void } | null;
   acceptances: WorkOrderAcceptanceWithLines[] | null;
   acceptancesPending: boolean;
   acceptancesError: boolean;
+  /** Why the acceptances read failed. */
+  acceptancesCause?: unknown;
   onRetryAcceptances: () => void;
   /** The confirm control on a waiting acceptance (the viewer's role decides `canConfirm`; the database is the authority). */
   confirm?: { canConfirm: (a: WorkOrderAcceptanceWithLines) => boolean; onConfirm: (a: WorkOrderAcceptanceWithLines) => void };
@@ -29,14 +32,18 @@ interface Props {
 
 
 /** Billing and acceptances (FR-WORP-023): the shipped `work_order_billing` figures and the BAST list — no second formula. */
-export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, perMonth = null, acceptances, acceptancesPending, acceptancesError, onRetryAcceptances, confirm }) => {
+export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, perMonth = null, acceptances, acceptancesPending, acceptancesError, acceptancesCause, onRetryAcceptances, confirm }) => {
   const { t } = useTranslation('workOrders');
   useAreaHelp('invoice-basis', t('billing.invoicesTitle', 'Invoices'), t('billing.perMonth.basis', 'Counts submitted invoices only, excluding tax, in the work order currency. Drafts and claims not yet invoiced are not in these figures.'));
   const title = t('billing.invoicesTitle', 'Invoices');
+  // A refused read is never held as a failure: it has nothing to retry.
+  const billingRefused = isReadRefusal(billing?.error);
+  const acceptancesRefused = isReadRefusal(acceptancesCause);
+  const perMonthRefused = isReadRefusal(perMonth?.error);
   // A section that failed before it loaded keeps its failure, marked as retrying, while Retry re-reads.
-  const billingHold = useHeldFailure(billing?.isError ?? false, billing?.isPending ?? false);
-  const acceptancesHold = useHeldFailure(acceptancesError, acceptancesPending);
-  const perMonthHold = useHeldFailure(perMonth?.isError ?? false, perMonth?.isPending ?? false);
+  const billingHold = useHeldFailure((billing?.isError ?? false) && !billingRefused, billing?.isPending ?? false);
+  const acceptancesHold = useHeldFailure(acceptancesError && !acceptancesRefused, acceptancesPending);
+  const perMonthHold = useHeldFailure((perMonth?.isError ?? false) && !perMonthRefused, perMonth?.isPending ?? false);
   const row = billing?.row ?? null;
   const pm = perMonth?.months;
   const monthsNewestFirst = pm ? [...pm.months].reverse() : [];
@@ -51,8 +58,9 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
       {billing && (
         <RecordSection title={title} actions={link}>
           {billingHold.pending && <ListState variant="loading" rows={1} section={title} holdClass="min-h-14" />}
+          {billingRefused && <ListState variant="refused" quiet section={title} />}
           {billingHold.failed && <ListState variant="error" section={title} holdClass="min-h-14" retrying={billingHold.retrying} onRetry={billing.onRetry} />}
-          {!billingHold.pending && !billingHold.failed && !row && <p className="text-control text-muted-foreground">{t('billing.noFigures', 'No billing figures for this work order yet.')}</p>}
+          {!billingHold.pending && !billingHold.failed && !billingRefused && !row && <p className="text-control text-muted-foreground">{t('billing.noFigures', 'No billing figures for this work order yet.')}</p>}
           {row && (
             // #3131: columns follow the card's own width, not the viewport, so a long amount wraps to a new row instead of running off.
             <div className="flex min-w-0 flex-col gap-3">
@@ -69,6 +77,7 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
       )}
       <RecordSection title={t('billing.acceptances', 'Acceptances')} actions={billing ? undefined : link}>
         {acceptancesHold.pending && <ListState variant="loading" rows={1} section={t('billing.acceptances', 'Acceptances')} holdClass="min-h-14" />}
+        {acceptancesRefused && <ListState variant="refused" quiet section={t('billing.acceptances', 'Acceptances')} />}
         {acceptancesHold.failed && <ListState variant="error" section={t('billing.acceptances', 'Acceptances')} holdClass="min-h-14" retrying={acceptancesHold.retrying} onRetry={onRetryAcceptances} />}
         {!acceptancesHold.pending && !acceptancesHold.failed && acceptances && acceptances.length === 0 && <p className="text-control text-muted-foreground">{t('billing.noAcceptances', 'No acceptances yet.')}</p>}
         {acceptances && acceptances.length > 0 && (
@@ -88,9 +97,10 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
           </ul>
         )}
       </RecordSection>
-      {perMonth && (perMonthHold.pending || perMonthHold.failed || pm?.incomplete || (pm?.months.length ?? 0) > 0) && (
+      {perMonth && (perMonthHold.pending || perMonthHold.failed || perMonthRefused || pm?.incomplete || (pm?.months.length ?? 0) > 0) && (
         <RecordSection title={t('billing.perMonth.title', 'Billed per month')} data-testid="billed-per-month-block">
           {perMonthHold.pending && <ListState variant="loading" rows={1} section={t('billing.perMonth.title', 'Billed per month')} holdClass="min-h-14" />}
+          {perMonthRefused && <ListState variant="refused" quiet section={t('billing.perMonth.title', 'Billed per month')} />}
           {perMonthHold.failed && <ListState variant="error" section={t('billing.perMonth.title', 'Billed per month')} holdClass="min-h-14" retrying={perMonthHold.retrying} onRetry={perMonth.onRetry} />}
           {pm && !perMonthHold.failed && (
             <>
