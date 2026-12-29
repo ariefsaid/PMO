@@ -45680,6 +45680,52 @@
     },
     {
       "schema": "public",
+      "name": "cost_check_advance",
+      "arguments": "p_kind expense_kind, p_work_order uuid, p_discipline uuid",
+      "argumentNames": [
+        "p_kind",
+        "p_work_order",
+        "p_discipline"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "cost_check_discipline",
+      "arguments": "p_org uuid, p_discipline uuid",
+      "argumentNames": [
+        "p_org",
+        "p_discipline"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "cost_check_work_order",
+      "arguments": "p_org uuid, p_work_order uuid, p_project uuid, p_newly_named boolean",
+      "argumentNames": [
+        "p_org",
+        "p_work_order",
+        "p_project",
+        "p_newly_named"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "cost_stock_document_project",
+      "arguments": "p_org uuid, p_kind text, p_project uuid, p_warehouse uuid, p_to_warehouse uuid",
+      "argumentNames": [
+        "p_org",
+        "p_kind",
+        "p_project",
+        "p_warehouse",
+        "p_to_warehouse"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "count_daily_reports_by_status",
       "arguments": "p_crew_id uuid DEFAULT NULL::uuid",
       "argumentNames": [
@@ -46650,6 +46696,119 @@
         "p_tier"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_consumable_item",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer, OUT o_item uuid, OUT o_unit text",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position",
+        "o_item",
+        "o_unit"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_consumable_work_item",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_correction_right",
+      "arguments": "p_org uuid, p_project uuid, p_work_order uuid",
+      "argumentNames": [
+        "p_org",
+        "p_project",
+        "p_work_order"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_correction_single",
+      "arguments": "p_report uuid",
+      "argumentNames": [
+        "p_report"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_correction_state",
+      "arguments": "p_status text, p_superseded_at timestamp with time zone",
+      "argumentNames": [
+        "p_status",
+        "p_superseded_at"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_idle_period",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer, OUT o_minutes integer, OUT o_reason uuid",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position",
+        "o_minutes",
+        "o_reason"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_line_quantity",
+      "arguments": "p_label text, p_line jsonb, p_position integer",
+      "argumentNames": [
+        "p_label",
+        "p_line",
+        "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_progress_crew",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_progress_item",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer, OUT o_line uuid, OUT o_unit text",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position",
+        "o_line",
+        "o_unit"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_progress_section",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -52741,6 +52900,68 @@
         "p_reason"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "mrq_check_cutoff",
+      "arguments": "p_cutoff time without time zone, p_tz text, p_needed_by date",
+      "argumentNames": [
+        "p_cutoff",
+        "p_tz",
+        "p_needed_by"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "mrq_check_line_plan",
+      "arguments": "p_line_no integer, p_quantity numeric, p_reason text, p_plan numeric, p_source text, p_prior numeric",
+      "argumentNames": [
+        "p_line_no",
+        "p_quantity",
+        "p_reason",
+        "p_plan",
+        "p_source",
+        "p_prior"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "mrq_check_line_section_plan",
+      "arguments": "p_line_no integer, p_item uuid, p_quantity numeric, p_reason text, p_section uuid, p_request uuid, OUT o_plan numeric, OUT o_prior numeric, OUT o_over boolean",
+      "argumentNames": [
+        "p_line_no",
+        "p_item",
+        "p_quantity",
+        "p_reason",
+        "p_section",
+        "p_request",
+        "o_plan",
+        "o_prior",
+        "o_over"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "mrq_check_min_lead",
+      "arguments": "p_org uuid, p_tz text, p_needed_by date",
+      "argumentNames": [
+        "p_org",
+        "p_tz",
+        "p_needed_by"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "mrq_check_work_order_open",
+      "arguments": "p_work_order uuid",
+      "argumentNames": [
+        "p_work_order"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
