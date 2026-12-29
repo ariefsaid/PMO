@@ -4,7 +4,9 @@ export type FigureKey = 'revenueToDate' | 'revenueTotal' | 'scheduled' | 'target
 type FigureState = 'value' | 'loading' | 'error';
 export interface PlanFigureEntry { key: FigureKey; label: string; value: string | null; exactValue?: string; caption: string; reason?: string; state: FigureState }
 export type Group = { entries: PlanFigureEntry[]; retry: () => void };
-type ContextValue = { groups: Record<string, Group>; setGroup: (owner: string, group: Group | null) => void };
+type ContextValue = { groups: Record<string, Group>; setGroup: (owner: string, group: Group | null) => void;
+  /** #3873: where the strip shows today's daily target; null while the strip is not drawn. */
+  todaySlot: HTMLElement | null; setTodaySlot: (slot: HTMLElement | null) => void };
 export const PlanFiguresContext = createContext<ContextValue | null>(null);
 
 /** Returns true only on the work-order page that owns the shared strip. */

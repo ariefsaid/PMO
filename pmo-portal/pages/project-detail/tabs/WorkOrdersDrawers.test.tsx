@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { it, expect, vi } from "vitest";
-import { WorkOrderLineDrawer } from "./WorkOrdersDrawers";
+import { WorkOrderClaimDrawer, WorkOrderLineDrawer } from "./WorkOrdersDrawers";
 vi.mock("@/src/auth/usePermission", () => ({ usePermission: () => () => false }));
 
 it("shows only confirmed delivery quantities in confirmed history", () => {
@@ -13,4 +13,16 @@ it("shows only confirmed delivery quantities in confirmed history", () => {
  const history = screen.getByText("Quantity history").closest("section")!;
  expect(within(history).getAllByRole("listitem")).toHaveLength(1);
  expect(history).toHaveTextContent("2 kg");
+});
+
+vi.mock("../ClaimBillingStages", () => ({ ClaimBillingStages: () => null }));
+
+it.each([
+ ["without an invoice opens the claim on the Billing tab", null, "/projects/p/billing?open=claim-1&openType=billingClaim"],
+ ["with an invoice opens the invoice, as before", { status: "Draft" }, "/sales-invoices/claim-1"],
+])("#3846 a claim %s", (_name, invoice, href) => {
+ type Props = React.ComponentProps<typeof WorkOrderClaimDrawer>;
+ const claim = { id: "claim-1", kind: "down_payment", created_at: "2026-11-01T00:00:00Z", withdrawn_at: null, gross_amount: 100, dp_recovery_amount: 0, evidence: [], invoice } as unknown as Props["claim"];
+ render(<MemoryRouter><WorkOrderClaimDrawer claim={claim} canBill={false} currency="IDR" projectId="p" onClose={vi.fn()} onRaise={vi.fn()} onAttachEvidence={vi.fn()} /></MemoryRouter>);
+ expect(screen.getByRole("link", { name: "Open full page" })).toHaveAttribute("href", href);
 });

@@ -55,6 +55,8 @@ import {
 import { ApprovalsInboxProvider } from '@/src/hooks/useApprovalsInbox';
 import { useInvoicesAwaitingViewer } from '@/src/hooks/useInvoicesAwaitingViewer';
 import { useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
+import { useProfileNamesByIds } from '@/src/hooks/useProfileNames';
+import { useWorkOrderNumbersByIds } from '@/src/hooks/useWorkOrderNumbers';
 import { useWaitingForYou } from '@/src/hooks/useWaitingForYouDetails';
 import { useDecisionStanding } from '@/src/hooks/useWaitingDecisions';
 import { useMaterialRequestHeaders } from '@/src/hooks/useMaterialRequests';
@@ -93,6 +95,13 @@ interface InvoiceProjectsState {
   pending: boolean;
   byId: Map<string, string>;
 }
+
+interface InvoiceLookupsState {
+  pending: boolean;
+  authorNames: ReadonlyMap<string, string | null>;
+  workOrderNumbers: ReadonlyMap<string, string>;
+}
+const EMPTY_INVOICE_LOOKUPS: InvoiceLookupsState = { pending: false, authorNames: new Map(), workOrderNumbers: new Map() };
 
 type Scope = ApprovalScope;
 
@@ -179,6 +188,34 @@ const InvoiceProjectNamesLoader: React.FC<{
   return null;
 };
 
+/** The map itself when nothing in it would change, so a repeated read redraws nothing. */
+function mergeMap<V>(current: ReadonlyMap<string, V>, added: ReadonlyArray<readonly [string, V]>): ReadonlyMap<string, V> {
+  return added.every(([key, value]) => current.has(key) && current.get(key) === value) ? current : new Map([...current, ...added]);
+}
+
+/** #3863: mounted only when a waiting invoice has an author or a work order. Names already read stay while a changed list is read again. */
+const InvoiceLookupsLoader: React.FC<{
+  authorIds: string[];
+  workOrderIds: string[];
+  onStateChange: React.Dispatch<React.SetStateAction<InvoiceLookupsState>>;
+}> = ({ authorIds, workOrderIds, onStateChange }) => {
+  const { data: people, isPending: peoplePending } = useProfileNamesByIds(authorIds);
+  const { data: orders, isPending: ordersPending } = useWorkOrderNumbersByIds(workOrderIds);
+  const pending = (authorIds.length > 0 && peoplePending) || (workOrderIds.length > 0 && ordersPending);
+  useEffect(() => {
+    onStateChange((prev) => {
+      const authorNames = people
+        ? mergeMap(prev.authorNames, authorIds.map((id) => [id, people.find((person) => person.id === id)?.full_name ?? null] as const))
+        : prev.authorNames;
+      const workOrderNumbers = mergeMap(prev.workOrderNumbers, (orders ?? []).flatMap((order) => order.wo_number ? [[order.id, order.wo_number] as const] : []));
+      return prev.pending === pending && prev.authorNames === authorNames && prev.workOrderNumbers === workOrderNumbers
+        ? prev
+        : { pending, authorNames, workOrderNumbers };
+    });
+  }, [people, orders, authorIds, pending, onStateChange]);
+  return null;
+};
+
 const ApprovalsPageBody: React.FC = () => {
   const { t } = useTranslation();
   const may = usePermission();
@@ -191,7 +228,17 @@ const ApprovalsPageBody: React.FC = () => {
   const { realRole } = useEffectiveRole();
   const [searchParams, setSearchParams] = useSearchParams();
   const [outcome, setOutcome] = useState<DecisionOutcome | null>(null);
-  const publishOutcome = useCallback((next: Omit<DecisionOutcome, 'id'>) => setOutcome({ ...next, id: Date.now() }), []);
+  // `advanceAfterDecision` runs just before the decision publishes its line, and leaves the next item here for it.
+  const nextForOutcomeRef = useRef<DecisionOutcome['next']>(undefined);
+  const publishOutcome = useCallback((line: Omit<DecisionOutcome, 'id'>) => {
+    const next = nextForOutcomeRef.current;
+    nextForOutcomeRef.current = undefined;
+    setOutcome({ ...line, next, id: Date.now() });
+  }, []);
+  // #3863: the items decided on this page, each with the row it was decided on. An item is hidden while the list still holds
+  // that same row. A read that drops the item, or returns it changed (a second step this person also decides), ends it.
+  const [decidedRows, setDecidedRows] = useState<ReadonlyMap<string, unknown>>(() => new Map());
+  const [invoiceLookups, setInvoiceLookups] = useState<InvoiceLookupsState>(EMPTY_INVOICE_LOOKUPS);
   const search = searchParams.get('q') ?? '';
   const urlPage = parsePageParam(searchParams.get('page') ?? '');
   const [pageSize, setPageSize] = usePageSize(DECISION_QUEUE_PAGE_SIZE);
@@ -248,8 +295,8 @@ const ApprovalsPageBody: React.FC = () => {
 
   // Medical releases live in their own non-decision section below the queue, so decision-queue counts/errors exclude them.
   const decisionEntries = useMemo(
-    () => waiting.entries.filter((entry) => entry.kind !== 'medical_release'),
-    [waiting.entries],
+    () => waiting.entries.filter((entry) => entry.kind !== 'medical_release' && decidedRows.get(entry.key) !== entry.row),
+    [waiting.entries, decidedRows],
   );
   const decisionPendingKinds = useMemo(
     () => waiting.pendingKinds.filter((kind) => kind !== 'medical_release'),
@@ -316,15 +363,15 @@ const ApprovalsPageBody: React.FC = () => {
   }) as Record<Scope, string>, [t, translate]);
 
   const allProcurementRows = useMemo(
-    () => procError ? [] : pendingProcurementApprovals(procurements, selfId, realRole === 'Admin').sort(
+    () => procError ? [] : pendingProcurementApprovals(procurements, selfId, realRole === 'Admin').filter((row) => decidedRows.get(`procurement:${row.id}`) !== row).sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
     ),
-    [procurements, procError, selfId, realRole],
+    [procurements, procError, selfId, realRole, decidedRows],
   );
   const procurementRows = useMemo(() => allProcurementRows.filter((row) => matchesApprovalSearch(
     search, row.title, row.code, row.pr_number, row.requested_by?.full_name, row.project?.name, scopeLabels.procurement,
   )), [allProcurementRows, search, scopeLabels.procurement]);
-  const allTimesheetRows = useMemo(() => tsError ? [] : timesheets ?? [], [timesheets, tsError]);
+  const allTimesheetRows = useMemo(() => tsError ? [] : (timesheets ?? []).filter((row) => decidedRows.get(`timesheets:${row.id}`) !== row), [timesheets, tsError, decidedRows]);
   const timesheetRows = useMemo(() => allTimesheetRows.filter((sheet) => matchesApprovalSearch(
     search,
     sheet.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown'),
@@ -483,6 +530,16 @@ const ApprovalsPageBody: React.FC = () => {
     invoiceProjectsState.pending || !invoiceProjectsState.settled
   );
 
+  const invoiceAuthorIdsKey = canShowInvoices
+    ? [...new Set(invoices.rows.flatMap((row) => [...(row.author_user_ids ?? []), row.author_user_id]).filter(Boolean))].sort().join(',')
+    : '';
+  const invoiceWorkOrderIdsKey = canShowInvoices
+    ? [...new Set(invoices.rows.map((row) => row.work_order_id).filter(Boolean))].sort().join(',')
+    : '';
+  const invoiceAuthorIds = useMemo(() => invoiceAuthorIdsKey ? invoiceAuthorIdsKey.split(',') : [], [invoiceAuthorIdsKey]);
+  const invoiceWorkOrderIds = useMemo(() => invoiceWorkOrderIdsKey ? invoiceWorkOrderIdsKey.split(',') : [], [invoiceWorkOrderIdsKey]);
+  const hasInvoiceLookups = invoiceAuthorIds.length > 0 || invoiceWorkOrderIds.length > 0;
+
   useEffect(() => {
     if (materialIds.length === 0) {
       setMaterialHeadersState((prev) => (
@@ -541,14 +598,16 @@ const ApprovalsPageBody: React.FC = () => {
         excludeKinds,
         materialHeadersById,
         invoiceProjectNames,
+        invoiceAuthorNames: invoiceLookups.authorNames,
+        invoiceWorkOrderNumbers: invoiceLookups.workOrderNumbers,
       }),
       ...buildOwnClaimQueueItems(ownExpenseRows, { scope: activeScope ?? 'all', search, scopeLabels, t: translate }),
     ],
-    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames, ownExpenseRows],
+    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames, invoiceLookups, ownExpenseRows],
   );
 
   const materialSearchWaiting = Boolean(search.trim()) && materialHeadersPending && (!activeScope || activeScope === 'all' || activeScope === 'material');
-  const invoiceSearchWaiting = Boolean(search.trim()) && invoiceProjectNamesPending && (!activeScope || activeScope === 'all' || activeScope === 'invoice');
+  const invoiceSearchWaiting = Boolean(search.trim()) && (invoiceProjectNamesPending || (hasInvoiceLookups && invoiceLookups.pending)) && (!activeScope || activeScope === 'all' || activeScope === 'invoice');
 
   const urlScopePending = Boolean(
     urlScope &&
@@ -680,6 +739,12 @@ const ApprovalsPageBody: React.FC = () => {
   const pendingRestoreKeyRef = useRef<string | null>(null);
   // The item the page opened by itself. While the kinds are still arriving it follows the top of the queue.
   const autoKeyRef = useRef<string | null>(null);
+  // #3863: after a decision the page selects nothing by itself until the person opens an item.
+  const suppressAutoRef = useRef(false);
+  // The open item whose own buttons (or their dialog) were pressed, so a decision on it may be on its way.
+  const pressedKeyRef = useRef<string | null>(null);
+  // The row "Open next" opened. It takes the focus once it is drawn, which also brings it into view on a phone.
+  const focusRowRef = useRef<string | null>(null);
 
   // Back from a followed record, for every kind: reselect the queue item that was open (even across pages) and focus the link that opened it.
   // The queue is ready only when the kind in the address is known, or the item would look gone while its kind still loads.
@@ -720,25 +785,38 @@ const ApprovalsPageBody: React.FC = () => {
       setSelectedKey(null);
       return;
     }
+    // The item just decided can leave the list before its decision call returns, because that call waits for the list read.
+    // Opening the next one in that moment would put a new Approve button under the same press.
+    if (selectedKey && pressedKeyRef.current === selectedKey && !decisionEntries.some((entry) => entry.key === selectedKey) && !ownExpenseRows.some((row) => `expense:${row.claim.id}` === selectedKey)) {
+      suppressAutoRef.current = true;
+    }
     // The page never opens the person's own claim by itself.
     const autoItem = visibleQueueItems.find((item) => !item.own);
     if (!selectedKey || !visibleQueueItems.some((item) => item.key === selectedKey)) {
       // FN4: below `lg` the preview sits after the whole list, so a pre-picked item's buttons would read as the one
       // the person was looking at. There, nothing is previewed until they pick it.
-      autoKeyRef.current = isLargeScreen ? autoItem?.key ?? null : null;
+      autoKeyRef.current = isLargeScreen && !suppressAutoRef.current ? autoItem?.key ?? null : null;
       setSelectedKey(autoKeyRef.current);
     } else if (autoKeyRef.current === selectedKey) {
       autoKeyRef.current = activeScopePending ? autoItem?.key ?? null : null;
       if (autoItem && autoItem.key !== selectedKey) setSelectedKey(autoItem.key);
     }
-  }, [visibleQueueItems, filteredQueueItems, selectedKey, isLargeScreen, activeScopePending, queueReady, returning]);
+  }, [visibleQueueItems, filteredQueueItems, selectedKey, isLargeScreen, activeScopePending, queueReady, returning, decisionEntries, ownExpenseRows]);
+
+  useEffect(() => {
+    const key = focusRowRef.current;
+    if (!key || key !== selectedKey || !visibleQueueItems.some((item) => item.key === key)) return;
+    focusRowRef.current = null;
+    document.querySelector<HTMLElement>(`[data-queue-key="${key}"]`)?.focus();
+  }, [selectedKey, visibleQueueItems]);
 
   // One grammar at every width: below `lg` the preview stacks under the queue, so bring it into view.
   const pickItem = (key: string) => {
-    const kind = visibleQueueItems.find(item => item.key === key)?.kind;
+    const kind = filteredQueueItems.find(item => item.key === key)?.kind;
     if (kind === 'procurement' || kind === 'expense') beginDecision();
     pendingRestoreKeyRef.current = null;
     autoKeyRef.current = null;
+    suppressAutoRef.current = false;
     setSelectedKey(key);
   };
   const selectedItem = visibleQueueItems.find((item) => item.key === selectedKey) ?? null;
@@ -920,6 +998,7 @@ const ApprovalsPageBody: React.FC = () => {
 
   const handlePreviewClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!selectedItem) return;
+    if ((event.target as HTMLElement | null)?.closest('button')) pressedKeyRef.current = selectedItem.key;
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!orgId || !selfId) return;
     const target = event.target as HTMLElement | null;
@@ -936,14 +1015,35 @@ const ApprovalsPageBody: React.FC = () => {
     remember(event, selectedItem.key, anchor.dataset.returnOpen ?? '', selectedItem.key);
   };
 
+  /** Closes the decided item, hides its row and returns the title of the next one, which the success line names and offers to open. */
   const advanceAfterDecision = (item: DecisionQueueItem) => {
+    setDecidedRows((prev) => new Map(prev).set(item.key, item.payload.row));
+    suppressAutoRef.current = true;
+    pendingRestoreKeyRef.current = null;
+    autoKeyRef.current = null;
+    setSelectedKey(null);
     const next = nextDecisionItem(filteredQueueItems.filter((entry) => !entry.own).map((entry) => entry.key), item.key, pageSize);
-    if (!next) { setSelectedKey(null); return; }
-    pendingRestoreKeyRef.current = next.key;
-    setSelectedKey(next.key);
+    if (!next) return;
     if (next.page !== urlPage) setPage(next.page);
-    return filteredQueueItems.find((entry) => entry.key === next.key)?.title;
+    const title = filteredQueueItems.find((entry) => entry.key === next.key)?.title ?? '';
+    nextForOutcomeRef.current = { key: next.key, title };
+    return title;
   };
+
+  // The button shows while the named item is in the list and not open already.
+  const nextItem = outcome?.next && outcome.next.key !== selectedKey ? outcome.next : undefined;
+  const nextIndex = nextItem ? filteredQueueItems.findIndex((entry) => entry.key === nextItem.key) : -1;
+  const openNextAction = nextItem && nextIndex >= 0 ? {
+    label: t('approvalInbox:outcome.openNext', 'Open next'),
+    ariaLabel: t('approvalInbox:outcome.openNextNamed', 'Open next: {{title}}', { title: nextItem.title }),
+    onClick: () => {
+      const page = Math.floor(nextIndex / pageSize) + 1;
+      pickItem(nextItem.key);
+      pendingRestoreKeyRef.current = nextItem.key;
+      focusRowRef.current = nextItem.key;
+      if (page !== urlPage) setPage(page);
+    },
+  } : undefined;
 
   const renderPreviewItem = (item: DecisionQueueItem) => {
     switch (item.payload.kind) {
@@ -1027,6 +1127,7 @@ const ApprovalsPageBody: React.FC = () => {
         />
       )}
       {canShowInvoices && <InvoiceProjectNamesLoader onStateChange={setInvoiceProjectsState} />}
+      {hasInvoiceLookups && <InvoiceLookupsLoader authorIds={invoiceAuthorIds} workOrderIds={invoiceWorkOrderIds} onStateChange={setInvoiceLookups} />}
       <ListPage
         forceFrame
         bodyInset={false}
@@ -1057,6 +1158,7 @@ const ApprovalsPageBody: React.FC = () => {
           )}
 
           <div className="min-w-0 px-3 pt-3">
+            <DecisionOutcomeBanner outcome={outcome} action={openNextAction} onDismiss={() => setOutcome(null)} />
             {allCaughtUp && ownExpenseRows.length === 0 ? (
               <QueueSummary tone="empty" data-testid="approvals-caught-up">
                 <div className="text-base font-semibold">
@@ -1080,7 +1182,6 @@ const ApprovalsPageBody: React.FC = () => {
               )}
               <DecisionBarProvider target={decisionBarTarget} blocked={sourceEvidenceFailed || sourceEvidencePending}>
               <DecisionOutcomeCtx.Provider value={publishOutcome}>
-              <DecisionOutcomeBanner outcome={outcome} onDismiss={() => setOutcome(null)} />
               <div className="grid gap-6 lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:items-start">
                 <Card
                   variant="bare"

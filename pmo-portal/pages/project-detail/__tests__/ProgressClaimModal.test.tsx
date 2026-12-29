@@ -134,7 +134,7 @@ describe('ProgressClaimModal', () => {
     expect((await screen.findAllByText('Enter a quantity for at least one line')).length).toBeGreaterThan(0);
     await user.type(screen.getByLabelText(/SURVEY/), '1.2345');
     await user.click(screen.getByRole('button', { name: 'Create claim' }));
-    expect((await screen.findAllByText('Each quantity must be above 0 with at most 3 decimal places')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Each quantity must be above 0 with at most 3 decimal places, for example 225.9')).length).toBeGreaterThan(0);
     expect(onSave).not.toHaveBeenCalled();
   });
 

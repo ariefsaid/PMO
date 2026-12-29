@@ -76,7 +76,7 @@ describe('BoqItemFormModal', () => {
     const { onSave, user } = renderForm();
     await fill(user, '1.2345', '50000');
     await user.click(screen.getByRole('button', { name: 'Save line' }));
-    expect((await screen.findAllByText('Enter a quantity above 0 with at most 3 decimal places')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Enter a quantity above 0 with at most 3 decimal places, for example 225.9')).length).toBeGreaterThan(0);
     expect(onSave).not.toHaveBeenCalled();
   });
 

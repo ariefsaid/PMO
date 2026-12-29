@@ -6,6 +6,7 @@ import WorkOrderLinesModal from '../WorkOrderLinesModal';
 import type { BoqItemRow } from '@/src/lib/db/progressBilling';
 import type { WorkOrderLineRow } from '@/src/lib/db/workOrderAcceptances';
 import type { ContractLineFacts } from '@/src/lib/progressBilling';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { applyOrgTerms } from '@/src/lib/i18n/orgTerms';
 import tabsEn from '../../../public/locales/en/projectTabs.json';
 import tabsId from '../../../public/locales/id/projectTabs.json';
@@ -159,9 +160,20 @@ describe('#3851 staged lines and one Save', () => {
     await stage(user, 'L-0002', '0');
     await user.click(screen.getByRole('button', { name: 'Save 2 changes' }));
     expect(onCreate).not.toHaveBeenCalled();
-    expect(await screen.findByText('Enter a quantity above 0 with at most 3 decimal places')).toBeInTheDocument();
+    expect(await screen.findByText('Enter a quantity above 0 with at most 3 decimal places, for example 225.9')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /On this work order/ })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => expect(screen.getByLabelText(/L-0002 —/)).toHaveFocus());
+  });
+
+  it('a dot typed where the person writes a comma is refused with an example in their own number format', async () => {
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
+    try {
+      const { user, onCreate } = setup(contract(20));
+      await stage(user, 'L-0001', '225.9');
+      await user.click(screen.getByRole('button', { name: /^Save 1/ }));
+      expect(await screen.findByText(/for example 225,9$/)).toBeInTheDocument();
+      expect(onCreate).not.toHaveBeenCalled();
+    } finally { resetActiveLocale(); }
   });
 
   it('a partial failure keeps the saved lines saved, lists the failed line first and "save again" sends only it', async () => {

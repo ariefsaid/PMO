@@ -464,6 +464,8 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
     const status = billMatches[index]?.data?.status;
     return canEditLines && !!invoice && !invoice.voided_at && invoice.status !== 'Paid' && (status === 'held' || status === 'matched');
   };
+  /** Only a match that says so proves a bill has no lines: one not read yet, or outside the match, is unknown (#3862). */
+  const noOtherBillHasLines = (billId: string) => matchedBills.every((invoice, i) => invoice.id === billId || billMatches[i]?.data?.reasons.includes('no_lines') === true);
   const billLabel = (invoice: Pick<ProcurementInvoiceRow, 'vi_number' | 'reference_number'>) => invoice.vi_number ?? invoice.reference_number ?? t('procurement:threeWayMatch.menu', 'Three-way match');
   const payBlockedBill = matchedBills.find((invoice) => invoice.id === payGate.block?.billId);
   const payNote = (payGate.block || payGate.readFailed) ? (
@@ -749,7 +751,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
       )}
 
       {matchFor && <BillMatchDrawer invoiceId={matchFor.id} billLabel={matchFor.label} rental={detail.rental_from != null} requestedById={detail.requested_by_id} onClose={() => setMatchFor(null)} />}
-      {linesFor && <MatchLinesEditor kind={linesFor.kind} targetId={linesFor.id} procurementId={procurementId} label={linesFor.label} onClose={() => setLinesFor(null)} />}
+      {linesFor && <MatchLinesEditor kind={linesFor.kind} targetId={linesFor.id} procurementId={procurementId} label={linesFor.label} prefillFromOrder={linesFor.kind === 'bill' && noOtherBillHasLines(linesFor.id)} onClose={() => setLinesFor(null)} />}
 
       {canVoidBill && voidTarget && (
         <VoidBillDialog

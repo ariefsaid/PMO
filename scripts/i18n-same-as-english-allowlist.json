@@ -70,6 +70,8 @@
     { "value": "supplier", "reason": "owner ruling 2026-11-16: Bahasa keeps Supplier, lower-case inside a sentence" },
     { "value": "Transmittal", "reason": "a document-register type Indonesian engineering teams use as written" },
     { "value": "Submittal", "reason": "a document-register type Indonesian engineering teams use as written" },
-    { "value": "Filter", "reason": "a loanword Indonesian interfaces use as written; the approved calendar picture shows Filter" }
+    { "value": "Filter", "reason": "a loanword Indonesian interfaces use as written; the approved calendar picture shows Filter" },
+    { "value": "Area", "reason": "area is an Indonesian word with the same spelling (KBBI: area); the approved #3846 picture shows Area and Area check-in" },
+    { "value": "Radius {{m}} m", "reason": "radius is an Indonesian word with the same spelling (KBBI: radius); only the number differs" }
   ]
 }

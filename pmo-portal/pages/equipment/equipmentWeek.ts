@@ -8,3 +8,7 @@ export const mondayOf = (iso: string): string => addDays(iso, -((fromIso(iso).ge
 export const weekDays = (weekStart: string): string[] => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 /** First day of the month holding `iso`, and of the month `n` months later. */
 export const monthStart = (iso: string, n = 0): string => { const d = fromIso(iso); return toIso(new Date(d.getFullYear(), d.getMonth() + n, 1)); };
+/** Last day of the month holding `iso`. */
+export const monthEnd = (iso: string): string => addDays(monthStart(iso, 1), -1);
+/** Days from `from` to `to`, both included. */
+export const daysInPeriod = (from: string, to: string): number => Math.round((fromIso(to).getTime() - fromIso(from).getTime()) / 86_400_000) + 1;

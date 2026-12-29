@@ -41,7 +41,7 @@ vi.mock('@/src/hooks/useEquipment', () => ({
 }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => h.orgToday || new Date().toISOString().slice(0, 10) }));
 vi.mock('@/src/hooks/useResolvedLocale', () => ({ useOrgBusinessTimezone: () => 'UTC' }));
-vi.mock('./RentalInvoiceCheck', () => ({ default: ({assets}: {assets: {id: string}[]}) => <div>Rental invoice check{assets.map(a => <span key={a.id}>{a.id}</span>)}</div> }));
+vi.mock('./RentalInvoiceCheck', () => ({ default: ({assets, onOpenStatus}: {assets: {id: string}[]; onOpenStatus: (id: string) => void}) => <div>Rental invoice check{assets.map(a => <span key={a.id}>{a.id}</span>)}<button type="button" onClick={() => onOpenStatus('a29')}>open status a29</button></div> }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [{ id: 'v1', name: 'Vendor' }] }) }));
 vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
@@ -82,6 +82,15 @@ beforeEach(() => {
 });
 
 describe('Equipment availability screen', () => {
+  it('#3862 opens the status view on the page that holds the checked machine', async () => {
+    h.role = 'Finance';
+    h.assets = Array.from({ length: 60 }, (_, i) => asset(`a${i < 29 ? i : i === 59 ? 29 : i + 1}`, `EQU-${i}`, 'rented'));
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Rental invoice check' }));
+    expect(screen.queryByRole('table', { name: 'Equipment status' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'open status a29' }));
+    expect(within(screen.getByRole('table', { name: 'Equipment status' })).getByRole('link', { name: 'EQU-59' })).toBeInTheDocument();
+  });
   it('shows one pager for the externally paged equipment list', () => {
     renderPage();
     expect(screen.getAllByText('Rows per page')).toHaveLength(1);

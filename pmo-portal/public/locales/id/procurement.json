@@ -883,6 +883,8 @@
       "noItems": "Pembelian ini tidak memiliki item pesanan untuk dicocokkan.",
       "billHelp": "Masukkan kuantitas dan tarif yang ditagih tagihan ini untuk setiap item pesanan. Kosongkan kuantitas untuk tidak menyertakan item.",
       "receiptHelp": "Masukkan kuantitas yang diterima penerimaan ini untuk setiap item pesanan. Kosongkan kuantitas untuk tidak menyertakan item.",
+      "prefilled": "Kuantitas terisi dari pesanan. Periksa sebelum menyimpan. Ubah yang berbeda dari tagihan, kosongkan yang tidak ditagih.",
+      "clearAll": "Kosongkan semua",
       "ordered": "Dipesan {{quantity}} dengan tarif {{rate}}",
       "quantity": "Kuantitas",
       "rate": "Tarif",

@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/shadcn/button';
+import { Link } from 'react-router';
+import { Button, buttonVariants } from '@/src/components/shadcn/button';
+import { cn } from '@/src/components/shadcn/cn';
 import { Badge } from '@/src/components/reui/badge';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -10,6 +12,7 @@ import {
 import { AssetSearchField } from '@/src/components/equipment/AssetSearchField';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { WorkOrderEquipmentRow } from '@/src/lib/db/equipment';
+import { MATERIAL_SECTION } from './materialSections';
 import { clientPassBadgeVariant, clientPassLabel } from '../equipment/clientPass';
 
 /**
@@ -18,7 +21,12 @@ import { clientPassBadgeVariant, clientPassLabel } from '../equipment/clientPass
  * pass. Every active member reads it (the equipment reference's own audience); assigning and taking a machine off are the
  * unit's existing edit right (Admin and Project Manager), and the database refuses the rest.
  */
-export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrderStatus: string }> = ({ workOrderId, workOrderStatus }) => {
+export const WorkOrderEquipmentSection: React.FC<{
+  workOrderId: string;
+  workOrderStatus: string;
+  /** #3873: the work order's cost tab, where each machine's days are listed; null for a reader who may not see cost and plan. */
+  costHref?: string | null;
+}> = ({ workOrderId, workOrderStatus, costHref = null }) => {
   const { t } = useTranslation('workOrders');
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
@@ -27,7 +35,7 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
   const q = useWorkOrderEquipment(workOrderId);
   const assign = useAssignEquipmentToWorkOrder();
   const unassign = useUnassignEquipmentFromWorkOrder();
-  const headingId = React.useId();
+  const headingId = MATERIAL_SECTION.equipment;
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -96,7 +104,7 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
               const pass = row.asset?.client_pass_status ?? 'not_required';
               return (
                 <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]">
-                  <span className="min-w-0 whitespace-nowrap font-medium text-foreground">
+                  <span id={`${headingId}-${row.id}`} className="min-w-0 whitespace-nowrap font-medium text-foreground">
                     {row.asset ? `${row.asset.name} · ${row.asset.code}` : row.asset_id}
                   </span>
                   <span className="min-w-0 text-control text-muted-foreground">
@@ -106,12 +114,18 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
                   <span className="justify-self-end sm:justify-self-start">
                     <Badge variant={clientPassBadgeVariant(pass)} size="sm">{clientPassLabel(t, pass)}</Badge>
                   </span>
-                  {canWrite && (
-                    <span className="justify-self-end">
-                      <Button variant="ghost" size="sm" onClick={() => void takeOff(row)}
+                  {(costHref || canWrite) && (
+                    <span className="flex items-center gap-x-2 justify-self-end max-sm:flex-col max-sm:items-end">
+                      {costHref && (
+                        <Link id={`${headingId}-${row.id}-days`} aria-labelledby={`${headingId}-${row.id}-days ${headingId}-${row.id}`}
+                          className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'text-primary-text')} to={`${costHref}?machine=${encodeURIComponent(row.asset_id)}`}>
+                          {row.asset?.default_unit === 'hours' ? t('equipment.hoursLink', 'View hours worked') : t('equipment.daysLink', 'View days worked')}
+                        </Link>
+                      )}
+                      {canWrite && <Button variant="ghost" size="sm" onClick={() => void takeOff(row)}
                         aria-label={t('equipment.takeOffLabel', 'Take {{code}} off this work order', { code: row.asset?.code ?? '' })}>
                         {t('equipment.takeOff', 'Take off')}
-                      </Button>
+                      </Button>}
                     </span>
                   )}
                 </li>

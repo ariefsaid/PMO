@@ -325,7 +325,7 @@
         "save": "Save progress",
         "subtitle": "Quantities done to date for the month. This is the operational assessment. It never creates an invoice.",
         "errors": {
-          "quantity": "Each quantity done to date must be 0 or more with at most 3 decimal places",
+          "quantity": "Each quantity done to date must be 0 or more with at most 3 decimal places, for example {{example}}",
           "month": "Choose a month"
         },
         "title": "Record progress",
@@ -339,7 +339,7 @@
         "dpAmount": "Down payment amount (excl. tax)",
         "noLines": "No bill of quantities lines in this scope.",
         "errors": {
-          "quantity": "Each quantity must be above 0 with at most 3 decimal places",
+          "quantity": "Each quantity must be above 0 with at most 3 decimal places, for example {{example}}",
           "noQuantity": "Enter a quantity for at least one line",
           "recoveryPct": "Enter a percentage above 0 and at most 100, with at most 3 decimal places",
           "dpAmount": "Enter a down payment above 0 with at most 2 decimal places"
@@ -378,7 +378,7 @@
         "unit": "Unit",
         "errors": {
           "required": "Required",
-          "quantity": "Enter a quantity above 0 with at most 3 decimal places",
+          "quantity": "Enter a quantity above 0 with at most 3 decimal places, for example {{example}}",
           "rate": "Enter a rate of 0 or more with at most 2 decimal places"
         },
         "titleNew": "Add a bill of quantities line",
@@ -1465,6 +1465,15 @@
       "acceptanceAgeSource": "Counted from the earliest confirmed BAST not yet followed by a submitted invoice.",
       "cannotInvoiceHere": "This work order can't be invoiced from here right now.",
       "actionUnavailable": "This work order action is unavailable here.",
+      "toast": {
+        "issued": "{{number}} issued",
+        "issuedSub": "Status: Draft → Issued",
+        "issuedOver": "{{number}} issued over the ceiling",
+        "edited": "{{number}} changed",
+        "valueSet": "Value of {{number}} set",
+        "allocated_one": "{{number}}: {{count}} contract line allocated",
+        "allocated_other": "{{number}}: {{count}} contract lines allocated"
+      },
       "export": {
         "number": "Work order",
         "title": "Title",

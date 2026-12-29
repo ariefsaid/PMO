@@ -11,6 +11,15 @@ export const startupModules = new Set<string>();
 export const SMALL_SHARED = [
   '/src/components/shell/firstContentState.ts', '/src/components/blocks/ActionButton/buttonClasses.ts', '/src/components/blocks/form/focusFirstInvalid.ts',
   '/src/lib/personLabel.ts', '/src/lib/assignablePeople.ts', '/src/lib/ui/rowActionName.ts', '/src/lib/ui/listCount.ts', '/pages/my-work/listSearch.ts',
+  '/src/lib/moneyCents.ts', '/src/lib/ui/lateTextRows.ts', '/pages/stock/receivingStatus.ts', '/src/lib/staleRefusal.ts',
+  '/pages/siteReports/checkpointTime.ts', '/src/components/admin/SectionName.tsx', '/src/lib/journals/journalRange.ts',
+  '/pages/stock/transferStatus.ts', '/src/components/tasks/recordPaths.ts', '/src/hooks/useDebouncedUrlFilters.ts',
+  '/src/lib/projects/projectHealth.ts', '/src/lib/reports/leftToBillNoValueNote.ts', '/src/lib/supplyRiskLabels.ts',
+  '/src/components/dashboard/HomeSection.tsx', '/src/lib/settleLimited.ts', '/src/lib/crmOwnership.ts', '/src/components/blocks/GroupLabel.tsx',
+  '/src/components/blocks/useListStateCopy.ts', '/src/components/blocks/Marked.tsx', '/src/components/admin/SwitchState.tsx',
+  '/src/hooks/useOpenParam.ts', '/src/components/blocks/SectionHeader.tsx', '/pages/work-order-detail/materialSections.ts',
+  '/src/lib/ui/metaLine.tsx', '/pages/work-order-detail/planApproval.ts', '/src/components/blocks/LateText.tsx', '/src/lib/ui/readStateModel.ts',
+  '/pages/equipment/equipmentWeek.ts', '/src/components/dashboard/restructure/currencyOrder.ts', '/src/lib/tasks/taskPriorityLabel.ts',
 ];
 /**
  * #3617: the route table (appRoutes.tsx) and what it imports statically, less the startup set. Every signed-in page

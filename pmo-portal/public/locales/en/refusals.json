@@ -314,6 +314,7 @@
   "STK_NOT_FOUND": "That record was not found in your organisation.",
   "STK_NOT_KEEPER": "Only a keeper of this warehouse can do this.",
   "STK_NO_KEEPER": "Send it to a location that has a keeper: that keeper receives it.",
+  "STK_MATERIAL_REQUEST": "Choose an approved material request of the work order you named, or send without a material request.",
   "STK_REFERENCE_DOCUMENT": "Choose an Issued or Approved document that you can open, or send without a reference document.",
   "STK_RECEIVER_NOT_KEEPER": "Name the destination's keeper as the receiver, or leave the receiver empty so the keeper receives it.",
   "STK_NOT_RECEIVER": "You do not keep the destination and this transfer is not addressed to you.",

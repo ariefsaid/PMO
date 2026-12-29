@@ -16,6 +16,11 @@ export function useWorkOrderClientMaterial(workOrderId: string | undefined, enab
   );
 }
 
+/** #3853: the requisition a pickup task was made for, or null. */
+export function usePickupTaskRequisition(taskId: string, workOrderId: string) {
+  return useOrgQuery([CLIENT_REQUISITION_QUERY_ROOT, 'pickup-task', workOrderId, taskId], () => repo.forPickupTask(taskId, workOrderId));
+}
+
 export function useClientRequisitionMutations() {
   const qc = useQueryClient();
   const orgId = useOrgId();

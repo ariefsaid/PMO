@@ -38,6 +38,7 @@ vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null 
 vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
 
+import { formatDay } from '@/src/lib/format';
 import { WorkOrdersBoard } from './WorkOrdersBoard';
 
 const row = (id: string, title: string): DashboardRow => ({
@@ -233,6 +234,40 @@ describe('project WorkOrdersBoard', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit work order' }));
 
     expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/contract?wo=wo-1&action=edit');
+  });
+
+  it.each([
+    ['Edit work order', 'edit'],
+    ['Issue work order', 'issue'],
+    ['Allocate contract lines', 'allocate'],
+  ])('#3846 "%s" tells the Contract tab to return to this list', async (name, action) => {
+    h.rows = [{ ...row('wo-1', 'Bridge work'), status: 'Draft' }];
+    h.orders = [{ ...h.orders[0], status: 'Draft', issue_eligibility: 'allowed' }];
+    renderBoard();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Row actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name }));
+
+    expect(screen.getByTestId('route-search').textContent).toBe(`/projects/p1/contract?wo=wo-1&action=${action}&from=orders`);
+  });
+
+  it('#3846 marks the row named in the address', () => {
+    renderBoard('/projects/p1/orders?wo=wo-1');
+    expect(screen.getByText('Bridge work').closest('tr')).toHaveAttribute('data-current', 'true');
+  });
+
+  it('#3846 the drawer shows the start date before the end date, and the open steps as a link', async () => {
+    h.rows = [{ ...row('wo-1', 'Bridge work'), end_date: '2026-12-20', openSteps: 3, late: 2 }];
+    h.orders = [{ ...h.orders[0], start_date: '2026-11-02' }];
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: 'Row actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'View details' }));
+
+    const facts = await screen.findByTestId('work-orders-drawer-facts');
+    const terms = within(facts).getAllByRole('term').map((term) => term.textContent);
+    expect(terms.slice(-3)).toEqual(['Start', 'End', 'Still missing']);
+    expect(within(facts).getByText('Start').parentElement).toHaveTextContent(formatDay('2026-11-02'));
+    expect(within(facts).getByRole('link', { name: '3 billing steps open' })).toHaveAttribute('href', '/work-orders/wo-1/billing#billing-steps');
   });
 
   it('keeps issuing an eligible draft reachable from the project SPK list', async () => {

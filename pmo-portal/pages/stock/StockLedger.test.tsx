@@ -1,7 +1,7 @@
 import { formatDay } from '@/src/lib/format';
 import { formatQuantity, formatStockValue } from '@/src/lib/stockFormat';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -454,6 +454,15 @@ describe('#3546 ledger views: lookups, search and partial traces', () => {
     expect(master.listItems).not.toHaveBeenCalled();
     expect(master.listWarehouses).toHaveBeenCalledTimes(1);
     expect(reports.ledgerPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('the search says it takes an item, and finds an entry by the item name (#3851)', async () => {
+    reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(9, { itemName: 'Black sand' }), entry(8, { itemName: 'Red brick' })], nextBeforeSeq: null });
+    renderPage();
+    await screen.findByText('ISS-9');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search document or item' }), 'red brick');
+    await waitFor(() => expect(screen.queryByText('ISS-9')).not.toBeInTheDocument());
+    expect(screen.getByText('ISS-8')).toBeInTheDocument();
   });
 
   it('a search that matches nothing in a finished trace is not "Nothing posted yet"', async () => {

@@ -325,7 +325,7 @@
         "save": "Simpan progres",
         "subtitle": "Kuantitas yang selesai s.d. bulan ini. Ini penilaian operasional, tidak pernah membuat invoice.",
         "errors": {
-          "quantity": "Setiap kuantitas selesai harus 0 atau lebih dengan paling banyak 3 angka desimal",
+          "quantity": "Setiap kuantitas selesai harus 0 atau lebih dengan paling banyak 3 angka desimal, contohnya {{example}}",
           "month": "Pilih bulan"
         },
         "title": "Catat progres",
@@ -339,7 +339,7 @@
         "dpAmount": "Nilai uang muka (belum termasuk PPN)",
         "noLines": "Tidak ada baris daftar kuantitas dalam cakupan ini.",
         "errors": {
-          "quantity": "Setiap kuantitas harus di atas 0 dengan paling banyak 3 angka desimal",
+          "quantity": "Setiap kuantitas harus di atas 0 dengan paling banyak 3 angka desimal, contohnya {{example}}",
           "noQuantity": "Isi kuantitas untuk setidaknya satu baris",
           "recoveryPct": "Isi persentase di atas 0 dan paling tinggi 100, dengan paling banyak 3 angka desimal",
           "dpAmount": "Isi uang muka di atas 0 dengan paling banyak 2 angka desimal"
@@ -378,7 +378,7 @@
         "unit": "Satuan",
         "errors": {
           "required": "Wajib diisi",
-          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal",
+          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal, contohnya {{example}}",
           "rate": "Isi harga 0 atau lebih dengan paling banyak 2 angka desimal"
         },
         "titleNew": "Tambah baris bill of quantities",
@@ -1465,6 +1465,15 @@
       "acceptanceAgeSource": "Dihitung dari BAST terkonfirmasi paling awal yang belum diikuti invoice terkirim.",
       "cannotInvoiceHere": "$t(common:terms.clientWorkOrder) ini belum bisa ditagih dari sini.",
       "actionUnavailable": "Tindakan SPK ini tidak tersedia di sini.",
+      "toast": {
+        "issued": "{{number}} diterbitkan",
+        "issuedSub": "Status: Draf → Terbit",
+        "issuedOver": "{{number}} diterbitkan melewati batas",
+        "edited": "{{number}} diubah",
+        "valueSet": "Nilai {{number}} ditetapkan",
+        "allocated_one": "{{number}}: {{count}} baris kontrak dialokasikan",
+        "allocated_other": "{{number}}: {{count}} baris kontrak dialokasikan"
+      },
       "export": {
         "number": "$t(common:terms.clientWorkOrder)",
         "title": "Judul",

@@ -431,6 +431,7 @@
     },
     "loadMoreFailed": "More entries could not be loaded.",
     "lookupFailed": "The item and warehouse choices could not be loaded.",
+    "search": "Search document or item",
     "searchNoneLoaded_one": "No match in this entry",
     "searchNoneLoaded_other": "No matches in the {{count}} entries loaded so far",
     "searchNoneLoadedSub": "Older entries are available."
@@ -917,6 +918,7 @@
       "activity": "Stock movement activity",
       "activityUnavailable": "Movement details are unavailable.",
       "activityCoverage": "Only visible posted documents are shown; quantities are from each document.",
+      "fromRequest": "{{transfer}} · request {{request}}",
       "showAllActivity": "Show all movements",
       "movementKind": {
         "issue": "Issue",
@@ -965,7 +967,24 @@
     "scopeNoCost": "Locations holding stock. Your role does not display value or cover; stock below its reorder level is in Reorder."
   },
   "transfers": {
-    "noteHelp": "Use for anything outside the document: a special reason or an exception. Example: pipe for work order 12, taken before the letter was issued.",
+    "noteHelp": "Use this for what the documents do not say: a special reason or an exception.",
+    "workOrder": "Work order (optional)",
+    "workOrderHelp": "Stock received is recorded for this work order.",
+    "request": "Material request (optional)",
+    "requestHelp": "An approved request for this work order.",
+    "requestNoun": "request",
+    "requestPlaceholder": "Select a request",
+    "requestNeeded": "needed {{date}}",
+    "fieldsNeedDestination": "Choose the destination first.",
+    "noProject": "This location has no project.",
+    "siteToSite": "A transfer from a site does not name a work order.",
+    "requestNeedsWorkOrder": "Choose the work order first.",
+    "noRequest": "No approved request for this work order.",
+    "detail": {
+      "workOrder": "Work order",
+      "request": "Material request",
+      "hidden": "Not visible to your role"
+    },
     "reference": {
       "label": "Reference document (optional)",
       "noun": "document",

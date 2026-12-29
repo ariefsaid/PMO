@@ -4,8 +4,8 @@ import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
 import { FormPanel } from '@/src/components/blocks/form';
 import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import BillingStepTemplatesModal from '../project-detail/tabs/BillingStepTemplatesModal';
-import React, { useContext, useId, useState } from 'react';
-import { Link } from 'react-router';
+import React, { useContext, useEffect, useId, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -282,6 +282,13 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
   // Affordances only (the database is the authority): a person who runs billing steps may add a step; saving a template is Finance or an Admin.
   const checklistEnabled = checklistEdit.data === true;
   const canAdd = !viewOnly && issued && checklistEnabled && mayChangeStepList({ userId: auth?.currentUser?.id ?? null, builtInRoleKey: auth?.currentUser?.built_in_role ?? null, role: realRole });
+  // The list drawer's "billing steps open" link lands here (#3846). The steps arrive after the page, so the scroll waits for them.
+  const anchor = useRef<HTMLDivElement>(null);
+  const { hash } = useLocation();
+  const ready = Boolean(query.data) && status !== 'Draft';
+  useEffect(() => {
+    if (ready && hash === '#billing-steps') anchor.current?.scrollIntoView?.({ block: 'start' });
+  }, [ready, hash]);
   if (status === 'Draft') return null;
   if (stepsHold.failed) {
     return <RecordSection title={title}><ListState variant="error" section={title} holdClass="min-h-14" retrying={stepsHold.retrying} onRetry={() => void query.refetch()} /></RecordSection>;
@@ -297,7 +304,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
         {canSave && <Button variant="outline" size="sm" onClick={() => { setRefusal(null); setSaved(null); setSaving(true); }}>{t('saveAsTemplate', 'Save as template')}</Button>}
       </span>
     : undefined;
-  return <RecordSection title={title} actions={actions}>
+  return <div ref={anchor} id="billing-steps"><RecordSection title={title} actions={actions}>
     {steps.length === 0
       ? <p className="text-control text-muted-foreground" data-testid="wo-billing-steps-empty">
           {t('emptyShort', 'No billing steps to show.')} {!viewOnly && may('edit', 'billingStage') && <button type="button" onClick={() => setTemplatesOpen(true)} className="text-primary-text hover:underline">{t('openTemplates', 'Open billing templates')}</button>}
@@ -317,7 +324,7 @@ const BillingStepsBody: React.FC<BillingStepsSectionProps> = ({ workOrderId, pro
     {saving && canSave && <SaveTemplateModal workOrderId={workOrderId} steps={steps} onClose={() => setSaving(false)} onSaved={(n) => { setSaved(n); setSaving(false); }} />}
     {saved && <p role="status" className="mt-2 text-control text-muted-foreground" data-testid="wo-billing-step-template-saved">
       {t('templateSaved', 'Saved as template "{{name}}".', { name: saved })}</p>}
-  </RecordSection>;
+  </RecordSection></div>;
 };
 
 /** Renders nothing outside the auth and query providers (the page's read-only tests mount it bare) and nothing for a Draft. */

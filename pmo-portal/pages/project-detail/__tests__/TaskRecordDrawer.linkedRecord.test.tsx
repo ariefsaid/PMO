@@ -13,6 +13,9 @@ vi.mock('@/src/hooks/useTaskLinkedRecords', () => ({
     data: new Map([['t1', { taskId: 't1', linkType: 'material_request', recordId: 'm1', label: 'MR-0003', status: 'fulfilled', isEndState: true, readable: true }]]),
   }),
 }));
+vi.mock('@/src/hooks/useClientRequisitions', () => ({
+  usePickupTaskRequisition: (_task: string, workOrderId: string) => ({ data: { id: 'r1', number: 'CSR-1', workOrderId, clientReference: null, status: 'open' } }),
+}));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/components/comments/CommentsSection', () => ({ CommentsSection: () => null }));
@@ -58,5 +61,17 @@ describe('AC-RLT-016 the unlink control follows the gate', () => {
     const open = { ...task, status: 'In Progress' } as unknown as TaskWithRefs;
     render(<MemoryRouter><TaskRecordDrawer {...base} task={open} allTasks={[open]} /></MemoryRouter>);
     expect(screen.queryByRole('button', { name: /stop following/i })).toBeNull();
+  });
+});
+
+describe('#3853 a pickup task opened in the side panel', () => {
+  it('shows the client request behind it, and a task without a work order asks for none', () => {
+    const pickup = { ...task, work_order_id: 'wo1' } as unknown as TaskWithRefs;
+    const view = render(<MemoryRouter><TaskRecordDrawer {...base} task={pickup} allTasks={[pickup]} /></MemoryRouter>);
+    expect(screen.getByRole('region', { name: 'Client material request' })).toHaveTextContent('CSR-1');
+    expect(screen.getByRole('link', { name: 'Open request' })).toHaveAttribute('href', '/work-orders/wo1/material?csr=r1');
+    view.unmount();
+    render(<MemoryRouter><TaskRecordDrawer {...base} /></MemoryRouter>);
+    expect(screen.queryByRole('region', { name: 'Client material request' })).toBeNull();
   });
 });
