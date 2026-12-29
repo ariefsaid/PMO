@@ -105,6 +105,8 @@ const MaterialRequestNewPage: React.FC = () => {
   const [blockedLeave, setBlockedLeave] = useState<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
+  // #3589: a draft may leave the over-plan reason empty, so the form asks for it only once the person has tried to send.
+  const [sendTried, setSendTried] = useState(false);
   const [clientRequestId] = useState(() => crypto.randomUUID());
 
   // Editing a draft: seed the form once from the stored request (its own plan snapshot is recomputed live below).
@@ -160,7 +162,7 @@ const MaterialRequestNewPage: React.FC = () => {
   const startOver = () => {
     if (draftScope) clearMaterialRequestDraft(draftScope);
     setProjectId(''); setPickedProject(null); setWorkOrderId(''); setSectionId(''); setNeededBy(null); setToWarehouseId(''); setNote('');
-    setLines([newLine()]); setRestoredAt(null); setTouched(false);
+    setLines([newLine()]); setRestoredAt(null); setTouched(false); setSendTried(false);
   };
 
   // The last return of this request (its reason), shown above the form until the request is sent again.
@@ -227,7 +229,9 @@ const MaterialRequestNewPage: React.FC = () => {
   });
   // A failed or loading section read is missing information, not an unplanned request: hold the send, keep the draft.
   const sectionPlanMissing = Boolean(sectionId) && (sectionPlans.isPending || sectionPlans.isError);
-  const complete = !sectionPlanMissing && warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.keys(errors).length === 0;
+  const complete = !sectionPlanMissing && warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.values(errors).every((e) => e === 'reasonRequired');
+  // mrq_save_draft takes an over-plan line with no reason; mrq_submit refuses it.
+  const reasonsGiven = Object.keys(errors).length === 0;
   // After a refused send the saved draft is read again; no save may start from the old line ids meanwhile.
   const [rereading, setRereading] = useState(false);
   const busy = m.saveDraft.isPending || m.submit.isPending || rereading;
@@ -259,7 +263,8 @@ const MaterialRequestNewPage: React.FC = () => {
     if (busy) return;
     if (error) trackFormRetried('material-request-form', 'material-requests');
     setTouched(true); setError(null);
-    if (!complete) { trackFormValidationFailed('material-request-form', 1, 'validation', 'material-requests'); return; }
+    if (submit) setSendTried(true);
+    if (!complete || (submit && !reasonsGiven)) { trackFormValidationFailed('material-request-form', 1, 'validation', 'material-requests'); return; }
     try {
       const id = await m.saveDraft.mutateAsync({
         id: requestId ?? null,
@@ -386,7 +391,7 @@ const MaterialRequestNewPage: React.FC = () => {
             const p = planOf(l.itemId);
             const sp = sectionPlanOf(l.itemId);
             const st = p ? linePlanStatus({ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity), sectionPlanQty: sp?.sectionPlanQty, sectionPriorQty: sp?.sectionPriorQty }) : null;
-            const err = touched ? errors[i] : undefined;
+            const err = touched && (errors[i] !== 'reasonRequired' || sendTried) ? errors[i] : undefined;
             const noPlan = Boolean(p) && hasNoPlan(p?.planSource);
             const planWaits = noPlan && Boolean(waitingFor);
             const q = quantityOf(l.quantity);
