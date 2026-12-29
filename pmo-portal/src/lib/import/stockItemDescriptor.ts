@@ -17,6 +17,14 @@ export function makeStockItemImportDescriptor(
 ): ImportDescriptor<StockItemInput> {
   const L = labelOf(t);
   const unit = makeRefLookup(units.map((u) => ({ id: u.id, name: u.code })), L('import:stockItem.unit', 'Unit'));
+  const unitCodes = new Set(units.map((u) => u.code.trim().toLowerCase()));
+  // An unknown unit names the units the import accepts, so the person can correct the file (#3595).
+  const unitCheck = (raw: string): string | null => {
+    const value = raw.trim();
+    if (value === '' || units.length === 0 || unitCodes.has(value.toLowerCase())) return refValidate(unit, true)(raw);
+    return L('import:stockItem.error.unitUnknown', 'Unit "{value}" not found. Accepted units: {units}.')
+      .replace('{units}', () => units.map((u) => u.code).join(', ')).replace('{value}', () => value);
+  };
   const F = <K extends string>(key: K, en: string, id: string, required: boolean, validate: (r: string) => string | null, extra = {}) =>
     makeField<StockItemInput>(key, L(`import:stockItem.${key}`, en), required, validate, { aliases: [en, id], ...extra });
   const YES = ['yes', 'y', 'true'];
@@ -31,7 +39,7 @@ export function makeStockItemImportDescriptor(
       F('code', 'Item code', 'Kode item', true, requiredText(L('import:stockItem.error.code', 'Item code is required.'), 40, L('import:stockItem.error.codeLong', 'Item code is too long.')), { inRowTitle: true, hint: L('import:stockItem.codeHint', 'Your own code for the item. Each code is used once.') }),
       F('name', 'Name', 'Nama', true, requiredText(L('import:stockItem.error.name', 'Name is required.'), 200, L('import:stockItem.error.nameLong', 'Name is too long.')), { inRowTitle: true }),
       F('description', 'Description', 'Deskripsi', false, () => null),
-      F('unit', 'Unit', 'Satuan', true, refValidate(unit, true), { hint: L('import:stockItem.unitHint', 'The code of an existing unit of measure.') }),
+      F('unit', 'Unit', 'Satuan', true, unitCheck, { hint: L('import:stockItem.unitHint', 'The code of an existing unit of measure.') }),
       F('leadTimeDays', 'Lead time (days)', 'Waktu tunggu (hari)', false, (raw) => (raw.trim() === '' || /^\d{1,4}$/.test(raw.trim()) ? null : L('import:stockItem.error.lead', 'Lead time must be a whole number of days.')), { numeric: true }),
       F('needsHeatNumber', 'Needs heat number', 'Perlu nomor heat', false, (raw) => (raw.trim() === '' || [...YES, ...NO].includes(raw.trim().toLowerCase()) ? null : L('import:stockItem.error.needsHeatNumber', 'Needs heat number must be yes or no.')), { hint: L('import:stockItem.needsHeatNumberHint', 'Yes when a receipt of the item must record its heat number.') }),
     ],

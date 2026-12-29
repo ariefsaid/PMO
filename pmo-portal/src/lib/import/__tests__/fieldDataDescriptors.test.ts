@@ -48,6 +48,12 @@ describe('stock items', () => {
     expect(v[1].errors.unit).toMatch(/not found/);
     expect(d.toInput({ code: 'A', name: 'Alpha', unit: 'ea', leadTimeDays: '7' })).toMatchObject({ unitId: 'u1', leadTimeDays: 7 });
   });
+  it('#3595: the error for an unknown unit lists the accepted units', () => {
+    const units = makeStockItemImportDescriptor([{ id: 'u1', code: 'EA' }, { id: 'u2', code: 'KG' }], none);
+    const v = run(units, ['Item code', 'Name', 'Unit'], [['B', 'Beta', ' XX '], ['C', 'Gamma', '']]);
+    expect(v[0].errors.unit).toBe('Unit "XX" not found. Accepted units: EA, KG.');
+    expect(v[1].errors.unit).toMatch(/required/i);
+  });
   it('AC-IMT-012: an existing code is keyed case-insensitively so a re-import reports it as already there', async () => {
     const keys = new Set(await d.existingKeys!.load());
     expect(keys.has(d.existingKeys!.keyOf({ code: ' CEM-50 ' }))).toBe(true);
