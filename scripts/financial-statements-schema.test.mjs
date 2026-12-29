@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unionDenominatorFragments } from './check-isolation-denominator.mjs';
+import { readMigrations } from './check-restated-functions.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const migration = (file) => fs.readFileSync(path.join(root, 'supabase/migrations', file), 'utf8');
@@ -172,4 +173,39 @@ test('denominator declares new source table and lock RPCs', () => {
   assert.ok(denominator.tables.some((entry) => entry.table === 'erp_financial_statement_snapshot'));
   assert.ok(denominator.definer_functions.some((entry) => entry.startsWith('claim_erp_sweep_lock(')));
   assert.ok(denominator.definer_functions.some((entry) => entry.startsWith('release_erp_sweep_lock(')));
+});
+
+/** The newest `create [or replace] function public.<name>(` body in the forward migrations. */
+const newestBody = (name) => {
+  const pattern = new RegExp(`create (?:or replace )?function public\\.${name}\\([\\s\\S]*?\\n\\$\\$;`, 'gi');
+  return readMigrations().flatMap(({ sql }) => sql.match(pattern) ?? []).at(-1) ?? '';
+};
+const digests = (sql) => (sql.match(/extensions\.digest\(/g) ?? []).length;
+
+test('#2978 a report digest is calculated once, in the shared validator', () => {
+  const validate = newestBody('_erp_statement_report_validate');
+  const stage = newestBody('stage_erp_statement_report');
+  const publish = newestBody('publish_erp_financial_statements');
+  assert.equal(digests(validate), 1, 'the validator calculates the digest');
+  assert.equal(digests(stage), 0, 'staging reuses the validated digest');
+  const validated = stage.indexOf('public._erp_statement_report_validate(');
+  assert.ok(validated > 0 && stage.indexOf("v_hash := v_report->'provenance'->>'rawSha256'") > validated,
+    'staging reads the digest only after the validator proved it');
+
+  const handler = publish.match(/\n    exception when others then\n[\s\S]*?\n    end;/)?.[0] ?? '';
+  assert.equal(digests(publish), 1, 'publication holds one digest call of its own');
+  assert.equal(digests(handler), 1, 'and it runs only after a refusal');
+  assert.match(handler, /'staged native report integrity check failed' using errcode='55000';\n      end if;\n      raise;/,
+    'an altered report keeps its own refusal; every other refusal is raised again unchanged');
+  assert.equal((publish.match(/public\._erp_statement_report_validate\(/g) ?? []).length, 2,
+    'fresh and retained reports both pass the validator');
+});
+
+test('#2978 the rollback restores the two earlier bodies exactly', () => {
+  const down = rollback('3146_statement_digest_once_down.sql');
+  const bodyIn = (sql, name) => sql.match(new RegExp(`function public\\.${name}\\([\\s\\S]*?\\n\\$\\$;`, 'i'))?.[0];
+  assert.equal(bodyIn(down, 'stage_erp_statement_report'),
+    bodyIn(migration('0319_financial_statement_native_reports.sql'), 'stage_erp_statement_report'));
+  assert.equal(bodyIn(down, 'publish_erp_financial_statements'),
+    bodyIn(migration('0685_statement_change_driven.sql'), 'publish_erp_financial_statements'));
 });
