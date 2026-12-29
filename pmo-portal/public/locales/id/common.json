@@ -1450,7 +1450,7 @@
       "assessment": {
         "errors": {
           "month": "Pilih bulan",
-          "quantity": "Setiap kuantitas selesai harus 0 atau lebih dengan paling banyak 3 angka desimal"
+          "quantity": "Setiap kuantitas selesai harus 0 atau lebih dengan paling banyak 3 angka desimal, contohnya {{example}}"
         },
         "month": "Bulan",
         "note": "Catatan (opsional)",
@@ -1494,7 +1494,7 @@
       "boqForm": {
         "description": "Deskripsi",
         "errors": {
-          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal",
+          "quantity": "Isi kuantitas di atas 0 dengan paling banyak 3 angka desimal, contohnya {{example}}",
           "rate": "Isi harga 0 atau lebih dengan paling banyak 2 angka desimal",
           "required": "Wajib diisi"
         },
@@ -1513,7 +1513,7 @@
         "errors": {
           "dpAmount": "Isi uang muka di atas 0 dengan paling banyak 2 angka desimal",
           "noQuantity": "Isi kuantitas untuk setidaknya satu baris",
-          "quantity": "Setiap kuantitas harus di atas 0 dengan paling banyak 3 angka desimal",
+          "quantity": "Setiap kuantitas harus di atas 0 dengan paling banyak 3 angka desimal, contohnya {{example}}",
           "recoveryPct": "Isi persentase di atas 0 dan paling tinggi 100, dengan paling banyak 3 angka desimal"
         },
         "kind": "Jenis tagihan",

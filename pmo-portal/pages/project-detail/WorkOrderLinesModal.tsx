@@ -15,6 +15,7 @@ import type { BoqItemRow } from '@/src/lib/db/progressBilling';
 import type { WorkOrderLineRow } from '@/src/lib/db/workOrderAcceptances';
 import { milli, type ContractLineFacts } from '@/src/lib/progressBilling';
 import { AddRow, OrderRow, type LineStatus } from './WorkOrderLineRows';
+import { quantityText } from '@/src/lib/stockFormat';
 
 /**
  * Contract lines ordered on one work order (ADR-0091, OD-CQ-2, #3851). Two tabs: search the contract and add a line,
@@ -159,7 +160,7 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
   const problemWith = (item: BoqItemRow, text: string): string | null => {
     const quantity = parseMoneyInputAtScale(text.trim(), 3);
     if (quantity === null || quantity <= 0) {
-      return t('projectTabs:contractQuantities.workOrders.contractLines.errors.quantity', 'Enter a quantity above 0 with at most 3 decimal places');
+      return t('projectTabs:contractQuantities.workOrders.contractLines.errors.quantity', { example: quantityText('225.9'), defaultValue: 'Enter a quantity above 0 with at most 3 decimal places, for example {{example}}' });
     }
     const accepted = acceptedOn(item);
     if (accepted !== null && milli(quantity) < milli(accepted)) {
@@ -266,7 +267,7 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
   const stage = useCallback((id: string) => {
     const text = (live.current.addText[id] ?? '').trim();
     const message = text === ''
-      ? t('projectTabs:contractQuantities.workOrders.contractLines.errors.quantity', 'Enter a quantity above 0 with at most 3 decimal places')
+      ? t('projectTabs:contractQuantities.workOrders.contractLines.errors.quantity', { example: quantityText('225.9'), defaultValue: 'Enter a quantity above 0 with at most 3 decimal places, for example {{example}}' })
       : null;
     if (message) { setErrors((current) => ({ ...current, [id]: message })); return; }
     setDrafts((current) => ({ ...current, [id]: text }));

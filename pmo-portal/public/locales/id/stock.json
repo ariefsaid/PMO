@@ -431,6 +431,7 @@
     },
     "loadMoreFailed": "Entri berikutnya tidak dapat dimuat.",
     "lookupFailed": "Pilihan barang dan gudang tidak dapat dimuat.",
+    "search": "Cari dokumen atau barang",
     "searchNoneLoaded_one": "Entri ini tidak cocok",
     "searchNoneLoaded_other": "Tidak ada yang cocok di {{count}} entri yang dimuat sejauh ini",
     "searchNoneLoadedSub": "Entri yang lebih lama tersedia."
