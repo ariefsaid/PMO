@@ -22,7 +22,7 @@ test('AC-MJE-040 Finance drafts and submits a journal; the Executive approves it
   // Finance: draft → submit.
   await signIn(page, 'finance@acme.test');
   await openAppPath(page, '/journals');
-  await page.getByTestId('list-page-header').getByRole('button', { name: 'New journal' }).click();
+  await page.getByRole('button', { name: 'New journal' }).click();
   const form = page.getByRole('dialog', { name: 'New journal' });
   await form.getByLabel(/Memo/).fill(memo);
   await form.getByRole('group', { name: 'Line 1' }).getByLabel('Account').fill('6100');

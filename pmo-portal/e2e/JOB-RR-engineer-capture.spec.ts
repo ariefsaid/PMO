@@ -7,7 +7,7 @@ test('AC-RR-001 engineer captures a Draft work order', async ({ page, checksFixt
   const { run, owners, projectId } = checksFixture;
   await signInJourneyActor(page, owners[0].user.email, owners[0].user.password);
   await page.goto(`/projects/${projectId}/orders`);
-  await page.getByRole('button', { name: 'New work order' }).first().click();
+  await page.getByRole('button', { name: 'New work order' }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel('Client reference').fill(`${run}/ENG/1`);
   await form.getByLabel(/^Title/).fill(`${run} engineering draft`);

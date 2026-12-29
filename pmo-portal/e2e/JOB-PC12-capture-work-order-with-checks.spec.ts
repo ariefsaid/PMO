@@ -28,7 +28,7 @@ test('JOB-PC12 the issuer captures a Draft and attaches the client document', as
   // 1. The issuer captures the client's work order as a Draft, with the client's reference.
   await signInJourneyActor(page, pcm.email, pcm.password);
   await page.goto(`/projects/${projectId}/orders`);
-  await page.getByRole('button', { name: 'New work order' }).first().click();
+  await page.getByRole('button', { name: 'New work order' }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel('Client reference').fill(`${run}/WO/001`);
   await form.getByLabel(/^Title/).fill(`${run} site works`);
@@ -160,7 +160,7 @@ test('JOB-PC12 the issuer cancels a second Draft with a readable reason', async 
   // 5. A second captured Draft is cancelled with a reason, and stays readable with it.
   await signInJourneyActor(page, pcm.email, pcm.password);
   await page.goto(`/projects/${projectId}/orders`);
-  await page.getByRole('button', { name: 'New work order' }).first().click();
+  await page.getByRole('button', { name: 'New work order' }).click();
   await page
     .getByRole('dialog')
     .getByLabel(/^Title/)
