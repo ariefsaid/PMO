@@ -60,6 +60,10 @@ draft. Everyone can read stock.
 
 - **"Only a keeper of this warehouse can do this."** — ask an administrator to make you a keeper
   of that warehouse.
+- **"… is kept by …. Only its keeper receives goods here."** — you typed a location that another person
+  keeps. Ask that keeper to record the receipt.
+- **"… is not a keeper of the destination and has no field account, so cannot be chosen."** — choose a
+  keeper of the destination or a field account as the receiver.
 - **"Sisa hanya &lt;available&gt;; Anda meminta &lt;requested&gt;." / "Not enough stock on hand for
   this movement."** — the warehouse does not hold that quantity. Receive first, or lower the
   quantity.
@@ -142,6 +146,10 @@ oleh orang yang menulis drafnya. Semua orang dapat membaca stok.
   penjaga gudang itu.
 - **"Sisa hanya &lt;available&gt;; Anda meminta &lt;requested&gt;."** — gudang tidak menyimpan
   kuantitas itu. Terima stok lebih dulu, atau turunkan kuantitasnya.
+- **"… dikelola …. Hanya penjaga lokasi yang menerima barang di sini."** — lokasi yang Anda ketik
+  dijaga orang lain. Minta penjaga itu mencatat penerimaannya.
+- **"… bukan penjaga gudang tujuan dan tidak memakai akun lapangan, jadi tidak bisa dipilih."** — pilih
+  penjaga gudang tujuan atau akun lapangan sebagai penerima.
 - **"Barang ini harus diterima tanpa biaya."** — barang itu membawa label tanpa biaya (titipan
   klien) organisasi Anda. Isi 0 sebagai biaya satuannya.
 - **"Label ini tidak dapat diubah setelah stok bergerak."** — label sebuah barang terkunci setelah

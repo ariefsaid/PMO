@@ -25,6 +25,7 @@ import type { GanttProposedUpdate, GanttScale } from '@/src/components/reui/gant
 import type { GanttColumn, GanttColumnContext } from '@/src/components/reui/gantt/gantt';
 import type { GanttI18nOverrides } from '@/src/components/reui/gantt/gantt-i18n';
 import { RowMenu } from '@/src/components/templates/table/RowMenu';
+import { MenuReason } from '@/src/components/templates/table/MenuReason';
 import { ContextMenuItem } from '@/src/components/shadcn/context-menu';
 import { TooltipProvider } from '@/src/components/shadcn/tooltip';
 import { buildReuiGanttModel, taskPatchFromRange, type GanttTaskData } from '@/src/lib/gantt/reuiModel';
@@ -47,6 +48,8 @@ interface ProjectGanttProps {
   onActivateTask?: (task: ProjectTabTask) => void;
   /** Optional per-task actions, offered on right-click of a bar or a row. */
   rowMenu?: (task: ProjectTabTask) => RowMenuItem[];
+  /** Why a task's menu holds fewer actions (#3845). */
+  rowMenuReason?: (task: ProjectTabTask) => string | undefined;
   /**
    * Mobile fallback (defect D1): below the `sm` (640px) breakpoint the timeline is replaced by a
    * notice pointing at List/Board. Required: an inert switch button is a defect, not a mode.
@@ -105,6 +108,7 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
   milestones,
   onActivateTask,
   rowMenu,
+  rowMenuReason,
   onSwitchView,
   canReschedule,
   onReschedule,
@@ -266,20 +270,21 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
               render: ({ resource }: GanttColumnContext) => {
                 const task = taskMap.get(resource.id);
                 return task ? (
-                  <RowMenu items={rowMenu(task)} />
+                  <RowMenu items={rowMenu(task)} reason={rowMenuReason?.(task)} />
                 ) : null;
               },
             },
           ]
         : []),
     ],
-    [t, taskMap, rowMenu, model.rollups, milestones, pane],
+    [t, taskMap, rowMenu, rowMenuReason, model.rollups, milestones, pane],
   );
 
   const menuItems = useCallback(
-    (task: ProjectTabTask | undefined) =>
-      task && rowMenu
-        ? rowMenu(task).map((item) => (
+    (task: ProjectTabTask | undefined) => {
+      const reason = task && rowMenuReason?.(task);
+      return task && rowMenu
+        ? <>{rowMenu(task).map((item) => (
             <ContextMenuItem
               key={item.label}
               variant={item.danger ? 'destructive' : 'default'}
@@ -288,9 +293,10 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
             >
               {item.label}
             </ContextMenuItem>
-          ))
-        : null,
-    [rowMenu],
+          ))}{reason && <MenuReason>{reason}</MenuReason>}</>
+        : null;
+    },
+    [rowMenu, rowMenuReason],
   );
 
   if (model.isEmpty) {

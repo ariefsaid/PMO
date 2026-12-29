@@ -9,6 +9,7 @@
   "month": "Bulan",
   "chooseProject": "Pilih proyek",
   "noPlan": "Belum ada rencana untuk proyek dan bulan ini.",
+  "noPlanVisible": "Tidak ada rencana yang terlihat untuk Anda pada proyek dan bulan ini. Anda melihat rencana buatan Anda dan rencana proyek yang pengadaannya Anda ajukan.",
   "loadError": "Rencana tidak dapat dimuat.",
   "status": {
     "Draft": "Draf",

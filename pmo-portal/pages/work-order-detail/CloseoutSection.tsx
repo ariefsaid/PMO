@@ -9,15 +9,19 @@ import { SelectField } from '@/src/components/blocks/fields';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { ReasonLine } from '@/src/components/blocks/ReasonLine';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import { useCloseoutItemMutations, useWorkOrderCloser, useWorkOrderCloseoutItems } from '@/src/hooks/useCloseoutChecklist';
 import type { WorkOrderCloseoutItem } from '@/src/lib/db/closeoutChecklist';
+import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';
 import { useDocuments, useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { closeoutItemActionable, closeoutItemAgeDays, closeoutRemaining } from '@/src/lib/closeoutChecklist';
 import { isChecklistItemOverdue, orgToday } from '@/src/lib/checklistDue';
+import { isReadRefusal } from '@/src/lib/isReadRefusal';
+import { statusLabel } from '@/src/lib/status/statusMap';
 import { formatIsoDay, formatNumberExact } from '@/src/lib/format';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
@@ -51,6 +55,7 @@ const REFUSALS: Record<string, [string, string]> = {
 const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, status, footer, today = orgToday(new Date(), getActiveOrgTimezone()) }) => {
   const { t } = useTranslation('closeout');
   const may = usePermission();
+  const roleName = useBuiltInRoleName();
   const { realRole, effectiveRole } = useEffectiveRole();
   const viewOnly = realRole !== effectiveRole;
   const query = useWorkOrderCloseoutItems(workOrderId);
@@ -68,6 +73,7 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
 
   const ownerOptions = useJobRoleOptions(t('admin.noOwner', 'No owner job role'));
   const title = t('title', 'Close-out checklist');
+  if (isReadRefusal(query.error)) return <RecordSection title={title}><ListState variant="refused" quiet section={title} /></RecordSection>;
   if (query.isError) {
     return <RecordSection title={title}>
       <ListState variant="error" title={t('loadError', 'The close-out checklist could not be loaded.')} onRetry={() => void query.refetch()} />
@@ -114,6 +120,7 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
         ? t('remaining', 'Required items not done: {{count}}. This work order closes only when every required item is done.', { count: remaining })
         : t('complete', 'Every required item is done. This work order can be closed.')}
     </p>
+    {status !== 'Issued' && items.some((item) => !item.doneOn) && <ReasonLine className="mt-2" data-testid="closeout-not-issued">{t('notIssued', 'Items are completed while the work order is Issued. It is {{status}} now.', { status: statusLabel('workOrder', status, t) })}</ReasonLine>}
     {refusal && !openId && <p role="alert" className="mt-2 text-control text-destructive">{refusal}</p>}
     <ol aria-label={title} className="mt-3 divide-y divide-border" data-testid="closeout-items">
       {items.map((item, index) => {
@@ -124,6 +131,9 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
         const canOwner = !viewOnly && !item.doneOn && status === 'Issued' && may('edit', 'closeoutChecklist');
         const canAttach = canRecord(item) && !item.doneOn && !item.documentId;
         const canDone = isCurrent && canRecord(item) && Boolean(item.documentId);
+        const hasButton = canOwner || canAttach || canDone;
+        // The one item that waits for somebody says who, when it is not this person (#3845).
+        const saysWho = isCurrent && !hasButton && !canRecord(item) && !viewOnly && status === 'Issued';
         const isOpen = openId === item.id;
         // The row is for scanning (which item, how old, due, done, its document); what changes it opens on the right.
         return <li key={item.id} aria-label={item.name} className="py-3">
@@ -149,7 +159,7 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
               {blocker && <span data-testid={`closeout-blocked-${item.id}`} className="text-muted-foreground">
                 {t('waitsFor', 'Waits for {{item}}', { item: blocker.name })}
               </span>}
-              {(canOwner || canAttach || canDone) && <Button variant={canDone ? 'primary' : 'outline'} size="sm" aria-haspopup="dialog"
+              {hasButton && <Button variant={canDone ? 'primary' : 'outline'} size="sm" aria-haspopup="dialog"
                 aria-label={t('updateNamed', 'Update {{item}}', { item: item.name })} onClick={() => { setRefusal(null); setOpenId(item.id); }}>{t('update', 'Update')}</Button>}
             </span>
           </div>
@@ -160,6 +170,9 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
               : <span className="text-muted-foreground">{t('notAttached', 'No document attached')}</span>}
             {item.doneOn && item.doneByName && <span className="text-muted-foreground">{t('doneBy', 'Marked done by {{name}}', { name: item.doneByName })}</span>}
           </div>
+          {saysWho && <ReasonLine className="mt-1" data-testid={`closeout-who-${item.id}`}>{item.ownerJobRole
+            ? t('rowWho', 'Only {{role}}, Finance, an Admin or the project manager completes this item.', { role: roleName(item.ownerJobRole) })
+            : t('rowWhoNoOwner', 'Only Finance, an Admin or the project manager completes this item.')}</ReasonLine>}
           {isOpen && <Drawer open title={item.name} onClose={() => setOpenId(null)}>
             <div className="flex flex-col gap-5">
               <p className="text-control text-muted-foreground">{item.doneOn ? t('done', 'Done {{date}}', { date: formatIsoDay(item.doneOn) }) : isCurrent ? t('current', 'Current') : t('waitsFor', 'Waits for {{item}}', { item: blocker?.name ?? t('waiting', 'Waiting') })} · {item.required ? t('required', 'required') : t('optional', 'optional')}</p>

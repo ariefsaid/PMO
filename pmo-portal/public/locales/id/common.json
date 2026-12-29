@@ -244,6 +244,7 @@
     },
     "listState": {
       "readError": "Informasi ini tidak dapat dimuat.",
+      "refused": "Peran Anda tidak melihat {{section}}. Minta akses ke admin.",
       "loading": "Memuat…",
       "retry": "Coba lagi",
       "tryAgainSentence": "Coba lagi.",

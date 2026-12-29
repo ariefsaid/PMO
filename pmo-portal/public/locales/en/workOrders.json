@@ -31,6 +31,7 @@
     "progress": "Progress",
     "start": "Start",
     "end": "End",
+    "progressHidden": "Hidden for your role",
     "helpProgressTitle": "Progress",
     "helpProgressBody": "The share of contract lines accepted so far, weighted by the value of each line.",
     "helpValueTitle": "Order value",
@@ -240,6 +241,7 @@
     "unavailable": "The saved site engineer is not available to show.",
     "none": "Not set",
     "noneReadOnly": "Not set. Ask a project manager to name the site engineer.",
+    "readOnlyWho": "Only Admin, Executive, Project Manager and Finance name the site engineer.",
     "help": "Material usage warnings for this work order go to this person. While it is not set they go to the project manager."
   },
   "inspections": {
