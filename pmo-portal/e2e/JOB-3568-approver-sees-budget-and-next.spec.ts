@@ -1,5 +1,6 @@
 // @e2e-isolation: self-isolated — owns its organisation, people, projects, budget and purchases, and removes them afterwards.
 import { test, expect, type Page } from '@playwright/test';
+import { waitForFonts } from './helpers';
 import { need, ok, runId, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 import { managedProject } from './support/managedProject';
@@ -108,6 +109,7 @@ test('#3568 the page reads the ordering roles once, sends as many requests for 2
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/approvals?scope=procurement');
   await expect(rows(page)).toHaveCount(20, { timeout: 20_000 });
+  await waitForFonts(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   const recipients = page.getByTestId('queue-row-goes-to');
   await expect(recipients).toHaveCount(20);
