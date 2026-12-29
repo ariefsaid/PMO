@@ -976,6 +976,7 @@
     "requestNeeded": "butuh {{date}}",
     "fieldsNeedDestination": "Pilih gudang tujuan dulu.",
     "noProject": "Gudang ini tidak punya proyek.",
+    "siteToSite": "Transfer dari lokasi proyek tidak mencantumkan perintah kerja.",
     "requestNeedsWorkOrder": "Pilih perintah kerja dulu.",
     "noRequest": "Tidak ada permintaan yang disetujui untuk perintah kerja ini.",
     "detail": {

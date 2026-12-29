@@ -976,6 +976,7 @@
     "requestNeeded": "needed {{date}}",
     "fieldsNeedDestination": "Choose the destination first.",
     "noProject": "This location has no project.",
+    "siteToSite": "A transfer from a site does not name a work order.",
     "requestNeedsWorkOrder": "Choose the work order first.",
     "noRequest": "No approved request for this work order.",
     "detail": {

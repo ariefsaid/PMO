@@ -23,7 +23,8 @@ draft. Everyone can read stock.
      (and a **Discipline**). If your organisation uses two-step transfers, open
      **Stock → Stock transfers** and send the transfer there. Under **Details** you may choose the **Work order** and then one of
      its approved requests in **Material request**. Both are optional. The receiver sees both on the
-     transfer and does not type them again.
+     transfer and does not type them again. A transfer that leaves a site does not name a
+     work order.
    - **Issue to project**: the **Warehouse** and the **Project**. You may also choose a **Work order**
      and a **Discipline**. Then choose the **Work item** the material is used on in each line.
    - **Stock return from project**: the **Warehouse** and the **Project**, then pick the original
@@ -105,6 +106,7 @@ oleh orang yang menulis drafnya. Semua orang dapat membaca stok.
      Transfer stok** dan kirim transfernya di sana. Di bagian **Detail** Anda boleh memilih **Perintah
      kerja**, lalu salah satu permintaannya yang disetujui di **Permintaan material**. Keduanya
      opsional. Penerima melihat keduanya di halaman transfer dan tidak mengetiknya lagi.
+     Transfer dari lokasi proyek tidak mencantumkan perintah kerja.
    - **Pengeluaran ke proyek**: **Gudang** dan **Proyek**. Anda juga boleh memilih **Perintah kerja**
      dan **Disiplin**. Lalu pilih **Item pekerjaan** tempat material dipakai pada setiap baris.
    - **Pengembalian stok dari proyek**: **Gudang** dan **Proyek**, lalu pilih **Pengeluaran yang

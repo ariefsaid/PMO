@@ -277,6 +277,19 @@ describe('StockTransferSend: the work order and the material request (#3866)', (
     expect(request()).toBeDisabled();
   });
 
+  it('a transfer that leaves a site names no work order: the balance would count the material at both sites', async () => {
+    h.kept = ['w1', 'w2']; h.key = 'site_supervisor'; h.supervised = ['w3']; h.orders.data = orders;
+    renderPage();
+    await pickOption(screen.getByRole('combobox', { name: /From warehouse/ }), /Central/);
+    await toSiteOne();
+    await pickOption(order(), /WO-014/);
+    await pickOption(screen.getByRole('combobox', { name: /From warehouse/ }), /Site two/);
+    expect(order()).toBeDisabled();
+    expect(order()).toHaveAccessibleDescription('A transfer from a site does not name a work order.');
+    expect(order()).not.toHaveTextContent('WO-014');
+    expect(request()).toBeDisabled();
+  });
+
   it('the send carries both; the list holds the approved requests of the chosen work order', async () => {
     h.orders.data = orders; h.requests.data.rows = [{ id: 'mr1', number: 'MR-0031', neededBy: '2027-01-12' }];
     renderPage();
