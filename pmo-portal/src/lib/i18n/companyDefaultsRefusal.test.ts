@@ -34,6 +34,7 @@ describe('matchCompanyDefaultsRefusal (#1599 ECX-3)', () => {
 
   it.each([
     ['companyChanged', COMPANY_CHANGED],
+    ['stillSaving', 'Another change to the company accounts is still being saved, so this one was not saved. Try again in a few minutes.'],
     ['changeNotRecorded', 'The change could not be recorded'],
     ['unreachableNothingRecorded', 'The ERP could not be reached, so nothing was recorded. Try again.'],
     ['unreachableTryAgain', 'The ERP could not be reached; try again.'],

@@ -45,6 +45,7 @@ const EXACT: Record<string, string> = {
   'The ERP company could not be read back, so nothing was recorded. Try again.': 'readBackFailed',
   'The ERP did not keep every chosen default, so nothing was recorded. Try again.': 'notKept',
   'A newer change to the company accounts was saved for this connection, so this one was not recorded.': 'newerSaved',
+  'Another change to the company accounts is still being saved, so this one was not saved. Try again in a few minutes.': 'stillSaving',
   'The ERP connection changed while this was being set, so nothing was recorded.': 'connectionChanged',
   'The change was not recorded. Try again.': 'notRecorded',
   'The company accounts were changed in the ERP after PMO read them, so nothing was saved. Reload and try again.': 'companyChanged',
