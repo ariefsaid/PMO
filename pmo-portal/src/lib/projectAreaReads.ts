@@ -9,8 +9,7 @@ import { areaFromParam, type Area } from './projectDetailAreas';
 import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
 import { billingReconciliationPageQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
 import { projectClaimsQuery } from './routeQueries/useProgressBilling';
-import { projectWorkOrdersQuery } from './routeQueries/useWorkOrders';
-import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectAcceptancesQuery, projectDocumentsQuery, projectDrawdownQuery, projectOrdersTableQuery, projectWorkOrderLinesQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
+import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectAcceptancesQuery, projectDocumentsQuery, projectDrawdownQuery, projectOrdersTableQuery, projectWorkOrderLinesQuery, projectWorkOrdersQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
 interface AreaRead {
   queryKey: readonly unknown[];
