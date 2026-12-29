@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { AppError } from '@/src/lib/appError';
 import { setOrgStageNames } from '@/src/lib/status/orgStageNames';
+import { BahasaProvider } from '@/test/bahasa';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -236,19 +238,6 @@ describe('ProjectStatusControl', () => {
     expect(screen.queryByLabelText(/customer contract ref/i)).not.toBeInTheDocument();
   });
 
-  it('surfaces mutation error inline (NFR-PR-UI-001)', () => {
-    vi.mocked(useProjectTransition).mockReturnValue({
-      mutate: mockMutate,
-      mutateAsync: mockMutateAsync,
-      isError: true,
-      error: new Error('illegal transition P0001'),
-      isPending: false,
-    } as unknown as ReturnType<typeof useProjectTransition>);
-
-    renderControl(negotiationProject);
-    expect(screen.getByText(/illegal transition P0001/i)).toBeInTheDocument();
-  });
-
   // AC-1005 (#2326): the Engineer row here uses a Won project; the older Engineer test below uses Negotiation.
   // one source — the roles transition_project accepts (Admin, Executive, Project Manager, Finance).
   it.each([
@@ -409,5 +398,77 @@ describe('ProjectStatusControl — Won project', () => {
     expect(screen.getByRole('button', { name: /Close Out/i })).toBeInTheDocument();
     // NOT legal from Won, Pending KoM (pipeline move would be illegal)
     expect(screen.queryByRole('button', { name: /Negotiation/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('ProjectStatusControl: a failed change reads in plain words (#1682)', () => {
+  const win = 'so you cannot win it: it must be confirmed through set_project_contract_value';
+  // [name, the error as the repository throws it, English sentence, Indonesian sentence]
+  const cases: [string, Error, RegExp, RegExp][] = [
+    ['an unknown server error', new AppError('null value in column "org_id" of relation "projects"', '23502'),
+      /The status was not changed\. Refresh this page and try again\./, /Status tidak berubah\. Muat ulang halaman ini dan coba lagi\./],
+    ['an unknown rule', new AppError('some_internal_guard fired', 'P0001'),
+      /The status was not changed\. Refresh/, /Status tidak berubah\. Muat ulang/],
+    ['an error with no code', new Error('Unexpected token < in JSON'),
+      /The status was not changed\. Refresh/, /Status tidak berubah\. Muat ulang/],
+    ['an illegal move', new AppError('illegal transition Negotiation -> Close Out', 'P0001'),
+      /cannot move to that status from its current one/, /tidak dapat dipindah ke status itu dari status saat ini/],
+    ['a role refusal', new AppError('not authorized', '42501'),
+      /You do not have permission to change this project's status/, /Anda tidak memiliki izin untuk mengubah status proyek ini/],
+    ['a row-security refusal', new AppError('new row violates row-level security policy for table "projects"', '42501'),
+      /You do not have permission to change this project's status/, /Anda tidak memiliki izin untuk mengubah status proyek ini/],
+    ['a missing project', new AppError('project not found', 'P0002'), /This project was not found/, /Proyek ini tidak ditemukan/],
+    ['a lost reply', new TypeError('Failed to fetch'), /could not confirm whether the status was saved/, /tidak dapat memastikan apakah status tersimpan/],
+    ['a module that is off', new AppError('feature_off', 'P0001', 'sales_pipeline'), /sales pipeline is turned off/, /Pipeline penjualan tidak aktif/],
+    ['a missing lost reason', new AppError('a reason is required when a deal is lost or declined', 'P0001'),
+      /A reason is required when a deal is lost or declined\./, /Alasan wajib diisi saat peluang kalah atau ditolak\./],
+    ['a missing lost note', new AppError('a note is required when the reason is other', 'P0001'),
+      /Add a note when the reason is Other/, /Isi catatan jika alasannya Lainnya/],
+    ['a long lost note', new AppError('the note is limited to 500 characters', 'P0001'), /Shorten the note to 500 characters/, /Persingkat catatan menjadi maksimal 500 karakter/],
+    ['missing contract details', new AppError('customer contract ref and date are required to win', 'P0001'),
+      /Enter the customer contract reference and the contract date/, /Isi referensi kontrak pelanggan dan tanggal kontrak/],
+    ['a value nobody senior set', new AppError(`this deal's contract value was not set by anyone senior to you, ${win}`, '42501'),
+      /Ask your supervisor or a more senior reviewer/, /Minta atasan atau peninjau yang lebih senior/],
+    ['a value with no author', new AppError(`this deal's contract value has no recorded author, ${win}`, '42501'),
+      /Ask your supervisor or a more senior reviewer/, /Minta atasan atau peninjau yang lebih senior/],
+    ['a value set by a former member', new AppError(`this deal's contract value was set by someone who is no longer an active member of this organisation, ${win}`, '42501'),
+      /Ask an active supervisor/, /Minta atasan yang aktif/],
+    ['an earlier stage dated later', new AppError('an earlier stage date set by a person is after 2026-03-15; change that stage date first', '23514'),
+      /An earlier stage is dated after 15 Mar.*Change that stage date first/, /Tahap sebelumnya bertanggal setelah 15 Mar.*Ubah tanggal tahap itu dahulu/],
+    ['a contract dated later', new AppError('the contract date is after 2026-03-15; correct it first', '23514'),
+      /The contract date is after 15 Mar.*Correct the contract date first/, /Tanggal kontrak setelah 15 Mar.*Perbaiki tanggal kontrak dahulu/],
+    ['the plan limit', new AppError('active project limit reached: 5 of 5', 'PL002'),
+      /reached your plan's active-project limit.*Archive an active project/, /Batas proyek aktif pada paket Anda sudah tercapai.*Arsipkan proyek aktif/],
+    ['a coded refusal', new AppError('SAV_CHANGED: row version differs', 'SAV02'), /This record changed since you opened it/, /Data ini berubah sejak Anda membukanya/],
+  ];
+  const show = (locale: 'en' | 'id') => render(
+    <BahasaProvider locale={locale} namespaces={['boardDrag']}>
+      <ToastProvider><ProjectStatusControl project={negotiationProject} /></ToastProvider>
+    </BahasaProvider>,
+  );
+
+  describe.each(['en', 'id'] as const)('in %s', (locale) => {
+    it.each(cases)('the inline message for %s hides the server text', (_name, error, en, id) => {
+      vi.mocked(useProjectTransition).mockReturnValue({
+        mutate: mockMutate, mutateAsync: mockMutateAsync, isError: true, error, isPending: false,
+      } as unknown as ReturnType<typeof useProjectTransition>);
+      show(locale);
+      const alert = within(screen.getByTestId('project-status-control')).getByRole('alert');
+      expect(alert).toHaveTextContent(locale === 'en' ? en : id);
+      expect(alert.textContent).not.toContain(error.message);
+    });
+
+    it('the toast for a refused move hides the server text', async () => {
+      const user = userEvent.setup();
+      mockMutateAsync.mockRejectedValueOnce(new AppError('illegal transition Negotiation -> Tender Submitted', 'P0001'));
+      show(locale);
+      await user.click(screen.getByRole('button', { name: /change status|ubah status/i }));
+      await user.click(screen.getByRole('button', { name: locale === 'en' ? 'Tender Submitted' : 'Tender diajukan' }));
+      await user.click(screen.getByRole('button', { name: /^(Move to|Pindah ke) / }));
+      const title = await screen.findByText(locale === 'en' ? 'Status change failed' : 'Perubahan status gagal');
+      const toast = title.closest('[data-sonner-toast]');
+      expect(toast).toHaveTextContent(locale === 'en' ? /cannot move to that status/ : /tidak dapat dipindah ke status itu/);
+      expect(document.body.textContent).not.toMatch(/illegal transition/);
+    });
   });
 });
