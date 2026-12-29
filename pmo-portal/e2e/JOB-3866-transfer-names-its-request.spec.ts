@@ -12,6 +12,7 @@ import { jobRoleUser } from './support/jobRole';
 import { removeJobOrganization } from './support/jobRoleUser';
 import { sqlAsOwner } from './support/jobFixtures';
 import { chooseItem } from './support/jobStock';
+import { openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(240_000);
 
