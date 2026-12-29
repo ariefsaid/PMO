@@ -24,6 +24,8 @@ export interface OdooLedgerCheck {
 }
 export interface OdooAmountGroup extends OdooDebitCredit { count: number }
 export interface OdooUnmappedGroup extends OdooAmountGroup { accounts: string[] }
+/** Lines whose product has neither a category nor an expense account in Odoo; their cost is not counted yet. At most 20 names. */
+export interface OdooStockHeld { lines: number; productCount: number; products: string[] }
 export interface OdooLedgerHealth {
   state: OdooLedgerState;
   asOf: string | null;
@@ -35,6 +37,7 @@ export interface OdooLedgerHealth {
   unmapped: OdooUnmappedGroup | null;
   unattributed: OdooAmountGroup | null;
   unlinked: OdooAmountGroup | null;
+  stockHeld: OdooStockHeld | null;
 }
 
 export interface OdooLedgerLine { id: string; date: string | null; moveName: string; account: string; partner: string | null; debit: string; credit: string }
@@ -107,6 +110,11 @@ function amountGroup(v: unknown): OdooAmountGroup | null {
   if (!isRec(v)) return bad();
   return { count: num(v.count), ...debitCredit(v) };
 }
+function stockHeld(v: unknown): OdooStockHeld | null {
+  if (v === null || v === undefined) return null;
+  if (!isRec(v) || !Array.isArray(v.products)) return bad();
+  return { lines: num(v.lines), productCount: num(v.productCount), products: v.products.filter((p): p is string => typeof p === 'string') };
+}
 function check(v: unknown): OdooLedgerCheck | null {
   if (v === null || v === undefined) return null;
   if (!isRec(v) || typeof v.status !== 'string' || !CHECKS.includes(v.status)) return bad();
@@ -139,6 +147,7 @@ export async function getOdooLedgerHealth(projectId?: string): Promise<OdooLedge
     unmapped: unmapped && { ...unmapped, accounts: isRec(d.unmapped) && Array.isArray(d.unmapped.accounts) ? d.unmapped.accounts.filter((a): a is string => typeof a === 'string') : [] },
     unattributed: amountGroup(d.unattributed),
     unlinked: amountGroup(d.unlinked),
+    stockHeld: stockHeld(d.stockHeld),
   };
 }
 

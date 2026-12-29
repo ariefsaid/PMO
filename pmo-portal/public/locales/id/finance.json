@@ -1099,6 +1099,8 @@
       "inUse": "Dipakai",
       "notInUse": "Belum dipakai",
       "inUseBody": "Biaya aktual dan laporan keuangan berasal dari buku besar Odoo.",
+      "stockHeld": "Biaya stok ditahan untuk: {{products}}. Beri setiap produk kategori atau akun beban di Odoo. PMO kemudian menambahkan biayanya sendiri.",
+      "stockHeldMore": "{{products}} dan {{more}} lainnya",
       "notInUseBody": "Anggaran dan laporan masih mengikuti dokumen PMO sampai Admin pindah ke buku besar Odoo.",
       "loadFailed": "Status buku besar Odoo tidak dapat dibaca",
       "differsAdmin": "PMO dan Odoo berbeda pada akun di atas. Anda tetap dapat pindah ke buku besar Odoo dengan menuliskan mengapa selisihnya dapat diterima.",

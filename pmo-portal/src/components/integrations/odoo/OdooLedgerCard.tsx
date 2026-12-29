@@ -32,6 +32,10 @@ export function OdooLedgerCard() {
   const h = health.data;
   const blocker = h ? switchBlocker(h) : null;
   const differs = h?.check?.status === 'differs' && !h.check.stale;
+  const held = h?.stockHeld;
+  const heldNames = held && (held.productCount > held.products.length
+    ? t('odooLedger.card.stockHeldMore', '{{products}} and {{more}} more', { products: held.products.join(', '), more: held.productCount - held.products.length })
+    : held.products.join(', '));
   const reasonText: Record<NonNullable<ReturnType<typeof switchBlocker>>, string> = {
     'catching-up': t('odooLedger.card.blockedCatchingUp', 'PMO is still reading the Odoo history. You can move to the Odoo ledger once it has caught up.'),
     'not-checked': t('odooLedger.card.blockedNotChecked', 'PMO has not compared its figures with Odoo yet. The first check runs after the history is read.'),
@@ -74,6 +78,11 @@ export function OdooLedgerCard() {
       {h && (
         <div className="mt-3 space-y-3">
           <LedgerProvenance state={h.state} asOf={h.asOf} check={h.check} unmapped={h.unmapped} unattributed={h.unattributed} unlinked={h.unlinked} />
+          {heldNames && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t('odooLedger.card.stockHeld', 'Stock cost is held for: {{products}}. Give each product a category or an expense account in Odoo. PMO then adds the cost by itself.', { products: heldNames })}
+            </p>
+          )}
           {!mode.onLedger && (
             <div className="space-y-2">
               {blocker && <p role="status" className="text-sm text-muted-foreground">{reasonText[blocker]}</p>}
