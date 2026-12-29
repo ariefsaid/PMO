@@ -22,6 +22,7 @@ import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from './procurement/procurementHeadline';
 import { projectAreaReads } from './projectAreaReads';
 import { PAGE_FIRST_READ_PATHS, RECORD_FIRST_READ } from './routeQueries/pageFirstReadPaths';
+import { startAccountingReads, startIntegrationsReads } from './routeQueries/adminFirstReads';
 import { erpOrphansQuery, moneyScopeQuery } from './routeQueries/projectArea';
 import { recordHistoryQuery } from './recordHistoryQuery';
 import { repositories } from './repositories';
@@ -83,6 +84,16 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query), url.searchParams)).catch(() => undefined);
   };
   if (path === '/my-tasks') { startMyTasks(); return; }
+  if (path === '/administration/integrations' || path === '/administration/accounting') {
+    const integrations = path === '/administration/integrations';
+    const viewer = { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null };
+    if (!(integrations ? can('manage', 'integration', viewer) : can('view', 'user', viewer))) return;
+    // Only a page's first read starts here; its own hook owns every later one.
+    const context = { orgId: identity.orgId, hash: url.hash, isCurrent: identity.isCurrent, start: (query: Parameters<typeof prefetch>[2]) => client.getQueryState(query.queryKey)?.data === undefined ? prefetch(client, identity, query) : Promise.resolve() };
+    if (integrations) void startIntegrationsReads(client, context);
+    else startAccountingReads(client, context);
+    return;
+  }
   if (path === '/expenses') {
     if (!can('view', 'expenseClaim', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
     void import('./expenses/expensePageFilters').then(({ expenseRouteFilters }) => {
