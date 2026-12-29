@@ -26,7 +26,7 @@ Microsoft sign-in. You do not need a PMO password for this.
 
 1. Type your **Email**.
 2. Choose **Email me a magic link** (under the **Sign in** button, after "No password?").
-3. You will see "Check your email for a sign-in link." Open the email and choose the link in it. You are signed in without typing a password.
+3. You will see "Check your email. If an account exists for that address, a sign-in link is on its way. Wait a minute before you ask again." Open the email and choose the link in it. You are signed in without typing a password.
 
 ### Choose your language on the sign-in page
 
@@ -112,7 +112,7 @@ masuk Microsoft. Anda tidak perlu kata sandi PMO untuk ini.
 
 1. Isi **Email**.
 2. Pilih **Kirim tautan masuk ke email saya** (di bawah tombol **Masuk**, setelah "Tidak punya kata sandi?").
-3. Anda akan melihat "Periksa email Anda untuk tautan masuk." Buka emailnya dan pilih tautan di dalamnya. Anda masuk tanpa mengetik kata sandi.
+3. Anda akan melihat "Periksa email Anda. Jika akun dengan alamat itu ada, tautan masuk sedang dikirim. Tunggu satu menit sebelum meminta lagi." Buka emailnya dan pilih tautan di dalamnya. Anda masuk tanpa mengetik kata sandi.
 
 ### Memilih bahasa di halaman masuk
 
