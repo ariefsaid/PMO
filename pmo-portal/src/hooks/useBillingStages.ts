@@ -24,8 +24,8 @@ export function useBillingReconciliation(projectId: string, workOrderId: string 
   const full = useQuery({ ...fullOptions, enabled: fullOptions.enabled && !usePaged });
   const paged = useQuery({ ...pageOptions, enabled: pageOptions.enabled && usePaged });
   return !usePaged
-    ? { ...full, hasMore: undefined, hasSharedProgress: undefined }
-    : { ...paged, data: paged.data?.rows, hasMore: paged.data?.hasMore, hasSharedProgress: paged.data?.hasSharedProgress };
+    ? { ...full, total: undefined, hasMore: undefined, hasSharedProgress: undefined }
+    : { ...paged, data: paged.data?.rows, total: paged.data?.total, hasMore: paged.data?.hasMore, hasSharedProgress: paged.data?.hasSharedProgress };
 }
 
 /**
