@@ -151,6 +151,12 @@ const SiteReportDetail: React.FC = () => {
   // The record below asks for the same keys, so it reuses these answers.
   useDsrLookups(undefined, reportId, { idle: false, weather: false, items: false });
   useReportDayHours(reportId);
+  // The name list and the organisation settings need nothing from the report, so they start with it too (#3019).
+  // The three settings start together, because reads that start together share one request.
+  useProfileNames();
+  useDsrStockSettings(true, true);
+  useOrgSwitch('qsReportRevenue');
+  useDailyReportValidateRoles();
   const { t } = useTranslation('siteReport');
   const navigate = useNavigate();
   const back = <div className="hidden max-[920px]:block"><BackBar label={t('title', 'Site reports')} onBack={() => navigate('/site-reports')} /></div>;

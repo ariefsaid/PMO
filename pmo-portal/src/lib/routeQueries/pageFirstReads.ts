@@ -21,7 +21,7 @@ import { erpPurchasesQuery, incomingPaymentsQuery, projectConsumptionQuery, sale
 import { projectMilestoneDatesQuery, projectPickerQuery, projectsQuery } from './useProjects';
 import { salesPipelineQuery } from './useDashboard';
 import { timesheetReviewQuery } from './useTimesheets';
-import { companyQuery, contactMeetingsQuery, contactQuery, contactsByCompanyQuery, expenseClaimLinesQuery, expenseClaimQuery, expiringDocumentsQuery, userViewQuery } from './recordDetails';
+import { companyActivitiesQuery, companyQuery, contactActivitiesQuery, contactMeetingsQuery, contactQuery, contactsByCompanyQuery, expenseClaimLinesQuery, expenseClaimQuery, expiringDocumentsQuery, userViewQuery } from './recordDetails';
 import { STOCK_DOCUMENTS_PAGE_SIZE, STOCK_LEDGER_PAGE_SIZE, readStockItemTags, stockAtRiskQuery, stockBelowReorderQuery, stockDocumentQuery, stockDocumentsQuery, stockItemQuantitiesQuery, stockItemsAllQuery, stockItemsPageQuery, stockLedgerQuery, stockMaterialCategoriesQuery, stockUnitsQuery, stockWarehousesQuery } from './stockReads';
 import { billingBoardQuery, billingPlanCandidatesQuery, billingPlanSettingsQuery, journalLedgerSetupQuery, journalsQuery, managementPackQuery, vendorInvoicedProcurementsQuery, workInHandQuery } from './financeReads';
 import { equipmentAllocationsQuery, equipmentAssetPagesQuery, equipmentAssetQuery, equipmentCostingQuery, equipmentUsageTotalsQuery, rentalTermHistoryQuery } from './equipmentReads';
@@ -332,7 +332,7 @@ export const PAGES: Record<string, Page> = {
 };
 
 /** A record page's first reads, by the start of its address. The reads carry the record's id from the address. */
-export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: (id: string, context: Parameters<PageReads>[0]) => void }> = {
+export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: (id: string, context: Parameters<PageReads>[0], tab?: string) => void }> = {
   '/equipment/assets/': {
     reads: (assetId, { client, identity, start, may }) => {
       const { orgId } = identity;
@@ -374,10 +374,12 @@ export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAUL
   '/companies/': {
     feature: 'crm',
     // The company's projects and purchases carry prices, so the page starts those itself.
-    reads: (id, { identity: { orgId }, start, may }) => {
+    reads: (id, { identity: { orgId }, start, may }, tab = 'overview') => {
       if (!may('view', 'company')) return;
       void start(companyQuery(orgId, id));
       void start(contactsByCompanyQuery(orgId, id));
+      // Only the overview shows the activity.
+      if (tab === 'overview') void start(firstPage(companyActivitiesQuery(orgId, id)));
     },
   },
   '/contacts/': {
@@ -386,6 +388,7 @@ export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAUL
       if (!may('view', 'contact')) return;
       void start(contactQuery(orgId, id));
       void start(firstPage(contactMeetingsQuery(orgId, id)));
+      void start(firstPage(contactActivitiesQuery(orgId, id)));
     },
   },
   '/views/': {
@@ -419,9 +422,10 @@ export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAUL
 function recordPage(path: string): Page | undefined {
   const base = Object.keys(RECORDS).find((start) => path.startsWith(start));
   if (!base) return undefined;
+  const [segment, tab] = path.slice(base.length).split('/');
   let id: string;
-  try { id = decodeURIComponent(path.slice(base.length).split('/')[0]); } catch { return undefined; }
-  return { feature: RECORDS[base].feature, reads: (context) => RECORDS[base].reads(id, context) };
+  try { id = decodeURIComponent(segment); } catch { return undefined; }
+  return { feature: RECORDS[base].feature, reads: (context) => RECORDS[base].reads(id, context, tab || undefined) };
 }
 
 export async function startPageFirstReads(client: QueryClient, identity: FirstReadIdentity, path: string, start: Start, params = new URLSearchParams()): Promise<void> {
