@@ -1,6 +1,6 @@
 import React, { Suspense, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload';
+import { type PreloadableLazy } from '@/src/lib/lazyWithPreload';
 import { RailDrawerContext } from './railDrawerContext';
 import type { RailProps } from './Rail';
 import { reloadOnceForChunkError } from '@/src/lib/chunkReload';
@@ -31,14 +31,15 @@ const RailFailed: React.FC<{ onRetry: (event: React.MouseEvent<HTMLButtonElement
 };
 
 type LazyRail = PreloadableLazy<React.ComponentType<RailProps>>;
+type RenderedRail = React.LazyExoticComponent<React.ComponentType<RailProps>>;
 
 /**
  * React keeps a lazy component's rejection for good. The slot therefore keeps the lazy to render per source:
  * the source itself until an import fails, then a fresh lazy over the same memoised loader (which forgets a
  * failed import). A retry and any later mount (drawer reopened, breakpoint crossed) both take the fresh one.
  */
-const current = new WeakMap<LazyRail, LazyRail>();
-const lazyFor = (source: LazyRail): LazyRail => current.get(source) ?? source;
+const current = new WeakMap<LazyRail, RenderedRail>();
+const lazyFor = (source: LazyRail): RenderedRail => current.get(source) ?? source;
 
 /** Runs when the rail has rendered. After a keyboard retry the button is gone, so focus goes to the first destination. */
 const Arrived: React.FC<{ onArrive: (sentinel: HTMLElement) => void }> = ({ onArrive }) => {
@@ -52,7 +53,7 @@ const Arrived: React.FC<{ onArrive: (sentinel: HTMLElement) => void }> = ({ onAr
  * A stale chunk (a deploy since this tab loaded) cannot succeed by retrying: Try again reloads the tab once
  * through the shared one-shot rule, never on its own, so unsaved work is never lost without a press.
  */
-class RailBoundary extends React.Component<{ source: LazyRail; props: RailProps }, { failed: boolean; Rail: LazyRail }> {
+class RailBoundary extends React.Component<{ source: LazyRail; props: RailProps }, { failed: boolean; Rail: RenderedRail }> {
   state = { failed: false, Rail: lazyFor(this.props.source) };
   private message = '';
   private refocus = false;
@@ -64,7 +65,7 @@ class RailBoundary extends React.Component<{ source: LazyRail; props: RailProps 
   componentDidCatch(error: unknown) {
     this.message = error instanceof Error ? error.message : '';
     const { source } = this.props;
-    current.set(source, lazyWithPreload(() => source.preload()));
+    current.set(source, React.lazy(source.preload));
   }
 
   private retry = (event: React.MouseEvent<HTMLButtonElement>) => {

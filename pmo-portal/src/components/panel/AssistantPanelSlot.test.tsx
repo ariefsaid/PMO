@@ -29,7 +29,8 @@ describe('AssistantPanelSlot (perf/vendor-chunk review I1)', () => {
         <AssistantPanelSlot open />
       </div>,
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent(/assistant/i);
+    // the message shows once the two automatic retries have failed too (#3332)
+    expect(await screen.findByRole('alert', undefined, { timeout: 3_000 })).toHaveTextContent(/assistant/i);
     expect(screen.getByRole('button', { name: 'shell control' })).toBeInTheDocument();
     // the stale-chunk guard sees the same failure it sees for route chunks
     await waitFor(() => expect(stale.length).toBeGreaterThan(0));
