@@ -4,7 +4,7 @@
  * bar take the toolbar's place while rows are ticked. Row behaviour is proven by the TasksTab suites.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import TasksGrid, { type TasksGridProps } from './TasksGrid';
@@ -36,7 +36,7 @@ describe('TasksGrid', () => {
     await userEvent.click(within(statuses).getByRole('button', { name: /In progress\s*1/i }));
     expect(props.onStatus).toHaveBeenCalledWith('In Progress');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search tasks' }), 'r');
-    expect(props.onSearch).toHaveBeenCalledWith('r');
+    await waitFor(() => expect(props.onSearch).toHaveBeenCalledWith('r')); // the box reports once typing settles (#2079)
     await userEvent.click(screen.getByRole('button', { name: 'Mine' }));
     expect(props.onScope).toHaveBeenCalledWith('mine');
     expect(screen.getByText('Showing 4 of 4 tasks')).toBeInTheDocument();
