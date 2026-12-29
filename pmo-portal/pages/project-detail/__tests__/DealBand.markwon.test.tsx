@@ -326,3 +326,35 @@ describe('DealBand — a transition refreshes the detail page (AC-OVERFETCH-001)
     expect(client.getQueryState(['won-deals', 'org-2'])?.isInvalidated).toBe(false);
   });
 });
+
+describe('DealBand — Confirm won moves focus to the first wrong field (#2082)', () => {
+  it('no reference: the reference is focused, tied to its message and announced', async () => {
+    renderLens();
+    await userEvent.click(screen.getByRole('button', { name: /Mark won/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Confirm won/i }));
+    const ref = screen.getByLabelText(/Customer contract reference/i);
+    await vi.waitFor(() => expect(ref).toHaveFocus());
+    expect(ref).toHaveAccessibleDescription('Customer contract reference is required');
+    expect(screen.getAllByRole('alert').map((el) => el.textContent)).toContain('Customer contract reference is required');
+    expect(repositoryTransition).not.toHaveBeenCalled();
+  });
+
+  it('only the date missing: the date is focused', async () => {
+    renderLens();
+    await userEvent.click(screen.getByRole('button', { name: /Mark won/i }));
+    await userEvent.type(screen.getByLabelText(/Customer contract reference/i), 'CPO-1');
+    await userEvent.click(screen.getByRole('button', { name: /Confirm won/i }));
+    await vi.waitFor(() => expect(screen.getByLabelText(/Contract date/i)).toHaveFocus());
+  });
+
+  it('a wrong chance elsewhere on the page does not take the focus', async () => {
+    renderLens();
+    const go = screen.getByLabelText('Chance the project proceeds (%)');
+    await userEvent.clear(go);
+    await userEvent.type(go, '150');
+    await userEvent.click(screen.getByRole('button', { name: /Mark won/i }));
+    expect(go).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /Confirm won/i }));
+    await vi.waitFor(() => expect(screen.getByLabelText(/Customer contract reference/i)).toHaveFocus());
+  });
+});

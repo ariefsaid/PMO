@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { StockLinesLoading } from '@/src/components/stock/LinesLoading';
 import { writeOffLinesReserve } from '@/src/components/stock/linesLoadingHeights';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
@@ -389,7 +390,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
 
   async function submit(post: boolean) {
     const input = validate();
-    if (!input) return;
+    if (!input) { focusFirstInvalid(); return; } // the message is at the field; nothing is sent
     setSubmitError(null);
     try {
       let id = draft?.id;
