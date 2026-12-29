@@ -41,6 +41,11 @@ export function useCrewPlacementsOn(date: string, enabled = true) {
   return useOrgQuery(['crew-members', 'on', date], () => crewRepository.placementsOn(date), { enabled });
 }
 
+/** Head count and free or busy for every crew between two days (`to` null = no end). One read for all crews; every crew write refreshes it. */
+export function useCrewAvailability(from: string, to: string | null, enabled = true) {
+  return useOrgQuery(['work-order-crews', 'availability', from, to], () => crewRepository.availability(from, to), { enabled });
+}
+
 /** The named live people only (the key holds the sorted ids, so equal sets share one read). */
 export function useCrewWorkersByIds(ids: readonly string[], enabled = true) {
   const sorted = [...new Set(ids)].sort();

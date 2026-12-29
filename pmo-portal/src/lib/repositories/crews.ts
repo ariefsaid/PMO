@@ -11,6 +11,7 @@ import { wrap } from './repositoryErrors';
 export type {
   CrewRow, CrewStandardRoleRow, CrewWorkerRow, CrewMemberRow, WorkOrderCrewRow, RosterCrew, RosterMember, RosterRole,
   WorkOrderOption, CrewInput, StandardRoleInput, CrewWorkerInput, PlacementInput, RosterInput, CrewKind, CrewWorkerRef,
+  CrewAvailability, CrewAvailabilityRow,
 } from '@/src/lib/db/crews';
 export type {
   AttendanceRowInput, AttendanceDayRow, AttendanceSource, AttendanceStatus, GenerateWeekResult, AwaitingWeekRow,
@@ -30,6 +31,7 @@ export const crewRepository = {
   allRoles: () => wrap(() => crews.listAllStandardRoles()),
   allMembers: () => wrap(() => crews.listAllCrewMembers()),
   placementsOn: (date: string) => wrap(() => crews.listCrewPlacementsOn(date)),
+  availability: (from: string, to: string | null) => wrap(() => crews.listCrewAvailability(from, to)),
   workersByIds: (ids: readonly string[]) => wrap(() => crews.listCrewWorkersByIds(ids)),
   createWorker: (input: crews.CrewWorkerInput) => wrap(() => crews.createCrewWorker(input)),
   placeNewWorker: (person: crews.CrewWorkerInput, placement: Omit<crews.PlacementInput, 'worker_id'>) =>
