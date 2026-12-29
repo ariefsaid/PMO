@@ -774,11 +774,18 @@
         "entity": "warehouse",
         "stores": "id",
         "local": "warehouseId",
-        "options": "(warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} · ${w.code}` }))",
+        "options": "pickedWarehouse ? [{ value: pickedWarehouse.id, label: `${pickedWarehouse.name} · ${pickedWarehouse.code}` }] : []",
+        "loadOptions": "loadWarehouseOptions",
+        "optionFlow": [
+          "const stores = all.filter((w) => w.kind !== 'transit').sort((a, b) => WAREHOUSE_KINDS.findIndex((k) => k === a.kind) - WAREHOUSE_KINDS.findIndex((k) => k === b.kind) || a.code.localeCompare(b.code, undefined, { numeric: true }));",
+          "return stores.map((w) => ({ value: w.id, label: w.name, description: [t(`setup.kinds.${w.kind}`), w.code, w.project_id ? sites.get(w.project_id) : undefined].filter(Boolean).join(' · ') })).filter((o) => words.every((word) => `${o.label} ${o.description}`.toLowerCase().includes(word)));",
+          "loadStoresNow.current = loadStores;",
+          "const loadWarehouseOptions = useCallback((query: string) => loadStoresNow.current(query), []);"
+        ],
         "sourceCall": "const warehouses = useStockWarehouses(false);",
         "read": [
-          "useStockOnHandPage({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}), ...(tag ? { tag } : {}), page: requestedPage, pageSize }, !belowOnly)",
-          "useStockOnHand({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero || belowOnly ? { includeZero: true } : {}) }, belowOnly)"
+          "useStockOnHandPage({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}), ...(tag ? { tag } : {}), page: requestedPage, pageSize }, !inBrowser)",
+          "useStockOnHand({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero || belowOnly ? { includeZero: true } : {}) }, inBrowser || (pagedData !== undefined && !onePage && awayOpen === true))"
         ]
       }
     }
