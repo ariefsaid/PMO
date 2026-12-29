@@ -53,7 +53,7 @@ export async function listTaskProofs(taskId: string): Promise<TaskProofRow[]> {
     .order('created_at', { ascending: false })
     .limit(PROOF_MAX_COUNT); // bounded: the DB caps live proofs at 10 per task
   if (error) throw toAppError(error);
-  return (data ?? []) as TaskProofRow[];
+  return data ?? [];
 }
 
 /**
@@ -67,7 +67,7 @@ export async function addTaskProof(taskId: string, file: File, liveCount: number
   if (taskErr) throw toAppError(taskErr);
   if (!task) throw new AppError('Task not found or you do not have permission to attach proof.', '42501');
   const proofId = crypto.randomUUID();
-  const path = buildProofPath((task as { org_id: string }).org_id, taskId, proofId, file.name);
+  const path = buildProofPath(task.org_id, taskId, proofId, file.name);
   return uploadThenRecord({
     bucket: 'task-proofs', path, file, contentType: proofMime(file),
     record: async () => {
@@ -77,7 +77,7 @@ export async function addTaskProof(taskId: string, file: File, liveCount: number
         .select()
         .single();
       if (error) throw toAppError(error);
-      return data as TaskProofRow;
+      return data;
     },
   });
 }
