@@ -776,3 +776,28 @@ it('#2445 prints the unit beside the system quantity and the variance in the lan
   await waitFor(() => expect(screen.getByTestId('system-1')).toHaveTextContent('10 sak'));
   expect(screen.getByTestId('variance-1')).toHaveTextContent('-1 sak');
 });
+
+describe('StockCount moves focus to the first wrong field (#2082)', () => {
+  it('a refused count is focused, tied to its message and announced', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /Cable 4mm · CAB/);
+    const counted = screen.getByLabelText(/^Counted/);
+    await userEvent.type(counted, 'abc');
+    await userEvent.click(screen.getByRole('button', { name: /^Post count/ }));
+    const message = 'Enter the counted quantity (0 or more, up to 3 decimals).';
+    expect((await screen.findByText(message)).closest('[role="alert"]')).not.toBeNull();
+    expect(counted).toHaveAccessibleDescription(expect.stringContaining(message));
+    await waitFor(() => expect(counted).toHaveFocus());
+  });
+
+  it('a draft without a warehouse moves focus to the warehouse', async () => {
+    renderAt('/stock/new/count', 'Admin');
+    const warehouse = await screen.findByLabelText(/^Warehouse/);
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    await waitFor(() => expect(warehouse).toHaveFocus());
+    expect(warehouse).toHaveAttribute('aria-invalid', 'true');
+  });
+});

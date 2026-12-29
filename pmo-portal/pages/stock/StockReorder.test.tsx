@@ -515,3 +515,34 @@ it('#2079 the worklist search reopens from the address and Clear all filters rem
   expect(await screen.findByRole('row', { name: /Cable 4mm/ })).toBeInTheDocument();
   expect(screen.getByTestId('location')).toHaveAttribute('data-search', '');
 });
+
+describe('StockReorder Edit in the list (#2084)', () => {
+  const levelField = () => screen.findByRole('textbox', { name: /^Reorder level/ });
+
+  it('moves focus to the first field of the form', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit level for CAB' }));
+    const field = await levelField();
+    await waitFor(() => expect(field).toHaveFocus());
+  });
+
+  it('moves focus there again when the form is already open', async () => {
+    renderPage();
+    const edit = await screen.findByRole('button', { name: 'Edit level for CAB' });
+    await userEvent.click(edit);
+    await levelField();
+    await userEvent.click(edit);
+    await waitFor(async () => expect(await levelField()).toHaveFocus());
+  });
+
+  it('moves focus there after unsaved values are discarded', async () => {
+    renderPage();
+    const edit = await screen.findByRole('button', { name: 'Edit level for CAB' });
+    await userEvent.click(edit);
+    await userEvent.type(await levelField(), '9');
+    await userEvent.click(edit);
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /discard/i }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await waitFor(async () => expect(await levelField()).toHaveFocus());
+  });
+});
