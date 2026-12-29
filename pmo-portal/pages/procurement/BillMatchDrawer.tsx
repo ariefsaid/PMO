@@ -1,4 +1,4 @@
-import { useUsers } from '@/src/hooks/useUsers';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from '@/src/components/templates/Drawer';
@@ -70,7 +70,7 @@ export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, bil
   const qty = (v: string | null) => (v === null ? '—' : formatNumberExact(Number(v)));
 
   const match = query?.data;
-  const people = useUsers({ enabled: Boolean(match?.exception) });
+  const people = useProfileNames(Boolean(match?.exception));
   const decider = people.data?.find((person) => person.id === match?.exception?.approvedBy)?.full_name;
   const canApprove = may('approve', 'billMatch', { currentUserId: currentUser?.id ?? null, record: { rental, requested_by_id: requestedById } }) && match?.status === 'held';
   const reasonTrimmed = reason.trim();

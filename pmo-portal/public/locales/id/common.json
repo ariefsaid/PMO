@@ -2068,10 +2068,7 @@
       "editTitle": "Ubah $t(common:terms.clientWorkOrder)",
       "endDate": "Tanggal selesai",
       "errors": {
-        "inclusiveTaxTooLarge": "Nilai order inclusive sudah mengandung pajaknya, jadi pajak tidak boleh lebih besar daripada nilainya sendiri",
-        "taxAmount": "Isi jumlah pajak (0 jika tidak ada pajak)",
         "titleRequired": "Judul wajib diisi",
-        "treatmentRequired": "Pilih apakah nilai order sudah termasuk pajak",
         "value": "Isi nilai order berupa angka non-negatif dengan paling banyak 2 angka desimal"
       },
       "newSubtitle": "Catat $t(common:terms.clientWorkOrder) klien terhadap kontrak proyek. Statusnya dimulai sebagai draft dan baru menyerap kontrak setelah diterbitkan.",

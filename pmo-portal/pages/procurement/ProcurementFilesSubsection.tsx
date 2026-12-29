@@ -170,6 +170,7 @@ export const ProcurementFilesSubsection: React.FC<ProcurementFilesSubsectionProp
               aria-label={t('files.attachInput', 'Attach a file')}
               disabled={uploadDisabled}
               className="sr-only"
+              tabIndex={-1}
               onChange={onPick}
             />
             <button

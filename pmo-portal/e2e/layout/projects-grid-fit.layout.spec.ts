@@ -43,7 +43,7 @@ test('Executive Projects fits its default columns and retains a manual width', a
   await page.goto('/projects?view=table');
 
   const grid = page.getByTestId('dt-table-branch');
-  const budget = grid.getByRole('columnheader', { name: '% of budget used' });
+  const budget = grid.getByRole('columnheader', { name: 'Budget used' });
   const row = grid.getByRole('row').filter({ hasText: 'Cascade Foods 6.0 MW Ground-Mount PV' });
   await expect(budget).toBeVisible({ timeout: 20_000 });
   await expect(grid.getByRole('columnheader', { name: 'PM', exact: true })).toBeVisible();

@@ -500,6 +500,7 @@
     "fromWarehouse": "Dari gudang",
     "toWarehouse": "Ke gudang",
     "warehousePlaceholder": "Pilih gudang",
+    "returnWarehouseDiffers": "Material yang dikeluarkan dari {{from}} akan dikembalikan ke {{to}}.",
     "project": "Proyek",
     "projectPlaceholder": "Pilih proyek",
     "item": "Barang",

@@ -165,3 +165,8 @@ describe('#2897 photos on a submitted site report', () => {
 });
 
 it("explains a failed site report photo open", async () => { const {repositories} = await import("@/src/lib/repositories"); vi.spyOn(repositories.dailySiteReport, "photoUrl").mockRejectedValueOnce(new TypeError("Failed to fetch")); render(<SiteReportPhotos report={report("validated")} photos={[{id: "p1", file_path: "p.jpg", kind: "paper_form"} as never]} canWrite={false} />); await userEvent.click(screen.getByRole("button", {name: "p.jpg"})); expect(await screen.findByText(/Request timed out/i)).toBeInTheDocument(); });
+
+it('#2084 the hidden photo input is no Tab stop: the visible buttons do the job', () => {
+  renderPhotos(report('draft'));
+  expect(screen.getByTestId('dsr-photo-input')).toHaveAttribute('tabindex', '-1');
+});

@@ -500,6 +500,7 @@
     "fromWarehouse": "From warehouse",
     "toWarehouse": "To warehouse",
     "warehousePlaceholder": "Choose a warehouse",
+    "returnWarehouseDiffers": "Material issued from {{from}} will go back into {{to}}.",
     "project": "Project",
     "projectPlaceholder": "Choose a project",
     "item": "Item",

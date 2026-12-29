@@ -12,6 +12,7 @@ import {
   pendingPushAfterWrite,
   type PendingPushState,
 } from '@/src/lib/adapterSeam/pendingPush';
+import { dashboardKey } from '@/src/lib/homeQueryKeys';
 import { incomingPaymentsQuery, salesInvoicesQuery } from '@/src/lib/routeQueries/projectArea';
 import { incomingPaymentQuery, salesInvoiceQuery } from '@/src/lib/routeQueries/recordDetails';
 import type { SalesInvoiceRow, IncomingPaymentRow, RevenueByProjectRow, PaidPaymentFact } from '@/src/lib/db/revenue';
@@ -214,7 +215,7 @@ export function useRevenueMutations() {
 
   const invalidateVatEligibility = () => qc.invalidateQueries({ queryKey: ['project-vat-editability'] });
 
-  const invalidate = () => {
+  const refreshInvoiceReads = () => {
     qc.invalidateQueries({ queryKey: ['salesInvoices'] });
     qc.invalidateQueries({ queryKey: ['salesInvoice'] });
     qc.invalidateQueries({ queryKey: ['incomingPayments'] });
@@ -225,6 +226,14 @@ export function useRevenueMutations() {
     qc.invalidateQueries({ queryKey: ['billing-reconciliation', orgId] });
     qc.invalidateQueries({ queryKey: ['unbilled-work-orders'] });
     qc.invalidateQueries({ queryKey: ['project-finances', orgId] });
+  };
+
+  /** After a save: Home keeps its invoice figures in its own reads, so they refresh with the menu's overdue number (#2981). */
+  const invalidate = () => {
+    refreshInvoiceReads();
+    qc.invalidateQueries({ queryKey: ['home-needs', orgId] });
+    qc.invalidateQueries({ queryKey: dashboardKey(orgId) });
+    qc.invalidateQueries({ queryKey: ['managementPack', orgId] });
   };
 
   const create = useMutation({
@@ -291,9 +300,9 @@ export function useRevenueMutations() {
       siId: string; efakturNumber: string | null; efakturDate: string | null;
     }) => repositories.revenue.setEfaktur(siId, { efakturNumber, efakturDate }),
     onSuccess: () => { invalidate(); safeTrack(() => trackJobDone('AR-3')); },
-    // A known refusal (e.g. the invoice was cancelled meanwhile) means this row is stale: refetch it.
+    // A known refusal (e.g. the invoice was cancelled meanwhile) means this row is stale: refetch it. Nothing was saved, so Home is not read.
     onError: (err) => {
-      if (efakturRefusal(err)) invalidate();
+      if (efakturRefusal(err)) refreshInvoiceReads();
     },
   });
 

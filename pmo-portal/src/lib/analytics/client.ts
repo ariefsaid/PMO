@@ -49,6 +49,68 @@ function withSdk(fn: (ph: Posthog) => void): void {
 const live = (): Posthog | null => (initialized && activeConfig?.enabled && !readOptOut() ? sdk : null);
 const isLive = (): boolean => initialized && !!activeConfig?.enabled && !readOptOut();
 
+/**
+ * The network hold (#2628). `opt_out_capturing()` stops new events only: the running library still asks
+ * for its settings, feature flags and extra scripts, and still sends events that wait in its queue. From
+ * the opt-out until an opt-in in this page, nothing it asks for leaves the browser.
+ */
+let held = false;
+let heldReleases: Array<() => void> = [];
+let flagsRefused = false;
+
+/**
+ * The library's public hook for every script tag it adds. While held, the tag goes in without an address,
+ * so the browser fetches nothing and the library keeps waiting. An opt-in gives the address back, which
+ * starts the load. (`disable_external_dependency_loading` would report a failure that is never retried.)
+ */
+function holdScript(script: HTMLScriptElement): HTMLScriptElement {
+  if (held) {
+    const src = script.src;
+    script.removeAttribute('src');
+    heldReleases.push(() => { script.src = src; });
+  }
+  return script;
+}
+
+type SdkRequest = { method?: string; url: string; callback?: (response: { statusCode: number }) => void };
+
+/**
+ * PRIVATE METHOD: `_send_request` is the one place where posthog-js 1.396.6 sends its own requests. No
+ * public setting stops the settings fallback or the waiting events, so it is wrapped here.
+ * client.optOutNetwork.realSdk.test.ts fails when an upgrade renames or removes it.
+ *
+ * While held: a GET (settings, survey list) carries only the project key, so it waits for an opt-in.
+ * Everything else carries data about the person, so it is dropped for good. The answer is a 4xx because
+ * the library retries a dropped connection but not a refusal.
+ */
+function holdRequests(ph: unknown): void {
+  const target = ph as { _send_request?: (request: SdkRequest) => void };
+  const send = target._send_request;
+  if (typeof send !== 'function') {
+    if (import.meta.env.DEV) console.warn('[analytics] posthog request method missing; an opt-out cannot hold its requests');
+    return;
+  }
+  target._send_request = (request) => {
+    if (!held) return send.call(ph, request);
+    if (request.method === 'GET') {
+      heldReleases.push(() => send.call(ph, request));
+      return;
+    }
+    if (new URL(request.url, 'https://sdk.invalid').pathname.startsWith('/flags')) flagsRefused = true;
+    request.callback?.({ statusCode: 403 });
+  };
+}
+
+/** Opted in again: start what waited, and ask for the flags a refusal left out. */
+function releaseHold(): void {
+  held = false;
+  const releases = heldReleases;
+  heldReleases = [];
+  for (const release of releases) release();
+  if (flagsRefused) withSdk((ph) => ph.reloadFeatureFlags());
+  flagsRefused = false;
+}
+
 const MAX_EXCEPTION_TEXT_LENGTH = 2000;
 
 /**
@@ -262,8 +324,8 @@ const redactUrl = (request: Record<string, unknown>) => {
  * FR-CON-002/003 (OD-OBS-2, ADR-0067). The preference is OURS, in localStorage — not the SDK's
  * internal opt-out cookie. That matters: posthog-js's own opt-out still permits its remote-config
  * fetch, so "no network request to the PostHog host" (AC-CON-003) is only true if we never call
- * `posthog.init` at all. `posthog.opt_out_capturing()` is still called so the CURRENT session stops
- * immediately, before any reload.
+ * `posthog.init` at all. In the CURRENT session, before any reload, `posthog.opt_out_capturing()` stops
+ * events and the network hold above stops every other request.
  */
 const OPT_OUT_STORAGE_KEY = 'pmo.analyticsOptOut';
 
@@ -395,7 +457,11 @@ export function buildPosthogInitOptions(config: AnalyticsConfig): Parameters<typ
     },
     before_send: redactExceptionProperties,
     disable_capture_url_hashes: true,
-    loaded: (ph) => sanitizeInitialPersonProps(ph),
+    prepare_external_dependency_script: holdScript,
+    loaded: (ph) => {
+      sanitizeInitialPersonProps(ph);
+      holdRequests(ph);
+    },
   };
 }
 
@@ -482,6 +548,7 @@ export const analyticsClient = {
     }
     // Revoke: drop everything buffered, never flush it later.
     queue = [];
+    held = true;
     if (initialized) withSdk((ph) => ph.opt_out_capturing());
   },
 
@@ -495,8 +562,10 @@ export const analyticsClient = {
     if (initialized) {
       // captureEventName:false — a billed $opt_in event tells us nothing we need.
       withSdk((ph) => ph.opt_in_capturing({ captureEventName: false }));
+      releaseHold();
       return;
     }
+    releaseHold();
     if (activeConfig) {
       doInit(activeConfig);
       // The SDK's OWN persisted opt-out is a SEPARATE key from ours and survives a fresh `init()`
@@ -662,5 +731,8 @@ export const analyticsClient = {
     loading = null;
     queue = [];
     releaseStart = null;
+    held = false;
+    heldReleases = [];
+    flagsRefused = false;
   },
 };

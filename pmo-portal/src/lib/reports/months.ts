@@ -15,6 +15,11 @@ export function addDays(iso: string, n: number): string {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
+/** The first of the month holding an ISO day. It cuts text and checks nothing; use `monthInputToIso` for typed input. */
+export function monthStart(day: string): string {
+  return `${day.slice(0, 7)}-01`;
+}
+
 export function addMonths(month: string, n: number): string {
   const [y, m] = parts(month);
   return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10);

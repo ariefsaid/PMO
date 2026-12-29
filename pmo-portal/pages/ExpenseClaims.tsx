@@ -113,7 +113,6 @@ const ExpenseClaims: React.FC = () => {
   return (
     <ListPage
       title={t('expenses.title', 'Expenses')}
-      count={total ?? rows?.length}
       primaryAction={
         canCreate && (
           <Link to="/expenses/new" className={buttonClasses('primary')}>
@@ -159,7 +158,6 @@ const ExpenseClaims: React.FC = () => {
         options: groupOptions.map((option) => ({ ...option, label: `${t('ui:listPage.groupBy', 'Group by')}: ${option.label}` })),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={!isPending && !listFailed ? { shown: rows?.length ?? 0, total: total ?? rows?.length ?? 0 } : undefined}
       exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
       {isPending && <ListState variant="loading" shape="table" columns={6} rows={6} />}

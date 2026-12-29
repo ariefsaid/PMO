@@ -115,7 +115,7 @@
   },
   "columns": {
     "budgetUsed": "Anggaran terpakai",
-    "budgetUsedShare": "% anggaran terpakai",
+    "budgetUsedShare": "% anggaran",
     "contractWithBasis": "Kontrak ({{basis}})",
     "spent": "Terpakai",
     "valueAwaiting": "Menunggu konfirmasi"

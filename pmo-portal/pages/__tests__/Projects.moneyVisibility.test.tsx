@@ -311,7 +311,7 @@ describe('Projects persona money visibility — contract figure gated on the sha
     renderPage('Project Manager');
     // #3710: Progress and Budget used stay on the table when no project has a figure, so the download has them too.
     expect(screen.getByRole('columnheader', { name: 'Progress' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: '% of budget used' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Budget used' })).toBeInTheDocument();
     const ws = await exportWorkbook();
     expect(headersOf(ws)).toEqual(expect.arrayContaining(['Progress', 'Budget used']));
   });
@@ -319,7 +319,7 @@ describe('Projects persona money visibility — contract figure gated on the sha
   it('gives an Engineer no Budget used column on the table or in the export', async () => {
     projectMoneyState.data = undefined;
     renderPage('Engineer');
-    expect(screen.queryByRole('columnheader', { name: '% of budget used' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Budget used' })).not.toBeInTheDocument();
     const ws = await exportWorkbook();
     expect(headersOf(ws)).not.toContain('Budget used');
   });

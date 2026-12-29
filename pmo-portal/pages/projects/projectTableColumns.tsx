@@ -41,6 +41,9 @@ interface ProjectTableColumnInputs {
   t: TFunction;
 }
 
+/** Two rupiah columns take the width at 1440, so the bars stay short and the percentages stay whole. */
+const SHORT_BAR = 'min-w-0 [&_[data-slot=progress]]:min-w-7';
+
 export function projectTableColumns({ filtered, availability, healthPending = false, deliverySummary, deliveryPending, deliveryError, projectMoney,
   moneyPending, moneyError, canViewMoney, isAtRiskActual, isOverBudget = () => false, lateDays = () => null,
   viewerId, onOpen, onPrefetch, t }: ProjectTableColumnInputs) {
@@ -333,7 +336,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       keepWhenBlank: true,
       kind: 'percent',
       size: 132,
-      minSize: 108,
+      minSize: 96,
       maxSize: 160,
       sortValue: (p) => (deliveryError || deliveryPending ? null : deliverySummary?.[p.id]?.deliveryPct ?? null),
       exportValue: (p) => deliveryError || deliveryPending || deliverySummary?.[p.id]?.deliveryPct == null ? '' : Math.round(deliverySummary[p.id].deliveryPct!),
@@ -352,14 +355,14 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         const roundedDelivery = Math.round(summary.deliveryPct);
         return (
           <div className="flex flex-col gap-0.5">
-            <ProgressBar value={roundedDelivery} showValue compact tone={roundedDelivery >= 100 ? 'success' : 'primary'} aria-label={t('projects.card.deliveryPercent', 'Delivery {{percent}}%', { percent: roundedDelivery })} />
+            <ProgressBar value={roundedDelivery} showValue compact className={SHORT_BAR} tone={roundedDelivery >= 100 ? 'success' : 'primary'} aria-label={t('projects.card.deliveryPercent', 'Delivery {{percent}}%', { percent: roundedDelivery })} />
           </div>
         );
       },
     },
     {
       key: 'budget-used',
-      label: t('projects:columns.budgetUsedShare', '% of budget used'),
+      label: t('projects:columns.budgetUsedShare', 'Budget used'),
       sortValue: (p) => {
         const value = budgetExport(p);
         return typeof value === 'number' ? value : null;
@@ -367,10 +370,10 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       exportValue: budgetExport,
       // The header names the denominator: a share of budget, not of the Contract beside it.
       keepWhenBlank: budgetRead,
-      header: <span tabIndex={0} className="whitespace-nowrap" title={t('projects:budgetUsedHelp', 'Spent as a share of budget, before tax')}>{t('projects:columns.budgetUsedShare', '% of budget used')}</span>,
+      header: <span tabIndex={0} className="whitespace-nowrap" title={t('projects:budgetUsedHelp', 'Spent as a share of budget, before tax')}>{t('projects:columns.budgetUsedShare', 'Budget used')}</span>,
       kind: 'percent',
       size: 176,
-      minSize: 128,
+      minSize: 96,
       maxSize: 320,
       cell: (p) => {
         if (moneyPending) return <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-sm text-muted-foreground">…</span>;
@@ -385,7 +388,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         return (
           <div title={budgetTitle(p)}>
 
-            <ProgressBar value={percent} showValue compact tone={atRisk ? 'destructive' : percent >= 70 ? 'warning' : undefined} aria-label={t('uxs02.budgetUsed', '{{percent}}% of Active budget before tax', { percent })} />
+            <ProgressBar value={percent} showValue compact className={SHORT_BAR} tone={atRisk ? 'destructive' : percent >= 70 ? 'warning' : undefined} aria-label={t('uxs02.budgetUsed', '{{percent}}% of Active budget before tax', { percent })} />
           </div>
         );
       },

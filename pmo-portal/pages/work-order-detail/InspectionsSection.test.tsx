@@ -269,3 +269,9 @@ describe('#3562 the estimate is entered in the governing currency, never typed',
     expect(h.mutations.create.mutate).not.toHaveBeenCalled();
   });
 });
+
+it('#2084 the hidden report file input is no Tab stop: the visible button does the job', () => {
+  h.list.data = [insp({ status: 'executed' })];
+  render(<InspectionsSection workOrderId="wo" />);
+  expect(screen.getByTestId('inspection-file-input')).toHaveAttribute('tabindex', '-1');
+});

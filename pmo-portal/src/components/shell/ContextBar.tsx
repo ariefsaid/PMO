@@ -63,8 +63,9 @@ export const ContextBar: React.FC<ContextBarProps> = React.memo(function Context
         <span className="cmdk-label flex-1 text-left max-[1101px]:hidden">
           {t('shell.contextBar.searchPlaceholder', 'Search or jump to…')}
         </span>
-        <span className="cmdk-kbd rounded-[5px] border border-border bg-secondary px-1.5 py-px text-support font-semibold max-[1101px]:hidden">
-          ⌘K
+        {/* Every Apple browser names "Mac OS X", iPhone and iPad included. */}
+        <span className="cmdk-kbd rounded-[5px] border border-border bg-secondary px-1.5 py-px text-support font-semibold whitespace-nowrap max-[1101px]:hidden">
+          {/Mac OS X/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}
         </span>
       </button>
 

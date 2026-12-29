@@ -3,7 +3,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useExport } from '@/src/components/export';
-import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { classifyMutationError, isGenericHeadline } from '@/src/lib/classifyMutationError';
 
 import { type Column } from '@/src/components/templates/table';
 export function ProjectsExportButton<Row>({ prepare, disabled, entity, label, onExport }: {
@@ -24,7 +24,7 @@ export function ProjectsExportButton<Row>({ prepare, disabled, entity, label, on
       onExport();
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
-      toast(headline === 'Update failed' ? 'Export failed' : headline, detail, 'warning');
+      toast(isGenericHeadline(headline) ? 'Export failed' : headline, detail, 'warning');
     } finally {
       setLoading(false);
     }

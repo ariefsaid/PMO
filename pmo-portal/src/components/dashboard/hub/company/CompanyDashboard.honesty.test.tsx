@@ -475,6 +475,12 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     expect(within(suppliers).queryByRole('img')).toBeNull();
   });
 
+  it('#2431 with no projects the Projects off track link names no count', () => {
+    localStorage.setItem('home-layout', 'focused');
+    renderExec();
+    expect(within(screen.getByTestId('project-rows')).getByRole('link')).toHaveTextContent(/^All projects$/);
+  });
+
   it('Project health links to all projects without restating a count it does not share', async () => {
     renderExec();
     const link = within((await screen.findByTestId('project-health'))).getByRole('link', { name: /All projects/ });

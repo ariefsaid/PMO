@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { toAppError } from '@/src/lib/appError';
-import { classifyMutationError, isPostgresAuthored42501, type ClassifyContext } from '@/src/lib/classifyMutationError';
+import { classifyMutationError, isGenericHeadline, isPostgresAuthored42501, type ClassifyContext } from '@/src/lib/classifyMutationError';
 import { refusalLine } from '@/src/lib/refusals';
 
 /** Codes the classifier has no headline for, but whose sentence the app's own database functions write. */
@@ -41,6 +41,6 @@ export function useSaveErrorLine(): (err: unknown, opts?: SaveErrorOptions) => s
       return t('ui:saveError.failed', 'The change did not go through. Try again. If it fails again, ask an administrator for help.');
     }
     const reason = detail.charAt(0).toUpperCase() + detail.slice(1);
-    return headline === 'Update failed' ? reason : refusalLine({ headline, detail: reason });
+    return isGenericHeadline(headline) ? reason : refusalLine({ headline, detail: reason });
   };
 }

@@ -29,9 +29,10 @@ import {
   dropOrg,
 } from './_ecaHelpers';
 import { runFullSweep } from './_sweepHelpers';
+import { laneIncomplete } from './_laneSettings';
 
 if (FUNCTIONS_URL && !READY) {
-  throw new Error('AC-ECX-040: the served lane is up but its disposable ERP fixture env is incomplete: never a silent skip.');
+  throw new Error(laneIncomplete('AC-ECX-040'));
 }
 test.skip(!READY, 'AC-ECX-040 requires the served lane and the prepared ERPNext bed.');
 test.setTimeout(600_000);

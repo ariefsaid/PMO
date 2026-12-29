@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
-import { FormSection, FieldError } from '@/src/components/blocks/form';
+import { FormSection } from '@/src/components/blocks/form';
 import { Combobox } from '@/src/components/blocks/fields';
 import { ListState } from '@/src/components/blocks/ListState';
 
@@ -93,6 +93,8 @@ export const ErpCompanyModal: React.FC<ErpCompanyModalProps> = ({
           </div>
         ) : (
           <Combobox searchSurface="erp-company-picker" module="administration"
+            id="company-select"
+            error={error}
             label={t('integrations.organization.readiness.erpActivation.companyLabel', 'Company')}
             value={selectedCompany}
             onChange={(value) => {
@@ -108,11 +110,6 @@ export const ErpCompanyModal: React.FC<ErpCompanyModalProps> = ({
           />
         )}
       </FormSection>
-      {error && (
-        <FieldError id="company-select-error">
-          {error}
-        </FieldError>
-      )}
     </EntityFormModal>
   );
 };

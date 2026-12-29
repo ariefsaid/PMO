@@ -213,7 +213,7 @@ export const PMDashboard: React.FC = () => {
       holdClass="min-h-[378px] max-[899px]:min-h-[706px]"
       onRetry={() => void projectsQuery.refetch()}
       footer={budgetUseStatus}
-      allLink={{ to: projectsHref(userId), label: projectsPending || projectsError ? t('home.allProjectsBare', 'All projects') : t('home.allMine', 'All {{count}} projects', { count: projects.length }) }}
+      allLink={{ to: projectsHref(userId), label: projectsPending || projectsError || projects.length === 0 ? t('home.allProjectsBare', 'All projects') : t('home.allMine', 'All {{count}} projects', { count: projects.length }) }}
       emptyLabel={t('hub.pm.noProjects', 'No delivery projects assigned to you yet')}
       testId="pm-projects"
       deliveryPending={deliveryQuery.isPending && projects.length > 0}

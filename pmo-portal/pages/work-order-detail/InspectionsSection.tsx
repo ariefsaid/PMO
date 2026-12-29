@@ -168,7 +168,7 @@ const InspectionCard: React.FC<CardProps> = ({ inspection: i, costs, costsUnavai
       )}
       {(i.status === 'executed' || i.status === 'reported') && !filesUnavailable && mayAttach && liveFiles.length < INSPECTION_FILE_MAX_COUNT && (
         <div className="flex flex-wrap items-end gap-2">
-          <input ref={fileRef} type="file" accept={INSPECTION_FILE_ALLOWED_MIME.join(',')} className="sr-only"
+          <input ref={fileRef} type="file" accept={INSPECTION_FILE_ALLOWED_MIME.join(',')} className="sr-only" tabIndex={-1}
             aria-label={t('inspections.fileInput', 'Report file')} data-testid="inspection-file-input" onChange={onPick} />
           <Button type="button" size="sm" variant="outline" disabled={m.addFile.isPending} onClick={() => fileRef.current?.click()}>
             {t('inspections.attach', 'Attach report')}

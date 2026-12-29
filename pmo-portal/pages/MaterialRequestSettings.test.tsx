@@ -33,6 +33,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useUsageThresholds', () => ({ useUsageThresholds: () => ({ thresholds: { pct1: null, pct2: null }, isPending: false, isError: false, reload: vi.fn() }) }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: h.users }) }));
 vi.mock('@/src/hooks/useUsers', () => ({
   useUsers: () => ({ data: h.users }),
 }));

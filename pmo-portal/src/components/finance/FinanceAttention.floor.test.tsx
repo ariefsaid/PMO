@@ -1,6 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router';
+import i18next from 'i18next';
+import idFinanceHub from '../../../public/locales/id/financeHub.json';
+import { getActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 import { FinanceAttention } from './FinanceAttention';
 
@@ -100,6 +103,32 @@ describe('Finance attention floor controls', () => {
     for (const name of ['Client · invoice', 'Project', 'Due', 'Overdue', 'Outstanding', 'Invoice total']) expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
     expect(screen.getByText(/104 days/)).toHaveClass('text-destructive-text');
     expect(screen.getByText(/20 days/)).not.toHaveClass('text-destructive-text');
+  });
+
+  it.each([['desktop', false], ['phone', true]])('#3256 in Indonesian on %s, an invoice read without its tax shows its balance and no NaN in text or title', async (_width, narrow) => {
+    // The phone card carries the gross in a title; the desktop table carries it in a column.
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches: narrow === media.includes('max-width'), media, addEventListener() {}, removeEventListener() {} }));
+    const previous = getActiveLocale();
+    i18next.addResourceBundle('id', 'financeHub', idFinanceHub, true, true);
+    await act(async () => { await i18next.changeLanguage('id'); });
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });
+    try {
+      const withoutTax = { ...invoice('104'), tax_amount: undefined, tax_treatment: undefined } as unknown as ReturnType<typeof invoice>;
+      const known = { ...invoice('20'), tax_treatment: 'exclusive' };
+      mount({ ...emptyPosition, overdue: [{ invoice: withoutTax, daysOverdue: 104, outstanding: 62_500_000 }, { invoice: known, daysOverdue: 20, outstanding: 12_500_000 }], overdueTotals: { IDR: 75_000_000 }, receivablesCount: 2 });
+      const titles = [...document.querySelectorAll('[title]')].map((node) => node.getAttribute('title') ?? '');
+      expect(document.body.textContent).toMatch(/Rp\s?625/);
+      // The invoice with its tax still states its gross, so the test reads the place the fault was in.
+      const grossPlaces = narrow ? titles : [document.body.textContent ?? ''];
+      expect(grossPlaces.some((text) => (narrow ? /dari Rp\s?1\.220\.000/ : /Rp\s?1\.220\.000/).test(text))).toBe(true);
+      expect(document.body.textContent).not.toContain('NaN');
+      expect(titles.filter((title) => title.includes('NaN'))).toEqual([]);
+    } finally {
+      cleanup();
+      vi.unstubAllGlobals();
+      setActiveLocale(previous);
+      await act(async () => { await i18next.changeLanguage('en'); });
+    }
   });
 
   it('floor: Show all overdue opens the overdue invoice list', () => {

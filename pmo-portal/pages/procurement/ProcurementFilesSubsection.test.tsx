@@ -219,3 +219,8 @@ describe('AC-PF-013 ProcurementFilesSubsection list + archive confirm', () => {
     expect(hookState.toast).toHaveBeenCalledWith(expect.any(String), expect.anything(), 'warning');
   });
 });
+
+it('#2084 the hidden file input is no Tab stop: the visible button does the job', () => {
+  renderSub();
+  expect(screen.getByLabelText('Attach a file')).toHaveAttribute('tabindex', '-1');
+});

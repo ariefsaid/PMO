@@ -30,7 +30,7 @@ import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import { isDownStatus, type EquipmentStatus } from '@/src/lib/equipmentMetrics';
 import { statusLabel } from './equipmentStatusLabels';
 import { EquipmentNavigation } from './EquipmentNavigation';
-import { useUsers } from '@/src/hooks/useUsers';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { type EquipmentAssetRow, type EquipmentUsageWithRejecter as EquipmentUsageRow, type UsageInput } from '@/src/lib/db/equipment';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatDay, formatNumberMax2, formatWeekdayDay, normalizeTypedDecimal } from '@/src/lib/format';
@@ -158,7 +158,7 @@ const EquipmentUsagePage: React.FC = () => {
   const assetsQ = useEquipmentAssetPages();
   const usageQ = useEquipmentUsage({ from: weekStart, to: weekEnd, ...(assetFilter ? { assetId: assetFilter } : {}) });
   const projectsQ = useProjectPickerOptions();
-  const usersQ = useUsers();
+  const usersQ = useProfileNames();
   const save = useSaveUsage();
   const transition = useTransitionUsage();
   const weekTransition = useTransitionUsage({ deferInvalidate: true });
