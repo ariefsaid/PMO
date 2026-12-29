@@ -57,7 +57,7 @@
       "route": "/finance/reports",
       "role": "executive",
       "first": 10,
-      "total": 19,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -65,7 +65,7 @@
       "route": "/finance/reports",
       "role": "admin",
       "first": 10,
-      "total": 19,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -225,7 +225,7 @@
       "route": "/finance/reports",
       "role": "finance",
       "first": 10,
-      "total": 19,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },

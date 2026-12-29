@@ -77,6 +77,8 @@ Observer and drawer-action regression proof: `node --test scripts/perf/first-con
 
 `docs/perf/read-budget.json` records the measured first-screen and whole-screen data reads for
 all 563 openable role-route pairs from the 29 November sweep. Targets are 8 first / 15 total.
+The total of `/finance/reports` for executive, admin and finance was lowered by two on 29 December 2026 (#3356),
+because one read replaced three. That lower total has not been measured. The next sweep confirms it.
 The first phase ends when route content first appears; another card may still be loading or show a settled error. A browser
 mutation observer snapshots started reads at that instant, before background reads settle.
 The total phase waits for 800 ms of data quiet and scrolls every rendered scroll container to the bottom, skipping elements under two pixels high.
