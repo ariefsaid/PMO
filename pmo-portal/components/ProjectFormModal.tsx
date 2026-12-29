@@ -22,7 +22,8 @@ import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
-import { PageHeader } from '@/src/components/templates/PageHeader';
+import { CreateShell } from '@/src/components/templates/CreateShell';
+import { Card, CardPad } from '@/src/components/blocks/Card';
 import { FormSection, FormGrid, FormBar, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
 import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { isStaleRefusal } from '@/src/lib/staleRefusal';
@@ -217,6 +218,8 @@ export interface ProjectFormModalProps {
    * instead of a dialog; `onClose` is then the Cancel action and the host owns the unsaved guard.
    */
   variant?: 'modal' | 'page';
+  /** The parent the page's back link names (`page` only); the link leaves through `onClose`. */
+  backLabel?: string;
   /** The viewer's organisation lists leads in Sales Pipeline, so the stage field says where each kind of project appears. */
   leadsInPipeline?: boolean;
   /** Reports whether the form holds unsaved entries (host guards leaving). */
@@ -231,6 +234,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   onSave,
   onError,
   variant = 'modal',
+  backLabel,
   leadsInPipeline = false,
   onDirtyChange,
 }) => {
@@ -974,10 +978,14 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   ) : null;
 
   if (variant === 'page') {
-    return (<>
+    return (
+      <CreateShell
+        backLabel={backLabel ?? t('projectDetail.backToProjects', 'Projects')}
+        onBack={onClose}
+        title={isEdit ? t('projectForm.title.edit', 'Edit project') : t('projectForm.title.create', 'New project')}
+      >
       {/* The form checks its own values in the person's language; the browser's own check would stop the press first. */}
-      <form onSubmit={handleSubmit} noValidate className="mx-auto w-full max-w-[880px] pb-24 sm:pb-0">
-        <PageHeader title={isEdit ? t('projectForm.title.edit', 'Edit project') : t('projectForm.title.create', 'New project')} />
+      <form onSubmit={handleSubmit} noValidate>
         {refusal && (
           <StatusNotice ref={refusalRef} tabIndex={-1} tone="error" density="roomy" layout="row" role="alert" className="mb-4 scroll-mt-20" data-testid="project-create-refused">
             <Icon name="alert" className="mt-0.5 size-5 shrink-0" />
@@ -987,7 +995,8 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             </p>
           </StatusNotice>
         )}
-        <div className="rounded-lg border border-border bg-card px-5 py-4">
+        <Card>
+          <CardPad>
           {errorSummary.length > 0 && form.hasAttemptedSubmit && (
             <div role="alert" className="mb-4 text-sm text-destructive-text">
               {errorSummary.map((item) => (
@@ -996,9 +1005,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             </div>
           )}
           {fields}
-        </div>
+          </CardPad>
+        </Card>
         <FormBar
-          className="mt-3"
           submitLabel={submitLabel}
           cancelLabel={t('entityForm.cancel', 'Cancel')}
           onCancel={onClose}
@@ -1008,7 +1017,8 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
         />
       </form>
       {newCompany}
-    </>);
+      </CreateShell>
+    );
   }
 
   return (<>

@@ -21,7 +21,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FormBar, FormErrorStrip } from '@/src/components/blocks/form';
-import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
+import { CreateShell } from '@/src/components/templates/CreateShell';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useOrgFxContext } from '@/src/hooks/useOrgFxContext';
@@ -295,7 +295,8 @@ const MaterialRequestNewPage: React.FC = () => {
 
   const cancelTarget = requestId ? `/material-requests/${requestId}` : '/material-requests';
   return (
-    <div className="pb-24 sm:pb-8">
+    <CreateShell title={requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}
+      backLabel={req ? req.number : t('form.back', 'Material requests')} onBack={() => guardLeave(() => navigate(cancelTarget))}>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
       {restoredAt !== null && (
         <StatusNotice tone="neutral" foreground layout="row" role="status" className="mb-4 items-center justify-between" data-testid="mrq-restored">
@@ -308,8 +309,7 @@ const MaterialRequestNewPage: React.FC = () => {
           title={t('form.returnedTitle', 'Sent back to you')} reason={<span className="break-words">{returnedReason}</span>} />
       )}
       <form onKeyDown={preventImplicitApproval} onSubmit={(e) => { e.preventDefault(); if (!busy && !barReason) void save(true); }} noValidate>
-    <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
-      <FormCardTitle>{requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}</FormCardTitle>
+    <Card><CardPad>
       <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0 space-y-4">
         <ProjectSearchField label={t('form.project', 'Project')} required inlineOnPhone value={projectId} selected={pickedProject}
@@ -456,8 +456,8 @@ const MaterialRequestNewPage: React.FC = () => {
         <TextArea label={t('form.note', 'Note (optional)')} rows={2} value={note} onChange={setNote} />
         </div>
       </div>
-    </div>
-      <FormBar placement="card"
+    </CardPad></Card>
+      <FormBar
           submitLabel={t('form.submit', 'Send for approval')}
           onCancel={() => guardLeave(() => navigate(cancelTarget))}
           disabled={busy || Boolean(barReason)}
@@ -465,10 +465,9 @@ const MaterialRequestNewPage: React.FC = () => {
           reason={barReason}
           extraActions={<Button type="button" variant="outline" disabled={busy} onClick={() => void save(false)}>{t('form.saveDraft', 'Save draft')}</Button>}
         />
-    </div>
       </form>
       <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); leave?.(); }} />
-    </div>
+    </CreateShell>
   );
 };
 export default MaterialRequestNewPage;

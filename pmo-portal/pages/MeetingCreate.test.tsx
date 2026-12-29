@@ -5,6 +5,7 @@ import { Link, MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { zonedDatetimeLocalToInstant } from '@/src/lib/format';
+import { expectCreateShell, parentCrumb, renderTopBar } from '@/src/test/createShell';
 
 const { mutations, permission, projectSearch, editorConfig, editorSuspend } = vi.hoisted(() => ({
   permission: { allowed: true },
@@ -597,5 +598,32 @@ describe('AC-MTG-060 — Save button stability while lazy MinutesEditor loads', 
 
     editorSuspend.promise = null;
     await act(async () => { releaseEditor(); });
+  });
+});
+
+describe('New meeting in the create shell (#2447)', () => {
+  it('has one title above the panel, one phone back link and the bar at the window foot', () => {
+    renderPage();
+    expectCreateShell('New meeting', 'Back to Meetings');
+  });
+
+  it('Cancel on a dirty form asks before it leaves', async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/Title/), 'Unsaved meeting');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+    expect(screen.getByTestId('path')).toHaveTextContent('/meetings/new');
+  });
+
+  it('the top-bar parent link asks before it drops a dirty form', async () => {
+    const toParent = vi.fn();
+    renderTopBar('/meetings/new', toParent);
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/Title/), 'Unsaved meeting');
+    await userEvent.click(parentCrumb());
+    expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+    expect(toParent).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(toParent).toHaveBeenCalledWith('/meetings');
   });
 });

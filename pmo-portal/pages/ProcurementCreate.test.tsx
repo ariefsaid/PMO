@@ -12,6 +12,7 @@ import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import ProcurementCreate from './ProcurementCreate';
 import { ProcurementError } from '@/src/lib/db/procurementLifecycle';
+import { expectCreateShell, parentCrumb, renderTopBar } from '@/src/test/createShell';
 import { financeTestI18n, financeTestI18nReady } from '@/test/financeI18nTestInstance';
 
 const workOrders = vi.hoisted(() => ({ data: [] as unknown[] }));
@@ -324,7 +325,7 @@ describe('AC-PROC1 one-page request creation', () => {
     expect(cancel.className).toContain('hover:bg-muted');
     // DOM order: Cancel precedes the primary, so the primary is first from the right.
     expect(cancel.compareDocumentPosition(saves[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const header = screen.getByRole('heading', { name: /new procurement/i }).closest('header');
+    const header = screen.getByRole('heading', { name: /new procurement/i }).closest('[data-testid="page-header"]');
     expect(header).not.toBeNull();
     expect(within(header as HTMLElement).getAllByRole('button')).toHaveLength(1);
     expect(within(header as HTMLElement).getByRole('button', { name: 'Change type' })).toBeVisible();
@@ -386,7 +387,7 @@ describe('AC-PROC1 one-page request creation', () => {
   it('keeps a Procurement exit alongside the type-change control for capture roles', () => {
     renderCreate();
     expect(screen.getByRole('button', { name: 'Back to Procurement' })).toBeVisible();
-    const header = screen.getByRole('heading', { name: /new procurement/i }).closest('header');
+    const header = screen.getByRole('heading', { name: /new procurement/i }).closest('[data-testid="page-header"]');
     expect(within(header as HTMLElement).getByRole('button', { name: 'Change type' })).toBeVisible();
   });
 
@@ -928,5 +929,34 @@ describe('ProcurementCreate landmarks (#1339)', () => {
   ])('adds no second main landmark on the %s view', (_view, path, allowed) => {
     mocks.canCreate = allowed;
     expect(mainCount(path)).toBe(1);
+  });
+});
+
+describe('New procurement in the create shell (#2447)', () => {
+  beforeEach(() => { vi.clearAllMocks(); mocks.canCreate = true; mocks.realRole = 'Admin'; });
+
+  it('has one title above the panels, one phone back link and the bar at the window foot', () => {
+    renderCreate();
+    expectCreateShell('New procurement', 'Back to Procurement');
+    expect(within(screen.getByTestId('page-header')).getByRole('button', { name: 'Change type' })).toBeInTheDocument();
+  });
+
+  it('the type step uses the same back link and keeps its own heading, with no title row', () => {
+    renderCreate('/procurement/new');
+    expect(screen.getByTestId('create-shell')).toContainElement(screen.getByRole('heading', { name: 'What do you have?' }));
+    expect(screen.queryByTestId('page-header')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back to Procurement' }).parentElement).toHaveClass('hidden', 'max-[1100px]:flex');
+  });
+
+  it('the top-bar parent link asks before it drops a dirty form', async () => {
+    const toParent = vi.fn();
+    renderTopBar('/procurement/new', toParent);
+    renderCreate();
+    fireEvent.change(screen.getByLabelText(/^title/i), { target: { value: 'Pipes' } });
+    fireEvent.click(parentCrumb());
+    expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+    expect(toParent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(toParent).toHaveBeenCalledWith('/procurement');
   });
 });
