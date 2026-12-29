@@ -133,9 +133,22 @@ vi.mock('./work-order-detail/MaterialIndex', () => ({
   MaterialIndex: (p: { workOrderId: string; showStock: boolean; showClient: boolean }) => <div data-testid="material-index-stub">{`${p.workOrderId}|${p.showStock}|${p.showClient}`}</div>,
 }));
 vi.mock('./work-order-detail/WorkOrderEquipmentSection', () => ({
-  WorkOrderEquipmentSection: (p: { workOrderId: string; workOrderStatus: string }) =>
-    <div data-testid="wo-equipment-stub">{`${p.workOrderId}|${p.workOrderStatus}`}</div>,
+  WorkOrderEquipmentSection: (p: { workOrderId: string; workOrderStatus: string; costHref?: string | null }) =>
+    <div data-testid="wo-equipment-stub" data-cost-href={p.costHref ?? 'none'}>{`${p.workOrderId}|${p.workOrderStatus}`}</div>,
 }));
+// #3873: this page owns the order of the cost blocks; the daily target and the revenue plan have their own tests.
+const revenuePlan = vi.hoisted(() => ({ on: false, mounts: 0 }));
+vi.mock('./work-order-detail/DailyTargetGate', async () => {
+  const React = await import('react');
+  const { usePlanFigureReport } = await import('./work-order-detail/PlanFiguresContext');
+  const Card = () => {
+    React.useState(() => ++revenuePlan.mounts);
+    usePlanFigureReport('daily', [{ key: 'targetMonth', label: 'Daily target this month', value: '1', caption: '', state: 'value' }], () => undefined);
+    return <div data-testid="wo-page-daily-target" />;
+  };
+  return { DailyTargetGate: () => revenuePlan.on ? <Card /> : null };
+});
+vi.mock('./work-order-detail/RevenuePlanGate', () => ({ RevenuePlanGate: () => revenuePlan.on ? <div data-testid="wo-page-revenue-plan" /> : null }));
 vi.mock('./project-detail/WorkOrderCostVariations', () => ({
   WorkOrderCostVariations: ({ workOrderId }: { workOrderId: string }) => <div data-testid="wo-cost-variations-stub">{workOrderId}</div>,
 }));
@@ -227,6 +240,7 @@ const openArea = async (name: RegExp) => {
 };
 
 beforeEach(async () => {
+  revenuePlan.on = false; revenuePlan.mounts = 0;
   h.liveCost = false; h.showRealPerformance = false; h.performanceAllowed = true; h.viewerId = 'u-finance'; h.role = 'Finance'; h.orgId = undefined;
   delayedSurvey.pending = false;
   delayedCheckpoint.pending = false;
@@ -1528,4 +1542,71 @@ it('prefetches the right bundle after the module gate settles during a hover', a
     await openArea(/^Cost and plan/);
     expect(rpc).toHaveBeenCalledTimes(1);
   } finally { plan.mockRestore(); rpc.mockRestore(); }
+});
+
+describe('#3873 the daily target and the machine days are close at hand', () => {
+  const loadCost = async () => {
+    const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
+    const workOrders = [{ id: 'w1', woNumber: 'WO-1', title: 'One', status: 'Issued', currency: 'IDR', revenue: '100.00', revenueComplete: true }];
+    const usage = (id: string, reference: string, quantity: number) => ({ ...ln('equipment_usage', id, null), reference, quantity, quantityUnit: 'hours', currency: 'IDR', amount: '10.00', reason: 'counted', personId: null });
+    const lines = [usage('eq1', 'Welder', 8), usage('eq2', 'Welder', 6), usage('eq3', 'Crane', 5)];
+    h.pva = q({ workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines, plans: [], split: null, restricted: false } as never) });
+    h.lines = q({ equipment_usage: lines });
+    h.links = q({ 'equipment_usage:eq1': '/equipment/assets/a', 'equipment_usage:eq2': '/equipment/assets/a', 'equipment_usage:eq3': '/equipment/assets/b' });
+  };
+  const order = () => [...screen.getByTestId('wo-area-cost').querySelectorAll('[data-testid]')].map((el) => el.getAttribute('data-testid'))
+    .filter((id) => ['wo-cost-figures', 'wo-plan-figures', 'wo-page-daily-target', 'wo-page-pva-categories', 'wo-page-revenue-plan', 'wo-cost-variations-stub'].includes(id!));
+
+  it('puts the plan strip and the daily target between the cost figures and the cost by category', async () => {
+    revenuePlan.on = true;
+    await loadCost();
+    await renderPage('cost');
+    await screen.findByTestId('wo-plan-figures');
+    expect(order()).toEqual(['wo-cost-figures', 'wo-plan-figures', 'wo-page-daily-target', 'wo-page-pva-categories', 'wo-page-revenue-plan', 'wo-cost-variations-stub']);
+  });
+  it('reads as before when the organisation has no revenue plan', async () => {
+    await loadCost();
+    await renderPage('cost');
+    await screen.findByTestId('wo-page-pva-categories');
+    expect(order()).toEqual(['wo-cost-figures', 'wo-page-pva-categories', 'wo-cost-variations-stub']);
+  });
+  it('keeps the daily target while the cost read is still running, failed, or closed to the role', async () => {
+    revenuePlan.on = true;
+    const loading = await renderPage('cost');
+    expect(await screen.findByTestId('wo-page-daily-target')).toBeInTheDocument();
+    loading.unmount();
+    h.pva = q(undefined, { isError: true });
+    const failed = await renderPage('cost');
+    expect(await screen.findByTestId('wo-page-daily-target')).toBeInTheDocument();
+    failed.unmount();
+    priceVisibility.visible = false; h.canBilling = false;
+    await renderPage('cost');
+    expect(await screen.findByTestId('wo-page-daily-target')).toBeInTheDocument();
+  });
+  it('gives the equipment section the cost address only when the role sees cost and plan', async () => {
+    const view = await renderPage('material');
+    expect((await screen.findByTestId('wo-equipment-stub')).dataset.costHref).toBe('/work-orders/w1/cost');
+    view.unmount();
+    h.canBilling = false; h.stock = true;
+    await renderPage('material');
+    expect((await screen.findByTestId('wo-equipment-stub')).dataset.costHref).toBe('none');
+  });
+  it('?machine= opens the cost list on that machine, with its total, and "Show all costs" still clears it', async () => {
+    await loadCost();
+    await renderEntry('/work-orders/w1/cost?machine=a');
+    expect(await screen.findByTestId('cost-machine-filter')).toHaveTextContent('Welder');
+    expect(screen.getByTestId('cost-machine-total-Welder-hours')).toHaveTextContent('14');
+    expect(screen.getByTestId('cost-line-eq1')).toBeVisible();
+    expect(screen.queryByTestId('cost-line-eq3')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all costs' }));
+    expect(screen.queryByTestId('cost-machine-filter')).toBeNull();
+    expect(screen.getByTestId('cost-line-eq3')).toBeVisible();
+  });
+  it('waits for the machine links before it draws the filtered list', async () => {
+    await loadCost();
+    h.links = q(undefined, { isPending: true });
+    await renderEntry('/work-orders/w1/cost?machine=a');
+    await waitFor(() => expect(document.getElementById('work-order-cost-ledger')).not.toBeNull());
+    expect(screen.queryByText(/equipment\/assets/)).toBeNull();
+  });
 });

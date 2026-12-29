@@ -321,8 +321,8 @@ const TaskDetail: React.FC = () => {
           }}
           relatedError={projectId ? relatedTasksQuery.isError : false}
           onRetryRelated={() => void relatedTasksQuery.refetch()}
+          afterDescription={workOrderId ? <ClientPickupPanel taskId={task.id} workOrderId={workOrderId} /> : undefined}
         />
-        {workOrderId && <ClientPickupPanel taskId={task.id} workOrderId={workOrderId} />}
       </RecordShell>
 
       {editing && canEdit && (

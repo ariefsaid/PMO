@@ -353,6 +353,8 @@
     "machine": "Machine",
     "clientRef": "Client reference",
     "clientPass": "Client pass",
+    "daysLink": "View days worked",
+    "hoursLink": "View hours worked",
     "pick": "Machine to put on this work order",
     "choose": "Choose a machine",
     "putOn": "Put on order",

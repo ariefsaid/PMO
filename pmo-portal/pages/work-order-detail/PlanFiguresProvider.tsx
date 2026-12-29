@@ -9,6 +9,7 @@ export const PlanFiguresProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (!old[owner]) return old;
     const next = { ...old }; delete next[owner]; return next;
   }), []);
-  const value = useMemo(() => ({ groups, setGroup }), [groups, setGroup]);
+  const [todaySlot, setTodaySlot] = useState<HTMLElement | null>(null);
+  const value = useMemo(() => ({ groups, setGroup, todaySlot, setTodaySlot }), [groups, setGroup, todaySlot]);
   return <PlanFiguresContext.Provider value={value}>{children}</PlanFiguresContext.Provider>;
 };

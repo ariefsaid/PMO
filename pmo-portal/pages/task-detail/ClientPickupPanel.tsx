@@ -17,7 +17,7 @@ export const ClientPickupPanel: React.FC<{ taskId: string; workOrderId: string }
     cancelled: { variant: 'neutral', label: t('clientMaterial.status.cancelled', 'Cancelled') },
   };
   return (
-    <RecordSection title={t('clientMaterial.taskPanel.title', 'Client material request')} className="mt-[var(--space-panel-gap)]" data-testid="task-client-request">
+    <RecordSection title={t('clientMaterial.taskPanel.title', 'Client material request')} data-testid="task-client-request">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium tabular-nums">{request.number}</span>
         {request.clientReference && <span className="text-control text-muted-foreground">{t('clientMaterial.clientReference', 'Client reference {{ref}}', { ref: request.clientReference })}</span>}

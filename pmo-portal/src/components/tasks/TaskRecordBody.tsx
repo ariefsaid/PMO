@@ -35,6 +35,8 @@ export interface TaskRecordBodyProps {
   };
   relatedError?: boolean;
   onRetryRelated?: () => void;
+  /** Page layout only: a panel that says more about what the task asks for, right under its description (#3853). */
+  afterDescription?: React.ReactNode;
 }
 
 const linkClassName = 'font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
@@ -58,6 +60,7 @@ export const TaskRecordBody: React.FC<TaskRecordBodyProps> = ({
   proof,
   relatedError = false,
   onRetryRelated,
+  afterDescription,
 }) => {
   const { t } = useTranslation('project');
   const { t: tTasks } = useTranslation('tasks');
@@ -226,6 +229,8 @@ export const TaskRecordBody: React.FC<TaskRecordBodyProps> = ({
         >
           {descriptionContent}
         </RecordSection>
+
+        {afterDescription}
 
         <RecordSection
           headingId="task-page-details"
