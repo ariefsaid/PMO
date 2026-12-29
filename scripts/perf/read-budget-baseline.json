@@ -41,13 +41,13 @@
       "route": "/finance/reports",
       "role": "executive",
       "first": 7,
-      "total": 14
+      "total": 12
     },
     {
       "route": "/finance/reports",
       "role": "admin",
       "first": 7,
-      "total": 14
+      "total": 12
     },
     {
       "route": "/projects",
@@ -167,7 +167,7 @@
       "route": "/finance/reports",
       "role": "finance",
       "first": 7,
-      "total": 14
+      "total": 12
     },
     {
       "route": "/projects/:projectId/procurement",

@@ -37,7 +37,7 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.r
 import { getPoPosition, listPoLines, listPoVariations, listSubcontractAcceptances } from './subcontracts';
 import { getProcurementDetail } from './procurementLifecycle';
 import { attachApprovalRoutes } from './approvalRoutes';
-import { listPackEarned, listWorkOrderEarnedBilled } from './earnedBilled';
+import { listWorkOrderEarnedBilled, readPackEarnedBilled } from './earnedBilled';
 import { getExpenseClaimRoutes } from './expenseClaims';
 import { listProjectIdleCost } from './idleCost';
 import { listOpeningBalances } from './openingBalances';
@@ -125,11 +125,13 @@ describe('#3793 functions that return money rows are read past the 1,000-row cap
   it('the contract lines, the earned and billed figures and the idle cost', async () => {
     h.tables.qcr_over_contract = many((id) => ({ boq_item_id: id, rate: 1, contract_quantity: 1, progress_quantity: 1, forecast_quantity: null }));
     h.tables.project_work_order_earned_billed = many((id) => ({ work_order_id: id, currency: 'IDR', earned: '1.00', earned_lines: 1, unrated_lines: 0, billed: null, billed_complete: true }));
-    h.tables.management_pack_earned = many((id) => ({ project_id: id, currency: 'IDR', earned: '1.00', earned_lines: 1, unrated_lines: 0, work_orders: 1, work_orders_without_progress: 0 }));
+    const pack = many((id) => ({ project_id: id, currency: 'IDR', earned: '1.00', earned_lines: 1, unrated_lines: 0, work_orders: 1, work_orders_without_progress: 0 }));
     h.tables.work_order_idle_cost = many((id) => ({ work_order_id: 'w', reason_id: id, reason_label: 'same', minutes: 60, hours: '1.00', headcount_hours: '1.00', hourly_cost: null, people_amount: null, equipment_amount: null, amount: null, currency: 'IDR', reason: 'no-rate' }));
     expect(distinct(await overContract('p'), 'boq_item_id')).toBe(1500);
     expect(distinct(await listWorkOrderEarnedBilled('p') as object[], 'workOrderId')).toBe(1500);
-    expect(distinct(await listPackEarned(), 'projectId')).toBe(1500);
+    // One JSON value, so the row cap cannot cut it.
+    h.rpc.mockReturnValueOnce(Promise.resolve({ data: { earned: pack, projects: {}, sources: {} }, error: null }) as never);
+    expect(distinct((await readPackEarnedBilled()).rows, 'projectId')).toBe(1500);
     expect(distinct(await listProjectIdleCost('p'), 'reasonId')).toBe(1500);
   });
 
