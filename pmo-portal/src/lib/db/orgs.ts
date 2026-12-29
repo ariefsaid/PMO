@@ -171,9 +171,12 @@ export async function getOrgLocaleDefaults(): Promise<OrgLocaleDefaultsRow> {
  */
 /** A strict single-row read: no visible organization is not a successfully read null timezone. */
 export async function getOrgProjectNumberTimezone(): Promise<{ timezone: string | null }> {
+  const orgId = await getVisibleOrganizationId(null);
+  if (orgId === null) throw new AppError('Organisation numbering timezone unavailable', 'invalid-numbering-timezone');
   const { data, error } = await supabase
     .from('organizations')
     .select('default_timezone')
+    .eq('id', orgId)
     .single();
   if (error) throw toAppError(error);
   if (!data || !(data.default_timezone === null || typeof data.default_timezone === 'string')) {
