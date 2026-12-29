@@ -46,6 +46,13 @@ test('AC-RR-006 planner links tasks to an order and adds a dependency', async ({
     await expect(third).toBeHidden();
     await page.getByRole('button', { name: `Open task ${run} third` }).click();
     await expect(page.getByText('Depends on').locator('..')).toContainText(`${run} first`);
+
+    // #3847: the planner's two work tasks are not checks, so the Draft's checks list stays empty.
+    await page.goto(`/work-orders/${order}`);
+    const checks = page.getByTestId('wo-checks');
+    await expect(checks.getByText('No checks yet.')).toBeVisible({ timeout: 20_000 });
+    await expect(checks).not.toContainText(`${run} first`);
+    await expect(checks).not.toContainText(`${run} second`);
   } finally {
     if (project) ok('tasks cleanup', await db.from('tasks').delete().eq('project_id', project));
     if (order) ok('order cleanup', await db.from('work_orders').delete().eq('id', order));
