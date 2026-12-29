@@ -40,3 +40,29 @@ describe('#3163 equipment usage totals per machine', () => {
     expect(screen.queryByTestId(/cost-machine-total/)).toBeNull();
   });
 });
+
+describe('the cost list opened on one machine', () => {
+  const usage = (reference: string | null) => {
+    const lines = [{ source: 'equipment_usage', recordId: 'u1', reference, occurredOn: '2026-12-01', quantity: 1, quantityUnit: 'days' }];
+    return { source: 'equipment_usage', totals: [], restricted: false, moneyByRecord: {}, lines, disciplines: [{ disciplineId: 'none', totals: [], lines }] } as never;
+  };
+  const renderOn = (machine: string, reference: string | null) => {
+    const clear = vi.fn();
+    render(<MemoryRouter><CostSection links={{ 'equipment_usage:u1': '/equipment/assets/a1' }} labels={{}} groups={[usage(reference)]} disciplines={[]} isPending={false} isError={false} onRetry={vi.fn()} moneyPending={false} machineFilter={machine} onClearMachineFilter={clear} /></MemoryRouter>);
+    return clear;
+  };
+  it('a machine with no cost line shows the empty text and the way back, not an address over an empty table', () => {
+    const clear = renderOn('/equipment/assets/a2', 'EQ-1 · Loader');
+    expect(screen.queryByText(/equipment\/assets/)).toBeNull();
+    expect(screen.getByTestId('cost-machine-filter')).toHaveTextContent('No costs are visible to you for this work order.');
+    expect(screen.queryByRole('table')).toBeNull();
+    screen.getByRole('button', { name: 'Show all costs' }).click();
+    expect(clear).toHaveBeenCalledTimes(1);
+  });
+  it('a machine whose lines carry no name reads "Equipment", not its address', () => {
+    renderOn('/equipment/assets/a1', null);
+    expect(screen.queryByText(/equipment\/assets/)).toBeNull();
+    expect(screen.getByTestId('cost-machine-filter')).toHaveTextContent('Equipment · Show all costs');
+    expect(screen.getByTestId('cost-line-u1')).toBeInTheDocument();
+  });
+});
