@@ -8,17 +8,15 @@ import { USER_DIRECTORY_PAGE_SIZE } from '@/src/lib/db/adminUsers';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from '@/src/lib/features';
 import { orderProjectList, type ProjectListHealth } from '@/src/lib/projects/projectListOrder';
-import { repositories } from '@/src/lib/repositories';
-import { preloadRepository } from '@/src/lib/repositories/lazyRepository';
 import type { IntegrationBinding } from '@/src/lib/repositories/types';
 import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
 import { orgSwitchQuery } from './useOrgSwitch';
 import { certificateViewQuery, incidentQuery, incomingPaymentQuery, meetingQuery, procurementDetailQuery, quantityChangeQuery, salesInvoiceQuery, siteReportQuery, subjectDocumentsQuery } from './recordDetails';
 import { companyOptionsQuery } from './useDirectories';
-import { calendarTasksQuery, orgProfilesQuery, taskQuery } from './useTasks';
+import { calendarPhasesQuery, calendarTasksQuery, orgProfilesQuery, taskQuery } from './useTasks';
 import { erpPurchasesQuery, incomingPaymentsQuery, projectConsumptionQuery, salesInvoicesQuery } from './projectArea';
-import { projectMilestoneDatesQuery, projectPickerQuery, projectsQuery } from './useProjects';
+import { projectPickerQuery, projectsQuery } from './useProjects';
 import { salesPipelineQuery } from './useDashboard';
 import { timesheetReviewQuery } from './useTimesheets';
 import { companyQuery, contactMeetingsQuery, contactQuery, contactsByCompanyQuery, expenseClaimLinesQuery, expenseClaimQuery, expiringDocumentsQuery, userViewQuery } from './recordDetails';
@@ -82,18 +80,13 @@ export const PAGES: Record<string, Page> = {
   '/calendar': {
     reads: async ({ params, client, identity, start }) => {
       const { orgId } = identity;
-      const pickerKey = projectPickerQuery(orgId).queryKey;
-      // The phases follow the project list. Their code loads now, so they start before the page draws (#3785).
-      preloadRepository(repositories.milestone);
-      const picker = client.getQueryData(projectKeys.all(orgId)) ? undefined : start(projectPickerQuery(orgId));
+      if (!client.getQueryData(projectKeys.all(orgId))) void start(projectPickerQuery(orgId));
       const [{ loadWindowFor, localeWeekStart, parseWorkDate }, { getDateFnsLocale }] = await Promise.all([import('@/src/lib/calendar/workCalendar'), import('@/src/lib/locale/dateFnsLocale')]);
       if (!identity.isCurrent()) return;
       // Every view and filter of the page loads the month grid of its day.
       const range = loadWindowFor(parseWorkDate(params.get('date')) ?? orgDayDate(), localeWeekStart(getDateFnsLocale()));
       void start(calendarTasksQuery(orgId, range));
-      await picker;
-      const ids = client.getQueryData<{ id: string }[]>(pickerKey)?.map((row) => row.id);
-      if (ids?.length && identity.isCurrent()) void start(projectMilestoneDatesQuery(orgId, ids, range));
+      void start(calendarPhasesQuery(orgId, range));
     },
   },
   '/finance/reports': {

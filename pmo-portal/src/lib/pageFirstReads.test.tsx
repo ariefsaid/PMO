@@ -23,7 +23,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: {
   documentExpiry: { listForSubject: r.papers, listExpiring: r.expiring }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts }, meeting: { get: r.meeting, listForContact: r.contactMeetings },
   expenseClaim: { get: r.expense, lines: r.expenseLines }, reports: { managementPack: r.pack },
   imprest: { getFloat: r.float, listFloatChanges: r.floatPart, listPlans: r.floatPart, getPosition: r.floatPart, listReplenishments: r.floatPart, listCounts: r.floatPart, listFloatClaims: r.floatPart, listPostingStates: r.floatPart },
-  milestone: { deliverySummaryForProjects: r.delivery, milestoneDatesForProjects: r.phases }, task: { get: r.oneTask, listCalendar: r.calendar },
+  milestone: { deliverySummaryForProjects: r.delivery, listCalendarPhases: r.phases }, task: { get: r.oneTask, listCalendar: r.calendar },
   projectMoney: { collection: r.money }, workInHand: { get: r.wip },
 } }));
 vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepository: { get: r.request, waitingForMe: r.waiting, page: r.page, count: r.count, headers: r.headers } }));
@@ -46,8 +46,8 @@ import { useIntegrations } from '@/src/hooks/useIntegrations';
 import { useIntegrationsHealth } from '@/src/components/integrations/useIntegrationsHealth';
 import { useActiveAdminCounts, useUsersPage } from '@/src/hooks/useUsers';
 import { useMaterialRequestHeaders, useMaterialRequestPages, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
-import { useProjectPickerOptions, useProjects, useProjectsMilestoneDates } from '@/src/hooks/useProjects';
-import { useCalendarTasks } from '@/src/hooks/useWorkCalendar';
+import { useProjectPickerOptions, useProjects } from '@/src/hooks/useProjects';
+import { useCalendarPhases, useCalendarTasks } from '@/src/hooks/useWorkCalendar';
 import { loadWindowFor, localeWeekStart } from '@/src/lib/calendar/workCalendar';
 import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
 import { orgDayDate } from '@/src/hooks/useOrgToday';
@@ -331,12 +331,14 @@ it.each([
 ])('the calendar at %s: the page finds its tasks, projects and phases already read', async (path, day) => {
   r.picker.mockResolvedValue([{ id: 'p1' }, { id: 'p2' }]);
   const range = loadWindowFor(day ?? orgDayDate(), localeWeekStart(getDateFnsLocale()));
-  expect(await lateKeys(path, 3, () => { useCalendarTasks(range); useProjectPickerOptions(); useProjectsMilestoneDates(['p1', 'p2'], true, range); })).toEqual([]);
+  expect(await lateKeys(path, 3, () => { useCalendarTasks(range); useProjectPickerOptions(); useCalendarPhases(range); })).toEqual([]);
+  expect(r.phases).toHaveBeenCalledExactlyOnceWith(range);
 });
 
-it('the calendar: with no project, no phase read starts', async () => {
-  expect(await lateKeys('/calendar', 2, () => { useProjectPickerOptions(); })).toEqual([]);
-  expect(r.phases).not.toHaveBeenCalled();
+it('the calendar: the phase read starts while the project list is still on its way (#2995)', async () => {
+  r.picker.mockReturnValue(new Promise(() => {}));
+  prefetchPrimaryRoute(fresh(), '/calendar', identity);
+  await waitFor(() => expect(r.phases).toHaveBeenCalledTimes(1));
 });
 
 it('payables: the page finds the invoiced purchases and the accounting purchases already read', async () => {

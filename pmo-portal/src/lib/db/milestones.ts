@@ -2,6 +2,7 @@ import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
 import { throwIfAborted } from '@/src/lib/supabase/abortedFetch';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { Tables, TablesUpdate } from '@/src/lib/supabase/database.types';
 
 export type MilestoneRow = Tables<'project_milestones'>;
@@ -178,6 +179,8 @@ export interface MilestoneDate {
    * the read did not say, and the calendar then claims neither "done" nor "late" for the phase.
    */
   done?: boolean;
+  /** The project's display name. Only the calendar's window read returns it. */
+  projectName?: string;
 }
 
 /**
@@ -208,6 +211,20 @@ export async function getProjectsMilestoneDates(ids: string[], range?: { from: s
     targetDate: r.target_date,
     ...(typeof r.done === 'boolean' ? { done: r.done } : {}),
   }));
+}
+
+/**
+ * The calendar's phases dated in `[from, to)` (YYYY-MM-DD), across every open project the caller can read (#2995). One request that
+ * needs no project list; RLS scopes the rows. One JSON value, so the API row cap cannot cut it.
+ */
+export async function listCalendarPhases(window: { from: string; to: string }): Promise<MilestoneDate[]> {
+  const { data, error } = await supabase.rpc('calendar_phases', { p_from: window.from, p_to: window.to });
+  if (error) throw toAppError(error);
+  return (data as { id: string; project_id: string; name: string; target_date: string; done: boolean; project_name: string; project_short_name: string | null }[])
+    .map((r) => ({
+      id: r.id, projectId: r.project_id, name: r.name, targetDate: r.target_date, done: r.done,
+      projectName: projectDisplayName({ name: r.project_name, short_name: r.project_short_name }),
+    }));
 }
 
 /**
