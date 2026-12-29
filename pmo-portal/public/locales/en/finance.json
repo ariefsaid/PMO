@@ -766,6 +766,7 @@
       "versionsTitle": "Budget versions",
       "newVersion": "New version",
       "manageVersions": "Manage versions",
+      "enterVersionName": "Enter a version name first",
       "sourcesEnforcement": "Sources and budget enforcement",
       "sourceDescription": "Budget totals use before-tax version line items. Spent comes from project finance. Commitments come from qualifying procurement records. Forecasts use the ERP ledger and estimates for the selected client fiscal year.",
       "budgetLineItems": "Budget line items",
