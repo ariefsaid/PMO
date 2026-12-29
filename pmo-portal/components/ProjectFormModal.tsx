@@ -1,5 +1,6 @@
 import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { useProjectClassificationOptions } from '@/src/hooks/useProjectClassificationOptions';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { withDefaultProjectManager } from '@/src/lib/projectManagerDefault.mjs';
 import type { ProjectClassification } from '@/src/lib/projectClassification';
@@ -245,6 +246,12 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const staleSaveError = useStaleSaveError(onClose);
   const [staleError, setStaleError] = useState<SubmitError | null>(null);
   const { t } = useTranslation(['common', 'projects', 'boardDrag']);
+  const classificationRead = useHeldFailure(classificationOptions.isError, classificationOptions.isPending, { fetching: classificationOptions.isFetching });
+  const classificationHelper = classificationRead.failed
+    ? <span>{t('projectClassification.unavailable', 'Options could not be loaded.')}{' '}
+      <Button type="button" size="sm" variant="ghost" aria-disabled={classificationRead.retrying || undefined}
+        onClick={() => { if (!classificationRead.retrying) void classificationOptions.refetch(); }}>{t('ui.listState.retry', 'Retry')}</Button></span>
+    : classificationRead.pending ? t('ui.listState.loading', 'Loading…') : undefined;
   const today = useOrgToday();
   const statusLabel = useProjectStatusLabel();
   const originationOptions = [
@@ -893,7 +900,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
               value={current} onChange={(value) => form.setValue(key, value)}
               disabled={!classificationOptions.data}
               options={[{ value: '', label: t('projectClassification.notSet', 'Not set') }, ...options.map((value) => ({ value, label: value }))]}
-              helper={classificationOptions.isError ? t('projectClassification.unavailable', 'Options could not be loaded. Reopen this form to retry.') : undefined} />;
+              helper={classificationHelper} />;
           })}
           <SelectField id="project-classification-award" label={t('projectClassification.awardType', 'Award type')}
             value={form.values.awardType} onChange={(value) => form.setValue('awardType', value)}

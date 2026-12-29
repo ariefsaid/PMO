@@ -6,6 +6,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import 'jest-axe/extend-expect'; // global registration moved out of test/setup.ts (unit-speed #1584)
 expect.extend(toHaveNoViolations);
+const h = vi.hoisted(() => ({ read: null as null | Record<string, unknown> }));
 vi.mock('@/src/hooks/useOrgTaxDefault', () => ({ useOrgTaxDefault: () => undefined, useTaxTreatmentPreselect: () => undefined }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [], isError: false }) }));
@@ -13,14 +14,14 @@ vi.mock('@/src/hooks/useProjects', () => ({
   useClientCompanies: () => ({ data: [{ id: 'c1', name: 'Synthetic Client', type: 'Client' }], isError: false }),
   useProjectManagers: () => ({ data: [], isError: false }),
 }));
-vi.mock('@/src/hooks/useProjectClassificationOptions', () => ({ useProjectClassificationOptions: () => ({
+vi.mock('@/src/hooks/useProjectClassificationOptions', () => ({ useProjectClassificationOptions: () => h.read ?? ({
   data: { serviceLines: ['Engineering'], sectors: ['Energy'] }, isPending: false, isError: false,
 }) }));
 vi.mock('@/src/hooks/useProjectNumberProposal', () => ({
   useProjectNumberProposal: () => ({ status: 'success', number: 'PMO-TEST-0001', error: null }),
 }));
 import ProjectFormModal from './ProjectFormModal';
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); h.read = null; });
 it('AC-TAG-002 project creation states all five optional classifications through existing form controls', async () => {
   const user = userEvent.setup(); const onSubmit = vi.fn().mockResolvedValue(undefined);
   render(<ToastProvider><ProjectFormModal onClose={vi.fn()} onSubmit={onSubmit} onError={vi.fn()} /></ToastProvider>);
@@ -77,4 +78,35 @@ it('AC-WHA-007: a host that does not supply the default article neither shows no
   await user.click(screen.getByRole('button', { name: 'Save project' }));
   await waitFor(() => expect(onSave).toHaveBeenCalled());
   expect(onSave.mock.calls[0][1]).not.toHaveProperty('receipt_withholding_article');
+});
+it('#3546 a failed read of the service lines and sectors offers Retry in the form, for that read only', async () => {
+  const user = userEvent.setup(); const refetch = vi.fn(); const onClose = vi.fn();
+  h.read = { data: undefined, isPending: false, isError: true, isFetching: false, refetch };
+  const form = () => <ToastProvider><ProjectFormModal onClose={onClose} onSubmit={vi.fn()} onError={vi.fn()} /></ToastProvider>;
+  const { rerender } = render(form());
+  await user.type(screen.getByLabelText(/^Project name/), 'Kept text');
+  expect(screen.getAllByText(/Options could not be loaded\./)).toHaveLength(2);
+  expect(screen.queryByText(/Reopen this form/)).not.toBeInTheDocument();
+  await user.click(screen.getAllByRole('button', { name: 'Retry' })[0]);
+  expect(refetch).toHaveBeenCalledOnce();
+  // The read runs again: the message and its button stay in place, and a second press does nothing.
+  h.read = { data: undefined, isPending: true, isError: false, isFetching: true, refetch };
+  rerender(form());
+  const busy = screen.getAllByRole('button', { name: 'Retry' })[0];
+  expect(busy).toHaveAttribute('aria-disabled', 'true');
+  await user.click(busy);
+  expect(refetch).toHaveBeenCalledOnce();
+  h.read = null;
+  rerender(form());
+  expect(screen.queryByText(/Options could not be loaded/)).not.toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText('Service line'), 'Engineering');
+  expect(screen.getByLabelText(/^Project name/)).toHaveValue('Kept text');
+  expect(onClose).not.toHaveBeenCalled();
+});
+it('#3546 while the service lines and sectors are read the fields say so, never that there are none', () => {
+  h.read = { data: undefined, isPending: true, isError: false, isFetching: true, refetch: vi.fn() };
+  render(<ToastProvider><ProjectFormModal onClose={vi.fn()} onSubmit={vi.fn()} onError={vi.fn()} /></ToastProvider>);
+  expect(screen.getByLabelText('Service line')).toBeDisabled();
+  expect(screen.getByLabelText('Service line')).toHaveAccessibleDescription(/Loading/);
+  expect(screen.getByLabelText('Sector')).toHaveAccessibleDescription(/Loading/);
 });
