@@ -67,6 +67,8 @@ export interface LedgerCaptureRowProps {
   onCreate: (kind: RecordKind, input: unknown) => Promise<unknown>;
   /** Invoice rows for the payment predecessor-FK dropdown ([PD-5]). */
   invoices?: ProcurementInvoiceRow[];
+  /** #3864: the purchase's payments, for the amount a picked bill starts at. */
+  payments?: readonly { invoice_id?: string | null; amount: number | string | null; status: string }[];
   /** Display-only case/project facts already loaded with the owning procurement. */
   invoiceIdentityContext?: VendorInvoiceContext;
   /** Whether the capture affordance is active. Derived from real JWT role. */
@@ -129,6 +131,7 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
   existingTypes,
   onCreate,
   invoices = [],
+  payments,
   invoiceIdentityContext,
   canWrite,
   busy = false,
@@ -219,6 +222,7 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
         <RecordCaptureForm
           kind={nextKind}
           invoices={invoices}
+          payments={payments}
           invoiceIdentityContext={invoiceIdentityContext}
           vendorId={vendorId}
           itemsNet={itemsNet}

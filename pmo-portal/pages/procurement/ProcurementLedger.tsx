@@ -759,6 +759,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
           existingTypes={existingTypes}
           canWrite={canWrite}
           invoices={invoices}
+          payments={detail.payments}
           invoiceIdentityContext={invoiceIdentityContext}
           isApprover={isApprover}
           firstDocumentKinds={firstDocumentKinds}

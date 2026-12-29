@@ -1193,6 +1193,7 @@ const ProcurementDetails: React.FC = () => {
           onCreate={createCapturedRecord}
           busy={busyCapturing}
           invoices={p.invoices}
+          payments={p.payments}
           vendorId={p.vendor_id}
           itemsNet={itemsNetTotal(p.items)}
           items={p.items}

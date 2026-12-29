@@ -908,10 +908,12 @@
   },
   "capture": {
     "refLabel": {
+      "bank": "Referensi bank",
       "external": "Referensi eksternal",
       "deliveryNote": "Surat jalan"
     },
     "refPlaceholder": {
+      "bank": "mis. nomor transfer 20261229-0457",
       "external": "mis. SUPPLIER-PO-001",
       "deliveryNote": "cth. DN-44120"
     },

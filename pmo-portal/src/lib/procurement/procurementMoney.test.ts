@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { procurementMoney, supplierUnpaid, unpaidWithTax, withLinkedDocuments } from './procurementMoney';
+import { billUnpaidWithTax, procurementMoney, supplierUnpaid, unpaidWithTax, withLinkedDocuments } from './procurementMoney';
 
 describe('procurementMoney', () => {
   it('uses the recorded procurement total when a request amount is missing', () => {
@@ -192,5 +192,31 @@ describe('unpaidWithTax (#3864) — what is still owed, the tax of an exclusive 
     const input = { procurement_invoices: [exclusive], payments: [{ amount: 1_000_000, status: 'Paid' }] };
     expect(supplierUnpaid(input)).toEqual({ amount: 1_100_000, unknown: false });
     expect(procurementMoney(input).unpaid).toEqual({ amount: 1_100_000, unknown: false });
+  });
+});
+
+describe('billUnpaidWithTax (#3864) — the amount a payment on one bill starts at', () => {
+  const bill = (id: string, amount: number, tax: number, treatment = 'exclusive') => ({ id, amount, tax_treatment: treatment, tax_amount: tax, voided_at: null });
+  it('is the bill with its tax when nothing is paid', () => {
+    expect(billUnpaidWithTax(bill('b1', 2_100_000, 231_000), [bill('b1', 2_100_000, 231_000)], [])).toBe(2_331_000);
+  });
+  it('takes off the payments linked to the bill', () => {
+    const b = bill('b1', 2_100_000, 231_000);
+    expect(billUnpaidWithTax(b, [b, bill('b2', 100, 0)], [
+      { invoice_id: 'b1', amount: 1_000_000, status: 'Paid' }, { invoice_id: 'b2', amount: 50, status: 'Paid' }, { invoice_id: 'b1', amount: 9, status: 'Scheduled' },
+    ])).toBe(1_331_000);
+  });
+  it('counts a payment linked to no bill against the only live bill, and against none of several', () => {
+    const b = bill('b1', 1000, 0);
+    expect(billUnpaidWithTax(b, [b], [{ invoice_id: null, amount: 400, status: 'Paid' }])).toBe(600);
+    expect(billUnpaidWithTax(b, [b, bill('b2', 1000, 0)], [{ invoice_id: null, amount: 400, status: 'Paid' }])).toBe(1000);
+  });
+  it('adds no tax to an inclusive-tax bill and never goes below 0', () => {
+    const b = bill('b1', 1110, 110, 'inclusive');
+    expect(billUnpaidWithTax(b, [b], [])).toBe(1110);
+    expect(billUnpaidWithTax(b, [b], [{ invoice_id: 'b1', amount: 5000, status: 'Paid' }])).toBe(0);
+  });
+  it('is null when the bill has no amount', () => {
+    expect(billUnpaidWithTax({ id: 'b1', amount: null }, [{ id: 'b1', amount: null }], [])).toBeNull();
   });
 });

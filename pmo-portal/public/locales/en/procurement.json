@@ -908,10 +908,12 @@
   },
   "capture": {
     "refLabel": {
+      "bank": "Bank reference",
       "external": "External ref",
       "deliveryNote": "Delivery note"
     },
     "refPlaceholder": {
+      "bank": "e.g. transfer number 20261229-0457",
       "external": "e.g. SUPPLIER-PO-001",
       "deliveryNote": "e.g. DN-44120"
     },

@@ -184,6 +184,29 @@ export function unpaidWithTax(input: ProcurementMoneyInput): UnpaidWithTax | nul
   return { amount: Math.max(net + tax - paid, 0), net, tax, paid, breakdown: true };
 }
 
+type PayableBill = { id?: string | null; amount: number | string | null; tax_treatment?: string | null; tax_amount?: number | string | null; voided_at?: string | null };
+
+/**
+ * #3864: the amount a payment on ONE bill starts at: the bill with the tax of an exclusive-tax bill, less the Paid payments
+ * linked to it. A payment linked to no bill counts against the only live bill; with several live bills it counts against none.
+ * Null when the bill has no amount. A default for the field only: the person can change it and the server stays the authority.
+ */
+export function billUnpaidWithTax(
+  bill: PayableBill,
+  bills: readonly PayableBill[],
+  payments: readonly { invoice_id?: string | null; amount: number | string | null; status: string }[],
+): number | null {
+  const net = numeric(bill.amount);
+  if (net === null) return null;
+  const tax = bill.tax_treatment === 'exclusive' ? numeric(bill.tax_amount) ?? 0 : 0;
+  const liveBills = bills.filter((candidate) => !candidate.voided_at);
+  const paid = payments
+    .filter((payment) => payment.status === 'Paid')
+    .filter((payment) => (payment.invoice_id ? payment.invoice_id === bill.id : liveBills.length === 1))
+    .reduce((sum, payment) => sum + (numeric(payment.amount) ?? 0), 0);
+  return Math.max(net + tax - paid, 0);
+}
+
 /** A document from the accounting system linked to a procurement (the shape `useErpPurchases` returns). */
 export interface LinkedErpDocument {
   procurementId: string | null;
