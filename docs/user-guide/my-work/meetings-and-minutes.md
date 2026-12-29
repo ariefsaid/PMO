@@ -80,9 +80,9 @@ board and in the owner's **My Tasks**.
 
 ## Bahasa Indonesia
 
-# Rapat, notulen, dan action item
+# Rapat, notulen, dan tindak lanjut
 
-Catat sebuah rapat: siapa yang hadir, notulennya, dan action item-nya — setiap action menjadi
+Catat sebuah rapat: siapa yang hadir, notulennya, dan tindak lanjutnya — setiap tindak lanjut menjadi
 sebuah tugas dengan penanggung jawab dan tenggat, jadi "siapa berutang apa" ada di catatan dan di
 daftar tugas masing-masing penanggung jawab.
 
@@ -99,7 +99,7 @@ Menu → **Pelaksanaan** → **Rapat**.
 ### Mencatat rapat
 
 1. Pilih **Rapat baru**.
-2. Isi **Judul** (wajib), **Waktu** (tanggalnya) dan **Jam**, **Lokasi**, dan bila rapatnya milik
+2. Isi **Judul** (wajib), **Tanggal** dan **Jam**, **Lokasi**, dan bila rapatnya milik
    sebuah proyek, **Proyek**-nya (jika tidak, biarkan **Tanpa proyek**).
 3. Tambahkan orang yang hadir: di bawah **Peserta**, pilih **Tambah peserta** dan pilih anggota
    organisasi Anda; orang luar dimasukkan sebagai **Tamu eksternal** dengan namanya, lalu
@@ -111,23 +111,23 @@ Menu → **Pelaksanaan** → **Rapat**.
 
 1. Di halaman rapat, buka tab **Notulen**. Editornya siap untuk diketik. Daftar **Peserta** ada
    di bawahnya.
-2. Tulis pembahasannya. Untuk mengubah satu baris menjadi tugas, ketik `/` dan pilih **Action
-   item** ("Buat tugas dari baris ini") dari menu, lalu tulis actionnya di baris itu.
+2. Tulis pembahasannya. Untuk mengubah satu baris menjadi tugas, ketik `/` dan pilih **Tindak
+   lanjut** ("Buat tugas dari baris ini") dari menu, lalu tulis tindak lanjutnya di baris itu.
 3. Pilih **Simpan notulen**. Sebuah pesan berbunyi **Notulen disimpan**.
 
-### Membuat action item
+### Membuat tindak lanjut
 
-1. Buka tab **Action item** dan pilih **Tambah action item** — atau buat langsung dari baris
+1. Buka tab **Tindak lanjut** dan pilih **Tambah tindak lanjut** — atau buat langsung dari baris
    notulen seperti di atas.
-2. Di jendela **Action item baru**, isi **Nama tugas**, **Penanggung jawab** (siapa yang berutang
-   actionnya) dan **Tenggat**. Proyeknya terkunci ke proyek rapat ini.
-3. Pilih **Buat tugas**. Sebuah pesan berbunyi **Action item dibuat**. Actionnya muncul di daftar
-   **Action item** rapat dengan status, penanggung jawab, dan tenggatnya, serta di daftar
+2. Di jendela **Tindak lanjut baru**, isi **Nama tugas**, **Penanggung jawab** (siapa yang berutang
+   tindak lanjutnya) dan **Tenggat**. Proyeknya terkunci ke proyek rapat ini.
+3. Pilih **Buat tugas**. Sebuah pesan berbunyi **Tindak lanjut dibuat**. Tindak lanjutnya muncul di daftar
+   **Tindak lanjut** rapat dengan status, penanggung jawab, dan tenggatnya, serta di daftar
    **Tugas Saya** penanggung jawabnya.
 
-### Menemukan action Anda sendiri
+### Menemukan tindak lanjut Anda sendiri
 
-Buka **Tugas Saya** (lihat [Tugas Saya](my-tasks.md)); action dari rapat ada di daftar itu. Tugas
+Buka **Tugas Saya** (lihat [Tugas Saya](my-tasks.md)); tindak lanjut dari rapat ada di daftar itu. Tugas
 dari rapat yang tidak punya proyek membuka rapat itu saat Anda memilih namanya. Untuk membaca ulang notulen sebuah rapat, buka
 **Rapat**, pakai **Tambah filter** (untuk proyek) atau "Cari notulen dan judul…", dan buka
 rapatnya.
@@ -137,13 +137,13 @@ rapatnya.
 Gunakan **Arsipkan**, di halaman rapat atau di menu "⋯" pada barisnya, untuk memindahkan rapat
 yang selesai keluar dari daftar **Semua rapat**. Tab **Diarsipkan** menampilkannya lagi, dan
 **Pulihkan** mengembalikannya.
-Pengarsipan menjaga notulen, peserta, dan action item tetap utuh. Penghapusan permanen dan
-ditolak selama salah satu action item rapat masih hidup sebagai tugas terbuka.
+Pengarsipan menjaga notulen, peserta, dan tindak lanjut tetap utuh. Penghapusan permanen dan
+ditolak selama salah satu tindak lanjut rapat masih hidup sebagai tugas terbuka.
 
 ## Hasilnya seperti apa
 
 Halaman rapat memuat semuanya di satu tempat: detail, tab **Notulen** dengan daftar peserta, dan
-tab **Action item** (item, status, penanggung jawab, tenggat). Setiap action hidup sebagai tugas yang
+tab **Tindak lanjut** (item, status, penanggung jawab, tenggat). Setiap tindak lanjut hidup sebagai tugas yang
 menunjukkan kemajuannya — **Akan dikerjakan**, **Sedang dikerjakan**, **Selesai**, **Terhambat**
 — di papan tugas proyek dan di **Tugas Saya** pemegangnya.
 
@@ -154,10 +154,10 @@ menunjukkan kemajuannya — **Akan dikerjakan**, **Sedang dikerjakan**, **Selesa
   atau jamnya tidak ada pada tanggal itu. Pilih lagi.
 - **Tidak ada "Ubah detail" pada rapat yang bisa Anda baca** — hanya penulis dan Admin yang
   mengubah rapat. Minta penulisnya, atau Admin.
-- **"Anda hanya dapat membuat action item pada rapat yang dapat Anda akses."** — Anda bisa membaca
+- **"Anda hanya dapat membuat tindak lanjut pada rapat yang dapat Anda akses."** — Anda bisa membaca
   notulennya tetapi rapatnya bukan milik Anda untuk ditulis; minta penulisnya menambahkan
-  actionnya.
-- **Baris action item menampilkan "Action item ini sudah tidak tersedia."** — tugas di
+  tindak lanjutnya.
+- **Baris tindak lanjut menampilkan "Tindak lanjut ini sudah tidak tersedia."** — tugas di
   baliknya sudah tidak ada. Buat ulang dari baris notulennya.
-- **Sebuah rapat tidak bisa dihapus** — salah satu action itemnya masih tugas terbuka. Arsipkan
+- **Sebuah rapat tidak bisa dihapus** — salah satu tindak lanjutnya masih tugas terbuka. Arsipkan
   rapatnya saja, atau tutup tugasnya lebih dulu (hanya Admin yang bisa menghapus).

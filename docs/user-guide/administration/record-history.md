@@ -28,7 +28,7 @@ report's validation, a document's renewal each name who decided and when.
    changes and the comments together.
 3. Choose **Changes** to read only the recorded changes, or **Comments** to read only the
    conversation.
-4. Narrow the changes with the kind chips — **Project**, **Budget**, **Work orders**,
+4. Narrow the changes with the kind chips — **Project**, **Budget**, **Work order**,
    **Procurement**, **Tasks** — or keep **All**. The chips appear once the history holds more than one
    kind of record.
 5. Read an entry: a one-line summary, then the person's name and role, and the day and time.
