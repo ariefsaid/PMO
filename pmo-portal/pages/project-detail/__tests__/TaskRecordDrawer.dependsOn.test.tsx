@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 
 vi.mock('@/src/hooks/useTaskLinkedRecords', () => ({ useTaskLinkedRecords: () => ({ data: new Map() }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/components/comments/CommentsSection', () => ({ CommentsSection: () => null }));
 vi.mock('@/src/components/history/RecordHistory', () => ({ RecordHistory: () => null }));
 vi.mock('@/src/components/tasks/TaskProofPanel', () => ({ TaskProofPanel: () => null }));

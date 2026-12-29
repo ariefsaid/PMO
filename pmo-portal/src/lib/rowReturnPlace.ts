@@ -1,4 +1,4 @@
-interface Place {
+export interface Place {
   scope: string;
   key: string;
   organisation: string;
@@ -8,6 +8,8 @@ interface Place {
   rowId: string;
   opener: string;
   detail?: string;
+  /** How far the page was scrolled when the record was opened. */
+  scrollTop?: number;
   at: number;
 }
 

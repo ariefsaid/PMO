@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
@@ -99,7 +99,11 @@ vi.mock('@/src/hooks/useWorkOrderAcceptances', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/src/hooks/useWorkOrderAcceptances')>()),
   useAcceptancesAwaitingConfirmation: () => bastState,
 }));
-vi.mock('@/src/hooks/useMaterialRequests', () => ({ useWaitingForMe: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('./approvals/ExpenseQueuePreview', () => ({ ExpenseQueuePreview: () => null }));
+const databaseState = { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() };
+vi.mock('@/src/hooks/useWaitingDecisions', () => ({ useDatabaseWaiting: () => databaseState, useDecisionStanding: () => ({ data: undefined, isPending: false, isError: false }) }));
+const materialState = { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() };
+vi.mock('@/src/hooks/useMaterialRequests', () => ({ useWaitingForMe: () => materialState, useMaterialRequestHeaders: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useMedicalRelease', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useMedicalRelease')>()), useMedicalReleases: () => ({ data: [], isPending: false, isError: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useImprest', () => ({ useImprestAwaiting: () => imprestState }));
 const leaveState = { data: [] as unknown[], isPending: false, isError: false, enabled: false, prerequisitePending: false, prerequisiteError: false, refetch: vi.fn() };
@@ -135,9 +139,7 @@ vi.mock('@/src/hooks/useProcurementDetail', async (importOriginal) => {
   return { ...actual, useProcurementBulkTransition: () => procurementTransition };
 });
 vi.mock('./approvals/ProcurementApprovalRow', () => ({
-  ProcurementApprovalPreview: ({ row, onOpenRecord }: { row: { id: string; title: string }; onOpenRecord?: (e: React.MouseEvent) => void }) => (
-    <span data-testid="procurement-preview-stub" data-row={row.id} data-has-open={String(Boolean(onOpenRecord))} />
-  ),
+  ProcurementApprovalPreview: ({ row }: { row: { id: string; title: string } }) => <span data-testid="procurement-preview-stub" data-row={row.id} />,
 }));
 
 // Mutable so a P3b test can flip the signed-in role to Admin/Engineer without a per-test module mock.
@@ -1230,6 +1232,59 @@ describe('#3566 Back from an opened procurement restores the queue selection', (
     await user.click(screen.getByText('record back'));
     await settle(); await settle();
     expect(screen.queryByRole('link', { name: 'Open procurement' })).not.toBe(document.activeElement);
+  });
+});
+
+describe('#3566 Back restores the item, its preview and the link for every kind that opens a record', () => {
+  const Record = () => { const go = useNavigate(); return <button onClick={() => go(-1)}>record back</button>; };
+  const claim = (id: string) => ({ route: null, claim: { id, title: `Claim ${id}`, claim_number: null, kind: 'claim', status: 'Submitted', amount: 10, currency: 'EUR', claimant_id: 'someone', project_id: null, budget_category: null, created_at: `2026-01-0${id}T00:00:00Z`, submitted_at: `2026-01-0${id}T00:00:00Z`, claimant: { full_name: 'Sam Reed' }, project: null } });
+  const invoice = (id: string) => ({ id, si_number: `INV-${id}`, status: 'Submitted', amount: 10, currency: 'EUR', invoice_date: `2026-01-0${id}`, created_at: `2026-01-0${id}T00:00:00Z`, project: null, customer: null });
+  const plan = (id: string) => ({ id, float_id: `f${id}`, month: `2026-0${id}-01`, status: 'Submitted', submitted_at: `2026-01-0${id}T00:00:00Z`, submitted_by: 'someone', lines: [], float: { custodian_id: 'someone', currency: 'EUR', project: { name: `Site ${id}` } } });
+  const acceptance = (id: string) => ({ id, project_id: 'p1', work_order_id: `w${id}`, acceptance_date: `2026-01-0${id}`, is_final: false, prepared_by: 'someone', prepared_at: `2026-01-0${id}T00:00:00Z` });
+  const material = (id: string) => ({ requestId: `m${id}`, stepPosition: 1, role: 'Project Manager', status: 'pending', since: `2026-01-0${id}T00:00:00Z` });
+  const listed = (id: string) => ({ kind: 'daily_report', recordId: `d${id}`, projectId: null, title: `Report ${id}`, createdAt: `2026-01-0${id}T00:00:00Z` });
+  const kinds: [kind: string, seed: () => void, record: RegExp][] = [
+    ['expense', () => { expenseState.data = [claim('1'), claim('2')]; }, /^\/expenses\//],
+    ['invoice', () => { invoiceState.rows = [invoice('1'), invoice('2')]; }, /^\/sales-invoices\//],
+    ['imprest', () => { imprestState.data = { plans: [plan('1'), plan('2')], replenishments: [] }; }, /^\/imprest\//],
+    ['work_order_acceptance', () => { bastState.data = [acceptance('1'), acceptance('2')]; }, /^\/work-orders\//],
+    ['material', () => { materialState.data = [material('1'), material('2')]; }, /^\/material-requests\//],
+    // Every kind the database lists shares one section, so one of them stands for all.
+    ['daily_report', () => { databaseState.data = [listed('1'), listed('2')]; }, /^\/site-reports\//],
+  ];
+  afterEach(() => { bastState.data = []; materialState.data = []; databaseState.data = []; });
+
+  it.each(kinds)('%s', async (_kind, seed, record) => {
+    authState.role = 'Admin';
+    onTestFinished(() => { authState.role = 'Project Manager'; });
+    seed();
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.stubGlobal('matchMedia', vi.fn().mockImplementation(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/approvals?scope=all']}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <ToastProvider><Routes><Route path="/approvals" element={<ApprovalsPage />} /><Route path="*" element={<Record />} /></Routes></ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const rows = () => screen.getByTestId('approvals-queue-list').querySelectorAll<HTMLElement>('button[data-queue-key]');
+    const openers = () => [...screen.getByTestId('approvals-preview-region').querySelectorAll<HTMLAnchorElement>('a[data-return-open]')];
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const key = rows()[1].dataset.queueKey;
+    for (let nth = 0; nth < 3; nth += 1) {
+      await user.click(rows()[1]);
+      await waitFor(() => expect(openers().length).toBeGreaterThan(0));
+      const opener = openers()[nth];
+      if (!opener) break;
+      const { href, dataset: { returnOpen } } = opener;
+      expect(new URL(href).pathname).toMatch(record);
+      await user.click(opener);
+      await user.click(screen.getByText('record back'));
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('data-return-open', returnOpen));
+      expect(document.activeElement).toHaveAttribute('href', new URL(href).pathname);
+      expect([...rows()].find((row) => row.getAttribute('aria-pressed') === 'true')?.dataset.queueKey).toBe(key);
+    }
   });
 });
 

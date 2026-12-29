@@ -1,6 +1,7 @@
 import { installJobTap, expectJobEvents } from '../support/jobAnalytics';
 // @e2e-isolation: serial — required clearance items affect every person in the organisation; removes its items and owned fixtures in finally.
 import { test, expect } from '@playwright/test';
+import { pinEnglishLocale, signIn } from '../helpers';
 import { ORG_ID, need, ok, runId, serviceClient } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
 import { userClient } from '../support/stockFixture';
@@ -50,18 +51,35 @@ test('AC-HRM-001 HR Officer records a person’s medical clearance and expiry on
   }
 });
 
-test('#3856 HR Officer clears one person and enters the medical date once, on the checklist', async ({ page }) => {
+test('#3856 an Admin links the medical document type, then the HR Officer clears one person and enters the medical date once, on the checklist', async ({ page, browser }) => {
   const svc = serviceClient('3856-clear-once');
   const run = runId('clearonce');
   const actor = await roleJobUser(svc, 'hr_officer', run);
   const admin = await userClient('admin@acme.test');
-  let personId = ''; let typeId = ''; const itemIds: string[] = [];
+  let personId = ''; let typeId = '';
   try {
     typeId = need('medical type', await admin.from('document_types').insert({ name: `${run} check`, applies_to: 'person', is_medical: true }).select('id').single()).id;
     personId = need('person', await admin.from('people').insert({ code: run, name: `${run} person`, kind: 'own' }).select('id').single()).id;
-    for (const [name, documentType] of [[`${run} induction`, null], [`${run} toolbox`, null], [`${run} medical`, typeId]] as const) {
-      itemIds.push(need('checklist item', await admin.from('clearance_items').insert({ name, is_required: true, document_type_id: documentType }).select('id').single()).id);
+    for (const name of [`${run} induction`, `${run} toolbox`]) {
+      need('checklist item', await admin.from('clearance_items').insert({ name, is_required: true }).select('id').single());
     }
+    // The Admin adds the medical item in the checklist setup and links it to the medical type there.
+    const adminContext = await browser.newContext();
+    try {
+      const setup = await adminContext.newPage();
+      await pinEnglishLocale(setup);
+      await signIn(setup, 'admin@acme.test', { goto: '/administration/site-clearance' });
+      await setup.getByLabel('Item name').last().fill(`${run} medical`);
+      await setup.getByRole('button', { name: 'Add item' }).click();
+      await setup.getByLabel('Takes its dates from this document').last().selectOption({ label: `${run} check` });
+      await setup.getByRole('button', { name: 'Save changes' }).click();
+      await expect(setup.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    } finally {
+      await adminContext.close();
+    }
+    const linked = need('linked item', await svc.from('clearance_items').select('document_type_id,is_required').eq('org_id', ORG_ID).eq('name', `${run} medical`).single());
+    expect(linked).toEqual({ document_type_id: typeId, is_required: true });
+
     await actor.signIn(page);
     // An old saved link still lands on the person, now under People.
     await page.goto(`/equipment/people/${personId}`);
@@ -96,7 +114,7 @@ test('#3856 HR Officer clears one person and enters the medical date once, on th
     expect(stored).toEqual([{ expires_on: '2028-12-31' }]);
   } finally {
     if (personId) { ok('checklist state cleanup', await svc.from('person_clearances').delete().eq('person_id', personId)); ok('documents cleanup', await svc.from('expiry_documents').delete().eq('person_id', personId)); ok('person cleanup', await svc.from('people').delete().eq('id', personId)); }
-    if (itemIds.length) ok('checklist items cleanup', await svc.from('clearance_items').delete().in('id', itemIds));
+    ok('checklist items cleanup', await svc.from('clearance_items').delete().eq('org_id', ORG_ID).like('name', `${run}%`));
     if (typeId) ok('type cleanup', await svc.from('document_types').delete().eq('id', typeId).eq('org_id', ORG_ID));
     await actor.cleanup();
   }

@@ -7,6 +7,7 @@ import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasse
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import type { ProjectTabTask } from '@/src/lib/db/tasks';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
+import { useRowReturn } from '@/src/hooks/useRowReturn';
 import { TaskRecordBody } from '@/src/components/tasks/TaskRecordBody';
 
 import { MenuButton } from '@/src/components/templates/table';
@@ -48,6 +49,13 @@ const TaskRecordDrawer: React.FC<TaskRecordDrawerProps> = ({
     return `${location.pathname}${qs ? `?${qs}` : ''}`;
   }, [location.pathname, location.search]);
 
+  // The address keeps the panel open, so Back from a record it links to shows it again: put the focus back on that link.
+  const { panelRef, remember } = useRowReturn({ scope: 'task-panel', rowIds: task ? [task.id] : [], ready: Boolean(task) });
+  const rememberRecord = (event: React.MouseEvent) => {
+    const opener = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-return-open]')?.dataset.returnOpen : undefined;
+    if (task && opener) remember(event, task.id, opener);
+  };
+
   if (!task) return null;
 
   return <Drawer
@@ -57,6 +65,8 @@ const TaskRecordDrawer: React.FC<TaskRecordDrawerProps> = ({
     status={<StatusPill record="task" state={task.status} />}
     onClose={onClose}
     nestedOpen={nestedOpen}
+    // The panel's own first focus must not take it from a link that already has it back.
+    initialFocus={() => !panelRef.current?.contains(document.activeElement)}
     // Same header as every record drawer: main action · Open full page · ⋯ for the rare ones.
     headerActions={<>
       {canEdit && (
@@ -80,6 +90,8 @@ const TaskRecordDrawer: React.FC<TaskRecordDrawerProps> = ({
       />}
     </>}
   >
+    {/* The links inside are the controls; this only notes which one opened a record. */}
+    <div ref={panelRef as React.RefObject<HTMLDivElement | null>} data-return-row={task.id} onClick={rememberRecord}>
     <TaskRecordBody
       task={task}
       allTasks={allTasks}
@@ -97,6 +109,7 @@ const TaskRecordDrawer: React.FC<TaskRecordDrawerProps> = ({
       onUnlink={onUnlink}
       proof={proof}
     />
+    </div>
   </Drawer>;
 };
 

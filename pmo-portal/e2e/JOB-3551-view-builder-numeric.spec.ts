@@ -159,7 +159,7 @@ test('JOB-3551 view author reads a legacy span, then clears it and preserves the
     await page.getByRole('main').getByRole('button', { name: 'Edit', exact: true }).click();
     const update = page.getByRole('button', { name: 'Update view', exact: true });
     await update.click();
-    await expect(page.getByText('Open the panel and set the column span to a whole number from 1 to 4 or leave it blank.', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Check panel \d+ \(.+\)\. Open the panel and set the column span to a whole number from 1 to 4 or leave it blank\.$/)).toBeVisible();
     await expect(page).toHaveURL(`/views/${id}/edit`);
     expect(await readSpec()).toEqual(spec);
 

@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
@@ -173,7 +174,7 @@ const StockTransferDetail: React.FC = () => {
   const valid = transfer.lines.every((l) => { const c = countOf(l); return readable(c.counted) && readable(c.accepted) && (!(l.needsQualityCheck ?? flagged(itemById.get(l.itemId))) || c.quality !== ''); });
   const canSubmit = valid && !busy && (countOnly || ((!withHandover || isHandoverComplete(handover, photosRequired)) && (!blocking || (withHandover && isHandoverComplete(handover, photosRequired)))));
 
-  const unitOf = (l: StockTransferLine) => unitCode.get(itemById.get(l.itemId)?.unit_id ?? '') ?? '';
+  const unitOf = (l: StockTransferLine) => stockUnitCode(unitCode.get(itemById.get(l.itemId)?.unit_id ?? '') ?? '', t);
   const qty = (v: string | null | undefined, l: StockTransferLine) => v === null || v === undefined
     ? <span className="text-muted-foreground">—</span>
     : <span className="whitespace-nowrap tabular-nums">{formatQuantity(v, loc)}{unitOf(l) && <span className="text-muted-foreground"> {unitOf(l)}</span>}</span>;

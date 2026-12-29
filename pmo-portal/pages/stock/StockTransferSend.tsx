@@ -3,6 +3,7 @@ import { personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
@@ -154,7 +155,7 @@ const StockTransferSend: React.FC = () => {
   const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.name} · ${w.code}` : ''; };
   const unitCodeOf = (itemId: string | null) => {
     const item = itemId ? itemById.get(itemId) : undefined;
-    return item ? (units.data ?? []).find((u) => u.id === item.unit_id)?.code ?? '' : '';
+    return item ? stockUnitCode((units.data ?? []).find((u) => u.id === item.unit_id)?.code ?? '', t) : '';
   };
   // What the guard names: each line's item with its quantity and unit; the description carries both locations.
   const summary = lines.map((l) => {
