@@ -44,6 +44,8 @@
     "loading": "Memuat file…",
     "empty": "Folder ini kosong.",
     "list": "File di folder ini",
+    "enterNamed": "Tampilkan file di {{name}}",
+    "backTo": "Kembali ke {{name}}",
     "openNamed": "Buka {{name}}",
     "partial": "Hanya menampilkan file pertama. Buka folder di Microsoft untuk melihat sisanya.",
     "open": "Buka"
