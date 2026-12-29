@@ -1,5 +1,5 @@
 vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({ useLinkedErpDocuments: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
-import { render as rtlRender, fireEvent, screen, waitFor, cleanup } from '@testing-library/react';
+import { render as rtlRender, fireEvent, screen, waitFor, cleanup, within } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
 // inside the shared test query client and the button's open-task read is stubbed quiet.
@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   savedChecks: vi.fn(() => ({ data: [], isPending: false, isError: false })),
   detail: { data: undefined as unknown, isPending: false, isError: false, error: null as unknown, refetch: vi.fn() },
   updateVendor: vi.fn().mockResolvedValue(undefined),
+  transition: vi.fn().mockResolvedValue(undefined),
   history: { data: { pages: [{ rows: [{ slip_id: 'slip-history', slip_number: 'TAX-HISTORY', status: 'void' }] }] }, isLoading: false, isError: false, hasNextPage: false, refetch: vi.fn(), fetchNextPage: vi.fn() },
   realRole: 'Engineer',
   effectiveRole: 'Engineer',
@@ -33,7 +34,7 @@ vi.mock('@/src/hooks/useProcurementItemEligibility', () => ({ useProcurementItem
 
 vi.mock('@/src/hooks/useProcurementDetail', () => ({
   useProcurementDetail: () => h.detail,
-  useProcurementMutations: () => ({ transition: { mutateAsync: vi.fn(), isPending: false }, createQuotation: { mutateAsync: vi.fn(), isPending: false }, createReceipt: { mutateAsync: vi.fn(), isPending: false }, createInvoice: { mutateAsync: vi.fn(), isPending: false }, captureVendorInvoice: { mutateAsync: vi.fn(), isPending: false }, setEfaktur: { mutateAsync: vi.fn(), isPending: false } }),
+  useProcurementMutations: () => ({ transition: { mutateAsync: h.transition, isPending: false }, createQuotation: { mutateAsync: vi.fn(), isPending: false }, createReceipt: { mutateAsync: vi.fn(), isPending: false }, createInvoice: { mutateAsync: vi.fn(), isPending: false }, captureVendorInvoice: { mutateAsync: vi.fn(), isPending: false }, setEfaktur: { mutateAsync: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/src/hooks/useProcurementCrud', () => ({ useProcurementCrudMutations: () => ({ updateHeader: { mutateAsync: vi.fn(), isPending: false }, updateVendor: { mutateAsync: h.updateVendor, isPending: false }, createItem: { mutateAsync: vi.fn(), isPending: false }, updateItem: { mutateAsync: vi.fn(), isPending: false }, deleteItem: { mutateAsync: vi.fn(), isPending: false }, selectQuote: { mutateAsync: vi.fn(), isPending: false } }) }));
 vi.mock('@/src/hooks/useVendorWithholdingSlips', () => ({
@@ -88,7 +89,7 @@ function renderAt(path: string) {
 }
 beforeEach(() => {
   h.detail.data = procurement; h.detail.isPending = false; h.detail.isError = false; h.detail.error = null;
-  h.updateVendor.mockClear();
+  h.updateVendor.mockClear(); h.transition.mockClear();
   h.vendor.isPending = false; h.vendor.isError = false; h.vendor.data = [{ value: 'vendor-new', label: 'New supplier' }];
   h.realRole = 'Engineer'; h.effectiveRole = 'Engineer'; h.mayOrder = true;
 });
@@ -120,6 +121,37 @@ describe('a Buyer (job role at Engineer access level) on an approved purchase it
     fireEvent.click(await screen.findByRole('option', { name: 'New supplier' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save supplier' }));
     await waitFor(() => expect(h.updateVendor).toHaveBeenCalledWith({ vendorId: 'vendor-new', byBuyer: true }));
+  });
+
+  it('#3859 records the order from one dialog: the supplier through the narrow command, then the order', async () => {
+    renderAt('/procurement/proc-001/overview');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Record order' })[0]);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Record order' }));
+    fireEvent.click(dialog.getByRole('combobox', { name: 'Supplier (required)' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'New supplier' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Record order' }));
+    await waitFor(() => expect(h.transition).toHaveBeenCalledWith(expect.objectContaining({ to: 'Ordered' })));
+    expect(h.updateVendor).toHaveBeenCalledWith({ vendorId: 'vendor-new', byBuyer: true });
+    expect(h.updateVendor.mock.invocationCallOrder[0]).toBeLessThan(h.transition.mock.invocationCallOrder[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('#3859 a buyer on a chosen quote without a supplier may not choose one, and reads why', async () => {
+    h.detail.data = { ...procurement, status: 'Quote Selected' };
+    renderAt('/procurement/proc-001/overview');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Record order' })[0]);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Record order' }));
+    expect(dialog.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Record order' })).toBeDisabled();
+  });
+
+  it('#3859 a purchase from before the cut-over is still recorded without asking for a supplier', async () => {
+    h.detail.data = { ...procurement, pre_cutover: true };
+    renderAt('/procurement/proc-001/overview');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Record order' })[0]);
+    await waitFor(() => expect(h.transition).toHaveBeenCalledWith(expect.objectContaining({ to: 'Ordered' })));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(h.updateVendor).not.toHaveBeenCalled();
   });
 
   it('AC-VBJR-004 lets a buyer inspect a supplier bill', () => {

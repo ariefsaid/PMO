@@ -257,10 +257,13 @@
     "sent": "Terkirim"
   },
   "order": {
-    "needsSupplierTitle": "Pilih supplier dulu",
     "needsSupplier": "Pesanan harus punya supplier. Pilih supplier-nya, lalu catat pesanan.",
-    "confirmTitle": "Catat pesanan ini?",
-    "confirmBody": "Pesan {{amount}} dari {{supplier}}. Ini hanya mencatat pesanan; pesanan tidak dikirim ke supplier."
+    "supplierRequired": "Supplier (wajib)",
+    "hasSupplier": "Pembelian ini sudah punya supplier.",
+    "cannotChooseSupplier": "Pesanan harus punya supplier. Anda tidak dapat memilihnya pada pembelian ini. Minta manajer proyek atau Keuangan untuk menetapkannya.",
+    "supplierAlreadySet": "Orang lain sudah menetapkan supplier. Periksa, lalu catat pesanan.",
+    "retrySuppliers": "Coba lagi",
+    "confirmBody": "Pesan {{amount}} dari {{supplier}}. Ini hanya mencatat pesanan. Pesanan tidak dikirim ke supplier."
   },
   "overview": {
     "details": "Detail pesanan",

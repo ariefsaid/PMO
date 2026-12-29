@@ -252,7 +252,7 @@ describe('AC-IXD-WP-003: routine forward procurement steps are single-click (no 
     await userEvent.click(headerActions().getByRole('button', { name: 'Record order' }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/Acme Supplies/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Order .* from Acme Supplies\./)).toBeInTheDocument();
     expect(mockTransition).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record order' }));
     await waitFor(() =>
