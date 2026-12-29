@@ -336,7 +336,7 @@ function lazyComponentModules(source) {
         : ts.isPropertyAccessExpression(declaration.initializer.expression)
           ? declaration.initializer.expression.name.text
           : '';
-      if (callName !== 'lazy') continue;
+      if (callName !== 'lazy' && callName !== 'lazyWithPreload') continue;
       const modulePath = dynamicImports(declaration.initializer)[0];
       if (modulePath) modules.set(declaration.name.text, modulePath);
     }
