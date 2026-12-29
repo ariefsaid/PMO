@@ -97,7 +97,7 @@ test('JOB-W16 storekeeper drafts a work-order count variance and material coordi
     await expect(row).toBeVisible({ timeout: 20_000 });
     await expect(row.getByRole('cell').nth(4)).toHaveText(/^[−-]3$/);
     await expect(row.getByRole('cell').nth(5)).toHaveText('7');
-    const explanation = page.getByText(/Use and count difference exceed what was recorded for this work order/);
+    const explanation = page.getByTestId('material-completion-negative');
     await expect(explanation).toHaveCount(0);
 
     // 4. #3848: the receipt is not linked to the work order, so the count shortfall alone takes Left below zero. The storekeeper reads why.

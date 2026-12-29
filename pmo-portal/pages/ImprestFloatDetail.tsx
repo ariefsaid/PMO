@@ -36,7 +36,7 @@ import { RequesterRoutesScope } from './imprest/RequesterRoutesScope';
 import { LIST_LIMIT, type ImprestReplenishmentWithRejecter as ImprestReplenishmentRow, type ImprestRouteAsk } from '@/src/lib/db/imprest';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { cardMoney, formatCurrency, formatDay, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
+import { cardFigure, formatCurrency, formatDay, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
 import { PlansSection } from './imprest/PlansSection';
 import { OpenRequestsSection } from './imprest/OpenRequestsSection';
 import { FloatReceiptsList } from './imprest/FloatReceiptsList';
@@ -300,11 +300,11 @@ const ImprestFloatDetail: React.FC = () => {
       {pos && (
         <RecordSection title={t('imprest:detail.position', 'Position')}>
           <StatTiles columns={3} tiles={[
-            { testId: 'figure-in-flight', label: t('imprest:position.inFlight', 'Top-up on its way'), ...cardMoney(pos.replenishment_in_flight, cur) },
+            { testId: 'figure-in-flight', label: t('imprest:position.inFlight', 'Top-up on its way'), ...cardFigure(pos.replenishment_in_flight, cur) },
             { testId: 'figure-gap', label: t('imprest:position.gap', 'Still needed'), ...(
               books?.kind === 'broken' ? { value: <span role="status" className="text-destructive-text"><span>{t('imprest:position.gapFlag', 'Books do not balance')}</span> ({money(books.short)})</span> }
               : books?.kind === 'unfunded' ? { value: <span className="whitespace-normal text-control font-normal text-muted-foreground">{t('imprest:position.notFunded', 'Not funded yet')}</span> }
-              : cardMoney(books?.kind === 'topUp' ? books.due : 0, cur)) },
+              : cardFigure(books?.kind === 'topUp' ? books.due : 0, cur)) },
           ]} />
           {pos.last_count_at && (
             <p className="mt-4 text-control text-muted-foreground">

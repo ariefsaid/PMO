@@ -46,7 +46,7 @@ test('JOB-E8 the equipment manager renews an expiring permit from the list and i
   const row = page.getByRole('row', { name: new RegExp(`${run} crane`) });
   await expect(row).toBeVisible({ timeout: 20_000 });
   await expect(row.getByRole('link', { name: `Open the record of ${run} crane` })).toBeVisible();
-  await row.getByRole('button', { name: `Renew ${run} permit of ${run} crane` }).click();
+  await row.getByRole('button', { name: `Renew ${run} permit of ${run} crane`, exact: true }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel(/^Expiry date/).fill(inDays(400));
   await form.getByRole('button', { name: 'Renew' }).click();

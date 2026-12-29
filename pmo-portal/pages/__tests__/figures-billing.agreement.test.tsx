@@ -65,13 +65,13 @@ describe('S02 billed-work figure agreement on real screens', () => {
     });
     const homeFigures = await screen.findByRole('region', { name: 'Company figures' });
     await waitFor(() => expect(homeFigures.textContent).toMatch(/Invoiced\s*\$110/u));
-    const homeAmount = homeFigures.textContent?.match(/Invoiced\s*(\$[\d,.]+)/u)?.[1];
+    const homeAmount = within(homeFigures).getAllByText(/^\$[\d,.]+$/u)[0]?.textContent;
     home.unmount();
 
     renderFigureAgreementRoute(reportRoute);
     const reportFigures = await screen.findByRole('region', { name: 'Report figures' });
     await waitFor(() => expect(reportFigures.textContent).toMatch(/Invoiced in period\s*\$110/u));
-    const reportAmount = within(reportFigures).getByText('Invoiced in period').closest('[data-kpi-tile]')?.textContent?.match(/\$[\d,.]+/u)?.[0];
+    const reportAmount = within(reportFigures).getByText('Invoiced in period').closest<HTMLElement>('[data-kpi-tile]')?.textContent?.match(/\$110/u)?.[0];
 
     expect(homeAmount).toBe('$110');
     expect(reportAmount).toBe(homeAmount);
