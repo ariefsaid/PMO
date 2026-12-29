@@ -338,20 +338,27 @@ describe('the rows', () => {
     lineState.isPending = true;
     view.rerender(tree());
     expect(within(screen.getByRole('dialog')).getByLabelText(/SURVEY.*Route survey/)).toHaveValue('3.5');
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save SURVEY' })).toBeDisabled();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add SURVEY' })).toBeDisabled();
     lineState.isPending = false;
     lineState.isError = true;
     view.rerender(tree());
     expect(within(screen.getByRole('dialog')).getByLabelText(/SURVEY.*Route survey/)).toHaveValue('3.5');
     expect(within(screen.getByRole('dialog')).getByText(/couldn.t load order allocations/i)).toBeInTheDocument();
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save SURVEY' })).toBeDisabled();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add SURVEY' })).toBeDisabled();
     expect(quantityMutations.createLine.mutateAsync).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /retry/i }));
     expect(lineState.refetch).toHaveBeenCalled();
     lineState.isError = false;
     view.rerender(tree());
     expect(within(screen.getByRole('dialog')).getByLabelText(/SURVEY.*Route survey/)).toHaveValue('3.5');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save SURVEY' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add SURVEY' }));
+    // A staged line waits for the source too, and its quantity is still there when the source is back.
+    lineState.isError = true;
+    view.rerender(tree());
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save 1 change' })).toBeDisabled();
+    lineState.isError = false;
+    view.rerender(tree());
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save 1 change' }));
     expect(quantityMutations.createLine.mutateAsync).toHaveBeenCalledWith({ workOrderId: 'wo-1', boqItemId: 'b1', quantity: 3.5 });
   });
 
@@ -364,6 +371,7 @@ describe('the rows', () => {
     const view = render(tree());
     await user.click(screen.getByRole('button', { name: 'Actions for Phase 1 fabrication' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Allocate contract lines' }));
+    await user.click(within(screen.getByRole('dialog', { name: /Contract lines/ })).getByRole('tab', { name: /On this work order/ }));
     await user.click(within(screen.getByRole('dialog', { name: /Contract lines/ })).getByRole('button', { name: 'Remove SURVEY' }));
     lineState.isError = true;
     view.rerender(tree());

@@ -127,6 +127,10 @@ export interface EntityFormModalProps {
   submitError?: SubmitError | null;
   /** Max-width preset: 'sm' single-entity (--drawer-width) | 'lg' with line-items (640px). */
   width?: 'sm' | 'lg';
+  /** Extra classes for the footer's button row (a window that stacks its footer on a phone). */
+  actionsClassName?: string;
+  /** Extra classes for the footer's primary button. */
+  submitClassName?: string;
   children: React.ReactNode;
 }
 
@@ -152,6 +156,8 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
   errorSummary,
   submitError,
   width = 'sm',
+  actionsClassName,
+  submitClassName,
   children,
 }) => {
   const { t } = useTranslation();
@@ -419,7 +425,8 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
                     submitDescribedBy={disabledReasonId}
                     // Narrow sheet: the primary sits on top, full width, Cancel under it (the reference's
                     // footer). The DOM order stays Cancel, then submit, so Tab order is unchanged.
-                    className={width === 'lg' || extraActions ? undefined : 'w-full flex-col-reverse items-stretch'}
+                    className={cn(width === 'lg' || extraActions ? undefined : 'w-full flex-col-reverse items-stretch', actionsClassName)}
+                    submitClassName={submitClassName}
                   />
                 </div>
               </form>

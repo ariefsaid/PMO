@@ -466,6 +466,21 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(within(section).getByText('Overdue')).toBeInTheDocument();
   });
 
+  it('draws one page of a long contract and reaches the rest (#3851)', async () => {
+    const user = userEvent.setup();
+    const ids = Array.from({ length: 120 }, (_, i) => `L-${String(i + 1).padStart(3, '0')}`);
+    h.boq = { data: ids.map((id, i) => ({ id, quantity: i + 1, rate: 100, item_code: id, description: `Line ${id}`, unit: 'ea' })), isPending: false, isError: false, refetch: vi.fn() };
+    h.billing = { data: { contractNet: 1_000, dpBilled: 0, dpRecovered: 0, contractLines: ids.map((id, i) => ({ boqItemId: id, contractBalance: i + 1, allocations: [] })) }, isPending: false, isError: false, refetch: vi.fn() };
+    renderCascade();
+
+    const table = () => screen.getByRole('table', { name: 'Contract lines' });
+    expect(within(table()).getAllByRole('row')).toHaveLength(51);
+    expect(screen.getByText('Showing 1 to 50 of 120')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Page 3' }));
+    expect(within(table()).getAllByRole('row')).toHaveLength(21);
+    expect(within(table()).getByText('Line L-120')).toBeInTheDocument();
+  });
+
   const lineProject = () => {
     h.boq = { data: [{ id: 'b1', quantity: 10, rate: 100, item_code: 'L-1', description: 'Line', unit: 'ea' }], isPending: false, isError: false, refetch: vi.fn() };
     h.billing = { data: { contractNet: 1_000, dpBilled: 700, dpRecovered: 0, contractLines: [{ boqItemId: 'b1', contractBalance: 10, allocations: [] }] }, isPending: false, isError: false, refetch: vi.fn() };
