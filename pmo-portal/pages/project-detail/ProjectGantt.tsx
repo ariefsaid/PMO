@@ -464,7 +464,6 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
         {baseline && <BaselineLegend />}
         <TooltipProvider>
           <Gantt<GanttTaskData>
-            key={focusRow ?? 'today'}
             className={FRAME_CLASS}
             timeZone={UTC}
             locale={getDateFnsLocale()}
@@ -472,8 +471,8 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
             events={events}
             resources={model.resources}
             defaultDate={defaultDate}
-            // The panel measures itself once, so a change of columns starts it again at the width they need.
-            key={columns.map((c) => c.id).join()}
+            // The panel measures itself once, so a change of columns starts it again at the width they need. A phase to show starts it again at that row.
+            key={[focusRow ?? 'today', ...columns.map((c) => c.id)].join()}
             treePanel={{ width: pane.name + columns.reduce((sum, c) => sum + (c.width ?? 0), 0), nameColumnWidth: pane.name, maxWidth: 960 }}
             scale={scale}
             onScaleChange={setScale}
