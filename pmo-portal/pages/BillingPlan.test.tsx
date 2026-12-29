@@ -91,6 +91,9 @@ describe('BillingPlan', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Pick I-1 Item one/ }));
     expect(screen.getByTestId('billing-plan-picked').textContent).toMatch(/7[.,]000/);
     expect(screen.getByTestId('billing-plan-remaining').textContent).toMatch(/3[.,]000/);
+    // #3849: the card draws the short amount and keeps the exact one as its hover title.
+    expect(screen.getByTestId('billing-plan-picked').querySelector('[aria-hidden="true"]')).toHaveAttribute('title', expect.stringMatching(/7[.,]000/));
+    expect(screen.getByTestId('billing-plan-picked').querySelector('[aria-hidden="true"]')!.textContent).toMatch(/7K$/);
     fireEvent.click(screen.getByRole('checkbox', { name: /Pick I-2 Item two/ }));
     expect(screen.getByText('Above target by')).toBeTruthy();
     expect(state.mutate).not.toHaveBeenCalled();
