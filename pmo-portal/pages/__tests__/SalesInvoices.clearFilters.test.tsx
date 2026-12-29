@@ -15,7 +15,7 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
  * attribution chip's (attribution only). Identical names over different scopes made the reader
  * guess. The chip now names its scope ("Clear attribution"); the bar keeps "Clear all".
  */
-const h = vi.hoisted(() => ({ invoices: [] as SalesInvoiceRow[] }));
+const h = vi.hoisted(() => ({ customerOptions: [], invoices: [] as SalesInvoiceRow[] }));
 vi.mock('@/src/hooks/useRevenue', () => ({
   useSalesInvoices: () => ({ data: h.invoices, isPending: false, isError: false, refetch: vi.fn() }),
   useIncomingPayments: () => ({ data: [], isPending: false, isError: false }),
@@ -32,7 +32,7 @@ vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwne
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'erp' }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: [], refetch: vi.fn() }),
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
 }));
 vi.mock('@/src/hooks/useInvoicePdfDownload', () => ({ useInvoicePdfDownload: () => ({ inFlightIds: new Set(), download: vi.fn() }) }));
 vi.mock('@/src/lib/analytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/lib/analytics')>()), trackFilterApplied: vi.fn(), trackSaveFailed: vi.fn(), trackSearchUsed: vi.fn() }));
