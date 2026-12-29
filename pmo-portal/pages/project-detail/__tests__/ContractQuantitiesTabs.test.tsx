@@ -356,7 +356,8 @@ describe('AC-CQ-015 Work orders tab: allocations and BAST list', () => {
     await openDisclosure(user);
     await user.click(within(disclosure()).getByRole('button', { name: 'Edit lines' }));
     await user.type(await screen.findByLabelText(/SURVEY —/), '1000');
-    await user.click(await screen.findByRole('button', { name: 'Save SURVEY' }));
+    await user.click(screen.getByRole('button', { name: 'Add SURVEY' }));
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
     expect(h.acc.createLine.mutateAsync).toHaveBeenCalledWith({ workOrderId: 'wo-1', boqItemId: 'b1', quantity: 1000 });
   });
 

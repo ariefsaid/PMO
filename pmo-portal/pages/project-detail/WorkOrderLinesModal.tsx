@@ -366,7 +366,8 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
       {sources.filter((source) => source.pending || source.error).map((source) => source.error
         ? <ListState key={source.name} variant="error" title={t('projectDetail.billing.sources.error', "Couldn't load {{source}}", { source: source.name })} onRetry={source.retry} />
         : <p key={source.name} role="status" className="text-sm text-muted-foreground">{t('projectDetail.billing.sources.loading', 'Loading {{source}}…', { source: source.name })}</p>)}
-      <div role="group" aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.legend', 'Bill of quantities lines')}>
+      {/* The top margin keeps the pinned strip's upward reach off a loading or error line above it. */}
+      <div role="group" className="[&:not(:first-child)]:mt-[var(--space-content-inset)]" aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.legend', 'Bill of quantities lines')}>
         {!editable && (
           <p className="mb-3 text-sm text-muted-foreground">
             {lockedSentence}
@@ -379,7 +380,8 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
           <>
             {editable && (
               // The tabs, the search and the count stay at the top of the panel while the list scrolls.
-              <div className="sticky top-0 z-10 bg-popover pb-1">
+              // It reaches up over the panel's own top inset, so no row shows above the tabs.
+              <div className="sticky -top-[var(--space-content-inset)] z-10 -mt-[var(--space-content-inset)] bg-popover pb-1 pt-[var(--space-content-inset)]">
               <ViewToggle<Tab>
                 variant="segmented"
                 // The strip's own fixed height (the library's h-8) cut the taller tabs; it grows with them, and on a phone the two share the width.
@@ -449,14 +451,14 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
                     })}
                   </ul>
                 )}
-                {/* On a phone the pager wraps inside the panel's inset instead of running to the edge. */}
-                <div className="[&_nav]:max-w-full [&_nav]:flex-wrap [&_nav]:justify-end [&_nav]:gap-y-1 max-sm:[&>div]:px-0">
+                <div className="[&>div]:px-0">
                 <PaginationFooter
                   total={matchCount}
                   shown={pageItems.length}
                   pagination={{
                     page: shownPage,
                     pageSize,
+                    fixedSize: true,
                     onPageChange: setPage,
                     // The count sits under the search field; the pager says where it is.
                     rangeLabel: () => t('projectTabs:contractQuantities.workOrders.contractLines.pageOf', 'Page {{page}} of {{pages}}', { page: formatNumberWhole(shownPage), pages: formatNumberWhole(lastPage) }),

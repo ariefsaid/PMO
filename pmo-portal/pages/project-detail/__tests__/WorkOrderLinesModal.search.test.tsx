@@ -457,7 +457,8 @@ describe('#3851 fix round two', () => {
     const { user } = setup(contract(60));
     const header = screen.getByRole('tablist').closest('.sticky')!;
     expect(header).not.toBeNull();
-    expect(header).toHaveClass('top-0', 'bg-popover');
+    // It covers the panel's top inset, so no row shows above the tabs.
+    expect(header).toHaveClass('-top-[var(--space-content-inset)]', 'pt-[var(--space-content-inset)]', 'bg-popover');
     expect(within(header as HTMLElement).getByRole('searchbox')).toBeInTheDocument();
     expect(within(header as HTMLElement).getByText('60 lines · showing 1–8')).toBeInTheDocument();
     await openOrder(user);
@@ -465,11 +466,11 @@ describe('#3851 fix round two', () => {
     expect(within(screen.getByRole('tablist').closest('.sticky') as HTMLElement).queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
-  it('lets the pager wrap inside the panel\'s inset instead of running to the edge', () => {
+  it('says the page at the left and shows no page-size text, as the picture does', () => {
     setup(contract(60));
-    const pager = screen.getByRole('navigation', { name: 'Pagination' });
-    let wrapper: HTMLElement | null = pager.parentElement;
-    while (wrapper && !wrapper.className.includes('[&_nav]:flex-wrap')) wrapper = wrapper.parentElement;
-    expect(wrapper).not.toBeNull();
+    expect(screen.getByText('Page 1 of 8')).toBeInTheDocument();
+    expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
+    // The words go on a phone, the names stay.
+    expect(screen.getByRole('button', { name: 'Next page' }).querySelector('.max-sm\\:hidden')).toHaveTextContent('Next');
   });
 });
