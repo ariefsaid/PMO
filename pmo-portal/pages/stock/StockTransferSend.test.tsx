@@ -11,13 +11,18 @@ import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 import statusEn from '@/public/locales/en/status.json';
 
-const h = vi.hoisted(() => ({ realRole: 'Engineer', effectiveRole: 'Engineer', hasSource: true, sourceError: false, retrySource: vi.fn(), twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], destSupervisor: null as string | null, kept: ['w1', 'w2'] as string[], key: null as string | null, refs: { data: [] as object[], isError: false, isPending: false, refetch: vi.fn() }, refSearch: vi.fn() }));
+const h = vi.hoisted(() => ({ realRole: 'Engineer', effectiveRole: 'Engineer', hasSource: true, sourceError: false, retrySource: vi.fn(), twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], destSupervisor: null as string | null, kept: ['w1', 'w2'] as string[], key: null as string | null, refs: { data: [] as object[], isError: false, isPending: false, refetch: vi.fn() }, refSearch: vi.fn(),
+  orders: { data: [] as object[], isError: false, isLoading: false, refetch: vi.fn() }, requests: { data: { rows: [] as object[] }, isError: false, isPending: false, refetch: vi.fn() }, requestRead: vi.fn() }));
+vi.unmock('@/src/components/workOrders/CostAttributionFields'); // the shared picker is part of this form's job (#3866)
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: (projectId: string, enabled: boolean) => (projectId === 'p1' && enabled ? h.orders : { data: undefined, isError: false, isLoading: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [], isError: false, isLoading: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useMaterialRequests', () => ({ useMaterialRequests: (filter: object, enabled: boolean) => { h.requestRead(filter, enabled); return h.requests; } }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
 vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: { mode: h.twoStep ? 'two_step' : 'one_step' } }), useDestinationSupervisor: () => ({ data: h.destSupervisor }), useTransferRefresh: () => async () => [], useReferenceDocuments: (search: string, open: boolean) => { h.refSearch(search, open); return h.refs; } }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockWarehouses: () => ({ data: [
-    { id: 'w1', code: 'CEN', name: 'Central', kind: 'central' }, { id: 'w2', code: 'SITE1', name: 'Site one', kind: 'site' },
-    { id: 'w3', code: 'SITE2', name: 'Site two', kind: 'site' }, { id: 'w9', code: 'TRN-1', name: 'In transit TST-1', kind: 'transit' }], isError: h.sourceError, refetch: h.retrySource }),
+    { id: 'w1', code: 'CEN', name: 'Central', kind: 'central' }, { id: 'w2', code: 'SITE1', name: 'Site one', kind: 'site', project_id: 'p1' },
+    { id: 'w3', code: 'SITE2', name: 'Site two', kind: 'site', project_id: 'p2' }, { id: 'w9', code: 'TRN-1', name: 'In transit TST-1', kind: 'transit' }], isError: h.sourceError, refetch: h.retrySource }),
   useStockKeepers: () => ({ data: [{ user_id: 'me', warehouse_id: 'w1' }, { user_id: 'p2', warehouse_id: 'w2' }, { user_id: 'p3', warehouse_id: 'w1' }] }),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })(h.hasSource ? [{ user_id: 'me', warehouse_id: 'w1' }] : [], 'me'),
   useStockItems: () => ({ data: [{ id: 'i1', code: 'PIPE', name: 'Pipe', unit_id: 'u1', archived_at: null }] }),
@@ -38,13 +43,14 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 import StockTransferSend from './StockTransferSend';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); i18next.addResourceBundle('en', 'status', statusEn, true, true); });
-beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.realRole = 'Engineer'; h.effectiveRole = 'Engineer'; h.hasSource = true; h.sourceError = false; h.supervised = []; h.destSupervisor = null; h.kept = ['w1', 'w2']; h.key = null; h.refs = { data: [], isError: false, isPending: false, refetch: vi.fn() }; h.send.mockResolvedValue('tr-1'); });
+beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.realRole = 'Engineer'; h.effectiveRole = 'Engineer'; h.hasSource = true; h.sourceError = false; h.supervised = []; h.destSupervisor = null; h.kept = ['w1', 'w2']; h.key = null; h.refs = { data: [], isError: false, isPending: false, refetch: vi.fn() }; h.send.mockResolvedValue('tr-1');
+  h.orders = { data: [], isError: false, isLoading: false, refetch: vi.fn() }; h.requests = { data: { rows: [] }, isError: false, isPending: false, refetch: vi.fn() }; });
 const renderPage = () => render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><StockTransferSend /></MemoryRouter></ToastProvider></QueryClientProvider>);
 
 describe('StockTransferSend (AC-TST-023)', () => {
-  it('QA PMO-014: the note says what to write and gives an example', () => {
+  it('#3866: the note says what the documents do not say, and no longer asks for a work order', () => {
     renderPage();
-    expect(screen.getByLabelText('Note')).toHaveAccessibleDescription(/outside the document.*Example: pipe for work order 12/);
+    expect(screen.getByLabelText('Note')).toHaveAccessibleDescription('Use this for what the documents do not say: a special reason or an exception.');
   });
 
   it('disables sending and links the missing-field reason', () => {
@@ -239,6 +245,88 @@ describe('StockTransferSend: the destination work order supervisor is the defaul
 });
 
 it("asks before leaving a transfer with a note", async () => { renderPage(); await userEvent.type(screen.getByRole("textbox", {name: /note/i}), "Keep this draft"); await userEvent.click(screen.getByRole("button", {name: "Cancel"})); expect(h.navigate).not.toHaveBeenCalled(); expect(screen.getByRole("button", {name: /keep editing/i})).toBeInTheDocument(); });
+
+describe('StockTransferSend: the work order and the material request (#3866)', () => {
+  const orders = [{ id: 'wo1', wo_number: 'WO-014', title: 'Tower base', status: 'Issued' }, { id: 'wo2', wo_number: 'WO-015', title: 'Tower roof', status: 'Issued' }];
+  const order = () => screen.getByRole('combobox', { name: /Work order \(optional\)/ });
+  const request = () => screen.getByRole('combobox', { name: /Material request \(optional\)/ });
+  const toSiteOne = () => pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
+
+  it('both fields are off until the destination is chosen, and the request until the work order is chosen', async () => {
+    h.orders.data = orders;
+    renderPage();
+    for (const field of [order(), request()]) {
+      expect(field).toBeDisabled();
+      expect(field).toHaveAccessibleDescription('Choose the destination first.');
+    }
+    await toSiteOne();
+    expect(order()).toBeEnabled();
+    expect(order()).toHaveAccessibleDescription('Stock received is recorded for this work order.');
+    expect(request()).toBeDisabled();
+    expect(request()).toHaveAccessibleDescription('Choose the work order first.');
+    expect(h.requestRead.mock.calls.every(([, enabled]) => enabled === false)).toBe(true); // nothing is read before a work order is chosen
+  });
+
+  it('a destination without a project says so', async () => {
+    h.kept = ['w1', 'w2']; h.key = 'site_supervisor'; h.supervised = ['w3'];
+    renderPage();
+    await pickOption(screen.getByRole('combobox', { name: /From warehouse/ }), /Site two/);
+    await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Central/);
+    expect(order()).toBeDisabled();
+    expect(order()).toHaveAccessibleDescription('This location has no project.');
+    expect(request()).toBeDisabled();
+  });
+
+  it('the send carries both; the list holds the approved requests of the chosen work order', async () => {
+    h.orders.data = orders; h.requests.data.rows = [{ id: 'mr1', number: 'MR-0031', neededBy: '2027-01-12' }];
+    renderPage();
+    await pickOption(screen.getByRole('combobox', { name: /From warehouse/ }), /Central/);
+    await toSiteOne();
+    await pickOption(order(), /WO-014/);
+    expect(h.requestRead).toHaveBeenLastCalledWith({ workOrderId: 'wo1', statuses: ['approved'] }, true);
+    await pickOption(request(), /MR-0031/);
+    expect(request()).toHaveTextContent('MR-0031');
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Pipe · PIPE' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /^Quantity/ }), '4');
+    await userEvent.click(screen.getByRole('button', { name: 'Send stock transfer' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send transfer' }));
+    await waitFor(() => expect(h.send).toHaveBeenCalledTimes(1));
+    expect(h.send.mock.calls[0][0]).toMatchObject({ workOrderId: 'wo1', materialRequestId: 'mr1' });
+  });
+
+  it('changing the work order clears the request, and a destination of another project clears both', async () => {
+    h.orders.data = orders; h.requests.data.rows = [{ id: 'mr1', number: 'MR-0031', neededBy: '2027-01-12' }];
+    renderPage();
+    await toSiteOne();
+    await pickOption(order(), /WO-014/);
+    await pickOption(request(), /MR-0031/);
+    await pickOption(order(), /WO-015/);
+    expect(request()).not.toHaveTextContent('MR-0031');
+    await pickOption(request(), /MR-0031/);
+    await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site two/);
+    await waitFor(() => expect(order()).not.toHaveTextContent('WO-015'));
+    expect(request()).toBeDisabled();
+    expect(request()).not.toHaveTextContent('MR-0031');
+  });
+
+  it('a work order without an approved request says so, and a failed request list offers its own retry', async () => {
+    h.orders.data = orders;
+    const view = renderPage();
+    await toSiteOne();
+    await pickOption(order(), /WO-014/);
+    expect(request()).toBeEnabled();
+    expect(request()).toHaveAccessibleDescription('No approved request for this work order.');
+    view.unmount();
+    h.requests.isError = true;
+    renderPage();
+    await toSiteOne();
+    await pickOption(order(), /WO-014/);
+    await userEvent.click(request());
+    await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+    expect(h.requests.refetch).toHaveBeenCalled();
+  });
+});
 
 describe('StockTransferSend: a site supervisor sends only from a keeperless site (2886)', () => {
   it('S1 a kept site is not offered to its supervisor as a source; a keeperless one is, and only to a location with a keeper', async () => {
