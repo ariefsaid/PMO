@@ -196,6 +196,60 @@ describe('app update path (#3027)', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  describe('#3423: a tap on a required update while no new worker is known yet', () => {
+    /** The server retired this build, and the check that read so could not fetch the worker file. */
+    async function requiredWithoutWorker() {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ minBuiltAt: new Date(Date.now() + 60_000).toISOString() }) }));
+      const fake = installFakeWorker({ waiting: false });
+      const pwa = await import('./pwa');
+      const reload = vi.fn();
+      Object.defineProperty(window, 'location', { value: { ...window.location, reload }, configurable: true });
+      pwa.registerServiceWorker();
+      await flush();
+      fake.reg.update.mockRejectedValueOnce(new Error('worker file not reached'));
+      await pwa.checkForAppUpdate(true);
+      expect(pwa.getAppUpdateState().status).toBe('required');
+      expect([fake.reg.waiting, fake.reg.installing]).toEqual([null, null]);
+      fake.reg.update.mockClear();
+      return { ...fake, pwa, reload };
+    }
+
+    it('looks for the new release and switches to it, instead of reloading onto the kept old page', async () => {
+      const { reg, posted, swListeners, pwa, reload } = await requiredWithoutWorker();
+      reg.update.mockImplementation(async () => { Object.assign(reg, { waiting: { postMessage: (m: unknown) => posted.push(m) } }); });
+      expect(pwa.applyAppUpdate()).toBe(true);
+      await flush();
+      expect(reload).not.toHaveBeenCalled();
+      expect(posted).toEqual([{ type: 'SKIP_WAITING' }]);
+      swListeners.controllerchange?.forEach((l) => l());
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('still reloads when the server has no newer release to give', async () => {
+      const { reg, posted, pwa, reload } = await requiredWithoutWorker();
+      expect(pwa.applyAppUpdate()).toBe(true);
+      await flush();
+      expect(reg.update).toHaveBeenCalledTimes(1);
+      expect(posted).toEqual([]);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload under edits that began while it was looking', async () => {
+      const { reg, pwa, reload } = await requiredWithoutWorker();
+      const unsaved = await import('./unsavedWork');
+      const { renderHook } = await import('@testing-library/react');
+      let finish = (): void => undefined;
+      reg.update.mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
+      expect(pwa.applyAppUpdate()).toBe(true);
+      const form = renderHook(() => unsaved.useRegisterUnsavedWork(true));
+      finish();
+      await flush();
+      expect(reload).not.toHaveBeenCalled();
+      expect(pwa.getAppUpdateState().blockedByEdits).toBe(true);
+      form.unmount();
+    });
+  });
+
   describe('#3274: the waiting build is the build already running', () => {
     const ENTRY = '/assets/index-AbCd1234.js';
     const answering = (files: string[]) => ({
