@@ -459,6 +459,24 @@ describe('ProjectIntegrationsCard', () => {
       });
     });
 
+    it('#2091: a failed link read shows a next step, not the raw error', async () => {
+      const refetchBindings = vi.fn();
+      vi.mocked(useIntegrations).mockReturnValue({
+        ...baseMockReturn,
+        projectBindings: [],
+        isBindingsError: true,
+        bindingsError: new Error('permission denied for table external_project_bindings'),
+        refetchBindings,
+      } as any);
+
+      wrapWithRole('Admin', <ProjectIntegrationsCard projectId="proj-1" />);
+
+      expect(screen.getByText('Project bindings could not be loaded. Check your connection, then retry.')).toBeInTheDocument();
+      expect(screen.queryByText(/permission denied/)).toBeNull();
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+      expect(refetchBindings).toHaveBeenCalledTimes(1);
+    });
+
     it('AC-V24P-013 shows a persistent failure and keeps the link after a failed unlink, then retries deliberately', async () => {
       const user = userEvent.setup();
       const denied = Object.assign(new Error('permission denied for table integration_project_bindings'), { code: '42501' });

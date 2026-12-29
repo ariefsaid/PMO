@@ -116,6 +116,12 @@
     "hiddenFigures_one": "{{count}} angka disembunyikan untuk peran Anda: {{figures}}",
     "heldByNoneShort": "Tidak dipegang siapa pun."
   },
+  "saveError": {
+    "failed": "Perubahan tidak berhasil. Coba lagi. Jika gagal lagi, minta bantuan administrator.",
+    "unconfirmed": "Server tidak menjawab, jadi perubahan mungkin sudah atau belum tersimpan. Periksa datanya sebelum mencoba lagi.",
+    "read": "Informasi tidak dapat dimuat. Periksa koneksi Anda lalu coba lagi.",
+    "askAdmin": "Tanyakan kepada administrator jika peran Anda seharusnya boleh melakukannya."
+  },
   "listState": {
     "noMatch": "Tidak ada {{record}} yang cocok dengan filter ini.",
     "noMatchDefault": "Tidak ada yang cocok dengan filter ini.",

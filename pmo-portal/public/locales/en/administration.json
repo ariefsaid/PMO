@@ -1054,7 +1054,7 @@
     "listsFailed": "Lists could not be loaded.",
     "unreachable": "Couldn't reach ClickUp. Check the connection, then retry.",
     "bindingsFailed": "Failed to load",
-    "bindingsFailedDetail": "Project bindings could not be loaded.",
+    "bindingsFailedDetail": "Project bindings could not be loaded. Check your connection, then retry.",
     "unlinkTitle": "Unlink from {{tier}}?",
     "unlinkBody": "Synced tasks are retained; syncing stops. You can relink later with the same or different settings.",
     "unlink": "Unlink from {{tier}}"

@@ -1054,7 +1054,7 @@
     "listsFailed": "Daftar tidak dapat dimuat.",
     "unreachable": "ClickUp tidak dapat dijangkau. Periksa koneksi, lalu coba lagi.",
     "bindingsFailed": "Gagal dimuat",
-    "bindingsFailedDetail": "Tautan proyek tidak dapat dimuat.",
+    "bindingsFailedDetail": "Tautan proyek tidak dapat dimuat. Periksa koneksi Anda, lalu coba lagi.",
     "unlinkTitle": "Putuskan dari {{tier}}?",
     "unlinkBody": "Tugas yang sudah disinkronkan tetap ada; sinkronisasi berhenti. Anda bisa menghubungkan lagi nanti dengan pengaturan yang sama atau berbeda.",
     "unlink": "Putuskan dari {{tier}}"
