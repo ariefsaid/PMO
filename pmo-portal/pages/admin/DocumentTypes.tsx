@@ -276,7 +276,8 @@ const DocumentTypes: React.FC = () => {
   return (
     <section id="document-types" tabIndex={-1} className="scroll-mt-4 space-y-6" aria-label={t('documentTypes.title', 'Document types')}>
       {q.data && !q.isError && <AdministrationTitleAddon><span data-testid="list-page-count">{t('documentTypes.countLine', { count: rows.length, defaultValue: '{{count}} document types' })}</span></AdministrationTitleAddon>}
-      {addButton && <AdministrationActions>{addButton}</AdministrationActions>}
+      {/* #2956: the empty state carries the one Add document type button. */}
+      {addButton && (q.isPending || q.isError || rows.length > 0) && <AdministrationActions>{addButton}</AdministrationActions>}
       <ListPage title={t('documentTypes.title', 'Document types')} headingLevel={2} hideHeader banner={!canManage && <SettingsReadOnlyNotice>{t('documentTypes.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}>
         {q.isPending && <ListState variant="loading" shape="table" rows={3} />}
         {!q.isPending && q.isError && <ListState variant="error" title={t('documentTypes.error', 'Document types could not be loaded.')}

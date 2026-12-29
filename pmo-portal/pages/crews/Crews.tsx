@@ -62,12 +62,8 @@ const CrewsPage: React.FC = () => {
       countLine={view === 'crews' && crewCount !== undefined ? t('crews:countLine', { count: crewCount, defaultValue: '{{count}} crews' }) : undefined}
       sectionNavigation={<Tabs kind="section" items={tabs} value={view} onChange={(v) => setFilter('view', v === 'crews' ? '' : v)}
         ariaLabel={t('crews:tabsLabel', 'Crew views')} idBase="crews" className="mb-4 max-sm:[&>*]:px-2 max-sm:[&>*]:first:px-0" />}
-      primaryAction={(
-        <span className="flex flex-wrap justify-end gap-2">
-          {view === 'crews' && <CrewImports />}
-          {canCreate && view === 'crews' && <Button variant="primary" onClick={() => { setFilter('view', ''); setCreating(true); }}><Icon name="plus" />{t('crews:new', 'New crew')}</Button>}
-        </span>
-      )}
+      besidePrimaryAction={view === 'crews' && <CrewImports />}
+      primaryAction={canCreate && view === 'crews' && <Button variant="primary" onClick={() => { setFilter('view', ''); setCreating(true); }}><Icon name="plus" />{t('crews:new', 'New crew')}</Button>}
     >
       <CheckInRequests />
       <div id={tabPanelId('crews', view)} role="tabpanel" aria-labelledby={tabId('crews', view)}>

@@ -199,10 +199,7 @@ const MyViewsPage: React.FC = () => {
         <ListState
           variant="empty"
           title={t('financeCopy.noViewsYet', "No views yet.")}
-          sub={
-            <Link to="/views/new" className="font-medium text-primary-text hover:underline">
-              {t('financeCopy.createYourFirstView', "Create your first view")}</Link>
-          }
+          action={{ label: t('financeCopy.createYourFirstView', "Create your first view"), onClick: () => navigate('/views/new'), create: true }}
         />
       ) : filteredRows.length === 0 ? (
         <ListState variant="empty" title={t('viewBuilder:list.noViewsMatch', 'No views match these filters.')}

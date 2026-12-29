@@ -274,7 +274,7 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
           action={{ label: t('subcontractCertificates:clearFilter', 'Show all'), onClick: () => onStatus('') }} />
       ) : rows.length === 0 ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:empty', 'No certificates yet')}
-          action={canPrepare ? { label: t('subcontractCertificates:new', 'New certificate'), onClick: onNew } : { label: t('subcontractCertificates:openProcurement', 'Open subcontract purchase orders'), onClick: () => navigate('/procurement') }} sub={t('subcontractCertificates:prepareRemedy', 'Certificates are prepared from subcontract purchase orders by Finance or the project manager.')} />
+          action={canPrepare ? { label: t('subcontractCertificates:new', 'New certificate'), onClick: onNew, create: true } : { label: t('subcontractCertificates:openProcurement', 'Open subcontract purchase orders'), onClick: () => navigate('/procurement') }} sub={t('subcontractCertificates:prepareRemedy', 'Certificates are prepared from subcontract purchase orders by Finance or the project manager.')} />
       ) : (
         <DataTable accessibleName={t('subcontractCertificates:title', 'Progress certificates')} columns={columns} rows={rows} rowKey={(r) => r.id} tableId="subcontract-certificates-table"
           hiddenColumns={columnVisibility.hiddenColumns}
@@ -312,7 +312,7 @@ const RateCard: React.FC<{ canManage: boolean; onNew: () => void }> = ({ canMana
   if (rates.isError) return <ListState variant="error" title={t('subcontractCertificates:rateError', 'The rate card could not be loaded.')} onRetry={() => void rates.refetch()} />;
   if (rates.data.length === 0) {
     return <ListState variant="empty" icon="reports" title={t('subcontractCertificates:rateEmpty', 'No rates set yet')}
-      action={canManage ? { label: t('subcontractCertificates:addRate', 'Set a rate'), onClick: onNew } : undefined} />;
+      action={canManage ? { label: t('subcontractCertificates:addRate', 'Set a rate'), onClick: onNew, create: true } : undefined} />;
   }
   return <DataTable accessibleName={t('subcontractCertificates:rateCard', 'Rate card')} columns={columns} rows={rates.data} rowKey={(r) => r.id} tableId="subcontract-rate-card-table" />;
 };

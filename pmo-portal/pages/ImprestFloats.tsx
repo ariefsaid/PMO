@@ -298,9 +298,9 @@ const ImprestFloatsPage: React.FC = () => {
           {/* No column headers over an empty list: one line saying what is absent, plus the one fix. */}
           {rows.length === 0 ? (
             <Card clip>
-              <ListState variant="empty" actionVariant="outline"
+              <ListState variant="empty"
                 title={t('imprest:list.empty', 'No site cash yet')}
-                action={may('create', 'imprestFloat') ? { label: t('imprest:establish.submit', 'Set up site cash'), onClick: () => setEstablishOpen(true) } : undefined} />
+                action={may('create', 'imprestFloat') && !search.trim() && !projectId && !custodianId ? { label: t('imprest:establish.submit', 'Set up site cash'), onClick: () => setEstablishOpen(true), create: true } : undefined} />
             </Card>
           ) : (
             <DataTable<FloatListRow> rows={rows} columns={columns} rowKey={(r) => r.id}

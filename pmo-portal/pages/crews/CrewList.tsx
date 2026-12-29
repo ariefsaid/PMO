@@ -266,6 +266,8 @@ const CrewMembersCard: React.FC<{ crew: CrewRow; canPlace: boolean; onClose: () 
       toast(t('crews:ended', 'Placement ended'), undefined, 'success');
     } catch (err) { setProblem(writeError(err)); }
   };
+  // #2956: the empty state carries the one Add person button.
+  const noMembers = !members.isPending && !members.isError && (members.data ?? []).length === 0;
   const columns: Column<CrewMemberRow>[] = [
     { key: 'person', size: 160, header: t('crews:person', 'Person'), kind: 'primary', rowHeader: true, cell: (m) => nameOf(m.worker_id) },
     { key: 'role', size: 120, header: t('crews:roleName', 'Crew role'), cell: (m) => roleOf(m.standard_role_id)
@@ -275,7 +277,7 @@ const CrewMembersCard: React.FC<{ crew: CrewRow; canPlace: boolean; onClose: () 
   return (
     <Drawer open width="lg" onClose={onClose} nestedOpen={placing || settingRole !== null || ending !== null}
       title={t('crews:membersOf', 'People in {{crew}}', { crew: crew.name })}
-      headerActions={canPlace ? <Button variant="outline" size="sm" onClick={() => setPlacing(true)}><Icon name="plus" />{t('crews:place', 'Add person')}</Button> : undefined}>
+      headerActions={canPlace && !noMembers ? <Button variant="outline" size="sm" onClick={() => setPlacing(true)}><Icon name="plus" />{t('crews:place', 'Add person')}</Button> : undefined}>
       <div className="space-y-3">
         {problem && <p role="alert" className="text-sm text-destructive-text">{problem}</p>}
         {members.isPending ? <ListState variant="loading" shape="table" rows={3} /> : members.isError ? (
@@ -369,8 +371,7 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
           rowMenu={(c) => (canManage ? [{ label: t('crews:archive', 'Archive'), onClick: () => setArchiving(c) }] : [])}
           state={allRows.length === 0 ? 'empty' : rows.length === 0 ? 'empty' : undefined}
           emptyTitle={allRows.length > 0 ? t('crews:noMatch', 'No crew matches this search.') : t('crews:empty', 'No crews yet')}
-          emptyAction={canCreate && allRows.length === 0 ? { label: t('crews:new', 'New crew'), onClick: onCreate } : undefined}
-          emptyActionVariant="outline" />
+          emptyAction={canCreate && allRows.length === 0 ? { label: t('crews:new', 'New crew'), onClick: onCreate, create: true } : undefined} />
       )}
       {selectedCrew && <CrewMembersCard key={selectedCrew.id} crew={selectedCrew} canPlace={canPlace} onClose={() => setSelected(null)} />}
       {creating && <NewCrewModal onClose={onCloseCreate} />}

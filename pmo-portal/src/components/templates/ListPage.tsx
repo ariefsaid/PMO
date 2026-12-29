@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { InsideListCard } from '@/src/components/blocks/insideListCard';
+import { EmptyCreateContext } from '@/src/components/blocks/emptyCreate';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SearchMini, Toolbar } from '@/src/components/templates/table/DataTable';
@@ -174,9 +175,12 @@ export interface ListPageProps {
   total?: number | string;
   /**
    * The single per-screen primary CTA ("New <Entity>" / "Raise request" / …),
-   * gated by the consumer. Lives top-right in the header row.
+   * gated by the consumer. Lives top-right in the header row. It is hidden while the list's empty state offers the
+   * same create action (`action.create`), so pass only that action here.
    */
   primaryAction?: React.ReactNode;
+  /** Controls drawn just before the primary action (an import, a settings link). They stay when the list is empty. */
+  besidePrimaryAction?: React.ReactNode;
   /** Route navigation directly below the page header and outside the list card. */
   sectionNavigation?: React.ReactNode;
 
@@ -319,7 +323,8 @@ export const ListPage: React.FC<ListPageProps> = ({
   countLine,
   resultsPending = false,
   total,
-  primaryAction,
+  primaryAction: createAction,
+  besidePrimaryAction,
   sectionNavigation,
   layouts,
   exportImport,
@@ -382,6 +387,17 @@ export const ListPage: React.FC<ListPageProps> = ({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterDrawerRequested, setFilterDrawerRequested] = useState(false);
   const [tableFooters, setTableFooters] = useState(0);
+  const [emptyCreates, setEmptyCreates] = useState(0);
+  const parentEmptyCreate = React.useContext(EmptyCreateContext);
+  const registerEmptyCreate = React.useCallback(() => {
+    setEmptyCreates((count) => count + 1);
+    return () => setEmptyCreates((count) => count - 1);
+  }, []);
+  // One create action (#2956): the empty state's button stands in for the header's.
+  const shownCreate = emptyCreates > 0 ? undefined : createAction;
+  const primaryAction = besidePrimaryAction
+    ? <span className="flex flex-wrap items-center gap-2">{besidePrimaryAction}{shownCreate}</span>
+    : shownCreate;
   const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
   const parentExportTarget = React.useContext(EmbeddedExportTarget);
   // A list inside another list's card draws no card of its own: its square, white corners would show over the outer card's rounded ones.
@@ -884,6 +900,8 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         {bulkBar}
 
+        {/* A list without its own header reports to the page that draws the button. */}
+        <EmptyCreateContext.Provider value={hideHeader && parentEmptyCreate ? parentEmptyCreate : registerEmptyCreate}>
         <ListFooterContext.Provider value={{ frameHasPager: hasPager || resultsPending, registerTableFooter }}>
           <EmbeddedExportTarget.Provider value={exportTarget}>
           <InsideListCard.Provider value={hasListChrome || insideListCard}>
@@ -891,6 +909,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           </InsideListCard.Provider>
           </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>
+        </EmptyCreateContext.Provider>
 
         {!resultsPending && showingFooterText && (
           <p

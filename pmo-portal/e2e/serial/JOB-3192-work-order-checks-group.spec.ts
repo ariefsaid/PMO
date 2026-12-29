@@ -60,7 +60,7 @@ test('AC-TTPL-016 JOB-3192 the captured work order shows its standard checks in 
   // 1. The issuer captures the work order.
   await signInJourneyActor(page, pcm.email, pcm.password);
   await page.goto(`/projects/${projectId}/orders`);
-  await page.getByRole('button', { name: 'New work order' }).first().click();
+  await page.getByRole('button', { name: 'New work order' }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel(/^Title/).fill(title);
   await form.getByTestId('wo-order-value').fill('150000000');

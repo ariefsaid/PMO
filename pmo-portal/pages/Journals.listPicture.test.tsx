@@ -67,7 +67,7 @@ describe('Journals list picture', () => {
     h.list = { ...h.list, data: [] };
     render(tree());
     expect(screen.getByText('No journals in these dates')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'New journal' }).length).toBeGreaterThan(1);
+    expect(screen.getAllByRole('button', { name: 'New journal' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Clear all filters' })).not.toBeInTheDocument();
   });
 

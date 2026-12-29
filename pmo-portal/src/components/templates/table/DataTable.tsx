@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { ListPhoneSortContext } from './ListPhoneSortContext';
 import { cn } from '@/src/lib/ui/cn';
-import { ListState } from '@/src/components/blocks/ListState';
+import { ListState, type ActionSpec } from '@/src/components/blocks/ListState';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { firstTableRows, useFirstRows } from '@/src/hooks/useFirstRows';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -203,8 +203,8 @@ interface DataTablePropsBase<Row> {
   toolbarStart?: React.ReactNode;
   emptyTitle?: string;
   emptySub?: React.ReactNode;
-  emptyAction?: { label: string; onClick: () => void };
-  /** Select outline when the page header already carries the create action. */
+  emptyAction?: ActionSpec;
+  /** Select outline when the page around the table already carries a filled action. */
   emptyActionVariant?: ButtonVariant;
   /** Empty copy and clear action when current filters exclude every row. */
   filteredEmpty?: FilteredEmptyOptions;

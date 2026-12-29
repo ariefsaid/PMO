@@ -54,7 +54,7 @@ test('UXS-3571 purchase request is handed from its engineer to the named finance
     // Start at the Engineer's menu and save the fictional request through the normal request form.
     await requester.signIn(page);
     await page.getByRole('link', { name: 'Procurement', exact: true }).click();
-    await page.getByTestId('list-page-header').getByRole('button', { name: 'New procurement', exact: true }).click();
+    await page.getByRole('button', { name: 'New procurement', exact: true }).click();
     await page.getByLabel('Title').fill(`${tag} cable request`);
     await pickComboboxOption(page, page, /^Project$/i, new RegExp(tag), tag);
     await page.getByLabel('Budget category').selectOption('Materials');

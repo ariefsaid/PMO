@@ -478,6 +478,7 @@ const Contacts: React.FC = () => {
               ? {
                   label: t('contacts.states.emptyAction', 'Add your first contact'),
                   onClick: () => setFormTarget({ contact: null }),
+                  create: true,
                 }
               : undefined
           }

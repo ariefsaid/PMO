@@ -208,7 +208,7 @@ const StockSetup: React.FC = () => {
       title={t('setup.title')}
       count={state === undefined ? rows.length : undefined}
       countLine={state === undefined ? t(tab === 'units' ? 'setup.unitsCount' : 'setup.warehousesCount', { count: rows.length, defaultValue: tab === 'units' ? '{{count}} units' : '{{count}} warehouses' }) : undefined}
-      primaryAction={(
+      besidePrimaryAction={(
         <span className="flex items-center gap-2">
           <RecordMenu ariaLabel={t('ui:table.options', 'Options')} items={[
             { key: 'stock', label: t('setup.backToStock'), onSelect: () => navigate('/stock') },
@@ -217,12 +217,12 @@ const StockSetup: React.FC = () => {
             ...(odooConnected ? [{ key: 'directories', label: t('setup.odooDirectories'), onSelect: () => navigate('/master-data/product') }] : []),
           ]} />
           {canCreate && tab === 'warehouses' && <ImportButton entity="warehouse" descriptor={locationImport} onImported={() => void warehouses.refetch()} />}
-          {canCreate && <Button variant="primary" onClick={() => setForm({ tab, row: null })}>
-            <Icon name="plus" />
-            {newLabel}
-          </Button>}
         </span>
       )}
+      primaryAction={canCreate && <Button variant="primary" onClick={() => setForm({ tab, row: null })}>
+        <Icon name="plus" />
+        {newLabel}
+      </Button>}
     >
       {canKeepers && ownership === 'external' && <p className="my-3 text-sm text-muted-foreground">{t('siteWork.tags.connectedUnavailable')}</p>}
       {((canKeepers || canThreshold) && tagsEnabled) && <div className="my-4 flex flex-wrap items-start gap-2" data-testid="stock-setup-settings">
@@ -268,7 +268,7 @@ const StockSetup: React.FC = () => {
             icon="folder"
             title={t(`setup.states.${emptyKey}.title`)}
             sub={t(`setup.states.${emptyKey}.sub`)}
-            action={canCreate ? { label: t(`setup.states.${emptyKey}.action`), onClick: () => setForm({ tab, row: null }) } : undefined}
+            action={canCreate ? { label: t(`setup.states.${emptyKey}.action`), onClick: () => setForm({ tab, row: null }), create: true } : undefined}
           />
         )}
         {onWarehouses && state === undefined && !keepersFor && keeperFeedback}

@@ -122,11 +122,11 @@ describe('MyViewsPage floor', () => {
     expect(screen.getByTestId('dest-new')).toHaveTextContent('/views/new');
   });
 
-  it('floor: the empty-state link opens /views/new', async () => {
+  it('floor: the empty-state action opens /views/new', async () => {
     mockUseUserViews.mockReturnValue({ data: [], isPending: false, isError: false, refetch: vi.fn() });
     const user = userEvent.setup();
     renderMyViews();
-    await user.click(screen.getByRole('link', { name: 'Create your first view' }));
+    await user.click(screen.getByRole('button', { name: 'Create your first view' }));
     expect(screen.getByTestId('dest-new')).toHaveTextContent('/views/new');
   });
 

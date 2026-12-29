@@ -77,12 +77,11 @@ describe('MyViewsPage', () => {
     expect(screen.queryByRole('button', { name: /row actions/i })).not.toBeInTheDocument();
   });
 
-  it('AC-VB-017: empty state shows "Create your first view" CTA linking to /views/new', () => {
+  it('AC-VB-017: empty state shows "Create your first view" as the one create action (#2956)', () => {
     mockUseUserViews.mockReturnValue({ data: [], isPending: false, isError: false });
     renderPage();
-    expect(screen.getByText(/create your first view/i)).toBeInTheDocument();
-    const cta = screen.getByRole('link', { name: /create your first view/i });
-    expect(cta).toHaveAttribute('href', '/views/new');
+    expect(screen.getByRole('button', { name: /create your first view/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New View' })).toBeNull();
   });
 
   it('AC-VB-016: archive confirm + success toast + mutation called with view id', async () => {
