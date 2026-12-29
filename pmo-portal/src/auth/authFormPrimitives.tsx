@@ -26,8 +26,9 @@ export const SuccessNotice: React.FC<{ children: React.ReactNode }> = ({ childre
 );
 
 /** Tinted error banner (credential / network / weak-password error). */
-export const ErrorBanner: React.FC<{ message: string }> = ({ message }) => (
+export const ErrorBanner: React.FC<{ message: string; id?: string }> = ({ message, id }) => (
   <div
+    id={id}
     role="alert"
     aria-live="assertive"
     className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/[0.07] px-3 py-2.5 text-control"
@@ -64,8 +65,10 @@ export const AuthInput: React.FC<{
   value: string;
   onChange: (v: string) => void;
   errorId?: string;
+  invalid?: boolean;
+  inputRef?: React.Ref<HTMLInputElement>;
   disabled?: boolean;
-}> = ({ id, label, type, autoComplete, required, value, onChange, errorId, disabled }) => {
+}> = ({ id, label, type, autoComplete, required, value, onChange, errorId, invalid, inputRef, disabled }) => {
   // Secret fields render MASKED by default with an eye toggle to reveal (same contract as the shared
   // TextField primitive) — so a typed/pasted password can be confirmed without sitting legible on
   // screen. Reveal is local, ephemeral state; nothing is persisted or logged.
@@ -84,13 +87,17 @@ export const AuthInput: React.FC<{
     </label>
     <div className="relative">
     <input
+      ref={inputRef}
       id={id}
+      // A password manager finds the field by its name; every auth field id is already that name (#2082).
+      name={id}
       type={isSecret && revealed ? 'text' : type}
       autoComplete={autoComplete}
       required={required}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}
+      aria-invalid={invalid || undefined}
       aria-describedby={errorId}
       className={cn(
         'h-[var(--control-height)] max-sm:min-h-11 w-full rounded-md border border-border hover:enabled:border-input bg-card px-2.5 text-control text-foreground',
