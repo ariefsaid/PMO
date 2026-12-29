@@ -20,7 +20,7 @@ const builtInRoles = () => import('./builtInRoles').then((m) => m.builtInRolesRe
 const disciplineProfit = () => import('./disciplineProfit').then((m) => m.disciplineProfitRepository);
 const safetyDays = () => import('./safetyDays').then((m) => m.safetyDayRepository);
 const stockWoTransfer = () => import('./stockWorkOrderTransfer').then((m) => m.stockWorkOrderTransferRepository);
-const billingStages = () => import('./billingStages').then((m) => m.billingStagesRepository);
+const workOrderBillingSteps = () => import('./workOrderBillingSteps').then((m) => m.workOrderBillingStepsRepository);
 const hidePrices = () => import('./hidePrices').then((m) => m.hidePricesRepository);
 const claimOverCap = () => import('./claimOverCap').then((m) => m.claimOverCapRepository);
 const procurement = () => import('./index').then((m) => m.repositories.procurement);
@@ -54,7 +54,7 @@ export const ORG_SWITCHES = {
   disciplineProfit: { source: { read: () => disciplineProfit().then((r) => r.isEnabled()), write: (on) => disciplineProfit().then((r) => r.setEnabled(on)) }, module: 'moduleBillingExtras', manage: 'orgAccounting', writers: ['Admin'] },
   safetyRecords: { source: { read: () => safetyDays().then((r) => r.isEnabled()), write: (on) => safetyDays().then((r) => r.setEnabled(on)) }, module: 'moduleSiteDay', manage: 'safetyLists', writers: ['Admin'], refreshes: ['safety-days'] },
   stockWoTransfers: { source: { read: () => stockWoTransfer().then((r) => r.enabled()), write: (on) => stockWoTransfer().then((r) => r.setEnabled(on)) }, module: 'moduleStock', pmoStockOnly: true, manage: 'warehouse', writers: ['Admin'] },
-  workOrderChecklist: { source: { read: () => readColumn('work_order_checklist_enabled'), write: (on) => billingStages().then((r) => r.setWorkOrderChecklistEnabled(on)) }, manage: 'orgAccounting', writers: ['Admin'] },
+  workOrderChecklist: { source: { read: () => readColumn('work_order_checklist_enabled'), write: (on) => workOrderBillingSteps().then((r) => r.setWorkOrderChecklistEnabled(on)) }, manage: 'orgAccounting', writers: ['Admin'] },
   hidePrices: { source: { read: () => hidePrices().then((r) => r.getEnabled()), write: (on) => hidePrices().then((r) => r.setEnabled(on)) }, manage: 'orgAccounting', writers: ['Admin'] },
   // Not stored as a boolean: the date it was turned on, and a mode. The setter of each keeps its own rule and refusal.
   orderNeededBy: { source: { read: () => readStored('po_needed_by_required_from', Boolean), write: (on) => procurement().then((r) => r.setPoNeededByRequired(on)) }, manage: 'orgAccounting', writers: ['Admin'] },

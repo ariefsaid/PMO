@@ -14,7 +14,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 import { saveBudgetDistribution, getBudgetDistribution } from './budgets';
-import { setBillingStageTemplate, setProjectBillingTerms, getBillingStageTemplate } from './billingStages';
+import { setBillingStageTemplate, setProjectBillingTerms, getBillingStageTemplate } from './claimBilling';
 import { saveStepTemplate } from './billingSteps';
 import { getCloseoutTemplate, setCloseoutTemplate } from './closeoutChecklist';
 import { setCategoryAccess } from './documentCategories';
