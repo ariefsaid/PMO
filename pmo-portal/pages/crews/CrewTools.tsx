@@ -91,7 +91,7 @@ const ReportSheet: React.FC<{ line: ToolLineRow; reportId: string; onSubmitted: 
 /** Add or edit a tool line (FR-CTR-001/003). */
 const LineModal: React.FC<{ crewId: string; line: ToolLineRow | null; onClose: () => void }> = ({ crewId, line, onClose }) => {
   const { t } = useTranslation('crewTools');
-  const writeError = useCrewToolErrorText();
+  const writeError = useCrewToolErrorText('line');
   const { toast } = useToast();
   const crews = useCrews();
   const { addLine, updateLine } = useToolMutations();

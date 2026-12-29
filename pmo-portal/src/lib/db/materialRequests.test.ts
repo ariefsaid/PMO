@@ -308,6 +308,10 @@ describe('AC-MRQ-003 refusal keys', () => {
       { itemId: 'i1', planQty: 1, priorQty: 0, planSource: null }, { itemId: 'i2', planQty: 1, priorQty: 0, planSource: null },
     ]);
   });
+  it('#2984 the whole code decides: a longer code is not read as the shorter one, and the wording does not matter', () => {
+    expect(dal.materialRequestRefusal(new Error('MRQ_INVALID_LATER: x'))).toBe('unknown');
+    expect(dal.materialRequestRefusal(new Error('MRQ_CUTOFF: any other wording'))).toBe('cutoff');
+  });
   it('a non-error value is unknown, not a crash', () => {
     expect(dal.materialRequestRefusal(null)).toBe('unknown');
   });
