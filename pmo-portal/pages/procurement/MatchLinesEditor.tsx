@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError } from '@/src/components/blocks/form';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -23,12 +25,14 @@ export interface MatchLinesEditorProps {
   procurementId: string;
   /** The receipt's or bill's own number, for the title. */
   label: string;
+  /** A bill with no recorded lines starts with the ordered quantities: no other live bill on the purchase has lines (#3862). */
+  prefillFromOrder?: boolean;
   onClose: () => void;
 }
 
 type Row = { qty: string; rate: string };
 
-export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, targetId, procurementId, label, onClose }) => {
+export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, targetId, procurementId, label, prefillFromOrder = false, onClose }) => {
   const { t } = useTranslation(['common', 'procurement']);
   const bill = kind === 'bill';
   const { items, lines } = useMatchLinesEditorData(kind, targetId, procurementId);
@@ -43,18 +47,30 @@ export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, target
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   const [result, setResult] = useState<BillMatch | null | undefined>(undefined);
   const [dirty, setDirty] = useState(false);
+  const [prefilled, setPrefilled] = useState(false);
 
   useEffect(() => {
     if (ready || !items.data || !lines.data) return;
     const recorded = new Map(lines.data.map((l) => [l.itemId, l]));
+    const fill = bill && prefillFromOrder && lines.data.length === 0;
+    const ordered = (quantity: string) => (fill && Number(quantity) > 0 ? formatNumberExact(Number(quantity)) : '');
+    setPrefilled(items.data.some((i) => ordered(i.quantity) !== ''));
     setRows(Object.fromEntries(items.data.map((i) => {
       const r = recorded.get(i.id);
-      return [i.id, { qty: r ? formatNumberExact(Number(r.quantity)) : '', rate: formatNumberExact(Number(r?.rate ?? i.rate)) }];
+      return [i.id, { qty: r ? formatNumberExact(Number(r.quantity)) : ordered(i.quantity), rate: formatNumberExact(Number(r?.rate ?? i.rate)) }];
     })));
     setOpened(lines.data);
-  }, [items.data, lines.data, ready]);
+  }, [items.data, lines.data, ready, bill, prefillFromOrder]);
 
   const set = (id: string, patch: Partial<Row>) => { setDirty(true); setRows((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } })); };
+
+  const clearAll = () => {
+    setPrefilled(false);
+    setErrors({});
+    setRows((prev) => Object.fromEntries(Object.entries(prev).map(([id, r]) => [id, { ...r, qty: '' }])));
+    // The button leaves with the note, so the person goes on at the first quantity.
+    document.getElementById(`match-qty-${items.data?.[0]?.id}`)?.focus();
+  };
 
   const refusals: Record<string, string> = {
     'three-way-match-posted': bill
@@ -123,6 +139,10 @@ export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, target
           <p className="text-sm text-muted-foreground">{bill
             ? t('procurement:threeWayMatch.lines.billHelp', 'Enter the quantity and rate this bill charges for each ordered item. Leave a quantity empty to leave the item off.')
             : t('procurement:threeWayMatch.lines.receiptHelp', 'Enter the quantity this receipt received for each ordered item. Leave a quantity empty to leave the item off.')}</p>
+          {prefilled && result === undefined && <StatusNotice tone="plain" flow data-testid="match-lines-prefilled">
+            {t('procurement:threeWayMatch.lines.prefilled', 'Quantities are filled from the order. Check them before you save. Change what differs and clear what is not billed.')}{' '}
+            <Button variant="ghost" size="sm" className="px-0 text-primary-text underline underline-offset-2" disabled={save.isPending} onClick={clearAll}>{t('procurement:threeWayMatch.lines.clearAll', 'Clear all')}</Button>
+          </StatusNotice>}
           {(items.data ?? []).map((item) => (
             <div key={item.id} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_8rem_8rem] sm:items-end" data-testid={`match-line-${item.id}`}>
               <div className="text-sm">

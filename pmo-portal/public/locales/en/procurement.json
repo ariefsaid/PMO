@@ -876,6 +876,8 @@
       "noItems": "This purchase has no ordered items to match against.",
       "billHelp": "Enter the quantity and rate this bill charges for each ordered item. Leave a quantity empty to leave the item off.",
       "receiptHelp": "Enter the quantity this receipt received for each ordered item. Leave a quantity empty to leave the item off.",
+      "prefilled": "Quantities are filled from the order. Check them before you save. Change what differs and clear what is not billed.",
+      "clearAll": "Clear all",
       "ordered": "Ordered {{quantity}} at {{rate}}",
       "quantity": "Quantity",
       "rate": "Rate",

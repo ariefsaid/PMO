@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,9 +16,9 @@ import { AppError } from '@/src/lib/appError';
 import { MatchLinesEditor } from './MatchLinesEditor';
 
 const ITEMS = [{ id: 'i1', name: 'Cement', quantity: '100', rate: '1000' }, { id: 'i2', name: 'Steel', quantity: '10', rate: '50000' }];
-const renderIt = (kind: 'receipt' | 'bill', onClose = vi.fn()) => {
+const renderIt = (kind: 'receipt' | 'bill', onClose = vi.fn(), prefillFromOrder = false) => {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MatchLinesEditor kind={kind} targetId="t1" procurementId="p1" label="X-1" onClose={onClose} />
+    <MatchLinesEditor kind={kind} targetId="t1" procurementId="p1" label="X-1" onClose={onClose} prefillFromOrder={prefillFromOrder} />
   </QueryClientProvider>);
   return onClose;
 };
@@ -108,5 +108,74 @@ describe('MatchLinesEditor (AC-TWM-023)', () => {
     renderIt('receipt');
     expect(await screen.findByText('The order lines could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save lines' })).toBeDisabled();
+  });
+});
+
+describe('#3862 the first bill of a purchase starts from the order', () => {
+  beforeEach(() => { vi.clearAllMocks(); h.items.mockResolvedValue(ITEMS); h.lines.mockResolvedValue([]); h.recordBill.mockResolvedValue({ status: 'matched', reasons: [], lines: [] }); });
+  const qty = (id: string) => screen.findByLabelText('Quantity', { selector: `#match-qty-${id}` });
+  const NOTE = /Quantities are filled from the order/;
+
+  it('fills the ordered quantities with a note, and closing asks nothing', async () => {
+    const onClose = renderIt('bill', vi.fn(), true);
+    expect(await qty('i1')).toHaveValue('100');
+    expect(await qty('i2')).toHaveValue('10');
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    expect(h.recordBill).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the same payload as typing the same values', async () => {
+    renderIt('bill', vi.fn(), true);
+    await qty('i1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save lines' }));
+    await waitFor(() => expect(h.recordBill).toHaveBeenCalledTimes(1));
+    const filled = h.recordBill.mock.calls[0];
+    cleanup();
+    h.recordBill.mockClear();
+    renderIt('bill');
+    await userEvent.type(await qty('i1'), '100');
+    await userEvent.type(await qty('i2'), '10');
+    await userEvent.click(screen.getByRole('button', { name: 'Save lines' }));
+    await waitFor(() => expect(h.recordBill).toHaveBeenCalledTimes(1));
+    expect(h.recordBill.mock.calls[0]).toEqual(filled);
+    expect(filled).toEqual(['t1', [{ itemId: 'i1', quantity: 100, rate: 1000 }, { itemId: 'i2', quantity: 10, rate: 50000 }], []]);
+  });
+
+  it('Clear all empties every quantity, keeps the rates and removes the note', async () => {
+    const onClose = renderIt('bill', vi.fn(), true);
+    await qty('i1');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(await qty('i1')).toHaveValue('');
+    expect(await qty('i2')).toHaveValue('');
+    expect(await qty('i1')).toHaveFocus();
+    expect(screen.getByLabelText('Rate', { selector: '#match-rate-i2' })).toHaveValue('50,000');
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('fills nothing when the bill has lines, when another bill has lines, or on a receipt', async () => {
+    h.lines.mockResolvedValue([{ itemId: 'i1', quantity: '80', rate: '1000' }]);
+    renderIt('bill', vi.fn(), true);
+    expect(await qty('i1')).toHaveValue('80');
+    expect(await qty('i2')).toHaveValue('');
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    cleanup();
+    h.lines.mockResolvedValue([]);
+    for (const [kind, prefill] of [['bill', false], ['receipt', true]] as const) {
+      renderIt(kind, vi.fn(), prefill);
+      expect(await qty('i1')).toHaveValue('');
+      expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it('leaves an item ordered at zero empty', async () => {
+    h.items.mockResolvedValue([ITEMS[0], { ...ITEMS[1], quantity: '0' }]);
+    renderIt('bill', vi.fn(), true);
+    expect(await qty('i1')).toHaveValue('100');
+    expect(await qty('i2')).toHaveValue('');
   });
 });
