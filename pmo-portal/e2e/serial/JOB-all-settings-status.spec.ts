@@ -17,7 +17,8 @@ const row = (page: Page, name: string) => page.getByRole('listitem').filter({ ha
 
 test('an Admin sees on All settings what they turned on, from one read, and a failed read is never shown as Off', async ({ page }) => {
   const db = serviceClient('all settings status');
-  const previous = need('read the settings', await db.from('organizations').select(COLUMNS).eq('id', ORG_ID).single());
+  const stored = async () => need('read the settings', await db.from('organizations').select(COLUMNS).eq('id', ORG_ID).single());
+  const previous = await stored();
   try {
     need('start from off', await db.from('organizations').update({ po_needed_by_required_from: null, claim_quantity_over_cap: 'warn', hide_prices_from_requesters: false, dsr_stock_issue: false }).eq('id', ORG_ID).select('id').single());
     const reads: string[] = [];
@@ -40,15 +41,14 @@ test('an Admin sees on All settings what they turned on, from one read, and a fa
     await row(page, 'Claims over the claimable quantity').getByRole('link').click();
     await page.getByRole('switch', { name: 'Refuse claims over the claimable quantity' }).click();
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+    // The button is renamed while it saves, so the saved row is the proof that a save has ended.
+    await expect.poll(async () => (await stored()).claim_quantity_over_cap).toBe('block');
     await page.goto('/administration/accounting#order-needed-by-heading');
     await page.getByRole('switch', { name: 'Require a needed-by date before an order is sent' }).click();
     await page.getByRole('button', { name: 'Hide prices from requesters' }).click();
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
-    const saved = need('read what was saved', await db.from('organizations').select(COLUMNS).eq('id', ORG_ID).single());
-    expect(saved).toMatchObject({ claim_quantity_over_cap: 'block', hide_prices_from_requesters: true });
-    expect(saved.po_needed_by_required_from).not.toBeNull();
+    await expect.poll(async () => { const now = await stored(); return { hidden: now.hide_prices_from_requesters, neededBy: now.po_needed_by_required_from !== null }; })
+      .toEqual({ hidden: true, neededBy: true });
 
     // The overview, opened without a reload, already knows.
     await page.getByRole('link', { name: 'All settings', exact: true }).click();
