@@ -179,7 +179,7 @@ Buka proyek, lalu tab **Anggaran**.
 - Angka-angkanya dibaca: **Anggaran** (sebelum pajak, dengan **Anggaran terpakai**),
   **Terpakai**, **Terikat**, dan **Sisa setelah pesanan terbuka**. Tabel menambahkan **Sisa
   setelah pengeluaran** untuk tiap kategori.
-- Kolom **% anggaran terpakai** di daftar proyek dan panel **Anggaran** di tab **Ringkasan**
+- Kolom **% anggaran** di daftar proyek dan panel **Anggaran** di tab **Ringkasan**
   mengikuti anggaran aktif, sehingga "melebihi anggaran" berarti angka yang sama di mana-mana.
 - Bila organisasi Anda menghubungkan sistem akuntansi, anggaran aktif dikirim ke sana; tab
   menampilkan status kirimnya (**Dalam antrean**, **Mengirim**, **Belum dikirim**, **Ditahan**,
