@@ -160,7 +160,7 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
     const heads = docView.own.length > 0 && docView.other.length > 0;
     const row = (d: SurveyDocumentOption) => {
       // Code, revision, category and date tell two documents with one title apart.
-      const facts: React.ReactNode[] = [d.code ? <Marked parts={docSearch.highlightCode(d.code)} /> : null, d.revision, d.category, d.docDate ? formatIsoDay(d.docDate) : null].filter((x): x is React.ReactNode => Boolean(x));
+      const facts: React.ReactNode[] = [d.code ? <Marked parts={docSearch.highlightCode(d.code)} /> : null, d.revision, d.category, d.docDate ? formatIsoDay(d.docDate) : null].filter(Boolean);
       return (
       <li key={d.id}>
         <Checkbox label={d.title} checked={docIds.includes(d.id)} onChange={(next) => toggleDoc(d.id, next)}>
