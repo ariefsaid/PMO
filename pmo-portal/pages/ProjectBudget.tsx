@@ -1099,7 +1099,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         onExportSelected={() => exportRows(displayRows.filter((row) => selectedRows.has(row.category)), 'ProjectBudgetSelected')}
         onAdjustSelected={canWrite ? adjustInDraft : undefined}
         aboveGrid={<>
-          {view === 'actual' && selectedVersion && selectedVersion.status !== 'Active' && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.viewingVersion', 'Viewing {{status}} v{{version}}; project spending and commitments reflect the current project totals.', { status: selectedVersion.status, version: selectedVersion.version })}</p>}
+          {view === 'actual' && selectedVersion && selectedVersion.status !== 'Active' && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.viewingVersion', 'Viewing {{status}} v{{version}}; project spending and commitments reflect the current project totals.', { status: statusLabel('budgetVersion', selectedVersion.status, tCommon), version: selectedVersion.version })}</p>}
           {draftEditor}
           {readonlyDistributionReadiness}
           {budgetContentReady && view === 'actual' && selectedVersion && <React.Suspense fallback={null}><BudgetOdooActuals projectId={projectId} /></React.Suspense>}

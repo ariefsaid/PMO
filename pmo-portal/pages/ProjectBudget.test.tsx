@@ -840,6 +840,15 @@ describe('ProjectBudget version status display', () => {
     resetState();
   });
 
+  it('#2426: the line naming the version you look at gives its status in Bahasa', async () => {
+    budgetState.data = 0;
+    versionsState.data = [archivedVersion];
+    await financeTestI18n.changeLanguage('id');
+    renderPage();
+    expect(screen.getByText(/^Menampilkan Diarsipkan v0;/)).toBeInTheDocument();
+    expect(screen.queryByText(/Archived/)).not.toBeInTheDocument();
+  });
+
   it('shows Archived status in the Versions drawer', async () => {
     budgetState.data = 0;
     versionsState.data = [archivedVersion];
