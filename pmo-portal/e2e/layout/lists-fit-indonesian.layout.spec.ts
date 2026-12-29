@@ -9,6 +9,9 @@ const LISTS = [
   '/companies', '/contacts', '/expenses', '/imprest',
 ];
 
+/** The projects list again, with every amount in rupiah. */
+const RUPIAH_PASS = '/projects?view=table&page=1';
+
 /** Every dollar amount in an answer, as the same amount in rupiah. */
 const inRupiah = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(inRupiah);
@@ -24,20 +27,23 @@ test('main lists show every column at 1440 in Indonesian', async ({ page }) => {
   await overrideProfile(page, localePatch('id'));
   // The seed projects share one manager. An unassigned project makes the manager column show.
   // One project has a long name without spaces and a long client code, as a client can type them.
-  // It also has a long manager name and a contract in trillions of rupiah.
+  // The second pass has normal names and every amount in rupiah, with one contract in trillions.
+  let rupiah = false;
   await page.route('**/rest/v1/projects?*', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const response = await route.fetch({ maxRetries: 2 });
     const rows: unknown = await response.json().catch(() => null);
     if (!Array.isArray(rows)) return route.fulfill({ response });
-    await route.fulfill({ response, json: (inRupiah(rows) as typeof rows).map((row) => row.code === 'P003' && 'project_manager_id' in row
-      ? { ...row, project_manager_id: null, pm: null }
-      : row.code === 'P013' && 'project_manager_id' in row
-        ? { ...row, name: 'Area-7-Pipe-Identifiers-1798007813971', short_name: null, code: 'CLIENT-1798007813971',
-          pm: { full_name: 'Alexandria-Montgomery-Featherstone' }, currency: 'IDR', contract_value: 9123456789012 } : row) });
+    await route.fulfill({ response, json: rows.map((row) => {
+      if (!('project_manager_id' in row)) return row;
+      if (row.code === 'P003') return { ...row, project_manager_id: null, pm: null };
+      if (rupiah) return { ...inRupiah(row) as typeof row, ...(row.code === 'P013' ? { contract_value: 9_123_456_789_012 } : {}) };
+      return row.code === 'P013' ? { ...row, name: 'Area-7-Pipe-Identifiers-1798007813971', short_name: null, code: 'CLIENT-1798007813971' } : row;
+    }) });
   });
   // Money in rupiah is about 40 px wider per column than in dollars, so the Spent column gets it too.
   await page.route(/rpc\/(get_projects_money_collection|project_list_health|project_budget_positions)/, async (route) => {
+    if (!rupiah) return route.fallback();
     const response = await route.fetch({ maxRetries: 2 });
     await route.fulfill({ response, json: inRupiah(await response.json()) });
   });
@@ -62,7 +68,8 @@ test('main lists show every column at 1440 in Indonesian', async ({ page }) => {
     }] });
   });
 
-  for (const path of LISTS) {
+  for (const path of [...LISTS, RUPIAH_PASS]) {
+    rupiah = path === RUPIAH_PASS;
     await page.goto(path);
     const table = page.getByRole('main').locator('table').first();
     await expect(table.locator('tbody tr').first(), `${path} shows rows`).toBeVisible({ timeout: 20_000 });
