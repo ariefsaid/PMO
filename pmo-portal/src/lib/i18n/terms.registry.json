@@ -442,6 +442,15 @@
     "plural": [ "rekonsiliasi material" ]
    },
    "scope": [ "ownerMaterial" ]
+  },
+  {
+   "key": "workOrderPlan",
+   "en": { "singular": [ "work-order plan", "work order plan" ],
+    "plural": [ "work-order plans", "work order plans" ]
+   },
+   "id": { "singular": [ "rencana perintah kerja", "rencana work order" ],
+    "plural": [ "rencana perintah kerja", "rencana work order" ]
+   }
   }
  ]
 }

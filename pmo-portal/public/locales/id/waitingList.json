@@ -10,7 +10,7 @@
     "imprest": "Kas lapangan menunggu Anda ({{count}})",
     "leave": "Permohonan cuti menunggu Anda ({{count}})",
     "quantity_change": "Perubahan kuantitas untuk diputuskan ({{count}})",
-    "transfer_receipt": "Transfer barang untuk diterima ({{count}})",
+    "transfer_receipt": "Transfer stok untuk diterima ({{count}})",
     "work_order_issue": "Perintah kerja untuk diterbitkan ({{count}})",
     "work_order_acceptance": "BAST klien untuk dikonfirmasi ({{count}})",
     "order_receiving": "Kelebihan penerimaan untuk disetujui ({{count}})"
