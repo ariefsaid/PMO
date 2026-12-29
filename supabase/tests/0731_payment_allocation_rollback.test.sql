@@ -29,6 +29,16 @@ create temp table before_fig as
 select si.id, public.native_invoice_settled(si.org_id, si.id) as settled, si.erp_outstanding_amount, si.overpaid_amount, si.status
   from public.sales_invoices si where si.pmo_native;
 
+-- Rollbacks run newest first. 3124 gave both receipt writers a bank reference argument, so its writers leave before the 0731 rollback.
+-- These stand-ins carry the 0731 signatures and grants, as 3124's own rollback does. The 0731 rollback replaces the first and drops the second.
+drop function public.record_native_receipt(uuid, numeric, numeric, numeric, text, date, text);
+drop function public.record_native_on_account_receipt(uuid, numeric, numeric, numeric, text, date, uuid, text);
+create function public.record_native_receipt(p_sales_invoice_id uuid, p_amount numeric default null, p_received_amount numeric default null,
+  p_withheld_amount numeric default null, p_withholding_slip_number text default null, p_date date default null) returns uuid language sql as 'select null::uuid';
+create function public.record_native_on_account_receipt(uuid, numeric, numeric, numeric, text, date, uuid) returns uuid language sql as 'select null::uuid';
+revoke all on function public.record_native_receipt(uuid, numeric, numeric, numeric, text, date) from public, anon;
+grant execute on function public.record_native_receipt(uuid, numeric, numeric, numeric, text, date) to authenticated;
+
 \set pa_embedded 1
 \ir 0731_payment_allocation_down_runner.sql
 

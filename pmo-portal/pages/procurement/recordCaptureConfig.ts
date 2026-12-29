@@ -148,8 +148,11 @@ export function kindConfig(kind: RecordKind, t: TFunction): KindConfig {
   // The four generic ERP-canonical kinds — unchanged ids/labels.
   return {
     defaultStatus: STATUS_OPTIONS[kind][0] ?? '',
-    refLabel: t('procurement:capture.refLabel.external', 'External ref'),
-    refPlaceholder: t('procurement:capture.refPlaceholder.external', 'e.g. SUPPLIER-PO-001'),
+    // #3864: a payment's reference is the bank's (a transfer number), not the supplier's order number.
+    refLabel: kind === 'payment' ? t('procurement:capture.refLabel.bank', 'Bank reference') : t('procurement:capture.refLabel.external', 'External ref'),
+    refPlaceholder: kind === 'payment'
+      ? t('procurement:capture.refPlaceholder.bank', 'e.g. transfer number 20261229-0457')
+      : t('procurement:capture.refPlaceholder.external', 'e.g. SUPPLIER-PO-001'),
     dateLabel: t('procurementDetail.dateLabel', 'Date'),
     showAmount: true,
     showInvoiceFk: kind === 'payment',

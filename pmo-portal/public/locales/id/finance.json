@@ -330,7 +330,8 @@
       "allocationCurrencyMismatch": "Invoice itu memakai mata uang lain.",
       "allocationAlreadyReversed": "Bagian pembayaran ini sudah ditarik dari invoice.",
       "receiptNotApplicable": "Pembayaran ini tidak bisa diterapkan lagi. Mungkin sudah dibatalkan.",
-      "requestIdReused": "Permintaan ini sudah dipakai untuk pembayaran lain. Tutup jendela ini dan mulai lagi."
+      "requestIdReused": "Permintaan ini sudah dipakai untuk pembayaran lain. Tutup jendela ini dan mulai lagi.",
+      "referenceTooLong": "Referensi bank paling banyak 64 karakter."
     },
     "claimMoved_one": "Klaim ini tidak lagi ada di papan penagihan. {{count}} langkah yang belum selesai ada pada klaim, di tab Kontrak proyek.",
     "claimMoved_other": "Klaim ini tidak lagi ada di papan penagihan. {{count}} langkah yang belum selesai ada pada klaim, di tab Kontrak proyek.",
@@ -871,6 +872,9 @@
     "selectedProjectNameUnavailable": "Nama proyek yang dipilih tidak tersedia"
   },
   "financeCopy": {
+    "bankReference": "Referensi bank (opsional)",
+    "bankReferenceHelper": "Tampil di daftar pembayaran dan bisa dicari.",
+    "amountNeeded": "Isi jumlah yang dilunasi lebih dari 0.",
     "invoiceNumbersLoadFailed": "Nomor invoice tidak dapat dimuat.",
     "budget": "Anggaran",
     "activateEditorBlocked": "Anda menyusun atau mengedit versi ini, jadi orang lain harus mengaktifkannya.",

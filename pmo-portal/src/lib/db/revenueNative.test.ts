@@ -64,6 +64,14 @@ describe('revenueNative DAL (#784) — names the four RPCs and sends what the us
     await recordNativeReceipt({ salesInvoiceId: 'si-1', date: '2026-10-01' });
     expect(h.rpc).toHaveBeenCalledWith('record_native_receipt', { p_sales_invoice_id: 'si-1', p_date: '2026-10-01' });
   });
+  it('#3864 sends the bank reference trimmed, and nothing when it is blank or omitted', async () => {
+    await recordNativeReceipt({ salesInvoiceId: 'si-1', date: '2026-10-01', referenceNumber: '  TRF-0457 ' });
+    expect(h.rpc).toHaveBeenLastCalledWith('record_native_receipt', { p_sales_invoice_id: 'si-1', p_date: '2026-10-01', p_reference_number: 'TRF-0457' });
+    await recordNativeReceipt({ salesInvoiceId: 'si-1', date: '2026-10-01', referenceNumber: '   ' });
+    expect(h.rpc.mock.calls[1][1]).not.toHaveProperty('p_reference_number');
+    await recordNativeReceipt({ salesInvoiceId: 'si-1', date: '2026-10-01', referenceNumber: null });
+    expect(h.rpc.mock.calls[2][1]).not.toHaveProperty('p_reference_number');
+  });
   it('AC-NAR-006 cancels a receipt by id', async () => {
     await cancelNativeReceipt('ip-1');
     expect(h.rpc).toHaveBeenCalledWith('cancel_native_receipt', { p_receipt_id: 'ip-1' });
@@ -80,8 +88,8 @@ describe('revenueNative DAL (#784) — names the four RPCs and sends what the us
     await expect(createNativeSalesInvoice({ projectId: 'p', customerId: 'c', lines: [] })).rejects.toBeInstanceOf(AppError);
     await expect(cancelNativeReceipt('ip-1')).rejects.toBeInstanceOf(AppError);
   });
-  it('#784 the final refusal codes from migration 0275, #1415 migration 0731 and 0704 (#1817) and 0924 (#2465) and 1021 (#2624) and 3111 (#3800) are all known (38)', () => {
-    expect(NATIVE_REVENUE_REFUSALS).toHaveLength(38);
+  it('#784 the final refusal codes from migration 0275, #1415 migration 0731 and 0704 (#1817) and 0924 (#2465) and 1021 (#2624) and 3111 (#3800) and 3124 (#3864) are all known (39)', () => {
+    expect(NATIVE_REVENUE_REFUSALS).toHaveLength(39);
     expect(NATIVE_REVENUE_REFUSALS).toEqual(expect.arrayContaining([
       'down-payment-recovered',
       'pmo-native', 'receipt-split-mismatch', 'sod-self-approval', 'illegal-transition',
@@ -117,6 +125,17 @@ describe('revenueNative DAL (#1415) — apply a receipt to invoices', () => {
       p_customer_id: 'c-1', p_amount: 100, p_received_amount: 90, p_withheld_amount: 10,
       p_withholding_slip_number: 'BP-9', p_date: '2026-10-07', p_receipt_id: 'rc-1',
     });
+  });
+  it('#3864 an on-account receipt sends the bank reference trimmed, and nothing when blank', async () => {
+    await recordNativeOnAccountReceipt({ customerId: 'c-1', amount: 100, date: '2026-10-07', receiptId: 'rc-1', referenceNumber: ' TRF-9 ' });
+    expect(h.rpc).toHaveBeenLastCalledWith('record_native_on_account_receipt', {
+      p_customer_id: 'c-1', p_amount: 100, p_date: '2026-10-07', p_receipt_id: 'rc-1', p_reference_number: 'TRF-9',
+    });
+    await recordNativeOnAccountReceipt({ customerId: 'c-1', amount: 100, date: '2026-10-07', receiptId: 'rc-1', referenceNumber: '' });
+    expect(h.rpc.mock.calls[1][1]).not.toHaveProperty('p_reference_number');
+  });
+  it('#3864 a reference longer than 64 characters comes back as a refusal with its own code', () => {
+    expect(NATIVE_REVENUE_REFUSALS).toContain('reference-too-long');
   });
   it('AC-NPA-001 sends only what was entered: no received/withheld/slip when omitted', async () => {
     await recordNativeOnAccountReceipt({ customerId: 'c-1', amount: 100, date: '2026-10-07', receiptId: 'rc-1' });
