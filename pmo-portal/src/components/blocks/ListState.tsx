@@ -5,6 +5,7 @@ import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { ReasonLine } from '@/src/components/blocks/ReasonLine';
 import { InsideListCard } from './insideListCard';
 import { EmptyCreateContext } from './emptyCreate';
 import { fillCopy, loadingCopy } from '@/src/lib/i18n/loading';
@@ -115,9 +116,10 @@ function nearestPanelName(el: HTMLElement | null): string | null {
   return text || null;
 }
 
-/** A failed read must always be recoverable from the state that explains it. */
+/** A failed read must always be recoverable from the state that explains it. A refused read has nothing to retry. */
 export type ListStateProps = ListStateBaseProps & (
   | { variant: 'error'; onRetry: () => void; retrying?: boolean }
+  | { variant: 'refused'; section: string; onRetry?: never; retrying?: never }
   | { variant: 'loading' | 'empty' | 'partial'; onRetry?: never; retrying?: never }
 );
 
@@ -456,6 +458,16 @@ export const ListState: React.FC<ListStateProps> = ({
           </Button>
         )}
       </div>
+    );
+  }
+
+  if (variant === 'refused') {
+    // The section's title sits inside the sentence; an abbreviation keeps its capitals.
+    const inSentence = (section ?? '').replace(/^\p{Lu}(?=\p{Ll})/u, (letter) => letter.toLowerCase());
+    return (
+      <ReasonLine data-testid={testId} className={cn(quiet ? 'py-2' : 'px-4 py-3', className)}>
+        {t('ui.listState.refused', 'Your role does not see {{section}}. Ask an admin for access.', { section: inSentence })}
+      </ReasonLine>
     );
   }
 
