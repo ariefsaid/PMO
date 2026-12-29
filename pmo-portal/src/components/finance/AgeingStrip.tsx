@@ -2,9 +2,9 @@ import React from 'react';
 import { Figure } from '@/src/components/blocks/figures';
 import { useTranslation } from 'react-i18next';
 import { chartTheme } from '@/src/components/blocks/figures';
-import { formatCurrency, formatTileMoney } from '@/src/lib/format';
-import { TextHelp } from '@/src/components/blocks/HelpPopover';
-import { FigureContent } from '@/src/components/blocks/figures/FigureContent';
+import { formatCurrency } from '@/src/lib/format';
+import { cardMoney } from '@/src/lib/cardMoney';
+import { ExactAmount } from '@/src/components/blocks/figures/ExactAmount';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { cn } from '@/src/lib/ui/cn';
 import type { AgeingBuckets, PayablesAgeingBuckets } from '@/src/lib/finance/financePosition';
@@ -59,15 +59,10 @@ const PAYABLE_STATUS_COLORS: Record<BucketKey, string> = {
   d61_90: 'hsl(var(--warning) / 0.72)',
 };
 
-/**
- * An amount on an age card: the short form ("Rp 1,42 M") so a large figure never leaves its cell (#3849). The exact amount is the
- * accessible name, the hover title, and a popover that opens on a tap, a press or the keyboard. Only the display changes: `cents` is the
- * same sum the exact line below the cards uses.
- */
+/** An amount on an age card: short on the card, exact on hover, focus and press (#3849). `cents` is the same sum the legend and bar use. */
 const CardAmount: React.FC<{ cents: number; currency: string }> = ({ cents, currency }) => {
-  const exact = formatCurrency(cents / 100, currency);
-  const short = formatTileMoney(cents / 100, currency) ?? exact;
-  return <TextHelp content={exact}><span className="whitespace-nowrap"><FigureContent value={short} exactValue={exact} /></span></TextHelp>;
+  const { short, exact } = cardMoney(cents / 100, currency, (amount) => formatCurrency(amount, currency));
+  return <span className="whitespace-nowrap"><ExactAmount value={short} exact={exact} /></span>;
 };
 
 export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, caption, ariaLabel, values, unknownCounts = {}, noDueDateCounts = {}, unknownTotal = 0, payablesStatusColors = false, flush = false, compact = false, band = false, cells = false }) => {

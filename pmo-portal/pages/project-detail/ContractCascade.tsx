@@ -26,7 +26,8 @@ import { useSalesInvoices } from '@/src/hooks/useRevenue';
 import { useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
-import { formatNumberMax2, formatTableMoney, formatTileMoney } from '@/src/lib/format';
+import { formatNumberMax2, formatTableMoney } from '@/src/lib/format';
+import { cardMoney as shortAndExact } from '@/src/lib/cardMoney';
 import { MoneyStep } from './MoneyStep';
 import { selectContractInvoiceFigure } from '@/src/lib/projectFinances';
 import { contractBases, contractShare } from '@/src/lib/contractShares';
@@ -59,7 +60,7 @@ const BILLABILITY_STATE_ICONS = {
 export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: React.ReactNode; contractTools?: React.ReactNode; timeAndMaterials?: React.ReactNode }> = ({ project, children, contractTools, timeAndMaterials }) => {
   const tableMoney = (value: number) => formatTableMoney(value, project.currency) ?? String(value);
   // A card shows the short amount; the exact one stays in its accessible name and its help (#3849).
-  const cardMoney = (value: number) => ({ value: formatTileMoney(value, project.currency) ?? tableMoney(value), exact: tableMoney(value) });
+  const cardMoney = (amount: number) => { const { short, exact } = shortAndExact(amount, project.currency, (v) => formatTableMoney(v, project.currency)); return { value: short, exact }; };
   const { t } = useTranslation('project');
   const [searchParams, setSearchParams] = useSearchParams();
   const openRecordId = searchParams.get('open');

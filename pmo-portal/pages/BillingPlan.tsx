@@ -21,7 +21,8 @@ import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addMonths, doneNotClaimedAge, groupByProject, isOverLimit, monthOf, overClaimWarning, planTotals, resolveTarget, type PlanCandidate } from '@/src/lib/billingPlan';
 import { PLAN_LIMIT } from '@/src/lib/db/billingPlan';
-import { formatCurrency, formatMonthYearShort, formatNumberExact, formatTileMoney } from '@/src/lib/format';
+import { formatCurrency, formatMonthYearShort, formatNumberExact } from '@/src/lib/format';
+import { cardMoney } from '@/src/lib/cardMoney';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
@@ -157,7 +158,7 @@ const BillingPlan: React.FC = () => {
   });
   const fmt = (n: number, cur: string | null) => formatCurrency(n, cur ?? orgCurrency);
   // A summary card shows the short amount; the exact one is its hover title and screen-reader text (#3849).
-  const card = (n: number, cur: string | null) => ({ value: formatTileMoney(n, cur ?? orgCurrency) ?? fmt(n, cur), exactValue: fmt(n, cur) });
+  const card = (n: number, cur: string | null) => { const { short, exact } = cardMoney(n, cur ?? orgCurrency, (v) => fmt(v, cur)); return { value: short, exactValue: exact }; };
 
   return (
     <ListPage

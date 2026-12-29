@@ -1,6 +1,7 @@
 import React from 'react';
 import { TextHelp as Tooltip } from '@/src/components/blocks/HelpPopover';
 import { Figure } from '@/src/components/blocks/figures';
+import { ExactAmount } from '@/src/components/blocks/figures/ExactAmount';
 import { ProgressBar } from '@/src/components/blocks/figures';
 import { LIST_BAND_CELL_CLASS } from '@/src/components/templates/ListFigureBand';
 
@@ -38,7 +39,9 @@ export const MoneyStep: React.FC<MoneyStepProps> = ({ label, value, exact, perce
         </Tooltip>
       </div>
       <div className="block">
-        <Tooltip content={help}><Figure tier={lead ? 'tile' : 'table'} className="block w-fit cursor-help text-foreground">{value}</Figure></Tooltip>
+        <Figure tier={lead ? 'tile' : 'table'} className="block w-fit cursor-help text-foreground">
+          {exact && exact !== value ? <ExactAmount value={value} exact={exact} popover={help} /> : <Tooltip content={help}><span>{value}</span></Tooltip>}
+        </Figure>
       </div>
       {percentage != null && percentage >= 0 && <span className="block w-full max-w-36">
         <ProgressBar value={percentage} showValue compact aria-label={label} tone={percentage > 100 ? 'destructive' : 'neutral'} />

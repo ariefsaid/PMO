@@ -18,6 +18,19 @@ describe('MoneyStep (#3849)', () => {
     expect(await screen.findByTestId('money-step-exact')).toHaveTextContent('Rp 272.000.000.000');
     expect(screen.getByRole('dialog')).toHaveTextContent('Source: priced contract lines.');
   });
+  it('shows the exact amount in the library tooltip on hover, with no native title', async () => {
+    card();
+    await userEvent.hover(screen.getByText('Rp 272 M'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Rp 272.000.000.000');
+    expect(screen.getByRole('listitem').querySelector('[title]')).toBeNull();
+  });
+  it('shows the exact amount once when pressed: the popover takes over from the tooltip', async () => {
+    card();
+    await userEvent.hover(screen.getByText('Rp 272 M'));
+    await userEvent.click(screen.getByText('Rp 272 M'));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Rp 272.000.000.000');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
   it('a card that is not the lead card uses the short amount too, with its share and its exact caption', () => {
     card({ label: 'Paid', value: 'Rp 57,4 M', exact: 'Rp 57.448.743.406', percentage: 19, caption: 'of Rp 61,6 M invoiced, including tax', captionExact: 'of Rp 61.640.506.959 invoiced, including tax' });
     expect(screen.getByText('Rp 57,4 M')).toBeInTheDocument();
