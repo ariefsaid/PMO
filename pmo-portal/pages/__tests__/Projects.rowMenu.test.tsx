@@ -76,10 +76,10 @@ const seed = [
   },
 ] as unknown as ProjectWithRefs[];
 
-// FR-L10N-020: this tree reads useOrgCurrency (org-denominated aggregates). Pinned here rather
+// FR-L10N-020: this tree reads the organisation currency (org-denominated aggregates). Pinned here rather
 // than left to a real query. ⚑ At LINE-START — inside a neighbouring vi.mock it parses as a
 // syntax error and hides every real error beneath it.
-vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'USD', timezone: 'UTC' } }) }));
 vi.mock('@/src/hooks/useCompanies', () => ({
   useCompanyOptions: () => ({ data: [{ id: 'c9', name: 'Asset Owner', type: 'Client' }], isError: false }),
 }));
