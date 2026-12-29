@@ -42,7 +42,7 @@ const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 
 const LANE_READY = Boolean(FUNCTIONS_TARGET && ADMIN_SUPABASE_TARGET && ANON_KEY);
 if (FUNCTIONS_TARGET && !LANE_READY) {
-  throw new Error('AC-ENA-050: the served-fn lane vars are required whenever CI runs this spec — this spec cannot silently skip in CI');
+  throw new Error('AC-ENA-050: the served lane is up but VITE_SUPABASE_ANON_KEY (or SUPABASE_ANON_KEY) is missing — never a silent skip');
 }
 if (LANE_READY && !SERVICE_KEY) {
   throw new Error('AC-ENA-050: SUPABASE_SERVICE_ROLE_KEY is required whenever the served lane is available — this spec seeds/cleans up via the service-role client');

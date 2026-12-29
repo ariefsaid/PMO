@@ -17,7 +17,7 @@
  * http://localhost:8080) with ERPNEXT_BENCH_API_KEY/ERPNEXT_BENCH_API_SECRET (creds live ONLY in
  * `~/Coding/frappe-docker-pmo/PMO-BENCH-NOTES.md`, NFR-ENA-SEC-002 -- NEVER in this repo), the served
  * lane (SUPABASE_FUNCTIONS_URL, via `scripts/serve-functions.sh` -- which must ALSO be launched with
- * ERPNEXT_API_KEY/ERPNEXT_API_SECRET set for the function process, e.g. `supabase/functions/.env.local`),
+ * E2E_INLINE_KEY/E2E_INLINE_SECRET set for the function process, e.g. `supabase/functions/.env.local`),
  * and SUPABASE_URL/VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY/SUPABASE_ANON_KEY +
  * SUPABASE_SERVICE_ROLE_KEY (the local ephemeral demo key). Fails loudly in CI (never a silent skip);
  * skips gracefully only when the served-fn lane itself hasn't been started locally -- exactly
@@ -33,6 +33,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { laneIncomplete, servedPairHint } from './_laneSettings';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -58,10 +59,7 @@ const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 
 const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY && BENCH_API_KEY && BENCH_API_SECRET);
 if (FUNCTIONS_URL && !READY) {
-  throw new Error(
-    'AC-ENA-040: this served-fn+bench e2e is local-only (plan Slice 0 task 0.3) and must never run in CI -- ' +
-      'if CI is attempting it, the workflow is misconfigured.',
-  );
+  throw new Error(laneIncomplete('AC-ENA-040'));
 }
 test.skip(
   !READY,
@@ -96,7 +94,7 @@ test.beforeEach(async () => {
     org_id: ORG_ID,
     external_tier: 'erpnext',
     site_url: SITE_URL,
-    secret_ref: 'e2e-inline', // real creds are resolved from ERPNEXT_API_KEY/SECRET at the served fn (never stored here)
+    secret_ref: 'e2e-inline', // real creds are resolved from E2E_INLINE_KEY/SECRET at the served fn (never stored here)
     version_major: 15,
     activated_at: new Date().toISOString(),
     config: { company: 'PMO Smoke Co' },
@@ -158,7 +156,7 @@ test.describe('AC-ENA-040: Supplier create write-through through the real served
         res = await dispatchOnce();
       }
       const rawBody = await res.text();
-      expect(res.status, `dispatch failed: ${rawBody.slice(0, 500)} (earlier attempts: ${attempts.join(' | ') || 'none'})`).toBe(200);
+      expect(res.status, `dispatch failed: ${rawBody.slice(0, 500)} (earlier attempts: ${attempts.join(' | ') || 'none'})${servedPairHint('e2e-inline', rawBody)}`).toBe(200);
       const body = JSON.parse(rawBody) as { externalRecordId?: string; canonical?: { id?: string; erp_supplier_name?: string } };
       expect(body.externalRecordId).toBe(vendorName); // ERPNext Supplier autonames by field:supplier_name (probed live)
       expect(body.canonical?.erp_supplier_name).toBe(vendorName);

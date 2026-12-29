@@ -22,6 +22,7 @@ import { login } from '../helpers';
 import {
   ORG_ID,
   ACTIVATOR_EMAIL,
+  BENCH_URL,
   SECOND_ACTIVATOR_EMAIL,
   ERPNEXT_SITE_URL,
   activateVersionAs,
@@ -32,6 +33,7 @@ import {
   runSweepBud,
   signInAsBud,
 } from './_budHelpers';
+import { assertLocalBenchUrl } from './_benchGuard';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -190,7 +192,8 @@ test.afterAll(async () => {
   // Cancel what this run created on the bed (its Project is fresh, so nothing else is touched).
   if (fx.erpProject) {
     for (const b of await listErpBudgets(fx.erpProject, true).catch(() => [])) {
-      await fetch(`${process.env.ERPNEXT_BENCH_URL}/api/resource/Budget/${encodeURIComponent(b.name)}`, {
+      assertLocalBenchUrl(BENCH_URL);
+      await fetch(`${BENCH_URL}/api/resource/Budget/${encodeURIComponent(b.name)}`, {
         method: 'PUT',
         headers: { Authorization: `token ${process.env.ERPNEXT_BENCH_API_KEY}:${process.env.ERPNEXT_BENCH_API_SECRET}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ docstatus: 2 }),
