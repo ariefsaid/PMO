@@ -55,6 +55,7 @@
     "doneNotClaimed": "Work is done but not yet claimed",
     "actionRequired": "Action required",
     "crewAbsence": "A crew member reports absent today",
+    "crewAbsenceWithdrawn": "A crew member withdrew an absence report for today",
     "equipmentDown": "Equipment down more than {{count}} days",
     "documentExpires": "{{type}} expires in {{count}} days",
     "noun_awaiting_your_approval": "{{noun}} awaiting your approval",

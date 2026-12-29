@@ -31,6 +31,7 @@
     "hoursFromReport": "Jam kerja dicatat mandor di laporan harian",
     "reportedAbsentTitle": "Anda melapor tidak masuk hari ini",
     "reportedAbsentSub": "Minta mandor mencatat kehadiran Anda jika Anda datang.",
+    "withdrawAbsence": "Tarik laporan saya",
     "form": {
       "title": "Absen masuk",
       "close": "Tutup",

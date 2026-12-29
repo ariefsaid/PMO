@@ -69,16 +69,18 @@ describe('notification wording', () => {
   });
 
   describe('fix-waiting item 4: titles the database writes reach the reader in their language', () => {
-    it('fix1122 renders the four migrated titles in both languages and keeps legacy and dynamic matches', async () => {
+    it('fix1122 renders the migrated titles in both languages and keeps legacy and dynamic matches', async () => {
       const expectedTitles: Record<string, Record<string, string>> = {
         en: {
           'A crew member reports absent today': 'A crew member reports absent today',
+          'A crew member withdrew an absence report for today': 'A crew member withdrew an absence report for today',
           'Your daily report was sent back': 'Your daily report was sent back',
           'Your material request was approved': 'Your material request was approved',
           'Your subcontract certificate was sent back': 'Your subcontract certificate was sent back',
         },
         id: {
           'A crew member reports absent today': 'Ada anggota kru yang melaporkan tidak hadir hari ini',
+          'A crew member withdrew an absence report for today': 'Ada anggota kru yang menarik laporan tidak hadir hari ini',
           'Your daily report was sent back': 'Laporan harian Anda dikembalikan',
           'Your material request was approved': 'Permintaan material Anda disetujui',
           'Your subcontract certificate was sent back': 'Sertifikat subkontraktor Anda dikembalikan',
