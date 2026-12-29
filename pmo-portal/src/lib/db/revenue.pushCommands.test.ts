@@ -1,4 +1,5 @@
-// Receipt push-command reads: the 500-id groups start together, so a long list pays one round trip, not one per group.
+// Receipt push-command reads: the 100-id groups start together, so a long list pays one round trip, not one per group.
+// 196 ids in one address (8,241 characters) were refused by the gateway, and the payments list never loaded.
 import { describe, it, expect, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ outboxIds: [] as string[][], release: [] as Array<() => void>, rows: [] as Array<Record<string, unknown>> }));
@@ -23,12 +24,12 @@ vi.mock('@/src/lib/supabase/client', () => {
 import { listIncomingPayments } from './revenue';
 
 describe('receipt push commands', () => {
-  it('starts the second group of 500 receipts before the first answers', async () => {
-    h.rows = Array.from({ length: 501 }, (_, i) => ({ id: `ip-${i}`, status: 'Paid', customer: null, allocations: [] }));
+  it('asks for at most 100 receipts per request and starts every group before the first answers', async () => {
+    h.rows = Array.from({ length: 201 }, (_, i) => ({ id: `ip-${i}`, status: 'Paid', customer: null, allocations: [] }));
     const done = listIncomingPayments();
-    await vi.waitFor(() => expect(h.outboxIds.length).toBe(2));
-    expect(h.outboxIds.map((ids) => ids.length)).toEqual([500, 1]);
+    await vi.waitFor(() => expect(h.outboxIds.length).toBe(3));
+    expect(h.outboxIds.map((ids) => ids.length)).toEqual([100, 100, 1]);
     h.release.forEach((open) => open());
-    expect(await done).toHaveLength(501);
+    expect(await done).toHaveLength(201);
   });
 });

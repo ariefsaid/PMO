@@ -341,6 +341,7 @@
     "cancelDraft": "Cancel draft",
     "cancelled": "Draft cancelled",
     "actionFailed": "That didn't work",
+    "paperNeeded": "The draft is saved. Attach the paper",
     "postConfirm": {
       "title": "Post this stock document?",
       "description": "{{number}} will be posted and stock on hand will change using these lines. This document can no longer be edited."

@@ -2,7 +2,7 @@ import { FigureFrame } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
@@ -27,6 +27,7 @@ import { STOCK_COMMAND_IN_FLIGHT, useProjectConsumption, useStockDocument, useSt
 import { useStockCurrency } from '@/src/hooks/useStockCurrency';
 import { formatQuantity, formatStockValue, stockValuePreview, subtractDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { parseRefusal } from '@/src/lib/refusals';
 import { isSetupRefusal, parseRefusalEvidence } from '@/src/lib/adapterSeam/odoo/stock/refusal';
 import { formatDay } from '@/src/lib/format';
 import type { StockDocumentLine } from '@/src/lib/db/stockDocuments';
@@ -85,7 +86,8 @@ const StockDocumentDetail: React.FC = () => {
   const afterFirstData = useAfterFirstData();
   const entries = useStockDocumentEntries(documentId, afterFirstData && Boolean(doc.data));
   const m = useStockDocumentMutations();
-  const [filesOpen, setFilesOpen] = useState(false);
+  // A draft kept because its signed paper is missing opens with the upload ready.
+  const [filesOpen, setFilesOpen] = useState((useLocation().state as { openFiles?: boolean } | null)?.openFiles === true);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmPost, setConfirmPost] = useState(false);
   const [confirmRelease, setConfirmRelease] = useState(false);
@@ -237,6 +239,7 @@ const StockDocumentDetail: React.FC = () => {
       return true;
     } catch (err) {
       notify(err);
+      if (parseRefusal(err)?.code === 'STK_PAPER_REQUIRED') setFilesOpen(true);
       return false;
     }
   };

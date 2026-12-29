@@ -18,6 +18,10 @@ import RecordRenewalAction from './RecordRenewalAction';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 import { type Column } from '@/src/components/templates/table';
+
+/** The loading panel sits below a long list. Plain focus would scroll the list to its end while the form opens on top. */
+const focusInPlace = (el: HTMLButtonElement | null) => el?.focus({ preventScroll: true });
+
 /** Loads the whole record of the expiring document, then opens the renew form on it. */
 const RenewDocument: React.FC<{ row: ExpiringDocumentRow; onClose: () => void }> = ({ row, onClose }) => {
   const { t } = useTranslation();
@@ -34,7 +38,7 @@ const RenewDocument: React.FC<{ row: ExpiringDocumentRow; onClose: () => void }>
     void Promise.resolve(docs.refetch()).finally(() => { inFlight.current = false; setRetrying(false); });
   };
   // Closing the renewal unmounts this view, so a late success cannot reopen the form.
-  const back = <Button autoFocus variant="outline" size="sm" onClick={onClose}>{t('equipment:expiryEdit.backToList', 'Back to list')}</Button>;
+  const back = <Button autoFocus={!docs.isPending} ref={docs.isPending ? focusInPlace : undefined} variant="outline" size="sm" onClick={onClose}>{t('equipment:expiryEdit.backToList', 'Back to list')}</Button>;
   if (docs.isError || retrying) return (
     <div className="space-y-3">
       <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={retry}
@@ -44,7 +48,7 @@ const RenewDocument: React.FC<{ row: ExpiringDocumentRow; onClose: () => void }>
   );
   if (docs.isPending) return <div className="space-y-3"><ListState variant="loading" />{back}</div>;
   if (!doc) return <div className="space-y-3"><ListState variant="empty" title={t("equipment:expiry.recordNotFound", "Record not found")} />{back}</div>;
-  return <ExpiryDocumentForm kind={row.subject_kind} subjectId={row.subject_id} doc={doc} renew onClose={onClose} />;
+  return <ExpiryDocumentForm kind={row.subject_kind} subjectId={row.subject_id} subjectName={row.subject_name} doc={doc} renew onClose={onClose} />;
 };
 
 /** Expiring documents (#2527): everything for people and equipment that expires in the next 30 days, plus what already has.

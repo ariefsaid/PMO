@@ -287,7 +287,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
       navigate(`/stock/documents/${id}`);
     } catch (err) {
       // The Draft was saved and the post did not go through: open it (its page says where it stands) rather than create it again.
-      if (err instanceof StockDispatchError) { notify(err); setSaved(true); navigate(`/stock/documents/${err.documentId}`); return; }
+      if (err instanceof StockDispatchError) { notify(err); setSaved(true); navigate(`/stock/documents/${err.documentId}`, parseRefusal(err)?.code === 'STK_PAPER_REQUIRED' ? { state: { openFiles: true } } : undefined); return; }
       // Posted, but the work order / discipline was refused: open the movement and say why (it is not created again).
       if (err instanceof AttributionRefusedError) {
         const d = attributionError(err.refusal);

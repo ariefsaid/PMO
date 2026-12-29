@@ -164,7 +164,7 @@ const MyTasks: React.FC = () => {
   const [statusFilter, setStatusFilter] = React.useState('all');
   const [priorityFilter, setPriorityFilter] = React.useState('all');
   const [groupBy, setGroupBy] = React.useState<'project' | 'workOrder' | 'priority'>('project');
-  const [commentsTask, setCommentsTask] = React.useState<{ id: string; name: string; status: TaskStatus } | null>(null);
+  const [commentsTask, setCommentsTask] = React.useState<{ id: string; name: string; status: TaskStatus; proofRequired?: boolean } | null>(null);
   // R2: queue and search are URL-owned like the due=week drill, so Back/refresh keep them;
   // defaults stay out of the URL (empty = open queue, no search).
   const setParams = (patch: Record<string, string>) => setSearchParams((current) => {
@@ -383,7 +383,7 @@ const MyTasks: React.FC = () => {
       key: 'actions', header: tasksT('myTasks.actions', 'Actions'), kind: 'actions', sortable: false, hideable: false,
       cell: (task) => <div className="flex flex-wrap items-center gap-2">
         <button type="button" aria-label={`${t('comments.open', 'Comments')} ${task.name}`} title={t('comments.open', 'Comments')}
-          onClick={() => setCommentsTask({ id: task.id, name: task.name, status: task.status })} className={`${ROW_ACTION_CLASS} max-lg:px-0`}>
+          onClick={() => setCommentsTask({ id: task.id, name: task.name, status: task.status, proofRequired: task.proof_required })} className={`${ROW_ACTION_CLASS} max-lg:px-0`}>
           <Icon name="message" className="size-4" />{t('comments.open', 'Comments')}
         </button>
         {task.project_id && <Link to={`/timesheets?project=${task.project_id}`} aria-label={t('myTasks.logTime', 'Log time')}

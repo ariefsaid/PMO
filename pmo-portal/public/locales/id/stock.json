@@ -341,6 +341,7 @@
     "cancelDraft": "Batalkan draf",
     "cancelled": "Draf dibatalkan",
     "actionFailed": "Tindakan gagal",
+    "paperNeeded": "Draf tersimpan. Lampirkan dokumennya",
     "postConfirm": {
       "title": "Posting dokumen stok ini?",
       "description": "{{number}} akan diposting dan sisa stok akan berubah sesuai baris ini. Dokumen ini tidak dapat diubah lagi."

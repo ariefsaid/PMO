@@ -7,6 +7,7 @@ vi.mock('@/src/lib/db/stockMaster', () => ({
 import * as dal from '@/src/lib/db/stockMaster';
 import { repositories } from '@/src/lib/repositories';
 import { AppError } from '@/src/lib/appError';
+import { StockDispatchError } from '@/src/lib/stockDispatchError';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -113,5 +114,23 @@ describe('stock repository (consumption and allowances, S5)', () => {
     expect(allowances.listAllowances).toHaveBeenCalledWith('p1');
     expect(allowances.setAllowance).toHaveBeenCalledWith(input);
     expect(allowances.clearAllowance).toHaveBeenCalledWith('a1');
+  });
+});
+
+describe('stock repository (issue that needs a signed paper)', () => {
+  const input = { kind: 'issue', lines: [] } as never;
+  it('keeps the entry as a Draft when the paper is missing, and hands its id to the form', async () => {
+    vi.mocked(docs.createStockDocument)
+      .mockRejectedValueOnce(Object.assign(new Error('STK_PAPER_REQUIRED: attach the paper'), { code: '23514' }))
+      .mockResolvedValueOnce('draft-1');
+    const err = await repositories.stock.documents.create(input, { post: true, clientRequestId: 'r' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(StockDispatchError);
+    expect(err).toMatchObject({ documentId: 'draft-1' });
+    expect(docs.createStockDocument).toHaveBeenNthCalledWith(2, input, { post: false, clientRequestId: 'r' });
+  });
+  it('saves nothing for any other refusal', async () => {
+    vi.mocked(docs.createStockDocument).mockRejectedValueOnce(Object.assign(new Error('STK_NOT_KEEPER: no'), { code: '42501' }));
+    await expect(repositories.stock.documents.create(input, { post: true, clientRequestId: 'r' })).rejects.toMatchObject({ code: '42501' });
+    expect(docs.createStockDocument).toHaveBeenCalledTimes(1);
   });
 });

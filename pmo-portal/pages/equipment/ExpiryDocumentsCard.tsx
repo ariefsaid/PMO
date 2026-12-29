@@ -50,7 +50,7 @@ const empty = (d?: ExpiryDocumentRow): FormValues => ({
 });
 
 /** Add or edit one expiring document (#2542). Type and subject are fixed once saved; a medical type holds a status and dates only. */
-export const ExpiryDocumentForm: React.FC<{ kind: SubjectKind; subjectId: string; doc?: ExpiryDocumentRow; renew?: boolean; onClose: () => void }> = ({ kind, subjectId, doc, renew = false, onClose }) => {
+export const ExpiryDocumentForm: React.FC<{ kind: SubjectKind; subjectId: string; subjectName?: string; doc?: ExpiryDocumentRow; renew?: boolean; onClose: () => void }> = ({ kind, subjectId, subjectName, doc, renew = false, onClose }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const types = useDocumentTypes(kind);
@@ -104,6 +104,8 @@ export const ExpiryDocumentForm: React.FC<{ kind: SubjectKind; subjectId: string
       loading={form.isSubmitting} dirty={form.isDirty || file !== null} submitError={submitError}
       errorSummary={form.hasAttemptedSubmit ? Object.entries(form.errors).map(([k, m]) => ({ fieldId: form.fieldProps(k as keyof FormValues).id, message: String(m) })) : undefined}>
       <FormGrid>
+        {/* Opened from a list of many people and units, the form says whose document it renews. */}
+        {subjectName && <p className="col-span-full font-medium">{subjectName}</p>}
         {doc
           ? <TextField label={t('equipment:expiryEdit.type', 'Document type')} value={typeLabel ?? ''} onChange={() => undefined} readOnly />
           : <SelectField label={t('equipment:expiryEdit.type', 'Document type')} required placeholder={t('equipment:expiryEdit.typePlaceholder', 'Choose a type')}
