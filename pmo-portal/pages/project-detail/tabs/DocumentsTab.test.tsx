@@ -1622,7 +1622,8 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     // A search that still matches more than one page: only the reset (not the out-of-range clamp) returns it to page 1.
     // Three characters are enough to match every generated row; each keystroke re-renders a 50-row page (~0.3 s in jsdom).
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'Add');
-    await waitFor(() => expect(screen.getByTestId('route-search')).not.toHaveTextContent('page='));
+    // The search settles 250 ms after the last key, and the redraw of 50 rows took 0.8 to 1.5 s in all: the 1 s default is too short.
+    await waitFor(() => expect(screen.getByTestId('route-search')).not.toHaveTextContent('page='), { timeout: 8000 });
     expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1 to 50 of 1\d\d/);
   });
 
