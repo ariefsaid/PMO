@@ -805,6 +805,13 @@
     "selectTimesheets": "Select timesheets"
   },
   "threeWayMatch": {
+    "payOff": {
+      "noLines": "Payment cannot be recorded yet. The lines of bill {{bill}} are not filled, so the bill cannot be matched to the order.",
+      "held": "Payment cannot be recorded yet. {{reason}}",
+      "fill": "Fill bill lines",
+      "view": "View match",
+      "readFailed": "The bill match could not be read. A payment is still checked when you record it."
+    },
     "title": "Three-way match · {{bill}}",
     "approve": "Approve exception",
     "loadError": "This bill's match could not be loaded.",
@@ -911,10 +918,12 @@
   },
   "capture": {
     "refLabel": {
+      "bank": "Bank reference",
       "external": "External ref",
       "deliveryNote": "Delivery note"
     },
     "refPlaceholder": {
+      "bank": "e.g. transfer number 20261229-0457",
       "external": "e.g. SUPPLIER-PO-001",
       "deliveryNote": "e.g. DN-44120"
     },

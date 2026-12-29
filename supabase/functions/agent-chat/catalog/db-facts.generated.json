@@ -57235,7 +57235,7 @@
     {
       "schema": "public",
       "name": "record_native_on_account_receipt",
-      "arguments": "p_customer_id uuid, p_amount numeric, p_received_amount numeric DEFAULT NULL::numeric, p_withheld_amount numeric DEFAULT NULL::numeric, p_withholding_slip_number text DEFAULT NULL::text, p_date date DEFAULT NULL::date, p_receipt_id uuid DEFAULT NULL::uuid",
+      "arguments": "p_customer_id uuid, p_amount numeric, p_received_amount numeric DEFAULT NULL::numeric, p_withheld_amount numeric DEFAULT NULL::numeric, p_withholding_slip_number text DEFAULT NULL::text, p_date date DEFAULT NULL::date, p_receipt_id uuid DEFAULT NULL::uuid, p_reference_number text DEFAULT NULL::text",
       "argumentNames": [
         "p_customer_id",
         "p_amount",
@@ -57243,21 +57243,23 @@
         "p_withheld_amount",
         "p_withholding_slip_number",
         "p_date",
-        "p_receipt_id"
+        "p_receipt_id",
+        "p_reference_number"
       ],
       "execute": true
     },
     {
       "schema": "public",
       "name": "record_native_receipt",
-      "arguments": "p_sales_invoice_id uuid, p_amount numeric DEFAULT NULL::numeric, p_received_amount numeric DEFAULT NULL::numeric, p_withheld_amount numeric DEFAULT NULL::numeric, p_withholding_slip_number text DEFAULT NULL::text, p_date date DEFAULT NULL::date",
+      "arguments": "p_sales_invoice_id uuid, p_amount numeric DEFAULT NULL::numeric, p_received_amount numeric DEFAULT NULL::numeric, p_withheld_amount numeric DEFAULT NULL::numeric, p_withholding_slip_number text DEFAULT NULL::text, p_date date DEFAULT NULL::date, p_reference_number text DEFAULT NULL::text",
       "argumentNames": [
         "p_sales_invoice_id",
         "p_amount",
         "p_received_amount",
         "p_withheld_amount",
         "p_withholding_slip_number",
-        "p_date"
+        "p_date",
+        "p_reference_number"
       ],
       "execute": true
     },

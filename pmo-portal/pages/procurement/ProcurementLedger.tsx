@@ -60,6 +60,8 @@ import { VendorInvoiceIdentity } from '@/src/components/procurement/VendorInvoic
 import { voidBillErrorText } from './subcontractBillError';
 import { BillMatchDrawer } from './BillMatchDrawer';
 import { MatchLinesEditor } from './MatchLinesEditor';
+import { PayBlockNote } from './PayBlockNote';
+import { payBlock } from '@/src/lib/procurement/payBlock';
 import { useBillMatches, useThreeWayMatchOn } from '@/src/hooks/useThreeWayMatch';
 import type { VendorInvoiceContext } from '@/src/components/procurement/vendorInvoiceIdentityLabels';
 import { recordStatusLabel } from '@/src/lib/procurement/recordStatusLabel';
@@ -452,6 +454,11 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
   // which bills and purchases are still editable; this only offers the editor where a person could use it.
   const [linesFor, setLinesFor] = useState<{ kind: 'receipt' | 'bill'; id: string; label: string } | null>(null);
   const canEditLines = may('edit', 'billMatch') && matchOn;
+  // #3864: the same rule as the page's "Mark as Paid", read from the matches this ledger already holds.
+  const payGate = payBlock({
+    status: detail.status, matchOn, mayRead: canViewMatch, bills: matchedBills,
+    matches: billMatches.map((query) => ({ data: query.data, isError: query.isError })),
+  });
   const purchaseOpen = detail.status !== 'Paid' && detail.status !== 'Cancelled';
   const billLinesEditable = (invoice: ProcurementInvoiceRow | undefined, index: number) => {
     const status = billMatches[index]?.data?.status;
@@ -460,6 +467,18 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
   /** Only a match that says so proves a bill has no lines: one not read yet, or outside the match, is unknown (#3862). */
   const noOtherBillHasLines = (billId: string) => matchedBills.every((invoice, i) => invoice.id === billId || billMatches[i]?.data?.reasons.includes('no_lines') === true);
   const billLabel = (invoice: Pick<ProcurementInvoiceRow, 'vi_number' | 'reference_number'>) => invoice.vi_number ?? invoice.reference_number ?? t('procurement:threeWayMatch.menu', 'Three-way match');
+  const payBlockedBill = matchedBills.find((invoice) => invoice.id === payGate.block?.billId);
+  const payNote = (payGate.block || payGate.readFailed) ? (
+    <PayBlockNote
+      block={payGate.block}
+      readFailed={payGate.readFailed}
+      billLabel={payBlockedBill ? billLabel(payBlockedBill) : ''}
+      canFill={may('edit', 'billMatch')}
+      onFill={() => payBlockedBill && setLinesFor({ kind: 'bill', id: payBlockedBill.id, label: billLabel(payBlockedBill) })}
+      onView={() => payBlockedBill && setMatchFor({ id: payBlockedBill.id, label: billLabel(payBlockedBill) })}
+      onRetry={() => { billMatches.forEach((query) => { if (query.isError) void query.refetch(); }); }}
+    />
+  ) : null;
   const withholdingCoverage = useMemo(
     () => Object.fromEntries((coverageQuery.data ?? []).map((row) => [row.invoice_id, row])),
     [coverageQuery.data],
@@ -761,6 +780,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
           existingTypes={existingTypes}
           canWrite={canWrite}
           invoices={invoices}
+          payments={detail.payments}
           invoiceIdentityContext={invoiceIdentityContext}
           isApprover={isApprover}
           firstDocumentKinds={firstDocumentKinds}
@@ -776,6 +796,8 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
           projectId={detail.project_id}
           defaultAttribution={purchaseAttribution(detail)}
           gates={gates}
+          payBlocked={payGate.block !== null}
+          payNote={payNote}
           busy={captureBusy}
           onCreate={handleCreate}
         />

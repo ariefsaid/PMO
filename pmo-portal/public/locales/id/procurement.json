@@ -805,6 +805,13 @@
     "selectTimesheets": "Pilih timesheet"
   },
   "threeWayMatch": {
+    "payOff": {
+      "noLines": "Pembayaran belum bisa dicatat. Baris tagihan {{bill}} belum diisi, jadi tagihan belum bisa dicocokkan dengan pesanan.",
+      "held": "Pembayaran belum bisa dicatat. {{reason}}",
+      "fill": "Isi baris tagihan",
+      "view": "Lihat pencocokan",
+      "readFailed": "Pencocokan tagihan belum bisa dibaca. Pembayaran tetap diperiksa saat dicatat."
+    },
     "title": "Pencocokan tiga arah · {{bill}}",
     "approve": "Setujui pengecualian",
     "loadError": "Pencocokan tagihan ini tidak dapat dimuat.",
@@ -911,10 +918,12 @@
   },
   "capture": {
     "refLabel": {
+      "bank": "Referensi bank",
       "external": "Referensi eksternal",
       "deliveryNote": "Surat jalan"
     },
     "refPlaceholder": {
+      "bank": "mis. nomor transfer 20261229-0457",
       "external": "mis. SUPPLIER-PO-001",
       "deliveryNote": "cth. DN-44120"
     },

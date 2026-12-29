@@ -28,6 +28,8 @@ export interface RevenueRepository {
     receivedAmount?: number;
     withheldAmount?: number;
     withholdingSlipNumber?: string | null;
+    /** #3864: the bank reference of a PMO receipt (optional, at most 64 characters). External (ERP, Odoo) receipts do not carry it yet. */
+    referenceNumber?: string | null;
     /** #1275: the tax article the client withheld under; null/absent = not stated. External (ERP) receipts only. */
     withholdingArticle?: 'pph23' | 'pph4_2' | null;
     /** Odoo mirrored journal selected for this receipt, when set. */
