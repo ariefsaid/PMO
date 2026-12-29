@@ -93,6 +93,7 @@
     "restoredStale": "Your unsaved changes were restored, but this report changed since you started. Check the values before you save.",
     "saveFailed": "Not saved. Your changes are kept on this device. Try again.",
     "offline": "You are offline. Your changes are not on the server yet. They are kept on this device.",
+    "sendUnconfirmed": "The send is not confirmed yet. The report may already be sent. This page checks again when the connection is back.",
     "retrySave": "Try again",
     "discard": "Discard changes",
     "discardTitle": "Discard unsaved changes",
@@ -395,6 +396,8 @@
     "saved": "Draft saved",
     "submitted": "Sent for validation",
     "validated": "Report validated",
+    "notSent": "Not sent: the connection dropped first",
+    "notSentDetail": "The report is still here. Submit it again.",
     "needsPhotoFirst": "Not sent: add a photo of the paper form first",
     "withdrawn": "Report taken back. You can edit it again."
   },

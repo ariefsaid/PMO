@@ -93,6 +93,7 @@
     "restoredStale": "Perubahan Anda yang belum disimpan dipulihkan, tetapi laporan ini berubah sejak Anda mulai. Periksa nilainya sebelum menyimpan.",
     "saveFailed": "Belum tersimpan. Perubahan Anda tetap ada di perangkat ini. Coba lagi.",
     "offline": "Anda sedang offline. Perubahan Anda belum ada di server. Perubahan itu tetap ada di perangkat ini.",
+    "sendUnconfirmed": "Pengiriman belum dipastikan. Laporan mungkin sudah terkirim. Halaman ini memeriksa lagi saat koneksi kembali.",
     "retrySave": "Coba lagi",
     "discard": "Buang perubahan",
     "discardTitle": "Buang perubahan yang belum disimpan",
@@ -395,6 +396,8 @@
     "saved": "Draf disimpan",
     "submitted": "Dikirim untuk validasi",
     "validated": "Laporan divalidasi",
+    "notSent": "Belum terkirim: koneksi terputus lebih dulu",
+    "notSentDetail": "Laporan masih ada di sini. Kirim lagi.",
     "needsPhotoFirst": "Belum terkirim: tambahkan dulu foto formulir kertas",
     "withdrawn": "Laporan ditarik kembali. Anda bisa mengubahnya lagi."
   },
