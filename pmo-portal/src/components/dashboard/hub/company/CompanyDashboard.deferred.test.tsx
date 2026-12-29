@@ -5,7 +5,8 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import i18next from 'i18next';
@@ -93,6 +94,7 @@ vi.mock('@/src/hooks/useErpSnapshots', () => ({
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1', role: 'Executive' }, role: 'Executive' }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: 'Executive', realRole: 'Executive' }) }));
 
+import { AfterFirstData } from '@/src/components/shell/AfterFirstData';
 import { CompanyDashboard } from './CompanyDashboard';
 
 // The dashboard loads its tables and chart cards on use; load them once so the first render settles in a tick.
@@ -287,5 +289,44 @@ describe('company home reads start when a section comes near (#3180)', () => {
     expect(names(h.reads.workInHand)).toBe(1);
     expect(names(h.reads.openWorkOrders)).toBe(1);
     expect(names(h.reads.pickerOptions)).toBe(1);
+  });
+});
+
+describe('the summary read behind the real first-content gate (#3630)', () => {
+  const renderShell = () => render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter><ToastProvider><AfterFirstData><main><CompanyDashboard role="Executive" /></main></AfterFirstData></ToastProvider></MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  it('held: Project health is loading, not failed, and Billing waits', async () => {
+    h.reads.executive.mockReturnValue(new Promise(() => {}));
+    renderShell();
+    await act(async () => { await new Promise((r) => setTimeout(r, 1_300)); });
+    await reveal('billing');
+    await settle();
+    expect(screen.queryByText('Project health could not be loaded.')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('project-health')).getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(names(h.reads.managementPack)).toBe(0);
+  });
+
+  it('failed: Project health says so and retries the summary alone, and Billing still loads its own figures', async () => {
+    h.reads.executive.mockRejectedValue(new Error('unavailable'));
+    renderShell();
+    const failure = async () => (await screen.findByText('Project health could not be loaded.')).closest('[role="alert"]') as HTMLElement;
+    await failure();
+    await reveal('billing');
+    await waitFor(() => expect(names(h.reads.managementPack)).toBeGreaterThan(0), { timeout: 4_000 });
+    await settle();
+    expect(within(screen.getByTestId('billing')).queryByTestId('liststate-loading')).toBeNull();
+    // A failed read stays failed until someone presses Retry; the page never asks for it again by itself.
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    expect(names(h.reads.executive)).toBe(1);
+    const before = names(h.reads.managementPack);
+    h.reads.executive.mockResolvedValue(dash);
+    await userEvent.click(within(await failure()).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByText('Project health could not be loaded.')).not.toBeInTheDocument());
+    expect(names(h.reads.executive)).toBe(2);
+    expect(names(h.reads.managementPack)).toBe(before);
   });
 });
