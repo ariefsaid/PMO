@@ -149,7 +149,7 @@ const AIComposerModal: React.FC<AIComposerModalProps> = ({
                 <span className="text-muted-foreground">{t('viewBuilder.generatingView', 'Generating your view…')}</span>
               )}
               {displayError && !isLoading && (
-                <span className="text-destructive">{displayError}</span>
+                <span className="text-destructive-text">{displayError}</span>
               )}
             </div>
 

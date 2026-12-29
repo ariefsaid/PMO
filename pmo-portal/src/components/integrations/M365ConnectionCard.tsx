@@ -493,7 +493,7 @@ export const M365ConnectionCard: React.FC<M365ConnectionCardProps> = ({ showUnav
         </p>
       ) : phase === 'error' && errorState ? (
         <p
-          className="mt-2 flex items-start gap-1.5 text-sm text-destructive"
+          className="mt-2 flex items-start gap-1.5 text-sm text-destructive-text"
           data-testid="m365-error-msg"
           role="alert"
         >

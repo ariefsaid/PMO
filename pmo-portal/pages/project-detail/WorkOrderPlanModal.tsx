@@ -159,7 +159,7 @@ const WorkOrderPlanModal: React.FC<Props> = ({ projectId, workOrder, plans, port
           </FormGrid>
           <p className="mt-2 text-control" data-testid="wo-plan-unallocated" role={splitTooBig ? 'alert' : undefined}>
             {splitTooBig
-              ? <span className="text-destructive">{splitMessage}</span>
+              ? <span className="text-destructive-text">{splitMessage}</span>
               : unallocated === 0n
                 ? t('plan.splitFull', 'The direct budget is fully split.')
                 : unallocated !== null

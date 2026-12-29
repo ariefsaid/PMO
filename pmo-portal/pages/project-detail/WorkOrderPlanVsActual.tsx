@@ -201,7 +201,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
       ({ key, head, cells: [hoursPlan(plan), cell(formatNumberExact(actual)), hoursDiff(plan, actual)] });
     const figure = (label: string, c: PvaCell) => (
       <div className="min-w-0"><dt className="text-muted-foreground">{label}</dt>
-        <dd className={cn('mt-1 font-medium tabular-nums', c.tone === 'words' && 'font-normal text-muted-foreground', c.tone === 'over' && 'text-destructive')}>{c.text}</dd></div>
+        <dd className={cn('mt-1 font-medium tabular-nums', c.tone === 'words' && 'font-normal text-muted-foreground', c.tone === 'over' && 'text-destructive-text')}>{c.text}</dd></div>
     );
     return (
       <div className="space-y-6 text-control" data-testid={`wo-pva-drawer-${w.id}`}>

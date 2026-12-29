@@ -155,7 +155,7 @@ const NonWorkingDatesCard: React.FC = () => {
         <Button disabled={saving || (shared && (q.isError || q.isPending))} variant="primary" loading={m.add.isPending} onClick={() => void add()}>{t('nonWorking.add', 'Add date')}</Button>
       </div>
       {shared && editing && !error && <p className="mt-2 text-control text-muted-foreground">{t('nonWorking.stage', 'Add the date to the list or clear both fields before saving.')}</p>}
-      {error && <p role="alert" className="mt-2 text-control text-destructive">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-control text-destructive-text">{error}</p>}
       <div className="mt-4">
         {q.isError ? <ListState variant="error" title={t('nonWorking.loadError', 'The non-working dates could not be loaded.')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={2} />

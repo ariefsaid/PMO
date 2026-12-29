@@ -129,7 +129,7 @@ export function ProjectOdooLink({ projectId, managerId }: { projectId: string; m
         <OdooLinkChoice key={planId} scope={planId} taken={taken} saving={link.isPending}
           onSave={(id, after) => void run(link, { projectId, accountId: id }, after)} />
       ) : <p className="text-sm text-muted-foreground">{t('administration:odoo.projectLink.notLinked', 'Not linked to an Odoo cost account.')}</p>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive-text">{error}</p>}
     </div>
   );
 }

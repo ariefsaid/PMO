@@ -93,7 +93,7 @@ export const FileCell: React.FC<FileCellProps> = ({
   if (uploadError) {
     return (
       <span className="flex items-center gap-1.5 min-w-0">
-        <span role="alert" className="text-[12px] text-destructive truncate">{uploadError}</span>
+        <span role="alert" className="text-[12px] text-destructive-text truncate">{uploadError}</span>
         {onRemoveError && (
           <button
             type="button"
