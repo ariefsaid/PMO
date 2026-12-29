@@ -1,5 +1,5 @@
 import { isNoReplyError } from '@/src/lib/classifyMutationError';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted, type JobId } from '@/src/lib/analytics';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -43,10 +43,14 @@ import { AppError } from '@/src/lib/appError';
 import { isPositiveDecimal, isWholeQuantity, quantityText, readQuantity, parseUnitCost, typedQuantityText } from '@/src/lib/stockFormat';
 import type { StockDocumentInput, StockDocumentKind, StockLineInput } from '@/src/lib/db/stockDocuments';
 import StockCount from './StockCount';
+import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { DateField } from '@/src/components/blocks/fields';
 import { CostAttributionFields } from '@/src/components/workOrders/CostAttributionFields';
 import { useAttributionErrorText } from '@/src/components/workOrders/costAttributionError';
 import { AttributionRefusedError, NO_ATTRIBUTION, type CostAttribution } from '@/src/lib/repositories/workOrderCosts';
+
+const MaterialForm = lazyWithPreload(() => import('./MaterialForm')); // read only when a missing item is added
 
 const KINDS = ['receive', 'transfer', 'issue', 'return'] as const;
 type MovementKind = (typeof KINDS)[number];
@@ -112,6 +116,10 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const [pendingLeave, setPendingLeave] = useState<{ leave: () => void; stay: () => void } | null>(null);
   const initialSnapshot = useRef(JSON.stringify({ warehouseId, toWarehouseId, projectId: params.get('project') ?? '', occurredOn, note, lines: [] }));
 
+  // #2793: the line whose missing item is being added, and the name that was searched for.
+  const [newItem, setNewItem] = useState<{ line: number; name: string } | null>(null);
+  const tagsEnabled = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown') === 'pmo';
+
   const kind = kindNow;
   useEffect(() => {
     const ids = kind ? MOVEMENT_JOBS[kind] : undefined;
@@ -129,6 +137,9 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const canSeeCost = may('create', 'stockItem'); // rank >= 20 reads cost back (FR-STK-063)
   const mine = useMyStockLocations(true, { skipAdmin: true });
   const usable = useMemo(() => (warehouses.data ?? []).filter((w) => isAdmin || mine.keeps(w.id)), [warehouses.data, isAdmin, mine]);
+  // A receipt helps with an item that is not in the catalogue; view-as is read-only, so it neither asks nor adds.
+  const missingItem = (line: number) => kind === 'receive' && !viewOnly
+    ? { mayAddMaterial: may('create', 'stockItem', { record: { viewOnly } }), onAddNew: (name: string) => setNewItem({ line, name }), requestContext: t('form.itemRequestContext', 'Receive goods') } : undefined;
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
   // Client-supplied material carries a zero-cost tag: it is marked on the line and its cost is fixed at zero, never asked.
   const clientTag = (l: LineState) => { const tagId = l.itemId ? itemById.get(l.itemId)?.tag_id : null; return tagId ? (tags.data ?? []).find((g) => g.id === tagId && g.zero_cost) : undefined; };
@@ -417,7 +428,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                           error={fieldErrors[`source${l.key}`]}
                         /></div>
                       ) : (
-                        <div className="col-span-full"><ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={fieldErrors[`item${l.key}`]} /></div>
+                        <div className="col-span-full"><ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={fieldErrors[`item${l.key}`]} {...missingItem(l.key)} /></div>
                       )}
                       {kind === 'issue' && (
                         <div className="col-span-full"><WorkItemSelect projectId={projectId} value={l.boqItemId} onChange={(v) => setLine(l.key, { boqItemId: v })} label={`${t('form.workItem')}${n}`} error={fieldErrors[`boq${l.key}`]} /></div>
@@ -505,6 +516,11 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
           </div>
         </form>
       )}
+      {/* Outside the receipt's own <form>: a submit in this dialog must not reach it. */}
+      {newItem && <Suspense fallback={null}>
+        <MaterialForm initialName={newItem.name} tagsEnabled={tagsEnabled} onClose={() => setNewItem(null)}
+          onDone={(_isEdit, createdId) => { if (createdId) setLine(newItem.line, { itemId: createdId }); setNewItem(null); }} />
+      </Suspense>}
       <ConfirmDialog
         open={confirming}
         title={t(`form.confirmPost.title.${kind}`)}

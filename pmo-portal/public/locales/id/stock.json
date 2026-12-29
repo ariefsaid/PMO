@@ -588,6 +588,9 @@
     "itemRequestAsk": "Minta \"{{name}}\" ditambahkan",
     "itemRequestSent": "Terkirim. Pengelola katalog sudah diberi tahu. Formulir ini tetap seperti sekarang.",
     "itemRequestNobody": "Belum ada orang di organisasi Anda yang dapat menambah material. Minta administrator.",
+    "itemAddHere": "Tambah \"{{name}}\" sebagai barang baru",
+    "itemRequestContext": "Terima barang",
+    "itemRequestContextOrder": "Terima sesuai pesanan {{number}}",
     "submitCount": {
       "transfer_one": "Posting transfer stok {{count}} barang",
       "transfer_other": "Posting transfer stok {{count}} barang",
