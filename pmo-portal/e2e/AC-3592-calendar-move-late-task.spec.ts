@@ -38,11 +38,15 @@ test.beforeEach(async () => {
     currency: 'USD', contract_value: 0, tax_treatment: 'exclusive', tax_amount: 0,
   }));
   if (projectError) throw new Error(`AC-3592 seed project failed: ${projectError.message}`);
+});
+
+/** Only the task journey seeds a task: the journeys run side by side, and a third task on one day folds into "+N more". */
+async function seedTask(): Promise<void> {
   const { error } = await admin.from('tasks').insert({
     id: TASK_ID, org_id: ORG_ID, project_id: PROJECT_ID, name: TASK, status: 'In Progress', end_date: DUE,
   });
   if (error) throw new Error(`AC-3592 seed task failed: ${error.message}`);
-});
+}
 
 test.afterEach(async () => {
   await admin.from('record_changes').delete().eq('entity_id', TASK_ID);
@@ -53,6 +57,7 @@ test.afterEach(async () => {
 });
 
 test('AC-3592 PM opens a late task from the calendar, moves its date in the drawer, and it persists', async ({ page }) => {
+  await seedTask();
   await pinEnglishLocale(page);
   await signIn(page, 'pm@acme.test');
   await page.goto(`/calendar?date=${DUE}`);
