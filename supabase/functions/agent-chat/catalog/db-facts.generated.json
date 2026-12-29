@@ -44105,6 +44105,16 @@
     },
     {
       "schema": "public",
+      "name": "calendar_phases",
+      "arguments": "p_from date, p_to date",
+      "argumentNames": [
+        "p_from",
+        "p_to"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "calendar_tasks",
       "arguments": "p_from date, p_to date, p_project_id uuid DEFAULT NULL::uuid",
       "argumentNames": [
@@ -59150,6 +59160,17 @@
       "argumentNames": [
         "p_id",
         "p_name"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_procurement_line_planning",
+      "arguments": "p_planning jsonb, p_attribution jsonb DEFAULT '[]'::jsonb, p_order jsonb DEFAULT NULL::jsonb",
+      "argumentNames": [
+        "p_planning",
+        "p_attribution",
+        "p_order"
       ],
       "execute": true
     },

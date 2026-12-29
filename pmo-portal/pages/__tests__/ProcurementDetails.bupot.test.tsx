@@ -10,6 +10,7 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
 });
 
 import React from 'react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -142,6 +143,41 @@ describe('AC-BUPOT-016/018 ProcurementDetails wiring', () => {
     view.rerender(<QueryClientTestProvider><MemoryRouter initialEntries={['/procurement/proc-001/files']}><Routes><Route path="/procurement/:procurementId/:tab?" element={<><ProcurementDetails /><LocationText /></>} /></Routes></MemoryRouter></QueryClientTestProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Record bukti potong' }));
     expect(screen.getByRole('dialog', { name: 'Record modal' })).toHaveTextContent('invoice-1');
+  });
+
+  it('#2044 Set supplier takes the focus, Escape closes the picker first and then the dialog, and the focus returns', async () => {
+    h.detail.data = { ...procurement, vendor_id: null };
+    const user = userEvent.setup();
+    renderAt('/procurement/proc-001/files');
+    const opener = screen.getByRole('button', { name: 'Set supplier' });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'Set supplier' });
+    const picker = within(dialog).getByRole('combobox', { name: 'Supplier' });
+    await waitFor(() => expect(picker).toHaveFocus());
+
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('option', { name: 'New supplier' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('option', { name: 'New supplier' })).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Set supplier' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Set supplier' })).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+    expect(h.updateVendor).not.toHaveBeenCalled();
+  });
+
+  it('#2044 the supplier dialog stays in the Files tab, open, while the person reads the record behind it', async () => {
+    h.detail.data = { ...procurement, vendor_id: null };
+    const user = userEvent.setup();
+    renderAt('/procurement/proc-001/files');
+    await user.click(screen.getByRole('button', { name: 'Set supplier' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Set supplier' });
+    expect(screen.getByRole('tabpanel')).toContainElement(dialog);
+    await user.click(within(screen.getByRole('region', { name: 'Bill row' })).getByText('VI-001'));
+    expect(dialog).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
   it('hides Set supplier from Engineer under the live procurements_update role policy', () => {

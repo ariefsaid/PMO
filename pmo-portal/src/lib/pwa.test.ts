@@ -250,6 +250,103 @@ describe('app update path (#3027)', () => {
     });
   });
 
+  describe('#3423: the notice first shows in the same moment as the switch without a tap', () => {
+    // The notice loads its text through the old worker. The browser drops the switch when that request arrives just after SKIP_WAITING.
+    const ENTRY = '/assets/index-AbCd1234.js';
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.setAttribute('src', ENTRY);
+      document.head.appendChild(script);
+    });
+    afterEach(() => { document.head.querySelectorAll('script[type="module"]').forEach((n) => n.remove()); vi.useRealTimers(); });
+
+    /** A just-opened page on A. The test decides when C installs, when C says which build it is, and when the server's answer lands. */
+    async function openOnA() {
+      let answer = (): void => undefined;
+      const required = { ok: true, json: async () => ({ minBuiltAt: new Date(Date.now() + 60_000).toISOString() }) };
+      vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => { answer = () => resolve(required); })));
+      const { reg } = installFakeWorker({ waiting: false });
+      const events: string[] = [];
+      const asked: MessagePort[] = [];
+      const changes: (() => void)[] = [];
+      const releaseC = {
+        state: 'installing',
+        addEventListener: (_: string, l: () => void) => changes.push(l),
+        postMessage: (m: { type: string }, ports?: MessagePort[]) => { if (m.type === 'GET_BUILD') asked.push(ports![0]); else events.push(m.type); },
+      };
+      const pwa = await import('./pwa');
+      pwa.subscribeAppUpdate(() => events.push(`notice:${pwa.getAppUpdateState().status}`));
+      pwa.registerServiceWorker();
+      await flush();
+      await vi.advanceTimersByTimeAsync(pwa.INITIAL_CHECK_DELAY_MS);
+      Object.assign(reg, { installing: releaseC });
+      reg.addEventListener.mock.calls.find(([type]) => type === 'updatefound')?.[1]();
+      return {
+        pwa, events,
+        installed: () => { Object.assign(reg, { installing: null, waiting: releaseC }); releaseC.state = 'installed'; changes.forEach((l) => l()); },
+        serverSaysRequired: async () => { answer(); await flush(); },
+        releaseReplies: async () => {
+          asked.splice(0).forEach((port) => port.postMessage({ build: 'c', files: ['/assets/index-ZZZZ9999.js'] }));
+          await new Promise((r) => setImmediate(r)); // a MessagePort delivers outside the fake clock
+          await flush();
+        },
+      };
+    }
+
+    it('required lands between the question to C and its reply: switches without showing the notice', async () => {
+      const { pwa, events, installed, serverSaysRequired, releaseReplies } = await openOnA();
+      installed();
+      await serverSaysRequired();
+      await releaseReplies();
+      expect(events).toContain('SKIP_WAITING');
+      expect(events.filter((e) => e !== 'SKIP_WAITING')).toEqual([]);
+      expect(pwa.getAppUpdateState().status).toBe('required');
+      await vi.advanceTimersByTimeAsync(pwa.LATE_NOTICE_MS); // still here: the person must hear it
+      expect(events.at(-1)).toBe('notice:required');
+    });
+
+    it('required lands just after the "ready" notice: the switch waits until the notice has settled', async () => {
+      const { pwa, events, installed, serverSaysRequired, releaseReplies } = await openOnA();
+      installed();
+      await releaseReplies();
+      expect(events).toEqual(['notice:ready']);
+      await serverSaysRequired();
+      await releaseReplies();
+      expect(events).toEqual(['notice:ready', 'notice:required']);
+      await vi.advanceTimersByTimeAsync(pwa.NOTICE_SETTLE_MS);
+      await releaseReplies();
+      expect(events).toEqual(['notice:ready', 'notice:required', 'SKIP_WAITING']);
+    });
+
+    it('C finishes installing just after the "required" notice: the switch waits until the notice has settled', async () => {
+      const { pwa, events, installed, serverSaysRequired, releaseReplies } = await openOnA();
+      await serverSaysRequired();
+      expect(events).toEqual(['notice:required']);
+      installed();
+      await releaseReplies();
+      expect(events).toEqual(['notice:required']);
+      await vi.advanceTimersByTimeAsync(pwa.NOTICE_SETTLE_MS);
+      await releaseReplies();
+      expect(events).toEqual(['notice:required', 'SKIP_WAITING']);
+    });
+
+    it('does not switch when typing began while the notice settled', async () => {
+      const { pwa, events, installed, serverSaysRequired, releaseReplies } = await openOnA();
+      const unsaved = await import('./unsavedWork');
+      const { renderHook } = await import('@testing-library/react');
+      await serverSaysRequired();
+      installed();
+      await releaseReplies();
+      const form = renderHook(() => unsaved.useRegisterUnsavedWork(true));
+      await vi.advanceTimersByTimeAsync(pwa.NOTICE_SETTLE_MS);
+      await releaseReplies();
+      expect(events).toEqual(['notice:required']);
+      form.unmount();
+    });
+  });
+
   describe('#3274: the waiting build is the build already running', () => {
     const ENTRY = '/assets/index-AbCd1234.js';
     const answering = (files: string[]) => ({

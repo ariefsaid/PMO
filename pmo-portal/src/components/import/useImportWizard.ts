@@ -75,8 +75,8 @@ export interface UseImportWizard {
  * gentle, honest progress), try/catching each so a per-row failure never aborts the run.
  */
 /** True when the sheet is exactly the template: every field's header is the template's own column name (its label, not an old name
- *  or an alias) and no column is left over. Such a file has nothing to match, so the wizard goes straight to the preview (the
- *  person can still go Back to the matching). */
+ *  or an alias) and no column is left over. Such a file has nothing to match, so the wizard goes straight to the preview, and
+ *  Back from there returns to the upload: a step that was never shown is not opened (#3595). */
 
 /** The fields a person's file supplies: `internal` ones are filled by the wizard (the folded second sheet). */
 const userFields = <Input,>(fields: ImportField<Input>[]) => fields.filter((f) => !f.internal);
@@ -120,6 +120,8 @@ export function isTemplateMatch<Input>(headers: string[], fields: ImportField<In
 
 export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): UseImportWizard {
   const [step, setStep] = useState<WizardStep>('upload');
+  // The file went straight to the preview, so Back has no matching step to return to.
+  const [mappingSkipped, setMappingSkipped] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const { t } = useTranslation('import');
   // The file's first sheet as read (child rows not yet folded in) and its second sheet, so the number reading
@@ -274,6 +276,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
     setParsed(sheet);
     setFileExtra(extra);
     setMapping(mapped);
+    setMappingSkipped(exact);
     if (exact) openPreview();
     else setStep('mapping');
   }, [descriptor, openPreview, setParsed]);
@@ -339,8 +342,8 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
   const back = useCallback(() => {
     parseGeneration.current++;
     setParsing(false);
-    setStep((s) => (s === 'preview' ? 'mapping' : 'upload'));
-  }, []);
+    setStep((s) => (s === 'preview' && !mappingSkipped ? 'mapping' : 'upload'));
+  }, [mappingSkipped]);
 
   const commit = useCallback(async () => {
     if (!parsed || numberReading.pending) return;

@@ -38,6 +38,8 @@ import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { InvoiceProjectModal } from '@/src/components/InvoiceProjectModal';
 import { canAttributeInvoice } from '@/src/lib/invoiceProjectAssignment';
 import { useRecordContext } from '@/src/hooks/useRecordContext';
+import { listReturnFocusElement, useListReturn } from '@/src/hooks/useListReturn';
+import { listReturnNavigation, listScrollRestorePending, readListReturnContext } from '@/src/lib/listReturnContext';
 import { trackFilterApplied } from '@/src/lib/analytics';
 import { formatTileMoney } from '@/src/lib/format';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
@@ -112,6 +114,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const native = mode === 'native';
   const statusFilters = native ? NATIVE_STATUS_FILTERS : ERP_STATUS_FILTERS;
   const recordContext = useRecordContext('/sales-invoices', invoiceId);
+  const listReturn = useListReturn({ list: 'receivables', contentReady: !invoiceId && !isPending && !isError && Boolean(data) && mode !== undefined });
   const [searchParams, setSearchParams] = useSearchParams();
   const [queuePageSize, setQueuePageSize] = useState(50);
   // The client list names a customer filter and checks a create-for-project link; the create form reads its own.
@@ -209,8 +212,11 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   }, [invoiceId, location.pathname]);
   const handleBack = useCallback(() => {
     leavingRecordRef.current = true;
-    recordContext.closeRecord();
-  }, [recordContext]);
+    if (readListReturnContext(location.state, 'receivables')) {
+      const back = listReturnNavigation(location.state, 'receivables');
+      navigate(back.path, { replace: true, state: back.state });
+    } else recordContext.closeRecord();
+  }, [location.state, navigate, recordContext]);
   useEffect(() => {
     if (!invoiceId || !invoiceRecordLabel || leavingRecordRef.current) return;
     if (browserPathMatchedRef.current && window.location.pathname !== location.pathname) return;
@@ -231,6 +237,13 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   }, [invoiceId, invoiceRecordLabel, location.hash, location.pathname, location.search, location.state, navigate]);
   const openInvoiceId = embedded ? searchParams.get('open') : null;
   const panelInvoice = openInvoiceId ? all.find((inv) => inv.id === openInvoiceId) ?? null : null;
+  // Browser Back can reopen the panel. No control on this page opened it, so its first close puts the focus on the row.
+  const [returnedPanel] = useState(() => ({ id: listScrollRestorePending() ? openInvoiceId : null }));
+  const panelFinalFocus = () => {
+    const id = returnedPanel.id;
+    returnedPanel.id = null;
+    return (id && listReturnFocusElement(`receivables:${id}`)) || true;
+  };
   const [localSelectedKeys, setLocalSelectedKeys] = useState<Set<string>>(() => new Set());
   const handleSelectionChange = (next: Set<string>) => {
     setLocalSelectedKeys(next);
@@ -531,9 +544,22 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       : null;
   };
 
+  /** Open the full page. `returnPath` is the list address its own Back goes to. */
+  const openInvoiceRecord = (id: string, returnPath = `${location.pathname}${location.search}`) => {
+    const { search: returnSearch, searchParams: returnParams } = new URL(returnPath, window.location.origin);
+    const recordPath = `/sales-invoices/${encodeURIComponent(id)}`;
+    const state = { recordContext: { listPath: `${returnPath}${location.hash}` } };
+    const opened = listReturn.openRecord(`${recordPath}${returnSearch}`, 'receivables', {
+      returnPath, state, focusTarget: returnParams.has('open') ? undefined : `receivables:${id}`,
+    });
+    if (!opened) navigate(`${recordPath}${returnSearch}`, { state });
+  };
+  /** Marks a row's name, inside its open button, as the place the focus returns to. */
+  const returnMark = (invoice: SalesInvoiceRow, content: React.ReactNode) => <span className="contents" data-list-return-focus={`receivables:${invoice.id}`}>{content}</span>;
+
   const builtRowMenu = buildInvoiceRowMenu({
     t, may, pdfDownload, native, odooOffline: Boolean(odooOffline), canCancel, canCancelIssued: may('approve', 'salesInvoice'), canRecordReceipt, canRecordEfaktur,
-    canApproveDraft, openRecord: recordContext.openRecord, setProjectTarget, setReceiptTarget, setEfakturTarget, setCancelTarget, setSubmitTarget,
+    canApproveDraft, openRecord: (id) => openInvoiceRecord(id), setProjectTarget, setReceiptTarget, setEfakturTarget, setCancelTarget, setSubmitTarget,
   });
 
   // While the revenue mode is unknown the action cells hold their slot as one disabled entry.
@@ -564,10 +590,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     const query = new URLSearchParams(searchParams);
     query.delete('open');
     const queryString = query.toString();
-    const listPath = `${location.pathname}${queryString ? `?${queryString}` : ''}${location.hash}`;
-    navigate(`/sales-invoices/${encodeURIComponent(panelInvoice.id)}${queryString ? `?${queryString}` : ''}`, {
-      state: { recordContext: { listPath } },
-    });
+    openInvoiceRecord(panelInvoice.id, `${location.pathname}${queryString ? `?${queryString}` : ''}`);
   };
 
   const filtersNode = (
@@ -656,7 +679,8 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         : column.key === 'client'
         ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />
         : column.cell,
-    }));
+    }))
+    .map((column, index) => (index === 0 ? { ...column, cell: (invoice: SalesInvoiceRow) => returnMark(invoice, column.cell(invoice)) } : column));
   const queueGroups: QueueGroup<SalesInvoiceRow>[] = !queueRows ? [] : (() => {
     if (groupMode === 'step') {
       const needs: SalesInvoiceRow[] = [], waiting: SalesInvoiceRow[] = [], closed: SalesInvoiceRow[] = [];
@@ -843,10 +867,10 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           rowMenu={rowMenu}
           onActivate={embedded ? openInvoicePanel : undefined}
           rowLabel={embedded ? (inv) => t('table.openRow', 'Open {{name}}', { name: invoiceNumber(inv) ?? inv.customer_name ?? invoiceDisplayLabel(inv) }) : undefined}
-          mobileCardTitle={embedded ? (inv) => <span className="flex min-w-0 flex-col gap-0.5">
+          mobileCardTitle={embedded ? (inv) => returnMark(inv, <span className="flex min-w-0 flex-col gap-0.5">
             <span className="min-w-0 truncate text-control font-semibold">{inv.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')}</span>
             <span className="min-w-0 truncate record-id">{invoiceNumber(inv) ?? t('financeCopy.draftInvoiceLabel', 'Draft · {{customer}}', { customer: inv.customer_name ?? '—' })}</span>
-          </span> : undefined}
+          </span>) : undefined}
           mobileCardDetails={embedded ? mobileCardDetails : undefined}
           selection={embedded ? {
             selectedIds: localSelectedKeys,
@@ -939,6 +963,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         onOpenFullInvoice={openFullInvoice}
         nestedOpen={Boolean(submitTarget || receiptTarget || formTarget || cancelTarget || projectTarget || efakturTarget)}
         loading={submitInvoice.isPending || setReceivedDate.isPending}
+        finalFocus={panelFinalFocus}
       />
     </ListPage>
   );

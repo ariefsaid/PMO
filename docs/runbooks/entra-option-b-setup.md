@@ -1,177 +1,143 @@
-# Entra Option-B registration and consent ceremony
+# Set up Microsoft 365 with your own app registration
 
-**Audience:** the client tenant administrator and the PMO operator completing one onboarding
-session. **Decision:** Option B from [DD-ENTRA-1](https://github.com/ariefsaid/PMO/issues/452)
-and [ADR-0064](../adr/0064-entra-app-registration-topology.md): one application is registered in
-the client's own tenant, as a **single-tenant** application. It is not the vendor-tenant default
-(Option C) and is not the demo registration.
+**Audience:** the organisation's PMO Admin and its Microsoft administrator. One person may hold both
+roles. **Decision:** Option B in [ADR-0064](../adr/0064-entra-app-registration-topology.md). The
+organisation registers one single-tenant app in its own Microsoft tenant. Its own Admin activates the
+integration ([ADR-0063](../adr/0063-microsoft-365-integration-architecture.md), amendment 2026-12-29).
 
-This is a public runbook. Do not put identifiers, callback values, credentials, personal data,
-or screenshots containing them in this repository, an issue, or a ticket. The exact deployment
-values are supplied and handled through the approved private handoff only. If a required value is
-not available privately, stop; do not invent a replacement.
+The organisation completes every step here itself. This is a public runbook. Do not put identifiers,
+secrets, personal data or screenshots of them in this repository, an issue or a ticket. Enter the
+values only in PMO and in Microsoft.
 
-## Before the sitting
-
-The PMO operator confirms privately that:
-
-- the client's M365 entitlement is enabled;
-- the two deployed callback values are ready to copy verbatim (one for Microsoft sign-in and one
-  for the M365 token-custody return); and
-- the private configuration and credential-receipt procedure is available.
-
-The client administrator brings permission to register an application, grant tenant-wide delegated
-consent, and create its confidential-client credential. A client member who can access a real
-SharePoint document library should also be available for the final optional data-access check.
-
-The roles remain separate:
-
-| Role | Responsibility in this sitting |
+| Role | What they do |
 | --- | --- |
-| Client tenant administrator | Registers the app, adds the callbacks, grants organisation-wide consent, and creates/rotates the credential in the client tenant. |
-| PMO operator | Supplies the exact callback values privately, receives identifiers and credential material privately, and completes PMO's private configuration procedure. |
-| Client member | Later authorises their own delegated connection and supplies the final end-to-end proof. They need not be the tenant administrator. |
+| Microsoft administrator | Registers the app, creates the secret, adds the redirect URIs and approves the app for the organisation. |
+| PMO Admin | Enters the app in PMO and opens the approval. |
+| Every member | Connects their own Microsoft account. |
 
-## 1. Register the application in the client tenant
+Text in **bold** under a PMO step is the text on the screen. Microsoft can rename its own pages. When a
+Microsoft label differs, follow the intent of the step.
 
-1. In the client's Microsoft administration portal, open the app-registration area. If the current
-   portal uses a different blade name, confirm the label with the administrator rather than
-   guessing; the registration intent below is the authoritative part.
-2. Register an application named **PMO Portal**.
-3. Choose **Accounts in this organizational directory only (single tenant)**, or the portal's
-   equivalent single-tenant choice. Do not choose multiple organisations, personal accounts, or
-   a common-tenant option.
-4. Add a **Web** redirect platform. Add both exact values privately supplied by the PMO operator:
-   - the deployed Supabase Azure-provider callback, used by Microsoft sign-in; and
-   - the deployed M365 token-custody callback, used when Microsoft returns the Graph
-     authorisation-code flow.
+## 1. Register the app in Microsoft Entra
 
-   The actual URI strings are deployment-specific and must not be published here. Compare each
-   value character-for-character before saving. Do not substitute a local-development callback,
-   a guessed URL, or a value from another client. If either value is missing or conflicts with the
-   registered deployment, stop and reschedule.
-5. Save the registration. The administrator and operator should privately record that the app was
-   created, without copying its identifiers into this public runbook.
+1. Open **App registrations** and choose **New registration**.
+2. Give the app a name that people will recognise, such as **PMO Portal**. They see it on the approval page.
+3. Choose accounts in this organisational directory only (single tenant).
+4. Leave the redirect URI empty. PMO shows the value in step 3.
+5. Register the app. From its **Overview** page, copy the **Directory (tenant) ID** and the
+   **Application (client) ID**.
+6. Under **API permissions**, add these Microsoft Graph **delegated** permissions:
 
-### API permissions: what is requested and why
+   | Permission | Why PMO asks for it |
+   | --- | --- |
+   | `Files.Read` | Reads files in the member's own OneDrive. |
+   | `Files.Read.All` | Reads files the member can already open, including files in SharePoint. |
+   | `Sites.Read.All` | Reads SharePoint sites and libraries the member can already open. |
 
-The list below is derived from the shipped M365 token-custody request in
-[`supabase/functions/m365-token-custody/initiate.ts`](../../supabase/functions/m365-token-custody/initiate.ts)
-and its OneDrive/SharePoint proxy. Add these as **Microsoft Graph delegated** permissions. They are
-read-only:
+   All three are read permissions. PMO also asks for `offline_access`, `openid` and `profile` when a
+   member connects. They keep the connection alive and confirm who signed in. The list is in
+   [`initiate.ts`](../../supabase/functions/m365-token-custody/initiate.ts) and
+   [`graphPkce.ts`](../../pmo-portal/src/lib/m365/graphPkce.ts).
+7. Under **Certificates & secrets**, create a client secret. Copy its **Value**, not its ID. Microsoft
+   shows the value once. Record the expiry date in your own calendar.
 
-| Permission identifier | Reason the application requests it |
+## 2. Enter the app in PMO
+
+1. Sign in as an Admin. Open **Administration → Organization integrations**.
+2. On the **Microsoft 365 app** card, choose **Set up**.
+3. Choose **Use our own app registration**.
+4. Fill in **Directory (tenant) ID**, **Application (client) ID** and **Client secret**.
+5. Choose **Save app**. The button reads **Checking with Microsoft…** while Microsoft checks the values.
+   PMO stores nothing when Microsoft rejects them.
+6. The card then reads **Connected, today**. This means Microsoft accepted the app. It does not mean
+   that anyone's account is connected.
+
+PMO never shows the secret again. The card only says **Saved**.
+
+## 3. Add the redirect URI to the app
+
+1. The card stays open after the save. If it is closed, choose **Manage**.
+2. Next to **Connection redirect URI**, choose **Copy**.
+3. In Microsoft Entra, open the app's **Authentication** page. Add a **Web** platform and paste the value
+   exactly.
+4. The card also shows **Sign-in redirect URI**. Add it only if your organisation uses Microsoft sign-in.
+   See [what this setup does not cover](#what-this-setup-does-not-cover).
+
+Complete this step before the approval. Microsoft refuses to return to an address it does not know.
+
+## 4. Approve the app for the organisation
+
+`Sites.Read.All` and `Files.Read.All` normally need a Microsoft administrator's approval.
+
+1. On the **Microsoft 365** card below the app card, choose **Approve in Microsoft 365**. The button
+   reads **Opening Microsoft 365…** and the page moves to Microsoft.
+2. A Microsoft administrator signs in, checks the app name and the three read permissions, and accepts.
+   Stop if the page names another app or asks for more.
+3. Microsoft returns to **My integrations**. The page reads **Your organization has approved the PMO
+   Portal app in Microsoft 365. Connect your own Microsoft 365 account to continue.**
+
+PMO does not store the approval. Microsoft holds it, and a Microsoft administrator can withdraw it there.
+
+## 5. Connect each person's account
+
+1. Each member opens **My integrations** from the account menu.
+2. Under **Microsoft 365**, choose **Connect Microsoft 365**.
+3. Sign in with an account from the same Microsoft tenant and accept.
+4. The card reads **Connected. You can disconnect any time.**
+
+Test with a member who is not a Microsoft administrator. This shows that the approval works for everyone.
+
+## 6. Choose the default document library (optional)
+
+1. The Admin first connects their own account, as in step 5.
+2. On **Administration → Organization integrations**, find **Default document library** and choose
+   **Choose default library**.
+3. Choose a **Site** and a **Library**, then **Save default**.
+
+This sets where the document picker opens. It gives nobody access to a file.
+
+## Replace the secret before it expires
+
+PMO does not know the expiry date. The **Last checked** line shows when Microsoft last accepted the saved
+values.
+
+1. Create a second client secret in Microsoft Entra. Keep the old one for now.
+2. In PMO, choose **Manage**, then **Edit app**.
+3. Leave both IDs as they are. Enter the new value in **Client secret** and choose **Save app**.
+4. Check that the card reads **Connected, today**. Microsoft has then accepted the new secret. Delete the
+   old one in Microsoft Entra.
+
+Everyone stays connected when only the secret changes.
+
+## Change or remove the app
+
+| Action | Buttons | Effect |
+| --- | --- | --- |
+| Use another app or tenant | **Manage → Edit app**, change the IDs, enter the new app's secret, **Save app**, then **Save and reconnect everyone** | Every member's connection is removed. Repeat steps 3 to 5 for the new app. |
+| Remove the app | **Manage → Remove our app registration**, then **Remove registration** | Every member's connection is removed. PMO uses the platform-provided app when there is one. |
+
+## When something goes wrong
+
+| What the screen says | What to do |
 | --- | --- |
-| `Files.Read` | Lets the connecting member read files in that member's OneDrive. |
-| `Files.Read.All` | Lets the connecting member read files they are allowed to access beyond their own drive, including SharePoint-backed content. |
-| `Sites.Read.All` | Lets the connecting member read SharePoint sites and document libraries that Microsoft already permits that member to access. |
+| **Paste the ID from the app's Overview page in Microsoft Entra.** | The value is not an ID. Copy it again from **Overview**. |
+| **Microsoft could not find the directory. Check the directory ID.** | Correct **Directory (tenant) ID**. |
+| **Microsoft rejected the app credentials. Check them and try again.** | Check the client ID. Use the secret's **Value**, not its ID, and check that it has not expired. |
+| **Microsoft is unavailable. Try again shortly.** | Nothing was saved. Try again later. |
+| **Your organization needs to configure its Microsoft 365 app.** | Complete step 2. |
+| **Your organization hasn't approved the PMO Portal app yet. Ask your administrator to approve it in Microsoft 365.** | Complete step 4. |
+| **Not connected, secret missing** | Choose **Manage → Edit app**, enter the secret and save. |
+| **Settings unavailable** | Choose **Try again**. If it stays, check that your plan includes Microsoft 365. |
+| Microsoft reports that the redirect URI does not match | Copy **Connection redirect URI** again and compare it exactly, as in step 3. |
 
-`Files.Read.All` and `Sites.Read.All` are needed because the current integration is SharePoint-
-primary; `Files.Read` alone does not reach shared SharePoint libraries. All three are read scopes.
-Do **not** add write, mail, calendar, Teams, Planner, or unrelated user-directory permissions.
-The current M365 connect code deliberately does not request `User.Read`.
+Stop and check with your Microsoft administrator if Microsoft names the wrong tenant or asks for a
+permission that is not listed in step 1.
 
-The following are OAuth/OIDC protocol scopes requested at runtime, not additional Graph data
-permissions to add ad hoc to the API-permission list:
+## What this setup does not cover
 
-- `offline_access` supports the server-side refresh-token lifecycle, so a connection can continue
-  after the initial access token expires;
-- `openid` and `profile` provide identity claims used to bind the returned identity to the expected
-  tenant and user flow; and
-- `email` belongs to the separate Microsoft sign-in flow, where it is used for portal identity.
-
-These sources are the reason for the distinction: the M365 connect scopes are declared in
-`initiate.ts`; the sign-in request is in the portal's Microsoft auth provider. If the portal shows
-different display wording for an identifier, confirm the wording and selected permission on screen
-before proceeding; do not infer a permission from a similar-looking label.
-
-## 2. Create the credential and complete private configuration
-
-After the registration and permissions are visible, the client administrator creates the
-confidential-client credential in the client's tenant. The exact portal label, expiry choices, and
-maximum lifetime are not specified by the repository and must be confirmed during the ceremony.
-
-The administrator sends the PMO operator, through the agreed private channel:
-
-- the application (client) identifier;
-- the directory (tenant) identifier; and
-- the credential value, transferred as secret material rather than pasted into a ticket or chat
-  transcript.
-
-The PMO operator uses the approved `scripts/op-get.sh` procedure to retrieve or update the private
-credential record and configures the corresponding deployment through the private operational
-process. No identifier, credential value, storage coordinate, or private handoff transcript is
-recorded in this repository. The operator confirms privately that the application and directory
-identifiers match the registration just created.
-
-## 3. Grant organisation-wide admin consent
-
-1. With the registration, callbacks, permissions, and private configuration ready, the PMO
-   operator opens the M365 integration's organisation-approval action in PMO.
-2. The client tenant administrator follows the Microsoft approval flow in a top-level browser
-   window and reviews the application name and the requested delegated read permissions before
-   accepting. The administrator must refuse or stop if the app, tenant, redirect context, or
-   permission list is not the expected one.
-3. Complete the organisation-wide admin-consent action and allow Microsoft to return to the
-   configured M365 callback.
-4. On return, open the Integrations surface and confirm the success state: it says that the
-   organisation has approved the app and instructs the viewer to connect their own Microsoft
-   account. This proves organisation approval only; it does **not** prove that a personal token
-   connection exists.
-
-Microsoft's exact confirmation wording and current portal blade labels are not treated as fixed
-by this repository. Confirm them on screen. If the result says approval is still required, consent
-was denied, or the return URI is rejected, stop and resolve that privately before continuing.
-
-## 4. Personal connection and smallest end-to-end proof
-
-1. Use an active, entitled client member who is not the tenant administrator for this proof.
-2. From the Integrations surface, choose the personal Microsoft 365 **Connect** action.
-3. Authenticate as that member in the client tenant and accept the already-approved delegated
-   request.
-4. Confirm that Microsoft returns to PMO and that Integrations reports that **this member** is
-   connected. This proves the registered client id, tenant binding, callbacks, code exchange, and
-   secure connection registration work together.
-5. Record the date, role of the verifier, and pass/fail result in the client's private operational
-   record. Record no names, identifiers, tokens, or screenshots in this public repository.
-
-If a licensed SharePoint-capable account and a known accessible library are available, the
-authorised PMO operator may also run the existing private Graph-proxy diagnostic against that
-library and record only its outcome privately. If either prerequisite is unavailable, mark
-Graph-data verification **blocked by licensing or access**; do not call it passed merely because
-personal connection succeeded.
-
-## Secret rotation: an Option-B operating contract
-
-The credential lives in the client's tenant, so **client IT initiates rotation** and owns the expiry
-calendar. The PMO operator owns the private receiving and deployment-configuration procedure.
-Before expiry, both parties agree privately on:
-
-1. a replacement date and an overlap window;
-2. an out-of-band coordination channel;
-3. when the PMO operator will receive and configure the replacement through the approved
-   `scripts/op-get.sh` procedure;
-4. a reconnect/recovery plan if the old credential expires during cutover; and
-5. retirement of the predecessor only after the end-to-end connection check passes.
-
-The exact credential lifetime and the current portal rotation steps are not specified in the ADR or
-code, so they must be confirmed by client IT at registration and written into the client's private
-operations calendar. A rotation that is not coordinated with PMO can interrupt sign-in or Graph
-connections; this coordination is the accepted operational cost of Option B.
-
-## Stop conditions and evidence sign-off
-
-Stop and coordinate privately if any of the following occurs:
-
-- a callback value, application identifier, tenant identifier, or credential is missing or differs
-  from the expected private handoff;
-- Microsoft reports the wrong tenant, a consent denial, or that administrator approval is still
-  required;
-- the requested permissions include anything outside the three read permissions listed above;
-- the personal connection does not return to PMO as connected; or
-- a secret, identifier, personal detail, or sensitive screenshot is about to enter this repository.
-
-Do not work around a failed ceremony by switching topology during the sitting. Option C is a
-separate owner/director decision, not an improvised fallback. The ceremony is complete only when
-organisation approval is visible **and** the personal connection check has a recorded private
-pass/fail result; SharePoint data verification is separately marked passed or blocked.
+- **Microsoft sign-in.** **Continue with Microsoft** on the sign-in page uses a separate setting of the
+  deployment. See [environments](../environments.md#microsoft-entra-id-oauth-provider--optional-per-client).
+  Members can connect Microsoft 365 without it.
+- **Creating folders in SharePoint.** This needs one more permission and a write grant on one site. See
+  [ADR-0089](../adr/0089-m365-record-folder-write-capability.md). Reading and linking documents work
+  without it.

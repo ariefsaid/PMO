@@ -853,9 +853,10 @@ jobs:
           find supabase/tests -name '*.sql' | LC_ALL=C sort > /tmp/pgtap-all.txt
           test -s /tmp/pgtap-all.txt
           for k in $(seq 1 ${{ strategy.job-total }}); do
-            # 250 s: what shard 1's other proofs took on the 30 Nov dev push.
+            # 150 s: shard 1's other proofs take 211 s or more in CI. The recorded times come from a machine
+            # about 1.4 times faster. A larger number leaves shard 1 without files, and the plan then stops.
             node scripts/shard-plan.mjs --durations scripts/pgtap-shard-durations.json --files /tmp/pgtap-all.txt \
-              --shard "$k" --total ${{ strategy.job-total }} --head-start 250 > "/tmp/pgtap-plan-$k.txt"
+              --shard "$k" --total ${{ strategy.job-total }} --head-start 150 > "/tmp/pgtap-plan-$k.txt"
           done
           cat /tmp/pgtap-plan-*.txt | LC_ALL=C sort > /tmp/pgtap-planned.txt
           cmp /tmp/pgtap-all.txt /tmp/pgtap-planned.txt || { echo "::error::pgTAP shard plans do not hold every file exactly once"; exit 1; }

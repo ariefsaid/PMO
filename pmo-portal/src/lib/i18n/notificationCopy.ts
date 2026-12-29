@@ -128,6 +128,12 @@ function notificationBodyText(row: NotificationCopy, t: TFunction): string | nul
         person: text('person', ''), type: text('type', ''), from: day('from'), to: day('to'),
       });
     }
+    case 'documentExpiryWarning': {
+      const expiresOn = text('expires_on', '');
+      return t('notifications:documentExpiryWarning', '{{subject}} — {{type}} expires {{date}}.', {
+        subject: text('subject', ''), type: text('type', ''), date: expiresOn ? formatIsoDay(expiresOn) : '',
+      });
+    }
     case 'literal': {
       if (row.body === null) return null;
       const rawBody = text('body', row.body);

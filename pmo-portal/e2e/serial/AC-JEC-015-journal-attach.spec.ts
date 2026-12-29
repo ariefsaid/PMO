@@ -71,7 +71,10 @@ test('AC-JEC-015: Finance attaches a journal line to a purchase and finds it on 
     expect(before.committed).toBe(5000);
 
     await signIn(page, 'finance@acme.test');
+    // The tab reads the journal lines only after its purchases are on screen, so the first check on them starts from that answer (#3375).
+    const journalRead = page.waitForResponse((response) => response.url().includes('/rpc/project_erp_journal_lines') && response.request().method() === 'POST');
     await page.goto(`/projects/${projectId}/procurement`);
+    expect((await journalRead).ok()).toBe(true);
 
     const section = page.getByRole('region', { name: 'Journal entries from the accounting system' });
     const row = section.locator('tr', { hasText: voucher });

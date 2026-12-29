@@ -122,6 +122,8 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
     })) : []),
     ...rowMenu(task),
   ];
+  // Every due date has the same help: the keyboard reads it on the first card and is not stopped again.
+  const firstDueId = BOARD_STATUSES.flatMap(byStatus).find((task) => task.end_date)?.id;
   return (
     <BoardDnd
       canDrop={(id, col) => { const task = byId.get(id); return !!task && canSetStatus(task) && col !== task.status; }}
@@ -172,7 +174,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
                   <span className="truncate">{task.assignee.full_name}</span>
                 </> : t('projectDetail.tasks.unassigned', 'Unassigned')}
                 {task.end_date && <Tooltip content={t('projectDetail.tasks.dueTooltip', 'Due date from the task record. Late days compare the due date with today in the organization timezone.')}>
-                  <span tabIndex={0} className={`ml-auto shrink-0 tabular ${isOverdue(task, today) ? 'text-destructive-text' : ''}`}>
+                  <span tabIndex={task.id === firstDueId ? 0 : undefined} className={`ml-auto shrink-0 tabular ${isOverdue(task, today) ? 'text-destructive-text' : ''}`}>
                     {isOverdue(task, today) ? t('projectDetail.tasks.daysOverdueCount', '{{count}}d overdue', { count: daysLate(task.end_date, today) }) : formatDay(task.end_date)}
                   </span>
                 </Tooltip>}

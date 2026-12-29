@@ -13,7 +13,7 @@
  * (`react-router-devtools`, `@react-router/*`).
  */
 
-import { isFirstPaintDataModule, isRouteTableModule, isStartupModule, PAGE_GROUPS, pageGroup } from './startupGraph';
+import { isFirstPaintDataModule, isRouteTableModule, isStartupModule, PAGE_GROUPS, pageGroup, togetherChunk } from './startupGraph';
 
 /** Chunk names are stable — they become long-lived browser cache keys. */
 export type VendorChunk =
@@ -68,7 +68,8 @@ export function vendorChunkFor(id: string): VendorChunk | undefined {
  *    evaluates before the app does (the login page paints without running the routed app).
  * 4. `app-routes` (#3617): the route table, its preloaders and route matching, loaded beside the startup code;
  * 5. the page groups (#3757), computed in startupGraph.ts from what the pages share; route entry modules remain separate;
- * 6. `app-data` (#3617): the first-paint hint's imports.
+ * 6. `app-data` (#3617): the first-paint hint's imports;
+ * 7. (#3617) the small files left over that a page always loads together (loadedTogether.ts).
  * Do not add `maxSize` (it broke sign-in); changes to the shared set need byte and route measurements.
  */
 export function codeSplittingGroups() {
@@ -79,5 +80,6 @@ export function codeSplittingGroups() {
     { name: 'app-routes', test: isRouteTableModule },
     ...PAGE_GROUPS.map((name) => ({ name, test: (id: string) => pageGroup.get(id) === name })),
     { name: 'app-data', test: isFirstPaintDataModule },
+    { name: (id: string) => togetherChunk.get(id) ?? null },
   ];
 }

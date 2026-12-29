@@ -9,6 +9,7 @@ import { formatCurrency } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
+import { can } from '@/src/auth/policy';
 import { usePermission } from '@/src/auth/usePermission';
 import { useBudgetVersions } from '@/src/hooks/useBudget';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
@@ -340,7 +341,7 @@ export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'p
         explanation: t('projectDetail.attention.phaseTooltip', 'Phase target dates and completion come from the project phase plan.') });
     }
     if (canApprove) {
-      const waiting = pendingProcurementApprovals(procurements.data, currentUser?.id, realRole === 'Admin');
+      const waiting = pendingProcurementApprovals(procurements.data, currentUser?.id, can('decide', 'procurement', { realRole }));
       if (waiting.length) {
         out.push({ key: 'approve', tone: 'warn', to: `${base}/procurement`,
           what: waiting.length === 1

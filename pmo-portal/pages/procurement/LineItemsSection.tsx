@@ -68,6 +68,8 @@ export interface LineItemsSectionProps {
   createFormLayout?: boolean;
   /** Reports whether the create-form add row contains any typed input to the parent leave guard. */
   onAddRowInputChange?: (hasInput: boolean) => void;
+  /** Reports the entry row as typed, for a parent that keeps the form on the device. */
+  onAddRowDraftChange?: (draft: ItemDraft) => void;
   /** Lets the parent focus the entry row when a form submit is blocked. */
   addRowDescriptionRef?: React.Ref<HTMLInputElement>;
   valuesEditable?: boolean;
@@ -93,13 +95,14 @@ type LineTableRow =
   | { id: string; kind: 'item'; item: ProcurementItemRow }
   | { id: typeof CREATE_ADD_ROW_ID; kind: 'add' };
 
-export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineItemsSectionProps>(function LineItemsSection({ items, editable, createFormLayout = false, onAddRowInputChange, addRowDescriptionRef, valuesEditable = true, initialDraft, onAdd, onUpdate, onDelete, onError, busy, currency, currencyKnown = true, erpItems, stockItems }, ref) {
+export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineItemsSectionProps>(function LineItemsSection({ items, editable, createFormLayout = false, onAddRowInputChange, onAddRowDraftChange, addRowDescriptionRef, valuesEditable = true, initialDraft, onAdd, onUpdate, onDelete, onError, busy, currency, currencyKnown = true, erpItems, stockItems }, ref) {
   const { t } = useTranslation('procurement');
   const maySeePrices = useMaySeePrices(); // #2699: false only when the server says this person may not see amounts
   const isDesktop = useIsDesktop();
   const [browseStock, setBrowseStock] = useState(false);
   const [draft, setDraft] = useState<ItemDraft>(() => ({ ...EMPTY_DRAFT, ...initialDraft }));
   const draftRef = useRef(draft);
+  useEffect(() => { onAddRowDraftChange?.(draft); }, [draft, onAddRowDraftChange]);
   const [addErrors, setAddErrors] = useState<LineItemErrors>({});
   const [addMutationError, setAddMutationError] = useState<{ headline: string; detail: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);

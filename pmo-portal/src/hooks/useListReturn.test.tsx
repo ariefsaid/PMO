@@ -9,7 +9,7 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router';
-import { AppShell } from '@/src/components/shell/AppShell';
+import { AppShell, MAIN_SCROLL_CLASS } from '@/src/components/shell/AppShell';
 import { LIST_ENTRY_SCROLL_STATE_KEY, useListReturn, useReturnNavigate } from './useListReturn';
 import { listReturnNavigation } from '@/src/lib/listReturnContext';
 
@@ -216,6 +216,60 @@ describe('useListReturn', () => {
     expect(screen.getByTestId('location')).toHaveAttribute('data-path', cleanReturnPath);
   });
 
+  it('#3900: a list with a side panel returns to its own address, and browser Back leaves the focus to the panel', () => {
+    function Receivables() {
+      const { openRecord } = useListReturn({ list: 'receivables', contentReady: true });
+      return (
+        <button type="button" onClick={() => openRecord('/sales-invoices/invoice-1?q=A', 'receivables', {
+          returnPath: '/finance/receivables/invoices?q=A', focusTarget: 'receivables:invoice-1', state: { recordContext: { listPath: '/kept' } },
+        })}>
+          <span data-list-return-focus="receivables:invoice-1">Open invoice</span>
+        </button>
+      );
+    }
+    function Invoice() {
+      const { returnToList } = useListReturn({ list: 'receivables' });
+      const navigate = useNavigate();
+      return <>
+        <button type="button" onClick={() => returnToList()}>Return</button>
+        <button type="button" onClick={() => navigate(-1)}>Back</button>
+      </>;
+    }
+    vi.useFakeTimers();
+    render(
+      <MemoryRouter initialEntries={['/finance/receivables/invoices?q=A&open=invoice-1']}>
+        <main className={MAIN_SCROLL_CLASS} tabIndex={-1}>
+          <LocationProbe />
+          <Routes>
+            <Route path="/finance/receivables/invoices" element={<Receivables />} />
+            <Route path="/sales-invoices/:id" element={<Invoice />} />
+          </Routes>
+        </main>
+      </MemoryRouter>,
+    );
+    const main = screen.getByRole('main');
+    Object.defineProperties(main, { scrollHeight: { value: 3000 }, clientHeight: { value: 500 } });
+
+    main.scrollTop = 900;
+    fireEvent.click(screen.getByRole('button', { name: 'Open invoice' }));
+    expect(screen.getByTestId('location')).toHaveAttribute('data-path', '/sales-invoices/invoice-1?q=A');
+    expect(JSON.parse(screen.getByTestId('location').getAttribute('data-state') ?? '{}').recordContext).toEqual({ listPath: '/kept' });
+    main.scrollTop = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    act(() => { vi.runAllTimers(); });
+    expect(screen.getByTestId('location')).toHaveAttribute('data-path', '/finance/receivables/invoices?q=A&open=invoice-1');
+    expect(main.scrollTop).toBe(900);
+    expect(document.body).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open invoice' }));
+    main.scrollTop = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Return' }));
+    act(() => { vi.runAllTimers(); });
+    expect(screen.getByTestId('location')).toHaveAttribute('data-path', '/finance/receivables/invoices?q=A');
+    expect(main.scrollTop).toBe(900);
+    expect(screen.getByRole('button', { name: 'Open invoice' })).toHaveFocus();
+  });
+
   it('SH-2: restores focus to the originating row activation control after the list is ready', async () => {
     renderAt('/companies');
     const trigger = screen.getByRole('button', { name: 'Open company' });
@@ -369,13 +423,16 @@ describe('useListReturn', () => {
     expect(trigger).not.toHaveFocus();
   });
 
-  it('waits for batched mobile cards before restoring a list position', async () => {
+  it.each([
+    ['batched mobile cards', 'data-dt-cards'],
+    ['a grid that is still measuring its columns', 'data-measured-grid'],
+  ])('waits for %s before restoring a list position', async (_name, marker) => {
     const state = { pmoListReturn: { list: 'companies', path: '/companies?type=Client&q=review', scrollTop: 320 } };
     renderAt('/companies/company-1', true, state);
     const main = sizeMainScroll({ scrollHeight: 650, clientHeight: 250 })!;
     fireEvent.click(screen.getByRole('button', { name: 'Return to companies' }));
     const cards = document.createElement('ul');
-    cards.setAttribute('data-dt-cards', '');
+    cards.setAttribute(marker, '');
     cards.setAttribute('aria-busy', 'true');
     main.appendChild(cards);
     fireEvent.click(screen.getByRole('button', { name: 'List ready' }));

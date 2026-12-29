@@ -1,5 +1,5 @@
 /** FR-PFE-041 / AC-PFE-006 — ERPNext documents not in a purchase: one "Link…" action per row, bulk link / new purchase. */
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -108,6 +108,18 @@ describe('ErpOrphansSection', () => {
     expect(invoice).toHaveTextContent(/1[.,]000/);
     expect(invoice).not.toHaveTextContent(/1[.,]110/);
     expect(screen.getByRole('row', { name: /ACC-PAY-1/ })).toHaveTextContent('777');
+  });
+
+  it('#2044 the amount help sits on the column header only, one tab stop for every row', async () => {
+    renderAt(<ErpOrphansSection rows={[row('PINV-1'), row('PINV-2')]} canLink={false} />);
+    const table = screen.getByRole('table');
+    const header = within(within(table).getByRole('columnheader', { name: /Amount \(pre-tax\)/ })).getByText('Amount (pre-tax)');
+    for (const name of ['PINV-1', 'PINV-2']) {
+      expect(within(table).getByRole('row', { name: new RegExp(name) }).querySelector('td [tabindex="0"]')).toBeNull();
+    }
+    act(() => header.focus());
+    expect(header).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Pre-tax total from the accounting-system document');
   });
 
   it('AC-PFE-006: New purchase from this links the document into a new purchase on the project and opens it', async () => {

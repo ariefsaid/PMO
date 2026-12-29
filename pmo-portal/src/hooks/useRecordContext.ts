@@ -7,17 +7,10 @@ type RecordContextState = {
   };
 };
 
-/** Keeps a record addressable while remembering the exact filtered list that opened it. */
+/** Keeps a record addressable and returns it to the exact filtered list that opened it. */
 export function useRecordContext(basePath: string, recordId?: string) {
   const location = useLocation();
   const navigate = useNavigate();
-
-  const openRecord = useCallback((id: string) => {
-    const listPath = `${location.pathname}${location.search}${location.hash}`;
-    navigate(`${basePath}/${encodeURIComponent(id)}${location.search}`, {
-      state: { recordContext: { listPath } } satisfies RecordContextState,
-    });
-  }, [basePath, location.hash, location.pathname, location.search, navigate]);
 
   const closeRecord = useCallback(() => {
     const listPath = (location.state as RecordContextState | null)?.recordContext?.listPath;
@@ -28,5 +21,5 @@ export function useRecordContext(basePath: string, recordId?: string) {
     navigate(`${basePath}${location.search}`, { replace: true });
   }, [basePath, location.search, location.state, navigate]);
 
-  return { recordId, openRecord, closeRecord };
+  return { recordId, closeRecord };
 }

@@ -16,11 +16,15 @@
  * they are already applied, and retro-fitting a marker into them would rewrite the migration history the
  * readers rely on. They still count as a *previous definition* for everything after them, so the first
  * enforced restatement is compared against the real head. `--floor 0` audits the whole history (it reports
- * the round's drops; it is not a merge gate).
+ * the round's drops, both rules; it is not a merge gate).
+ *
+ * NEW SIGNATURE: from SIGNATURE_FLOOR on, a file that drops one signature of a function and creates another
+ * is compared too. The marker names the NEW signature. A new overload beside a kept one is not a restatement.
  *
  * Scope and limits, stated so nobody trusts it further than it goes: it is textual (grep-level, like
  * check-date-formatting), it reads `create [or replace] function` bodies only (a function rewritten by
- * dynamic SQL is invisible — the repository has none), it compares trimmed lines with comments and blank
+ * dynamic SQL is invisible: 3047 edits `pg_get_functiondef` text, and a later restatement that loses such
+ * an edit passes), it compares trimmed lines with comments and blank
  * lines ignored, and it treats a line recurring twice as a line the restatement must carry twice. A
  * definition whose body is not dollar-quoted (`as '…'`) FAILS rather than being skipped: a guard that
  * silently skips is a false green, and every migration here dollar-quotes.
@@ -39,6 +43,10 @@ export const MIGRATIONS = path.join(REPO, 'supabase', 'migrations');
  *  renumbered (a parallel lane wrote the same number) moves FLOOR with it: the node test pins the
  *  number so a renumber is visible, and the guard keeps comparing every definition it can read. */
 export const FLOOR = 1490;
+
+/** The first migration held to the signature rule (#2992): a file that drops `f(a)` and creates `f(a, b)`
+ *  restates f, so the new body is compared with the dropped one. Older files are history. */
+export const SIGNATURE_FLOOR = 3149;
 
 /** Every forward migration, in apply order (number, then file name). rollback/ is not a forward migration. */
 export function listMigrations(dir = MIGRATIONS) {
@@ -216,13 +224,38 @@ function listedDrops(markers, key) {
   return listed;
 }
 
+/** The functions a file drops: [{name, args}], args normalised, or null when the drop names no signature. */
+function droppedSignatures(sql) {
+  const drop = /drop\s+function\s+(?:if\s+exists\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?\s*(?:\(([^)]*)\))?/gi;
+  return [...blankComments(sql).matchAll(drop)].map((match) => ({
+    name: match[1].toLowerCase(),
+    args: match[2] === undefined ? null : normaliseArgs(match[2]),
+  }));
+}
+
+/**
+ * The definition that a new signature replaces: the newest one this file drops and does not create again.
+ * A drop may spell a type another way than the create did (`timestamptz`, `timestamp with time zone`), so
+ * a drop that matches no known signature falls back to the newest definition of that name.
+ */
+function replacedSignature(name, seen, drops, created) {
+  const mine = drops.filter((drop) => drop.name === name);
+  if (mine.length === 0) return undefined;
+  const newest = (keys) => keys
+    .filter((key) => seen.has(key) && !created.has(key))
+    .map((key) => seen.get(key))
+    .sort((a, b) => b.number - a.number)[0];
+  return newest(mine.map((drop) => `${name}(${drop.args})`))
+    ?? newest([...seen.keys()].filter((key) => key.startsWith(`${name}(`)));
+}
+
 /**
  * files: [{name, number, sql}] in apply order. Returns {problems, exemptions, checked, scanned, unread}.
  * A problem is a line the restated body dropped without the file carrying a marker; an exemption is the
  * same, with the marker present (reported so the CI log shows it); `unread` names a definition the guard
  * could not delimit — a hole, reported as a problem by `run` rather than skipped.
  */
-export function analyze(files, { floor = FLOOR } = {}) {
+export function analyze(files, { floor = FLOOR, signatureFloor = SIGNATURE_FLOOR } = {}) {
   const problems = [];
   const exemptions = [];
   const unread = [];
@@ -236,9 +269,11 @@ export function analyze(files, { floor = FLOOR } = {}) {
     );
     const { definitions, skipped } = parseDefinitions(file.sql);
     for (const name of skipped) unread.push(`supabase/migrations/${file.name} ${name}(…): its body is not dollar-quoted, so a restatement of it could not be compared`);
+    const created = new Set(definitions.map((definition) => `${definition.name}(${definition.args})`));
+    const drops = file.number >= signatureFloor ? droppedSignatures(file.sql) : [];
     for (const definition of definitions) {
       const key = `${definition.name}(${definition.args})`;
-      const previous = seen.get(key);
+      const previous = seen.get(key) ?? replacedSignature(definition.name, seen, drops, created);
       const restates = definition.orReplace || droppedNames.has(definition.name);
       if (previous && restates) {
         const lines = bodyLines(definition.body);
@@ -292,6 +327,12 @@ $$;`;
     at(1491, fn('begin\nend;', '-- drops: t_fn(uuid) | "return false;" | moved to the caller\n')),
   ]);
   check('marker leaves unlisted drops red', partial.problems.length === 1 && /perform 1/.test(partial.problems[0]));
+  const branch = "begin\n  if p_id is null then raise exception 'no id'; end if;\n  return true;\nend;";
+  const resigned = (body) => `drop function public.t_fn(uuid);\n${fn(body).replace('(p_id uuid)', '(p_id uuid, p_note text)')}`;
+  const moved = analyze([at(SIGNATURE_FLOOR - 1, fn(branch)), at(SIGNATURE_FLOOR, resigned('begin\n  return true;\nend;'))]);
+  check('a branch dropped under a new signature is caught', moved.problems.length === 1 && /no id/.test(moved.problems[0]), moved.problems.join('; '));
+  const carried = analyze([at(SIGNATURE_FLOOR - 1, fn(branch)), at(SIGNATURE_FLOOR, resigned(branch))]);
+  check('a new signature that keeps every line passes', carried.problems.length === 0, carried.problems.join('; '));
   const history = analyze([at(1413, fn('begin\n  return true;\n  return false;\nend;')), at(1417, fn('begin\n  return true;\nend;'))]);
   check('below-floor restatement is history', history.problems.length === 0, history.problems.join('; '));
   const unreadable = analyze([at(1490, "create or replace function public.t_fn(p_id uuid) returns boolean language sql as 'select true';")]);
@@ -299,8 +340,8 @@ $$;`;
   return failures;
 }
 
-export function run({ floor = FLOOR } = {}) {
-  const result = analyze(readMigrations(), { floor });
+export function run({ floor = FLOOR, signatureFloor = SIGNATURE_FLOOR } = {}) {
+  const result = analyze(readMigrations(), { floor, signatureFloor });
   for (const line of result.exemptions) console.log(`• exempt ${line}`);
   for (const line of result.unread) console.error(`✗ ${line}`);
   for (const problem of result.problems) console.error(`✗ ${problem}`);
@@ -327,13 +368,13 @@ if (isMain) {
     if (failures.length > 0) {
       console.error(`✗ restated-function guard self-test: ${failures.join('; ')}`);
       process.exitCode = 1;
-    } else console.log('✓ restated-function guard self-test: drop caught, marker honoured, history skipped');
+    } else console.log('✓ restated-function guard self-test: drop caught (same and new signature), marker honoured, history skipped');
   } else {
     const floorAt = argv.indexOf('--floor');
     const floor = floorAt >= 0 ? Number.parseInt(argv[floorAt + 1], 10) : FLOOR;
     if (!Number.isFinite(floor)) {
       console.error('✗ restated-function guard: --floor needs a migration number');
       process.exitCode = 1;
-    } else process.exitCode = run({ floor });
+    } else process.exitCode = run({ floor, signatureFloor: floorAt >= 0 ? floor : SIGNATURE_FLOOR });
   }
 }

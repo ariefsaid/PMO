@@ -470,6 +470,38 @@ describe('raise a material request', () => {
     expect(h.submit.mutateAsync).toHaveBeenCalledOnce();
   });
 
+  describe('#3589 Save draft with the over-plan reason still empty', () => {
+    const overPlan = async () => {
+      h.saveDraft.mutateAsync.mockClear(); h.submit.mutateAsync.mockClear();
+      render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+      await pick(/^project/i, 'Site Alpha');
+      await pick(/^work order/i, 'WO-1 · Slab');
+      await pickItem('i1');
+      await userEvent.type(screen.getByLabelText(/^quantity/i), '8');
+      expect(screen.getByLabelText(/Why do you need more/)).toHaveValue('');
+    };
+    it('saves the draft without a reason and does not send it', async () => {
+      await overPlan();
+      await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(h.saveDraft.mutateAsync).toHaveBeenCalledOnce());
+      expect(h.saveDraft.mutateAsync.mock.calls[0][0].lines).toEqual([{ itemId: 'i1', quantity: 8, overPlanReason: null }]);
+      expect(h.submit.mutateAsync).not.toHaveBeenCalled();
+    });
+    it('a draft held back by another line does not ask for the reason; sending still does', async () => {
+      await overPlan();
+      await userEvent.click(screen.getByRole('button', { name: 'Add item' }));
+      await pickItem('i2', 1);
+      await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      expect(await screen.findByText('Enter a quantity above zero.')).toBeInTheDocument();
+      expect(screen.queryByText(/Give a reason/)).not.toBeInTheDocument();
+      expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
+      await userEvent.type(screen.getAllByLabelText(/^quantity/i)[1], '1');
+      await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+      expect(await screen.findAllByText(/Give a reason/)).not.toHaveLength(0);
+      expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
+    });
+  });
+
   const sendTyped = async (typed: string, reason?: string) => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');

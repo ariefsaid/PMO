@@ -268,10 +268,10 @@ test('AC-VPAY-001 finance pays an ERP-owned bill through the ledger form: PE lan
     await page.getByRole('tab', { name: 'Files', exact: true }).click();
 
     // The ledger capture offers Payment at Vendor Invoiced (ledgerCapture.ts) — the dashed
-    // prompt's "Capture Payment" affordance (ledger-capture-open; the LedgerCaptureRow one).
+    // prompt's "Add payment record" affordance (ledger-capture-open; the LedgerCaptureRow one).
     const trigger = page.getByTestId('ledger-capture-open');
     await expect(trigger).toBeVisible({ timeout: 15_000 });
-    await expect(trigger).toHaveText(/Capture Payment/);
+    await expect(trigger).toHaveText(/Add payment record/);
     await trigger.click();
 
     // The form asks only what PMO owns: NO status select (DD-VPAY-8), the bill REQUIRED (DD-VPAY-3).

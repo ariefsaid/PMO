@@ -29,11 +29,12 @@ describe('AC-TR-002 the registry and TERM_KEYS are one list', () => {
 });
 
 describe('AC-TR-003 the database seed carries the registry keys', () => {
-  it('1491, 1903 and 2792 insert exactly the registry keys', () => {
+  it('1491, 1903, 2792 and 3148 insert exactly the registry keys', () => {
     const a = keysOf(readFileSync(resolve(ROOT, 'supabase/migrations/1491_org_term_keys_registry.sql'), 'utf8').split('insert into')[1].split(';')[0]);
     const b = keysOf(readFileSync(resolve(ROOT, 'supabase/migrations/1903_org_term_keys_reach.sql'), 'utf8').split('insert into')[1].split(';')[0]);
     const c = keysOf(readFileSync(resolve(ROOT, 'supabase/migrations/2792_org_term_keys_owner_material.sql'), 'utf8').split('insert into')[1].split(';')[0]);
-    expect([...a, ...b, ...c].sort()).toEqual([...TERM_KEYS].sort());
+    const d = keysOf(readFileSync(resolve(ROOT, 'supabase/migrations/3148_org_term_key_work_order_plan.sql'), 'utf8').split('insert into')[1].split(';')[0]);
+    expect([...a, ...b, ...c, ...d].sort()).toEqual([...TERM_KEYS].sort());
   });
 });
 

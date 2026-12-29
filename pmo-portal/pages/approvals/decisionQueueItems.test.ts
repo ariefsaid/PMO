@@ -484,7 +484,8 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
         createdAt: '2026-11-22',
         row: {
           id: 'ts-fmt', user_id: 'u2', week_start_date: '2026-11-22', status: 'Submitted',
-          owner: null, entries: [{ id: 'e1', hours: 12.5, project: { name: 'Apollo' } }],
+          // These add up to 4.029999999999999 in floating point (#3375).
+          owner: null, entries: [4.01, 0.01, 0.01].map((hours, i) => ({ id: `e${i}`, hours, project: { name: 'Apollo' } })),
         },
       },
     ];
@@ -514,7 +515,7 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
     expect(leave.title).toContain('2027');
 
     const ts = items.find((i) => i.key === 'timesheets:ts-fmt')!;
-    expect(ts.amountLabel).toBe('12.5 hours');
+    expect(ts.amountLabel).toBe('4.03 hours');
   });
 
   it('writes an ISO day inside a database-listed title as a plain date', () => {

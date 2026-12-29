@@ -4,23 +4,25 @@ import {
   canCaptureFromList,
   createListReturnContext,
   isCanonicalRecordPath,
-  listIndexPath,
+  isListPath,
   listReturnNavigation,
   safeLocalPath,
   withListReturnContext,
   LIST_ENTRY_SCROLL_STATE_KEY,
   LIST_SCROLL_RESTORE_STATE_KEY,
   type ListReturnNavigation,
+  type ReturnListName,
 } from '@/src/lib/listReturnContext';
-import type { ListName } from '@/src/lib/listWorkingSet';
 import { MAIN_SCROLL_CLASS } from '@/src/components/shell/AppShell';
 
 export { LIST_ENTRY_SCROLL_STATE_KEY };
+/** Rows that are not in their final place yet: phone cards still mounting, or a grid that measures its columns and draws again. */
+const SETTLING_ROWS = '[data-dt-cards][aria-busy="true"], [data-measured-grid][aria-busy="true"]';
 const LIST_SCROLL_CONSUMED_STATE_KEY = 'pmoListScrollConsumedFor';
 
 export interface UseListReturnOptions {
   /** List page currently mounted; also the default record owner for an open action. */
-  list: ListName;
+  list: ReturnListName;
   /**
    * Whether the list's rows (or its empty state) have settled and rendered. A pending scroll
    * restore waits for this, so it never scrolls a list before its content exists. Defaults to false.
@@ -28,11 +30,20 @@ export interface UseListReturnOptions {
   contentReady?: boolean;
 }
 
+export interface OpenRecordOptions {
+  /** Address an explicit return goes to, when it differs from the current one (a side panel is open). */
+  returnPath?: string;
+  /** Row to focus on return, when the control that opens the record is not the row's own. */
+  focusTarget?: string;
+  /** More router state for the record page. */
+  state?: Record<string, unknown>;
+}
+
 export interface UseListReturnResult {
   /** Capture the active list entry and navigate to a canonical record route. */
-  openRecord: (recordPath: string, owner?: ListName) => boolean;
+  openRecord: (recordPath: string, owner?: ReturnListName, options?: OpenRecordOptions) => boolean;
   /** Navigate to validated list context or the record owner's index (pushes a new entry). */
-  returnToList: (owner?: ListName) => string;
+  returnToList: (owner?: ReturnListName) => string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,12 +56,19 @@ function scrollElement(): HTMLElement | null {
     : document.querySelector<HTMLElement>(`.${MAIN_SCROLL_CLASS}`);
 }
 
+/** The control marked with this return target. A mark on the content of a row's button stands for that button. */
+export function listReturnFocusElement(focusTarget: string): HTMLElement | undefined {
+  const marked = [...document.querySelectorAll<HTMLElement>('[data-list-return-focus]')]
+    .find((element) => element.dataset.listReturnFocus === focusTarget);
+  return marked?.closest<HTMLElement>('a[href], button') ?? marked;
+}
+
 /**
  * Accept only a canonical `/module/:id` target (optionally carrying a query). Tab / deep paths such
  * as `/procurement/:id/approvals` are intentionally rejected — opening a record always lands on its
  * canonical detail route, whose owning-list context this seam can faithfully restore.
  */
-function safeRecordTarget(owner: ListName, target: string): string | undefined {
+function safeRecordTarget(owner: ReturnListName, target: string): string | undefined {
   const safe = safeLocalPath(target);
   if (!safe) return undefined;
   const url = new URL(safe, window.location.origin);
@@ -59,7 +77,7 @@ function safeRecordTarget(owner: ListName, target: string): string | undefined {
 }
 
 /** Returning to a list restores its working set, not a row panel that happened to be open. */
-function listReturnPath(path: string, list: ListName): string {
+function listReturnPath(path: string, list: ReturnListName): string {
   const url = new URL(path, window.location.origin);
   if (list === 'sales') url.searchParams.delete('open');
   return `${url.pathname}${url.search}`;
@@ -77,7 +95,7 @@ function saveEntryScroll(locationKey: string, path: string, scrollTop: number, f
 
 function storedEntryScroll(
   state: unknown,
-  list: ListName,
+  list: ReturnListName,
   locationKey: string,
   path: string,
 ): number | undefined {
@@ -95,7 +113,7 @@ function storedEntryScroll(
   return context.scrollTop;
 }
 
-function focusTargetFor(state: unknown, list: ListName, path: string, locationKey: string): string | undefined {
+function focusTargetFor(state: unknown, list: ReturnListName, path: string, locationKey: string): string | undefined {
   if (!isRecord(state)) return undefined;
   const explicit = state[LIST_SCROLL_RESTORE_STATE_KEY];
   const entry = state[LIST_ENTRY_SCROLL_STATE_KEY];
@@ -105,7 +123,7 @@ function focusTargetFor(state: unknown, list: ListName, path: string, locationKe
   return context?.path === path ? context.focusTarget : undefined;
 }
 
-function explicitScrollRestore(state: unknown, list: ListName, path: string): number | undefined {
+function explicitScrollRestore(state: unknown, list: ReturnListName, path: string): number | undefined {
   if (!isRecord(state) || !isRecord(state[LIST_SCROLL_RESTORE_STATE_KEY])) return undefined;
   const restore = state[LIST_SCROLL_RESTORE_STATE_KEY];
   if (restore.list !== list || typeof restore.path !== 'string') return undefined;
@@ -159,7 +177,7 @@ export function useListReturn({
   const path = `${location.pathname}${location.search}`;
 
   const openRecord = useCallback(
-    (recordPath: string, owner: ListName = list): boolean => {
+    (recordPath: string, owner: ReturnListName = list, options: OpenRecordOptions = {}): boolean => {
       if (!canCaptureFromList(list, owner)) {
         if (import.meta.env.DEV) {
           console.warn(
@@ -186,17 +204,19 @@ export function useListReturn({
       const focused = document.activeElement instanceof HTMLElement
         ? document.activeElement.closest<HTMLElement>('[data-list-return-focus]')?.dataset.listReturnFocus
         : undefined;
-      const context = createListReturnContext(list, listReturnPath(path, list), offset, focused);
+      const returnPath = options.returnPath ?? listReturnPath(path, list);
+      const context = createListReturnContext(list, returnPath, offset, options.focusTarget ?? focused);
       if (!context) return false;
-      if (offset !== undefined) saveEntryScroll(location.key, path, offset, context.focusTarget);
-      navigate(destination, { state: withListReturnContext(location.state, context) });
+      // Browser Back to an address that differs from the return path reopens a side panel, and the panel takes the focus.
+      if (offset !== undefined) saveEntryScroll(location.key, path, offset, returnPath === path ? context.focusTarget : undefined);
+      navigate(destination, { state: withListReturnContext({ ...location.state, ...options.state }, context) });
       return true;
     },
     [list, location.key, location.state, navigate, path],
   );
 
   const returnToList = useCallback(
-    (owner: ListName = list): string => {
+    (owner: ReturnListName = list): string => {
       const { path: destination, state } = listReturnNavigation(location.state, owner);
       // Push (the web norm) rather than replace, so a following browser Back reaches the detail
       // entry instead of appearing to do nothing; the clean state restores the list position.
@@ -207,7 +227,7 @@ export function useListReturn({
   );
 
   useEffect(() => {
-    if (!contentReady || location.pathname !== listIndexPath(list)) return;
+    if (!contentReady || !isListPath(list, location.pathname)) return;
     const historyState = window.history.state;
     if (isRecord(historyState) && historyState[LIST_SCROLL_CONSUMED_STATE_KEY] === location.key) {
       return;
@@ -230,7 +250,7 @@ export function useListReturn({
     let observer: MutationObserver | undefined;
     const scheduleRestore = () => {
       const main = scrollElement();
-      if (main?.querySelector('[data-dt-cards][aria-busy="true"]')) {
+      if (main?.querySelector(SETTLING_ROWS)) {
         if (!observer) {
           observer = new MutationObserver(scheduleRestore);
           observer.observe(main, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy'] });
@@ -243,7 +263,7 @@ export function useListReturn({
       timer = window.setTimeout(() => {
         timer = undefined;
         const main = scrollElement();
-        if (main?.querySelector('[data-dt-cards][aria-busy="true"]')) { scheduleRestore(); return; }
+        if (main?.querySelector(SETTLING_ROWS)) { scheduleRestore(); return; }
         if (main && scrollTop !== undefined) {
           const maximum = Math.max(0, main.scrollHeight - main.clientHeight);
           const restoredTop = Math.min(scrollTop, maximum);
@@ -255,9 +275,7 @@ export function useListReturn({
           }
         }
         if (focusTarget) {
-          const target = [...document.querySelectorAll<HTMLElement>('[data-list-return-focus]')]
-            .find((element) => element.dataset.listReturnFocus === focusTarget);
-          (target ?? main)?.focus({ preventScroll: true });
+          (listReturnFocusElement(focusTarget) ?? main)?.focus({ preventScroll: true });
         }
         if (scrollTop !== undefined || focusTarget) markScrollConsumed(location.key);
       }, 0);

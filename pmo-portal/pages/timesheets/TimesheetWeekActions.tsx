@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getISOWeek } from 'date-fns/getISOWeek';
 import { cn } from '@/src/components/shadcn/cn';
-import { formatNumberExact } from '@/src/lib/format';
+import { formatNumberMax2 } from '@/src/lib/format';
 import { MobileActionStrip } from '@/src/components/templates/MobileActionStrip';
 import { FormFooter } from '@/src/components/blocks/form';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -44,7 +44,7 @@ export function TimesheetWeekActions({ mode, total, weekStartDate, hasRows, stat
   const week = getISOWeek(weekStartDate);
   // With no hours yet the button names only the week: "Submit week 51" (a count of zero names nothing).
   const label = total > 0
-    ? t('timesheets:submitHoursWeek', { defaultValue: 'Submit {{hours}} hours for week {{week}}', hours: formatNumberExact(total), week })
+    ? t('timesheets:submitHoursWeek', { defaultValue: 'Submit {{hours}} hours for week {{week}}', hours: formatNumberMax2(total), week })
     : t('timesheets:submitWeekNamed', { defaultValue: 'Submit week {{week}}', week });
   const saveLabel = saveFailed ? t('timesheets:retrySave', 'Retry save') : saving ? t('timesheets:saveState.savingShort', 'Saving') : t('timesheets.saveDraft', 'Save draft');
   if (mode === 'mobile') return (

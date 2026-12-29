@@ -1,8 +1,8 @@
 // @e2e-isolation: serial — updates the org's shared ERP project map; uses a prepared disposable ERP binding.
 import {test,expect} from '@playwright/test';
-import {createClient} from '@supabase/supabase-js';
+import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {signInAdmin} from './_sarHelpers';
-import {assertLocalBenchUrl} from './_benchGuard';
+import {assertLocalBenchUrl,isLocalBenchHost} from './_benchGuard';
 import { laneIncomplete } from './_laneSettings';
 const FUNCTIONS_URL=process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL=process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -16,11 +16,20 @@ const READY=Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY && BENC
 if(FUNCTIONS_URL && !READY)throw new Error(laneIncomplete('AC-SETUP-001'));
 test.skip(!READY,'AC-SETUP-001 requires the prepared local served setup lane and disposable ERP binding.');
 test.setTimeout(90_000);
+/** The served functions reach an HTTPS site, or the plain-http bench on a local host that the seed binds (#1318). Any other site is a wrong binding. */
+function expectReachableSite(siteUrl:string){const site=new URL(siteUrl);expect(site.protocol==='https:' || (site.protocol==='http:' && isLocalBenchHost(site.hostname)),`binding site ${site.origin} is HTTPS or the local bench`).toBe(true);}
+/** Setup reads the ERP credentials from Vault only (no environment fallback), and the seed stores none, so put the bench pair under the binding's own ref. */
+async function ensureBenchCredentials(admin:SupabaseClient,token:string,secretRef:string){
+ const {data:held,error:readError}=await admin.rpc('read_vault_secret',{p_secret_ref:secretRef});expect(readError).toBeNull();if(held)return;
+ assertLocalBenchUrl(BENCH_URL);const {data:{user:actor}}=await admin.auth.getUser(token);
+ const {error}=await admin.rpc('create_vault_secret_for_org',{p_org_id:ORG_ID,p_external_tier:'erpnext',p_secret_value:`${BENCH_KEY}:${BENCH_SECRET}`,p_secret_name:secretRef,p_actor_id:actor?.id});expect(error).toBeNull();
+}
 test('AC-SETUP-001 a saved native project links to the actual ERP Project and retry reuses that identity',async()=>{
  const admin=createClient(AUTH_URL,SERVICE_KEY);const token=await signInAdmin(AUTH_URL,ANON_KEY);
  const user=createClient(AUTH_URL,ANON_KEY,{global:{headers:{Authorization:`Bearer ${token}`}}});
- const {data:binding,error:bindingError}=await admin.from('external_org_bindings').select('config,site_url,activated_at').eq('org_id',ORG_ID).eq('external_tier','erpnext').single();
- expect(bindingError).toBeNull();expect(binding?.activated_at).toBeTruthy();expect(binding?.site_url).toMatch(/^https:\/\//);expect(binding?.config?.company).toEqual(expect.any(String));
+ const {data:binding,error:bindingError}=await admin.from('external_org_bindings').select('config,site_url,secret_ref,activated_at').eq('org_id',ORG_ID).eq('external_tier','erpnext').single();
+ expect(bindingError).toBeNull();expect(binding?.activated_at).toBeTruthy();expectReachableSite(String(binding?.site_url));expect(binding?.config?.company).toEqual(expect.any(String));
+ await ensureBenchCredentials(admin,token,String(binding?.secret_ref));
  const id=crypto.randomUUID();const name=`Setup Delivery ${crypto.randomUUID()}`;let erpProject:string|undefined;
  const {data:clients,error:clientError}=await user.from('companies').select('id').eq('type','Client').limit(1);expect(clientError).toBeNull();expect(clients?.length).toBe(1);
  try{

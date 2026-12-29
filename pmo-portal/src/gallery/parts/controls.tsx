@@ -23,6 +23,7 @@ import { ProgressBar } from '@/src/components/blocks/figures/ProgressBar';
 import { StatTiles } from '@/src/components/blocks/figures/StatTiles';
 import { TaxBasisLabel } from '@/src/components/blocks/figures/TaxBasisLabel';
 import { WithheldPrice } from '@/src/components/blocks/figures/WithheldPrice';
+import { DraftRestoredNotice } from '@/src/components/blocks/form/DraftRestoredNotice';
 import { FieldShell } from '@/src/components/blocks/form/FieldShell';
 import { FormActions } from '@/src/components/blocks/form/FormActions';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
@@ -163,6 +164,10 @@ export const controlParts: GalleryPart[] = [
     { state: 'unknown', draw: () => <Stack><TaxBasisLabel treatment={null} /><TaxBasisLabel treatment="exclusive" taxBaseUnknown /></Stack> },
   ] },
   { id: 'blocks/figures/WithheldPrice', textless: true, states: [{ state: 'basic', draw: () => <WithheldPrice /> }] },
+  { id: 'blocks/form/DraftRestoredNotice', states: [
+    { state: 'basic', draw: (s) => <DraftRestoredNotice restoredAt={Date.UTC(2026, 0, 5, 9, 30)} text={(time) => `${s.w.helpText} ${time}`} startOverLabel={s.w.cancel} onStartOver={s.noop} /> },
+    { state: 'long', draw: (s) => <DraftRestoredNotice restoredAt={Date.UTC(2026, 0, 5, 9, 30)} text={() => s.long} startOverLabel={s.w.cancel} onStartOver={s.noop} /> },
+  ] },
   { id: 'blocks/form/FieldShell', states: [
     { state: 'required', draw: (s) => <FieldShell label={s.w.name} required helper={s.w.helpText}>{(control) => <input {...control} className="rounded-md border border-border p-2" />}</FieldShell> },
     { state: 'error', draw: (s) => <FieldShell label={s.w.name} error={s.w.errorText}>{(control) => <input {...control} className="rounded-md border border-border p-2" />}</FieldShell> },

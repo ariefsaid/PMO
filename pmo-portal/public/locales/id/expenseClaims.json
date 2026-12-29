@@ -43,6 +43,8 @@
     "lineGroup": "Rincian pengeluaran {{number}}",
     "total": "Total",
     "saveDraft": "Simpan draf",
+    "restored": "Klaim Anda yang belum disimpan dari {{time}} dipulihkan.",
+    "startOver": "Mulai ulang",
     "submit": "Ajukan klaim",
     "submitting": "Mengajukan…",
     "submitFailed": "Tersimpan sebagai draf, belum diajukan",

@@ -189,14 +189,23 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     // The tab also opens claims in place. Share the route query so both entry points reuse the same read.
     void prefetchClient.prefetchQuery(claimBillingTraceQuery(orgId, openRecordId, projectId));
   }, [openRecordType, openRecordId, canReadClaims, orgId, projectId, prefetchClient]);
+  // The record that was asked for last. The address shows it a moment later, and a quick Escape must not wait for that.
+  const askedRecord = useRef<string | null>(null);
+  useEffect(() => { askedRecord.current = openRecordId; }, [openRecordId]);
   const setOpenRecord = (id: string, type: 'billingBoq' | 'billingClaim') => {
+    askedRecord.current = id;
     const next = new URLSearchParams(searchParams);
     next.set('open', id);
     next.set('openType', type);
     setSearchParams(next);
+    // The address follows a close a moment later. Reopening the same record in that moment never changes
+    // openRecordId, so the effect below does not run: open the drawer here too.
+    if (type === 'billingBoq') setBoqDetailFor(boqRows.find((row) => row.id === id) ?? null);
+    else setClaimDetailFor(claimRows.find((row) => row.id === id) ?? null);
   };
   const closeRecord = (id: string, type: 'billingBoq' | 'billingClaim') => {
-    if (openRecordId === id && openRecordType === type) {
+    if (askedRecord.current === id) {
+      askedRecord.current = null;
       const next = new URLSearchParams(searchParams);
       next.delete('open');
       next.delete('openType');
@@ -361,7 +370,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     { key: 'item', header: t('projectDetail.billing.boq.column.item', 'Item'), size: 176, cell: (row) => (
       <div className="flex flex-col">
         <span className="font-semibold"><MatchedCode value={row.item_code} /></span>
-        <span className="text-sm text-muted-foreground"><MatchedText value={row.description} /></span>
+        <span className="text-sm font-normal text-muted-foreground"><MatchedText value={row.description} /></span>
       </div>
     ) },
     { key: 'quantity', header: t('projectDetail.billing.boq.column.quantity', 'Contract'), align: 'num', size: 120,
@@ -451,6 +460,12 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     ) },
   ];
 
+  // #3887: the panel shows five figures (Item, Contract, Rate, Ordered, Not yet ordered) in 840 px. The other columns
+  // start hidden behind the column chooser and Edit, Allowance and Delete live in the row menu. The page table keeps all.
+  const PANEL_WIDTHS: Record<string, number | undefined> = { item: undefined, quantity: 128, rate: 152, ordered: 120, balance: 136 };
+  const boqPanelColumns: Column<BoqItemRow>[] = boqColumns.filter((col) => col.key !== 'actions').map((col) =>
+    col.key in PANEL_WIDTHS ? { ...col, size: PANEL_WIDTHS[col.key] } : { ...col, defaultHidden: true });
+
   const claimColumns: Column<ProgressClaimWithInvoice>[] = [
     { key: 'claim', header: t('projectDetail.billing.claims.column.claim', 'Claim'), cell: (c) => (
       <>
@@ -529,11 +544,14 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     </>
   );
 
-  const boqTable = (view: ContractLineSearchView<BoqItemRow>) => (
+  const boqTable = (view: ContractLineSearchView<BoqItemRow>, panel = false) => (
         <DataTable<BoqItemRow>
           embedded
           rows={view.rows}
-          columns={boqColumns}
+          columns={panel ? boqPanelColumns : boqColumns}
+          showColumnChooser={panel || undefined}
+          cardMenuCorner={panel || undefined}
+          cardBelow={panel ? 760 : undefined}
           rowKey={(row) => row.id}
           state={boq.isPending ? 'loading' : boq.isError ? 'error' : boqRows.length === 0 || view.noMatch ? 'empty' : undefined}
           filteredEmpty={boqRows.length > 0 ? view.filteredEmpty : undefined}
@@ -546,9 +564,10 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           onActivate={(row) => setOpenRecord(row.id, 'billingBoq')}
           rowMenu={(row) => [
             ...(may('edit', 'boqItem') ? [{ label: t('projectDetail.billing.boq.edit', 'Edit'), onClick: () => setBoqFormFor(row) }] : []),
+            ...(panel && canSetAllowance ? [{ label: t('stock:allowance.action'), onClick: () => setAllowanceFor(row) }] : []),
             ...(may('delete', 'boqItem') ? [{ label: t('projectDetail.billing.boq.delete', 'Delete'), danger: true, onClick: () => setDeleteFor(row) }] : []),
           ]}
-        tableId="project-detail-tabs-billingtab-1-table"
+        tableId={panel ? 'project-detail-tabs-billingtab-1-panel-table' : 'project-detail-tabs-billingtab-1-table'}
         {...view.paging} />
   );
 
@@ -574,10 +593,10 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {view.control}
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">{boqActions}</div>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 max-md:w-full max-md:[&>*]:flex-1">{boqActions}</div>
           </div>
           {view.count}
-          <Card><CardPad flush>{boqTable(view)}</CardPad></Card>
+          <Card><CardPad flush>{boqTable(view, true)}</CardPad></Card>
         </div>
       )}
     </ContractLineSearch>
@@ -603,6 +622,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           <SourcedFigure label={t('projectTabs:contractQuantities.billing.boq.column.earned', 'Earned')} value={quantityText(item, fact.earnedQuantity)} detail={t('projectDetail.billing.boq.source.earned', 'Source: earned quantity from project billing facts.')} />
         </>}
         {summary && <>
+          <SourcedFigure label={t('projectDetail.billing.boq.column.assessed', 'Assessed')} value={summary.assessedByBoqItem[item.id] === undefined ? '—' : item.earning_basis === 'lump_sum' ? percentOfLot(summary.assessedByBoqItem[item.id]) : formatNumberExact(summary.assessedByBoqItem[item.id])} detail={t('projectDetail.billing.boq.source.assessed', 'Source: latest recorded progress assessment for this line.')} />
           <SourcedFigure label={t('projectDetail.billing.boq.column.claimed', 'Claimed')} value={item.earning_basis === 'lump_sum' ? percentOfLot(summary.claimedByBoqItem[item.id] ?? 0) : formatNumberExact(summary.claimedByBoqItem[item.id] ?? 0)} detail={t('projectDetail.billing.boq.source.claimed', 'Source: quantities on live progress claims.')} />
           <SourcedFigure label={t('projectDetail.billing.boq.column.remaining', 'Left to claim')} value={item.earning_basis === 'lump_sum' ? percentOfLot(remainingQuantity(Number(item.quantity), summary.claimedByBoqItem[item.id] ?? 0)) : formatNumberExact(remainingQuantity(Number(item.quantity), summary.claimedByBoqItem[item.id] ?? 0))} detail={t('projectDetail.billing.boq.source.remaining', 'Computed as contract quantity less quantities claimed.') } />
         </>}
@@ -778,7 +798,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
           {catalogueOpen && <RateCatalogue projectId={projectId} currency={currency} canWrite={may('create', 'rateCatalogue', { record: { viewOnly: realRole !== effectiveRole } })} onImportOpenChange={setCatalogueImportOpen} />}
         </Drawer>
         {termsOpen && <BillingTermsModal projectId={projectId} onClose={() => setTermsOpen(false)} />}
-        <Drawer open={contractLinesOpen} nestedOpen={Boolean(boqDetailFor)} width="lg" title={t('projectDetail.billing.boq.title', 'Bill of quantities')}
+        <Drawer open={contractLinesOpen} nestedOpen={Boolean(boqDetailFor)} width="wide" title={t('projectDetail.billing.boq.title', 'Bill of quantities')}
           initialFocus={() => {
             if (!focusImportOnReopen.current) return true;
             focusImportOnReopen.current = false;

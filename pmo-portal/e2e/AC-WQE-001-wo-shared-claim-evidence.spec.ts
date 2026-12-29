@@ -64,8 +64,7 @@ test('AC-WQE-001 an admin marks a work-order step whose documents count as claim
   const fixture = await createBillingFixture(db, `WQE-${crypto.randomUUID()}`);
   try {
     const step = await qualityStep(db, fixture, false);
-    await signIn(page, 'admin@acme.test');
-    await page.goto(`/work-orders/${fixture.workOrderId}`);
+    await signIn(page, 'admin@acme.test', { goto: `/work-orders/${fixture.workOrderId}` });
     await openWorkOrderArea(page, 'billing');
     const stepRow = page.getByTestId('wo-billing-step').filter({ hasText: 'Quality evidence' });
     await expect(stepRow).toBeVisible({ timeout: 30_000 });

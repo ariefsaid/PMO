@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
@@ -37,7 +37,9 @@ function makeI18n(lng: 'en' | 'id') {
 const h = vi.hoisted(() => ({
   detail: null as unknown,
   detailPending: false,
+  detailError: false,
   settingsStrict: [] as boolean[],
+  pageReads: new Set<string>(),
   hoursReads: [] as (string | undefined)[],
   dayHoursReads: [] as (string | undefined)[],
   names: undefined as unknown as Array<{ id: string; full_name: string }> | undefined,
@@ -83,7 +85,7 @@ vi.mock('@/src/hooks/useDailySiteReports', () => ({
       enabled: false,
       subscribed: h.observeDetailCache,
     });
-    return { data: h.observeDetailCache ? cached.data ?? h.detail : h.detail, isPending: h.detailPending, isError: false, refetch: vi.fn() };
+    return { data: h.observeDetailCache ? cached.data ?? h.detail : h.detail, isPending: h.detailPending, isError: h.detailError, refetch: vi.fn() };
   },
   useDailySiteReportRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? h.revenue : undefined, isPending: h.revenuePending, isError: h.revenueError, refetch: h.retryRevenue }),
   useWorkOrderValidatedRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? 140 : undefined }),
@@ -131,10 +133,11 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: {
   getContractItems: (workOrderId: string, ids: readonly string[]) => h.getItems(workOrderId, ids),
 } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: h.builtInRoleKey } }) }));
-vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: h.names }) }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => (h.pageReads.add('names'), { data: h.names }) }));
+vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({ useDailyReportValidateRoles: () => (h.pageReads.add('validateRoles'), { data: [] }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 
-vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.qsRevenue }) }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: (name: string) => (h.pageReads.add(name), { data: h.qsRevenue }) }));
 vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
   useDsrStockSettings: (_enabled?: boolean, strict?: boolean) => (h.settingsStrict.push(strict === true), { data: { enabled: h.stockOn, items: 'all' } }),
@@ -187,7 +190,7 @@ const chooseReportAction = async (label: string) => {
 
 beforeEach(() => {
   h.observeDetailCache = false;
-  h.detailPending = false; h.settingsStrict = []; h.hoursReads = []; h.dayHoursReads = [];
+  h.detailPending = false; h.detailError = false; h.settingsStrict = []; h.pageReads.clear(); h.hoursReads = []; h.dayHoursReads = [];
   h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
   h.userId = 'eng'; h.realRole = 'Engineer'; h.pm = 'pm'; h.pmName = 'Rina Wati'; h.noItems = false; h.equipment = []; h.peopleHours = '8';
   h.route = { routeKind: 'finance_admin', approvers: [] };
@@ -236,6 +239,19 @@ describe('site report record — walk fixes', () => {
     renderPage();
     expect(h.hoursReads).toContain('r1');
     expect(h.dayHoursReads).toContain('r1');
+  });
+  it('starts the organisation settings together while the report is still loading, so they stay one read (#3019)', () => {
+    h.detail = null;
+    h.detailPending = true;
+    renderPage();
+    expect(h.settingsStrict).toEqual([true]);
+    expect([...h.pageReads]).toEqual(expect.arrayContaining(['qsReportRevenue', 'validateRoles']));
+  });
+  it('starts the name list while the report is still loading (#3019)', () => {
+    h.detail = null;
+    h.detailPending = true;
+    renderPage();
+    expect(h.pageReads).toContain('names');
   });
   it('reads the stock setting under one key whether or not the report has stock lines (#3757)', () => {
     h.detail = make('submitted');
@@ -838,6 +854,34 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(window.localStorage.length).toBe(0);
   });
 
+  it.each([
+    ['en', { menu: 'Report actions', save: 'Save draft', quantity: /^Quantity done/ }, 'You are offline. Your changes are not on the server yet. They are kept on this device.'],
+    ['id', { menu: 'Tindakan laporan', save: 'Simpan draf', quantity: /^Jumlah dikerjakan/ }, 'Anda sedang offline. Perubahan Anda belum ada di server. Perubahan itu tetap ada di perangkat ini.'],
+  ] as const)('#3590 Save draft while offline says so at once, before any reply, and the notice goes when the device is online (%s)', async (lng, label, words) => {
+    h.detail = make('draft');
+    // Offline, the save waits for the connection: no reply and no failure arrives.
+    let land!: (id: string) => void;
+    h.m.save.mutateAsync.mockReturnValue(new Promise<string>((resolve) => { land = resolve; }));
+    h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
+    const onLine = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      renderPage(lng);
+      const qty = screen.getAllByLabelText(label.quantity)[0];
+      await userEvent.clear(qty);
+      await userEvent.type(qty, '12');
+      expect(screen.queryByTestId('dsr-offline')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: label.menu }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: label.save }));
+      expect(within(screen.getByTestId('dsr-draft-notice')).getByRole('status').textContent).toBe(words);
+      expect(window.localStorage.getItem(KEY)).toContain('"quantity":"12"');
+      onLine.mockReturnValue(true);
+      act(() => { window.dispatchEvent(new Event('online')); land('r1'); });
+      await waitFor(() => expect(window.localStorage.getItem(KEY)).toBeNull());
+      expect(screen.queryByTestId('dsr-offline')).toBeNull();
+      expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+    } finally { onLine.mockRestore(); }
+  });
+
   it('closing and reopening the report restores the unsaved text, and photos stay on the server record', async () => {
     h.detail = make('draft');
     const first = renderPage();
@@ -943,6 +987,95 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(h.getReport).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('dsr-status')).toHaveAttribute('data-status', 'draft');
     await waitFor(() => expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('15'));
+  });
+
+  it('#3904 a report already on the screen stays there when a later read of it fails, and the error page is only for a report never read', () => {
+    h.detail = make('draft');
+    h.detailError = true;
+    const first = renderPage();
+    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('10');
+    expect(screen.queryByText('This report could not be loaded.')).toBeNull();
+    first.unmount();
+    h.detail = undefined;
+    renderPage();
+    expect(screen.getByText('This report could not be loaded.')).toBeInTheDocument();
+  });
+
+  /** The save before the send lands and is read back. The reply of the send is lost, and so is the read after it. */
+  const loseTheSend = (reply: Error = new TypeError('Failed to fetch')) => {
+    h.detail = make('draft');
+    h.observeDetailCache = true;
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    h.m.submit.mutateAsync.mockRejectedValueOnce(reply).mockResolvedValue('r1');
+    h.getReport.mockResolvedValueOnce(make('draft')).mockRejectedValue(new TypeError('Failed to fetch'));
+  };
+
+  it.each([
+    ['en', 'Submit', 'The send is not confirmed yet. The report may already be sent. This page checks again when the connection is back.'],
+    ['id', 'Kirim', 'Pengiriman belum dipastikan. Laporan mungkin sudah terkirim. Halaman ini memeriksa lagi saat koneksi kembali.'],
+  ] as const)('#3904 a send whose reply and check are both lost keeps the report with a notice, and the page reads it again when the connection is back (%s)', async (lng, submit, words) => {
+    loseTheSend();
+    renderPage(lng);
+    await userEvent.click(screen.getByRole('button', { name: submit }));
+    const notice = await screen.findByTestId('dsr-send-unconfirmed');
+    expect(notice).toHaveTextContent(words);
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('dsr-draft-notice')).toContainElement(notice);
+    expect(screen.getByTestId('dsr-progress')).toBeInTheDocument();
+
+    h.getReport.mockResolvedValue(make('submitted'));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(screen.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted'));
+    expect(screen.queryByTestId('dsr-send-unconfirmed')).toBeNull();
+    expect(h.m.submit.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('#3904 Submit while the send is not confirmed reads the report first, and writes nothing until that read answers', async () => {
+    loseTheSend();
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await screen.findByTestId('dsr-send-unconfirmed');
+    const reads = h.getReport.mock.calls.length;
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(h.getReport.mock.calls.length).toBeGreaterThan(reads));
+    expect(screen.getByTestId('dsr-send-unconfirmed')).toBeInTheDocument();
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(h.m.submit.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('#3904 when the check shows the report was never sent, the page says so and the person can send it', async () => {
+    loseTheSend();
+    const { container } = renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await screen.findByTestId('dsr-send-unconfirmed');
+    h.getReport.mockResolvedValue(make('draft'));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(screen.queryByTestId('dsr-send-unconfirmed')).toBeNull());
+    expect(await within(container).findByText(/Not sent.*Submit it again/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(h.m.submit.mutateAsync).toHaveBeenCalledTimes(2));
+  });
+
+  it('#3904 text typed while the send is not confirmed is never shown as part of the sent report, and stays on the device', async () => {
+    loseTheSend();
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await screen.findByTestId('dsr-send-unconfirmed');
+    await editQuantity('77');
+    h.getReport.mockResolvedValue(make('submitted'));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(screen.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted'));
+    expect(screen.getByTestId('dsr-progress')).toHaveTextContent('10');
+    expect(screen.getByTestId('dsr-progress')).not.toHaveTextContent('77');
+    expect(window.localStorage.getItem(KEY)).toContain('"quantity":"77"');
+  });
+
+  it('#3904 a send the server refused is a refusal, not an unconfirmed send, even when the read after it fails', async () => {
+    loseTheSend(Object.assign(new Error('only the author can send'), { code: '42501' }));
+    const { container } = renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await within(container).findByText(/have permission to do that/, { selector: '[aria-live="assertive"]' })).toBeInTheDocument();
+    expect(screen.queryByTestId('dsr-send-unconfirmed')).toBeNull();
   });
 
   it('a save refused as stale keeps the draft, shows the compare choices, and "Keep mine" saves from the newer revision', async () => {

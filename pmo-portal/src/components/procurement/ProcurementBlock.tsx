@@ -24,7 +24,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton, useExport } from '@/src/components/export';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
-import { listsOwnProjectsOnly } from '@/src/auth/policy';
+import { can, isDeliveryRole, listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { safeTrack, trackJobDone, trackJobStarted, trackPurchaseApproved } from '@/src/lib/analytics';
 import { useAuth } from '@/src/auth/useAuth';
@@ -378,7 +378,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     onCountChange?.(isPending || isError || data == null ? null : data.length);
   }, [data, isError, isPending, onCountChange]);
   // An equipment officer also reads the rental purchases others raised; the read policy returns no other rows to them.
-  const ownScoped = !drawerOnly && !projectId && role === 'Engineer' && !mayOrderByRole && currentUser?.built_in_role !== 'equipment_officer';
+  const ownScoped = !drawerOnly && !projectId && isDeliveryRole(role) && !mayOrderByRole && currentUser?.built_in_role !== 'equipment_officer';
   const scopedRows = useMemo(() => (data ?? []).filter((row) => !ownScoped || row.requested_by_id === currentUser?.id),
     [data, ownScoped, currentUser?.id]);
   const rows = useMemo(() => scopedRows
@@ -391,7 +391,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const canCreate = may('create', 'procurement');
   const canAttachDocument = may('create', 'procDoc');
   const canDecideRow = useCallback((row: ProcurementWithRefs) => canApprove &&
-    pendingProcurementApprovals([row], currentUser?.id, role === 'Admin').length > 0,
+    pendingProcurementApprovals([row], currentUser?.id, can('decide', 'procurement', { realRole: role })).length > 0,
   [canApprove, currentUser?.id, role]);
   const embeddedDocuments = useMemo(() => providedRows?.every(row => Array.isArray(row.linkedPurchaseDocuments))
     ? providedRows.flatMap(row => row.linkedPurchaseDocuments ?? []) : undefined, [providedRows]);
@@ -983,7 +983,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       drawerDetails.requested_by_id === currentUser?.id,
       Boolean(currentUser?.id) && drawerDetails.approved_by_id === currentUser?.id,
       tCommon,
-      mayDecideRoutedApproval(drawerDetails.approvalRoute ?? selected.approvalRoute, currentUser?.id, role === 'Admin') && may('approve', 'procurement'),
+      mayDecideRoutedApproval(drawerDetails.approvalRoute ?? selected.approvalRoute, currentUser?.id, can('decide', 'procurement', { realRole: role })) && may('approve', 'procurement'),
       (drawerDetails.payments?.length ?? 0) > 0,
       purchaseHasValue(drawerDetails),
       mayOrderByRole,
@@ -1020,7 +1020,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           {stageStats.map(({ key, rows: stageRows, currencyTotals }) => {
             const stageLabel = stageText(key, t);
             const forYou = key === 'Request' && canApprove
-              ? pendingProcurementApprovals(stageRows, currentUser?.id, role === 'Admin').length
+              ? pendingProcurementApprovals(stageRows, currentUser?.id, can('decide', 'procurement', { realRole: role })).length
               : 0;
             const countTooltip = projectId
               ? t('projectDetail.procurement.stageCountTooltip', 'Count of procurements currently in {{stage}}. Source: project procurement cases.', { stage: stageLabel })
@@ -1118,7 +1118,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         } } : undefined}
         emptyTitle={projectId
           // N7: an engineer only ever sees the procurements they raised, so an empty project says exactly that.
-          ? (role === 'Engineer'
+          ? (isDeliveryRole(role)
             ? t('projectDetail.procurement.empty.engineerTitle', "You haven't raised a procurement on this project.")
             : t('projectDetail.procurement.empty.title', 'No procurement on this project yet.'))
           : t('procurement.empty.title', 'No procurement yet.')}

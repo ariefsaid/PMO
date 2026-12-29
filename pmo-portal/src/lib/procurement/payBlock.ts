@@ -37,3 +37,11 @@ export function payBlock({ status, matchOn, mayRead, bills, matches }: PayBlockI
   }
   return { block: null, readFailed: live.some(({ read }) => read?.isError === true) };
 }
+
+/**
+ * #3905: whether the bill lines window may start with the quantities of the order: no other live bill has lines. Only a
+ * match that says so proves a bill has none: one not read yet, or outside the match, is unknown (#3862).
+ */
+export function noOtherBillHasLines(billId: string, { bills, matches }: Pick<PayBlockInput, 'bills' | 'matches'>): boolean {
+  return bills.every((bill, index) => bill.id === billId || Boolean(bill.voided_at) || matches[index]?.data?.reasons.includes('no_lines') === true);
+}

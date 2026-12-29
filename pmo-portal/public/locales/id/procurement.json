@@ -1199,7 +1199,8 @@
     "planningChange": "kategori dan tanggal baris",
     "dateChange": "Tanggal pesanan dan baris: {{lines}}",
     "attributionChange": "perintah kerja dan disiplin",
-    "partialSave": "Tersimpan: {{saved}}. Penyimpanan belum terkonfirmasi: {{unconfirmed}}. Belum dicoba: {{unattempted}}. {{reason}}"
+    "partialSave": "Tersimpan: {{saved}}. Penyimpanan belum terkonfirmasi: {{unconfirmed}}. Belum dicoba: {{unattempted}}. {{reason}}",
+    "nothingSaved": "Tidak ada yang disimpan. {{reason}}"
   },
   "linkedDocuments": {
     "error": "Dokumen akuntansi terkait tidak dapat dimuat."

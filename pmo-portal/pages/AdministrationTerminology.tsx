@@ -37,7 +37,7 @@ const LOCATION: Record<TermKey, 'workOrders' | 'projects' | 'stock' | 'purchasin
   stockCount: 'stock', imprest: 'purchasing', standIn: 'people', progressClaim: 'billing', serviceRequest: 'workOrders', purchaseOrder: 'purchasing',
   dailySiteReport: 'site', surveyQuantity: 'site', quantityChangeRequest: 'site', workOrderTransfer: 'stock', billingPlan: 'billing', billingStep: 'billing',
   handoverCertificate: 'workOrders', stockTransfer: 'stock', stockReceipt: 'stock', stockReturn: 'stock', reservation: 'stock', crew: 'people', roster: 'people',
-  issue: 'projects', checkpoint: 'site', milestone: 'projects', dailyTarget: 'site', rootCause: 'site', safetyRecordType: 'site', candidateWorkOrder: 'workOrders', closeOut: 'workOrders',
+  issue: 'projects', checkpoint: 'site', milestone: 'projects', dailyTarget: 'site', rootCause: 'site', safetyRecordType: 'site', candidateWorkOrder: 'workOrders', closeOut: 'workOrders', workOrderPlan: 'workOrders',
   stageRequested: 'stock', stageSetAside: 'stock', stageReceived: 'stock', stageIssued: 'stock', stageReturned: 'stock', stageTransferred: 'stock', stageClosing: 'stock', materialReconciliation: 'stock',
 };
 const LOCATION_FALLBACK = {

@@ -1,7 +1,4 @@
 {
-  "pmo-portal/pages/ProcurementDetails.tsx": {
-    "<div role=\"dialog\" aria-label={t('bupot.setVendor', 'Set supplier')} className=\"panel-card flex flex-wrap items-end gap-3 p-[var(--panel-inset)]\">": 1
-  },
   "pmo-portal/pages/ProjectBudget.tsx": {
     "<section aria-label={t('projectDetail.budget.staleDistributionTitle', 'Budget no longer covers the project')} className=\"panel-card flex min-w-0 flex-wrap items-center justify-between gap-3 p-[var(--panel-inset)]\" data-testid=\"budget-stale-distribution\">": 1,
     "<section aria-label={t('projectDetail.budget.draftReturned', 'Draft returned to the drafter')} className=\"panel-card flex min-w-0 flex-wrap items-center justify-between gap-3 p-[var(--panel-inset)]\" data-testid=\"budget-returned-banner\">": 1,

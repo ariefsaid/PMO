@@ -40,6 +40,7 @@ import type {
 import { flexRender, Subscribe } from "@tanstack/react-table"
 import type { Cell, Column, Header, Row } from "@tanstack/react-table"
 import { cn } from "@/src/components/shadcn/cn"
+import { focusRowOpener } from "@/src/lib/ui/focusRowOpener"
 
 import { Button } from "@/src/components/shadcn/button"
 import { Checkbox } from "@/src/components/shadcn/checkbox"
@@ -2222,7 +2223,9 @@ function DataGridTableBodyRow<TData extends object>({
       onClick={(event) => {
         if (isDataGridPortalEvent(event)) return
         // Through the getter, as in DataGridTableAddRow.
-        if (clickable) context.props.onRowClick?.(row.original)
+        if (!clickable) return
+        focusRowOpener(event.currentTarget) // pmo: the details return the focus here (#3887)
+        context.props.onRowClick?.(row.original)
       }}
       className={cn(
         "data-[state=selected]:bg-muted/50",

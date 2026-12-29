@@ -55,7 +55,7 @@ describe('CommentsSection floor', () => {
     await screen.findAllByTestId('comment-item');
 
     await user.type(screen.getByRole('textbox'), 'hi @Pee');
-    await user.click(await screen.findByRole('button', { name: 'Peer Person' }));
+    await user.click(await screen.findByRole('option', { name: 'Peer Person' }));
     await user.click(screen.getByRole('button', { name: 'Post comment' }));
 
     await waitFor(() =>

@@ -90,7 +90,8 @@ export const ErpPurchasesSection: React.FC<{
                   <dt className="text-sm text-muted-foreground">{bucketLabel[b]}</dt>
               <dd>
                 <Tooltip content={t('erpPurchases.aging.amountTooltip', 'Outstanding supplier invoice balances in {{currency}} grouped by due date. Includes linked and unlinked invoices; shared-project invoices are excluded.', { currency: a.currency })}>
-                  <Figure tabIndex={0} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{formatCurrency(a.buckets[b], a.currency)}</Figure>
+                  {/* The total below carries the same help, so the keyboard stops there once. */}
+                  <Figure>{formatCurrency(a.buckets[b], a.currency)}</Figure>
                 </Tooltip>
               </dd>
                 </div>

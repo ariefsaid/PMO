@@ -11,9 +11,11 @@ function safeFailure(code) {
   return new Error(code);
 }
 
-export function readLocalStatus() {
-  const result = spawnSync('supabase', ['status', '-o', 'json'], {
+export function readLocalStatus({ spawnSyncImpl = spawnSync } = {}) {
+  const result = spawnSyncImpl('supabase', ['status', '-o', 'json'], {
     cwd: REPO_ROOT,
+    // #3379: the CLI sends usage data to an outside host before it exits, and this call blocks the setup until then.
+    env: { ...process.env, DO_NOT_TRACK: '1' },
     encoding: 'utf8',
     maxBuffer: 2 * 1024 * 1024,
   });

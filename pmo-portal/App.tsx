@@ -45,7 +45,7 @@ import { LightShell } from '@/src/components/shell/LightShell';
 import { DocumentViewerProvider } from '@/src/components/documents/DocumentViewerProvider';
 import { useFeature } from '@/src/auth/useFeature';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
-import { contextualListReturnNavigation } from '@/src/lib/listReturnContext';
+import { contextualListReturnNavigation, readListReturnContext } from '@/src/lib/listReturnContext';
 import { useReturnNavigate } from '@/src/hooks/useListReturn';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 // A2 (ADR-0040): AssistantPanel + provider + hotkey — flag-gated, absent when off.
@@ -309,7 +309,8 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       return `${parsed.pathname}${parsed.search}`;
     };
     if (/^\/sales-invoices\/[^/]+$/.test(pathname)) {
-      const listPath = canonicalReceivablesList();
+      const listReturn = readListReturnContext(location.state, 'receivables') ? contextualParent : undefined;
+      const listPath = listReturn?.path ?? canonicalReceivablesList();
       return [
         {
           label: t('shell.nav.finance', 'Finance'),
@@ -319,7 +320,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
         {
           label: t('shell.nav.receivables', 'Receivables'),
           href: listPath,
-          onClick: () => breadcrumbNavigate(listPath),
+          onClick: () => breadcrumbNavigate(listReturn ?? listPath),
         },
         { label: invoiceRecordLabel ?? t('shell.nav.invoiceRecord', 'Invoice record') },
       ];

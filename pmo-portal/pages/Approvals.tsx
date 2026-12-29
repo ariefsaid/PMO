@@ -38,7 +38,7 @@ import { DecisionOutcomeCtx, type DecisionOutcome } from '@/src/components/block
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
 import { DecisionQueueHeader } from './approvals/DecisionQueueHeader';
 import { DecisionBarFrame, DecisionEvidenceHeader } from './approvals/DecisionEvidence';
-import { formatExactMoney, formatNumberExact } from '@/src/lib/format';
+import { formatExactMoney, formatNumberMax2 } from '@/src/lib/format';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { nextDecisionItem } from './approvals/decisionNext';
@@ -934,7 +934,7 @@ const ApprovalsPageBody: React.FC = () => {
   if (sheetCount) {
     const hours = timesheetRows.filter((row) => timesheetBulk.effectiveSelected.has(row.id))
       .reduce((sum, row) => sum + (row.entries ?? []).reduce((total, entry) => total + entry.hours, 0), 0);
-    bulkHours = `${formatNumberExact(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`;
+    bulkHours = `${formatNumberMax2(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`;
   }
   const startBulk = () => {
     if (procCount) { beginDecision(); procurementBulk.setConfirmOpen(true); }

@@ -5,8 +5,10 @@
  */
 import { supabase } from '@/src/lib/supabase/client';
 import type { Tables } from '@/src/lib/supabase/database.types';
-import { toAppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
+import { isMissingRpcError } from './orgPlan';
+import type { NeededByLine } from './procurementNeededBy';
 
 export type PurchaseLineCategory = Tables<'purchase_line_categories'>;
 
@@ -68,4 +70,31 @@ export async function setProcurementLinePlanning(itemId: string, categoryId: str
     p_item: itemId, p_category: categoryId as string, p_needed_by: neededBy as string,
   });
   fail(error);
+}
+
+/** Everything one Save on the line planning panel changes. A null value clears; `order` null leaves the order date alone. */
+export interface LinePlanningBatch {
+  planning: { itemId: string; categoryId: string | null; neededBy: string | null }[];
+  order: { procurementId: string; neededBy: string | null; lines: NeededByLine[] } | null;
+  attribution: { itemId: string; workOrderId: string | null; disciplineId: string | null }[];
+}
+
+/**
+ * #2996 — saves the whole batch in one transaction: all of it, or none of it with the refusal of the line that failed.
+ * Resolves to false when this database does not have the function yet, so the caller can fall back to the single writes.
+ */
+export async function saveProcurementLinePlanning({ planning, order, attribution }: LinePlanningBatch): Promise<boolean> {
+  const ids = [...planning.flatMap((l) => [l.itemId, l.categoryId]), ...attribution.flatMap((l) => [l.itemId, l.workOrderId, l.disciplineId]),
+    ...(order ? [order.procurementId, ...order.lines.map((l) => l.itemId)] : [])];
+  const dates = [...planning, ...(order ? [order, ...order.lines] : [])].map((l) => l.neededBy);
+  if (ids.some((id) => id !== null && !UUID.test(id))) throw new AppError('Invalid line planning id', '22023');
+  if (dates.some((d) => d !== null && !ISO_DATE.test(d))) throw new AppError('A needed-by date is YYYY-MM-DD', '22023');
+  const { error } = await supabase.rpc('save_procurement_line_planning', {
+    p_planning: planning.map((l) => ({ item_id: l.itemId, category_id: l.categoryId, needed_by: l.neededBy })),
+    p_order: order && { procurement_id: order.procurementId, needed_by: order.neededBy, lines: order.lines.map((l) => ({ item_id: l.itemId, needed_by: l.neededBy })) },
+    p_attribution: attribution.map((l) => ({ item_id: l.itemId, work_order_id: l.workOrderId, discipline_id: l.disciplineId })),
+  });
+  if (isMissingRpcError(error)) return false;
+  fail(error);
+  return true;
 }

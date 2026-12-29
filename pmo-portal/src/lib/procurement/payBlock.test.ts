@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BillMatch } from '@/src/lib/db/threeWayMatch';
-import { payBlock } from './payBlock';
+import { noOtherBillHasLines, payBlock } from './payBlock';
 
 const match = (over: Partial<BillMatch>): BillMatch => ({
   status: 'matched', reasons: [], lines: [], quantityTolerancePct: null, amountTolerancePct: null, exception: null, ...over,
@@ -50,5 +50,21 @@ describe('payBlock (#3864): when the pay buttons are off, and why', () => {
   });
   it('is not blocked with no bills', () => {
     expect(payBlock({ ...base, bills: [], matches: [] })).toEqual({ block: null, readFailed: false });
+  });
+});
+
+describe('noOtherBillHasLines (#3905): when the bill lines window starts with the quantities of the order', () => {
+  const noLines = { data: match({ status: 'held', reasons: ['no_lines'] }) };
+  it('is true for the only bill, and when every other live bill says it has no lines', () => {
+    expect(noOtherBillHasLines('b1', { bills: [{ id: 'b1' }], matches: [noLines] })).toBe(true);
+    expect(noOtherBillHasLines('b1', { bills, matches: [noLines, noLines] })).toBe(true);
+  });
+  it('does not count a voided bill', () => {
+    expect(noOtherBillHasLines('b1', { bills: [{ id: 'b1' }, { id: 'b2', voided_at: '2026-12-01T00:00:00Z' }], matches: [noLines, {}] })).toBe(true);
+  });
+  it('is false when another live bill has lines, is outside the match, or could not be read', () => {
+    for (const other of [{ data: match({ status: 'matched' }) }, { data: match({ status: 'not_applicable' }) }, {}, { isError: true }]) {
+      expect(noOtherBillHasLines('b1', { bills, matches: [noLines, other] })).toBe(false);
+    }
   });
 });

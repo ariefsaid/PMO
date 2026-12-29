@@ -31,6 +31,7 @@
     "sub": "Periksa koneksi Anda, lalu coba lagi."
   },
   "phasesUnavailable": "Fase tidak dapat dimuat. Kalender ini hanya menampilkan tugas.",
+  "projectsUnavailable": "Daftar proyek tidak dapat dimuat, jadi Anda tidak dapat menyaring menurut proyek. Tugas dan fase tetap ditampilkan.",
   "retry": "Coba lagi",
   "scope": "Menampilkan tugas dan fase yang memiliki tanggal. Rapat tidak ditampilkan.",
   "overdue": "Terlambat",

@@ -26,7 +26,7 @@ import { TimesheetBulkControls, useTimesheetBulkApprove, weekLabel as bulkWeekLa
 import type { TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { statusLabel } from '@/src/lib/status/statusMap';
-import { formatNumberExact, formatWeekday } from '@/src/lib/format';
+import { formatNumberMax2, formatWeekday } from '@/src/lib/format';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 
 /** Sum a sheet's entry hours (entries are number-normalised at the DAL boundary). */
@@ -257,7 +257,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-control text-muted-foreground">
                 <span>{bulkWeekLabel(sheet.week_start_date, t)}</span>
-                <span className="tabular font-medium text-foreground">{total === null ? '—' : formatNumberExact(total)} {total === null ? '' : t('approvals.bulk.hoursUnit', 'h')}</span>
+                <span className="tabular font-medium text-foreground">{total === null ? '—' : formatNumberMax2(total)} {total === null ? '' : t('approvals.bulk.hoursUnit', 'h')}</span>
                 <StatusPill record="timesheet" state={sheet.status} />
               </div>
               <h2 className="text-lg font-semibold tracking-[-0.01em]">{name}</h2>
@@ -349,8 +349,8 @@ export const ApprovalsQueue: React.FC = () => {
         <h2 className="text-sm font-semibold">{t('timesheets:approvalQueue.heading', 'Team approvals queue')}</h2>
         <span className="flex-1" />
         {sheets.length > 0 && (
-          <StatusPill variant="overdue" aria-label={t('timesheets:approvalQueue.awaiting', '{{total}} awaiting you', { total: formatNumberExact(sheets.length) })}>
-            {t('timesheets:approvalQueue.awaiting', '{{total}} awaiting you', { total: formatNumberExact(sheets.length) })}
+          <StatusPill variant="overdue" aria-label={t('timesheets:approvalQueue.awaiting', '{{total}} awaiting you', { total: formatNumberMax2(sheets.length) })}>
+            {t('timesheets:approvalQueue.awaiting', '{{total}} awaiting you', { total: formatNumberMax2(sheets.length) })}
           </StatusPill>
         )}
         <TimesheetBulkControls controller={bulk} sheets={sheets} />
@@ -378,7 +378,7 @@ export const ApprovalsQueue: React.FC = () => {
               <div key={sheet.id} data-week-start={sheet.week_start_date}>
                 <ApprovalRow
                   name={name}
-                  subtitle={<span>{bulkWeekLabel(sheet.week_start_date, t)} · <span className="tabular">{total === null ? '—' : formatNumberExact(total)}</span> {total === null ? '' : t('approvals.bulk.hoursUnit', 'h')}</span>}
+                  subtitle={<span>{bulkWeekLabel(sheet.week_start_date, t)} · <span className="tabular">{total === null ? '—' : formatNumberMax2(total)}</span> {total === null ? '' : t('approvals.bulk.hoursUnit', 'h')}</span>}
                   onActivate={() => toggleExpanded(sheet.id)}
                   status={<StatusPill record="timesheet" state={sheet.status} />}
                   disclosure={

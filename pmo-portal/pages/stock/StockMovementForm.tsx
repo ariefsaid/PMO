@@ -5,6 +5,10 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';
 import { typedMatch } from '@/src/lib/typedMatch';
+import { useAuth } from '@/src/auth/useAuth';
+import { FORM_DRAFTS } from '@/src/lib/formDraft/store';
+import { useFormDraft } from '@/src/lib/formDraft/useFormDraft';
+import { DraftRestoredNotice } from '@/src/components/blocks/form/DraftRestoredNotice';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
@@ -64,6 +68,17 @@ const MOVEMENT_JOBS: Partial<Record<string, JobId[]>> = {
 };
 const isMovement = (k: string | undefined): k is MovementKind => (KINDS as readonly string[]).includes(k ?? '');
 
+/** What the device keeps of an unsaved movement (#3570). `requestId` goes with it, so a retry after a lost answer returns the same document. */
+interface MovementDraft {
+  warehouseId: string; toWarehouseId: string; projectId: string; attribution: CostAttribution; occurredOn: string; note: string;
+  lines: Omit<LineState, 'key'>[]; requestId: string;
+}
+const isMovementDraft = (d: unknown): d is MovementDraft => {
+  const x = d as Partial<MovementDraft> | null;
+  return !!x && [x.warehouseId, x.toWarehouseId, x.projectId, x.occurredOn, x.note, x.requestId].every((v) => typeof v === 'string') && !!x.attribution
+    && Array.isArray(x.lines) && x.lines.every((l) => !!l && [l.quantity, l.unitCost, l.boqItemId, l.sourceLineId, l.quality?.passed].every((v) => typeof v === 'string'));
+};
+
 interface LineState { key: number; itemId: string | null; quantity: string; unitCost: string; boqItemId: string; sourceLineId: string; quality: QualityValue }
 const blankLine = (key: number): LineState => ({ key, itemId: null, quantity: '', unitCost: '', boqItemId: '', sourceLineId: '', quality: NO_QUALITY });
 
@@ -98,7 +113,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const shownUnitCost = (text: string) => { const posted = parseUnitCost(text); return posted ? formatNumberExact(Number(posted)) : text; };
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
 
-  const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
+  const [requestId, setRequestId] = useState<string>(() => crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
   const submitting = useRef(false);
   const failedSnapshot = useRef<string | null>(null);
   const nextKey = useRef(2);
@@ -135,6 +150,23 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const chosenSources = useProjectIssueLinesByIds(kind === 'return' ? projectId || undefined : undefined, lines.map((l) => l.sourceLineId));
 
   const viewOnly = realRole !== effectiveRole; // view-as shares the real login, so the page stays read-only (FR-STK-064)
+  // An unsaved movement survives an interruption (#3570). Each kind, and each project a link starts it for, keeps its own copy.
+  const startProject = params.get('project') ?? '';
+  const applyDraft = (d: MovementDraft | null) => {
+    setWarehouseId(d?.warehouseId ?? ''); setToWarehouseId(d?.toWarehouseId ?? ''); setPickedProject(null); setProjectId(d?.projectId ?? startProject);
+    setAttribution(d?.attribution ?? NO_ATTRIBUTION); setOccurredOn(d?.occurredOn ?? ''); setNote(d?.note ?? '');
+    const kept = d?.lines.length ? d.lines.map((l, i) => ({ ...l, key: i + 1 })) : [blankLine(1)];
+    nextKey.current = kept.length + 1;
+    setLines(kept); setRequestId(d?.requestId ?? crypto.randomUUID());
+    setFieldErrors({}); setSubmitError(null);
+  };
+  const draft = useFormDraft<MovementDraft>({
+    who: useAuth(), form: [FORM_DRAFTS.stockMovement, kind, startProject].filter(Boolean).join('/'), enabled: Boolean(kind) && !viewOnly,
+    isDraft: isMovementDraft, apply: applyDraft,
+    value: dirty ? { warehouseId, toWarehouseId, projectId, attribution, occurredOn, note, requestId, lines: lines.map(({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality }) => ({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality })) } : null,
+  });
+  const startOver = () => { draft.clear(); applyDraft(null); };
+  const markSaved = () => { setSaved(true); draft.clear(); };
   const isAdmin = realRole === 'Admin';
   const canSeeCost = may('create', 'stockItem'); // rank >= 20 reads cost back (FR-STK-063)
   const mine = useMyStockLocations(true, { skipAdmin: true });
@@ -286,24 +318,24 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
     submitting.current = true;
     setSubmitError(null);
     try {
-      const id = await create.mutateAsync({ input, post, clientRequestId: requestId.current, ...(offersAttribution ? { attribution } : {}) });
-      requestId.current = crypto.randomUUID(); // a success mints the next submit's id; a failure keeps it for the retry
+      const id = await create.mutateAsync({ input, post, clientRequestId: requestId, ...(offersAttribution ? { attribution } : {}) });
+      setRequestId(crypto.randomUUID()); // a success mints the next submit's id; a failure keeps it for the retry
       const order = post ? issuedOrders.data?.find((w) => w.id === attribution.workOrderId) : undefined;
       toast(post ? t('form.posted') : t('form.draftSaved'), order
         ? t('form.issuedTo', 'Issued to {{order}}', { order: [order.wo_number, order.title].filter(Boolean).join(' - ') }) : heading, 'success');
-      setSaved(true);
+      markSaved();
       const doneIds = post && kind ? MOVEMENT_JOBS[kind] : undefined;
       if (doneIds) safeTrack(() => trackJobDone(...doneIds));
       navigate(`/stock/documents/${id}`);
     } catch (err) {
       // The Draft was saved and the post did not go through: open it (its page says where it stands) rather than create it again.
-      if (err instanceof StockDispatchError) { notify(err); setSaved(true); navigate(`/stock/documents/${err.documentId}`, parseRefusal(err)?.code === 'STK_PAPER_REQUIRED' ? { state: { openFiles: true } } : undefined); return; }
+      if (err instanceof StockDispatchError) { notify(err); markSaved(); navigate(`/stock/documents/${err.documentId}`, parseRefusal(err)?.code === 'STK_PAPER_REQUIRED' ? { state: { openFiles: true } } : undefined); return; }
       // Posted, but the work order / discipline was refused: open the movement and say why (it is not created again).
       if (err instanceof AttributionRefusedError) {
         const d = attributionError(err.refusal);
-        requestId.current = crypto.randomUUID();
+        setRequestId(crypto.randomUUID());
         toast(d.headline, d.detail, 'warning');
-        setSaved(true);
+        markSaved();
         navigate(`/stock/documents/${err.recordId}`);
         return;
       }
@@ -331,6 +363,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   return (
     <div>
       <div className="max-w-5xl">
+      <DraftRestoredNotice restoredAt={draft.restoredAt} onStartOver={startOver} startOverLabel={t('form.startOver', 'Start over')}
+        text={(time) => t('form.restored', 'Your unsaved entry from {{time}} is back.', { time })} />
 
       {(headerPending || headerError || usable.length === 0) && <div data-testid="stock-form-card" className="rounded-card border border-border bg-surface-canvas"><div className="p-4 sm:p-6">
       {headerPending && <ListState variant="loading" rows={4} frameTestId="stock-header-region" />}
@@ -542,7 +576,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
       />
       <UnsavedChangesDialog
         open={pendingLeave !== null}
-        onDiscard={() => { const pending = pendingLeave; setPendingLeave(null); pending?.leave(); }}
+        onDiscard={() => { const pending = pendingLeave; setPendingLeave(null); draft.clear(); pending?.leave(); }}
         onKeepEditing={() => { const pending = pendingLeave; setPendingLeave(null); pending?.stay(); }}
       />
       </div>

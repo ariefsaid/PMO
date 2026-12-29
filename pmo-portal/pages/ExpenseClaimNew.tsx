@@ -19,6 +19,9 @@ import { FileInput } from '@/src/components/blocks/FileInput';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
+import { FORM_DRAFTS } from '@/src/lib/formDraft/store';
+import { useFormDraft } from '@/src/lib/formDraft/useFormDraft';
+import { DraftRestoredNotice } from '@/src/components/blocks/form/DraftRestoredNotice';
 import { useExpenseClaimMutations, useExpenseClaims } from '@/src/hooks/useExpenseClaims';
 import { useExpenseCapture } from '@/src/hooks/useExpenseCapture';
 import { useImprestProcurementLimit, useSetClaimFloat } from '@/src/hooks/useImprest';
@@ -49,6 +52,18 @@ import { DateField } from '@/src/components/blocks/fields';
 type DraftLine = { date: string; type: string; description: string; amount: string };
 const blankLine = (): DraftLine => ({ date: '', type: '', description: '', amount: '' });
 const lineStarted = (line: DraftLine) => Boolean(line.date || line.type || line.description || line.amount);
+/** The ids of the last save, reused only while the claim still reads the same: a retry after a lost answer is the same claim. */
+interface SaveAttempt { claimId: string; lineId: string | null; content: string }
+/** What the device keeps of an unsaved claim (#3570). The receipt file is not part of it. */
+interface ClaimDraft {
+  title: string; titleEdited: boolean; projectId: string; category: string; categoryEdited: boolean; purpose: string;
+  advanceId: string; pickedAdvance: ComboboxOption | null; floatId: string; attribution: CostAttribution; lines: DraftLine[]; attempt: SaveAttempt | null;
+}
+const isClaimDraft = (d: unknown): d is ClaimDraft => {
+  const x = d as Partial<ClaimDraft> | null;
+  return !!x && [x.title, x.projectId, x.category, x.purpose, x.advanceId, x.floatId].every((v) => typeof v === 'string') && !!x.attribution
+    && Array.isArray(x.lines) && x.lines.every((l) => !!l && [l.date, l.type, l.description, l.amount].every((v) => typeof v === 'string'));
+};
 // Date · type · description · amount · remove: one small grid inside the 880px form.
 const LINE_GRID = 'grid grid-cols-[9rem_11.5rem_minmax(0,1fr)_8.5rem_2.75rem] gap-x-2';
 
@@ -60,7 +75,8 @@ const ExpenseClaimNew: React.FC = () => {
   const { toast } = useToast();
   const may = usePermission();
   const canCreate = may('create', 'expenseClaim');
-  const currentUserId = useAuth().currentUser?.id;
+  const auth = useAuth();
+  const currentUserId = auth.currentUser?.id;
   // Every claim of the caller, not only the newest 200: an older project still gets its category suggestion.
   const { data: ownRecords } = useExpenseClaims({ claimantId: currentUserId, kind: 'claim' }, { every: true });
   const capture = useExpenseCapture();
@@ -96,6 +112,21 @@ const ExpenseClaimNew: React.FC = () => {
   const [submitted, setSubmitted] = useState(false);
   const [blockedLeave, setBlockedLeave] = useState<(() => void) | null>(null);
   const dirty = Boolean(attribution.workOrderId || attribution.disciplineId || title || advanceId || floatId || projectId || category || purpose || receipt || lines.some((line) => line.date || line.type || line.description || line.amount));
+  // An unsaved claim survives an interruption (#3570).
+  const [attempt, setAttempt] = useState<SaveAttempt | null>(null);
+  const applyDraft = (d: ClaimDraft | null) => {
+    setTitle(d?.title ?? ''); setTitleEdited(d?.titleEdited ?? false); setProjectId(d?.projectId ?? '');
+    setCategory(d?.category ?? ''); setCategoryEdited(d?.categoryEdited ?? false); setPurpose(d?.purpose ?? '');
+    setAdvanceId(d?.advanceId ?? ''); setPickedAdvance(d?.pickedAdvance ?? null); setFloatId(d?.floatId ?? ''); setAttribution(d?.attribution ?? NO_ATTRIBUTION);
+    setLines(d?.lines.length ? d.lines : [blankLine()]); setAttempt(d?.attempt ?? null);
+    setReceipt(null); setSubmitted(false); setError(null);
+  };
+  const worthKeeping = Boolean(attribution.workOrderId || attribution.disciplineId || title || advanceId || floatId || projectId || category || purpose || lines.some(lineStarted));
+  const draft = useFormDraft<ClaimDraft>({
+    who: auth, form: FORM_DRAFTS.expenseClaim, isDraft: isClaimDraft, apply: applyDraft,
+    value: worthKeeping ? { title, titleEdited, projectId, category, categoryEdited, purpose, advanceId, pickedAdvance: pickedAdvance && { value: pickedAdvance.value, label: pickedAdvance.label, sub: pickedAdvance.sub }, floatId, attribution, lines, attempt } : null,
+  });
+  const startOver = () => { draft.clear(); applyDraft(null); if (receiptInput.current) receiptInput.current.value = ''; };
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave) => setBlockedLeave(() => leave) });
   const categoryPrecedents = useMemo(() => {
     const newestByProject = new Map<string, { budgetCategory: BudgetCategory; sourceTitle: string }>();
@@ -165,13 +196,19 @@ const ExpenseClaimNew: React.FC = () => {
     setError(null); setSaving(mode);
     const header = { kind: 'claim' as const, title: title.trim(), projectId: projectId || null, budgetCategory: (category || null) as BudgetCategory | null, purpose: purpose.trim() || null, advanceId: advanceId || null };
     let createdClaimId: string | null = null;
+    const firstLine = lineInputs[0] ?? null;
+    const content = JSON.stringify([header, lineInputs]);
+    const ids = attempt?.content === content ? attempt : { claimId: crypto.randomUUID(), lineId: firstLine ? crypto.randomUUID() : null, content };
+    setAttempt(ids);
     try {
-      const firstLine = lineInputs[0] ?? null;
       const claimId = await capture.capture({
         header,
         firstLine,
         additionalLines: firstLine ? lineInputs.slice(1) : lineInputs,
         receiptFile: receipt,
+        claimId: ids.claimId,
+        lineId: ids.lineId,
+        onDraftSaved: draft.clear,
       });
       createdClaimId = claimId;
       if (chargedFloatId) {
@@ -226,6 +263,8 @@ const ExpenseClaimNew: React.FC = () => {
 
   return <CreateShell title={t('expenses.form.claimTitle', 'New expense claim')} backLabel={t('expenses.title', 'Expenses')} onBack={() => guardLeave(() => navigate('/expenses'))}>
     <FormErrorStrip className="mb-3">{error || undefined}</FormErrorStrip>
+    <DraftRestoredNotice restoredAt={draft.restoredAt} onStartOver={startOver} startOverLabel={t('expenseClaims:new.startOver', 'Start over')}
+      text={(time) => t('expenseClaims:new.restored', 'Your unsaved claim from {{time}} is back.', { time })} />
     <form className="w-full" onKeyDown={preventImplicitApproval} onSubmit={(event) => { event.preventDefault(); if (!busy && !barReason) void save(event, 'submit'); }} noValidate>
       <Card><CardPad className="space-y-6">
       <PostingReadinessNote />
@@ -368,7 +407,7 @@ const ExpenseClaimNew: React.FC = () => {
         }
       />
     </form>
-    <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); leave?.(); }} />
+    <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); draft.clear(); leave?.(); }} />
   </CreateShell>;
 };
 export default ExpenseClaimNew;

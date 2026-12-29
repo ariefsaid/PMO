@@ -8,20 +8,18 @@ import { USER_DIRECTORY_PAGE_SIZE } from '@/src/lib/db/adminUsers';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from '@/src/lib/features';
 import { orderProjectList, type ProjectListHealth } from '@/src/lib/projects/projectListOrder';
-import { repositories } from '@/src/lib/repositories';
-import { preloadRepository } from '@/src/lib/repositories/lazyRepository';
 import type { IntegrationBinding } from '@/src/lib/repositories/types';
 import { projectListHealthQuery } from './projectListHealth';
 import { PROJECT_LIST_PAGE_SIZE, projectsDeliverySummaryQuery, projectsMoneyCollectionQuery } from './projectListRows';
 import { orgSwitchQuery } from './useOrgSwitch';
 import { certificateViewQuery, incidentQuery, incomingPaymentQuery, meetingQuery, procurementDetailQuery, quantityChangeQuery, salesInvoiceQuery, siteReportQuery, subjectDocumentsQuery } from './recordDetails';
 import { companyOptionsQuery } from './useDirectories';
-import { calendarTasksQuery, orgProfilesQuery, taskQuery } from './useTasks';
+import { calendarPhasesQuery, calendarTasksQuery, orgProfilesQuery, taskQuery } from './useTasks';
 import { erpPurchasesQuery, incomingPaymentsQuery, projectConsumptionQuery, salesInvoicesQuery } from './projectArea';
-import { projectMilestoneDatesQuery, projectPickerQuery, projectsQuery } from './useProjects';
+import { projectPickerQuery, projectsQuery } from './useProjects';
 import { salesPipelineQuery } from './useDashboard';
 import { timesheetReviewQuery } from './useTimesheets';
-import { companyQuery, contactMeetingsQuery, contactQuery, contactsByCompanyQuery, expenseClaimLinesQuery, expenseClaimQuery, expiringDocumentsQuery, userViewQuery } from './recordDetails';
+import { companyActivitiesQuery, companyQuery, contactActivitiesQuery, contactMeetingsQuery, contactQuery, contactsByCompanyQuery, expenseClaimLinesQuery, expenseClaimQuery, expiringDocumentsQuery, userViewQuery } from './recordDetails';
 import { STOCK_DOCUMENTS_PAGE_SIZE, STOCK_LEDGER_PAGE_SIZE, readStockItemTags, stockAtRiskQuery, stockBelowReorderQuery, stockDocumentQuery, stockDocumentsQuery, stockItemQuantitiesQuery, stockItemsAllQuery, stockItemsPageQuery, stockLedgerQuery, stockMaterialCategoriesQuery, stockUnitsQuery, stockWarehousesQuery } from './stockReads';
 import { billingBoardQuery, billingPlanCandidatesQuery, billingPlanSettingsQuery, journalLedgerSetupQuery, journalsQuery, managementPackQuery, vendorInvoicedProcurementsQuery, workInHandQuery } from './financeReads';
 import { equipmentAllocationsQuery, equipmentAssetPagesQuery, equipmentAssetQuery, equipmentCostingQuery, equipmentUsageTotalsQuery, rentalTermHistoryQuery } from './equipmentReads';
@@ -82,18 +80,13 @@ export const PAGES: Record<string, Page> = {
   '/calendar': {
     reads: async ({ params, client, identity, start }) => {
       const { orgId } = identity;
-      const pickerKey = projectPickerQuery(orgId).queryKey;
-      // The phases follow the project list. Their code loads now, so they start before the page draws (#3785).
-      preloadRepository(repositories.milestone);
-      const picker = client.getQueryData(projectKeys.all(orgId)) ? undefined : start(projectPickerQuery(orgId));
+      if (!client.getQueryData(projectKeys.all(orgId))) void start(projectPickerQuery(orgId));
       const [{ loadWindowFor, localeWeekStart, parseWorkDate }, { getDateFnsLocale }] = await Promise.all([import('@/src/lib/calendar/workCalendar'), import('@/src/lib/locale/dateFnsLocale')]);
       if (!identity.isCurrent()) return;
       // Every view and filter of the page loads the month grid of its day.
       const range = loadWindowFor(parseWorkDate(params.get('date')) ?? orgDayDate(), localeWeekStart(getDateFnsLocale()));
       void start(calendarTasksQuery(orgId, range));
-      await picker;
-      const ids = client.getQueryData<{ id: string }[]>(pickerKey)?.map((row) => row.id);
-      if (ids?.length && identity.isCurrent()) void start(projectMilestoneDatesQuery(orgId, ids, range));
+      void start(calendarPhasesQuery(orgId, range));
     },
   },
   '/finance/reports': {
@@ -332,7 +325,7 @@ export const PAGES: Record<string, Page> = {
 };
 
 /** A record page's first reads, by the start of its address. The reads carry the record's id from the address. */
-export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: (id: string, context: Parameters<PageReads>[0]) => void }> = {
+export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAULT; reads: (id: string, context: Parameters<PageReads>[0], tab?: string) => void }> = {
   '/equipment/assets/': {
     reads: (assetId, { client, identity, start, may }) => {
       const { orgId } = identity;
@@ -374,10 +367,12 @@ export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAUL
   '/companies/': {
     feature: 'crm',
     // The company's projects and purchases carry prices, so the page starts those itself.
-    reads: (id, { identity: { orgId }, start, may }) => {
+    reads: (id, { identity: { orgId }, start, may }, tab = 'overview') => {
       if (!may('view', 'company')) return;
       void start(companyQuery(orgId, id));
       void start(contactsByCompanyQuery(orgId, id));
+      // Only the overview shows the activity.
+      if (tab === 'overview') void start(firstPage(companyActivitiesQuery(orgId, id)));
     },
   },
   '/contacts/': {
@@ -386,6 +381,7 @@ export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAUL
       if (!may('view', 'contact')) return;
       void start(contactQuery(orgId, id));
       void start(firstPage(contactMeetingsQuery(orgId, id)));
+      void start(firstPage(contactActivitiesQuery(orgId, id)));
     },
   },
   '/views/': {
@@ -419,9 +415,10 @@ export const RECORDS: Record<string, { feature?: keyof typeof FEATURE_ENV_DEFAUL
 function recordPage(path: string): Page | undefined {
   const base = Object.keys(RECORDS).find((start) => path.startsWith(start));
   if (!base) return undefined;
+  const [segment, tab] = path.slice(base.length).split('/');
   let id: string;
-  try { id = decodeURIComponent(path.slice(base.length).split('/')[0]); } catch { return undefined; }
-  return { feature: RECORDS[base].feature, reads: (context) => RECORDS[base].reads(id, context) };
+  try { id = decodeURIComponent(segment); } catch { return undefined; }
+  return { feature: RECORDS[base].feature, reads: (context) => RECORDS[base].reads(id, context, tab || undefined) };
 }
 
 export async function startPageFirstReads(client: QueryClient, identity: FirstReadIdentity, path: string, start: Start, params = new URLSearchParams()): Promise<void> {

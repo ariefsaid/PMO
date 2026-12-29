@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -74,6 +74,17 @@ describe('ErpPurchasesSection', () => {
     renderSection();
     expect(screen.getByLabelText(/Unpaid by age · IDR/)).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('#2044 the aging figures share one help, so they take one tab stop, and the keyboard still reaches it', async () => {
+    both({ data: [row({ name: 'PINV-LINKED', outstanding: 300, grandTotal: 300, procurementId: 'x', linkId: 'l1' })] });
+    renderSection();
+    const aging = screen.getByLabelText(/Unpaid by age · IDR/);
+    const stops = aging.querySelectorAll<HTMLElement>('[tabindex="0"]');
+    expect(stops).toHaveLength(1);
+    expect(within(aging).getByText('Unpaid total').nextElementSibling).toContainElement(stops[0]);
+    act(() => stops[0].focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Outstanding supplier invoice balances in IDR');
   });
 
   it('without link rights the documents are listed read-only', () => {

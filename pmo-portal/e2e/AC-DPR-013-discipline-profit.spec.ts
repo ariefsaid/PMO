@@ -109,7 +109,8 @@ test('AC-DPR-013 the project tab shows revenue next to cost and margin per disci
     // The contract lines live on the Contract tab; the profit panel is on the Work order tab (walk M9).
     await page.getByRole('tab', { name: 'Contract' }).click();
     await page.getByRole('button', { name: 'Edit lines' }).click();
-    await page.getByRole('dialog').getByRole('row', { name: /Tagged line/ }).getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('dialog').getByRole('row', { name: /Tagged line/ }).getByRole('button', { name: /actions/i }).click();
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     const picker = page.getByRole('combobox', { name: 'Discipline (for profit per discipline)' });
     await expect(picker).toBeVisible();
     await shots(page, picker, 'contract-line-discipline-picker');

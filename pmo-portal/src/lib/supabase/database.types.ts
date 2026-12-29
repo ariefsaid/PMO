@@ -32362,6 +32362,7 @@ export type Database = {
         }
         Returns: number
       }
+      calendar_phases: { Args: { p_from: string; p_to: string }; Returns: Json }
       calendar_tasks: {
         Args: { p_from: string; p_project_id?: string; p_to: string }
         Returns: Json
@@ -40163,6 +40164,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      save_procurement_line_planning: {
+        Args: { p_attribution?: Json; p_order?: Json; p_planning: Json }
+        Returns: boolean
       }
       save_scheduled_report: {
         Args: {

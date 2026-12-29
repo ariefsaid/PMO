@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
+import { can } from '@/src/auth/policy';
 import { usePermission } from '@/src/auth/usePermission';
 import { useHomeLayout } from '@/src/hooks/useHomeLayout';
 import { usePMDashboardProjects } from '@/src/hooks/useDashboard';
@@ -83,7 +84,7 @@ export const PMDashboard: React.FC = () => {
   const projectIds = useMemo(() => new Set(projects.map((project) => project.id)), [projects]);
   const assignedProjectIds = useMemo(() => new Set((projectsQuery.data ?? []).map((project) => project.id)), [projectsQuery.data]);
   const procurementsAwaiting = useMemo(
-    () => pendingProcurementApprovals(procurementsQuery.data, userId, realRole === 'Admin')
+    () => pendingProcurementApprovals(procurementsQuery.data, userId, can('decide', 'procurement', { realRole }))
       .filter((procurement) => procurement.project_id !== null && projectIds.has(procurement.project_id)),
     [procurementsQuery.data, projectIds, realRole, userId],
   );

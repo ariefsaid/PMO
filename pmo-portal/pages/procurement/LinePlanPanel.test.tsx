@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   planningOn: false,
   categories: [] as { id: string; name: string; archived_at: string | null }[],
   setLine: vi.fn(),
+  saveBatch: vi.fn(),
   required: { data: false as boolean | undefined, isPending: false, isError: false, refetch: vi.fn() },
   header: { data: null as string | null | undefined, isPending: false, isError: false, refetch: vi.fn() },
   setNeededBy: vi.fn(),
@@ -17,7 +18,7 @@ vi.mock('@/src/hooks/usePurchaseLinePlanning', () => ({
   useLinePlanningEnabled: () => h.planningOn,
   useLineCategories: () => ({ data: h.categories }),
 }));
-vi.mock('@/src/lib/db/procurementLinePlanning', () => ({ setProcurementLinePlanning: h.setLine }));
+vi.mock('@/src/lib/db/procurementLinePlanning', () => ({ setProcurementLinePlanning: h.setLine, saveProcurementLinePlanning: h.saveBatch }));
 vi.mock('@/src/hooks/usePoNeededBy', () => ({ usePoNeededByRequired: () => h.required, useProcurementNeededBy: () => h.header }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { procurement: { setNeededBy: h.setNeededBy } } }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => h.orders() }));
@@ -53,6 +54,8 @@ beforeEach(() => {
   h.header = { data: null, isPending: false, isError: false, refetch: vi.fn() };
   h.orders.mockReturnValue({ data: ORDERS, isLoading: false, isError: false, refetch: vi.fn() });
   h.setLine.mockResolvedValue(undefined);
+  // The one-call save is not there by default, so the tests below that name the single writes prove the fallback.
+  h.saveBatch.mockResolvedValue(false);
   h.setNeededBy.mockResolvedValue(undefined);
   h.setAttribution.mockResolvedValue(1);
 });
@@ -195,5 +198,69 @@ describe('LinePlanPanel: when and for what each line is needed, in one table', (
     renderPanel({ items: ITEMS.map((i) => ({ ...i, work_order_id: null, discipline_id: null })) });
     expect(screen.getByTestId('line-work-orders-empty')).toHaveTextContent('A project manager adds them');
     expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  describe('#2996 one call, one result', () => {
+    const changeAll = async () => {
+      h.planningOn = true;
+      h.required.data = true;
+      renderPanel();
+      await userEvent.selectOptions(within(rowOf('Cable')).getByRole('combobox', { name: 'Line category' }), 'c1');
+      await userEvent.type(screen.getByLabelText('Order needed by'), '2026-12-31');
+      await userEvent.tab();
+      await pickOption(screen.getByRole('combobox', { name: 'Work order for Cable' }), 'WO-1');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    };
+    const noSingleWrite = () => {
+      expect(h.setLine).not.toHaveBeenCalled();
+      expect(h.setNeededBy).not.toHaveBeenCalled();
+      expect(h.setAttribution).not.toHaveBeenCalled();
+    };
+
+    it('sends the changed categories, dates and work orders together and says Saved once', async () => {
+      h.saveBatch.mockResolvedValue(true);
+      await changeAll();
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      expect(h.saveBatch).toHaveBeenCalledTimes(1);
+      expect(h.saveBatch).toHaveBeenCalledWith({
+        planning: [{ itemId: 'l1', categoryId: 'c1', neededBy: null }],
+        order: { procurementId: 'p1', neededBy: '2026-12-31', lines: [] },
+        attribution: [{ itemId: 'l1', workOrderId: 'w1', disciplineId: null }],
+      });
+      noSingleWrite();
+    });
+
+    it('a refusal says nothing was saved, with the reason, and no single write follows', async () => {
+      h.saveBatch.mockRejectedValue(Object.assign(new Error('Category is not available'), { code: '42501' }));
+      await changeAll();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was saved. Category is not available');
+      expect(screen.queryByText('Saved')).toBeNull();
+      noSingleWrite();
+    });
+
+    it('a lost answer is not confirmed: it never claims that nothing was saved', async () => {
+      h.saveBatch.mockRejectedValue(new Error('Failed to fetch'));
+      await changeAll();
+      const error = await screen.findByRole('alert');
+      expect(error).toHaveTextContent('Saved: None. Save not confirmed: Cable (category and line date); Order and line dates: Cable, Pipe; Cable (work order and discipline). Not attempted: None.');
+      expect(error).not.toHaveTextContent('Nothing was saved');
+      noSingleWrite();
+    });
+
+    it('without the function the single writes run as before', async () => {
+      await changeAll();
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      expect(h.setLine).toHaveBeenCalledWith('l1', 'c1', null);
+      expect(h.setNeededBy).toHaveBeenCalledTimes(1);
+      expect(h.setAttribution).toHaveBeenCalledTimes(1);
+    });
+
+    it('a save with nothing changed makes no call', async () => {
+      h.planningOn = true;
+      renderPanel();
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+      expect(h.saveBatch).not.toHaveBeenCalled();
+    });
   });
 });

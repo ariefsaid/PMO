@@ -4,7 +4,7 @@ const h = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 import {
   getPurchaseLinePlanning, setPurchaseLinePlanning, savePurchaseLineCategory, archivePurchaseLineCategory,
-  setProcurementLinePlanning, listPurchaseLineCategories,
+  setProcurementLinePlanning, listPurchaseLineCategories, saveProcurementLinePlanning,
 } from './procurementLinePlanning';
 
 const ITEM = '26960000-0000-4000-8000-000000000020';
@@ -54,5 +54,36 @@ describe('AC-PLP-008 line planning data seam', () => {
     h.from.mockReturnValue({ select: vi.fn().mockReturnValue(query) });
     expect(await listPurchaseLineCategories({ activeOnly: true })).toEqual([{ id: CAT, name: 'Site' }]);
     expect(is).toHaveBeenCalledWith('archived_at', null);
+  });
+
+  it('#2996 sends the whole batch in one call, nulls included', async () => {
+    h.rpc.mockResolvedValue({ data: true, error: null });
+    await expect(saveProcurementLinePlanning({
+      planning: [{ itemId: ITEM, categoryId: CAT, neededBy: null }],
+      order: { procurementId: ITEM, neededBy: '2026-12-31', lines: [{ itemId: ITEM, neededBy: null }] },
+      attribution: [{ itemId: ITEM, workOrderId: CAT, disciplineId: null }],
+    })).resolves.toBe(true);
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+    expect(h.rpc).toHaveBeenCalledWith('save_procurement_line_planning', {
+      p_planning: [{ item_id: ITEM, category_id: CAT, needed_by: null }],
+      p_order: { procurement_id: ITEM, needed_by: '2026-12-31', lines: [{ item_id: ITEM, needed_by: null }] },
+      p_attribution: [{ item_id: ITEM, work_order_id: CAT, discipline_id: null }],
+    });
+    await saveProcurementLinePlanning({ planning: [], order: null, attribution: [] });
+    expect(h.rpc).toHaveBeenLastCalledWith('save_procurement_line_planning', { p_planning: [], p_order: null, p_attribution: [] });
+  });
+
+  it('#2996 answers false only when the database does not have the function; a refusal is thrown', async () => {
+    const empty = { planning: [], order: null, attribution: [] };
+    h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'Could not find the function in the schema cache', code: 'PGRST202' } });
+    await expect(saveProcurementLinePlanning(empty)).resolves.toBe(false);
+    h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'Category is not available', code: '42501' } });
+    await expect(saveProcurementLinePlanning(empty)).rejects.toMatchObject({ message: 'Category is not available', code: '42501' });
+  });
+
+  it('#2996 rejects a bad id or date in the batch before any call', async () => {
+    await expect(saveProcurementLinePlanning({ planning: [{ itemId: 'nope', categoryId: null, neededBy: null }], order: null, attribution: [] })).rejects.toThrow('Invalid line planning id');
+    await expect(saveProcurementLinePlanning({ planning: [{ itemId: ITEM, categoryId: null, neededBy: '31/12/2026' }], order: null, attribution: [] })).rejects.toThrow('YYYY-MM-DD');
+    expect(h.rpc).not.toHaveBeenCalled();
   });
 });

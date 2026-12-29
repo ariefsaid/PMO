@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { contactsPageQuery } from '@/src/lib/routeQueries/useDirectories';
-import { contactMeetingsQuery, contactQuery, contactsByCompanyQuery } from '@/src/lib/routeQueries/recordDetails';
+import { companyActivitiesQuery, contactActivitiesQuery, contactMeetingsQuery, contactQuery, contactsByCompanyQuery } from '@/src/lib/routeQueries/recordDetails';
 import type { ContactDirectoryPage, ContactRow, ContactInput } from '@/src/lib/db/contacts';
 import type {
   CrmActivityRow,
@@ -129,14 +129,11 @@ export function useContactsByCompany(companyId: string | null | undefined) {
  * pages would skip or repeat a row), so a new activity lands on top.
  */
 function useActivityPages(
-  queryKey: unknown[],
+  query: ReturnType<typeof contactActivitiesQuery> | ReturnType<typeof companyActivitiesQuery>,
   enabled: boolean,
-  fetchPage: (cursor: ActivityCursor | null) => Promise<ActivityPage>,
 ) {
-  return useInfiniteQuery<ActivityPage, Error, CrmActivityRow[], unknown[], ActivityCursor | null>({
-    queryKey,
-    initialPageParam: null,
-    queryFn: ({ pageParam }) => fetchPage(pageParam),
+  return useInfiniteQuery<ActivityPage, Error, CrmActivityRow[], readonly unknown[], ActivityCursor | null>({
+    ...query,
     getNextPageParam: (last) => last.nextCursor,
     select: (d) => d.pages.flatMap((p) => p.rows),
     enabled,
@@ -147,11 +144,7 @@ function useActivityPages(
 export function useContactActivities(contactId: string | null | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
-  return useActivityPages(
-    ['crm-activities', orgId, contactId],
-    Boolean(orgId && contactId),
-    (cursor) => repositories.contact.listActivitiesPage(contactId as string, cursor),
-  );
+  return useActivityPages(contactActivitiesQuery(orgId, contactId), Boolean(orgId && contactId));
 }
 
 /**
@@ -182,11 +175,7 @@ export function useContactMeetings(contactId: string | null | undefined) {
 export function useCompanyActivities(companyId: string | undefined) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
-  return useActivityPages(
-    ['crm-activities', 'by-company', orgId, companyId],
-    Boolean(orgId && companyId),
-    (cursor) => repositories.contact.listActivitiesForCompanyPage(companyId as string, cursor),
-  );
+  return useActivityPages(companyActivitiesQuery(orgId, companyId), Boolean(orgId && companyId));
 }
 
 export interface UpdateContactArgs {

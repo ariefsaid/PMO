@@ -199,12 +199,12 @@ describe('NotificationBell', () => {
     const bell = await screen.findByRole('button', { name: /notifications/i });
 
     fireEvent.click(bell, { detail: 0 });
-    const keyboardPopup = (await screen.findByText(/no notifications/i)).closest('.menu-pop-anim');
+    const keyboardPopup = (await screen.findByText(/no notifications/i)).closest('[data-slot="popover-content"]');
     expect(keyboardPopup).toHaveAttribute('data-instant');
 
     fireEvent.click(bell, { detail: 1 }); // close
     fireEvent.click(bell, { detail: 1 }); // reopen with a pointer
-    const pointerPopup = (await screen.findByText(/no notifications/i)).closest('.menu-pop-anim');
+    const pointerPopup = (await screen.findByText(/no notifications/i)).closest('[data-slot="popover-content"]');
     expect(pointerPopup).not.toHaveAttribute('data-instant');
   });
 
@@ -452,6 +452,44 @@ describe('NotificationBell', () => {
     expect(bell).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByRole('list', { name: /notifications/i })).toBeInTheDocument();
+  });
+
+  it('#2044 Escape from inside the inbox returns the focus to the bell', async () => {
+    listNotifications.mockResolvedValue([row()]);
+    renderBell();
+    const bell = await screen.findByRole('button', { name: /notifications/i });
+    bell.focus();
+    await userEvent.keyboard('{Enter}');
+    const item = await screen.findByRole('button', { name: /automation finished/i });
+    await userEvent.tab();
+    expect(item).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Notifications inbox' })).not.toBeInTheDocument());
+    expect(bell).toHaveFocus();
+    expect(bell).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('a second press on the bell closes the inbox, and so does Escape while the bell has the focus', async () => {
+    renderBell();
+    const bell = await screen.findByRole('button', { name: /notifications/i });
+    const inbox = () => screen.queryByRole('group', { name: 'Notifications inbox' });
+    await userEvent.click(bell);
+    await screen.findByRole('group', { name: 'Notifications inbox' });
+    await userEvent.click(bell);
+    await waitFor(() => expect(inbox()).not.toBeInTheDocument());
+    await userEvent.click(bell);
+    await screen.findByRole('group', { name: 'Notifications inbox' });
+    act(() => bell.focus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(inbox()).not.toBeInTheDocument());
+  });
+
+  it('#2044 a press outside closes the inbox', async () => {
+    render(<MemoryRouter><NotificationBell /><p>Elsewhere</p></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /notifications/i }));
+    expect(await screen.findByRole('group', { name: 'Notifications inbox' })).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Elsewhere'));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Notifications inbox' })).not.toBeInTheDocument());
   });
 
   it('AC-EXP-065 selecting an expense-claim hand-off opens the claim', async () => {

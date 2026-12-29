@@ -28,6 +28,7 @@ import { RecordShell } from '@/src/components/templates/RecordShell';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { Dialog, DialogPopup, DialogPortal } from '@/src/components/shadcn/dialog';
 import { Combobox, TextArea } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
@@ -43,7 +44,7 @@ import { useErpItemOptions } from '@/src/hooks/useErpItemOptions';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
-import { listsOwnProjectsOnly } from '@/src/auth/policy';
+import { can, isDeliveryRole, listsOwnProjectsOnly } from '@/src/auth/policy';
 import RentalCheckHistory from './equipment/RentalCheckHistory';
 import RentalPanel from '@/src/components/procurement/RentalPanel';
 import { mayDecideRoutedApproval, approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
@@ -272,6 +273,7 @@ const ProcurementDetails: React.FC = () => {
   // there is no archive/delete (Cancel is a lifecycle transition, in the action zone).
   const [headerEditOpen, setHeaderEditOpen] = useState(false);
   const [vendorPickerOpen, setVendorPickerOpen] = useState(false);
+  const [vendorDialogHost, setVendorDialogHost] = useState<HTMLElement | null>(null);
   // The supplier list serves the quotes tab, the open supplier picker and the open withholding form; no other view reads it.
   const vendorQuery = useVendorOptions({ enabled: tab === 'quotes' || vendorPickerOpen || Boolean(withholding.recordInvoice) });
   const { data: vendorOptions } = vendorQuery;
@@ -308,7 +310,7 @@ const ProcurementDetails: React.FC = () => {
   const { setEntity } = useAgentContextPublisher();
   useLayoutEffect(() => {
     if (!detailQuery.data) return;
-    if (realRole === 'Engineer' && detailQuery.data.requested_by_id !== currentUser?.id) return;
+    if (isDeliveryRole(realRole) && detailQuery.data.requested_by_id !== currentUser?.id) return;
     if (ownProjectsOnly && detailQuery.data.project?.project_manager_id !== currentUser?.id) return;
     setEntity({ type: 'procurement_case', id: detailQuery.data.id, label: detailQuery.data.title });
     return () => setEntity(undefined);
@@ -508,7 +510,7 @@ const ProcurementDetails: React.FC = () => {
   // D8: sort so primary → outline/success → destructive (Cancel/Reject always last)
   // #803 (FR-APR-030/031/035): routing narrows who may decide. UX only — transition_procurement enforces.
   // 2895: the Billing Officer job role never decides a purchase, whatever the route says.
-  const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, realRole === 'Admin') && may('approve', 'procurement');
+  const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, can('decide', 'procurement', { realRole })) && may('approve', 'procurement');
   const routeNote =
     p.approvalRoute && !routeAllows && !isRequester
       ? approvalRouteNote(p.approvalRoute, p.budget_category, t)
@@ -1150,8 +1152,12 @@ const ProcurementDetails: React.FC = () => {
               itemsNet={itemsNetTotal(p.items)}
               gates={gates}
             /> : null}
-            {vendorPickerOpen && canSetVendor && (
-              <div role="dialog" aria-label={t('bupot.setVendor', 'Set supplier')} className="panel-card flex flex-wrap items-end gap-3 p-[var(--panel-inset)]">
+            {/* The library dialog, drawn in its place in the tab: the record behind it stays readable, so it is not modal. */}
+            <div ref={setVendorDialogHost} className="empty:hidden" />
+            <Dialog open={vendorPickerOpen && canSetVendor} onOpenChange={setVendorPickerOpen} modal={false} disablePointerDismissal>
+              <DialogPortal container={vendorDialogHost}>
+              <DialogPopup aria-label={t('bupot.setVendor', 'Set supplier')}>
+              <PanelCard><div className="flex flex-wrap items-end gap-3">
                 <Combobox searchSurface="vendor-picker" module="procurement"
                   label={t('bupot.vendor', 'Supplier')}
                   noun={t('bupot.vendor', 'Supplier').toLowerCase()}
@@ -1189,8 +1195,10 @@ const ProcurementDetails: React.FC = () => {
                   }}
                 >{t('bupot.saveVendor', 'Save supplier')}</Button>
                 <Button variant="outline" size="sm" onClick={() => setVendorPickerOpen(false)}>{t('bupot.cancelSetVendor', 'Cancel')}</Button>
-              </div>
-            )}
+              </div></PanelCard>
+              </DialogPopup>
+              </DialogPortal>
+            </Dialog>
             {(afterFirstData || Boolean(location.hash)) && <>
               {!isEngineer && <LinkedErpDocuments procurementId={p.id} />}
               {!isEngineer && <AttachedJournalLines procurementId={p.id} projectId={p.project_id} />}
@@ -1258,7 +1266,7 @@ const ProcurementDetails: React.FC = () => {
       />}
 
       {payDialog?.kind === 'match' && <BillMatchDrawer invoiceId={payDialog.billId} billLabel={payDialog.label} rental={p.rental_from != null} requestedById={p.requested_by_id} onClose={() => setPayDialog(null)} />}
-      {payDialog?.kind === 'lines' && <MatchLinesEditor kind="bill" targetId={payDialog.billId} procurementId={p.id} label={payDialog.label} onClose={() => setPayDialog(null)} />}
+      {payDialog?.kind === 'lines' && <MatchLinesEditor kind="bill" targetId={payDialog.billId} procurementId={p.id} label={payDialog.label} prefillFromOrder={payGate.noOtherBillHasLines(payDialog.billId)} onClose={() => setPayDialog(null)} />}
 
       {linkDialogOpen && <Suspense fallback={null}><LinkErpDocumentsDialog
         docs={(erpOrphanQuery.data ?? []) as ErpPurchaseRow[]}
