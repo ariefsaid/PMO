@@ -7,6 +7,7 @@ import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { useAfterDraw } from '@/src/hooks/useAfterDraw';
 import { formatDay, formatNumberExact, formatTableMoney, formatUtcMonthYear } from '@/src/lib/format';
 import type { ProgressClaimWithInvoice } from '@/src/lib/db/progressBilling';
 import { claimNet } from '@/src/lib/progressBilling';
@@ -59,6 +60,8 @@ const WorkOrdersClaimsCard: React.FC<{
   onWithdrawClaim,
 }) => {
   const { t } = useTranslation('project');
+  // The card's buttons show first; the table is drawn right after them (#3512).
+  const tableReady = useAfterDraw(visible);
   if (!visible) return null;
   const money = (value: number) => formatTableMoney(value, currency) ?? String(value);
   const emptySub = revenueMode === 'erp'
@@ -120,7 +123,7 @@ const WorkOrdersClaimsCard: React.FC<{
         </p>}
         {!claimsRead.isPending && !claimsRead.isError && claimRows.length === 0 ? <ListState variant="empty" quiet
           title={t('projectDetail.billing.claims.empty', 'No billing claims yet')}
-          sub={emptySub} /> : <DataTable<ProgressClaimWithInvoice>
+          sub={emptySub} /> : !tableReady ? <ListState variant="loading" shape="table" rows={6} /> : <DataTable<ProgressClaimWithInvoice>
           embedded
           rows={claimRows}
           columns={projectClaimColumns}

@@ -4,6 +4,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { DataTable, type Column } from '@/src/components/templates/table';
 import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { useBillingReconciliation } from '@/src/hooks/useBillingStages';
+import { useAfterDraw } from '@/src/hooks/useAfterDraw';
 import { useClampPage } from '@/src/hooks/usePageParam';
 import { RECONCILIATION_PAGE_SIZE, type ReconciliationRow } from '@/src/lib/db/billingStages';
 import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
@@ -19,6 +20,8 @@ export const BillingReconciliation: React.FC<{ projectId: string; workOrderId: s
   // The shared pager counts pages from 1.
   const setPage = React.useCallback((next: number) => setPaging({ scope, page: next - 1 }), [scope]);
   useClampPage(page + 1, total, RECONCILIATION_PAGE_SIZE, setPage);
+  // Its table is the lowest and widest of the section, so it is drawn after what stands above it (#3512).
+  const tableReady = useAfterDraw(!query.isPending, true);
   const title = t('projectDetail.billing.reconciliation.title', 'Billing reconciliation');
   const statusLabels = { unbilled: t('projectDetail.billing.reconciliation.statusUnbilled', 'Unbilled'), partly_billed: t('projectDetail.billing.reconciliation.statusPartly', 'Partly billed'), fully_billed: t('projectDetail.billing.reconciliation.statusFully', 'Fully billed'), surplus: t('projectDetail.billing.reconciliation.statusSurplus', 'Surplus') };
   const quantity = (value: number | null) => value === null ? t('projectDetail.billing.reconciliation.unknown', 'Unknown') : formatNumberExact(value);
@@ -40,7 +43,7 @@ export const BillingReconciliation: React.FC<{ projectId: string; workOrderId: s
   ];
   return <section className={workOrderId ? 'border-t border-border p-4' : 'panel-card min-w-0 p-[var(--panel-inset)]'} aria-label={title}>
     <h3 className="text-group font-semibold">{title}</h3>
-    {query.isPending || query.isFetching ? <p className="mt-2 text-sm text-muted-foreground">{t('projectDetail.billing.reconciliation.loading', 'Loading reconciliation…')}</p>
+    {query.isPending || query.isFetching || (!tableReady && Boolean(query.data?.length)) ? <p className="mt-2 text-sm text-muted-foreground">{t('projectDetail.billing.reconciliation.loading', 'Loading reconciliation…')}</p>
       : query.isError ? <div role="alert" className="mt-2 text-sm"><p>{t('projectDetail.billing.reconciliation.error', 'Reconciliation could not be loaded.')}</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>{t('projectDetail.billing.stages.retry', 'Retry')}</Button></div>
       : <div className="mt-3 min-w-0">
         {!query.data?.length ? <p className="text-sm text-muted-foreground">{t('projectDetail.billing.reconciliation.empty', 'No contract items to reconcile.')}</p> :

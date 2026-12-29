@@ -6,6 +6,7 @@ import {
   type DocStatus,
 } from '@/src/lib/repositories';
 import type { DocumentRegisterPage, DocumentRegisterPageOptions } from '@/src/lib/repositories/types';
+import { projectDocumentsQuery } from '@/src/lib/routeQueries/projectArea';
 import { useAuth } from '@/src/auth/useAuth';
 import { AppError } from '@/src/lib/appError';
 import type { MicrosoftReferenceInput } from '@/src/lib/m365/reference';
@@ -20,8 +21,7 @@ export function useDocuments(projectId: string, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<ProjectDocumentRow[]>({
-    queryKey: ['project-documents', orgId, projectId],
-    queryFn: () => repositories.document.list(projectId),
+    ...projectDocumentsQuery(orgId, projectId),
     enabled: enabled && Boolean(orgId && projectId),
   });
 }

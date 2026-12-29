@@ -40,6 +40,8 @@ export interface EarlyIdentity {
   role: Role | null;
   profileRole: Role;
   builtInRoleKey?: string | null;
+  /** Part of the key of the project's orders read, so the early read and the page's own read are one. */
+  managerId?: string | null;
   token: string;
   invitePending: boolean;
   lightAccount?: boolean;

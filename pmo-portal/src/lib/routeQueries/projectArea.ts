@@ -88,6 +88,12 @@ export const projectOrdersTableQuery = (user: { orgId: string | undefined; id: s
 });
 
 /** The lower parts of the Contract section: the drawdown card and the customer orders' lines and acceptances. */
+/** The project's document register (the page's `useDocuments`). */
+export const projectDocumentsQuery = (orgId: string | undefined, projectId: string) => ({
+  queryKey: ['project-documents', orgId, projectId],
+  queryFn: () => repositories.document.list(projectId),
+});
+
 export const projectDrawdownQuery = (orgId: string | undefined, projectId: string) => ({
   queryKey: ['project-drawdown', orgId, projectId] as const,
   queryFn: () => repositories.workOrder.drawdown(projectId),
