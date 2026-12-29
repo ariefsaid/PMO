@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { isChunkLoadError } from './chunkReload';
+import { importWithRetry } from './chunkReload';
 
 /**
  * lazyWithPreload — `React.lazy` plus an idempotent `preload()` (#1834).
@@ -27,22 +27,6 @@ import { isChunkLoadError } from './chunkReload';
  * caller shares the same attempt, so only the last failure reaches the guard
  * or the error screen, which then offers a reload.
  */
-
-/** The waits before the first and the second retry of a failed download. */
-const RETRY_DELAYS_MS = [300, 900];
-
-/** Runs `load` again when its download fails. Any other failure is thrown at once: a repeat cannot repair it. */
-async function importWithRetry<M>(load: () => Promise<M>): Promise<M> {
-  for (const delay of RETRY_DELAYS_MS) {
-    try {
-      return await load();
-    } catch (error) {
-      if (!isChunkLoadError(error)) throw error;
-      await new Promise((resolve) => setTimeout(resolve, delay));
-    }
-  }
-  return load();
-}
 
 // The `any` props bound mirrors React.lazy's own signature (<T extends
 // ComponentType<any>>); anything stricter breaks variance for concrete
