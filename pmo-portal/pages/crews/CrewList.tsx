@@ -19,11 +19,15 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
-import { useCrewMembers, useCrewMutations, useCrewRoles, useCrewWorkers, useCrewWorkersByIds, useCrews } from '@/src/hooks/useCrews';
+import { useCrewAvailability, useCrewMembers, useCrewMutations, useCrewRoles, useCrewWorkers, useCrewWorkersByIds, useCrews } from '@/src/hooks/useCrews';
 import type { CrewKind, CrewMemberRow, CrewRow } from '@/src/lib/repositories/crews';
 import { formatDay } from '@/src/lib/format';
 import { offerablePeople } from '@/src/lib/assignablePeople';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { availabilityOf, availabilityState } from '@/src/lib/crewAvailability';
+import { AvailabilityUnknown, CrewBusy, NoPeoplePlaced } from '@/src/components/crews/CrewAvailability';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { useCrewErrorText } from './crewErrors';
 
 import { DataTable, SearchMini, type Column } from '@/src/components/templates/table';
@@ -317,6 +321,10 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
   const crews = useCrews();
   useEffect(() => { onCount?.(crews.isPending || crews.isError ? undefined : crews.data?.length); }, [onCount, crews.data, crews.isPending, crews.isError]);
   const users = useUsers();
+  // One read for every crew. The list does not wait for it: the two cells fill in when it answers.
+  const today = useOrgToday();
+  const availability = useCrewAvailability(today, today);
+  const { failed: availabilityFailed, retrying, retry } = availabilityState(availability);
   const { archiveCrew } = useCrewMutations();
   const [params, setParams] = useSearchParams();
   const [pageSize, setPageSize] = useState(50);
@@ -347,6 +355,20 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
     { key: 'code', header: t('crews:code', 'Code'), defaultHidden: true, cell: (c) => <span className="record-id">{c.code}</span>, sortValue: (c) => c.code, exportValue: (c) => c.code },
     { key: 'kind', header: t('crews:kind', 'Crew type'), size: 150, cell: (c) => (c.kind === 'vendor' ? t('crews:kindVendor', 'Vendor crew') : t('crews:kindOwn', 'Own staff')) },
     { key: 'controller', header: t('crews:controller', 'Field controller'), minSize: 190, cell: (c) => controllerName(c.field_controller_id) },
+    { key: 'people', header: t('crews:availability.peopleToday', 'People today'), kind: 'number', size: 120, keepWhenBlank: true,
+      sortValue: (c) => (availability.data ? availabilityOf(availability.data, c.id).people : null),
+      cell: (c) => {
+        if (!availability.data) return availabilityFailed ? '—' : <Skeleton aria-hidden className="h-4 w-6" />;
+        const { people } = availabilityOf(availability.data, c.id);
+        return people === 0 ? <span className="text-warning-foreground">0</span> : people;
+      } },
+    { key: 'workOrder', header: t('crews:availability.workOrderToday', 'Work order today'), minSize: 220, keepWhenBlank: true,
+      sortValue: (c) => { const busy = availability.data && availabilityOf(availability.data, c.id).busy; return busy ? `1 ${busy.name ?? ''}` : '0'; },
+      cell: (c) => {
+        if (!availability.data) return availabilityFailed ? <AvailabilityUnknown /> : <Skeleton aria-hidden className="h-4 w-32" />;
+        const { people, busy } = availabilityOf(availability.data, c.id);
+        return <span className="flex flex-wrap gap-x-2 whitespace-normal"><CrewBusy busy={busy} />{people === 0 && <NoPeoplePlaced />}</span>;
+      } },
   ];
   return (
     <>
@@ -354,6 +376,12 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
       {crews.isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!crews.isPending && crews.isError && (
         <ListState variant="error" title={t('crews:error', 'Crews could not be loaded.')} onRetry={() => void crews.refetch()} retryLabel={t('crews:retry', 'Retry')} />
+      )}
+      {availabilityFailed && allRows.length > 0 && (
+        <StatusNotice tone="warning" role="status" flow className="mb-3 flex flex-wrap items-center gap-3">
+          <span>{t('crews:availability.failed', 'Availability could not be loaded. Crews are listed without it.')}</span>
+          <Button variant="outline" size="sm" aria-disabled={retrying || undefined} aria-busy={retrying || undefined} onClick={retry}>{t('crews:retry', 'Retry')}</Button>
+        </StatusNotice>
       )}
       {!crews.isPending && !crews.isError && (
         <DataTable<CrewRow> rows={rows} columns={columns} showColumnChooser
