@@ -124,6 +124,12 @@ beforeEach(() => {
   reopenableData.length = 0;
 });
 
+/** #2083: the row action opens a confirmation; the write happens on its confirm button. */
+async function confirmReopen(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /re-open for correction/i }));
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Re-open week' }));
+}
+
 /** A fenced sheet whose ERP outcome is unknown (the witness is set) — the row the attestation targets. */
 function unknownWitnessSheet(id: string, owner: string): Record<string, unknown> {
   return sheet(id, owner, {
@@ -158,7 +164,7 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
     reopenMutate.mockImplementation((_vars: unknown, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.());
     renderPage('Admin');
 
-    await user.click(screen.getByRole('button', { name: /re-open for correction/i }));
+    await confirmReopen(user);
 
     expect(reopenMutate).toHaveBeenCalledWith(
       { id: 'ts-reopen' },
@@ -169,6 +175,22 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
     );
   });
 
+  it('#2083: "Re-open for correction" first names the person and the week, and Cancel changes nothing', async () => {
+    const user = userEvent.setup();
+    reopenableData.push(sheet('ts-other', 'Other Owner', null), sheet('ts-named', 'Named Owner', null));
+    renderPage('Admin');
+
+    await user.click(screen.getAllByRole('button', { name: /re-open for correction/i })[1]);
+    const dialog = await screen.findByRole('dialog', { name: 'Re-open this approved week?' });
+    expect(dialog).toHaveTextContent(/Named Owner, Week of 13 Jul/);
+    expect(dialog).toHaveTextContent(/back to Draft/);
+    expect(reopenMutate).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(reopenMutate).not.toHaveBeenCalled();
+  });
+
   it('AC-TSC-R3: a refusal (reopen-erp-document-held) toasts the honest reason — not a generic failure', async () => {
     const user = userEvent.setup();
     reopenableData.push(sheet('ts-refuse', 'Refuse Owner', null));
@@ -177,7 +199,7 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
     });
     renderPage('Admin');
 
-    await user.click(screen.getByRole('button', { name: /re-open for correction/i }));
+    await confirmReopen(user);
 
     expect(await findToastAnnouncement('alert', /already in erp|pushed to erp|cannot be re-opened/i)).toBeInTheDocument();
   });
@@ -195,7 +217,7 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
     });
     renderPage('Admin');
 
-    await user.click(screen.getByRole('button', { name: /re-open for correction/i }));
+    await confirmReopen(user);
 
     expect(await findToastAnnouncement('alert', /administrator must confirm what ERPNext holds/i)).toBeInTheDocument();
   });
