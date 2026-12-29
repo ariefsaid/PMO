@@ -104,7 +104,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
           {data.rows.length === 0
             ? <p className="py-6 text-sm text-muted-foreground">{t('materialCompletion.empty')}</p>
             : <PrintTable<MaterialCompletionRow> columns={columns} data={data.rows} keyExtractor={(r) => r.itemId}
-              rowNote={(r) => isNegative(r) ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-destructive" data-testid="material-completion-negative">{t('materialCompletion.negativeLeft')}</p> : null}
+              rowNote={(r) => isNegative(r) ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-destructive-text" data-testid="material-completion-negative">{t('materialCompletion.negativeLeft')}</p> : null}
               footer={<>
                 {data.totals.map((x, i) => (
                   <tr key={x.unitCode} className="break-inside-avoid" data-testid="material-completion-total">
