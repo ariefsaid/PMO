@@ -13,6 +13,8 @@ export const TERM_KEYS = [
   'candidateWorkOrder', 'closeOut',
   // #3010 owner material stage terms (scoped to the ownerMaterial namespace)
   'stageRequested', 'stageSetAside', 'stageReceived', 'stageIssued', 'stageReturned', 'stageTransferred', 'stageClosing', 'materialReconciliation',
+  // #2799 work-order plan
+  'workOrderPlan',
 ] as const;
 export type TermKey = (typeof TERM_KEYS)[number];
 export const TERM_LOCALES = ['en', 'id'] as const;
