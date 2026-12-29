@@ -28,6 +28,14 @@ describe('ProcurementOverview', () => {
       expect(screen.getByRole('row', { name: new RegExp(name) })).toHaveTextContent(shared);
     }
   });
+  it('lets a keyboard user reach and scroll the line items, under a name of their own', async () => {
+    renderIt();
+    const scroller = screen.getByRole('region', { name: 'Line items table' });
+    expect(scroller).toHaveClass('overflow-x-auto');
+    expect(within(scroller).getByRole('columnheader', { name: 'Amount' })).toBeInTheDocument();
+    await userEvent.tab();
+    expect(scroller).toHaveFocus();
+  });
   it('shows section descriptions and an add action for an editable empty purchase', async () => {
     const openItems = vi.fn();
     render(<ProcurementOverview p={{ ...detail, items: [] }} detailRows={[]} onAddLine={openItems} />);

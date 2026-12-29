@@ -273,6 +273,7 @@
     "lines": "Item baris",
     "linesCount_one": "{{count}} baris",
     "linesCount_other": "{{count}} baris",
+    "linesTable": "Tabel item baris",
     "noLines": "Belum ada item baris.",
     "item": "Item",
     "quantity": "Jml",

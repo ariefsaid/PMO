@@ -273,6 +273,7 @@
     "lines": "Line items",
     "linesCount_one": "{{count}} line",
     "linesCount_other": "{{count}} lines",
+    "linesTable": "Line items table",
     "noLines": "No line items yet.",
     "item": "Item",
     "quantity": "Qty",
