@@ -47,7 +47,7 @@ sits in the bar at the bottom. An Engineer sees it there only if they can decide
    the top of the list. A bar shows "N selected" with **Approve N items** and **Clear**. Only
    purchases and timesheets are decided this way. Each item is decided on its own: one that fails
    does not hold the others, and the result tells you which failed.
-8. After you decide, the next item opens by itself.
+8. After you decide, no item is open. Choose **Open next** in the success line to go to the next item.
 9. When nothing is left, the page says **Nothing is waiting on you.**
 
 ## What the result looks like
@@ -134,7 +134,8 @@ sesuatu.
    **Setujui N item** dan **Kosongkan**. Hanya pembelian dan lembar waktu yang diputuskan dengan
    cara ini. Setiap item diputuskan sendiri-sendiri: yang gagal tidak menahan yang lain, dan
    hasilnya memberi tahu mana yang gagal.
-8. Setelah Anda memutuskan, item berikutnya terbuka dengan sendirinya.
+8. Setelah Anda memutuskan, tidak ada item yang terbuka. Pilih **Buka berikutnya** pada baris sukses
+   untuk ke item berikutnya.
 9. Bila tidak ada yang tersisa, halaman berkata **Tidak ada yang menunggu Anda.**
 
 ## Hasilnya seperti apa
