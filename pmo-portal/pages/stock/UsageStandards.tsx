@@ -116,7 +116,7 @@ const UsageStandards: React.FC = () => {
       } },
       { key: 'status', header: t('columns.status', 'Status'), cell: (r) => (r.archivedAt ? <StatusPill variant="neutral">{t('archivedBadge', 'Archived')}</StatusPill> : <span className="text-sm text-muted-foreground">{t('active', 'Active')}</span>) },
     ];
-  }, [t, itemOf, unitCode, counts.data, counts.isError]);
+  }, [t, tStock, itemOf, unitCode, counts.data, counts.isError]);
 
   const rowMenu = (r: UsageStandardRow): RowMenuItem[] => {
     const out: RowMenuItem[] = [];
