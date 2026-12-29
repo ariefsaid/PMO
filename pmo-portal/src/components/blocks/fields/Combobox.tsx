@@ -39,6 +39,8 @@ export interface ComboboxOption {
   label: string;
   /** Optional secondary line (e.g. "Client" / "Vendor"). */
   sub?: string;
+  /** With `wrapLabel`: a drawn second line in the open list only (a state with its colour). It describes the option and is not searched. */
+  detail?: React.ReactNode;
   /** Additional terms accepted by the local search but not rendered in the option. */
   searchTerms?: string[];
   /** Render a full, wrapping label with `sub` on its own line for server results that need distinguishing details. */
@@ -84,6 +86,12 @@ export interface ComboboxProps {
   statusOverride?: 'loading' | 'error';
   /** Retry the external query when `statusOverride` is `error`. */
   onRetry?: () => void;
+  /** Called when the list opens or closes, for a caller that reads something only while it is open. */
+  onOpenChange?: (open: boolean) => void;
+  /** Shown above a usable list when something about the options could not be read. */
+  listWarning?: { text: React.ReactNode; retrying: boolean; onRetry: () => void };
+  /** A small tag after the chosen name in the closed field ("Your crew"). */
+  valueTag?: React.ReactNode;
   placeholder?: string;
   required?: boolean;
   error?: React.ReactNode;
@@ -157,6 +165,9 @@ export const Combobox: React.FC<ComboboxProps> = ({
   serverSearch,
   statusOverride,
   onRetry,
+  onOpenChange,
+  listWarning,
+  valueTag,
   placeholder: placeholderProp,
   required,
   error,
@@ -380,6 +391,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
             setInstant(event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0));
           }
           setOpen(next);
+          onOpenChange?.(next);
           if (!next) setQuery('');
         }}
         inputValue={query}
@@ -443,6 +455,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
             ) : (
               <span className="min-w-0 flex-1 truncate text-left text-muted-foreground">{placeholder}</span>
             )}
+            {selected && valueTag && <span className="shrink-0">{valueTag}</span>}
             {/* Reserves the clear button's 24px slot left of the chevron so the label wraps
                 before it instead of running under it (the button is absolutely positioned). */}
             {clearable && value && <span aria-hidden="true" className="w-6 shrink-0" />}
@@ -457,6 +470,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
                 e.stopPropagation();
                 onClear?.();
                 setOpen(false);
+                onOpenChange?.(false);
                 setQuery('');
                 triggerRef.current?.focus();
               }}
@@ -554,6 +568,24 @@ export const Combobox: React.FC<ComboboxProps> = ({
 
               {state === 'ready' && (
                 <>
+                  {listWarning && (
+                    <div role="status" className="flex w-0 min-w-full flex-wrap items-center gap-x-2 border-b border-border px-3 py-1 text-control text-warning-foreground">
+                      <span className="min-w-0">{listWarning.text}</span>
+                      <button
+                        type="button"
+                        aria-disabled={listWarning.retrying || undefined}
+                        aria-busy={listWarning.retrying || undefined}
+                        onClick={() => {
+                          // The button goes when the read succeeds. Keep the keyboard in the search.
+                          searchRef.current?.focus({ preventScroll: true });
+                          if (!listWarning.retrying) listWarning.onRetry();
+                        }}
+                        className="inline-flex min-h-11 items-center rounded-md font-semibold text-primary-text hover:underline"
+                      >
+                        {t('combobox.error.retry', 'Retry')}
+                      </button>
+                    </div>
+                  )}
                   <BaseCombobox.Empty className="px-3 py-3.5 text-center text-control text-muted-foreground empty:hidden">
                     {(() => {
                       const customMessage = typeof emptyMessage === 'function' ? emptyMessage(query) : emptyMessage;
@@ -579,6 +611,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
                         key={opt.value}
                         value={opt}
                         disabled={opt.disabled}
+                        {...(opt.detail ? { 'aria-labelledby': `${baseId}-${opt.value}-name`, 'aria-describedby': `${baseId}-${opt.value}-detail` } : {})}
                         className={cn(
                           'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
                           'flex cursor-pointer gap-2 rounded-sm px-2 text-control data-[selected]:bg-primary/[0.07] data-[highlighted]:bg-accent data-[highlighted]:data-[selected]:bg-primary/[0.07]',
@@ -588,7 +621,8 @@ export const Combobox: React.FC<ComboboxProps> = ({
                         {opt.initials && <Avatar name={opt.label} initials={opt.initials} size="xs" decorative />}
                         {opt.wrapLabel ? (
                           <div className="min-w-0 flex-1">
-                            <span className="block whitespace-normal break-words">{opt.label}</span>
+                            <span id={opt.detail ? `${baseId}-${opt.value}-name` : undefined} className="block whitespace-normal break-words">{opt.label}</span>
+                            {opt.detail && <span id={`${baseId}-${opt.value}-detail`} className="mt-0.5 block whitespace-normal break-words">{opt.detail}</span>}
                             {opt.sub && (
                               <span title={opt.sub} className="mt-1 block whitespace-normal break-words text-control text-muted-foreground">{opt.sub}</span>
                             )}

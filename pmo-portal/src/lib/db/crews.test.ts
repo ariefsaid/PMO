@@ -67,6 +67,41 @@ describe('#1128 attendance reads are bounded', () => {
   });
 });
 
+describe('#3857 availability of every crew', () => {
+  const member = (id: string, crew_id: string, worker_id: string, valid_from = '2026-01-01') => ({ id, crew_id, worker_id, valid_from, valid_to: null });
+  const placement = (id: string, crew_id: string, valid_from: string, valid_to: string | null, wo: unknown) => ({ id, crew_id, valid_from, valid_to, work_order: wo });
+
+  it('counts the people of the day and names the first work order inside the dates, for all crews at once', async () => {
+    h.result.queue = [
+      { data: [member('m1', 'c1', 'w1'), member('m2', 'c1', 'w2'), member('m3', 'c2', 'w2', '2026-12-29')], error: null },
+      { data: [placement('p1', 'c1', '2027-02-01', null, { wo_number: 'WO-2', title: 'Tank' }), placement('p2', 'c1', '2026-12-01', '2027-01-20', { wo_number: null, title: 'Pipe rack' }),
+        placement('p3', 'c3', '2026-12-01', null, null)], error: null },
+    ];
+    expect(await crewRepository.availability('2026-12-29', null)).toEqual({
+      c1: { people: 1, busy: { name: 'Pipe rack', until: '2027-01-20' } }, // w2 moved to c2 that day: the newer placement wins the day
+      c2: { people: 1, busy: null },
+      c3: { people: 0, busy: { name: null, until: null } },
+    });
+    expect(h.calls.from).toEqual(['crew_members', 'work_order_crews']);
+    expect(h.calls.eq).toEqual([]);
+    expect(h.calls.lte).toEqual([['valid_from', '2026-12-29']]); // no end: every later roster placement counts
+  });
+  it('stops at the end date, and pages past the row limit', async () => {
+    const full = Array.from({ length: 1000 }, (_, i) => placement(`p${i}`, `c${i}`, '2026-12-01', null, null));
+    h.result.queue = [{ data: [], error: null }, { data: full, error: null }, { data: [placement('q1', 'last', '2026-12-01', null, null)], error: null }];
+    const out = await crews.listCrewAvailability('2026-12-29', '2027-01-05');
+    expect(Object.keys(out)).toHaveLength(1001);
+    expect(h.calls.lte).toContainEqual(['valid_from', '2027-01-05']);
+    expect(h.calls.gt).toEqual([['id', 'p999']]);
+  });
+  it('refuses a malformed day and passes a failed read on', async () => {
+    await expect(crews.listCrewAvailability('2026-12-29', 'x,id.gt.0')).rejects.toBeInstanceOf(AppError);
+    expect(h.calls.from).toEqual([]);
+    h.result.value = { data: null, error: { message: 'no', code: '42501' } };
+    await expect(crews.listCrewAvailability('2026-12-29', null)).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
 describe('#2528 crews DAL', () => {
   it('AC-CIM-010 import reads: worker refs carry the code, roles and placements span every crew, org_id is never filtered', async () => {
     h.result.value = { data: [{ id: 'w1', name: 'Sari', code: 'E-1' }], error: null };

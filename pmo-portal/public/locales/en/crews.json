@@ -522,6 +522,18 @@
   "decision": "Decision",
   "presentOf": "{{present}} of {{total}} present",
   "headcountInvalid": "Enter a whole headcount above zero.",
+  "availability": {
+    "peopleToday": "People today",
+    "workOrderToday": "Work order today",
+    "free": "Free",
+    "busyTo": "Busy on {{name}} to {{date}}",
+    "busyOpen": "Busy on {{name}}, no end date",
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people",
+    "noPeople": "No people placed",
+    "unknown": "Availability unknown",
+    "failed": "Availability could not be loaded. Crews are listed without it."
+  },
   "anotherWorkOrder": "another work order",
   "endOldLabel": "End the open placement on {{name}}",
   "endOldHelp": "This crew has no end date on {{name}}. It stops there the day before {{date}}.",

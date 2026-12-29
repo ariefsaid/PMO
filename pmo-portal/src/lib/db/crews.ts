@@ -254,6 +254,44 @@ export async function listCrewPlacementsOn(date: string): Promise<Pick<CrewMembe
   });
 }
 
+/** One crew inside a date range: the people placed on the first day, and the first work order it serves in the range. */
+export interface CrewAvailabilityRow {
+  people: number;
+  /** null = free on every day of the range. `name` is null when the reader may not see the work order. */
+  busy: { name: string | null; until: string | null } | null;
+}
+/** By crew id. A crew with no entry has no people and no work order. */
+export type CrewAvailability = Record<string, CrewAvailabilityRow>;
+
+/** Head count and free or busy for EVERY crew (#3857): two paged reads in parallel, never one per crew. `to` null = no end. */
+export async function listCrewAvailability(from: string, to: string | null): Promise<CrewAvailability> {
+  if (!ISO_DAY.test(from) || (to !== null && !ISO_DAY.test(to))) throw new AppError('Invalid date', 'INVALID_DATE');
+  const [members, rostered] = await Promise.all([
+    listCrewPlacementsOn(from),
+    fetchAllRowsByKeyset(async (afterId, limit) => {
+      let q = supabase.from('work_order_crews')
+        .select('id, crew_id, valid_from, valid_to, work_order:work_orders!work_order_crews_work_order_id_fkey(wo_number, title)')
+        .or(`valid_to.is.null,valid_to.gte.${from}`).order('id', { ascending: true });
+      if (to !== null) q = q.lte('valid_from', to);
+      if (afterId !== null) q = q.gt('id', afterId);
+      return q.limit(limit);
+    }),
+  ]);
+  const out: CrewAvailability = {};
+  const row = (crewId: string) => (out[crewId] ??= { people: 0, busy: null });
+  // On a day a person moves between crews both placements are in force; the newer one wins the day (1035).
+  const crewOf = new Map<string, { crew_id: string; valid_from: string }>();
+  for (const m of members) {
+    const seen = crewOf.get(m.worker_id);
+    if (!seen || seen.valid_from < m.valid_from) crewOf.set(m.worker_id, m);
+  }
+  for (const m of crewOf.values()) row(m.crew_id).people += 1;
+  for (const p of [...rostered].sort((a, b) => a.valid_from.localeCompare(b.valid_from))) {
+    row(p.crew_id).busy ??= { name: p.work_order ? p.work_order.wo_number ?? p.work_order.title : null, until: p.valid_to };
+  }
+  return out;
+}
+
 /** The named live people only (same row shape and order as `listCrewWorkers`), read in small chunks. */
 export async function listCrewWorkersByIds(ids: readonly string[]): Promise<CrewWorkerRow[]> {
   const unique = [...new Set(ids)];

@@ -522,6 +522,18 @@
   "decision": "Keputusan",
   "presentOf": "{{present}} dari {{total}} hadir",
   "headcountInvalid": "Masukkan jumlah orang berupa bilangan bulat di atas nol.",
+  "availability": {
+    "peopleToday": "Orang hari ini",
+    "workOrderToday": "Perintah kerja hari ini",
+    "free": "Tersedia",
+    "busyTo": "Bertugas di {{name}} sampai {{date}}",
+    "busyOpen": "Bertugas di {{name}}, tanpa tanggal akhir",
+    "people_one": "{{count}} orang",
+    "people_other": "{{count}} orang",
+    "noPeople": "Belum ada orang ditempatkan",
+    "unknown": "Ketersediaan tidak diketahui",
+    "failed": "Ketersediaan tidak dapat dimuat. Kru tetap ditampilkan tanpa ketersediaan."
+  },
   "anotherWorkOrder": "perintah kerja lain",
   "endOldLabel": "Akhiri penempatan terbuka di {{name}}",
   "endOldHelp": "Kru ini tidak punya tanggal akhir di {{name}}. Penempatan di sana berhenti sehari sebelum {{date}}.",

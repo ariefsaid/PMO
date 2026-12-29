@@ -84,6 +84,16 @@
   "writtenOffHelp": "Kru sekarang memegang {{qty}} lebih sedikit.",
   "settingsError": "Pengaturan koordinator tidak dapat dimuat.",
   "replacement": "Pengganti",
+  "yourCrew": "Kru Anda",
+  "noOwnCrew": "Belum ada kru Anda. Menampilkan {{crew}}.",
+  "usableOf": "{{usable}} dari {{held}} bisa dipakai",
+  "step": {
+    "with": "Ditangani {{name}}",
+    "someone": "Sudah ada yang menangani tugas ini",
+    "nobody": "Belum ada yang menangani tugas ini. Hubungi Project Manager.",
+    "hidden": "Anda tidak bisa melihat tugas ini. Hubungi Project Manager.",
+    "noTask": "Tugas belum dibuat. Hubungi Project Manager."
+  },
   "noReplacement": "Tidak ada tugas",
   "taskStatus": {
     "todo": "Belum dikerjakan",
