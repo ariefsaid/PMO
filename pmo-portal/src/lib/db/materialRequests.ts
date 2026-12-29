@@ -4,6 +4,7 @@ import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
+import { parseRefusal } from '@/src/lib/refusals';
 import type { Json } from '@/src/lib/supabase/database.types';
 import type { Role } from '@/src/auth/AuthContext';
 
@@ -246,10 +247,10 @@ const REFUSALS: Array<[string, MaterialRequestRefusal]> = [
   ['MRQ_SECTION_LOCKED', 'sectionLocked'], ['MRQ_SECTION', 'section'],
 ];
 
-/** Maps a database refusal to a stable key the screen translates. The message prefix is the contract. */
+/** Maps a database refusal to a stable key the screen translates. The code the refusal names is the contract, not its wording. */
 export function materialRequestRefusal(err: unknown): MaterialRequestRefusal {
-  const msg = String((err as { message?: unknown } | null)?.message ?? '');
-  return REFUSALS.find(([prefix]) => msg.startsWith(prefix))?.[1] ?? 'unknown';
+  const code = parseRefusal(err)?.code;
+  return REFUSALS.find(([known]) => known === code)?.[1] ?? 'unknown';
 }
 
 // ── reads ─────────────────────────────────────────────────────────────────────────────────────────────────────

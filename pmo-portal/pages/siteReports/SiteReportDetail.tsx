@@ -179,10 +179,7 @@ const SiteReportScope: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
   return <SiteReportRecord key={`${currentUser?.org_id ?? ''}:${currentUser?.id ?? ''}:${detail.report.id}`} detail={detail} />;
 };
 
-const isStaleRefusal = (err: unknown) => {
-  const e = err as { code?: unknown; message?: unknown } | null;
-  return e?.code === 'DS002' || (typeof e?.message === 'string' && e.message.includes('DSR_STALE'));
-};
+const isStaleRefusal = (err: unknown) => (err as { code?: unknown } | null)?.code === 'DS002';
 
 const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
   const { t } = useTranslation(['siteReport', 'status', 'waitingList']);

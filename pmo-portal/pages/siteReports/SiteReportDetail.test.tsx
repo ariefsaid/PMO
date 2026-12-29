@@ -1078,10 +1078,10 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(screen.queryByTestId('dsr-send-unconfirmed')).toBeNull();
   });
 
-  it('a save refused as stale keeps the draft, shows the compare choices, and "Keep mine" saves from the newer revision', async () => {
+  it.each(['DSR_STALE: the report changed since it was read', 'reworded'])('a save refused as stale keeps the draft, shows the compare choices, and "Keep mine" saves from the newer revision (%s)', async (message) => {
     h.detail = make('draft');
     window.localStorage.setItem('pmo:dsr:v1:draft:o1:eng:other-report', 'keep');
-    h.m.save.mutateAsync.mockRejectedValueOnce(stale()).mockResolvedValue('r1');
+    h.m.save.mutateAsync.mockRejectedValueOnce(Object.assign(new Error(message), { code: 'DS002' })).mockResolvedValue('r1');
     h.getReport.mockResolvedValue(withQuantity('draft', 99, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
