@@ -38,8 +38,9 @@ test('JOB-3851 the project control manager finds two lines in a 2,400-line contr
     );
 
     await pcm.signIn(page);
-    await page.goto(`/projects/${projectId}/orders`);
     const openWindow = async () => {
+      // The menu action moves to the Contract tab, so each opening starts from the order list.
+      await page.goto(`/projects/${projectId}/orders`);
       // One order on the list: its row menu is the only "Row actions" button (the same menu AC-CQ-020 opens).
       const row = page.getByRole('row').filter({ hasText: title });
       await expect(row).toBeVisible({ timeout: 60_000 });
@@ -78,8 +79,7 @@ test('JOB-3851 the project control manager finds two lines in a 2,400-line contr
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(dialog).toBeHidden();
 
-    // After a reload both allocations are on the order.
-    await page.reload();
+    // After a fresh page load both allocations are on the order.
     await expect.poll(async () => Object.entries(await saved()).map(([key, row]) => `${key}=${row.quantity}`).sort(), { timeout: 30_000 })
       .toEqual([`${code(42)}=30`, `${code(43)}=150`]);
     dialog = await openWindow();
