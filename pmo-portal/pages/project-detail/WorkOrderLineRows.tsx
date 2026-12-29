@@ -75,12 +75,12 @@ const AddRowBase: React.FC<AddRowProps> = ({ item, balance, value, over, error, 
   return (
     <li className="flex flex-col gap-1.5 border-b border-border pb-3 last:border-b-0" data-testid={`lines-result-${item.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
           <p className="break-words text-sm"><span className="font-semibold"><Marked parts={codeParts} /></span>{' '}<Marked parts={textParts} /></p>
           <Facts item={item} balance={balance} testId={`lines-balance-${item.id}`} />
         </div>
         {onOrder !== null ? (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 text-sm sm:w-80">
             <span className="text-muted-foreground">{`${t('projectTabs:contractQuantities.workOrders.contractLines.alreadyOn', 'Already on this work order')} · ${onOrder} ${item.unit}`}</span>
             <Button type="button" variant="ghost" size="sm" onClick={() => onView(item.id)}
               aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.viewRow', 'View {{item}} on this work order', { item: item.item_code })}>
@@ -88,8 +88,9 @@ const AddRowBase: React.FC<AddRowProps> = ({ item, balance, value, over, error, 
             </Button>
           </div>
         ) : (
-          <div className="flex items-center gap-2 max-sm:w-full">
-            <div className="w-28 max-sm:min-w-0 max-sm:flex-1">
+          // Fixed columns (field, unit, button) so the fields line up from row to row; a phone stacks them as one row.
+          <div className="flex items-center gap-2 max-sm:w-full sm:grid sm:grid-cols-[9rem_5.5rem_4.5rem]" data-testid={`lines-add-controls-${item.id}`}>
+            <div className="min-w-0 max-sm:flex-1">
               <NumberField id={`wo-add-${item.id}`} label={fieldLabel(item)} hideLabel value={value} disabled={disabled}
                 className="max-sm:min-h-11"
                 onChange={(next) => onChange(item.id, next)}
@@ -153,7 +154,7 @@ const OrderRowBase: React.FC<OrderRowProps> = ({ item, balance, value, readOnly,
   return (
     <li className="flex flex-col gap-1.5 border-b border-border pb-3 last:border-b-0" data-testid={`lines-order-${item.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
           <p className="break-words text-sm"><span className="font-semibold">{item.item_code}</span>{' '}{item.description}</p>
           <Facts item={item} balance={balance} testId={`lines-balance-${item.id}`} />
           {accepted !== null && mine && (
@@ -162,14 +163,14 @@ const OrderRowBase: React.FC<OrderRowProps> = ({ item, balance, value, readOnly,
           {statusText && <StatusBadge tone={STATUS_TONE[status as keyof typeof STATUS_TONE]}>{statusText}</StatusBadge>}
         </div>
         {readOnly ? (
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2 text-sm sm:grid sm:grid-cols-[9rem_5.5rem]">
             <span className="sr-only">{fieldLabel(item)}</span>
-            <span className="tabular font-semibold" data-testid={`lines-readonly-${item.id}`}>{value === '' ? '—' : value}</span>
+            <span className="tabular text-right font-semibold" data-testid={`lines-readonly-${item.id}`}>{value === '' ? '—' : value}</span>
             <Unit unit={item.unit} />
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2 max-sm:w-full" data-testid={`lines-controls-${item.id}`}>
-            <div className="w-28 max-sm:min-w-0 max-sm:flex-1">
+          <div className="flex items-center gap-2 max-sm:w-full sm:grid sm:grid-cols-[9rem_5.5rem_7rem]" data-testid={`lines-controls-${item.id}`}>
+            <div className="min-w-0 max-sm:flex-1">
               <NumberField id={`wo-line-${item.id}`} label={fieldLabel(item)} hideLabel value={value} disabled={disabled || status === 'waiting'}
                 className="max-sm:min-h-11"
                 onChange={(next) => onChange(item.id, next)}
@@ -182,6 +183,7 @@ const OrderRowBase: React.FC<OrderRowProps> = ({ item, balance, value, readOnly,
                 localeAware />
             </div>
             <Unit unit={item.unit} />
+            <div className="flex flex-wrap items-center gap-1">
             {status === 'failed' && (
               <Button type="button" variant="outline" size="sm" disabled={disabled}
                 aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.retryRow', 'Try again: {{item}}', { item: item.item_code })}
@@ -192,6 +194,7 @@ const OrderRowBase: React.FC<OrderRowProps> = ({ item, balance, value, readOnly,
             {onServer ? (
               <Button type="button" variant="ghost" size="sm" disabled={disabled || status === 'waiting' || accepted !== null}
                 className="text-destructive-text hover:bg-destructive/10 hover:text-destructive-text"
+                aria-describedby={accepted !== null ? `wo-line-${item.id}-why` : undefined}
                 aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.removeRow', 'Remove {{item}}', { item: item.item_code })}
                 onClick={() => onRemove(item.id)}>
                 {t('projectTabs:contractQuantities.workOrders.contractLines.remove', 'Remove')}
@@ -203,12 +206,14 @@ const OrderRowBase: React.FC<OrderRowProps> = ({ item, balance, value, readOnly,
                 {t('projectTabs:contractQuantities.workOrders.contractLines.release', 'Release')}
               </Button>
             )}
+            </div>
           </div>
         )}
       </div>
       <Over over={over} item={item} />
       {error && <FieldError>{error}</FieldError>}
-      {mine && onServer && accepted !== null && <FieldError>{t('projectTabs:contractQuantities.workOrders.contractLines.errors.removeAccepted', 'A confirmed BAST already accepted {{qty}} {{unit}}, so this allocation cannot be removed.', { qty: formatNumberExact(accepted), unit: item.unit })}</FieldError>}
+      {/* The grey "lower limit" line says it to the eye. The full reason is for the screen reader, on the disabled Remove. */}
+      {mine && onServer && accepted !== null && <span id={`wo-line-${item.id}-why`} className="sr-only">{t('projectTabs:contractQuantities.workOrders.contractLines.errors.removeAccepted', 'A confirmed BAST already accepted {{qty}} {{unit}}, so this allocation cannot be removed.', { qty: formatNumberExact(accepted), unit: item.unit })}</span>}
     </li>
   );
 };

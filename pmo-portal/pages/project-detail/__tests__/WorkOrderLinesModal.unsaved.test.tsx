@@ -52,7 +52,9 @@ describe('WorkOrderLinesModal unsaved line quantities', () => {
     await openOrderTab(userEvent.setup());
     const remove = screen.getByRole('button', { name: /Remove SURVEY/ });
     expect(remove).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent(/A confirmed BAST already accepted 5 km/);
+    // The reason shows once, as the grey lower-limit line. The full sentence is the disabled button's description.
+    expect(remove).toHaveAccessibleDescription(/A confirmed BAST already accepted 5 km/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText(/A confirmed BAST accepted 5 km: the lower limit/)).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });

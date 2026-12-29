@@ -115,6 +115,10 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
     setCreatedIds((current) => confirmed.reduce((next, id) => withoutId(next, id), current));
     setSentText((current) => confirmed.reduce((next, id) => without(next, id), current));
   }, [allocations, sentText, removedRows]);
+  useEffect(() => {
+    const onOrder = Object.keys(addText).filter((id) => own.has(id) || drafts[id] !== undefined);
+    if (onOrder.length > 0) setAddText((current) => onOrder.reduce((next, id) => without(next, id), current));
+  }, [addText, own, drafts]);
   const facts = useMemo(() => new Map(contractLines.map((row) => [row.boqItemId, row])), [contractLines]);
   const woLabel = workOrder.wo_number ? `${workOrder.wo_number} — ${workOrder.title}` : workOrder.title;
 
@@ -125,7 +129,8 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
   const pendingIds = Object.keys(drafts).filter(isPending).sort((a, b) => (indexOf.get(a) ?? 0) - (indexOf.get(b) ?? 0));
   const failedPending = pendingIds.filter((id) => failedIds.has(id)).length;
   // A quantity typed in a result row but not added is unsaved work too. It is not a staged change, so it is not counted.
-  const unadded = Object.values(addText).some((text) => text.trim() !== '');
+  // Text for an item that is on the order (another person added it meanwhile) is dropped below, so it does not count.
+  const unadded = Object.entries(addText).some(([id, text]) => text.trim() !== '' && !own.has(id) && drafts[id] === undefined);
   const dirty = pendingIds.length > 0 || unadded;
   const busy = saving || removing !== null;
 
@@ -324,7 +329,7 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
       loading={busy}
       // On a phone the one main button fills the footer and the close button (same question) cancels.
       hideCancel={!isDesktop}
-      actionsClassName="max-sm:flex-col max-sm:items-stretch"
+      actionsClassName="max-sm:w-full max-sm:flex-col max-sm:items-stretch"
       submitClassName="max-sm:w-full"
       submitDisabled={editable && pendingIds.length > 0 && !sourcesReady}
       disabledReason={t('projectDetail.billing.sources.loading', 'Loading {{source}}…', { source: waitingFor })}
@@ -343,8 +348,11 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
           <strong className="font-semibold text-foreground">
             {sentence(pendingIds.length > 0
               ? t('projectTabs:contractQuantities.workOrders.contractLines.pending', { defaultValue_one: '{{count}} unsaved change', defaultValue_other: '{{count}} unsaved changes', count: pendingIds.length })
-              : t('projectTabs:contractQuantities.workOrders.contractLines.noPending', 'No unsaved changes'))}
+              : unadded
+                ? t('projectTabs:contractQuantities.workOrders.contractLines.typedNotAdded', 'A typed quantity is not added yet.')
+                : t('projectTabs:contractQuantities.workOrders.contractLines.noPending', 'No unsaved changes'))}
           </strong>
+          {unadded && pendingIds.length > 0 && <span>{' '}{t('projectTabs:contractQuantities.workOrders.contractLines.typedNotAdded', 'A typed quantity is not added yet.')}</span>}
           <span className="max-sm:hidden">{' '}{t('projectTabs:contractQuantities.workOrders.contractLines.footNote', 'Lines save one by one.')}</span>
         </span>
       ) : undefined}
@@ -370,6 +378,8 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
         ) : (
           <>
             {editable && (
+              // The tabs, the search and the count stay at the top of the panel while the list scrolls.
+              <div className="sticky top-0 z-10 bg-popover pb-1">
               <ViewToggle<Tab>
                 variant="segmented"
                 // The strip's own fixed height (the library's h-8) cut the taller tabs; it grows with them, and on a phone the two share the width.
@@ -383,15 +393,14 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
                   { value: 'order', label: t('projectTabs:contractQuantities.workOrders.contractLines.tabOrder', 'On this work order'), count: orderIds.length },
                 ]}
               />
-            )}
-            {editable && tab === 'add' ? (
-              <div role="tabpanel" aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.tabAdd', 'Add from contract')}>
+                {tab === 'add' && (
+                  <>
                 <SearchMini
                   value={search.query}
                   onChange={(e) => search.setQuery(e.target.value)}
                   aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.searchLabel', 'Search by item code or description')}
                   placeholder={t('projectTabs:contractQuantities.workOrders.contractLines.searchLabel', 'Search by item code or description')}
-                  containerClassName="mb-3 w-full"
+                  containerClassName="mb-2 w-full"
                   // Enter in the search field never submits the window (#2080).
                   onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
                 />
@@ -402,6 +411,12 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
                       : t('projectTabs:contractQuantities.workOrders.contractLines.countAll', { defaultValue_one: '{{total}} line · showing {{from}}–{{to}}', defaultValue_other: '{{total}} lines · showing {{from}}–{{to}}', count: boqItems.length, total: formatNumberWhole(boqItems.length), from: formatNumberWhole(firstShown), to: formatNumberWhole(firstShown + pageItems.length - 1) })}
                   </p>
                 )}
+                  </>
+                )}
+              </div>
+            )}
+            {editable && tab === 'add' ? (
+              <div role="tabpanel" aria-label={t('projectTabs:contractQuantities.workOrders.contractLines.tabAdd', 'Add from contract')}>
                 {matchCount === 0 ? (
                   <div role="status" className="flex flex-col items-start gap-1 py-4 text-sm">
                     <p className="font-medium">{t('projectTabs:contractQuantities.workOrders.contractLines.noMatch', 'No contract line for “{{q}}”', { q: search.applied })}</p>
@@ -434,6 +449,8 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
                     })}
                   </ul>
                 )}
+                {/* On a phone the pager wraps inside the panel's inset instead of running to the edge. */}
+                <div className="[&_nav]:max-w-full [&_nav]:flex-wrap [&_nav]:justify-end [&_nav]:gap-y-1 max-sm:[&>div]:px-0">
                 <PaginationFooter
                   total={matchCount}
                   shown={pageItems.length}
@@ -445,6 +462,7 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
                     rangeLabel: () => t('projectTabs:contractQuantities.workOrders.contractLines.pageOf', 'Page {{page}} of {{pages}}', { page: formatNumberWhole(shownPage), pages: formatNumberWhole(lastPage) }),
                   }}
                 />
+                </div>
               </div>
             ) : (
               <div role={editable ? 'tabpanel' : undefined} aria-label={editable ? t('projectTabs:contractQuantities.workOrders.contractLines.tabOrder', 'On this work order') : undefined}>

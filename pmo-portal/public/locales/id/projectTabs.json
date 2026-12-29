@@ -211,7 +211,8 @@
         "countAll_one": "{{total}} baris · menampilkan {{from}}–{{to}}",
         "countAll_other": "{{total}} baris · menampilkan {{from}}–{{to}}",
         "pageOf": "Halaman {{page}} dari {{pages}}",
-        "unsavedKept": "Baris yang belum disimpan tetap di sini tetapi tidak dapat disimpan sekarang."
+        "unsavedKept": "Baris yang belum disimpan tetap di sini tetapi tidak dapat disimpan sekarang.",
+        "typedNotAdded": "Ada kuantitas yang belum ditambahkan."
       },
       "quantities": {
         "counts": "{{lines}} baris · {{basts}} BAST",

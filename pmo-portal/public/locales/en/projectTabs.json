@@ -211,7 +211,8 @@
         "countAll_one": "{{total}} line · showing {{from}}–{{to}}",
         "countAll_other": "{{total}} lines · showing {{from}}–{{to}}",
         "pageOf": "Page {{page}} of {{pages}}",
-        "unsavedKept": "Your unsaved lines stay here but cannot be saved now."
+        "unsavedKept": "Your unsaved lines stay here but cannot be saved now.",
+        "typedNotAdded": "A typed quantity is not added yet."
       },
       "quantities": {
         "counts": "{{lines}} lines · {{basts}} BAST",

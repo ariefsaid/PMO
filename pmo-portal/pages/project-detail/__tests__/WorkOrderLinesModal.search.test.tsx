@@ -245,7 +245,8 @@ describe('#3851 fix round one: unsaved work and the server\'s word', () => {
   it('a quantity typed in a result row but not added asks the discard question on Cancel, Done, close and Escape, and is not counted', async () => {
     const { user, onClose } = setup(contract(20));
     await user.type(screen.getByLabelText(/L-0003 —/), '4');
-    expect(screen.getByText(/No unsaved changes\./)).toBeInTheDocument();
+    expect(screen.getByText('A typed quantity is not added yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/\d+ unsaved change/)).not.toBeInTheDocument();
     for (const close of [
       () => user.click(screen.getByRole('button', { name: 'Cancel' })),
       () => user.click(screen.getByRole('button', { name: 'Done' })),
@@ -397,5 +398,78 @@ describe('#3851 fix round one: layout', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('#3851 fix round two', () => {
+  it('fields, units and buttons stand in fixed columns, whatever the unit', async () => {
+    const { user } = setup(contract(3, (n) => (n === 2 ? { unit: 'Meter.Weld' } : {})), [allocation(3, 6)]);
+    const one = screen.getByTestId('lines-add-controls-b1');
+    const two = screen.getByTestId('lines-add-controls-b2');
+    expect(one.className).toMatch(/sm:grid-cols-\[[^\]]+\]/);
+    expect(two.className).toBe(one.className);
+    await user.type(within(two).getByRole('textbox'), '1234567.891');
+    expect(within(two).getByRole('textbox')).toHaveValue('1,234,567.891');
+    await openOrder(user);
+    const order = screen.getByTestId('lines-controls-b3');
+    expect(order.className).toMatch(/sm:grid-cols-\[[^\]]+\]/);
+  });
+
+  it('on a narrow screen the footer button row takes the whole width', () => {
+    setup(contract(20));
+    expect(screen.getByRole('button', { name: 'Done' }).parentElement).toHaveClass('max-sm:w-full');
+  });
+
+  it('an accepted line gives its reason once to the eye and in full to the screen reader on the disabled Remove', async () => {
+    const accepted: ContractLineFacts = { ...factsFor(contract(20))[0], allocations: [{ workOrderId: 'wo-1', boqItemId: 'b1', quantity: 6, claimedQuantity: 0, acceptedQuantity: 5, final: false }] };
+    const items = contract(20);
+    const { user } = setup(items, [allocation(1, 6)], { contractLines: [accepted, ...factsFor(items).slice(1)] });
+    await openOrder(user);
+    expect(screen.getByText(/A confirmed BAST accepted 5 m3: the lower limit/)).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    const remove = screen.getByRole('button', { name: 'Remove L-0001' });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAccessibleDescription(/already accepted 5 m3, so this allocation cannot be removed/);
+  });
+
+  it('says a typed quantity is not added yet instead of "no unsaved changes"', async () => {
+    const { user } = setup(contract(20));
+    await user.type(screen.getByLabelText(/L-0003 —/), '4');
+    expect(screen.queryByText('No unsaved changes.')).not.toBeInTheDocument();
+    expect(screen.getByText('A typed quantity is not added yet.')).toBeInTheDocument();
+    await stage(user, 'L-0004', '2');
+    expect(screen.getByText(/^1 unsaved change\./)).toBeInTheDocument();
+    expect(screen.getByText('A typed quantity is not added yet.')).toBeInTheDocument();
+  });
+
+  it('typed text for an item another person put on the order meanwhile is dropped', async () => {
+    const { user, refetch, onClose } = setup(contract(20));
+    await user.type(screen.getByLabelText(/L-0003 —/), '4');
+    refetch([allocation(3, 5)]);
+    expect(screen.queryByText('A typed quantity is not added yet.')).not.toBeInTheDocument();
+    expect(screen.getByText('No unsaved changes.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the tabs, the search and the count at the top of the panel while the list scrolls', async () => {
+    const { user } = setup(contract(60));
+    const header = screen.getByRole('tablist').closest('.sticky')!;
+    expect(header).not.toBeNull();
+    expect(header).toHaveClass('top-0', 'bg-popover');
+    expect(within(header as HTMLElement).getByRole('searchbox')).toBeInTheDocument();
+    expect(within(header as HTMLElement).getByText('60 lines · showing 1–8')).toBeInTheDocument();
+    await openOrder(user);
+    expect(screen.getByRole('tablist').closest('.sticky')).not.toBeNull();
+    expect(within(screen.getByRole('tablist').closest('.sticky') as HTMLElement).queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
+  it('lets the pager wrap inside the panel\'s inset instead of running to the edge', () => {
+    setup(contract(60));
+    const pager = screen.getByRole('navigation', { name: 'Pagination' });
+    let wrapper: HTMLElement | null = pager.parentElement;
+    while (wrapper && !wrapper.className.includes('[&_nav]:flex-wrap')) wrapper = wrapper.parentElement;
+    expect(wrapper).not.toBeNull();
   });
 });
