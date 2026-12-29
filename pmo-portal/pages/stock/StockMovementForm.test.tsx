@@ -185,6 +185,68 @@ describe('StockMovementForm', () => {
     expect(screen.getByTestId('cost-attribution-stub')).toHaveAttribute('data-wo', 'wo-7');
   });
 
+  describe('#2656 a return follows the warehouse of its issue line', () => {
+    const issued = (id: string, name: string, warehouse_id: string) => ({ id, item_id: 'i1', quantity: '5', boq_item_id: null, item: { code: 'CEM', name, unit: { code: 'bag' } }, boq: null,
+      document: { id: `d-${id}`, number: `ISS-${id}`, occurred_on: '2026-11-01', warehouse_id, work_order_id: null } });
+    const cite = async (option: RegExp, index = 0) => {
+      await userEvent.click((await screen.findAllByRole('combobox', { name: /^Issue to return/ }))[index]);
+      await userEvent.click(await screen.findByRole('option', { name: option }));
+    };
+    const warehouse = () => screen.getByLabelText(/^Warehouse/);
+    const start = async () => {
+      serveLines([issued('1', 'Cement', 'w1'), issued('2', 'Sand', 'w2')]);
+      renderForm('return', 'Admin');
+      await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+      await pickOption(screen.getByLabelText(/^Project/), /Tower A/);
+    };
+
+    it('replaces a warehouse that was already set, on every pick', async () => {
+      await start();
+      await cite(/Sand/);
+      expect(warehouse()).toHaveTextContent('SITE-B');
+      await cite(/Cement/);
+      expect(warehouse()).toHaveTextContent('SITE-A');
+      expect(screen.queryByTestId('return-warehouse-differs')).not.toBeInTheDocument();
+    });
+
+    it('lets the person choose another warehouse and says so under the field and before posting', async () => {
+      await start();
+      await cite(/Sand/);
+      await pickOption(warehouse(), /SITE-A/);
+      const says = 'Material issued from SITE-B store · SITE-B will go back into SITE-A store · SITE-A.';
+      expect(screen.getByTestId('return-warehouse-differs')).toHaveTextContent(says);
+      await userEvent.type(screen.getByLabelText(/^Quantity/), '2');
+      await userEvent.click(screen.getByRole('button', { name: /post stock return/i }));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent(says);
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Post' }));
+      await waitFor(() => expect(documents.create).toHaveBeenCalled());
+      expect(documents.create.mock.calls[0][0]).toMatchObject({ warehouseId: 'w1' });
+    });
+
+    it('names the earlier line that differs once a second line moves the warehouse', async () => {
+      await start();
+      await cite(/Cement/);
+      await userEvent.click(screen.getByRole('button', { name: /add/i }));
+      await cite(/Sand/, 1);
+      expect(warehouse()).toHaveTextContent('SITE-B');
+      expect(screen.getByTestId('return-warehouse-differs')).toHaveTextContent('Material issued from SITE-A store · SITE-A will go back into SITE-B store · SITE-B.');
+    });
+
+    it('names an issuing warehouse that is archived', async () => {
+      master.listWarehouses.mockResolvedValue([wh('w1', 'SITE-A'), { ...wh('w2', 'SITE-B'), archived_at: '2026-11-02' }]);
+      await start();
+      await cite(/Sand/);
+      await pickOption(warehouse(), /SITE-A/);
+      expect(screen.getByTestId('return-warehouse-differs')).toHaveTextContent('issued from SITE-B store · SITE-B');
+    });
+
+    it('says it in Indonesian', () => {
+      expect(i18next.getFixedT('id', 'stock')('form.returnWarehouseDiffers', { from: 'Gudang A', to: 'Gudang B' }))
+        .toBe('Material yang dikeluarkan dari Gudang A akan dikembalikan ke Gudang B.');
+    });
+  });
+
   it('#3558 a source line made unavailable before saving is flagged, the save is blocked and the other fields are kept', async () => {
     const row = { id: 'il1', item_id: 'i1', quantity: '5', boq_item_id: null, item: { code: 'CEM', name: 'Cement', unit: { code: 'bag' } }, boq: null,
       document: { id: 'd1', number: 'ISS-1', occurred_on: '2026-11-01', warehouse_id: 'w1', work_order_id: null } };
