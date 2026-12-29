@@ -27,7 +27,7 @@ export interface ExportButtonProps<Row> {
   className?: string;
   /** Button text. Defaults to the catalogue's Export word (`projects.export`: "Export" / "Ekspor",
       #2345 row 11) — set it when a localized/custom label is needed. */
-  label?: string;
+  label?: React.ReactNode;
   /** Optional callback fired when Export dispatches (e.g. to close a mobile disclosure). */
   onExport?: () => void;
   /** `sm` beside a panel header's other small actions, so the row's buttons share one height. */
