@@ -2,7 +2,7 @@ import React, { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/src/components/blocks/Toast';
 
-export interface DecisionOutcome { headline: string; detail?: string; id: number; tone?: 'success' | 'warning' }
+export interface DecisionOutcome { headline: string; detail?: string; id: number; tone?: 'success' | 'warning'; /** The queue item the line names as next. */ next?: { key: string; title: string } }
 
 /** Undefined means the decision is not inside a queue: the outcome then shows as a toast. */
 export const DecisionOutcomeCtx = createContext<((outcome: Omit<DecisionOutcome, 'id'>) => void) | undefined>(undefined);

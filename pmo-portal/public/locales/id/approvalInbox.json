@@ -70,7 +70,9 @@
   },
   "openHistory": "Buka riwayat disetujui",
   "outcome": {
-    "dismiss": "Tutup"
+    "dismiss": "Tutup",
+    "openNext": "Buka berikutnya",
+    "openNextNamed": "Buka berikutnya: {{title}}"
   },
   "decisionFor": "Putusan untuk <b>{{title}}</b>",
   "reason": {

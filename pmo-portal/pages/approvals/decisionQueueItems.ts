@@ -78,6 +78,18 @@ export interface BuildDecisionQueueOptions {
   excludeKinds?: readonly WaitingKind[];
   materialHeadersById?: ReadonlyMap<string, MaterialRequestHeaderRow>;
   invoiceProjectNames?: ReadonlyMap<string, string>;
+  /** Author id to name, for the ids that were read. A null means the read found no such person. */
+  invoiceAuthorNames?: ReadonlyMap<string, string | null>;
+  /** Work order id to number, for the orders this reader may see. */
+  invoiceWorkOrderNumbers?: ReadonlyMap<string, string>;
+}
+
+/** The people who prepared the invoice. While any of their names is unread the project name stands in, as it did before. */
+function invoiceRequester(row: SalesInvoiceRow, names: BuildDecisionQueueOptions['invoiceAuthorNames'], projectName: string | null): string | null {
+  if (!names) return projectName;
+  const ids = [...new Set([...(row.author_user_ids ?? []), row.author_user_id])].filter((id): id is string => Boolean(id));
+  if (ids.some((id) => !names.has(id))) return projectName;
+  return ids.map((id) => names.get(id)).filter(Boolean).join(', ') || '—';
 }
 
 export function isDecisionQueueKind(kind: WaitingKind): kind is DecisionQueueKind {
@@ -125,7 +137,9 @@ export function mapEntryToDecisionQueueItem(
     now = new Date(),
     materialHeadersById,
     invoiceProjectNames,
-  }: Pick<BuildDecisionQueueOptions, 'scopeLabels' | 't' | 'now' | 'materialHeadersById' | 'invoiceProjectNames'>,
+    invoiceAuthorNames,
+    invoiceWorkOrderNumbers,
+  }: Pick<BuildDecisionQueueOptions, 'scopeLabels' | 't' | 'now' | 'materialHeadersById' | 'invoiceProjectNames' | 'invoiceAuthorNames' | 'invoiceWorkOrderNumbers'>,
 ): DecisionQueueItem | null {
   if (!isDecisionQueueKind(entry.kind)) return null;
   const kind = entry.kind;
@@ -238,18 +252,20 @@ export function mapEntryToDecisionQueueItem(
       );
       const amount = gross ?? parsedAmount;
       const currency = row.currency ?? null;
-      const code = invoiceNumber({
+      const workOrderNumber = (row.work_order_id && invoiceWorkOrderNumbers?.get(row.work_order_id)) || null;
+      const code = workOrderNumber ?? invoiceNumber({
         si_number: row.si_number?.trim() || null,
         pmo_number: row.pmo_number?.trim() || null,
       }) ?? (row.reference_number?.trim() || null);
       const projectName = (row.project_id && invoiceProjectNames?.get(row.project_id)) || null;
+      const requester = invoiceRequester(row, invoiceAuthorNames, projectName);
       const timing = buildTiming(entry.createdAt || row.created_at);
       return {
         key: entry.key,
         kind,
         kindLabel,
         title: row.customer_name || code || t('approvalInbox:row.invoiceFallback', 'Customer invoice'),
-        requester: projectName,
+        requester,
         code,
         projectName,
         amount,
@@ -257,7 +273,7 @@ export function mapEntryToDecisionQueueItem(
         amountLabel: formatMoneySafe(amount, currency),
         ...timing,
         href: `/sales-invoices/${row.id}`,
-        searchValues: [row.si_number, row.pmo_number, row.customer_name, row.reference_number, projectName, kindLabel],
+        searchValues: [workOrderNumber, row.si_number, row.pmo_number, row.customer_name, row.reference_number, requester, projectName, kindLabel],
         payload: { kind, row },
       };
     }

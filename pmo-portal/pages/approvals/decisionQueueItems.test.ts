@@ -506,3 +506,43 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
     expect(items[0].title).toBe('WO-1 · Piling · 20 Dec 2026');
   });
 });
+
+describe('#3863 — the invoice row names its work order and its author', () => {
+  const entry = (extra: Record<string, unknown> = {}): ApprovalPopulationEntry => ({
+    key: 'invoice:i9', kind: 'invoice', createdAt: '2026-11-20T08:00:00Z',
+    row: {
+      id: 'i9', customer_name: 'Client One', project_id: 'proj-b', reference_number: '4500012345', amount: 100, currency: 'USD',
+      author_user_id: 'u2', author_user_ids: ['u1', 'u2'], work_order_id: 'wo-1', created_at: '2026-11-20T08:00:00Z', ...extra,
+    },
+  });
+  const build = (row: ApprovalPopulationEntry, extra: Record<string, unknown> = {}, search = '') => buildDecisionQueueItems({
+    entries: [row], scope: 'all', allowedKinds: allAllowed, search, scopeLabels, t, now: NOW,
+    invoiceProjectNames: new Map([['proj-b', 'Warehouse B']]), ...extra,
+  });
+  const names = new Map<string, string | null>([['u1', 'Sinta Wibowo'], ['u2', 'Agus Pratama']]);
+  const orders = new Map([['wo-1', 'WO-0042']]);
+  const both = { invoiceAuthorNames: names, invoiceWorkOrderNumbers: orders };
+
+  it('takes the work order number as code and the author names as requester, with the project as its own fact', () => {
+    const [item] = build(entry(), both);
+    expect(item).toMatchObject({ title: 'Client One', code: 'WO-0042', requester: 'Sinta Wibowo, Agus Pratama', projectName: 'Warehouse B' });
+  });
+
+  it('is found by the work order number, an author and still by the customer PO', () => {
+    for (const query of ['WO-0042', 'Agus', '4500012345']) expect(build(entry(), both, query)).toHaveLength(1);
+    expect(build(entry(), both, 'WO-9999')).toHaveLength(0);
+  });
+
+  it('keeps today’s code for an invoice with no work order, or one whose order the reader cannot see', () => {
+    expect(build(entry({ work_order_id: null }), both)[0].code).toBe('4500012345');
+    expect(build(entry({ work_order_id: 'wo-hidden' }), both)[0].code).toBe('4500012345');
+    expect(build(entry({ work_order_id: null, pmo_number: 'INV-7' }), both)[0].code).toBe('INV-7');
+  });
+
+  it('keeps the project name until the author names arrive, and marks an author that was not found as empty', () => {
+    expect(build(entry(), { invoiceAuthorNames: new Map() })[0].requester).toBe('Warehouse B');
+    expect(build(entry(), { invoiceAuthorNames: new Map([['u1', null], ['u2', null]]) })[0]).toMatchObject({ requester: '—', projectName: 'Warehouse B' });
+    expect(build(entry({ author_user_id: null, author_user_ids: [] }), both)[0].requester).toBe('—');
+    expect(build(entry(), { invoiceAuthorNames: new Map([['u1', null], ['u2', 'Agus Pratama']]) })[0].requester).toBe('Agus Pratama');
+  });
+});
