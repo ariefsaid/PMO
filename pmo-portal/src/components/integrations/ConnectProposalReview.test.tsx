@@ -100,7 +100,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
 
       expect(await screen.findByRole('heading', { name: 'Cocokkan data' })).toBeInTheDocument();
       expect(
-        within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: 'Tinjau daftar' }),
+        within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: /^Tinjau daftar: / }),
       ).toBeInTheDocument();
     } finally {
       cleanup();
@@ -113,7 +113,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     mockIntegrationsRepo.getConnectStatus.mockResolvedValue(readyStatus([{ kind: 'account', pmo_count: 1, erp_count: 0, linked_count: 0, inactive_erp_count: 0, scenario: 'S-D', accepted_at: null }]));
     mockIntegrationsRepo.listConnectProposals.mockResolvedValue({ proposals: [{ id: 'account-unresolved', kind: 'account', outcome: 'review', reason: 'unresolved', pmo_ids: ['Materials'], external_ids: [], reason_text: 'PMO could not confirm this account. Contact your administrator.', snapshot: { accountName: 'Site materials' }, state: 'open' }], nextAfterId: null });
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
-    fireEvent.click(within(await screen.findByTestId('connect-kind-account')).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(await screen.findByTestId('connect-kind-account')).getByRole('button', { name: /^Review list: / }));
     expect(await screen.findByText(/could not confirm whether the account was created/)).toBeInTheDocument();
     expect(screen.queryByText(/could not complete this account request/)).toBeNull();
   });
@@ -126,7 +126,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     try {
       await i18next.changeLanguage(language);
       renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
-      fireEvent.click(within(await screen.findByTestId('connect-kind-account')).getByRole('button', { name: language === 'en' ? 'Review list' : 'Tinjau daftar' }));
+      fireEvent.click(within(await screen.findByTestId('connect-kind-account')).getByRole('button', { name: language === 'en' ? /^Review list: / : /^Tinjau daftar: / }));
       expect(await screen.findByText(expected)).toBeInTheDocument();
     } finally {
       cleanup();
@@ -139,7 +139,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     mockIntegrationsRepo.getConnectStatus.mockResolvedValue(readyStatus([{ kind: 'account', pmo_count: 1, erp_count: 0, linked_count: 0, inactive_erp_count: 0, scenario: 'S-D', accepted_at: null }]));
     mockIntegrationsRepo.listConnectProposals.mockResolvedValue({ proposals: [{ id: 'account-review', kind: 'account', outcome: 'review', reason: 'held', pmo_ids: ['Materials'], external_ids: [], reason_text: 'PMO could not create the account. Contact your administrator.', snapshot: { accountName: 'Site materials' }, state: 'open' }], nextAfterId: null });
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
-    fireEvent.click(within(await screen.findByTestId('connect-kind-account')).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(await screen.findByTestId('connect-kind-account')).getByRole('button', { name: /^Review list: / }));
     expect(await screen.findByText(/Site materials/)).toBeInTheDocument();
     expect(screen.getByText(/Contact your administrator/)).toBeInTheDocument();
     expect(screen.queryByText(/administrator has been told/)).toBeNull();
@@ -220,7 +220,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     expect(await screen.findByText('Clients & vendors')).toBeInTheDocument();
 
     const partyCard = screen.getByTestId('connect-kind-party');
-    const partyAcceptBtn = within(partyCard).getByRole('button', { name: 'Accept all' });
+    const partyAcceptBtn = within(partyCard).getByRole('button', { name: /^Accept all: / });
     fireEvent.click(partyAcceptBtn);
 
     // ConfirmDialog text reads: "Link 30 records and bring 5 into PMO? 2 need a decision and are left as they are."
@@ -239,7 +239,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     });
 
     // The two review rows still render with "Needs a decision"
-    fireEvent.click(within(partyCard).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(partyCard).getByRole('button', { name: /^Review list: / }));
     expect(await screen.findByTestId('connect-review-list-row-review-1')).toBeInTheDocument();
     expect(screen.getByTestId('connect-review-list-row-review-2')).toBeInTheDocument();
     expect(screen.getAllByText('Needs a decision').length).toBeGreaterThanOrEqual(1);
@@ -315,7 +315,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     });
 
     // A row left open by the accept shows its plain reason
-    fireEvent.click(within(screen.getByTestId('connect-kind-party')).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(screen.getByTestId('connect-kind-party')).getByRole('button', { name: /^Review list: / }));
     expect(await screen.findByText(/This row could not be applied/)).toBeInTheDocument();
   });
 
@@ -496,11 +496,11 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
 
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
     const partyCard = await screen.findByTestId('connect-kind-party');
-    fireEvent.click(within(partyCard).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(partyCard).getByRole('button', { name: /^Review list: / }));
     const row = await screen.findByTestId('connect-review-list-row-review-ambiguous-1');
     expect(within(row).getByText('Acme PMO')).toBeInTheDocument();
     expect(within(row).getByText('Acme Connected Record')).toBeInTheDocument();
-    fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
+    fireEvent.click(within(row).getByRole('button', { name: /^Change: / }));
     fireEvent.click(within(row).getByRole('combobox', { name: 'Search records' }));
     fireEvent.change(await pickerSearch(), { target: { value: 'Acme' } });
     const candidateOption = await screen.findByRole('option', { name: /Acme Candidate/ });
@@ -529,9 +529,9 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
 
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
     const card = await screen.findByTestId('connect-kind-party');
-    fireEvent.click(within(card).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(card).getByRole('button', { name: /^Review list: / }));
     const row = await screen.findByTestId('connect-review-list-row-unclear-erp-only');
-    fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
+    fireEvent.click(within(row).getByRole('button', { name: /^Change: / }));
     fireEvent.click(within(row).getByRole('combobox', { name: 'Search records' }));
     fireEvent.click(await screen.findByRole('option', { name: /Add as new in PMO/ }));
 
@@ -555,9 +555,9 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     mockIntegrationsRepo.decideConnectReview.mockResolvedValue(undefined);
 
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
-    fireEvent.click(within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: /^Review list: / }));
     const row = await screen.findByTestId('connect-review-list-row-suggested-link');
-    fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
+    fireEvent.click(within(row).getByRole('button', { name: /^Change: / }));
     fireEvent.click(within(row).getByRole('combobox', { name: 'Search records' }));
     fireEvent.click(await screen.findByRole('option', { name: /Create as new in the connected system/ }));
 
@@ -586,14 +586,14 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
       { kind: 'employee', id: 'employee-name', pmo: 'PMO Person Name', erp: 'ERP Person Name', externalId: 'EMP-104' },
     ]) {
       const card = await screen.findByTestId(`connect-kind-${entry.kind}`);
-      fireEvent.click(within(card).getByRole('button', { name: 'Review list' }));
+      fireEvent.click(within(card).getByRole('button', { name: /^Review list: / }));
       const row = await screen.findByTestId(`connect-review-list-row-${entry.id}`);
       expect(within(row).getAllByText(entry.pmo).length).toBeGreaterThan(0);
       expect(within(row).getByText(entry.erp)).toBeInTheDocument();
       const reference = within(row).getByTestId('record-reference');
       expect(reference).toHaveTextContent(entry.externalId);
       expect(reference.querySelector('code')).toHaveClass('record-id');
-      fireEvent.click(within(card).getByRole('button', { name: 'Close list' }));
+      fireEvent.click(within(card).getByRole('button', { name: /^Close list: / }));
     }
   });
 
@@ -615,9 +615,9 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
 
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
     const card = await screen.findByTestId('connect-kind-party');
-    fireEvent.click(within(card).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(card).getByRole('button', { name: /^Review list: / }));
     const row = await screen.findByTestId('connect-review-list-row-long-search');
-    fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
+    fireEvent.click(within(row).getByRole('button', { name: /^Change: / }));
     fireEvent.click(within(row).getByRole('combobox', { name: 'Search records' }));
     fireEvent.change(await pickerSearch(), { target: { value: 'Mutiara' } });
 
@@ -642,9 +642,9 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
       Array.from({ length: query === 'Supplier' ? 20 : 1 }, (_, k) => ({ external_id: `s-${k}`, name: `Supplier ${k}`, code: `S-${k}` })),
     ));
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
-    fireEvent.click(within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: /^Review list: / }));
     const row = await screen.findByTestId('connect-review-list-row-cut-search');
-    fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
+    fireEvent.click(within(row).getByRole('button', { name: /^Change: / }));
     fireEvent.click(within(row).getByRole('combobox', { name: 'Search records' }));
     fireEvent.change(await pickerSearch(), { target: { value: 'Supplier' } });
     const notice = 'Showing the first 20 records. Type more of the name or code to find another.';
@@ -671,9 +671,9 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
 
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
     const card = await screen.findByTestId('connect-kind-party');
-    fireEvent.click(within(card).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(card).getByRole('button', { name: /^Review list: / }));
     const row = await screen.findByTestId('connect-review-list-row-query-row');
-    fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
+    fireEvent.click(within(row).getByRole('button', { name: /^Change: / }));
     fireEvent.click(within(row).getByRole('combobox', { name: 'Search records' }));
     const searchbox = await pickerSearch();
 
@@ -731,7 +731,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
 
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
     const card = await screen.findByTestId('connect-kind-party');
-    fireEvent.click(within(card).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(card).getByRole('button', { name: /^Review list: / }));
     const row = await screen.findByTestId('connect-review-list-row-selectable-row');
     const checkbox = within(row).getByRole('checkbox', { name: 'Select Acme Corp' });
 
@@ -926,7 +926,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
 
       // Party card accept
       const partyCard = screen.getByTestId('connect-kind-party');
-      const partyAccept = within(partyCard).queryByRole('button', { name: 'Accept all' });
+      const partyAccept = within(partyCard).queryByRole('button', { name: /^Accept all: / });
       if (canPartyAccept) {
         expect(partyAccept).toBeInTheDocument();
       } else {
@@ -935,7 +935,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
 
       // Accounts card accept
       const accountCard = screen.getByTestId('connect-kind-account');
-      const accountAccept = within(accountCard).queryByRole('button', { name: 'Accept all' });
+      const accountAccept = within(accountCard).queryByRole('button', { name: /^Accept all: / });
       if (canAccountAccept) {
         expect(accountAccept).toBeInTheDocument();
       } else {
@@ -958,7 +958,7 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
 
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
     const partyCard = await screen.findByTestId('connect-kind-party');
-    fireEvent.click(within(partyCard).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(partyCard).getByRole('button', { name: /^Review list: / }));
     const selectedRow = await screen.findByTestId('connect-review-list-row-proposal-1');
     expect(within(selectedRow).getByText('Partner One')).toBeInTheDocument();
     const acceptAll = screen.getAllByRole('button', { name: 'Accept all' })[0];
@@ -992,9 +992,9 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     mockIntegrationsRepo.decideConnectReview.mockResolvedValue(undefined);
 
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
-    fireEvent.click(within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: /^Review list: / }));
     const row = await screen.findByTestId('connect-review-list-row-proposal-change');
-    fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
+    fireEvent.click(within(row).getByRole('button', { name: /^Change: / }));
     fireEvent.click(within(row).getByRole('combobox', { name: 'Search records' }));
     fireEvent.change(await pickerSearch(), { target: { value: 'New' } });
     const option = await screen.findByRole('option', { name: /New Connected Name/ });
@@ -1022,13 +1022,42 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
     mockIntegrationsRepo.unlinkConnectMatch.mockResolvedValue(undefined);
 
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
-    fireEvent.click(within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(await screen.findByTestId('connect-kind-party')).getByRole('button', { name: /^Review list: / }));
     const safeRow = await screen.findByTestId('connect-review-list-row-safe-link');
     const usedRow = await screen.findByTestId('connect-review-list-row-used-link');
-    expect(within(safeRow).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
-    expect(within(usedRow).queryByRole('button', { name: 'Undo' })).toBeNull();
-    fireEvent.click(within(safeRow).getByRole('button', { name: 'Undo' }));
+    expect(within(safeRow).getByRole('button', { name: /^Undo: / })).toBeInTheDocument();
+    expect(within(usedRow).queryByRole('button', { name: /^Undo: / })).toBeNull();
+    fireEvent.click(within(safeRow).getByRole('button', { name: /^Undo: / }));
     await waitFor(() => expect(mockIntegrationsRepo.unlinkConnectMatch).toHaveBeenCalledWith('erpnext', 'safe-link'));
+  });
+
+  it('#2085 each card and row button names its kind of record or its record', async () => {
+    const link = (id: string, state: 'open' | 'applied', pmo: string, erp: string): ConnectProposal => (
+      { id, kind: 'party', outcome: 'link', reason: null, pmo_ids: [`p-${id}`], external_ids: [`e-${id}`], reason_text: null, snapshot: {}, state, pmo_name: pmo, erp_name: erp, can_unlink: state === 'applied' });
+    const rows = [
+      link('o1', 'open', 'Partner One', 'Connected One'), link('o2', 'open', 'Partner Two', 'Connected Two'),
+      link('a1', 'applied', 'Partner Three', 'Connected Three'), link('a2', 'applied', 'Partner Four', 'Connected Four'),
+    ];
+    mockIntegrationsRepo.getConnectStatus.mockResolvedValue({
+      ...readyStatus([{ kind: 'party', pmo_count: 4, erp_count: 4, linked_count: 2, inactive_erp_count: 0, scenario: 'S-D', accepted_at: null }]),
+      proposalCounts: { party: { link: 2, bring_in: 0, send: 0, review: 0, applied_link: 2 } },
+    } as never);
+    mockIntegrationsRepo.listConnectProposals.mockImplementation(async (_tier, _kind, _outcome, _afterId, state) => ({
+      proposals: rows.filter((r) => r.state === state), nextAfterId: null,
+    }));
+
+    renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
+    await screen.findByTestId('connect-kind-party');
+    const names = (action: string) => screen.getAllByRole('button', { name: new RegExp(`^${action}: `) }).map((b) => b.getAttribute('aria-label'));
+    const kinds = ['Clients & vendors', 'Projects', 'Items', 'People', 'Accounts'];
+    expect(names('Review list')).toEqual(kinds.map((kind) => `Review list: ${kind}`));
+    expect(names('Accept all')).toEqual(kinds.map((kind) => `Accept all: ${kind}`));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review list: Clients & vendors' }));
+    await screen.findByTestId('connect-review-list-row-a2');
+    expect(screen.getByRole('button', { name: 'Close list: Clients & vendors' })).toHaveTextContent(/^Close list$/);
+    expect(names('Change')).toEqual(['Change: Partner One, Connected One', 'Change: Partner Two, Connected Two']);
+    expect(names('Undo')).toEqual(['Undo: Partner Three, Connected Three', 'Undo: Partner Four, Connected Four']);
   });
 
   it('AC-ECA-020 read-only roles see no Accept, Change, Undo, or row selection', async () => {
@@ -1046,13 +1075,13 @@ describe('ConnectProposalReview (AC-ECA-003, FR-ECA-012, FR-ECA-042)', () => {
 
     renderWithRole('Engineer', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
     const partyCard = await screen.findByTestId('connect-kind-party');
-    expect(within(partyCard).queryByRole('button', { name: 'Accept all' })).toBeNull();
-    fireEvent.click(within(partyCard).getByRole('button', { name: 'Review list' }));
+    expect(within(partyCard).queryByRole('button', { name: /^Accept all: / })).toBeNull();
+    fireEvent.click(within(partyCard).getByRole('button', { name: /^Review list: / }));
     const openRow = await screen.findByTestId('connect-review-list-row-readonly-open');
     const appliedRow = await screen.findByTestId('connect-review-list-row-readonly-applied');
-    expect(within(openRow).queryByRole('button', { name: 'Change' })).toBeNull();
+    expect(within(openRow).queryByRole('button', { name: /^Change: / })).toBeNull();
     expect(within(openRow).queryByRole('checkbox')).toBeNull();
-    expect(within(appliedRow).queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(within(appliedRow).queryByRole('button', { name: /^Undo: / })).toBeNull();
   });
 
   describe('FR-ECA-001 census starts when the review opens', () => {
@@ -1161,7 +1190,7 @@ describe('Connect review record references (plain-words C20-3b)', () => {
 
     renderWithRole('Admin', <ConnectProposalReview tier='erpnext' orgId='org-1' />);
 
-    fireEvent.click(within(await screen.findByTestId('connect-kind-item')).getByRole('button', { name: 'Review list' }));
+    fireEvent.click(within(await screen.findByTestId('connect-kind-item')).getByRole('button', { name: /^Review list: / }));
     const row = await screen.findByTestId('connect-review-list-row-item-review-1');
 
     expect(row).toHaveTextContent('PMO record: Brake pad set');
