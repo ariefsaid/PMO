@@ -44,6 +44,11 @@ describe('Drawer: render gating + a11y (AC-W5-C6-DRAWER)', () => {
     expect(document.getElementById(labelId!)?.textContent).toContain('Cascade Port Authority');
   });
 
+  it.each([['sm', '420px,92vw'], ['lg', '560px,92vw'], ['xl', '1200px,96vw']] as const)('width %s is min(%s) from the md breakpoint up', (width, size) => {
+    render(<Drawer {...baseProps} width={width}><p>body</p></Drawer>);
+    expect(screen.getByRole('dialog').className).toContain(`md:w-[min(${size})]`);
+  });
+
   it('wires aria-describedby to the subtitle when given', () => {
     render(
       <Drawer {...baseProps} subtitle="Client">
