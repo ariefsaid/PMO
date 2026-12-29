@@ -1735,7 +1735,8 @@
     "newestRates": "Newest rates",
     "location": "Location",
     "rate": "Rate",
-    "effective": "Effective from"
+    "effective": "Effective from",
+    "pageOf": "Page {{page}} of {{pages}}"
   },
   "autoSave": "Auto-save",
   "executionPlan": "Execution plan",

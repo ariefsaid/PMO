@@ -8,7 +8,8 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { DateField } from '@/src/components/blocks/fields';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { PaginationFooter, SearchMini } from '@/src/components/templates/table';
-import { useLocalSearch, type HighlightPart } from '@/src/hooks/useLocalSearch';
+import { useLocalSearch } from '@/src/hooks/useLocalSearch';
+import { Marked } from '@/src/components/blocks/Marked';
 import { useRefusalText } from '@/src/lib/refusals';
 import { formatIsoDay, formatNumberExact, formatNumberWhole, parseMoneyInputAtScale } from '@/src/lib/format';
 import { milli } from '@/src/lib/progressBilling';
@@ -31,11 +32,6 @@ export interface SurveyDocumentOption {
 const DOCUMENTS_PER_PAGE = 8;
 const DOCUMENT_FIELDS = { code: (d: SurveyDocumentOption) => d.code ?? '', text: (d: SurveyDocumentOption) => `${d.title} ${d.category ?? ''}` };
 
-const Marked: React.FC<{ parts: HighlightPart[] }> = ({ parts }) => (
-  <>{parts.map((part, index) => (part.hit
-    ? <mark key={index} className="rounded-sm bg-warning/15 text-inherit">{part.text}</mark>
-    : <React.Fragment key={index}>{part.text}</React.Fragment>))}</>
-);
 
 export interface SurveyModalProps {
   workOrderId: string;

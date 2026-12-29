@@ -193,4 +193,42 @@ describe('Rate catalogue: one row per item (#3851)', () => {
     expect(within(lines[2]).getByText('Old')).toBeInTheDocument();
     expect(within(lines[3]).queryByText('Old')).not.toBeInTheDocument();
   });
+
+  it('returns to page 1 when the text is cleared, not to the page the person was on before typing', async () => {
+    const user = userEvent.setup();
+    api.listPage.mockImplementation(async (_p: string, itemPage: number, _r: number, search: string) => ({ ...page([weld], [], search ? 1 : 60), hasMoreItems: !search }));
+    render(<RateCatalogue projectId="p1" currency="USD" canWrite={false} />);
+    await user.click(await screen.findByRole('button', { name: 'Page 3' }));
+    await waitFor(() => expect(api.listPage).toHaveBeenCalledWith('p1', 2, 0, ''));
+    const box = screen.getByRole('searchbox', { name: 'Search by item code or name' });
+    await user.type(box, 'w');
+    await waitFor(() => expect(api.listPage).toHaveBeenCalledWith('p1', 0, 0, 'w'));
+    await user.clear(box);
+    await waitFor(() => expect(api.listPage).toHaveBeenLastCalledWith('p1', 0, 0, ''));
+    expect(api.listPage).not.toHaveBeenCalledWith('p1', 2, 0, 'w');
+  });
+
+  it('keeps one line per rate and the count under the search field, with the name in normal weight', async () => {
+    api.listPage.mockResolvedValue(page([weld], [{ item_id: 'i', variant_id: 'v1', rate: 150, effective_from: '2026-03-01' }], 312));
+    render(<RateCatalogue projectId="p1" currency="USD" canWrite={false} />);
+    const line = await screen.findByTestId('rate-line');
+    expect(line.children).toHaveLength(3); // location, rate, date: one line, laid out in a row
+    expect(line.className).toContain('grid-cols');
+    const count = screen.getByText('312 items · showing 1–1');
+    expect(count.compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Weld seam').className).toContain('font-normal');
+  });
+
+  it('offers the older rates only for an item that holds more than 10 rates, and asks for the next window of rates', async () => {
+    const many = Array.from({ length: 10 }, (_, k) => ({ item_id: 'i', variant_id: 'v1', rate: 100 + k, effective_from: `2026-0${(k % 9) + 1}-${10 + k}` }));
+    api.listPage.mockImplementation(async (_p: string, _i: number, ratePage: number) => page([weld, bare], ratePage === 0 ? many : [{ item_id: 'i', variant_id: 'v1', rate: 90, effective_from: '2025-01-01' }], 2, ratePage === 0 ? ['i'] : []));
+    render(<RateCatalogue projectId="p1" currency="USD" canWrite={false} />);
+    expect(await screen.findAllByTestId('rate-line')).toHaveLength(10);
+    expect(screen.getAllByRole('button', { name: 'Older rates' })).toHaveLength(1); // the item with 10 or fewer rates has none
+    await userEvent.click(screen.getByRole('button', { name: 'Older rates' }));
+    await waitFor(() => expect(api.listPage).toHaveBeenCalledWith('p1', 0, 1, ''));
+    expect(await screen.findAllByTestId('rate-line')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Older rates' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Newest rates' })).toBeInTheDocument();
+  });
 });

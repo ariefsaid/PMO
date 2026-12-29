@@ -10,25 +10,20 @@ import { makeRateCatalogueImportDescriptor } from '@/src/lib/import';
 import { formatCurrency, formatDayYear, formatNumberWhole } from '@/src/lib/format';
 import { repositories } from '@/src/lib/repositories';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { useLocalSearch, type HighlightPart } from '@/src/hooks/useLocalSearch';
+import { useLocalSearch } from '@/src/hooks/useLocalSearch';
+import { Marked } from '@/src/components/blocks/Marked';
 import type { CatalogueItem, CatalogueRate, CatalogueVariant } from '@/src/lib/db/rateCatalogue';
 
 const PAGE_SIZE = 20;
 const NO_ITEMS: CatalogueItem[] = [];
 const SEARCH_FIELDS = { code: (item: CatalogueItem) => item.item_code, text: (item: CatalogueItem) => item.description };
 
-const Marked: React.FC<{ parts: HighlightPart[] }> = ({ parts }) => (
-  <>{parts.map((part, index) => (part.hit
-    ? <mark key={index} className="rounded-sm bg-warning/15 text-inherit">{part.text}</mark>
-    : <React.Fragment key={index}>{part.text}</React.Fragment>))}</>
-);
-
 /**
  * A rate is old when a newer rate for the same location already applies today, the same "in force on a date" rule
  * as `rateAt`. A rate that starts later is neither current nor old. Only the loaded rows are compared: on the page of
  * older rates a location whose newer rates are not loaded gets no label, because it may still be the valid one.
  */
-export function oldRates(rates: CatalogueRate[], today: string): Set<CatalogueRate> {
+function oldRates(rates: CatalogueRate[], today: string): Set<CatalogueRate> {
   const current = new Map<string, string>();
   for (const r of rates) {
     if (r.effective_from <= today && r.effective_from > (current.get(r.variant_id) ?? '')) current.set(r.variant_id, r.effective_from);
@@ -36,7 +31,7 @@ export function oldRates(rates: CatalogueRate[], today: string): Set<CatalogueRa
   return new Set(rates.filter((r) => r.effective_from <= today && r.effective_from < (current.get(r.variant_id) ?? '')));
 }
 
-interface Paging { projectId: string; search: string; items: number; rates: number }
+interface Paging { projectId: string; epoch: number; items: number; rates: number }
 
 export default function RateCatalogue({ projectId, currency, canWrite, onImportOpenChange }: { projectId: string; currency: string; canWrite: boolean; onImportOpenChange?: (open: boolean) => void }) {
   const { t } = useTranslation('project');
@@ -50,9 +45,15 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
   const [moreRatesFor, setMoreRatesFor] = useState<string[]>([]);
   const search = useLocalSearch<CatalogueItem>(NO_ITEMS, SEARCH_FIELDS);
   const applied = search.applied;
-  const [paging, setPaging] = useState<Paging>({ projectId, search: applied, items: 0, rates: 0 });
-  // A new project or a new search starts again at the first page.
-  const fresh = paging.projectId === projectId && paging.search === applied;
+  // Every change of the search text, clearing included, starts a new epoch that never repeats, so the page the person
+  // was on before typing is not found again when the text returns to what it was.
+  const [epoch, setEpoch] = useState({ applied, n: 0 });
+  if (epoch.applied !== applied) setEpoch({ applied, n: epoch.n + 1 });
+  const [paging, setPagingState] = useState<Paging>({ projectId, epoch: 0, items: 0, rates: 0 });
+  const epochNow = useRef(epoch.n);
+  epochNow.current = epoch.n;
+  const setPaging = useCallback((next: { items: number; rates: number }) => setPagingState({ projectId, epoch: epochNow.current, ...next }), [projectId]);
+  const fresh = paging.projectId === projectId && paging.epoch === epoch.n;
   const itemPage = fresh ? paging.items : 0;
   const ratePage = fresh ? paging.rates : 0;
   const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading');
@@ -82,10 +83,10 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
       setItems(nextPage.items); setRates(nextPage.rates); setTotal(nextPage.total); setMoreRatesFor(nextPage.itemsWithMoreRates ?? []); setVariants(nextVariants);
       if (!applied) setAllItems(nextPage.total);
       // A page past the last one comes back empty over the real total: go to the last page that exists.
-      if (nextPage.items.length === 0 && nextPage.total > 0 && itemPage > 0) setPaging({ projectId, search: applied, items: Math.max(0, Math.ceil(nextPage.total / PAGE_SIZE) - 1), rates: 0 });
+      if (nextPage.items.length === 0 && nextPage.total > 0 && itemPage > 0) setPaging({ items: Math.max(0, Math.ceil(nextPage.total / PAGE_SIZE) - 1), rates: 0 });
       setState('ready'); setLoaded(true);
     } catch { if (mine === newest.current) setState('error'); } finally { if (mine === newest.current) setRefreshing(false); }
-  }, [projectId, itemPage, ratePage, applied]);
+  }, [projectId, itemPage, ratePage, applied, setPaging]);
   useEffect(() => { void load(); }, [load]);
   const write = async (action: () => Promise<unknown>) => {
     setSaving(true); setError(false);
@@ -106,12 +107,16 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
     {
       key: 'item',
       header: t('rateCatalogue.item', 'Item'),
-      cell: (item) => <span className="block min-w-0"><span className="block font-semibold"><Marked parts={search.highlightCode(item.item_code)} /></span><span className="break-words"><Marked parts={search.highlightText(item.description)} /></span></span>,
+      cell: (item) => <span className="block min-w-0"><span className="block font-semibold"><Marked parts={search.highlightCode(item.item_code)} /></span><span className="block break-words font-normal"><Marked parts={search.highlightText(item.description)} /></span></span>,
       rowHeader: true,
+      size: 220,
+      maxSize: 280,
     },
     {
       key: 'rates',
       header: t('rateCatalogue.ratesPerLocation', 'Rate per location'),
+      size: 420,
+      minSize: 320,
       cell: (item) => {
         const own = ratesByItem.get(item.id) ?? [];
         if (own.length === 0) return <span className="text-muted-foreground">{t('rateCatalogue.noRate', 'No rate yet')}</span>;
@@ -119,22 +124,24 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
         return (
           <span className="block min-w-0 space-y-0.5 text-control">
             {own.map((rate) => (
-              <span key={`${rate.variant_id}-${rate.effective_from}`} data-testid="rate-line" className={`flex flex-wrap items-baseline gap-x-2 ${old.has(rate) ? 'text-muted-foreground' : ''}`}>
+              <span key={`${rate.variant_id}-${rate.effective_from}`} data-testid="rate-line" className={`grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 ${old.has(rate) ? 'text-muted-foreground' : ''}`}>
                 <span className="min-w-0 break-words">{variantsById.get(rate.variant_id) ?? '—'}</span>
-                <span className="tabular-nums">{formatCurrency(rate.rate, currency, { precision: 'minor' })}</span>
-                <span className="whitespace-nowrap">{t('rateCatalogue.since', 'since {{date}}', { date: formatDayYear(rate.effective_from) })}</span>
-                {old.has(rate) && <span className="rounded-sm bg-muted px-1 text-xs">{t('rateCatalogue.old', 'Old')}</span>}
+                <span className={`whitespace-nowrap text-right tabular-nums ${old.has(rate) ? '' : 'font-semibold'}`}>{formatCurrency(rate.rate, currency, { precision: 'minor' })}</span>
+                <span className="flex items-baseline justify-end gap-1 whitespace-nowrap text-right">
+                  {t('rateCatalogue.since', 'since {{date}}', { date: formatDayYear(rate.effective_from) })}
+                  {old.has(rate) && <span className="rounded-sm bg-muted px-1 text-xs">{t('rateCatalogue.old', 'Old')}</span>}
+                </span>
               </span>
             ))}
             {moreRatesFor.includes(item.id) && !olderPage && (
-              <Button variant="ghost" size="sm" className="px-0 underline" onClick={() => setPaging({ projectId, search: applied, items: itemPage, rates: 1 })}>{t('rateCatalogue.olderRates', 'Older rates')}</Button>
+              <Button variant="ghost" size="sm" className="px-0 underline" onClick={() => setPaging({ items: itemPage, rates: 1 })}>{t('rateCatalogue.olderRates', 'Older rates')}</Button>
             )}
           </span>
         );
       },
     },
   ];
-  const rangeLabel = () => (searching
+  const countText = () => (searching
     ? (allItems !== undefined && allItems >= total
       ? t('rateCatalogue.matchOf', { defaultValue_one: '{{n}} of {{total}} items match · showing {{from}}–{{to}}', defaultValue_other: '{{n}} of {{total}} items match · showing {{from}}–{{to}}', count: total, n: formatNumberWhole(total), total: formatNumberWhole(allItems), from: formatNumberWhole(from), to: formatNumberWhole(to) })
       : t('rateCatalogue.match', { defaultValue_one: '{{n}} item matches · showing {{from}}–{{to}}', defaultValue_other: '{{n}} items match · showing {{from}}–{{to}}', count: total, n: formatNumberWhole(total), from: formatNumberWhole(from), to: formatNumberWhole(to) }))
@@ -152,6 +159,11 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
         onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
       />
     )}
+    {showSearch && state !== 'error' && items.length > 0 && (
+      <p role="status" className="text-control text-muted-foreground">
+        {refreshing && (searching || Boolean(search.query)) ? t('rateCatalogue.searching', 'Searching…') : countText()}
+      </p>
+    )}
     {state === 'error' ? (
       <div role="alert"><p>{t('rateCatalogue.loadError', 'Rates could not be loaded.')}</p><Button variant="outline" onClick={() => void load()}>{t('rateCatalogue.retry', 'Retry')}</Button></div>
     ) : total === 0 && searching ? (
@@ -166,7 +178,6 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
       </p>
     ) : (
       <div aria-busy={refreshing || undefined} className={`min-w-0 space-y-2 ${refreshing ? 'opacity-60' : ''}`}>
-        {refreshing && (searching || Boolean(search.query)) && <p role="status" className="text-control text-muted-foreground">{t('rateCatalogue.searching', 'Searching…')}</p>}
         <DataTable<CatalogueItem>
           sortable={false}
           rows={shownItems}
@@ -175,11 +186,12 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
           accessibleName={title}
           tableId="project-rate-catalogue"
         />
-        {olderPage && <Button variant="outline" size="sm" onClick={() => setPaging({ projectId, search: applied, items: itemPage, rates: 0 })}>{t('rateCatalogue.newestRates', 'Newest rates')}</Button>}
+        {olderPage && <Button variant="outline" size="sm" onClick={() => setPaging({ items: itemPage, rates: 0 })}>{t('rateCatalogue.newestRates', 'Newest rates')}</Button>}
         <PaginationFooter
           total={total}
           shown={items.length}
-          pagination={{ page: itemPage + 1, pageSize: PAGE_SIZE, fixedSize: true, disabled: refreshing, onPageChange: (next) => setPaging({ projectId, search: applied, items: next - 1, rates: 0 }), rangeLabel }}
+          pagination={{ page: itemPage + 1, pageSize: PAGE_SIZE, fixedSize: true, disabled: refreshing, onPageChange: (next) => setPaging({ items: next - 1, rates: 0 }),
+            rangeLabel: () => t('rateCatalogue.pageOf', 'Page {{page}} of {{pages}}', { page: formatNumberWhole(itemPage + 1), pages: formatNumberWhole(Math.max(1, Math.ceil(total / PAGE_SIZE))) }) }}
         />
       </div>
     )}

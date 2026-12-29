@@ -16,6 +16,8 @@ import {
 } from '@/src/hooks/useClearance';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { clearanceOverdueByPerson } from '@/src/lib/checklistDue';
+import { Marked } from '@/src/components/blocks/Marked';
+import { splitHighlight } from '@/src/hooks/useLocalSearch';
 import { usePageSize } from '@/src/hooks/usePageSize';
 import { useClampPage } from '@/src/hooks/usePageParam';
 
@@ -125,7 +127,7 @@ const PeopleSection: React.FC<{ search?: string; onClearSearch?: () => void }> =
               return (
                 <li key={p.id}>
                   <Link to={`${pathname.startsWith('/administration/') ? '/administration/clearance' : '/clearance'}/${p.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-sm py-2 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                    <span className="min-w-0 break-words"><span className="font-medium">{p.name}</span> <span className="record-id">{p.code}</span></span>
+                    <span className="min-w-0 break-words"><span className="font-medium"><Marked parts={splitHighlight(p.name, [term])} /></span> <span className="record-id"><Marked parts={splitHighlight(p.code, [term])} /></span></span>
                     <span className="flex items-center gap-2 text-control text-muted-foreground">
                       {s && s.required_count > 0 && <span>{t('clearance.people.progress', '{{done}} of {{total}} required', { done: s.satisfied_count, total: s.required_count })}</span>}
                       {overdue > 0 && (

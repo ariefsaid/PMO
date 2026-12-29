@@ -57,6 +57,18 @@ describe('Clearance people search (#3851)', () => {
     expect(await screen.findByText('1 person matches')).toBeInTheDocument();
   });
 
+  it('marks the matched text in the name and the code', async () => {
+    open('/clearance?q=wand');
+    await screen.findByRole('link', { name: /Sample Wanderer/ });
+    expect(Array.from(document.querySelectorAll('mark')).map((m) => m.textContent)).toEqual(['Wand']);
+  });
+
+  it('marks the matched text in the code', async () => {
+    open('/clearance?q=P-105');
+    await screen.findByRole('link', { name: /Sample Wanderer/ });
+    expect(Array.from(document.querySelectorAll('mark')).map((m) => m.textContent)).toEqual(['P-105']);
+  });
+
   it('fills the field from ?q= in the address', () => {
     open('/clearance?q=wand');
     expect(screen.getByRole('searchbox', { name: 'Search people' })).toHaveValue('wand');

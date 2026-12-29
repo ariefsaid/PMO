@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { pickOption } from '@/src/test/pickCombobox';
+
 import SurveyModal, { type SurveyDocumentOption } from './SurveyModal';
 
 const doc = (i: number, extra: Partial<SurveyDocumentOption> = {}): SurveyDocumentOption => ({

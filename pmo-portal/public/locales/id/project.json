@@ -1735,7 +1735,8 @@
     "newestRates": "Tarif terbaru",
     "location": "Lokasi",
     "rate": "Tarif",
-    "effective": "Berlaku mulai"
+    "effective": "Berlaku mulai",
+    "pageOf": "Halaman {{page}} dari {{pages}}"
   },
   "autoSave": "Simpan otomatis",
   "executionPlan": "Rencana pelaksanaan",
