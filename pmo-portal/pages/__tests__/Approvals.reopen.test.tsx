@@ -213,7 +213,7 @@ describe('AC-TSC-R3: Approvals re-open section — surface honesty + the canAppr
     reopenableData.push(sheet('ts-unpushed', 'Unpushed Owner', null));
     reopenMutate.mockImplementation((_vars: unknown, opts?: { onError?: (e: unknown) => void }) => opts?.onError?.(error));
     renderPage('Admin');
-    await user.click(screen.getByRole('button', { name: /re-open for correction/i }));
+    await confirmReopen(user);
     const announcement = await findToastAnnouncement('alert', shown);
     expect(announcement).toHaveTextContent('Could not re-open');
     expect(announcement).not.toHaveTextContent(hidden);
