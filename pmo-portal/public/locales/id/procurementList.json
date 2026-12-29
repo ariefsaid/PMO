@@ -26,6 +26,9 @@
   "summary": {
     "label": "Ringkasan pengadaan"
   },
+  "headings": {
+    "list": "Daftar pengadaan"
+  },
   "stage": {
     "request": "Permintaan",
     "order": "Pesanan",
