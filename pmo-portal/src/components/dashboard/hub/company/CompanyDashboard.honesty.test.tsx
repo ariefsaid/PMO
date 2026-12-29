@@ -36,7 +36,9 @@ const base = {
   procurements_by_status: [],
   top_projects: [],
 };
-const h = vi.hoisted(() => ({ pipeline: null as unknown, budgetReviewHangs: false, dash: null as unknown, win: null as unknown, pack: null as unknown, loss: null as unknown, delivery: {} as Record<string, number>, projectsPending: false, invoices: [] as unknown[] }));
+const h = vi.hoisted(() => ({ pipeline: null as unknown, budgetReviewHangs: false, budgetReview: [] as unknown[], budgetReviewFails: false, dash: null as unknown, win: null as unknown, pack: null as unknown, loss: null as unknown, delivery: {} as Record<string, number>, projectsPending: false, invoices: [] as unknown[] }));
+const exportXlsx = vi.hoisted(() => vi.fn());
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx, busy: false }) }));
 const attn = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   id, name, short_name: null, client_name: null, contract_value: 100, currency: 'USD', budget: null, spent: null, actual_complete: true, actual_currency: 'USD', budget_currency: 'USD',
   status: 'Ongoing Project', attention_signals: 0, overdue_items: 0, overdue_tasks: 0, overdue_milestones: 0, overdue_invoices: 0, waiting_approvals: 0, over_budget: false, budget_used_ratio: null, ...over,
@@ -44,7 +46,7 @@ const attn = (id: string, name: string, over: Record<string, unknown> = {}) => (
 
 vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
   const { homeNeedsSnapshot, homeNeedsHookFixture } = await import("@/src/test/homeNeedsSnapshot");
-  return { useHomeNeedsSnapshot: () => homeNeedsHookFixture(homeNeedsSnapshot({ dashboard: h.dash, salesInvoices: h.invoices }), h.budgetReviewHangs ? ["budgetReview"] : []) };
+  return { useHomeNeedsSnapshot: () => homeNeedsHookFixture(homeNeedsSnapshot({ dashboard: h.dash, salesInvoices: h.invoices, budgetReview: h.budgetReview }, h.budgetReviewFails ? ["budgetReview"] : []), h.budgetReviewHangs ? ["budgetReview"] : []) };
 });
 
 // Ready to pay / payables ageing read linked accounting documents (L12); none linked here.
@@ -134,6 +136,9 @@ beforeEach(() => {
   h.projectsPending = false;
   h.invoices = [];
   h.budgetReviewHangs = false;
+  h.budgetReview = [];
+  h.budgetReviewFails = false;
+  exportXlsx.mockClear();
   localStorage.removeItem('home-layout');
 });
 afterEach(async () => { await act(async () => { await i18next.changeLanguage('en'); }); });
@@ -180,7 +185,7 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     h.dash = { ...base, attention_projects: [attn('p1', 'Quiet project', { budget: 500_000, spent: null, actual_complete: false })] };
     renderExec();
     const row = within((await screen.findByTestId('project-health'))).getByRole('row', { name: /Quiet project/ });
-    expect(row).toHaveTextContent('No spending recorded · $500K budget');
+    expect(row).toHaveTextContent('Spending not known · $500K budget');
     expect(row).not.toHaveTextContent('$0 spent');
   });
 
@@ -598,3 +603,68 @@ describe('#2203 home Left to bill says the held contracts with no value beside i
 });
 
 vi.mock('@/src/hooks/useOrgSwitch', async (original) => ({ ...(await original<typeof import('@/src/hooks/useOrgSwitch')>()), useOrgSwitch: () => ({ data: false }) }));
+
+describe('dashboard header: Refresh and Export (#2132)', () => {
+  const review = (id: string, over: Record<string, unknown> = {}) => ({
+    id, name: `Project ${id}`, client_name: null, status: 'Ongoing Project', currency: 'USD', budget: 1000, budget_currency: 'USD', spent: 400, variance: -600,
+    actual_currency: 'USD', actual_complete: true, actual_coverage_count: 1, actual_coverage_total: 1, actual_as_of: null, ledger_owned: true, ...over,
+  });
+  type ExportCol = { key: string; exportValue: (row: unknown) => unknown };
+  const header = () => within(screen.getByTestId('page-header'));
+
+  it('Refresh is a quiet icon button with a name and a hint; the period picker stays', async () => {
+    renderExec();
+    const refresh = header().getByRole('button', { name: 'Refresh dashboard' });
+    expect(refresh).toHaveTextContent('');
+    expect(refresh.className).toContain('hover:bg-muted');
+    expect(refresh.className).not.toContain('border-border');
+    expect(refresh).toHaveClass('touch-target');
+    expect(header().getByText('This month')).toBeInTheDocument();
+    act(() => { refresh.focus(); });
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Refresh dashboard');
+  });
+
+  it.each(['Executive', 'Finance'] as const)('Export saves the budget review rows the page holds, unknown spending blank (%s)', (role) => {
+    h.budgetReview = [review('a'), review('b', { spent: null, variance: null, actual_complete: false }), review('lost', { status: 'Loss Tender' })];
+    renderDashboard(role);
+    fireEvent.click(header().getByRole('button', { name: 'Export' }));
+    const [rows, columns, entity] = exportXlsx.mock.calls[0] as [Array<{ id: string }>, ExportCol[], string];
+    expect(entity).toBe('Budget review');
+    expect(columns.map((column) => column.key)).toEqual(['project', 'review', 'budget', 'spent', 'used', 'variance']);
+    expect(rows.map((row) => columns.map((column) => column.exportValue(row)))).toEqual([
+      ['Project a', 'Within budget', 1000, 400, 40, -600],
+      ['Project b', 'Spending not known', 1000, '', '', ''],
+    ]);
+  });
+
+  it('the header and the Budget review card export the same file', async () => {
+    localStorage.setItem('home-layout', 'focused');
+    h.budgetReview = [review('a'), review('b', { spent: 1200, variance: 200, ledger_owned: false })];
+    renderDashboard('Finance');
+    const card = (await screen.findByRole('heading', { name: 'Budget review' })).closest('[data-card-surface="framed"]') as HTMLElement;
+    fireEvent.click(header().getByRole('button', { name: 'Export' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Export' }));
+    const file = (call: unknown[]) => {
+      const [rows, columns, entity] = call as [unknown[], Array<ExportCol & { header: unknown }>, string];
+      return { entity, header: columns.map((column) => column.header), body: rows.map((row) => columns.map((column) => column.exportValue(row))) };
+    };
+    expect(exportXlsx).toHaveBeenCalledTimes(2);
+    expect(file(exportXlsx.mock.calls[0])).toEqual(file(exportXlsx.mock.calls[1]));
+  });
+
+  it('Export is absent while the budget review is pending, failed or empty', () => {
+    const absent = () => expect(header().queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
+    const { unmount } = renderExec();
+    absent();
+    unmount();
+    h.budgetReview = [review('a')];
+    h.budgetReviewHangs = true;
+    const pendingView = renderExec();
+    absent();
+    pendingView.unmount();
+    h.budgetReviewHangs = false;
+    h.budgetReviewFails = true;
+    renderExec();
+    absent();
+  });
+});
