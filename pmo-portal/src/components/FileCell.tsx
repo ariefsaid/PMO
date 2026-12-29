@@ -3,10 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/blocks/Icon';
 import { VIEWABLE_EXTENSIONS } from '@/src/lib/fileConstants';
 
-function truncate(str: string, max: number): string {
-  return str.length > max ? str.slice(0, max) + '…' : str;
-}
-
 function getExtension(path: string): string {
   const lastDot = path.lastIndexOf('.');
   return lastDot >= 0 ? path.slice(lastDot).toLowerCase() : '';
@@ -135,7 +131,7 @@ export const FileCell: React.FC<FileCellProps> = ({
     return (
       <span className="flex items-center gap-1.5 min-w-0">
         <Icon name="file" className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="truncate text-[13px]" title={name}>{truncate(name, 20)}</span>
+        <span className="max-w-[21ch] truncate text-[13px]" title={name}>{name}</span>
         {onReplace && (
           <button
             type="button"
@@ -168,7 +164,7 @@ export const FileCell: React.FC<FileCellProps> = ({
     return (
       <span className="flex items-center gap-1.5 min-w-0">
         <Icon name="file" className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="truncate text-[13px]" title={name}>{truncate(name, 20)}</span>
+        <span className="max-w-[21ch] truncate text-[13px]" title={name}>{name}</span>
         {onDownload && (
           <button
             type="button"

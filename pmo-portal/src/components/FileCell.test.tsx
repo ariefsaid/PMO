@@ -170,4 +170,9 @@ describe('FileCell', () => {
     fireEvent.click(screen.getByLabelText(/Preview file for Test Doc/));
     expect(onPreview).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['Draft', 'Approved'])('#2093 a long file name is whole in the page, not cut in the text (%s)', (status) => {
+    render(<FileCell status={status} filePath="org/p/d/foundation-general-arrangement-rev-c.pdf" title="Test Doc" />);
+    expect(screen.getByText('foundation-general-arrangement-rev-c.pdf')).toBeInTheDocument();
+  });
 });
