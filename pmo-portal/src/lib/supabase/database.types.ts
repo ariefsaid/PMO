@@ -25799,6 +25799,7 @@ export type Database = {
           status: Database["public"]["Enums"]["task_status"]
           task_group_id: string | null
           tombstoned_at: string | null
+          work_order_check: boolean
           work_order_id: string | null
         }
         Insert: {
@@ -25833,6 +25834,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["task_status"]
           task_group_id?: string | null
           tombstoned_at?: string | null
+          work_order_check?: boolean
           work_order_id?: string | null
         }
         Update: {
@@ -25867,6 +25869,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["task_status"]
           task_group_id?: string | null
           tombstoned_at?: string | null
+          work_order_check?: boolean
           work_order_id?: string | null
         }
         Relationships: [

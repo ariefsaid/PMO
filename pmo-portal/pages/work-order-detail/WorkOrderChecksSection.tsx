@@ -19,7 +19,7 @@ import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';
 interface Props { workOrderId: string; projectId: string }
 
 /**
- * A Draft work order's checks (#2898): each check is a task on the work order with an owner and a due date, so it reaches
+ * A Draft work order's checks (#2898): each check is a task on the work order, marked as a check (#3847), with an owner and a due date, so it reaches
  * the owner's My tasks and notices. New Drafts start with the organisation's standard checks (migration 2680). Open checks
  * never block Issue: this section counts the open ones and the Issue confirm names them.
  * `can('create', 'workOrderCheck')` gates adding (UX); check_task_work_order decides.
@@ -59,7 +59,7 @@ export const WorkOrderChecksSection: React.FC<Props> = ({ workOrderId, projectId
     e.preventDefault();
     setError(undefined);
     create.mutate(
-      { project_id: projectId, work_order_id: workOrderId, name: name.trim(), status: 'To Do', assignee_id: ownerId, end_date: due || null },
+      { project_id: projectId, work_order_id: workOrderId, name: name.trim(), status: 'To Do', assignee_id: ownerId, end_date: due || null, work_order_check: true },
       { onSuccess: () => { setName(''); setOwnerId(null); setDue(''); }, onError: fail },
     );
   };
