@@ -918,6 +918,7 @@
       "activity": "Aktivitas pergerakan stok",
       "activityUnavailable": "Rincian pergerakan tidak tersedia.",
       "activityCoverage": "Hanya dokumen terposting yang terlihat yang ditampilkan; kuantitas berasal dari setiap dokumen.",
+      "fromRequest": "{{transfer}} · permintaan {{request}}",
       "showAllActivity": "Tampilkan semua pergerakan",
       "movementKind": {
         "issue": "Pengeluaran",
@@ -966,7 +967,24 @@
     "scopeNoCost": "Lokasi yang menyimpan stok. Peran Anda tidak menampilkan nilai atau perlindungan; stok di bawah batas ada di Pemesanan ulang."
   },
   "transfers": {
-    "noteHelp": "Gunakan untuk hal di luar dokumen: alasan khusus atau pengecualian. Contoh: pipa untuk SPK 12, diambil sebelum surat terbit.",
+    "noteHelp": "Gunakan untuk hal di luar dokumen: alasan khusus atau pengecualian.",
+    "workOrder": "Perintah kerja (opsional)",
+    "workOrderHelp": "Stok yang diterima dicatat untuk perintah kerja ini.",
+    "request": "Permintaan material (opsional)",
+    "requestHelp": "Permintaan yang disetujui untuk perintah kerja ini.",
+    "requestNoun": "permintaan",
+    "requestPlaceholder": "Pilih permintaan",
+    "requestNeeded": "butuh {{date}}",
+    "fieldsNeedDestination": "Pilih gudang tujuan dulu.",
+    "noProject": "Gudang ini tidak punya proyek.",
+    "siteToSite": "Transfer dari lokasi proyek tidak mencantumkan perintah kerja.",
+    "requestNeedsWorkOrder": "Pilih perintah kerja dulu.",
+    "noRequest": "Tidak ada permintaan yang disetujui untuk perintah kerja ini.",
+    "detail": {
+      "workOrder": "Perintah kerja",
+      "request": "Permintaan material",
+      "hidden": "Tidak terlihat untuk peran Anda"
+    },
     "reference": {
       "label": "Dokumen rujukan (opsional)",
       "noun": "dokumen",

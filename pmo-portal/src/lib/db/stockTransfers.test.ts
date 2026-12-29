@@ -49,6 +49,26 @@ describe('stockTransfers DAL', () => {
     expect(hidden?.referenceLabel).toBe('SK-014');
     expect(hidden?.referenceDocument).toBeUndefined();
   });
+  it('#3866 the work order and the material request go in the header, and only when they are named', async () => {
+    const base = { fromWarehouseId: 'a', toWarehouseId: 'b', toUserId: null, note: '', lines: [] };
+    await sendStockTransfer({ ...base, workOrderId: 'wo1', materialRequestId: 'mr1' }, 'req-3');
+    expect(h.rpc).toHaveBeenLastCalledWith('send_stock_transfer', expect.objectContaining({ p_header: expect.objectContaining({ work_order_id: 'wo1', material_request_id: 'mr1' }) }));
+    await sendStockTransfer({ ...base, workOrderId: null, materialRequestId: null }, 'req-4');
+    const header = (h.rpc.mock.calls.at(-1) as unknown as [string, { p_header: object }])[1].p_header;
+    expect(header).not.toHaveProperty('work_order_id');
+    expect(header).not.toHaveProperty('material_request_id');
+  });
+  it('#3866 a transfer read carries the work order and the request, and keeps only the ids of records the reader may not see', async () => {
+    const row = { id: 't', number: 'TST-1', from_warehouse_id: 'a', to_warehouse_id: 'b', transit_warehouse_id: 'c', status: 'Sent', sent_by: 'u', sent_at: 'x', stock_transfer_lines: [], work_order_id: 'wo1', material_request_id: 'mr1' };
+    h.queue.push({ data: { ...row, work_order: { wo_number: 'WO-014', title: 'Tower base' }, request: { number: 'MR-0031' } }, error: null });
+    expect(await getStockTransfer('t')).toMatchObject({ workOrderId: 'wo1', workOrderLabel: 'WO-014 · Tower base', materialRequestId: 'mr1', materialRequestNumber: 'MR-0031' });
+    h.queue.length = 0;
+    h.queue.push({ data: { ...row, work_order: null, request: null }, error: null });
+    const hidden = await getStockTransfer('t');
+    expect(hidden).toMatchObject({ workOrderId: 'wo1', materialRequestId: 'mr1' });
+    expect(hidden?.workOrderLabel).toBeUndefined();
+    expect(hidden?.materialRequestNumber).toBeUndefined();
+  });
   it('AC-TST-024 receive sends counted, accepted, reason and quality per line, and the confirmation as is', async () => {
     await receiveStockTransfer('t', [{ lineId: 'l', counted: '8', accepted: '6', rejectReason: ' dented ', qualityResult: 'pass' }], null);
     expect(h.rpc).toHaveBeenCalledWith('receive_stock_transfer', { p_transfer: 't', p_lines: [{ line_id: 'l', counted: '8', accepted: '6', reject_reason: 'dented', quality_result: 'pass' }], p_confirmation: null });

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
@@ -15,6 +15,8 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ReferenceDocumentField, type ReferenceChoice } from '@/src/components/stock/ReferenceDocumentField';
+import { MaterialRequestField } from '@/src/components/stock/MaterialRequestField';
+import { CostAttributionFields } from '@/src/components/workOrders/CostAttributionFields';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -60,12 +62,15 @@ const StockTransferSend: React.FC = () => {
   const supervisor = useDestinationSupervisor(enabled ? to : '');
   const [note, setNote] = useState('');
   const [reference, setReference] = useState<ReferenceChoice | null>(null);
+  // #3866: optional. A request belongs to one work order, so another work order (or none) clears it.
+  const [workOrderId, setWorkOrderId] = useState<string | null>(null);
+  const [materialRequestId, setMaterialRequestId] = useState<string | null>(null);
   const [lines, setLines] = useState<LineState[]>([{ key: 1, itemId: null, quantity: '' }]);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pendingLeave, setPendingLeave] = useState<{leave: () => void; stay: () => void} | null>(null);
   const [saved, setSaved] = useState(false);
-  const dirty = !saved && Boolean(from || to || (receiver ?? '') || note || reference || lines.some((l) => l.itemId || l.quantity));
+  const dirty = !saved && Boolean(from || to || (receiver ?? '') || note || reference || workOrderId || lines.some((l) => l.itemId || l.quantity));
   const guardLeave = useUnsavedChangesGuard({dirty, guardHistory: true, onBlocked: (leave, stay) => setPendingLeave({leave, stay})});
   const [busy, setBusy] = useState(false);
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
@@ -112,6 +117,14 @@ const StockTransferSend: React.FC = () => {
             : detailsMissing ? t('transfers.lineDetails.missing')
             : lines.map((line) => !line.itemId ? t('form.receiveBar.pickItem')
               : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
+  // The receipt books the work order on the destination, so the destination's project decides which work orders fit (3046, 2590).
+  const destination = to ? (warehouses.data ?? []).find((w) => w.id === to) : undefined;
+  const atSite = (w: { kind: string } | undefined) => Boolean(w && ['site', 'yard', 'staging'].includes(w.kind));
+  const destinationProject = destination && atSite(destination) ? destination.project_id : null;
+  // Stock that leaves a site is not taken off its work order (the send leg names none), so a site-to-site transfer that names one would count it twice.
+  const fromSite = atSite((warehouses.data ?? []).find((w) => w.id === from));
+  const namesWork = Boolean(destinationProject) && !fromSite;
+  useEffect(() => { if (fromSite) { setWorkOrderId(null); setMaterialRequestId(null); } }, [fromSite]);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   if (settingsFailure === 'rls') return (
@@ -170,7 +183,7 @@ const StockTransferSend: React.FC = () => {
     if (Object.keys(next).length > 0) return;
     setBusy(true); setError('');
     try {
-      const id = await stockTransfersRepository.send({ fromWarehouseId: from, toWarehouseId: to, toUserId: receiverValue || null, note, referenceDocumentId: reference?.id, lines: lines.map((l) => ({ itemId: l.itemId!, quantity: readQuantity(l.quantity) })) }, requestId.current);
+      const id = await stockTransfersRepository.send({ fromWarehouseId: from, toWarehouseId: to, toUserId: receiverValue || null, note, referenceDocumentId: reference?.id, workOrderId: (!fromSite && workOrderId) || undefined, materialRequestId: (!fromSite && materialRequestId) || undefined, lines: lines.map((l) => ({ itemId: l.itemId!, quantity: readQuantity(l.quantity) })) }, requestId.current);
       await refresh();
       toast(t('transfers.sentToast'), '', 'success');
       setSaved(true);
@@ -222,6 +235,13 @@ const StockTransferSend: React.FC = () => {
         </FormSection>
         <FormSection legend={t('form.sections.details')}>
           <div className="space-y-4">
+            <FormGrid>
+              <CostAttributionFields only="workOrder" idPrefix="stock-transfer" projectId={namesWork ? destinationProject : null} enabled={namesWork} disabled={fromSite}
+                value={{ workOrderId, disciplineId: null }} onChange={(next) => { if (next.workOrderId !== workOrderId) { setWorkOrderId(next.workOrderId); setMaterialRequestId(null); } }}
+                workOrderLabel={t('transfers.workOrder')} workOrderHelper={!to ? t('transfers.fieldsNeedDestination') : !destinationProject ? t('transfers.noProject') : fromSite ? t('transfers.siteToSite') : t('transfers.workOrderHelp')} />
+              <MaterialRequestField workOrderId={workOrderId} value={materialRequestId} onChange={setMaterialRequestId}
+                needs={t(!to ? 'transfers.fieldsNeedDestination' : fromSite ? 'transfers.siteToSite' : 'transfers.requestNeedsWorkOrder')} />
+            </FormGrid>
             <ReferenceDocumentField value={reference} onChange={setReference} />
             <TextField label={t('form.note')} value={note} onChange={setNote} helper={t('transfers.noteHelp')} />
           </div>

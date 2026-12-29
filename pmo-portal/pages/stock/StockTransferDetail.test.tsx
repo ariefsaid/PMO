@@ -525,6 +525,29 @@ describe('StockTransferDetail record header', () => {
     expect(screen.queryByRole('link', { name: /SK-014/ })).not.toBeInTheDocument();
   });
 
+  it('#3866: the receiver sees the work order and the material request as links', () => {
+    h.transfer = transfer({ workOrderId: 'wo1', workOrderLabel: 'WO-014 · Tower base', materialRequestId: 'mr1', materialRequestNumber: 'MR-0031' });
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByText('Work order')).toBeVisible();
+    expect(header.getByRole('link', { name: 'WO-014 · Tower base' })).toHaveAttribute('href', '/work-orders/wo1');
+    expect(header.getByText('Material request')).toBeVisible();
+    expect(header.getByRole('link', { name: 'MR-0031' })).toHaveAttribute('href', '/material-requests/mr1');
+  });
+
+  it('#3866: a record the reader may not see shows the fixed line and no link; a transfer without them shows neither fact', () => {
+    h.transfer = transfer({ workOrderId: 'wo1', materialRequestId: 'mr1' });
+    const view = renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getAllByText('Not visible to your role')).toHaveLength(2);
+    expect(header.queryByRole('link', { name: /WO-|MR-/ })).not.toBeInTheDocument();
+    view.unmount();
+    h.transfer = transfer();
+    renderPage();
+    expect(screen.queryByText('Work order')).not.toBeInTheDocument();
+    expect(screen.queryByText('Material request')).not.toBeInTheDocument();
+  });
+
   it('draws no hidden-figure line: a transfer carries no figure that a role can hide', () => {
     renderPage();
     expect(within(screen.getByTestId('record-header')).queryByTestId('record-header-hidden-line')).toBeNull();
