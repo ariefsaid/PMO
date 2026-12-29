@@ -12,6 +12,7 @@
   "leaveNote": "{{base}} Note: {{note}}",
   "leaveApprovedTitle": "Leave approved",
   "leaveRejectedTitle": "Leave rejected",
+  "documentExpiryWarning": "{{subject}} — {{type}} expires {{date}}.",
   "timesheetWeek": "Timesheet week of {{date}}",
   "qcrAwaitingBody": "A quantity change request has been submitted for your approval.",
   "qcrApprovedBody": "Your quantity change request was approved internally. Record when it is sent to the client.",

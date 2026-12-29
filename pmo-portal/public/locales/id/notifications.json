@@ -12,6 +12,7 @@
   "leaveNote": "{{base}} Catatan: {{note}}",
   "leaveApprovedTitle": "Cuti disetujui",
   "leaveRejectedTitle": "Cuti ditolak",
+  "documentExpiryWarning": "{{subject}} — {{type}} kedaluwarsa pada {{date}}.",
   "timesheetWeek": "Timesheet minggu {{date}}",
   "qcrAwaitingBody": "Permintaan perubahan kuantitas telah diajukan untuk persetujuan Anda.",
   "qcrApprovedBody": "Permintaan perubahan kuantitas Anda telah disetujui secara internal. Catat saat dikirim ke klien.",
