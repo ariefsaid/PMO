@@ -40,7 +40,8 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
   const { toast } = useToast();
   const { data, isPending, isError, refetch } = useReopenableApprovedTimesheets();
   const { reopenApproved, attestNoErpDocument } = useTimesheetMutations();
-  const [reopeningId, setReopeningId] = useState<string | null>(null);
+  /** The approved week awaiting confirmation: re-opening undoes an approval, so it asks first (OD-UX-1). */
+  const [reopenFor, setReopenFor] = useState<{ id: string; owner: string; week: string } | null>(null);
   // ⚑ SHOULD-FIX 1 (Luna FU-1a round-12) — the attestation is the ONLY route out of an ERP unknown.
   // Admin-only on the REAL role (`can()` is UX; the RPC re-asserts org + Admin + active membership).
   // Reason-required (the RPC demands it), so the confirm is a dialog, not a one-click write.
@@ -72,6 +73,64 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
         onError: (err: unknown) => {
           const msg = err instanceof Error ? err.message : String(err);
           toast(t('approvals.reopen.attestFailure', 'Could not confirm the ERP result'), msg, 'warning');
+        },
+      },
+    );
+  };
+
+  const submitReopen = () => {
+    if (!reopenFor) return;
+    reopenApproved.mutate(
+      { id: reopenFor.id },
+      {
+        onSuccess: () => {
+          setReopenFor(null);
+          toast(
+            t(
+              'approvals.reopen.success',
+              'Re-opened: the week is back in Draft for editing.',
+            ),
+            'success',
+          );
+        },
+        onError: (err: unknown) => {
+          setReopenFor(null);
+          const msg = err instanceof Error ? err.message : String(err);
+          // The server's fail-closed refusals, said in the user's terms. Anything
+          // else is surfaced verbatim rather than flattened to "something went wrong".
+          if (msg.includes('reopen-erp-document-held')) {
+            toast(
+              t(
+                'approvals.reopen.errorDocumentHeld',
+                'Already in ERP: this week cannot be re-opened yet.',
+              ),
+              'error',
+            );
+          } else if (msg.includes('reopen-push-outcome-unknown')) {
+            // Migrations 0152 §B / 0157 §4: the ERP push SUCCEEDED and its read-back
+            // failed, so nobody knows whether ERPNext holds a document for this week.
+            // "Try again shortly" would be false, and so would "an administrator must
+            // release the held push" (⚑ round-8 BLOCK): a release re-queues the command
+            // and learns nothing about ERPNext, so it does NOT lift this refusal. The
+            // only true instruction is that someone must go and establish what ERP holds.
+            toast(
+              t(
+                'approvals.reopen.errorOutcomeUnknown',
+                'This week’s ERP result is unknown. An administrator must confirm what ERPNext holds before it can be re-opened.',
+              ),
+              'error',
+            );
+          } else if (msg.includes('reopen-push-in-flight')) {
+            toast(
+              t(
+                'approvals.reopen.errorPushInFlight',
+                'A push is in flight for this week. Try again shortly.',
+              ),
+              'error',
+            );
+          } else {
+            toast(`${t('approvals.reopen.errorGeneric', 'Could not re-open')}: ${msg}`, 'error');
+          }
         },
       },
     );
@@ -173,64 +232,11 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
                 <Button
                   type="button"
                   variant="outline" size="sm"
-                  disabled={reopeningId === row.id && reopenApproved.isPending}
-                  onClick={() => {
-                    setReopeningId(row.id);
-                    reopenApproved.mutate(
-                      { id: row.id },
-                      {
-                        onSuccess: () => {
-                          setReopeningId(null);
-                          toast(
-                            t(
-                              'approvals.reopen.success',
-                              'Re-opened: the week is back in Draft for editing.',
-                            ),
-                            'success',
-                          );
-                        },
-                        onError: (err: unknown) => {
-                          setReopeningId(null);
-                          const msg = err instanceof Error ? err.message : String(err);
-                          // The server's fail-closed refusals, said in the user's terms. Anything
-                          // else is surfaced verbatim rather than flattened to "something went wrong".
-                          if (msg.includes('reopen-erp-document-held')) {
-                            toast(
-                              t(
-                                'approvals.reopen.errorDocumentHeld',
-                                'Already in ERP: this week cannot be re-opened yet.',
-                              ),
-                              'error',
-                            );
-                          } else if (msg.includes('reopen-push-outcome-unknown')) {
-                            // Migrations 0152 §B / 0157 §4: the ERP push SUCCEEDED and its read-back
-                            // failed, so nobody knows whether ERPNext holds a document for this week.
-                            // "Try again shortly" would be false, and so would "an administrator must
-                            // release the held push" (⚑ round-8 BLOCK): a release re-queues the command
-                            // and learns nothing about ERPNext, so it does NOT lift this refusal. The
-                            // only true instruction is that someone must go and establish what ERP holds.
-                            toast(
-                              t(
-                                'approvals.reopen.errorOutcomeUnknown',
-                                'This week’s ERP result is unknown. An administrator must confirm what ERPNext holds before it can be re-opened.',
-                              ),
-                              'error',
-                            );
-                          } else if (msg.includes('reopen-push-in-flight')) {
-                            toast(
-                              t(
-                                'approvals.reopen.errorPushInFlight',
-                                'A push is in flight for this week. Try again shortly.',
-                              ),
-                              'error',
-                            );
-                          } else {
-                            toast(`${t('approvals.reopen.errorGeneric', 'Could not re-open')}: ${msg}`, 'error');
-                          }
-                        },
-                      },
-                    );
-                  }}
+                  onClick={() => setReopenFor({
+                    id: row.id,
+                    owner: row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown'),
+                    week: weekLabel(row.week_start_date, t),
+                  })}
                 >
                   {t('approvals.reopen.action', 'Re-open for correction')}
                 </Button>
@@ -245,6 +251,16 @@ export function ReopenableApprovedSection({ hasPending }: { hasPending: boolean 
           </p>
         )}
       </DisclosurePanel>
+
+      <ConfirmDialog
+        open={reopenFor !== null}
+        title={t('approvalInbox:reopenConfirm.title', 'Re-open this approved week?')}
+        description={t('approvalInbox:reopenConfirm.body', '{{person}}, {{week}}. This approved timesheet goes back to Draft. It must be submitted and approved again.', { person: reopenFor?.owner ?? '', week: reopenFor?.week ?? '' })}
+        confirmLabel={t('approvalInbox:reopenConfirm.confirm', 'Re-open week')}
+        loading={reopenApproved.isPending}
+        onConfirm={submitReopen}
+        onCancel={() => setReopenFor(null)}
+      />
 
       {/* ⚑ SHOULD-FIX 1 — the attestation confirm. Reason-required (the confirm is gated until the
           textarea is non-empty, matching the RPC's own P0001 refusal on an empty reason). Nothing

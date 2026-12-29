@@ -170,8 +170,24 @@ describe('AC-PLN-012 — Operator console', () => {
     renderConsole();
     const planSelect = await screen.findByLabelText('Plan');
     fireEvent.change(planSelect, { target: { value: 'enterprise' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Change plan' }));
     fireEvent.click(screen.getByText('Save', { selector: 'button' }));
     await waitFor(() => expect(api.setOrgPlan).toHaveBeenCalledWith({ orgId: 'org-1', planId: 'enterprise' }));
+  });
+
+  it('#2083: a different plan asks first, naming the organisation, the old plan and the new plan; Cancel keeps the plan', async () => {
+    renderConsole();
+    const planSelect = await screen.findByLabelText('Plan');
+    await waitFor(() => expect(planSelect).toBeEnabled());
+    fireEvent.change(planSelect, { target: { value: 'enterprise' } });
+    const dialog = await screen.findByRole('dialog', { name: 'Change the plan for Acme?' });
+    expect(dialog).toHaveTextContent(/from Starter to Enterprise/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(planSelect).toHaveValue('starter');
+    // Nothing is queued, so there is nothing to discard or save.
+    expect(screen.queryByText('Discard changes')).toBeNull();
+    expect(api.setOrgPlan).not.toHaveBeenCalled();
   });
 
   it('AC-PLN-012: the all-orgs column reflects the global switch and turning it ON writes on Save', async () => {

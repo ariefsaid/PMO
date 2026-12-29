@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { personOption } from '@/src/lib/personLabel';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { rowActionName } from '@/src/lib/ui/rowActionName';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
@@ -37,6 +38,7 @@ const MeetingSharing: React.FC<MeetingSharingProps> = ({
   const { toast } = useToast();
   const may = usePermission();
   const { addGrant, revokeGrant } = useMeetingMutations();
+  const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
   const attendees = attendeesQuery.data ?? [];
   const grants = grantsQuery.data ?? [];
   const attendeeProfileIds = new Set(attendees.map((attendee) => attendee.profile_id).filter(Boolean) as string[]);
@@ -64,6 +66,17 @@ const MeetingSharing: React.FC<MeetingSharingProps> = ({
     try {
       await addGrant.mutateAsync({ meetingId, userId });
       toast(t('meetingDetail.toast.shared', 'Meeting shared'), name, 'success');
+    } catch (err) {
+      onError(err);
+    }
+  };
+
+  const confirmRevoke = async () => {
+    if (!revoking) return;
+    try {
+      await revokeGrant.mutateAsync(revoking.id);
+      setRevoking(null);
+      toast(tMeetings('sharing.revoked', 'Access revoked'), revoking.name, 'success');
     } catch (err) {
       onError(err);
     }
@@ -138,7 +151,7 @@ const MeetingSharing: React.FC<MeetingSharingProps> = ({
                       size="sm"
                       aria-label={rowActionName(t('meetingDetail.share.revoke', 'Revoke'), grant.user?.full_name)}
                       data-testid={`grant-revoke-${grant.id}`}
-                      onClick={() => void revokeGrant.mutateAsync(grant.id).catch(onError)}
+                      onClick={() => setRevoking({ id: grant.id, name: grant.user?.full_name ?? '—' })}
                     >
                       {t('meetingDetail.share.revoke', 'Revoke')}
                     </Button>
@@ -160,6 +173,16 @@ const MeetingSharing: React.FC<MeetingSharingProps> = ({
           />
         </div>
       </CardPad>
+      <ConfirmDialog
+        open={revoking !== null}
+        tone="destructive"
+        title={tMeetings('sharing.revokeTitle', 'Revoke access to this meeting?')}
+        description={tMeetings('sharing.revokeBody', 'The share with {{name}} is removed. {{name}} can no longer read this meeting, unless they are its author or an attendee.', { name: revoking?.name ?? '' })}
+        confirmLabel={tMeetings('sharing.revokeConfirm', 'Revoke access')}
+        loading={revokeGrant.isPending}
+        onConfirm={() => void confirmRevoke()}
+        onCancel={() => setRevoking(null)}
+      />
     </Card>
   );
 };
