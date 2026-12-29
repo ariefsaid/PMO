@@ -1140,13 +1140,6 @@
     "projectDetailsAndActions": "Detail dan tindakan proyek",
     "overdueTargetDateWithYear": "Target tanggal {{date}} {{year}}"
   },
-  "uxs18": {
-    "bulk": {
-      "scopeAll": "Semua {{count}} $t(common:terms.timesheet) di antrean ini dapat disetujui sekaligus.",
-      "scopeOne": "1 $t(common:terms.timesheet) di antrean ini dapat disetujui.",
-      "scopeSome": "{{eligible}} dari {{total}} $t(common:terms.timesheet) di antrean ini dapat disetujui sekaligus."
-    }
-  },
   "uxs31": {
     "projectNumberPattern": {
       "preview": "Pratinjau:",

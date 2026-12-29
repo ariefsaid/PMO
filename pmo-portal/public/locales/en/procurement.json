@@ -664,19 +664,11 @@
   },
   "procurementBulk": {
     "approveN": "Approve {{count}}",
-    "clear": "Clear",
     "confirmDescription": "Each purchase is approved separately. If one cannot be approved, the others can still be completed.",
     "confirmMore": "{{count}} more selected",
     "confirmTitleMany": "Approve {{count}} purchase requests?",
     "confirmTitleOne": "Approve 1 purchase request?",
-    "groupLabel": "Bulk approve purchases",
     "rowSelect": "Select {{title}}",
-    "scopeAll": "All {{count}} purchase requests in this queue can be approved.",
-    "scopeOne": "The 1 purchase request in this queue can be approved.",
-    "scopeSome": "{{eligible}} of {{total}} purchase requests in this queue can be approved.",
-    "select": "Select purchases",
-    "selectAll": "Select all purchase requests",
-    "selectedCount": "{{count}} selected",
     "toast": {
       "allOk": {
         "detail": "{{count}} approved",

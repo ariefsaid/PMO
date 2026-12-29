@@ -259,7 +259,7 @@ const ApprovalsPageBody: React.FC = () => {
 
   const canApproveProcurement = may('transition', 'procurement');
   const hasTimesheetRole = may('transition', 'approval');
-  const canApproveExpenses = realRole !== null && APPROVER_ROLES.includes(realRole);
+  const canApproveExpenses = Boolean(realRole && APPROVER_ROLES.includes(realRole));
   const canApproveInvoices = may('approve', 'salesInvoice');
 
   const procQuery = useProcurements({ status: 'Requested', enabled: canApproveProcurement });

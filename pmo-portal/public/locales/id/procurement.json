@@ -664,19 +664,11 @@
   },
   "procurementBulk": {
     "approveN": "Setujui {{count}}",
-    "clear": "Hapus pilihan",
     "confirmDescription": "Setiap pengadaan disetujui secara terpisah. Jika satu permintaan tidak dapat disetujui, permintaan lain tetap dapat diproses.",
     "confirmMore": "{{count}} pilihan lainnya",
     "confirmTitleMany": "Setujui {{count}} permintaan pengadaan?",
     "confirmTitleOne": "Setujui 1 permintaan pengadaan?",
-    "groupLabel": "Setujui pengadaan secara massal",
     "rowSelect": "Pilih {{title}}",
-    "scopeAll": "Semua {{count}} permintaan pengadaan dalam antrean ini dapat disetujui.",
-    "scopeOne": "1 permintaan pengadaan dalam antrean ini dapat disetujui.",
-    "scopeSome": "{{eligible}} dari {{total}} permintaan pengadaan dalam antrean ini dapat disetujui.",
-    "select": "Pilih pengadaan",
-    "selectAll": "Pilih semua permintaan pengadaan",
-    "selectedCount": "{{count}} dipilih",
     "toast": {
       "allOk": {
         "detail": "{{count}} disetujui",

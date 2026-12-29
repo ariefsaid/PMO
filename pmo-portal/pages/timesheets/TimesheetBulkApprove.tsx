@@ -3,10 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
-import { Button } from '@/src/components/blocks/ActionButton';
-import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
 import { useTimesheetMutations } from '@/src/hooks/useTimesheetApproval';
@@ -109,51 +106,6 @@ export function useTimesheetBulkApprove(sheets: TimesheetAwaitingApproval[], eli
   return { total: sheets.length, selecting: effectiveSelected.size > 0, selected, effectiveSelected, approvableIds, allSelected, someSelected, failedIds, toggleSelected, toggleSelectAll, exitSelection, confirmOpen, setConfirmOpen, running, commit };
 }
 
-export function TimesheetBulkToolbar({ controller, sheets }: { controller: BulkController; sheets: TimesheetAwaitingApproval[] }) {
-  const { t } = useTranslation();
-  const n = controller.effectiveSelected.size;
-  const eligible = controller.approvableIds.size;
-  if (eligible === 0) return null;
-  const failedShown = sheets.filter((sheet) => controller.failedIds.includes(sheet.id) && controller.effectiveSelected.has(sheet.id));
-  const scope = eligible === controller.total
-    ? (eligible === 1
-      ? t('uxs18.bulk.scopeOne', 'The 1 timesheet in this queue can be approved.')
-      : t('uxs18.bulk.scopeAll', 'All {{count}} timesheets in this queue can be approved together.', { count: eligible }))
-    : t('uxs18.bulk.scopeSome', '{{eligible}} of {{total}} timesheets in this queue can be approved together.', { eligible, total: controller.total });
-  return (
-    <div role="group" aria-label={t('approvals.bulk.groupLabel', 'Bulk approve')} className="mb-3 flex flex-wrap items-center gap-2.5 rounded-lg bg-primary/[0.06] px-3 py-2.5">
-      <p className="basis-full text-control text-muted-foreground">{scope}</p>
-      {failedShown.length > 0 && (
-        <div role="alert" aria-label={t('timesheets:approvalQueue.bulkFailedLabel', 'These weeks could not be approved')} className="basis-full text-control text-destructive-text">
-          <p>{t('timesheets:approvalQueue.bulkFailedLead', 'These weeks could not be approved (separation of duties or stale). They stay selected so you can retry.')}</p>
-          <ul>
-            {failedShown.map((sheet) => (
-              <li key={sheet.id}>{sheet.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown')} · {weekLabel(sheet.week_start_date, t)}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <Checkbox
-        checked={controller.allSelected ? true : controller.someSelected ? 'mixed' : false}
-        onChange={controller.toggleSelectAll}
-        label={t('approvals.bulk.selectAll', 'Select all approvable weeks')}
-        disabled={controller.running}
-      />
-      {n > 0 && <><span className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-control font-semibold tabular text-muted-foreground">
-        {t('approvals.bulk.selectedCount', '{{count}} selected', { count: n })} · {formatNumberMax2(sheets.filter((sheet) => controller.effectiveSelected.has(sheet.id)).reduce((sum, sheet) => sum + (sheet.entries ?? []).reduce((total, entry) => total + entry.hours, 0), 0))} {t('approvals.bulk.hoursUnit', 'h')}
-      </span>
-      <span className="flex-1" />
-      <Button variant="primary" size="sm" disabled={n === 0 || controller.running} loading={controller.running} onClick={() => controller.setConfirmOpen(true)}>
-        <Icon name="check" />
-        {t('approvals.bulk.approveN', 'Approve {{count}}', { count: n })}
-      </Button>
-      <Button variant="outline" size="sm" onClick={controller.exitSelection} disabled={controller.running}>
-        {t('approvals.bulk.clear', 'Clear')}
-      </Button></>}
-    </div>
-  );
-}
-
 export function TimesheetBulkConfirm({ controller, sheets }: { controller: BulkController; sheets: TimesheetAwaitingApproval[] }) {
   const { t } = useTranslation();
   if (!controller.confirmOpen || controller.effectiveSelected.size === 0) return null;
@@ -184,8 +136,4 @@ export function TimesheetBulkConfirm({ controller, sheets }: { controller: BulkC
       onConfirm={controller.commit}
     />
   );
-}
-
-export function TimesheetBulkControls({ controller, sheets }: { controller: BulkController; sheets: TimesheetAwaitingApproval[] }) {
-  return <><TimesheetBulkToolbar controller={controller} sheets={sheets} /><TimesheetBulkConfirm controller={controller} sheets={sheets} /></>;
 }
