@@ -7,6 +7,11 @@ import type { Plugin } from 'vite';
  * rolldown applies the `codeSplitting` groups; empty in tests and in dev.
  */
 export const startupModules = new Set<string>();
+/** Small helpers that many screens share. Each one would be a file of its own, which costs a page more than its few bytes here. */
+export const SMALL_SHARED = [
+  '/src/components/shell/firstContentState.ts', '/src/components/blocks/ActionButton/buttonClasses.ts', '/src/components/blocks/form/focusFirstInvalid.ts',
+  '/src/lib/personLabel.ts', '/src/lib/assignablePeople.ts', '/src/lib/ui/rowActionName.ts', '/src/lib/ui/listCount.ts', '/pages/my-work/listSearch.ts',
+];
 /**
  * #3617: the route table (appRoutes.tsx) and what it imports statically, less the startup set. Every signed-in page
  * loads it beside the startup code, so one chunk replaces about 18 small ones.
@@ -57,6 +62,10 @@ export function startupGraph({ keepLight = [], sharedReads = () => [] }: { keepL
       startupModules.clear();
       routeTableModules.clear();
       for (const id of staticClosure(find('/startupApp.tsx'), info, () => false)) startupModules.add(id);
+      // Only a helper that brings nothing new along joins the startup file.
+      for (const id of SMALL_SHARED.map(find)) {
+        if (id && startupModules.size > 0 && [...(info(id)?.importedIds ?? [])].every((dep) => startupModules.has(dep) || dep.includes('/node_modules/'))) startupModules.add(id);
+      }
       const outside = (id: string) => startupModules.has(id) || id.includes('/node_modules/');
       for (const id of staticClosure(find('/appRoutes.tsx'), info, outside)) routeTableModules.add(id);
       const preload = find('/routePreload.ts');

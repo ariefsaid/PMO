@@ -1,10 +1,19 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ALL_ROLES, holdersBeforeAdmin } from '@/src/auth/coarseRoles';
+import { ALL_ROLES } from '@/src/auth/coarseRoles';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
-import { can, type Action, type Entity, type PolicyContext } from '@/src/auth/policy';
+import { can, type Action, type Entity, type PolicyContext, type Role } from '@/src/auth/policy';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
+
+/**
+ * For a "Held by" line only, never a permission: an Admin (the role that manages user accounts) may do nearly everything,
+ * so the Admin is named only when nobody else can act.
+ */
+export const holdersBeforeAdmin = <T extends { role: string | null }>(holders: readonly T[]): T[] => {
+  const others = holders.filter((holder) => !can('edit', 'user', { realRole: holder.role as Role | null }));
+  return others.length ? others : [...holders];
+};
 
 /** A person who is nobody on the record: the gate then answers for the role alone. */
 const SOMEONE_ELSE = 'someone-else';
