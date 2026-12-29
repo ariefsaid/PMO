@@ -59,12 +59,17 @@ function beginResizeGesture<E extends Event>(
   onEnd: () => void,
 ): void {
   let ended = false;
+  // A drag across the rows selects no text. `preventDefault` on the press would also stop the handle taking focus.
+  const root = document.documentElement.style;
+  const userSelect = root.userSelect;
+  root.userSelect = 'none';
   const onVisibility = () => {
     if (document.visibilityState === 'hidden') stop();
   };
   const stop = () => {
     if (ended) return;
     ended = true;
+    root.userSelect = userSelect;
     window.removeEventListener(moveEventName, move as EventListener);
     window.removeEventListener('mouseup', stop);
     window.removeEventListener('touchend', stop);
@@ -900,7 +905,7 @@ export function DataTableDesktop<Row>({
                         }}
                         // The last visible column's handle stays inside the table, or it widens the scroll box by 12px.
                         style={{ right: headerIndex === modelHeaders.length - 1 ? 0 : -12, width: 24, height: 'var(--table-head-height)' }}
-                        className="datatable-resize-handle pointer-events-auto absolute top-0 z-[4] cursor-col-resize opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                        className="datatable-resize-handle pointer-events-auto absolute top-0 z-[4] cursor-col-resize touch-none opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                       >
                         <span aria-hidden className={cn('datatable-resize-indicator pointer-events-none absolute inset-y-2 left-3 w-[2px]', header.column.getIsResizing() ? 'bg-ring' : 'bg-[hsl(var(--input))] group-hover:bg-muted-foreground/60')} />
                       </div>

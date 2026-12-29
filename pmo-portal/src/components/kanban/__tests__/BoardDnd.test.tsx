@@ -50,4 +50,16 @@ describe('BoardDnd', () => {
     expect(screen.getByTestId('col-C')).toHaveAttribute('data-cue', 'blocked');
     expect(['allowed', 'target']).toContain(screen.getByTestId('col-B').getAttribute('data-cue'));
   });
+
+  it('#2093: the held card and its picture cannot be selected as text; a resting card can', () => {
+    render(<BoardDnd canDrop={() => true} isHome={() => true} onMove={vi.fn()} cardLabel={() => 'card'} columnLabel={(id) => id} renderOverlay={() => <b>picture</b>}>
+      <DroppableColumn id="A">{() => <DraggableCard id="c1"><span>card</span></DraggableCard>}</DroppableColumn>
+    </BoardDnd>);
+    const wrapper = screen.getByText('card').parentElement!;
+    expect(wrapper).not.toHaveClass('select-none');
+    fireEvent.mouseDown(screen.getByText('card'), { clientX: 0, clientY: 0, button: 0 });
+    fireEvent.mouseMove(document, { clientX: 20, clientY: 20 });
+    expect(wrapper).toHaveClass('select-none');
+    expect(screen.getByText('picture').closest('.select-none')).not.toBeNull();
+  });
 });
