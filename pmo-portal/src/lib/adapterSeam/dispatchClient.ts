@@ -22,6 +22,10 @@ interface DispatchErrorBody {
  *  `payment-in-flight-for-bill` is the 409 for a second ERPNext payment on a bill that already has one in flight. */
 const KNOWN_CODES = new Set(['commit-rejected', 'external-unreachable', 'BW001', '55000', 'payment-in-flight-for-bill', 'stock-command-refused', 'stock-actor-refused', 'command-held']);
 
+/** 55000 is also the refusal of a claim with an open billing stage (1021). The reply carries no detail key, so the
+ *  database's own sentence is what tells it from a withdrawn claim; the caller words it in the person's language (#3090). */
+const BILLING_STAGES_OPEN = /^complete every billing stage of this claim\b/;
+
 /**
  * Reads the edge function's JSON error body off a `FunctionsHttpError`'s `.context` Response
  * (the same pattern as `admin-invite-user` in `db/adminUsers.ts` — `FunctionsHttpError` doesn't
@@ -59,6 +63,9 @@ export function classifyDispatchError(
   error: unknown,
   body: DispatchErrorBody | undefined,
 ): { code: string | undefined; message: string } {
+  if (body?.error === '55000' && BILLING_STAGES_OPEN.test(body.message ?? '')) {
+    return { code: 'billing-stages-incomplete', message: body.message! };
+  }
   if (body?.error && KNOWN_CODES.has(body.error)) {
     return { code: body.error, message: body.message ?? 'The dispatch request failed' };
   }
