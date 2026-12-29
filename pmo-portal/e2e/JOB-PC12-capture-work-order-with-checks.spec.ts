@@ -152,6 +152,32 @@ test('JOB-PC12 the project manager issues a work order whose three checks are do
     .toBe('Issued');
 });
 
+test('JOB-PC12 the project control manager sees the open checks before Issue can be pressed (#3847)', async ({
+  page,
+  checksFixture,
+}) => {
+  const { pcm, pm, owners } = checksFixture;
+  const workOrderId = await checksFixture.draft(pm);
+  await checksFixture.checks(workOrderId);
+  // Hold the read of this work order's checks, as a slow connection does.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(
+    (url) => url.pathname.endsWith('/rest/v1/tasks') && url.searchParams.has('project_id') && url.searchParams.get('work_order_id') === `eq.${workOrderId}`,
+    async (route) => { await held; await route.continue(); },
+  );
+  await signInJourneyActor(page, pcm.email, pcm.password);
+  await page.goto(`/work-orders/${workOrderId}`);
+  await page.getByRole('button', { name: 'Issue work order', exact: true }).first().click({ timeout: 20_000 });
+  const dialog = page.getByRole('dialog');
+  const confirm = dialog.getByRole('button', { name: 'Issue work order' });
+  await expect(dialog.getByText('Loading the checks…')).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  release();
+  for (const o of owners) await expect(dialog.getByTestId('wo-issue-open-checks')).toContainText(o.check, { timeout: 15_000 });
+  await expect(confirm).toBeEnabled();
+});
+
 test('JOB-PC12 the issuer cancels a second Draft with a readable reason', async ({
   page,
   checksFixture,

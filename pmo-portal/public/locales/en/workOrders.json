@@ -633,6 +633,7 @@
   "checks": {
     "title": "Checks before issue",
     "error": "The checks could not be loaded.",
+    "loading": "Loading the checks…",
     "empty": "No checks yet.",
     "allDone": "All {{count}} done",
     "openCount": "{{open}} of {{count}} open",

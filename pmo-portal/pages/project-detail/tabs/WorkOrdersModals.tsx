@@ -2,6 +2,7 @@ import React from 'react';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useTranslation } from 'react-i18next';
 import { OpenChecksWarning } from '@/pages/work-order-detail/OpenChecksWarning';
+import { useWorkOrderChecks } from '@/src/hooks/useWorkOrderChecks';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { usePermission } from '@/src/auth/usePermission';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
@@ -133,6 +134,8 @@ const WorkOrdersModals: React.FC<{
   } = props;
   const { t } = useTranslation('project');
   const may = usePermission();
+  // #3847: read only while an Issue confirm is open; the confirm waits for it, whatever it then says.
+  const checksLoading = useWorkOrderChecks(projectId, pending?.to === 'Issued' ? pending.row.id : '').isPending;
 
   const confirmCopy = (p: PendingTransition) => {
     if (p.to === 'Issued') {
@@ -354,7 +357,7 @@ const WorkOrdersModals: React.FC<{
         <ConfirmDialog
           open
           {...confirmCopy(pending)}
-          confirmDisabled={pending.to === 'Issued' && (!may('transition', 'workOrder') || !canIssue(pending.row.id))}
+          confirmDisabled={pending.to === 'Issued' && (!may('transition', 'workOrder') || !canIssue(pending.row.id) || checksLoading)}
           loading={transition.isPending}
           onConfirm={() => void onTransition(pending)}
           onCancel={onCloseTransition}
