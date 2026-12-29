@@ -30,8 +30,8 @@ let projectId = '';
 let workOrderId = '';
 let tag = '';
 
-const must = <T>(step: string, r: { data: T | null; error: { message: string } | null }): T => {
-  if (r.error || r.data === null) throw new Error(`JOB-3590 ${step}: ${r.error?.message ?? 'no data'}`);
+const must = <R extends { data: unknown; error: { message: string } | null }>(step: string, r: R): NonNullable<R['data']> => {
+  if (r.error || r.data === null || r.data === undefined) throw new Error(`JOB-3590 ${step}: ${r.error?.message ?? 'no data'}`);
   return r.data;
 };
 const done = (step: string, e: { message: string } | null) => { if (e) throw new Error(`JOB-3590 ${step}: ${e.message}`); };
