@@ -39,3 +39,9 @@ export const queryClient = new QueryClient({
 queryClient.getMutationCache().subscribe((event) => {
   if (event.type === 'updated' && ['pending', 'success', 'error'].includes(event.action.type)) invalidateOrgReads();
 });
+
+// An account change empties the cache. The next account's reads are new reads, so the repeat guard starts afresh (#3314).
+const queryCache = queryClient.getQueryCache();
+queryCache.subscribe((event) => {
+  if (event.type === 'removed' && queryCache.getAll().length === 0) releaseHeldReads();
+});

@@ -1,7 +1,7 @@
 // #3314: one browser read repeated about 88 times a second for four minutes. These tests drive the shared client itself.
 import { useEffect } from 'react';
 import { QueryClientProvider, useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trackReadRepeatHeld } from './analytics';
 import { queryClient } from './queryClient';
@@ -127,6 +127,17 @@ describe('reads that are never held', () => {
     const answered = queryClient.fetchQuery({ queryKey: [...key, 'other'], queryFn: other });
     await pass(READ_MS);
     expect(other).toHaveBeenCalledTimes(1);
+    await expect(answered).resolves.toBe(1);
+  });
+
+  it('the first read after the cache is emptied for another account goes at once', async () => {
+    await exhaust();
+    cleanup();
+    queryClient.clear();
+    read.mockClear();
+    const answered = queryClient.fetchQuery({ queryKey: key, queryFn: read });
+    await pass(READ_MS);
+    expect(read).toHaveBeenCalledTimes(1);
     await expect(answered).resolves.toBe(1);
   });
 
