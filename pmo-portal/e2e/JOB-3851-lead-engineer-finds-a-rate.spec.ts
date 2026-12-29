@@ -43,6 +43,11 @@ test('JOB-3851 the lead engineer finds one rate by name on a later page and clea
     await expect(catalogue.getByText('1 of 45 items match · showing 1–1')).toBeVisible({ timeout: 30_000 });
     await expect(catalogue.getByRole('rowheader', { name: /RC-045/ })).toHaveCount(1);
     await expect(catalogue.getByTestId('rate-line')).toHaveCount(2);
+    // The location name stays on one line beside its rate, in the desktop panel and on a phone.
+    for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(size);
+      await expect.poll(async () => (await catalogue.getByText('Remote location', { exact: true }).first().boundingBox())?.height ?? 999).toBeLessThan(30);
+    }
 
     await catalogue.getByRole('searchbox', { name: 'Search by item code or name' }).fill('');
     await expect(catalogue.getByText('45 items · showing 1–20')).toBeVisible({ timeout: 30_000 });

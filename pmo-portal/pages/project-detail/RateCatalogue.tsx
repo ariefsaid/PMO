@@ -122,14 +122,15 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
         if (own.length === 0) return <span className="text-muted-foreground">{t('rateCatalogue.noRate', 'No rate yet')}</span>;
         const old = oldRates(own, today);
         return (
-          <span className="block min-w-0 space-y-0.5 text-control">
+          <span className="block min-w-0 space-y-1.5 text-control">
             {own.map((rate) => (
-              <span key={`${rate.variant_id}-${rate.effective_from}`} data-testid="rate-line" className={`grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 ${old.has(rate) ? 'text-muted-foreground' : ''}`}>
+              // The panel is narrow at every width, so the date sits under the location and the rate keeps the right edge.
+              <span key={`${rate.variant_id}-${rate.effective_from}`} data-testid="rate-line" className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 ${old.has(rate) ? 'text-muted-foreground' : ''}`}>
                 <span className="min-w-0 break-words">{variantsById.get(rate.variant_id) ?? '—'}</span>
                 <span className={`whitespace-nowrap text-right tabular-nums ${old.has(rate) ? '' : 'font-semibold'}`}>{formatCurrency(rate.rate, currency, { precision: 'minor' })}</span>
-                <span className="flex items-baseline justify-end gap-1 whitespace-nowrap text-right">
+                <span className="col-span-2 flex flex-wrap items-baseline gap-1 text-xs text-muted-foreground">
                   {t('rateCatalogue.since', 'since {{date}}', { date: formatDayYear(rate.effective_from) })}
-                  {old.has(rate) && <span className="rounded-sm bg-muted px-1 text-xs">{t('rateCatalogue.old', 'Old')}</span>}
+                  {old.has(rate) && <span className="rounded-sm bg-muted px-1">{t('rateCatalogue.old', 'Old')}</span>}
                 </span>
               </span>
             ))}
