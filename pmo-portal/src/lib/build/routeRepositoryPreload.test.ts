@@ -84,6 +84,46 @@ describe('route-owned repository loading', () => {
     expect(transformRouteImports(source, path.join(root, 'src/lib/earlyPrimaryRead.ts'), graph)).toBeNull();
   });
 
+  describe('a domain made of several modules (#2993)', () => {
+    const composed = () => {
+      const made = fixture();
+      made.put('src/lib/repositories/index.ts', "export const repositories = { alpha: lazy(() => import('./alpha')), money: { ...lazy(() => import('./plan'), { readPlan: true }), ...lazy(() => import('./board'), { readBoard: true, readLinks: true }) } };");
+      made.put('src/lib/repositories/plan.ts', 'export const plan = {};');
+      made.put('src/lib/repositories/board.ts', 'export const board = {};');
+      const modules = () => made.graph.modulesFor(path.join(made.root, 'pages/Own.tsx'));
+      return { ...made, modules };
+    };
+    const seam = "import { repositories } from '../src/lib/repositories'; ";
+
+    it('warms only the module that holds the method the page calls', () => {
+      const { put, modules } = composed();
+      put('pages/Own.tsx', seam + 'repositories.money.readLinks();');
+      expect(modules()).toEqual(['/src/lib/repositories/board.ts']);
+    });
+
+    it('warms every module when the page passes the whole domain on', () => {
+      const { put, modules } = composed();
+      put('pages/Own.tsx', seam + 'export const money = repositories.money;');
+      expect(modules()).toEqual(['/src/lib/repositories/board.ts', '/src/lib/repositories/plan.ts']);
+    });
+
+    it('counts only the hooks a page takes from a file that holds hooks for several modules', () => {
+      const { put, modules, graph } = composed();
+      put('pages/hooks.ts', seam + 'const read = () => repositories.money.readPlan(); export function usePlan() { return read(); } export const useLinks = () => repositories.money.readLinks();');
+      put('pages/Own.tsx', "import { useLinks } from './hooks'; useLinks();");
+      expect(modules()).toEqual(['/src/lib/repositories/board.ts']);
+      put('pages/Own.tsx', "import { usePlan } from './hooks'; usePlan();");
+      graph.clear();
+      expect(modules()).toEqual(['/src/lib/repositories/plan.ts']);
+    });
+
+    it('rejects a method that no module of the domain holds', () => {
+      const { put, modules } = composed();
+      put('pages/Own.tsx', seam + 'repositories.money.missing();');
+      expect(modules).toThrow('No implementation module for repository money.missing');
+    });
+  });
+
   it('includes runtime static descendants and the shell, excluding type-only and other-route lazy imports', () => {
     const { root, graph } = fixture();
     expect(graph.modulesFor(path.join(root, 'pages/Own.tsx'), true)).toEqual(['/src/lib/repositories/alpha.ts']);

@@ -18,8 +18,9 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
-  completeBillingStage, getClaimBillingTrace, getBillingReconciliation, getBillingReconciliationPage, listRetentionReleases, scheduleRetentionRelease, setBillingStageTemplate,
-} from './billingStages';
+  completeBillingStage, getClaimBillingTrace, listRetentionReleases, scheduleRetentionRelease, setBillingStageTemplate,
+} from './claimBilling';
+import { getBillingReconciliation, getBillingReconciliationPage } from './billingReconciliation';
 import { AppError } from '@/src/lib/appError';
 
 beforeEach(() => { h.rpc.mockReset(); h.calls.length = 0; for (const k of Object.keys(h.results)) delete h.results[k]; });
@@ -27,7 +28,7 @@ beforeEach(() => { h.rpc.mockReset(); h.calls.length = 0; for (const k of Object
 describe('billing stages DAL', () => {
   it('saves all project terms in one request', async () => {
     h.rpc.mockResolvedValue({ data: null, error: null });
-    const dal = await import('./billingStages');
+    const dal = await import('./claimBilling');
     await dal.setProjectBillingTerms('p1', [{ name: 'Stage', clientSide: false, documents: [] }], 25, 5, 2.5);
     expect(h.rpc).toHaveBeenCalledOnce();
     expect(h.rpc).toHaveBeenCalledWith('set_project_billing_terms', { p_project: 'p1', p_stages: [{ name: 'Stage', client_side: false, documents: [] }], p_day: 25, p_warn_days: 5, p_pct: 2.5 });
@@ -154,7 +155,7 @@ describe('billing stage targets and optional stages DAL (#2592)', () => {
   });
 
   it('AC-BSX-007 marking a stage not needed sends the reason; a database refusal becomes the code the screen explains', async () => {
-    const dal = await import('./billingStages');
+    const dal = await import('./claimBilling');
     h.rpc.mockResolvedValue({ data: null, error: null });
     await dal.skipBillingStage('s2', 'Not needed here');
     expect(h.rpc).toHaveBeenCalledWith('skip_billing_stage', { p_stage: 's2', p_reason: 'Not needed here' });

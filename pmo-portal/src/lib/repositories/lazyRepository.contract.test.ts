@@ -39,7 +39,13 @@ const contracts = [
   { domain: 'workOrder', module: './workOrders', exported: 'workOrderRepository' },
   { domain: 'progressBilling', module: './workOrders', exported: 'progressBillingRepository' },
   { domain: 'rateCatalogue', module: './rateCatalogue', exported: 'rateCatalogueRepository' },
-  { domain: 'billingStages', module: './billingStages', exported: 'billingStagesRepository' },
+  // One namespace over a module for each concern (#2993): these rows together must hold every method.
+  { domain: 'billingStages', module: './billingOverview', exported: 'billingOverviewRepository' },
+  { domain: 'billingStages', module: './billingPlan', exported: 'billingPlanRepository' },
+  { domain: 'billingStages', module: './claimBilling', exported: 'claimBillingRepository' },
+  { domain: 'billingStages', module: './billingReconciliation', exported: 'billingReconciliationRepository' },
+  { domain: 'billingStages', module: './billingSteps', exported: 'billingStepsRepository' },
+  { domain: 'billingStages', module: './workOrderBillingSteps', exported: 'workOrderBillingStepsRepository' },
   { domain: 'closeoutChecklist', module: './closeoutChecklist', exported: 'closeoutChecklistRepository' },
   { domain: 'surveyRecord', module: './surveyRecords', exported: 'surveyRecordRepository' },
   { domain: 'dailySiteReport', module: './dailySiteReports', exported: 'dailySiteReportRepository' },
@@ -129,30 +135,36 @@ beforeAll(async () => {
       const replacements: Tree = {};
       for (const contract of contracts.filter((item) => item.module === module)) {
         const implementation = instrument(actual[contract.exported] as Tree, contract.exported);
-        implementations.set(contract.domain, implementation);
+        implementations.set(contract.exported, implementation);
         replacements[contract.exported] = implementation;
       }
       return { ...actual, ...replacements };
     });
   }
   repositories = (await import('./index')).repositories as unknown as Tree;
-  const inventory = [...contracts, ...staticContracts];
-  expect(Object.keys(repositories).sort()).toEqual(inventory.map((contract) => contract.domain).sort());
+  const inventory = [...new Set([...contracts, ...staticContracts].map((contract) => contract.domain))];
+  expect(Object.keys(repositories).sort()).toEqual(inventory.sort());
   // Merely importing/spreading the API must not execute a domain loader (lazy domains — the
   // statically registered boot contracts in staticContracts are exempt by design).
   expect(loads.size).toBe(0);
   expect(Object.keys({ ...repositories })).toHaveLength(inventory.length);
 });
 
-it.each(contracts)('$domain forwards every real method, preserves results/errors, and loads its module once', async (contract) => {
+it.each(contracts)('$domain ($module) forwards every real method, preserves results/errors, and loads its module once', async (contract) => {
   const lazy = repositories[contract.domain] as Tree;
-  const paths = methods(lazy);
+  // A domain of several modules answers for each module with that module's own methods.
+  const parts = contracts.filter((item) => item.domain === contract.domain);
+  const held = async (item: typeof contract) => methods((await vi.importActual<Tree>(item.module))[item.exported] as Tree).map((path) => path.join('.'));
+  const own = new Set(parts.length > 1 ? await held(contract) : []);
+  const methodsOf = (value: Tree) => methods(value).filter((path) => parts.length === 1 || own.has(path.join('.')));
+  if (parts.length > 1) expect((await Promise.all(parts.map(held))).flat().sort()).toEqual(methods(lazy).map((path) => path.join('.')).sort());
+  const paths = methodsOf(lazy);
   expect(paths.length).toBeGreaterThan(0);
   const args = [Symbol(contract.domain), { identity: contract.domain }, undefined, ['unchanged']];
   const first = at(lazy, paths[0]) as (...args: unknown[]) => Promise<unknown>;
   await first(...args);
-  const real = implementations.get(contract.domain)!;
-  expect(methods(lazy).map((path) => path.join('.')).sort())
+  const real = implementations.get(contract.exported)!;
+  expect(methodsOf(lazy).map((path) => path.join('.')).sort())
     .toEqual(methods(real).map((path) => path.join('.')).sort());
   for (const path of methods(real)) {
     const forward = at(lazy, path) as (...args: unknown[]) => Promise<unknown>;
