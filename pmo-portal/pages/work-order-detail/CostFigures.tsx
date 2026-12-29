@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { KPIRow, KPITile } from '@/src/components/blocks/figures';
-import { cardMoney } from '@/src/lib/format';
+import { cardFigure } from '@/src/lib/format';
 import { planVariance } from '@/src/lib/workOrderPlanVsActual';
 import type { WorkOrderFigures, PvaWorkOrder } from '@/src/lib/workOrderPlanVsActual';
 
@@ -24,7 +24,7 @@ export const CostFigures: React.FC<Props> = ({ work, figures, failed = false, lo
   const { t } = useTranslation('workOrderPva');
   const variance = figures ? planVariance(figures.plan.direct_budget, figures.direct) : null;
   const currency = work?.currency ?? '';
-  const money = (value: string | null | undefined) => cardMoney(value ?? null, currency);
+  const money = (value: string | null | undefined) => cardFigure(value ?? null, currency);
   const revenue = work?.revenueComplete ? work.revenue : null;
   const zero = (value: string | null | undefined) => value != null && /^-?0(?:\.0+)?$/.test(value);
   const entries = [

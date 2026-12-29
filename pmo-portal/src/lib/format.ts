@@ -581,7 +581,7 @@ export function formatTileMoney(amount: number | string | null, currency: string
 }
 
 /** Money in a card row (#3849): the short figure, with the full whole-unit amount for hover, focus, touch and the accessible name. */
-export function cardMoney(amount: number | string | null, currency: string): { value: string | null; exactValue?: string } {
+export function cardFigure(amount: number | string | null, currency: string): { value: string | null; exactValue?: string } {
   const value = formatTileMoney(amount, currency);
   return value === null ? { value } : { value, exactValue: formatTableMoney(amount, currency) ?? undefined };
 }

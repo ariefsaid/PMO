@@ -1467,11 +1467,8 @@
     "issued": "Dikeluarkan",
     "used": "Dipakai",
     "returned": "Dikembalikan",
-    "movedIn": "Masuk",
-    "movedOut": "Keluar",
     "counted": "Selisih hitung",
     "balance": "Sisa",
-    "negativeLeft": "Pemakaian dan selisih hitung melebihi yang tercatat untuk $t(common:terms.clientWorkOrder) ini. Periksa apakah ada penerimaan atau pemindahan yang belum dikaitkan.",
     "issuedValue": "Nilai dikeluarkan",
     "balanceValue": "Nilai sisa",
     "totals": "Total",
@@ -1484,7 +1481,9 @@
     "back": "Kembali ke perintah kerja",
     "preparedBy": "Disiapkan oleh",
     "checkedBy": "Diperiksa oleh",
-    "valueTotal": "Total nilai"
+    "valueTotal": "Total nilai",
+    "moves": "Pindah masuk {{in}} · keluar {{out}}",
+    "negativeLeft": "Sisa minus: pemakaian dan selisih hitung melebihi yang tercatat masuk ke SPK ini. Cek apakah penerimaan atau perpindahan belum dikaitkan ke SPK ini."
   },
   "materialList": {
     "balanceError": "Jumlah stok tidak dapat dimuat.",

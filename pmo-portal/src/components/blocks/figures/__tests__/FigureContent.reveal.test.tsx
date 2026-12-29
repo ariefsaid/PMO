@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { cardMoney } from '@/src/lib/format';
+import { cardFigure } from '@/src/lib/format';
 import { ListFigureBand } from '@/src/components/templates/ListFigureBand';
 import { FigureContent, KPITile } from '../index';
 
@@ -68,9 +68,9 @@ describe('a short money figure shows its full amount (#3849)', () => {
   });
 });
 
-describe('cardMoney', () => {
+describe('cardFigure', () => {
   it('gives the short figure and the full amount behind it', () => {
-    expect(cardMoney(97_271_964_000, 'IDR')).toEqual({ value: expect.stringMatching(/97[.,]3/), exactValue: expect.stringMatching(/97[.,]271[.,]964[.,]000/) });
-    expect(cardMoney(null, 'IDR')).toEqual({ value: null });
+    expect(cardFigure(97_271_964_000, 'IDR')).toEqual({ value: expect.stringMatching(/97[.,]3/), exactValue: expect.stringMatching(/97[.,]271[.,]964[.,]000/) });
+    expect(cardFigure(null, 'IDR')).toEqual({ value: null });
   });
 });

@@ -21,7 +21,9 @@ import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addMonths, doneNotClaimedAge, groupByProject, isOverLimit, monthOf, overClaimWarning, planTotals, resolveTarget, type PlanCandidate } from '@/src/lib/billingPlan';
 import { PLAN_LIMIT } from '@/src/lib/db/billingPlan';
-import { cardMoney, formatCurrency, formatMonthYearShort, formatNumberExact } from '@/src/lib/format';
+import { formatCurrency, formatMonthYearShort, formatNumberExact } from '@/src/lib/format';
+import { cardMoney } from '@/src/lib/cardMoney';
+import { ExactAmount } from '@/src/components/blocks/figures/ExactAmount';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
@@ -155,7 +157,9 @@ const BillingPlan: React.FC = () => {
     for (const k of keys) { if (on) next.add(k); else next.delete(k); }
     return next;
   });
-  const card = (n: number, cur: string | null) => cardMoney(n, cur ?? orgCurrency);
+  const fmt = (n: number, cur: string | null) => formatCurrency(n, cur ?? orgCurrency);
+  // A summary card shows the short amount; the exact one is in the library tooltip, a press popover and the screen-reader name, like every other card (#3849).
+  const card = (n: number, cur: string | null) => { const { short, exact } = cardMoney(n, cur ?? orgCurrency, (v) => fmt(v, cur)); return { value: <ExactAmount value={short} exact={exact} /> }; };
 
   return (
     <ListPage

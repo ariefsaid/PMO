@@ -1467,11 +1467,8 @@
     "issued": "Issued",
     "used": "Used",
     "returned": "Returned",
-    "movedIn": "Moved in",
-    "movedOut": "Moved out",
     "counted": "Count difference",
     "balance": "Left",
-    "negativeLeft": "Use and count difference exceed what was recorded for this work order. Check whether a receipt or a move is not yet linked to it.",
     "issuedValue": "Issued value",
     "balanceValue": "Left value",
     "totals": "Totals",
@@ -1484,7 +1481,9 @@
     "back": "Back to the work order",
     "preparedBy": "Prepared by",
     "checkedBy": "Checked by",
-    "valueTotal": "Total value"
+    "valueTotal": "Total value",
+    "moves": "Moved in {{in}} · out {{out}}",
+    "negativeLeft": "Left is negative: use and count differences exceed what was recorded as received on this work order. Check whether a receipt or move is not linked to this work order."
   },
   "materialList": {
     "balanceError": "On-hand quantities could not be loaded.",
