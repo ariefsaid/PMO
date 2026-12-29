@@ -56,7 +56,7 @@ const LookupNote: React.FC<{ testId: string; tone: 'status' | 'alert'; text: str
 /** Lend a worker from their home crew to another crew for a period (FR-LOAN-001/002). */
 const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[] }> = ({ onClose, allowedCrewIds }) => {
   const { t } = useTranslation('crews');
-  const writeError = useCrewErrorText();
+  const writeError = useCrewErrorText('loan');
   const { toast } = useToast();
   const { lend } = useCrewLoanMutations();
   const crews = useCrews();
@@ -156,7 +156,7 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
  */
 export const CrewLoans: React.FC = () => {
   const { t } = useTranslation('crews');
-  const writeError = useCrewErrorText();
+  const writeError = useCrewErrorText('loan');
   const { toast } = useToast();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
