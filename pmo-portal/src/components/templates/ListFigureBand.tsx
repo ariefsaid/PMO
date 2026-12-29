@@ -8,6 +8,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { loadingCopy } from '@/src/lib/i18n/loading';
 import { ICON_TONE } from '@/src/components/blocks/figures/iconTone';
+import { phoneRowSpans } from '@/src/components/blocks/figures/wideFigure';
 import type { StatTile } from '@/src/components/blocks/figures/StatTiles';
 import { figureBandColumns } from './figureBandColumns';
 
@@ -127,15 +128,15 @@ export function ListFigureBand({ items, className, framed = false, phoneRows = f
   const visible = inScope ? items.filter((item) => !unknown(item) || kept(item)) : items;
   if (!visible.length) return null;
   // Cells never cut their text and never leave one cell alone on a row: the columns are chosen from the count.
-  // Phone: always two columns, so the figures stay short and the first record stays on screen; an odd count lets
-  // the last cell span both columns instead of standing alone. Wide: one row up to six cells, then even rows.
+  // Phone: two columns, so the first record stays on screen. A long amount takes its row, as on the other figure tiles, and
+  // a cell left alone spans both columns. Wide: one row up to six cells, then even rows.
   const count = visible.length;
   const wideColumns = count <= 6 ? count : Math.ceil(count / 2);
   const phoneColumns = phoneRows ? 1 : 2;
-  const lastSpansPhone = !phoneRows && count % 2 === 1;
+  const phoneSpans = phoneRows ? [] : phoneRowSpans(visible);
   return <ListFigureBandFrame data-testid="list-figure-band" data-phone-rows={phoneRows || undefined} className={cn('border-b-0 grid-cols-[repeat(var(--band-phone),minmax(0,1fr))]! sm:grid-flow-row! sm:grid-cols-[repeat(var(--band-wide),minmax(0,1fr))]!', phoneRows && 'max-sm:grid-cols-1!', className)} style={{ '--band-phone': phoneColumns, '--band-wide': wideColumns } as React.CSSProperties} framed={framed}>
     {visible.map((item, index) => {
-      const span = lastSpansPhone && index === count - 1 && 'max-sm:col-span-2';
+      const span = phoneSpans[index] && 'max-sm:col-span-2 max-sm:border-r-0';
       const rowCell = phoneRows && 'max-sm:min-h-11 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:border-r-0 max-sm:py-2';
       const content = item.error ? <>
         {item.iconName && <span aria-hidden className={cn('absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[item.iconTone ?? 'info'])}><Icon name={item.iconName} /></span>}
@@ -143,8 +144,9 @@ export function ListFigureBand({ items, className, framed = false, phoneRows = f
         <BandCellError item={item} />
       </> : <>
         {item.iconName && <span aria-hidden className={cn('absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[item.iconTone ?? 'info'])}><Icon name={item.iconName} /></span>}
-        <span className="text-label font-normal text-muted-foreground">{item.label}</span>
-        <span className={cn('flex min-w-0 w-full flex-wrap items-baseline gap-x-2', phoneRows && 'max-sm:w-auto max-sm:flex-wrap max-sm:justify-end max-sm:text-right')}>
+        {/* In a phone row the label gives way to the figure. */}
+        <span className={cn('text-label font-normal text-muted-foreground', phoneRows && 'max-sm:min-w-0 max-sm:break-words')}>{item.label}</span>
+        <span className={cn('flex min-w-0 w-full flex-wrap items-baseline gap-x-2', phoneRows && 'max-sm:w-auto max-sm:min-w-min max-sm:flex-wrap max-sm:justify-end max-sm:text-right')}>
           <span data-testid={item.valueTestId} className={cn(LIST_BAND_VALUE_CLASS, item.tone === 'neg' && 'text-destructive-text', item.tone === 'pos' && 'text-success-text', item.valueClassName)}>{item.loading ? <Skeleton data-testid="stat-skeleton" className="h-6 w-20" /> : kept(item) ? '—' : <FigureContent value={item.value} exactValue={item.exactValue} unavailableReason={item.unavailableReason} unavailableShort={item.unavailableShort} />}</span>
           {!item.loading && (kept(item) ? <span className="min-w-0 break-words text-label text-muted-foreground">{tr('status:figures.unknownCaption', 'Unknown')}</span> : item.sub != null && <span className={cn('min-w-0 text-label text-muted-foreground', oneLineCaptions ? 'whitespace-nowrap' : 'break-words')}>{item.sub}</span>)}
           {!item.loading && !kept(item) && item.bar?.line != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.bar.line}</span>}
