@@ -67,7 +67,7 @@ test('JOB-3853 a storekeeper reads what to collect on the pickup task and opens 
     await storekeeper.signIn(mine);
     await mine.goto('/my-tasks');
     await mine.getByRole('link', { name: `Collect client material ${wanted.number} · ${orderNumber}`, exact: true }).click();
-    await expect(mine).toHaveURL(/\/tasks\/[0-9a-f-]{36}/);
+    await expect(mine).toHaveURL(/\/my-tasks\?open=[0-9a-f-]{36}/); // the task opens in the side panel over the list
 
     // 3. The task says what to collect and how much; the grout belongs to the other request.
     await expect(mine.getByText(`Collect 40 bag ${cement.name} (${cement.code})`)).toBeVisible({ timeout: 20_000 });

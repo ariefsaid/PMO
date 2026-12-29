@@ -73,7 +73,7 @@ test('JOB-3853 a lead engineer reads what the new plan covers, and a storekeeper
 
     // 5. A reason is still required; with one, the draft is saved.
     const reason = mine.getByLabel(/why do you need this without a plan/i);
-    await expect(reason).toHaveAttribute('required', '');
+    await expect(reason).toHaveAttribute('aria-required', 'true');
     await reason.fill('Plaster starts before the approval');
     await mine.getByRole('button', { name: 'Save draft' }).click();
     await expect(mine).toHaveURL(/\/material-requests\/[0-9a-f-]{36}$/, { timeout: 20_000 });

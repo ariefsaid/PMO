@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { openingFocusDone } from '@/test/openingFocus';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -274,10 +274,14 @@ describe('AC-BUPOT-017 capture form', () => {
     const more = Array.from({ length: 100 }, (_, i) => ({ ...bill, invoice_id: `invoice-${i}`, reference_number: `SUP-B-${i}`, vi_number: `VI-B-${i}` }));
     h.isError = false;
     h.data = { pages: [{ rows: [bill, ...more] }] };
-    render(<FinanceI18nTestProvider><VendorWithholdingSlipModal invoice={invoice} vendorId="vendor-a" open onClose={vi.fn()} onSave={h.save} /></FinanceI18nTestProvider>);
+    // React draws once per event, so the 99 ticks run inside the click of one helper button.
+    let ticks: HTMLElement[] = [];
+    render(<FinanceI18nTestProvider><div data-testid="tick-99" onClick={() => ticks.forEach((box) => box.click())} /><VendorWithholdingSlipModal invoice={invoice} vendorId="vendor-a" open onClose={vi.fn()} onSave={h.save} /></FinanceI18nTestProvider>);
     const boxes = await screen.findAllByRole('checkbox', { name: boxName });
     expect(boxes).toHaveLength(101);
-    act(() => boxes.slice(1, 100).forEach((box) => fireEvent.click(box))); // one render for the 99 ticks
+    ticks = boxes.slice(1, 100);
+    fireEvent.click(screen.getByTestId('tick-99'));
+    expect(boxes.filter((box) => box.getAttribute('aria-checked') === 'true')).toHaveLength(100);
     expect(screen.queryByText(message)).not.toBeInTheDocument();
     fireEvent.click(boxes[100]);
     expect(screen.getByText(message)).toHaveAttribute('role', 'alert');

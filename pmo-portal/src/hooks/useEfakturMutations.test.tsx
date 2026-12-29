@@ -44,6 +44,7 @@ describe('PMO-owned e-Faktur mutations', () => {
     expect(invalidate.mock.calls.map(([arg]) => arg?.queryKey)).toEqual([
       ['salesInvoices'], ['salesInvoice'], ['incomingPayments'], ['incomingPayment'], ['revenueByProject'],
       ['work-order-billing'], ['billing-reconciliation', 'org-1'], ['unbilled-work-orders'], ['project-finances', 'org-1'],
+      ['home-needs', 'org-1'], ['dashboard', 'org-1'], ['managementPack', 'org-1'], // the home page refreshes after an invoice save (#2981)
     ]);
   });
 
