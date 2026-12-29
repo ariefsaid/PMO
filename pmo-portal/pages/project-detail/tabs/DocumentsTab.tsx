@@ -1,6 +1,6 @@
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { isMicrosoftFolder } from './documentUtils';
+import { DOC_STATUSES, isMicrosoftFolder } from './documentUtils';
 import { mapBoundedSettled } from '@/src/lib/pagedRead';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -36,7 +36,6 @@ import { toCsv } from '@/src/lib/export/toCsv';
 import { createDocumentRegisterCells } from './documentRegisterCells';
 import { buildDocumentRegisterColumns, buildDocumentMobileCardDetails } from './documentRegisterColumns';
 import { buildDocumentRowMenu } from './documentRowMenu';
-import { DOC_STATUSES } from './documentUtils';
 import DocumentsToolbar, { type DocumentAddOption, type DocumentsView } from './DocumentsToolbar';
 import { LinkedFolderTree, type FolderTreeRoot } from '@/src/components/m365/LinkedFolderTree';
 import DocumentsBulkBar from './DocumentsBulkBar';
