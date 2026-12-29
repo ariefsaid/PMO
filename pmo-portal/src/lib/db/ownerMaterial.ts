@@ -1,11 +1,12 @@
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
+import { wireValidator, type WireRecord } from '@/src/lib/wireDoc';
 
 /**
  * Owner-supplied material stages (#3010, frozen contract v2.1). The database computes every quantity and percentage
  * (decimal strings, scale <= 3; percentages 0..100 or null); this module only carries the request and the strings.
- * No org argument is ever sent.
+ * No org argument is ever sent. A missing or malformed field is refused by name (#2983), never shown as blank or 0.
  */
 export const MATERIAL_PAGE_SIZE = 50;
 
@@ -40,32 +41,39 @@ export interface SectionStage {
   skippedSourceRows: number; skippedReasonCodes: string[];
 }
 
-type Raw = Record<string, unknown>;
-const MALFORMED = 'PMO_MALFORMED';
-const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
-const strOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
-const rows = (data: unknown): Raw[] => {
-  if (data === null || data === undefined) return [];
-  if (!Array.isArray(data)) throw new AppError('Material read: unexpected response', MALFORMED);
-  return data as Raw[];
-};
+const v = wireValidator('Owner material', 'PMO_MALFORMED');
+const count = (val: unknown, field: string): number => v.int(val, field, { min: 0 });
+/** Reads a list answer row by row; `p` names the row in a refusal. */
+const mapRows = <T>(data: unknown, name: string, read: (x: WireRecord, p: string) => T): T[] =>
+  v.arr(data, name).map((x, i) => read(v.rec(x, `${name}[${i}]`), `${name}[${i}]`));
+/** The five stage percentages, which every stage read carries. */
+const stagePcts = (x: WireRecord, p: string) => ({
+  requestedPct: v.decimalOrNull(x.requested_pct, `${p}.requested_pct`), setAsidePct: v.decimalOrNull(x.set_aside_pct, `${p}.set_aside_pct`),
+  receivedPct: v.decimalOrNull(x.received_pct, `${p}.received_pct`), issuedPct: v.decimalOrNull(x.issued_pct, `${p}.issued_pct`),
+  closingPct: v.decimalOrNull(x.closing_pct, `${p}.closing_pct`),
+});
 const fail = (error: { message: string; code?: string; details?: string }): never => { throw toAppError(error); };
-const totalOf = (r: Raw[]): number => (r.length ? Number(r[0].total_count ?? r.length) : 0);
+/** The whole count repeats on every row, so an empty page has none. */
+const totalOf = (data: unknown): number => {
+  const [first] = v.arr(data, 'rows');
+  return first === undefined ? 0 : count(v.rec(first, 'rows[0]').total_count, 'rows[0].total_count');
+};
 
 export async function listMaterialLines(workOrderId: string, sectionId: string | null, page: number, pageSize = MATERIAL_PAGE_SIZE): Promise<Paged<MaterialLine>> {
   const { data, error } = await supabase.rpc('om_material_lines', { p_work_order_id: workOrderId, ...(sectionId ? { p_section_id: sectionId } : {}), p_page: page, p_page_size: pageSize });
   if (error) return fail(error);
-  const r = rows(data);
   return {
-    total: totalOf(r),
-    rows: r.map((x) => ({
-      planId: str(x.plan_id), sectionId: str(x.section_id), itemId: str(x.item_id), itemCode: str(x.item_code), itemName: str(x.item_name), unit: str(x.unit),
-      categoryCode: strOrNull(x.category_code), ownerCostCode: strOrNull(x.owner_cost_code),
-      planned: str(x.planned), requested: str(x.requested), setAside: str(x.set_aside), received: str(x.received), issued: str(x.issued),
-      returned: str(x.returned), transferIn: str(x.transfer_in), transferOut: str(x.transfer_out), ownerReturn: str(x.owner_return), closing: str(x.closing),
-      requestedPct: strOrNull(x.requested_pct), setAsidePct: strOrNull(x.set_aside_pct), receivedPct: strOrNull(x.received_pct),
-      issuedPct: strOrNull(x.issued_pct), closingPct: strOrNull(x.closing_pct),
-      asOf: strOrNull(x.as_of), evidence: x.evidence && typeof x.evidence === 'object' ? (x.evidence as Record<string, unknown>) : null,
+    total: totalOf(data),
+    rows: mapRows(data, 'rows', (x, p) => ({
+      planId: v.str(x.plan_id, `${p}.plan_id`), sectionId: v.str(x.section_id, `${p}.section_id`), itemId: v.str(x.item_id, `${p}.item_id`),
+      itemCode: v.str(x.item_code, `${p}.item_code`), itemName: v.str(x.item_name, `${p}.item_name`), unit: v.str(x.unit, `${p}.unit`),
+      categoryCode: v.strOrNull(x.category_code, `${p}.category_code`), ownerCostCode: v.strOrNull(x.owner_cost_code, `${p}.owner_cost_code`),
+      planned: v.decimal(x.planned, `${p}.planned`), requested: v.decimal(x.requested, `${p}.requested`), setAside: v.decimal(x.set_aside, `${p}.set_aside`),
+      received: v.decimal(x.received, `${p}.received`), issued: v.decimal(x.issued, `${p}.issued`), returned: v.decimal(x.returned, `${p}.returned`),
+      transferIn: v.decimal(x.transfer_in, `${p}.transfer_in`), transferOut: v.decimal(x.transfer_out, `${p}.transfer_out`),
+      ownerReturn: v.decimal(x.owner_return, `${p}.owner_return`), closing: v.decimal(x.closing, `${p}.closing`),
+      ...stagePcts(x, p),
+      asOf: v.strOrNull(x.as_of, `${p}.as_of`), evidence: x.evidence === null || x.evidence === undefined ? null : v.rec(x.evidence, `${p}.evidence`),
     })),
   };
 }
@@ -73,15 +81,15 @@ export async function listMaterialLines(workOrderId: string, sectionId: string |
 export async function listMaterialRollup(projectId: string, page: number, pageSize = MATERIAL_PAGE_SIZE): Promise<Paged<MaterialRollupRow>> {
   const { data, error } = await supabase.rpc('om_material_rollup', { p_project_id: projectId, p_page: page, p_page_size: pageSize });
   if (error) return fail(error);
-  const r = rows(data);
   return {
-    total: totalOf(r),
-    rows: r.map((x) => ({
-      workOrderId: str(x.work_order_id), number: strOrNull(x.number), title: str(x.title), sectionCount: Number(x.section_count ?? 0),
-      requestedPct: strOrNull(x.requested_pct), setAsidePct: strOrNull(x.set_aside_pct), receivedPct: strOrNull(x.received_pct),
-      issuedPct: strOrNull(x.issued_pct), closingPct: strOrNull(x.closing_pct),
-      reconciliationStep: strOrNull(x.reconciliation_step), reconciliationPct: strOrNull(x.reconciliation_pct),
-      unallocatedMovementCount: Number(x.unallocated_movement_count ?? 0), partialSectionCount: Number(x.partial_section_count ?? 0),
+    total: totalOf(data),
+    rows: mapRows(data, 'rows', (x, p) => ({
+      workOrderId: v.str(x.work_order_id, `${p}.work_order_id`), number: v.strOrNull(x.number, `${p}.number`), title: v.text(x.title, `${p}.title`),
+      sectionCount: count(x.section_count, `${p}.section_count`),
+      ...stagePcts(x, p),
+      reconciliationStep: v.strOrNull(x.reconciliation_step, `${p}.reconciliation_step`), reconciliationPct: v.decimalOrNull(x.reconciliation_pct, `${p}.reconciliation_pct`),
+      unallocatedMovementCount: count(x.unallocated_movement_count, `${p}.unallocated_movement_count`),
+      partialSectionCount: count(x.partial_section_count, `${p}.partial_section_count`),
     })),
   };
 }
@@ -89,8 +97,11 @@ export async function listMaterialRollup(projectId: string, page: number, pageSi
 export async function getMaterialConfig(): Promise<MaterialConfig> {
   const { data, error } = await supabase.rpc('om_material_config');
   if (error) return fail(error);
-  const steps = ((data as { steps?: Raw[] } | null)?.steps ?? []).map((s) => ({ id: str(s.id), name: str(s.name), position: Number(s.position), percentage: str(s.percentage) }));
-  const categories = ((data as { categories?: Raw[] } | null)?.categories ?? []).map((c) => ({ id: str(c.id), code: str(c.code), name: str(c.name) }));
+  const r = v.rec(data, 'response');
+  const steps = mapRows(r.steps, 'steps', (s, p) => ({
+    id: v.str(s.id, `${p}.id`), name: v.str(s.name, `${p}.name`), position: v.int(s.position, `${p}.position`), percentage: v.decimal(s.percentage, `${p}.percentage`),
+  }));
+  const categories = mapRows(r.categories, 'categories', (c, p) => ({ id: v.str(c.id, `${p}.id`), code: v.str(c.code, `${p}.code`), name: v.str(c.name, `${p}.name`) }));
   return { steps: steps.sort((a, b) => a.position - b.position), categories };
 }
 
@@ -102,11 +113,14 @@ export async function setSectionReconciliation(sectionId: string, stepId: string
 export async function listSectionStages(workOrderId: string): Promise<SectionStage[]> {
   const { data, error } = await supabase.rpc('om_material_section_rollup', { p_work_order_id: workOrderId });
   if (error) return fail(error);
-  return rows(data).map((x) => ({
-    sectionId: str(x.section_id), code: strOrNull(x.section_code), name: str(x.section_name), ownerCostCode: strOrNull(x.owner_cost_code), lineCount: Number(x.line_count ?? 0),
-    requestedPct: strOrNull(x.requested_pct), setAsidePct: strOrNull(x.set_aside_pct), receivedPct: strOrNull(x.received_pct), issuedPct: strOrNull(x.issued_pct), closingPct: strOrNull(x.closing_pct),
-    stepId: strOrNull(x.reconciliation_step_id), step: strOrNull(x.reconciliation_step), stepPct: strOrNull(x.reconciliation_pct), asOf: strOrNull(x.as_of),
-    skippedSourceRows: Number(x.skipped_source_rows ?? 0), skippedReasonCodes: Array.isArray(x.skipped_reason_codes) ? x.skipped_reason_codes.map(String) : [],
+  return mapRows(data, 'rows', (x, p) => ({
+    sectionId: v.str(x.section_id, `${p}.section_id`), code: v.strOrNull(x.section_code, `${p}.section_code`), name: v.str(x.section_name, `${p}.section_name`),
+    ownerCostCode: v.strOrNull(x.owner_cost_code, `${p}.owner_cost_code`), lineCount: count(x.line_count, `${p}.line_count`),
+    ...stagePcts(x, p),
+    stepId: v.strOrNull(x.reconciliation_step_id, `${p}.reconciliation_step_id`), step: v.strOrNull(x.reconciliation_step, `${p}.reconciliation_step`),
+    stepPct: v.decimalOrNull(x.reconciliation_pct, `${p}.reconciliation_pct`), asOf: v.strOrNull(x.as_of, `${p}.as_of`),
+    skippedSourceRows: count(x.skipped_source_rows, `${p}.skipped_source_rows`),
+    skippedReasonCodes: v.arr(x.skipped_reason_codes, `${p}.skipped_reason_codes`).map((c, i) => v.str(c, `${p}.skipped_reason_codes[${i}]`)),
   }));
 }
 
@@ -118,7 +132,9 @@ export async function listOrderNumbers(workOrderIds: string[]): Promise<OrderNum
     const { data, error } = await supabase.from('work_orders').select('id, wo_number, client_po_number')
       .in('id', ids.slice(i * BY_IDS_CHUNK, (i + 1) * BY_IDS_CHUNK)).limit(BY_IDS_CHUNK); // bounded: a chunk of ids as long as the limit, one work order per id
     if (error) return fail(error);
-    return rows(data);
+    return mapRows(data, 'rows', (x, p) => ({
+      workOrderId: v.str(x.id, `${p}.id`), clientPoNumber: v.strOrNull(x.client_po_number, `${p}.client_po_number`), woNumber: v.strOrNull(x.wo_number, `${p}.wo_number`),
+    }));
   }));
-  return pages.flat().map((x) => ({ workOrderId: str(x.id), clientPoNumber: strOrNull(x.client_po_number), woNumber: strOrNull(x.wo_number) }));
+  return pages.flat();
 }
