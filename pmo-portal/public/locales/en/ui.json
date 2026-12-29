@@ -88,7 +88,9 @@
     "failed": "Some changes were not saved. Try again."
   },
   "errorBoundary": {
-    "more": "More recovery options"
+    "more": "More recovery options",
+    "downloadTitle": "This page did not load",
+    "downloadBody": "Part of the page did not download. Check your connection, then reload the page."
   },
   "recordShell": {
     "loading": "Loading this record…",
