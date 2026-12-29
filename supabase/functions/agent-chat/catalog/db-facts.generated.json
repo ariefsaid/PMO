@@ -55750,6 +55750,31 @@
     },
     {
       "schema": "public",
+      "name": "project_budget_positions_with_actuals",
+      "arguments": "p_project_ids uuid[], p_by_category boolean",
+      "argumentNames": [
+        "p_project_ids",
+        "p_by_category",
+        "project_id",
+        "ledger_basis",
+        "currency",
+        "budget_currency",
+        "active_budget_amount",
+        "spent",
+        "open_commitment",
+        "consumption",
+        "complete",
+        "used_ratio",
+        "used_percent",
+        "consumption_variance",
+        "risk_eligible",
+        "at_risk",
+        "actuals_by_category"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "project_committed_spend",
       "arguments": "p_project_id uuid",
       "argumentNames": [
