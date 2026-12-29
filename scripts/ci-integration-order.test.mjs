@@ -40,6 +40,15 @@ test('a pull request to dev must name its tickets, in the checks job (#2963)', (
   assert.ok(at > checks.indexOf('id: deps'), 'the ticket check must come after npm ci');
 });
 
+test('the release steps list the shipped tickets after the tag, and close them last (#2963)', () => {
+  const doc = readFileSync(new URL('../docs/environments.md', import.meta.url), 'utf8');
+  const steps = doc.slice(doc.indexOf('# 0. RELEASE:'), doc.indexOf('```', doc.indexOf('# 0. RELEASE:')));
+  const tag = steps.indexOf('git tag -a vX.Y.Z');
+  const list = steps.search(/^node scripts\/shipped-open-tickets\.mjs \S+ vX\.Y\.Z +#/m);
+  const close = steps.search(/^node scripts\/shipped-open-tickets\.mjs \S+ vX\.Y\.Z --close/m);
+  assert.ok(tag !== -1 && list > tag && close > list);
+});
+
 test('every scripts/*.test.mjs file is assigned to a CI test step', () => {
   const scriptTests = readdirSync(new URL('../scripts/', import.meta.url))
     .filter((file) => file.endsWith('.test.mjs'));
