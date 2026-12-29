@@ -4,6 +4,7 @@ import { InsideListCard } from '@/src/components/blocks/insideListCard';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SearchMini, Toolbar } from '@/src/components/templates/table/DataTable';
+import { SettledText } from '@/src/components/templates/table/SettledText';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { Card } from '@/src/components/shadcn/card';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
@@ -45,6 +46,10 @@ export interface ListLayoutConfig<L extends string = string> {
 export interface ListSearchConfig {
   value: string;
   onChange: (value: string) => void;
+  /** An address-owned search: the box holds the typed text, and `onChange` runs once typing settles. */
+  settled?: boolean;
+  /** With `settled`: change it to drop typed text that has not settled yet (a Clear button). */
+  resetKey?: number;
   /** Keep the search slot present but inert while its owning list is loading. */
   pending?: boolean;
   placeholder?: string;
@@ -454,21 +459,26 @@ export const ListPage: React.FC<ListPageProps> = ({
     />
   ) : null;
 
-  const renderSearchField = (containerClassName: string) =>
-    searchConfig ? (
+  const renderSearchField = (containerClassName: string) => {
+    if (!searchConfig) return null;
+    const field = (value: string, onChange: (value: string) => void) => (
       <SearchMini
         placeholder={searchConfig.placeholder ?? searchConfig.ariaLabel}
         aria-label={searchConfig.ariaLabel}
         disabled={searchConfig.pending}
         aria-busy={searchConfig.pending ? 'true' : undefined}
-        value={searchConfig.value}
-        onChange={(e) => searchConfig.onChange(e.target.value)}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
         searchSurface={searchConfig.searchSurface}
         module={searchConfig.module}
         resultCount={resultsPending ? undefined : searchConfig.resultCount}
         containerClassName={containerClassName}
       />
-    ) : null;
+    );
+    return searchConfig.settled
+      ? <SettledText key={searchConfig.resetKey} value={searchConfig.value} onSettled={searchConfig.onChange}>{field}</SettledText>
+      : field(searchConfig.value, searchConfig.onChange);
+  };
 
   // On a wide screen the layout switch rides the toolbar row's far end; the title band keeps the page actions.
   const layoutInHeader = Boolean(layoutsInHeader && layoutSwitch && isWideAssembled && !hideHeader);
