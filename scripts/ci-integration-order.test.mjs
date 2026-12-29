@@ -24,6 +24,22 @@ test('repository script tests run after npm ci installs their dependencies', () 
   assert.ok(tests > install, 'repository script tests that spawn checked-in CLIs must run after npm ci');
 });
 
+test('a pull request to dev must name its tickets, in the checks job (#2963)', () => {
+  const checks = workflow.slice(workflow.indexOf('\n  checks:'), workflow.indexOf('\n  deno:'));
+  const at = checks.indexOf('- name: Pull request names its tickets');
+  assert.notEqual(at, -1, 'the checks job must run the ticket check');
+  const step = checks.slice(at, checks.indexOf('\n      - ', at));
+  // Only a pull request to dev. An earlier red does not hide it.
+  assert.ok(step.includes("if: ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'dev' }}"));
+  assert.match(step, /^ {8}working-directory: \.$/m);
+  assert.match(step, /^ {10}GH_TOKEN: \$\{\{ github\.token \}\}$/m, 'gh needs the token of the run');
+  assert.match(step, /^ {10}PR_NUMBER: \$\{\{ github\.event\.pull_request\.number \}\}$/m);
+  assert.match(step, /^ {8}run: node scripts\/check-pr-tickets\.mjs "\$PR_NUMBER"$/m);
+  assert.doesNotMatch(step, /continue-on-error/, 'a missing line must fail the job');
+  // The install step has no condition of its own: a red before it would skip every later check.
+  assert.ok(at > checks.indexOf('id: deps'), 'the ticket check must come after npm ci');
+});
+
 test('every scripts/*.test.mjs file is assigned to a CI test step', () => {
   const scriptTests = readdirSync(new URL('../scripts/', import.meta.url))
     .filter((file) => file.endsWith('.test.mjs'));

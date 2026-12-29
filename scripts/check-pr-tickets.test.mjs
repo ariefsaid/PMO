@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { checkPullRequest, parseTickets } from './check-pr-tickets.mjs';
 
@@ -45,4 +46,10 @@ test('a pull request to dev fails when it says nothing, or says both', () => {
 test('another base and a bot are not checked', () => {
   assert.equal(checkPullRequest('7', ghReturning(pull('', { base: { ref: 'main' } }))).ok, true);
   assert.equal(checkPullRequest('7', ghReturning(pull('', { user: { type: 'Bot' } }))).ok, true);
+});
+
+test('the push rules give the two lines that pass', () => {
+  const rules = readFileSync(new URL('../docs/ci-push-rules.md', import.meta.url), 'utf8');
+  const lines = [...rules.matchAll(/^\| `(Closes [^`]+)` \|/gm)].map((match) => parseTickets(match[1]));
+  assert.deepEqual(lines, [{ tickets: [123, 124], none: false }, { tickets: [], none: true }]);
 });
