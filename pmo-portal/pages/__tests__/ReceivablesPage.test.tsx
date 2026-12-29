@@ -381,9 +381,52 @@ describe('Receivables page', () => {
   });
 
   it('compares a foreign-currency receipt with the same currency in the prior month', () => {
-    h.payments = [payment({ currency: 'USD', received_amount: 100 })];
+    h.payments = [
+      payment({ currency: 'USD', received_amount: 100 }),
+      payment({ id: 'payment-previous', date: '2026-09-05', currency: 'USD', received_amount: 40 }),
+    ];
     renderPage();
-    expect(tile('Received this month')).toHaveTextContent(/\+\$100 vs last month/);
+    expect(tile('Received this month')).toHaveTextContent(/\+\$60 vs last month/);
+  });
+
+  it.each([
+    ['this month has a receipt', () => [payment()]],
+    ['this month is empty too', () => []],
+    ['this month has receipts in two currencies', () => [payment(), payment({ id: 'payment-usd', currency: 'USD' })]],
+    ['last month holds only cancelled and scheduled payments', () => [
+      payment(),
+      payment({ id: 'previous-cancelled', date: '2026-09-05', cancelled_at: '2026-09-06T00:00:00Z' }),
+      payment({ id: 'previous-scheduled', date: '2026-09-07', status: 'Scheduled' }),
+    ]],
+  ])('#2603 says nothing was received last month when %s', (_case, payments) => {
+    h.payments = payments();
+    renderPage();
+    const cash = tile('Received this month');
+    expect(within(cash).getByText('nothing received last month')).toBeInTheDocument();
+    expect(cash).not.toHaveTextContent(/vs last month/);
+  });
+
+  it('#2603 says nothing was received last month in Indonesian', async () => {
+    await financeTestI18n.changeLanguage('id');
+    h.payments = [payment()];
+    renderPage();
+    expect(within(tile('Diterima bulan ini')).getByText('bulan lalu tidak ada')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['came in another currency', { currency: 'USD' }],
+    ['has an unknown amount', { received_amount: null }],
+  ])('#2603 does not say nothing was received when last month\'s receipt %s', (_case, over) => {
+    h.payments = [payment(), payment({ id: 'payment-previous', date: '2026-09-05', ...over })];
+    renderPage();
+    expect(tile('Received this month')).not.toHaveTextContent(/nothing received/);
+  });
+
+  it('#2603 does not say nothing was received while payments load', () => {
+    h.payments = [];
+    h.cashPending = true;
+    renderPage();
+    expect(screen.queryByText('nothing received last month')).not.toBeInTheDocument();
   });
 
   it('shows a minus sign when received cash is below last month', () => {
