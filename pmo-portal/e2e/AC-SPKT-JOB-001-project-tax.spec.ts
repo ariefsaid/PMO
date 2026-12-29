@@ -76,14 +76,19 @@ test(`AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/
     await expect(dialog.getByRole('button', {name: 'Create draft'})).toBeVisible();
     await page.screenshot({path: testInfo.outputPath('configured-project-tax-phone.png'), fullPage: true});
     // The database must calculate tax even if a client submits a different amount.
+    const sentTaxAmounts: unknown[] = [];
     await page.route('**/rest/v1/work_orders*', async (route) => {
       if (route.request().method() !== 'POST') return route.continue();
       const payload = route.request().postDataJSON();
       const tamper = (row: Record<string, unknown>) => ({...row, tax_amount: 1});
-      await route.continue({postData: JSON.stringify(Array.isArray(payload) ? payload.map(tamper) : tamper(payload))});
+      const changed = Array.isArray(payload) ? payload.map(tamper) : tamper(payload);
+      await route.continue({postData: JSON.stringify(changed)});
+      sentTaxAmounts.push(...[changed].flat().map((row) => row.tax_amount));
     });
     await dialog.getByRole('button', {name: 'Create draft'}).click();
     await expect(page).toHaveURL(/\/work-orders\/[^/]+$/);
+    // Without this the check below could pass on an unchanged request.
+    expect(sentTaxAmounts).toEqual([1]);
     const row = need('persisted draft', await svc.from('work_orders').select('order_value,tax_treatment,tax_amount,tax_rate,tax_base_numerator,tax_base_denominator,area_id,group_id').eq('project_id', projectId).single());
     expect(row).toMatchObject({order_value: 1321, tax_treatment: treatment, tax_amount: treatment === 'inclusive' ? 121 : 133.2, tax_rate: 11, tax_base_numerator: 11, tax_base_denominator: 12, area_id: areaId, group_id: groupId});
   } finally {
