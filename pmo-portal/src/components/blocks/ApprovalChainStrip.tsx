@@ -119,11 +119,11 @@ export const ApprovalChainStrip: React.FC<ApprovalChainStripProps> = ({ chain, s
     ];
     return frame(
       <>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-control">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-control">
           <Mark state="approved" n={0} />
           <span className="font-semibold text-foreground">{t('chain.approvedBy', { count: approved.length, defaultValue_one: 'Approved by {{count}} person', defaultValue_other: 'Approved by {{count}} people' })}</span>
           <span className="text-muted-foreground">{facts.join(' · ')}</span>
-        </p>
+        </div>
         {approved.length === 1 && approved[0].note && <div className="mt-1 pl-7"><Quote step={approved[0]} /></div>}
       </>,
     );

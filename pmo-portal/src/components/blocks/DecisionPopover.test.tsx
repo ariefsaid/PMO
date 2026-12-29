@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -19,7 +19,33 @@ const openIt = async (props: Partial<DecisionPopoverProps> = {}) => {
   return { ...view, dialog: await screen.findByRole('dialog', { name: props.title ?? 'Approve Besi beton?' }) };
 };
 
+/** A decided item goes away with its button, and the line that takes its place puts the focus on the next step. */
+const Decided: React.FC = () => {
+  const next = useRef<HTMLButtonElement>(null);
+  useEffect(() => { next.current?.focus(); }, []);
+  return <button type="button" ref={next}>Open next</button>;
+};
+const DecidingHarness: React.FC<{ keepsButton: boolean }> = ({ keepsButton }) => {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [decided, setDecided] = useState(false);
+  return <>
+    {decided && <Decided />}
+    {(!decided || keepsButton) && <button type="button" onClick={(event) => setAnchor(event.currentTarget)}>Open</button>}
+    {anchor && <DecisionPopover open anchor={anchor} kind="approve" title="Approve Besi beton?" onCancel={() => setAnchor(null)}
+      onConfirm={() => { setAnchor(null); setDecided(true); }} />}
+  </>;
+};
+
 describe('DecisionPopover', () => {
+  it.each([['with its button', false], ['while its button is still there', true]])('leaves the focus on the next step when the item is decided %s', async (_name, keepsButton) => {
+    render(<DecidingHarness keepsButton={keepsButton} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(screen.getByRole('button', { name: 'Open next' })).toHaveFocus();
+  });
+
   it('approves with an optional note, counted to 500, and says who reads it', async () => {
     const onConfirm = vi.fn();
     const { dialog } = await openIt({ onConfirm });

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { TextArea } from '@/src/components/blocks/fields';
@@ -88,21 +88,21 @@ const focusAfter = (anchor: HTMLElement | null) => (anchor?.isConnected ? anchor
  * Escape, Cancel and a click outside close it and keep nothing. It only asks: the caller owns the write.
  */
 export const DecisionPopover: React.FC<DecisionPopoverProps> = (props) => {
-  const { open, anchor, kind, loading, onCancel } = props;
+  const { open, anchor, kind, loading, onCancel, onConfirm } = props;
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmed = useRef(false);
   // The library leaves the focus on the page after a click outside, and has no owner left when a decided record takes this
-  // box away with it. Focus that already sits on something the person chose is left alone.
-  useEffect(() => {
-    if (!open) return;
-    return () => {
-      window.setTimeout(() => {
-        const doc = anchor?.ownerDocument;
-        if (!doc?.defaultView || doc.activeElement !== doc.body) return;
-        focusAfter(anchor)?.focus({ preventScroll: true });
-      }, 0);
-    };
-  }, [open, anchor]);
+  // box away with it. Focus that already sits on something is left alone.
+  const rescueFocus = useCallback(() => {
+    window.setTimeout(() => {
+      const doc = anchor?.ownerDocument;
+      if (!doc?.defaultView || doc.activeElement !== doc.body) return;
+      focusAfter(anchor)?.focus({ preventScroll: true });
+    }, 0);
+  }, [anchor]);
+  const cancel = () => { confirmed.current = false; onCancel(); };
+  useEffect(() => (open ? rescueFocus : undefined), [open, rescueFocus]);
   return (
     <Popover
       open={open}
@@ -110,7 +110,7 @@ export const DecisionPopover: React.FC<DecisionPopoverProps> = (props) => {
       onOpenChange={(next, details) => {
         if (next) return;
         if (loading) { details.cancel(); return; }
-        onCancel();
+        cancel();
       }}
     >
       <PopoverContent
@@ -122,10 +122,15 @@ export const DecisionPopover: React.FC<DecisionPopoverProps> = (props) => {
         positionerClassName="z-[800]"
         className="max-h-(--available-height) w-[calc(100vw-2rem)] gap-3 overflow-y-auto p-4 sm:w-96"
         initialFocus={() => (kind === 'approve' ? cancelRef.current : fieldRef.current)}
-        finalFocus={() => focusAfter(anchor)}
+        // A decided item hands the focus to the next step on its page: `false` keeps the library from taking it back.
+        finalFocus={() => {
+          if (!confirmed.current) return focusAfter(anchor);
+          rescueFocus();
+          return false;
+        }}
         onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation(); }}
       >
-        <Body {...props} fieldRef={fieldRef} cancelRef={cancelRef} />
+        <Body {...props} onCancel={cancel} onConfirm={(text) => { confirmed.current = true; onConfirm(text); }} fieldRef={fieldRef} cancelRef={cancelRef} />
       </PopoverContent>
     </Popover>
   );
