@@ -5,6 +5,7 @@ import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { fetchAllRowsByKeyset, fetchAllPages } from '@/src/lib/pagedRead';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
+import { instantMicros } from '@/src/lib/instantMicros';
 
 /**
  * Subcontractor progress certificates, the rate card and backcharges (#2584, migrations 1135 to 1138).
@@ -305,13 +306,6 @@ export async function listSubcontractPos(): Promise<SubcontractPoOption[]> {
 }
 
 export const SUBCONTRACT_PO_SEARCH_PAGE_SIZE = 25;
-
-// Match PostgreSQL timestamptz ordering across offsets without losing sub-millisecond precision.
-function instantMicros(value: string): number {
-  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
-  if (!m) return Date.parse(value) * 1000;
-  return Date.parse(`${m[1]}T${m[2]}${m[4]}`) * 1000 + Number((m[3] ?? '').padEnd(6, '0').slice(0, 6));
-}
 
 // Two UUID filters share the URL budget, one for projects and one for title matches.
 const FILTER_IDS = 64;
