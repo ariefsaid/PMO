@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { loadingCopy } from '@/src/lib/i18n/loading';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { Figure } from './Figure';
+import { phoneRowSpans } from './wideFigure';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import { BAR_TONE, FIGURE_TONE, type Tone } from '@/src/components/blocks/tone';
 import { ICON_TONE } from './iconTone';
@@ -119,19 +120,6 @@ const CONTAINER_SPAN_RESET: Record<number, string> = {
   6: '@5xl:col-span-1',
 };
 
-/**
- * A figure this wide (e.g. "US$1.000.000", "$10,000,000") does not fit half a phone row at the metric size,
- * and it must not wrap (rule 15), so its tile takes the whole row there (until the pane is `@md`, 28rem: two
- * ~13rem tiles fit abreast again). Width is the character count with
- * separators at half weight ("$1,000,000" fits half a row, "US$210.000" does not).
- * ponytail: calibrated on a 155px phone tile ("US$210.000" overflows, "$6,900,000" fits); re-measure if the metric font changes.
- */
-const WIDE_FIGURE_UNITS = 9.25;
-const isWideFigure = (tile: StatTile, units = WIDE_FIGURE_UNITS) =>
-  !tile.loading && !tile.error && tile.unavailableReason == null
-  && typeof tile.value === 'string'
-  && tile.value.length - 0.5 * (tile.value.match(/[.,\s]/g)?.length ?? 0) > units;
-
 /** A failed figure: the failure in words and Retry, never a number. */
 const StatFailure: React.FC<{ onRetry?: () => void; retrying?: boolean }> = ({ onRetry, retrying = false }) => {
   const { t, ready, i18n } = useTranslation(undefined, { useSuspense: false });
@@ -238,15 +226,7 @@ export const StatTiles: React.FC<StatTilesProps> = ({
       </div>
     );
   }
-  // Phone 2-col flow: a wide tile takes its row; a tile left alone in the row before it, or at the end,
-  // takes its row too, so no row is half empty.
-  const rowSpan: boolean[] = [];
-  let col = 0;
-  tiles.forEach((t, i) => {
-    if (isWideFigure(t)) { if (col === 1) rowSpan[i - 1] = true; rowSpan[i] = true; col = 0; }
-    else col = col === 0 ? 1 : 0;
-  });
-  if (col === 1) rowSpan[tiles.length - 1] = true;
+  const rowSpan = phoneRowSpans(tiles);
   // alignRows: each tile's label, figure and caption share row tracks with its neighbours (subgrid), so labels and
   // figures in a row sit on one line whatever wraps; figures step down below @md so two fit abreast.
   // One look for every figure: separate bordered tiles with a gap, on the canvas or in a panel.

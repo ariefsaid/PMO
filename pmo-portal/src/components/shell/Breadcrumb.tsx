@@ -89,20 +89,23 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
         // On a record page a phone shows only the last level: the back link under the bar names the parent. A form or list
         // route (its last crumb is a fixed route label) keeps its parent crumb, since it has no such back link.
         const onlyLastOnPhone = !visibleParts[visibleParts.length - 1].i18nKey;
+        // A create screen has its own back link below 1100px, the same breakpoint as `BackBar phoneOnly` (#2447).
+        // Important: the phone rules of `.route-labels` set the display of a link outside the utility layer.
+        const pageHasBack = 'max-[1100px]:[body:has([data-page-back])_&]:hidden!';
         const parentTruncation = i > 0 ? cn('min-w-0 truncate max-w-[10rem]', onlyLastOnPhone && 'max-sm:hidden') : cn('min-w-0 max-w-[6rem] truncate', onlyLastOnPhone && 'max-sm:hidden');
         return (
           <React.Fragment key={i}>
             {i > 0 && (
-              // The parent remains a visible way back at phone widths.
+              // The parent remains a visible way back at phone widths, unless the page has a back link.
               <span
                 aria-hidden
-                className={cn("shrink-0 opacity-50 [&_svg]:size-3.5", onlyLastOnPhone && "max-sm:hidden")}
+                className={cn("shrink-0 opacity-50 [&_svg]:size-3.5", onlyLastOnPhone && "max-sm:hidden", pageHasBack)}
               >
                 <Icon name="chev" />
               </span>
             )}
             {!last && (part.onClick || part.href) && !canOpen(part.href) ? (
-              <span data-testid={part.testId} title={part.title ?? label} className={cn(parentTruncation, 'text-muted-foreground')}>
+              <span data-testid={part.testId} title={part.title ?? label} className={cn(parentTruncation, pageHasBack, 'text-muted-foreground')}>
                 {label}
               </span>
             ) : last || (!part.onClick && !part.href) ? (
@@ -143,7 +146,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
                   }}
                   aria-label={part.ariaLabel}
                   title={part.title ?? label}
-                  className={cn(parentTruncation, 'py-1 text-muted-foreground hover:text-foreground')}
+                  className={cn(parentTruncation, pageHasBack, 'py-1 text-muted-foreground hover:text-foreground')}
                 >
                   {label}
                 </a>
@@ -154,7 +157,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
                   onClick={part.onClick}
                   aria-label={part.ariaLabel}
                   title={part.title ?? label}
-                  className={cn(parentTruncation, 'py-1 text-muted-foreground hover:text-foreground')}
+                  className={cn(parentTruncation, pageHasBack, 'py-1 text-muted-foreground hover:text-foreground')}
                 >
                   {label}
                 </button>

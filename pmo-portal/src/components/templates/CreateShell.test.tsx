@@ -21,6 +21,11 @@ describe('CreateShell (#2447)', () => {
     expect(onBack).toHaveBeenCalledOnce();
   });
 
+  it('hangs the action over the title row, so a tall button does not move the title', () => {
+    render(<CreateShell backLabel="Procurement" onBack={vi.fn()} title="New procurement" action={<button type="button">Change type</button>}>x</CreateShell>);
+    expect(screen.getByRole('button', { name: 'Change type' }).parentElement).toHaveClass('-my-2');
+  });
+
   it('draws no title row for a step that has its own heading', () => {
     render(<CreateShell backLabel="Procurement" onBack={vi.fn()}>x</CreateShell>);
     expect(screen.queryByTestId('page-header')).not.toBeInTheDocument();
