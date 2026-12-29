@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { usePermission } from '@/src/auth/usePermission';
-import { payBlock } from '@/src/lib/procurement/payBlock';
+import { noOtherBillHasLines, payBlock } from '@/src/lib/procurement/payBlock';
 import { useBillMatches, useThreeWayMatchOn } from '@/src/hooks/useThreeWayMatch';
 
 /**
@@ -23,5 +23,5 @@ export function usePayBlock(
     matches: matches.map((query) => ({ data: query.data, isError: query.isError })),
   });
   const retry = () => { matches.forEach((query) => { if (query.isError) void query.refetch(); }); };
-  return { ...result, retry };
+  return { ...result, retry, noOtherBillHasLines: (billId: string) => noOtherBillHasLines(billId, { bills, matches }) };
 }
