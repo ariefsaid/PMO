@@ -65,6 +65,16 @@ describe('AC-IXD-MOBILE-W4-C3 C3-2/C3-5: drawer a11y and scrim-close', () => {
     expect(hasLabel).toBe(true);
   });
 
+  it('#2130: the drawer slides in from the left and the scrim fades in', () => {
+    wrap(
+      <AppShell rail={<div>nav</div>} header={null} railOpen onCloseRail={vi.fn()}>
+        <div>x</div>
+      </AppShell>
+    );
+    expect(screen.getByRole('dialog')).toHaveClass('drawer-left-anim');
+    expect(screen.getByTestId('drawer-scrim')).toHaveClass('confirm-scrim-anim');
+  });
+
   it('C3-5: clicking the scrim calls onCloseRail', async () => {
     const onCloseRail = vi.fn();
     wrap(

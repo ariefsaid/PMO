@@ -7,6 +7,7 @@
  */
 import React, { useMemo } from 'react';
 import { statusLabel } from '@/src/lib/status/statusMap';
+import { cn } from '@/src/components/shadcn/cn';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,6 +26,9 @@ import { BOARD_STATUSES, daysLate, isOverdue } from './taskViewModel';
 
 import { type RowMenuItem } from '@/src/components/templates/table';
 // ── Card menu (Base UI Menu: focus, arrow keys, Escape, positioning come from the library) ──
+
+/** The card's press (#2130). Its menu opens on press, so a press there must not move the card under it. */
+const CARD_PRESS = 'transition-transform not-has-[[aria-haspopup]:active]:active:scale-[0.98] motion-reduce:not-has-[[aria-haspopup]:active]:active:scale-100';
 
 const TaskCardMenu: React.FC<{ items: RowMenuItem[] }> = ({ items }) => {
   const { t } = useTranslation('project');
@@ -147,7 +151,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
             totals={<HelpPopover subject={s} ariaLabel={t('projectDetail.tasks.board.countHelp', 'Explain status count')}>{t('projectDetail.tasks.board.countTooltip', 'Count of current filtered project tasks in this status. Source: the current task list and filters.')}</HelpPopover>}
           >
             {col.map((task) => <DraggableCard key={task.id} id={task.id} place={s} disabled={!canSetStatus(task)} moveState={reorderingId === task.id ? 'saving' : moves.stateOf(task.id)}>
-            <KanbanCardSurface onClick={() => onActivate(task)} className={failedId === task.id ? 'border-destructive/40 bg-destructive/5' : undefined}>
+            <KanbanCardSurface onClick={() => onActivate(task)} className={cn(CARD_PRESS, failedId === task.id && 'border-destructive/40 bg-destructive/5')}>
               <div className="flex items-start justify-between gap-2">
                 <button type="button" aria-label={t('projectDetail.tasks.openTask', 'Open task {{name}}', { name: task.name })} onClick={(event) => { event.stopPropagation(); onActivate(task); }} className="min-w-0 text-left text-sm font-semibold leading-snug hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <span className="block whitespace-normal break-words">{task.name}</span>
