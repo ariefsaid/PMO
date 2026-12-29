@@ -34,6 +34,18 @@ test('AC-RR-006 planner links tasks to an order and adds a dependency', async ({
     await expect(edit).toBeHidden();
     await page.getByRole('button', { name: `Open task ${run} second` }).click();
     await expect(page.getByText('Depends on').locator('..')).toContainText(`${run} first`);
+
+    // #3847: a dependency is set while the task is created, and the picker names each task's work order.
+    await page.goto(`/projects/${project}/tasks?scope=all`);
+    await page.getByRole('button', { name: /new task/i }).first().click();
+    const third = page.getByRole('dialog', { name: /new task/i });
+    await third.getByLabel(/task name/i).fill(`${run} third`);
+    await third.getByRole('combobox', { name: /add a dependency/i }).click();
+    await page.getByRole('option', { name: `${run} first` }).filter({ hasText: `${run} order` }).click();
+    await third.getByRole('button', { name: /create task/i }).click();
+    await expect(third).toBeHidden();
+    await page.getByRole('button', { name: `Open task ${run} third` }).click();
+    await expect(page.getByText('Depends on').locator('..')).toContainText(`${run} first`);
   } finally {
     if (project) ok('tasks cleanup', await db.from('tasks').delete().eq('project_id', project));
     if (order) ok('order cleanup', await db.from('work_orders').delete().eq('id', order));

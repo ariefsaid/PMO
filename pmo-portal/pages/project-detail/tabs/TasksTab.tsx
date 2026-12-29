@@ -978,16 +978,27 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           canStructure={canStructure && !externallyOwned}
           canLinkWorkOrder={may('linkWorkOrder', 'task') && !externallyOwned}
           canRequireProof={may('requireProof', 'task') && !externallyOwned}
+          canSetDependencies={canStructure || realRole === 'Finance' || currentUser?.built_in_role === 'planner'}
           pendingPushState={
             formTarget.task && externallyOwned
               ? (pendingPushByTask[formTarget.task.id] ?? IDLE_PENDING_PUSH)
               : IDLE_PENDING_PUSH
           }
           onClose={() => setFormTarget(null)}
-          onCreate={async (input, subtasks) => {
-            if (subtasks.length) await saveSubtasks(input, null, subtasks);
-            else await create.mutateAsync(input);
-            toast(t('projectDetail.tasks.toast.created', 'Task created'), input.name, 'success');
+          onCreate={async (input, subtasks, dependsOn = []) => {
+            // #3847: an edge names both tasks, so a task created with dependencies gets its id here.
+            const id = crypto.randomUUID();
+            const root = dependsOn.length ? { ...input, id } : input;
+            if (subtasks.length) await saveSubtasks(root, null, subtasks);
+            else await create.mutateAsync(root);
+            try {
+              await saveDependencyEdges(batch, { add: dependsOn, remove: [] }, (d) => addDependency.mutateAsync({ taskId: id, dependsOnId: d }), (d) => removeDependency.mutateAsync({ taskId: id, dependsOnId: d }));
+              toast(t('projectDetail.tasks.toast.created', 'Task created'), input.name, 'success');
+            } catch (err) {
+              // The task is saved: close the form, because a second Create would make it twice.
+              classifyWriteError(err); // records the failed save
+              toast(t('projectDetail.tasks.toast.createdWithoutDependencies', 'Task created, but not every dependency was saved'), t('projectDetail.tasks.toast.addDependenciesAgain', 'Open "{{task}}", choose Edit and add them again.', { task: input.name }), 'warning');
+            }
             setFormTarget(null);
           }}
           onUpdate={async (id, patch, deps, subtasks) => {
