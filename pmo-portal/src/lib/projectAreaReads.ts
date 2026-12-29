@@ -4,7 +4,7 @@ import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
-import { projectBudgetPositionsQuery, projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
+import { projectBudgetPositionsQuery, projectOverviewQuery, projectTabCountsQuery, projectTasksQuery } from './projectRouteQueries';
 import { areaFromParam, type Area } from './projectDetailAreas';
 import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
 import { billingReconciliationPageQuery } from './routeQueries/useBillingStages';
@@ -42,6 +42,13 @@ export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, p
   const outside = scope.length && MONEY_SECTIONS.includes(area)
     ? deliveryOverviewReads(identity.orgId, projectId).map((read) => ({ ...read, outsideMoneyScope: true })) : [];
   return [...scope, ...sectionReads(client, identity, projectId, area, params), ...outside];
+}
+
+/** The tab counts, on every section. Purchases are counted only for a person who has that tab, so a Project Manager's read waits for the scope answer. */
+export function projectTabCountReads({ orgId, profileRole, builtInRoleKey = null }: EarlyIdentity, projectId: string): AreaRead[] {
+  const counts = projectTabCountsQuery(orgId, projectId, true);
+  if (!moneyScoped(profileRole, builtInRoleKey)) return [counts];
+  return [{ ...counts, afterMoneyScope: true }, { ...projectTabCountsQuery(orgId, projectId, false), outsideMoneyScope: true }];
 }
 
 function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: Area, params: URLSearchParams): AreaRead[] {
