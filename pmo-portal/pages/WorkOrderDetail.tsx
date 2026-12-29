@@ -17,7 +17,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
-import { holdersBeforeAdmin } from '@/src/hooks/useGateRoles';
+import { holdersBeforeAdmin } from '@/src/auth/coarseRoles';
 import { useAuth } from '@/src/auth/useAuth';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
