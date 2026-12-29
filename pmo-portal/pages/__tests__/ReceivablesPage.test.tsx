@@ -514,3 +514,19 @@ describe('Receivables page', () => {
     expect(screen.queryByRole('button', { name: /New invoice/i })).not.toBeInTheDocument();
   });
 });
+
+describe('#3541 first content', () => {
+  const marker = () => document.querySelector('[data-first-content]')?.getAttribute('data-first-content');
+  it.each([
+    ['slow invoices', '/finance/receivables', { receivablesPending: true }, 'pending'],
+    ['empty invoices', '/finance/receivables', { invoices: [] }, 'ready'],
+    ['failed invoices', '/finance/receivables', { receivablesError: true }, undefined],
+    ['slow payments behind the invoices view', '/finance/receivables', { cashPending: true }, 'ready'],
+    ['slow payments', '/finance/receivables/payments', { cashPending: true }, 'pending'],
+    ['failed payments', '/finance/receivables/payments', { paymentError: true }, undefined],
+  ])('%s', (_name, path, state, expected) => {
+    Object.assign(h, state, 'receivablesError' in state ? { invoiceError: true } : {});
+    renderPage(path);
+    expect(marker()).toBe(expected);
+  });
+});

@@ -90,7 +90,7 @@ const ImprestFloatDetail: React.FC = () => {
   const backLabel = t('imprest:detail.back', 'Site cash');
   const goBack = useQueueBack(() => navigate('/imprest'));
 
-  if (floats.isPending) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><ListState variant="loading" shape="detail" rows={5} /></>;
+  if (floats.isPending) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><div data-first-content="pending"><ListState variant="loading" shape="detail" rows={5} /></div></>;
   if (floats.isError) {
     return <><BackBar label={backLabel} phoneOnly onBack={goBack} />
       <ListState variant="error" title={t('imprest:detail.errorTitle', 'This site cash could not be loaded.')} onRetry={() => void floats.refetch()} /></>;
@@ -257,7 +257,7 @@ const ImprestFloatDetail: React.FC = () => {
       parentInBreadcrumb={canOpenBreadcrumbParent('/imprest', breadcrumbRole)}
       trail={[{ label: t('imprest:list.title', 'Site cash'), href: '/imprest' }, { label: flt.project?.name ?? t('imprest:detail.unknownProject', 'Site cash') }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
-      header={<RecordHeader panelInset showAllStats dockPrimaryOnMobile name={flt.project?.name ?? '—'}
+      header={<div data-first-content="ready"><RecordHeader panelInset showAllStats dockPrimaryOnMobile name={flt.project?.name ?? '—'}
         holder={<RecordHolderLine testId="imprest-holder" {...(flt.archived_at || !flt.custodian?.full_name ? (flt.archived_at ? {} : { unavailable: t('imprest:holder.unavailable', 'The custodian is not available to show.') }) : { holder: flt.custodian.full_name })} />}
         primaryAction={headerActions[0] ? <Button variant="primary" size="sm" onClick={headerActions[0].onSelect}>{headerActions[0].label}</Button> : undefined}
         menuItems={headerActions.slice(1)}
@@ -276,7 +276,7 @@ const ImprestFloatDetail: React.FC = () => {
         ])}>
         {/* Nothing for a viewer who can bind it to act on: one muted line in the header, not a panel of its own. */}
         {!flt.erp_cash_account_ref && !mayBindCash && <p>{t('imprest:cash.unset', 'Not linked to an accounting cash account yet, so these movements stay in PMO.')}</p>}
-      </RecordHeader>}
+      </RecordHeader></div>}
       items={[{ value: 'overview', label: t('imprest:detail.overview', 'Overview') }]}
       value="overview"
       onChange={() => {}}

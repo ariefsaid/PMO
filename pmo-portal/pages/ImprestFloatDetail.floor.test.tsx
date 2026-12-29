@@ -168,3 +168,15 @@ describe('ImprestFloatDetail — floor (floor-tests/imprest-float-record.md)', (
     await waitFor(() => expect(h.m.transitionReplenishment.mutateAsync).toHaveBeenCalledWith({ id: 'r1', to: 'Cancelled' }));
   });
 });
+
+describe('#3541 first content of a site cash record', () => {
+  it.each([
+    ['slow', { ...ok(undefined), isPending: true }, 'pending'],
+    ['failed', { ...ok(undefined), isError: true }, undefined],
+    ['answered', ok(FLOAT), 'ready'],
+  ])('%s record read', (_name, read, expected) => {
+    h.floats = read;
+    page();
+    expect(document.querySelector('[data-first-content]')?.getAttribute('data-first-content')).toBe(expected);
+  });
+});

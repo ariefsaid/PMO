@@ -93,3 +93,16 @@ describe('R2 — the timesheet week lives in the URL', () => {
     expect(screen.getByText('25 – 31 May 2026')).toBeInTheDocument();
   });
 });
+
+describe('#3541 first content', () => {
+  afterEach(() => { Object.assign(tsState, { data: [], isPending: false, isError: false }); });
+  it.each([
+    ['slow', { data: undefined, isPending: true, isError: false }, 'pending'],
+    ['empty', { data: [], isPending: false, isError: false }, 'ready'],
+    ['failed', { data: undefined, isPending: false, isError: true }, undefined],
+  ])('%s week read', (_name, read, expected) => {
+    Object.assign(tsState, read);
+    renderPage();
+    expect(document.querySelector('[data-first-content]')?.getAttribute('data-first-content')).toBe(expected);
+  });
+});

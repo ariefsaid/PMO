@@ -15,6 +15,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 import { useListStateCopy } from '@/src/components/blocks/useListStateCopy';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -245,6 +246,7 @@ const Projects: React.FC = () => {
   if (isPending) {
     return (
       <ListPage
+        firstContent="pending"
         title={t('projects.title', 'Projects')}
         primaryAction={primaryAction}
       >
@@ -272,6 +274,7 @@ const Projects: React.FC = () => {
   if (all.length === 0 && filter !== 'at-risk') {
     return (
       <ListPage
+        firstContent="ready"
         title={t('projects.title', 'Projects')}
         count={0}
         total={0}
@@ -320,6 +323,7 @@ const Projects: React.FC = () => {
   return (
     <>
     <ListPage
+      firstContent={firstContentState({ isPending: secondaryReadPending && cachedFiltered === null, isError: secondaryReadError })}
       title={t('projects.title', 'Projects')}
       count={all.length}
       primaryAction={primaryAction}
