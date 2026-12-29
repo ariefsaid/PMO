@@ -20,7 +20,7 @@ import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions
 import { wholeBudgetInputs } from '@/src/lib/budget/wholeBudgetInputs';
 import { useProjectCommittedSpend, useProjectReservedSpend } from '@/src/hooks/useProcurements';
 import { usePermission } from '@/src/auth/usePermission';
-import { procurementMoney, type ProcurementMoneyKind } from '@/src/lib/procurement/procurementMoney';
+import { procurementMoney, unpaidWithTax, type ProcurementMoneyKind } from '@/src/lib/procurement/procurementMoney';
 import { stageDates, stageForStatus, type StageKey } from '@/src/lib/procurement/stage';
 import { computeBudgetSignal } from '@/src/lib/procurement/computeBudgetSignal';
 import { ProcurementFilesSubsection, type EmbeddedProcurementFile } from '../ProcurementFilesSubsection';
@@ -251,14 +251,25 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
   const { t } = useTranslation('procurementRecord');
   const maySeePrices = useMaySeePrices(); // #2699
   const figureScope = useFigureScope();
-  const money = procurementMoney({
+  const moneyInput = {
     total_value: procurement.total_value,
     purchase_requests: procurement.purchase_requests.map((row) => ({ amount: row.amount })),
     purchase_orders: procurement.purchase_orders.map((row) => ({ amount: row.amount })),
     procurement_invoices: procurement.invoices.map((row) => ({ amount: row.amount, erp_outstanding_amount: row.erp_outstanding_amount })),
     payments: procurement.payments.map((row) => ({ amount: row.amount, status: row.status })),
     erpDocuments: linkedDocuments.map((doc) => ({ doctype: doc.doctype, grand_total: doc.grandTotal, outstanding_amount: doc.outstanding })),
+  };
+  const money = procurementMoney(moneyInput);
+  // #3864: the Unpaid figure is what the next payment settles: the bills with the tax of an exclusive-tax bill, less the payments.
+  // A voided bill is not owed, so it leaves this figure with its tax. The other figures read the bills as they did before.
+  const owed = unpaidWithTax({
+    ...moneyInput,
+    procurement_invoices: procurement.invoices.map((row) => ({
+      amount: row.amount, voided_at: row.voided_at, tax_treatment: row.tax_treatment, tax_amount: row.tax_amount,
+    })),
   });
+  const unpaidAmount = owed && !money.unpaid.unknown ? owed.amount : money.unpaid.amount;
+  const unpaidTaxed = owed !== null && owed.breakdown && owed.tax > 0;
   const requestedStartedLater = procurement.purchase_requests.length === 0 && (
     procurement.purchase_orders.length + procurement.invoices.length + procurement.payments.length + linkedDocuments.length > 0
   );
@@ -282,7 +293,7 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
   // A figure with no value is not drawn (never "—" or 0): a source amount that is missing is reported once, in the
   // page's hidden-figures line; one that simply does not exist yet (nothing ordered, nothing paid) says nothing.
   const shown = kinds.flatMap<{ kind: ProcurementMoneyKind; hidden: boolean }>((kind) => {
-    const figure = money[kind];
+    const figure = kind === 'unpaid' ? { ...money.unpaid, amount: unpaidAmount } : money[kind];
     const absent = figure.amount == null && !figure.unknown;
     // #2345 row 6: a purchase that started later (at the order stage) expects no request amount, so
     // "no request" is not a hidden figure — this check must precede the unknown check below, or the
@@ -324,16 +335,23 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
       {visible.length > 0 && (
           <div className="mt-3 flex flex-col gap-y-4 @md:flex-row @md:flex-wrap @md:items-end @md:gap-x-8 @md:gap-y-4">
             {visible.map(({ kind }) => {
-              const figure = money[kind];
+              const figure = kind === 'unpaid' ? { ...money.unpaid, amount: unpaidAmount } : money[kind];
               return (
                 <div key={kind}>
-                  <p className="mb-1 text-control font-medium text-foreground">{t(`money.${kind}`, moneyLabels[kind])}</p>
+                  <p className="mb-1 text-control font-medium text-foreground">{kind === 'unpaid' && unpaidTaxed ? t('money.unpaidWithTax', 'Unpaid (with tax)') : t(`money.${kind}`, moneyLabels[kind])}</p>
                   <p>
                     <Figure className="whitespace-nowrap text-foreground">
                       {formatCurrency(figure.amount ?? 0, procurement.currency)}
                     </Figure>
                   </p>
                   {kind === 'paid' && billTax > 0 && (figure.amount ?? 0) > 0 && <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-paid-tax">{t('money.paidIncludesTax', 'Includes {{tax}} tax', { tax: formatCurrency(billTax, procurement.currency) })}</p>}
+                  {kind === 'unpaid' && unpaidTaxed && owed && (
+                    <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-unpaid-sum">
+                      {owed.paid > 0
+                        ? t('money.unpaidSum', 'Before tax {{net}} + tax {{tax}} − paid {{paid}}', { net: formatCurrency(owed.net, procurement.currency), tax: formatCurrency(owed.tax, procurement.currency), paid: formatCurrency(owed.paid, procurement.currency) })
+                        : t('money.unpaidSumNoPaid', 'Before tax {{net}} + tax {{tax}}', { net: formatCurrency(owed.net, procurement.currency), tax: formatCurrency(owed.tax, procurement.currency) })}
+                    </p>
+                  )}
                   {kind === 'unpaid' && nextDueDate && <p className={`mt-0.5 text-control ${overdueDays > 0 ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
                     {overdueDays > 0
                       ? t('money.overdue', { defaultValue: 'Overdue {{days}} days · due {{date}}', days: overdueDays, date: showDate(nextDueDate) })

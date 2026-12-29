@@ -16,7 +16,13 @@ export interface ProcurementMoneyInput {
   total_value?: number | string | null;
   purchase_requests?: readonly AmountRow[] | null;
   purchase_orders?: readonly AmountRow[] | null;
-  procurement_invoices?: readonly (AmountRow & { erp_outstanding_amount?: number | string | null; voided_at?: string | null })[] | null;
+  procurement_invoices?: readonly (AmountRow & {
+    erp_outstanding_amount?: number | string | null;
+    voided_at?: string | null;
+    /** #3864: read only by `unpaidWithTax`. */
+    tax_treatment?: string | null;
+    tax_amount?: number | string | null;
+  })[] | null;
   payments?: readonly (AmountRow & { status: string })[] | null;
   erpDocuments?: readonly ErpMoneyRow[] | null;
 }
@@ -140,6 +146,42 @@ export function supplierUnpaid(input: ProcurementMoneyInput): MoneyFigure {
   const money = procurementMoney(input);
   if (!money.invoiced.unknown && money.invoiced.amount === null) return { amount: null, unknown: true };
   return money.unpaid;
+}
+
+/** #3864: what is still owed on a purchase, with the tax of its bills. See `unpaidWithTax`. */
+export interface UnpaidWithTax {
+  /** Before-tax bills + the tax of live exclusive-tax bills − payments, never below 0. */
+  amount: number;
+  /** The bills as stated (before tax for an exclusive-tax bill). */
+  net: number;
+  /** The tax added: only live bills whose stated amount excludes it. 0 when nothing is added. */
+  tax: number;
+  paid: number;
+  /** False for a bill kept in an accounting system: its outstanding amount already holds the tax, so no sum is shown. */
+  breakdown: boolean;
+}
+
+/**
+ * #3864: a payment settles a bill with its tax, so the balance after a part payment is the bill plus its tax, less the
+ * payments. `procurementMoney().unpaid` stays before tax: the payables list and the finance hub read it and keep their
+ * figure. Null when no bill is recorded or a bill has no amount.
+ */
+export function unpaidWithTax(input: ProcurementMoneyInput): UnpaidWithTax | null {
+  const money = procurementMoney(input);
+  const liveInvoices = (input.procurement_invoices ?? []).filter((invoice) => !invoice.voided_at);
+  const erpInvoices = (input.erpDocuments ?? []).filter((doc) => doc.doctype === 'Purchase Invoice');
+  if (money.unpaid.unknown) return null;
+  if (liveInvoices.length === 0 && erpInvoices.length > 0) {
+    const amount = money.unpaid.amount ?? 0;
+    return { amount, net: amount, tax: 0, paid: 0, breakdown: false };
+  }
+  if (money.invoiced.amount === null) return null;
+  const tax = liveInvoices
+    .filter((invoice) => invoice.tax_treatment === 'exclusive')
+    .reduce((sum, invoice) => sum + (numeric(invoice.tax_amount) ?? 0), 0);
+  const net = money.invoiced.amount;
+  const paid = money.paid.amount ?? 0;
+  return { amount: Math.max(net + tax - paid, 0), net, tax, paid, breakdown: true };
 }
 
 /** A document from the accounting system linked to a procurement (the shape `useErpPurchases` returns). */

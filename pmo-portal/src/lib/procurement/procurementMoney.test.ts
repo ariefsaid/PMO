@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { procurementMoney, supplierUnpaid, withLinkedDocuments } from './procurementMoney';
+import { procurementMoney, supplierUnpaid, unpaidWithTax, withLinkedDocuments } from './procurementMoney';
 
 describe('procurementMoney', () => {
   it('uses the recorded procurement total when a request amount is missing', () => {
@@ -149,5 +149,48 @@ describe('withLinkedDocuments (L12: one supplier-invoice amount on every screen)
     expect(supplierUnpaid(linked[0])).toEqual({ amount: 62_000, unknown: false });
     expect(linked[1]).toBe(rows[1]);
     expect(withLinkedDocuments(rows, [])).toBe(rows);
+  });
+});
+
+describe('unpaidWithTax (#3864) — what is still owed, the tax of an exclusive bill included', () => {
+  const exclusive = { amount: 2_100_000, tax_treatment: 'exclusive', tax_amount: 231_000, voided_at: null };
+
+  it('adds the tax of a live exclusive-tax bill when nothing is paid', () => {
+    expect(unpaidWithTax({ procurement_invoices: [exclusive], payments: [] }))
+      .toEqual({ amount: 2_331_000, net: 2_100_000, tax: 231_000, paid: 0, breakdown: true });
+  });
+  it('takes the payments off the amount with tax after a part payment', () => {
+    expect(unpaidWithTax({ procurement_invoices: [exclusive], payments: [{ amount: 1_000_000, status: 'Paid' }] }))
+      .toEqual({ amount: 1_331_000, net: 2_100_000, tax: 231_000, paid: 1_000_000, breakdown: true });
+  });
+  it('adds no tax to an inclusive-tax bill: its amount already holds it', () => {
+    const inclusive = { amount: 2_331_000, tax_treatment: 'inclusive', tax_amount: 231_000, voided_at: null };
+    expect(unpaidWithTax({ procurement_invoices: [inclusive], payments: [{ amount: 331_000, status: 'Paid' }] }))
+      .toEqual({ amount: 2_000_000, net: 2_331_000, tax: 0, paid: 331_000, breakdown: true });
+  });
+  it('is floored at 0 when the payments pass the amount with tax', () => {
+    expect(unpaidWithTax({ procurement_invoices: [exclusive], payments: [{ amount: 3_000_000, status: 'Paid' }] })?.amount).toBe(0);
+  });
+  it('counts only payments with the status Paid', () => {
+    expect(unpaidWithTax({ procurement_invoices: [exclusive], payments: [{ amount: 500_000, status: 'Draft' }] })?.amount).toBe(2_331_000);
+  });
+  it('leaves out a voided bill with its tax', () => {
+    const voided = { ...exclusive, amount: 500_000, tax_amount: 55_000, voided_at: '2026-12-01T00:00:00Z' };
+    expect(unpaidWithTax({ procurement_invoices: [exclusive, voided], payments: [] })?.amount).toBe(2_331_000);
+  });
+  it('keeps the outstanding amount of a bill kept in an accounting system, with no sum', () => {
+    expect(unpaidWithTax({ erpDocuments: [{ doctype: 'Purchase Invoice', grand_total: 62_000, outstanding_amount: 40_000 }] }))
+      .toEqual({ amount: 40_000, net: 40_000, tax: 0, paid: 0, breakdown: false });
+  });
+  it('is unknown when a bill has no amount, as the plain figure is', () => {
+    expect(unpaidWithTax({ procurement_invoices: [{ amount: null, tax_treatment: 'exclusive', tax_amount: 1 }], payments: [] })).toBeNull();
+  });
+  it('is absent when nothing is billed yet', () => {
+    expect(unpaidWithTax({ procurement_invoices: [], payments: [] })).toBeNull();
+  });
+  it('leaves the shared unpaid figure of the payables list and the finance hub unchanged', () => {
+    const input = { procurement_invoices: [exclusive], payments: [{ amount: 1_000_000, status: 'Paid' }] };
+    expect(supplierUnpaid(input)).toEqual({ amount: 1_100_000, unknown: false });
+    expect(procurementMoney(input).unpaid).toEqual({ amount: 1_100_000, unknown: false });
   });
 });

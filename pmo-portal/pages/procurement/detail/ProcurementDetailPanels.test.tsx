@@ -149,6 +149,53 @@ describe('procurement record panels', () => {
     expect(screen.getByTestId('money-paid-tax')).toHaveTextContent('231,000');
   });
 
+  it('#3864 Unpaid is the amount with tax, and one line shows the sum', () => {
+    const bill = {
+      ...procurement, total_value: 2_100_000,
+      invoices: [{ amount: 2_100_000, tax_treatment: 'exclusive', tax_amount: 231_000, voided_at: null }],
+      payments: [],
+    } as unknown as ProcurementDetail;
+    render(<ProcurementMoneySummary procurement={bill} linkedDocuments={[]} isEngineer={false} budgetSignal={null} />);
+    const money = screen.getByTestId('procurement-money-summary');
+    expect(within(money).getByText('Unpaid (with tax)')).toBeInTheDocument();
+    expect(within(money).getByText('$2,331,000')).toBeInTheDocument();
+    expect(within(money).getByTestId('money-unpaid-sum')).toHaveTextContent('Before tax $2,100,000 + tax $231,000');
+    expect(within(money).getByTestId('money-unpaid-sum')).not.toHaveTextContent('paid');
+    expect(money).toHaveTextContent('Money · USD, before tax');
+  });
+
+  it('#3864 after a part payment the sum takes the payments off', () => {
+    const bill = {
+      ...procurement, total_value: 2_100_000,
+      invoices: [{ amount: 2_100_000, tax_treatment: 'exclusive', tax_amount: 231_000, voided_at: null }],
+      payments: [{ amount: 1_000_000, status: 'Paid' }],
+    } as unknown as ProcurementDetail;
+    render(<ProcurementMoneySummary procurement={bill} linkedDocuments={[]} isEngineer={false} budgetSignal={null} />);
+    const money = screen.getByTestId('procurement-money-summary');
+    expect(within(money).getByText('$1,331,000')).toBeInTheDocument();
+    expect(within(money).getByTestId('money-unpaid-sum')).toHaveTextContent('Before tax $2,100,000 + tax $231,000 − paid $1,000,000');
+  });
+
+  it('#3864 an inclusive-tax bill adds no tax and shows no sum line', () => {
+    const bill = {
+      ...procurement, total_value: 2_331_000,
+      invoices: [{ amount: 2_331_000, tax_treatment: 'inclusive', tax_amount: 231_000, voided_at: null }],
+      payments: [{ amount: 331_000, status: 'Paid' }],
+    } as unknown as ProcurementDetail;
+    render(<ProcurementMoneySummary procurement={bill} linkedDocuments={[]} isEngineer={false} budgetSignal={null} />);
+    const money = screen.getByTestId('procurement-money-summary');
+    expect(within(money).getByText('Unpaid')).toBeInTheDocument();
+    expect(within(money).getByText('$2,000,000')).toBeInTheDocument();
+    expect(within(money).queryByTestId('money-unpaid-sum')).not.toBeInTheDocument();
+  });
+
+  it('#3864 a bill kept in an accounting system keeps its outstanding amount and shows no sum', () => {
+    render(<ProcurementMoneySummary procurement={procurement} linkedDocuments={[overdueInvoice]} isEngineer={false} budgetSignal={null} />, { wrapper: MemoryRouter });
+    const money = screen.getByTestId('procurement-money-summary');
+    expect(within(money).getByText('Unpaid')).toBeInTheDocument();
+    expect(within(money).queryByTestId('money-unpaid-sum')).not.toBeInTheDocument();
+  });
+
   it('shows a recorded procurement total when its request amount is missing', () => {
     const missingRequestAmount = {
       ...procurement,
