@@ -76,6 +76,7 @@ test('JOB-3851B the project control manager finds one contract line by words amo
       await expect(details).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(details).toBeHidden();
+      await expect(page).not.toHaveURL(/open=/); // the address follows the close a moment later
       await expect(rowOf().locator('[data-row-open]')).toBeFocused();
     }
   } finally {
