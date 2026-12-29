@@ -17,6 +17,7 @@ const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISO
 const h = vi.hoisted(() => ({
   realRole: 'Engineer' as Role,
   userId: 'u-buyer',
+  jobRole: 'buyer',
   rows: [] as unknown[],
   erp: [] as unknown[],
   exportXlsx: vi.fn(),
@@ -44,12 +45,12 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
 }));
 vi.mock('@/src/hooks/useOrderJobRoles', () => ({ useMayOrderPurchases: () => false }));
 vi.mock('@/src/hooks/usePurchaseCaseRead', () => ({ usePurchaseCaseRead: () => false }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: 'buyer' }, role: h.realRole }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: h.jobRole }, role: h.realRole }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await import('@/src/auth/policy');
   return {
-    useBuiltInRoleKey: () => 'buyer',
+    useBuiltInRoleKey: () => h.jobRole,
     usePermission: () => (action: never, entity: never, ctx?: object) => can(action, entity, { realRole: h.realRole, ...ctx }),
   };
 });
@@ -89,6 +90,7 @@ const renderPage = (url = '/procurement') => render(
 beforeEach(() => {
   h.realRole = 'Engineer';
   h.userId = 'u-buyer';
+  h.jobRole = 'buyer';
   h.rows = [];
   h.erp = [];
   h.exportXlsx.mockClear();
@@ -125,5 +127,15 @@ describe('#3284 the Buyer finds, filters and exports on /procurement', () => {
     // The export carries the list's own facts; the money column follows the viewer's price visibility.
     expect(columns.map((c) => c.key)).toEqual(expect.arrayContaining(['request', 'project', 'requester', 'lifecycle', 'status', 'external-refs']));
     expect(columns[0].exportValue?.(row())).toBe('Diesel for the site');
+  });
+});
+
+describe('the Equipment Officer finds the rental purchases others raised', () => {
+  it('shows every row the server returned, and does not call them their own requests', async () => {
+    h.jobRole = 'equipment_officer';
+    h.rows = [row({ id: 'p2', title: 'Diesel crane rental', requested_by_id: 'u-other' })];
+    renderPage();
+    expect((await screen.findAllByText('Diesel crane rental')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/you raised/)).not.toBeInTheDocument();
   });
 });

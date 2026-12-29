@@ -463,8 +463,10 @@ const ProcurementDetails: React.FC = () => {
   const namedApprover = p.status === 'Requested' && Boolean(currentUser?.id && p.approvalRoute?.approvers.some((a) => a.id === currentUser.id));
   // A buyer in the ordering audience is already admitted by mayOrderByRole; only the officer's rental scope is added here.
   // 2908: the equipment manager approves a held rental bill's exception, so opens any rental purchase.
-  const billJobScope = p.rental_from != null && ((role === 'Engineer' && currentUser?.built_in_role === 'equipment_officer')
-    || (role === 'Project Manager' && currentUser?.built_in_role === 'equipment_manager'));
+  // The read policy returns to an equipment officer only their own requests and purchases of a rental type, so a row that arrived is
+  // in scope; a rental saved without a start date is still a rental.
+  const billJobScope = (role === 'Engineer' && currentUser?.built_in_role === 'equipment_officer')
+    || (p.rental_from != null && role === 'Project Manager' && currentUser?.built_in_role === 'equipment_manager');
   const billJobRole = role === 'Engineer' && (currentUser?.built_in_role === 'buyer' || currentUser?.built_in_role === 'equipment_officer');
   const ordinaryRecordScope = namedApprover || mayOrderByRole || billJobScope || (role === 'Engineer'
     ? raisedByMe
@@ -722,7 +724,7 @@ const ProcurementDetails: React.FC = () => {
   // AC-IXD-PROC-005: a closed procurement (Paid, Cancelled, Rejected) takes no new documents — same rule as the Files-tab capture row.
   const isClosed = p.status === 'Paid' || p.status === 'Cancelled' || p.status === 'Rejected';
   const canRecordVendorBill = recordsSteps || (may('create', 'procurementInvoice', { record: { viewOnly: effectiveRole !== realRole } })
-    && (role !== 'Engineer' || (currentUser?.built_in_role === 'equipment_officer' && p.rental_from != null)));
+    && (role !== 'Engineer' || (currentUser?.built_in_role === 'equipment_officer' && (p.rental_from != null || !raisedByMe))));
   const recordKinds = isClosed || readOnlyDecision ? [] : recordableFirstKinds({
     canSource: canSource(role),
     canReceive: receives,

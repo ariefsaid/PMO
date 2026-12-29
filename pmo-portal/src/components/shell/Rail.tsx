@@ -233,6 +233,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const isOperator = useIsOperator();
   // The people-documents capability reaches the People register (the person list and their documents) from an officer level too.
   const holdsPersonDocuments = roleHasCapability(useBuiltInRoleKey(), 'people_documents_view');
+  // A Project Administrator manages scheduled reports and no other Administration section.
+  const managesReportsOnly = role === UserRole.Engineer && may('manage', 'scheduledReport', { record: { viewOnly: realRole !== effectiveRole } });
   const mayOrderPurchases = useMayOrderPurchases(afterFirstData);
   const railId = useId().replaceAll(':', '');
   const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
@@ -440,7 +442,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     Finance: t('shell.rail.group.finance', 'Finance'),
     HR: t('shell.rail.group.hr', 'HR'),
   };
-  const administrationPath = role === UserRole.Finance ? '/administration/exchange-rates' : role === UserRole.ProjectManager || (holdsPersonDocuments && role === UserRole.Engineer) ? '/administration/people' : '/administration';
+  const administrationPath = role === UserRole.Finance ? '/administration/exchange-rates' : role === UserRole.ProjectManager || (holdsPersonDocuments && role === UserRole.Engineer) ? '/administration/people' : managesReportsOnly && !isOperator ? '/administration/scheduled-reports' : '/administration';
   const renderLabel = (item: NavItem) => {
     const label = navLabels[item.to] ?? item.text;
     if (item.to === '/approvals') {
@@ -729,7 +731,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
         </div>
       )}
 
-      {(role === UserRole.Executive || role === UserRole.Finance || role === UserRole.Admin || role === UserRole.ProjectManager || holdsPersonDocuments || isOperator) && (
+      {(role === UserRole.Executive || role === UserRole.Finance || role === UserRole.Admin || role === UserRole.ProjectManager || holdsPersonDocuments || managesReportsOnly || isOperator) && (
         <div className="flex-shrink-0 px-2 pb-1">
           <Link
             to={administrationPath}
