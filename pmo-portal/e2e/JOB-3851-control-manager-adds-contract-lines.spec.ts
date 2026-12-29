@@ -41,8 +41,8 @@ test('JOB-3851 the project control manager finds two lines in a 2,400-line contr
     const openWindow = async () => {
       // The menu action moves to the Contract tab, so each opening starts from the order list.
       await page.goto(`/projects/${projectId}/orders`);
-      // One order on the list: its row menu is the only "Row actions" button (the same menu AC-CQ-020 opens).
-      const row = page.getByRole('row').filter({ hasText: title });
+      // The plan-versus-actual table further down names the same order. The list's row is the one with the row menu (the same menu AC-CQ-020 opens).
+      const row = page.getByRole('row').filter({ hasText: title }).filter({ has: page.getByRole('button', { name: /^(Row actions|Actions for )/ }) });
       await expect(row).toBeVisible({ timeout: 60_000 });
       await row.getByRole('button', { name: /^(Row actions|Actions for )/ }).click();
       await page.getByRole('menuitem', { name: 'Allocate contract lines' }).click();
