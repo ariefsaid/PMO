@@ -18,6 +18,8 @@ export interface PrintTableProps<T> {
   mobileStack?: boolean;
   /** Footer rows (totals) drawn under the same columns, so each total sits under the figures it sums. */
   footer?: React.ReactNode;
+  /** A full-width line under a row; nothing is drawn when it returns null. */
+  rowNote?: (row: T) => React.ReactNode;
 }
 
 /**
@@ -31,6 +33,7 @@ export function PrintTable<T>({
   className,
   emptyText = 'No items',
   footer,
+  rowNote,
   mobileStack = false,
 }: PrintTableProps<T>): React.ReactElement {
   return (
@@ -73,10 +76,12 @@ export function PrintTable<T>({
               </td>
             </tr>
           ) : (
-            data.map((row, index) => (
+            data.map((row, index) => {
+              const note = rowNote?.(row);
+              return (
+              <React.Fragment key={keyExtractor(row, index)}>
               <tr
-                key={keyExtractor(row, index)}
-                className={cn('border-b border-border break-inside-avoid print:break-inside-avoid', mobileStack && 'max-sm:block max-sm:py-3 print:table-row print:py-0')}
+                className={cn('break-inside-avoid print:break-inside-avoid', note ? 'break-after-avoid' : 'border-b border-border', mobileStack && 'max-sm:block max-sm:py-3 print:table-row print:py-0')}
                 data-testid={`print-table-row-${index}`}
               >
                 {columns.map((col) => {
@@ -97,7 +102,14 @@ export function PrintTable<T>({
                   );
                 })}
               </tr>
-            ))
+              {note && (
+                <tr className="border-b border-border break-inside-avoid">
+                  <td colSpan={columns.length} className="pb-2.5 px-2 sm:px-3 text-sm text-foreground">{note}</td>
+                </tr>
+              )}
+              </React.Fragment>
+              );
+            })
           )}
         </tbody>
         {footer && <tfoot className="border-t-2 border-foreground">{footer}</tfoot>}

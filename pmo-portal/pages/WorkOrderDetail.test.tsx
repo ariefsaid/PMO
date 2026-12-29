@@ -796,6 +796,12 @@ describe('WorkOrderDetail', () => {
     await renderPage('material');
     expect(screen.getByTestId('wo-stock-stub').textContent).toMatch(/^w1\|/);
   });
+  it('#3848 the Material tab links to the material report beside the stock heading', async () => {
+    h.stock = true;
+    await renderPage('material');
+    expect(within(screen.getByTestId('wo-stock')).getByRole('link', { name: 'Material completion' })).toHaveAttribute('href', '/work-orders/w1/material-completion');
+    expect(within(screen.getByTestId('wo-stock')).getByRole('link', { name: 'Open stock' })).toHaveAttribute('href', '/stock');
+  });
   it('#2885 and no stock panel when the stock module is off', async () => {
     await renderPage('material');
     expect(screen.queryByTestId('wo-stock-stub')).toBeNull();
