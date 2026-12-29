@@ -50,6 +50,8 @@ import WorkOrderCustomerOrderCard from './WorkOrderCustomerOrderCard';
 import { ContractOrderReadsProvider } from '@/src/components/contract/ContractOrderReads';
 import { WorkOrderAlertCountsProvider } from './WorkOrderAheadBadge';
 import WorkOrdersDraftOrders from './WorkOrdersDraftOrders';
+import { WorkOrderLinkNote, type LinkNote } from './WorkOrderLinkNote';
+import { asLinkAction, linkCause, linkReads, linkRightHeld, type LinkAction } from './linkCause';
 import WorkOrdersClaimsCard, { WorkOrdersOrderlessInvoices } from './WorkOrdersClaimsCard';
 import {
   DeliverySelectorDrawer,
@@ -337,22 +339,50 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   // until the ownership cache syncs (`useOwnershipCacheSync.ts`), so waiting on `revenueMode` alone would announce
   // a false refusal on a fast arrival and spend the one shot.
   const autoInvoiced = useRef(false);
-  const [autoInvoiceNote, setAutoInvoiceNote] = useState<string | null>(null);
+  const [linkNote, setLinkNote] = useState<LinkNote | null>(null);
   const ownershipSynced = useOwnershipCacheSynced();
   const gateReady = !isPending && !billing.isPending && !lines.isPending && !projectBilling.isPending
     && revenueMode !== undefined && ownershipSynced;
+  // #3845: what a link asks for, the reads its answer needs, and why it did not open. The gates below stay the only
+  // authority on opening; a read that failed keeps the request, so its Retry can still open the action.
+  const requestedAcceptance = (row: WorkOrderRow) => (acceptancesByWo.get(row.id) ?? []).find((candidate) => candidate.id === searchParams.get('acceptance')) ?? null;
+  const hasLinesFor = (action: LinkAction, row: WorkOrderRow) => (allocationsByWo.get(row.id) ?? []).length > 0
+    || (action === 'invoice' && contractAllocationsByWo.has(row.id));
+  const linkRights = (action: LinkAction, row: WorkOrderRow) => ({
+    may, currentUserId: currentUser?.id, projectManagerId, acceptance: requestedAcceptance(row), hasLines: hasLinesFor(action, row),
+  });
+  const linkReadQueries = { lines, boq, projectBilling, acceptances: acceptancesQuery, claims: claimsQuery, billing };
+  const linkQueries = (action: LinkAction, row: WorkOrderRow) => linkReads(action, hasLinesFor(action, row)).map((read) => linkReadQueries[read]);
+  /** The reads that failed for an action this role may do; empty = the action can be answered. */
+  const failedLinkReads = (action: LinkAction, row: WorkOrderRow) => linkRightHeld(action, linkRights(action, row))
+    ? linkQueries(action, row).filter((query) => query.isError) : [];
+  const noteFor = (action: LinkAction, row: WorkOrderRow): LinkNote => {
+    const rights = linkRights(action, row);
+    const billingRow = billingById.get(row.id);
+    return { kind: 'cause', action, row, cause: linkCause(action, {
+      ...rights, row,
+      hasConfirmedAcceptance: (acceptancesByWo.get(row.id) ?? []).some((candidate) => candidate.status === 'Confirmed'),
+      erpOff: revenueMode === 'erp' && !(action === 'claim' || rights.hasLines ? erp.connected : revenueRouteReady),
+      hasClient: Boolean(clientId),
+      nothingLeft: Boolean(billingRow?.figuresComplete && billingRow.remaining <= 0),
+    }) };
+  };
   useEffect(() => {
-    if (!autoInvoiceWorkOrderId || autoInvoiced.current || !gateReady) return;
-    autoInvoiced.current = true;
+    if (!autoInvoiceWorkOrderId || autoInvoiced.current || isPending || isError) return;
     const row = rows.find((r) => r.id === autoInvoiceWorkOrderId);
+    // A role that may not invoice reads no billing figures, so its answer does not wait for them.
+    if (row && linkRightHeld('invoice', linkRights('invoice', row))) {
+      if (!gateReady || linkQueries('invoice', row).some((query) => query.isPending) || failedLinkReads('invoice', row).length > 0) return;
+    }
+    autoInvoiced.current = true;
     const open = row ? orderInvoiceAction(row) : null;
     if (open) open();
-    else setAutoInvoiceNote(t('projectDetail.workOrders.cannotInvoiceHere', "This work order can't be invoiced from here right now."));
+    else setLinkNote(row ? noteFor('invoice', row) : { kind: 'notFound' });
     const next = new URLSearchParams(searchParams);
     next.delete('invoice');
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot on arrival; orderInvoiceAction reads current state.
-  }, [autoInvoiceWorkOrderId, gateReady, rows]);
+  }, [autoInvoiceWorkOrderId, gateReady, rows, isPending, isError, lines.isError, projectBilling.isError, billing.isError, boq.isPending, boq.isError, claimsQuery.isPending, claimsQuery.isError]);
 
   // SPK-row actions now live in the Orders area; contract-owned forms still open here so the
   // list stays in one place while existing project-scoped write flows keep their original gates.
@@ -361,19 +391,22 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   const requestedActionAcceptanceId = searchParams.get('acceptance');
   const actionHandled = useRef(false);
   useEffect(() => {
-    if (!requestedOrderAction || !requestedActionOrderId || actionHandled.current || isPending) return;
+    if (!requestedOrderAction || !requestedActionOrderId || actionHandled.current || isPending || isError) return;
     if (requestedOrderAction === 'issue' && isFetching) return;
     if (['allocate', 'delivery', 'close'].includes(requestedOrderAction)
       && (lines.isPending || boq.isPending || projectBilling.isPending)) return;
     if (['editAcceptance', 'withdrawAcceptance', 'confirmAcceptance'].includes(requestedOrderAction) && acceptancesQuery.isPending) return;
-    if (requestedOrderAction === 'claim' && (lines.isPending || boq.isPending || projectBilling.isPending || claimsQuery.isPending)) return;
+    if (requestedOrderAction === 'claim' && (lines.isPending || boq.isPending || projectBilling.isPending || claimsQuery.isPending
+      || acceptancesQuery.isPending || (!erp.connected && (revenueMode === undefined || !ownershipSynced)))) return;
     const row = rows.find((candidate) => candidate.id === requestedActionOrderId);
+    const linkAction = asLinkAction(requestedOrderAction);
+    if (row && linkAction && failedLinkReads(linkAction, row).length > 0) return;
     actionHandled.current = true;
     const next = new URLSearchParams(searchParams);
     next.delete('action');
     setSearchParams(next, { replace: true });
-    if (!row || isError) {
-      setAutoInvoiceNote(t('projectDetail.workOrders.actionUnavailable', 'This work order action is unavailable here.'));
+    if (!row) {
+      setLinkNote({ kind: 'notFound' });
       return;
     }
 
@@ -423,9 +456,14 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
       opened = true;
     }
 
-    if (!opened) setAutoInvoiceNote(t('projectDetail.workOrders.actionUnavailable', 'This work order action is unavailable here.'));
+    if (!opened) setLinkNote(linkAction ? noteFor(linkAction, row) : { kind: 'cause', action: null, row, cause: { kind: 'unknown' } });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot entry point; the selected row and gates are read together.
-  }, [requestedOrderAction, requestedActionOrderId, requestedActionAcceptanceId, isPending, isFetching, isError, rows, lines.isPending, lines.isError, boq.isPending, boq.isError, projectBilling.isPending, projectBilling.isError, claimsQuery.isPending, acceptancesQuery.isPending]);
+  }, [requestedOrderAction, requestedActionOrderId, requestedActionAcceptanceId, isPending, isFetching, isError, rows, lines.isPending, lines.isError, boq.isPending, boq.isError, projectBilling.isPending, projectBilling.isError, claimsQuery.isPending, claimsQuery.isError, acceptancesQuery.isPending, acceptancesQuery.isError, erp.connected, revenueMode, ownershipSynced]);
+
+  // The request still in the address whose reads failed: the error card with Retry stands in place of a reason.
+  const waitingLink = searchParams.get('invoice') === '1' ? 'invoice' : asLinkAction(requestedOrderAction);
+  const waitingRow = isPending || isError ? undefined : rows.find((row) => row.id === requestedActionOrderId);
+  const failedForLink = waitingLink && waitingRow ? failedLinkReads(waitingLink, waitingRow) : [];
 
   const valueWithBasis = (row: WorkOrderRow): string => `${formatCurrency(row.order_value, row.currency)} ${basisNote(row, t)}`;
 
@@ -721,6 +759,8 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     <ContractOrderReadsProvider orderIds={alertCountIds}>
     <WorkOrderAlertCountsProvider workOrderIds={alertCountIds}>
     <div className="space-y-[var(--space-panel-gap)]">
+      <WorkOrderLinkNote note={linkNote} onClose={() => setLinkNote(null)}
+        onRetry={failedForLink.length > 0 ? () => { for (const query of failedForLink) void query.refetch(); } : null} />
       {canViewBilling && dpNotice !== null && (
         <div role="status" data-testid="wo-dp-held-notice" className="border-b border-border pb-3 text-sm text-muted-foreground">
           {t('projectTabs:contractQuantities.workOrders.closing.dpHeld',
@@ -764,7 +804,6 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
         onWithdrawClaim={setWithdrawClaimFor}
       />
 
-      {autoInvoiceNote && <p role="status" className="text-sm text-muted-foreground">{autoInvoiceNote}</p>}
       {!showOrderList && billingSummary}
 
       {showOrderList && <section aria-labelledby="pd-customer-orders" className="panel-card min-w-0">

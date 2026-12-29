@@ -1470,6 +1470,16 @@
       "acceptanceAgeSource": "Counted from the earliest confirmed BAST not yet followed by a submitted invoice.",
       "cannotInvoiceHere": "This work order can't be invoiced from here right now.",
       "actionUnavailable": "This work order action is unavailable here.",
+      "link": {
+        "right": "“{{action}}” did not open. Your role may not do it. Ask the project manager or an Admin.",
+        "state": "“{{action}}” did not open. Work order {{number}} is {{status}}. “{{action}}” is for {{allowed}}.",
+        "setting": "“{{action}}” did not open. {{setting}} is not switched on. An Admin sets it.",
+        "erpConnection": "The ERP connection",
+        "because": "“{{action}}” did not open. {{reason}}",
+        "closesByBast": "Confirming the final BAST closes this work order.",
+        "bastNotDraft": "This BAST is no longer a draft.",
+        "notFound": "This work order is not in this project, or your role does not see it."
+      },
       "export": {
         "number": "Work order",
         "title": "Title",
