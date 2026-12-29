@@ -525,7 +525,6 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
         {/* Business date */}
         <DateField
           id={`${formId}-date`}
-          compact
           label={cfg.dateLabel}
           value={date}
           onChange={setDate}
