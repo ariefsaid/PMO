@@ -38,6 +38,7 @@ const h = vi.hoisted(() => ({
   detail: null as unknown,
   detailPending: false,
   settingsStrict: [] as boolean[],
+  pageReads: new Set<string>(),
   hoursReads: [] as (string | undefined)[],
   dayHoursReads: [] as (string | undefined)[],
   names: undefined as unknown as Array<{ id: string; full_name: string }> | undefined,
@@ -131,10 +132,11 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: {
   getContractItems: (workOrderId: string, ids: readonly string[]) => h.getItems(workOrderId, ids),
 } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: h.builtInRoleKey } }) }));
-vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: h.names }) }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => (h.pageReads.add('names'), { data: h.names }) }));
+vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({ useDailyReportValidateRoles: () => (h.pageReads.add('validateRoles'), { data: [] }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 
-vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.qsRevenue }) }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: (name: string) => (h.pageReads.add(name), { data: h.qsRevenue }) }));
 vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
   useDsrStockSettings: (_enabled?: boolean, strict?: boolean) => (h.settingsStrict.push(strict === true), { data: { enabled: h.stockOn, items: 'all' } }),
@@ -187,7 +189,7 @@ const chooseReportAction = async (label: string) => {
 
 beforeEach(() => {
   h.observeDetailCache = false;
-  h.detailPending = false; h.settingsStrict = []; h.hoursReads = []; h.dayHoursReads = [];
+  h.detailPending = false; h.settingsStrict = []; h.pageReads.clear(); h.hoursReads = []; h.dayHoursReads = [];
   h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
   h.userId = 'eng'; h.realRole = 'Engineer'; h.pm = 'pm'; h.pmName = 'Rina Wati'; h.noItems = false; h.equipment = []; h.peopleHours = '8';
   h.route = { routeKind: 'finance_admin', approvers: [] };
@@ -236,6 +238,19 @@ describe('site report record — walk fixes', () => {
     renderPage();
     expect(h.hoursReads).toContain('r1');
     expect(h.dayHoursReads).toContain('r1');
+  });
+  it('starts the organisation settings together while the report is still loading, so they stay one read (#3019)', () => {
+    h.detail = null;
+    h.detailPending = true;
+    renderPage();
+    expect(h.settingsStrict).toEqual([true]);
+    expect([...h.pageReads]).toEqual(expect.arrayContaining(['qsReportRevenue', 'validateRoles']));
+  });
+  it('starts the name list while the report is still loading (#3019)', () => {
+    h.detail = null;
+    h.detailPending = true;
+    renderPage();
+    expect(h.pageReads).toContain('names');
   });
   it('reads the stock setting under one key whether or not the report has stock lines (#3757)', () => {
     h.detail = make('submitted');
