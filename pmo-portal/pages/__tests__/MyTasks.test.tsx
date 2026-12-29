@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -238,11 +238,11 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
 
     const search = screen.getByRole('searchbox', { name: 'Search your tasks' });
     await user.type(search, 'south');
+    await waitFor(() => expect(screen.queryByText('Prepare the agenda')).not.toBeInTheDocument());
     expect(screen.getByText('Review the estimate')).toBeInTheDocument();
-    expect(screen.queryByText('Prepare the agenda')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(search).toHaveValue('');
+    expect(screen.getByRole('searchbox', { name: 'Search your tasks' })).toHaveValue('');
     expect(screen.getByText('Prepare the agenda')).toBeInTheDocument();
     expect(screen.getByText('Review the estimate')).toBeInTheDocument();
   });
@@ -255,7 +255,7 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
     const user = userEvent.setup();
     renderMyTasks();
     await user.type(screen.getByRole('searchbox', { name: 'Search your tasks' }), 'missing');
-    expect(screen.getByText('No tasks match these filters.')).toBeInTheDocument();
+    expect(await screen.findByText('No tasks match these filters.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument();
   });
 
@@ -294,8 +294,8 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
       tasksState.isPending = false;
       tasksState.data = [{ id: 'a', name: 'Alpha', status: 'To Do', project_id: 'p1', project_name: 'P', end_date: null }];
       renderMyTasks();
-      return userEvent.setup().type(screen.getByRole('searchbox'), 'zzz').then(() => {
-        expect(screen.getByText(/No tasks match these filters/i)).toBeInTheDocument();
+      return userEvent.setup().type(screen.getByRole('searchbox'), 'zzz').then(async () => {
+        expect(await screen.findByText(/No tasks match these filters/i)).toBeInTheDocument();
       });
     });
 
