@@ -77,6 +77,9 @@ describe('AC-PLN-013 — Your plan is read-only', () => {
   it('AC-PLN-013: lists the plan name, the limits and each limit’s usage state', async () => {
     renderPage();
     expect(await screen.findByText('Starter')).toBeInTheDocument();
+    // #2086: both sections are named by their own heading.
+    expect(screen.getByRole('region', { name: 'Limits' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Features on this plan' })).toBeInTheDocument();
     expect(screen.getByText('10')).toBeInTheDocument();
     expect(screen.getByText('25')).toBeInTheDocument();
     expect(screen.getByText('300')).toBeInTheDocument();

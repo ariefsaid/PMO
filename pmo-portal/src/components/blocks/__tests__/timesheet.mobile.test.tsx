@@ -123,6 +123,20 @@ describe('TimesheetGrid mobile: all 7 days editable (A-C-3)', () => {
     expect(onCellChange).toHaveBeenLastCalledWith('r1', 2, '5');
   });
 
+  it('#2086: a submitted week names each value with its project and the selected day', async () => {
+    mockViewport(false);
+    render(
+      <TimesheetGrid
+        days={days}
+        rows={[{ id: 'r1', project: 'Alpha Project', code: 'AP-001', hours: [8, 0, 4, 0, 0, 0, 0] }]}
+      />,
+    );
+    await userEvent.click(screen.getByTestId('tsgrid-day-0'));
+    expect(screen.getByRole('group', { name: 'Alpha Project, Project level, No discipline, Mon hours' })).toHaveTextContent('8 hours');
+    await userEvent.click(screen.getByTestId('tsgrid-day-2'));
+    expect(screen.getByRole('group', { name: 'Alpha Project, Project level, No discipline, Wed hours' })).toHaveTextContent('4 hours');
+  });
+
   it('AC-S7-003: mobile cells carry touch-target class (WCAG 2.5.5)', () => {
     mockViewport(false);
     render(

@@ -2541,7 +2541,7 @@
     "contextBar": {
       "accountMenu": "Menu akun",
       "help": "Bantuan",
-      "helpWhatsApp": "Hubungi dukungan via WhatsApp",
+      "helpWhatsApp": "Bantuan, hubungi dukungan via WhatsApp",
       "legalAndSupport": "Legal & dukungan",
       "openCommandPalette": "Buka palet perintah",
       "privacy": "Privasi",
@@ -3153,7 +3153,6 @@
     "name": "Nama",
     "updated": "Diperbarui",
     "myViews": "Tampilan Saya",
-    "composeViewWithAI": "Buat tampilan dengan AI",
     "composeWithAI": "Buat dengan AI",
     "newView": "Tampilan Baru",
     "couldNotLoadViews": "Tampilan tidak dapat dimuat.",

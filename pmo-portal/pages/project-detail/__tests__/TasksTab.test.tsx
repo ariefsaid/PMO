@@ -347,6 +347,8 @@ describe('TasksTab — list (AC-TASK-001)', () => {
     // Status stays quiet until activated, then opens the existing native select.
     const t1Status = screen.getByRole('button', { name: /status for survey the site/i });
     expect(t1Status).toHaveTextContent('To do');
+    // #2086: the name carries the status the control shows.
+    expect(t1Status).toHaveAccessibleName('Status for Survey the site: To do');
     expect(screen.queryByRole('combobox', { name: /status for survey the site/i })).not.toBeInTheDocument();
     await userEvent.click(t1Status);
     expect(screen.getByRole('combobox', { name: /status for survey the site/i })).toHaveValue('To Do');

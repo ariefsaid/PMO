@@ -229,7 +229,7 @@ describe('NativeStatementPair — statement format (AC-008)', () => {
     const sectionTotal = rowFor(table, 'Section total');
     expect(within(sectionTotal).getAllByText('–')).toHaveLength(2);
     expect(within(sectionTotal).getAllByText('0.00')).toHaveLength(2);
-    expect(within(sectionTotal).getByLabelText('Not provided: Closing Debit')).toHaveTextContent('—');
+    expect(within(sectionTotal).getByRole('img', { name: 'Not provided: Closing Debit' })).toHaveTextContent('—');
     expect(screen.queryByText('0.0')).not.toBeInTheDocument();
   });
 

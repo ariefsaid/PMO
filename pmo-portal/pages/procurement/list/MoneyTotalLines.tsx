@@ -50,6 +50,7 @@ export const MoneyTotalLines: React.FC<MoneyTotalLinesProps> = ({ totals: allTot
     <span
       data-testid={testId}
       title={tooltip}
+      role="img"
       aria-label={`${valueLabel}. ${tooltip}`}
       tabIndex={0}
       className={`inline-flex flex-col items-start text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}

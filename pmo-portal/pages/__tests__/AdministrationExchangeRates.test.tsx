@@ -398,9 +398,10 @@ describe('S-38 / RF-054 — empty reference-rate history leaves a useful setup p
     );
     fireEvent.change(input, { target: { files: [file] } });
     expect(await screen.findByText('3 new')).toBeInTheDocument();
-    const summary = screen.getByLabelText('Import preview summary');
+    const summary = screen.getByRole('group', { name: 'Import preview summary' });
     expect(summary).toHaveTextContent('Dates from 5 Oct to 9 Oct: 3 with rates');
     expect(summary).toHaveTextContent('No rate for 6 Oct, 8 Oct');
+    expect(screen.getByRole('group', { name: 'Normalized rate preview' })).toBeInTheDocument();
   });
 
   it('shows the publication date when a valid file contains one accepted rate', async () => {
@@ -413,7 +414,7 @@ describe('S-38 / RF-054 — empty reference-rate history leaves a useful setup p
     fireEvent.change(input, { target: { files: [file] } });
 
     expect(await screen.findByText('1 new')).toBeInTheDocument();
-    const summary = screen.getByLabelText('Import preview summary');
+    const summary = screen.getByRole('group', { name: 'Import preview summary' });
     expect(summary).toHaveTextContent('Dates from 12 Oct to 12 Oct: 1 with rates');
     expect(summary).not.toHaveTextContent('No rate for');
   });

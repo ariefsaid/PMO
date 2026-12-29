@@ -30,7 +30,8 @@ export interface ProgressBarProps {
    */
   widthless?: boolean;
   className?: string;
-  'aria-label'?: string;
+  /** What the bar measures. Required: a progressbar with no name says nothing to a screen reader. */
+  'aria-label': string;
 }
 
 const TONE_CLASS: Record<ProgressTone, string> = {

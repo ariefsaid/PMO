@@ -197,7 +197,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
     return (
       <Frame bare={bare} flush={flush}>
           {heading}
-          <div className="flex flex-col gap-2" aria-label={t('decisionSupport.loading', 'Loading budget impact')}>
+          <div role="img" className="flex flex-col gap-2" aria-label={t('decisionSupport.loading', 'Loading budget impact')}>
             <div className="skel h-[18px] w-3/4" />
             <div className="skel h-[14px] w-1/2" />
           </div>

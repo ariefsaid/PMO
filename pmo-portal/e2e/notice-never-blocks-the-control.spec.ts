@@ -165,7 +165,7 @@ for (const viewport of VIEWPORTS) {
         await page.goto(`/projects/${projectId}`);
         await openTaskArea(page);
 
-        const statusButton = page.getByRole('button', { name: /^Status for Notice row 16$/ });
+        const statusButton = page.getByRole('button', { name: /^Status for Notice row 16: / });
         await alignToViewportBottom(statusButton);
         await statusButton.click();
         await page.getByLabel('Status for Notice row 16').selectOption('In Progress');
