@@ -4,14 +4,18 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Combobox, SelectField, TextField, personOption, personText } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
-import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
+import { readSafetyDay, useSafetyList, useSafetyMutations, type StartSafetyDay } from '@/src/hooks/useSafetyDays';
 import { settleLimited } from '@/src/lib/settleLimited';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { RosterWorker, SafetyDayDetail, SafetyFitnessCheck } from '@/src/lib/db/safetyDays';
-import { workerIdentity } from './partHelpers';
+import { PART_HEADING, workerIdentity } from './partHelpers';
+import { EntryTakenError, useSaveEntry, type EntryDay } from './useSaveEntry';
+
+/** Workers already checked on a day another person had just started; a second result would contradict the first. */
+const checkedByOthers = async ({ id, joined }: EntryDay) => new Set(joined ? (await readSafetyDay(id))?.fitness.map((f) => f.worker_id) : []);
 
 /** Fitness check (FR-DSF-002/004): per rostered worker or named visitor, fit / not fit with a note; the check type is a client list. */
-export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWorker[]; editable: boolean; seePeople: boolean }> = ({ detail, roster, editable, seePeople }) => {
+export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWorker[]; editable: boolean; seePeople: boolean; start?: StartSafetyDay }> = ({ detail, roster, editable, seePeople, start }) => {
   const { t } = useTranslation('safety');
   const { toast } = useToast();
   const m = useSafetyMutations();
@@ -22,7 +26,7 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
   const [result, setResult] = useState<SafetyFitnessCheck['result']>('fit');
   const [note, setNote] = useState('');
   const [markingAll, setMarkingAll] = useState(false);
-  const dayId = detail.day.id;
+  const { save, saving } = useSaveEntry(detail.day.id, start);
   const fail = (err: unknown) => { const { headline, detail: d } = classifyMutationError(err); toast(headline, d, 'warning'); };
   const typeLabel = (id: string | null) => types.data?.find((x) => x.id === id)?.label;
   const resultLabel = (r: SafetyFitnessCheck['result']) => t(`fitness.result.${r}`, { fit: 'Fit', not_fit: 'Not fit', not_checked: 'Not checked' }[r]);
@@ -34,24 +38,29 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
   const canAdd = (workerId || visitor.trim()) && (result !== 'not_fit' || note.trim());
 
   const add = async () => {
-    try {
-      await m.saveFitness.mutateAsync({ dayId, workerId: workerId || null, visitorName: workerId ? null : visitor.trim(), checkTypeId: typeId || null, result, note });
-      setWorkerId(''); setVisitor(''); setNote('');
-    } catch (err) { fail(err); }
+    const saved = await save(t('fitness.saved', 'Fitness check saved'), async (day) => {
+      if (workerId && (await checkedByOthers(day)).has(workerId)) throw new EntryTakenError();
+      await m.saveFitness.mutateAsync({ dayId: day.id, workerId: workerId || null, visitorName: workerId ? null : visitor.trim(), checkTypeId: typeId || null, result, note });
+    });
+    if (saved) { setWorkerId(''); setVisitor(''); setNote(''); }
   };
 
   // One tap for the usual morning: every rostered worker not yet checked is fit (the chosen check, if any); a not-fit is then added one by one.
   const allFit = async () => {
     setMarkingAll(true);
-    // Four writes at a time, one refresh after the last; a failed row shows one warning and the saved rows still refresh.
-    const results = await m.batch(() => settleLimited(pickable, 4, (w) => m.saveFitness.mutateAsync({ dayId, workerId: w.worker_id, visitorName: null, checkTypeId: typeId || null, result: 'fit', note: '' })));
+    await save(t('fitness.saved', 'Fitness check saved'), async (day) => {
+      const taken = await checkedByOthers(day);
+      // Four writes at a time, one refresh after the last; a failed row shows one warning and the saved rows still refresh.
+      const results = await m.batch(() => settleLimited(pickable.filter((w) => !taken.has(w.worker_id)), 4, (w) => m.saveFitness.mutateAsync({ dayId: day.id, workerId: w.worker_id, visitorName: null, checkTypeId: typeId || null, result: 'fit', note: '' })));
+      const firstFail = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (firstFail && results.every((r) => r.status === 'rejected')) throw firstFail.reason;
+      if (firstFail) fail(firstFail.reason);
+    });
     setMarkingAll(false);
-    const firstFail = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-    if (firstFail) fail(firstFail.reason);
   };
 
   return (
-    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('fitness.title', 'Fitness check')} data-testid="safety-fitness">
+    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('fitness.title', 'Fitness check')} headingId={PART_HEADING.fitness} data-testid="safety-fitness">
       {detail.fitness.length === 0 && <p className="text-muted-foreground">{t('fitness.none', 'No fitness checks recorded')}</p>}
       <ul className="divide-y divide-border">
         {detail.fitness.map((f) => (
@@ -69,7 +78,7 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
       {editable && (
         <>
         {seePeople && pickable.length > 0 && (
-          <Button type="button" variant="outline" className="mt-4" disabled={markingAll || m.saveFitness.isPending} onClick={() => void allFit()}>{t('fitness.allFit', 'Mark all crew members fit')}</Button>
+          <Button type="button" variant="outline" className="mt-4" disabled={markingAll || saving || m.saveFitness.isPending} onClick={() => void allFit()}>{t('fitness.allFit', 'Mark all crew members fit')}</Button>
         )}
         <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (canAdd) void add(); }}>
           {seePeople && pickable.length > 0 && (
@@ -87,7 +96,7 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
           <SelectField label={t('fitness.resultLabel', 'Result')} value={result} onChange={(v) => setResult(v as SafetyFitnessCheck['result'])}
             options={(['fit', 'not_fit', 'not_checked'] as const).map((r) => ({ value: r, label: resultLabel(r) }))} />
           {result === 'not_fit' && <TextField label={t('fitness.note', 'Note (required when not fit)')} value={note} onChange={setNote} required />}
-          <div className="sm:col-span-2"><Button type="submit" variant="primary" disabled={!canAdd || m.saveFitness.isPending} data-testid="safety-fitness-add">{t('fitness.add', 'Add check')}</Button></div>
+          <div className="sm:col-span-2"><Button type="submit" variant="primary" disabled={!canAdd || saving || m.saveFitness.isPending} data-testid="safety-fitness-add">{t('fitness.add', 'Add check')}</Button></div>
         </form>
         </>
       )}

@@ -1,6 +1,9 @@
 import type { RosterWorker } from '@/src/lib/db/safetyDays';
 import type { PersonIdentity } from '@/src/components/blocks/fields';
 
+/** Heading ids of the five parts, the targets of the "Go to" row (#3858). */
+export const PART_HEADING = { fitness: 'safety-part-fitness', toolbox: 'safety-part-toolbox', checklist: 'safety-part-checklist', permits: 'safety-part-permits', officer: 'safety-part-officer' };
+
 /** Name for a worker id: the roster's display name, or a neutral fallback when the viewer may not see names. */
 export function workerName(roster: RosterWorker[], id: string | null, fallback: string): string {
   if (!id) return fallback;

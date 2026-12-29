@@ -220,7 +220,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   // it resolves from the project detail record or the lost-deals cache (unioned into
   // `opportunities`). The incidents list is read although the `incidents` flag hides the module
   // (CW-4a): the routes redirect, so it stays dormant — a one-line flag flip, do NOT "tidy" it away.
-  const { lists: cachedLists, resolved: recordResolved } = useCachedRecordLists(pathname);
+  const { lists: cachedLists, resolved: recordResolved } = useCachedRecordLists(pathname, search);
   const { projects, opportunities, procurements, companies, contacts } = cachedLists;
   const userViewsList = cachedLists.userViews;
   const contextualParent = useMemo(() => {

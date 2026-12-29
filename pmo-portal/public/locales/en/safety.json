@@ -24,7 +24,7 @@
     "title": "Safety records"
   },
   "checklist": {
-    "allYes": "Answer all yes",
+    "allYes": "Answer the rest yes",
     "allYesPending": "Answering…",
     "allYesPartial_one": "Could not answer {{count}} question. Try again.",
     "allYesPartial_other": "Could not answer {{count}} questions. Try again.",
@@ -37,6 +37,8 @@
     "none": "No checklist is set up yet. An Admin adds the items under Safety records in Project setup.",
     "note": "Note (required when no)",
     "noteLabel": "Note for {{item}}",
+    "saved": "Answer saved",
+    "savedAll": "Answers saved",
     "title": "Pre-work checklist",
     "unanswered": "Not answered"
   },
@@ -70,6 +72,7 @@
       "not_fit": "Not fit"
     },
     "resultLabel": "Result",
+    "saved": "Fitness check saved",
     "title": "Fitness check",
     "type": "Check",
     "allFit": "Mark all crew members fit",
@@ -84,13 +87,21 @@
     "correction": "Correction: {{reason}}",
     "error": "This safety day could not be loaded.",
     "notFound": "Safety day not found",
+    "notSavedYet": "Nothing is saved yet. Your first entry saves this day as a draft.",
     "remove": "Remove",
     "stillNeeded": "Still needed: {{parts}}",
     "title": "Safety day",
     "version": "Version {{n}}",
     "workOrder": "Work order",
+    "workOrderNumber": "Work order {{number}}",
     "invalidWallTime": "This time does not exist in the organisation timezone",
     "sections": "Safety day sections"
+  },
+  "goTo": {
+    "label": "Go to",
+    "checklist": "Checklist",
+    "noPermit": "none yet",
+    "officer": "Officer’s report"
   },
   "officer": {
     "add": "Add entry",
@@ -100,6 +111,7 @@
     "none": "No report entered",
     "number": "A whole number",
     "obs": "Observations",
+    "saved": "Report saved",
     "title": "Safety officer’s report"
   },
   "parts": {
@@ -119,6 +131,7 @@
     "open": "Open",
     "order": "Valid-to must not be before valid-from",
     "reopen": "Reopen",
+    "saved": "Permit saved",
     "title": "Permit to work",
     "type": "Permit type",
     "typeNone": "No type",
@@ -182,6 +195,10 @@
   },
   "toast": {
     "corrected": "Correction started",
+    "entryNotSaved": "The entry was not saved",
+    "entryTaken": "Another person already recorded this. Check the day.",
+    "joined": "Another person had already started this safety day · {{saved}}",
+    "started": "Safety day started · {{saved}}",
     "submitted": "Safety day submitted and locked"
   },
   "toolbox": {
@@ -197,6 +214,7 @@
     "presentedBy": "Presented by {{name}}",
     "presenter": "Presenter",
     "save": "Save toolbox talk",
+    "saved": "Toolbox talk saved",
     "time": "Held at",
     "title": "Toolbox talk",
     "topic": "Topic",

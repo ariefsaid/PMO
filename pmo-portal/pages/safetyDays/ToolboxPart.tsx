@@ -6,12 +6,13 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
-import { useSafetyMutations } from '@/src/hooks/useSafetyDays';
+import { useSafetyMutations, type StartSafetyDay } from '@/src/hooks/useSafetyDays';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { repositories } from '@/src/lib/repositories';
 import { formatDay, zonedDatetimeLocalToInstant } from '@/src/lib/format';
 import type { RosterWorker, SafetyDayDetail, SafetyTalk } from '@/src/lib/db/safetyDays';
-import { workerName } from './partHelpers';
+import { PART_HEADING, workerName } from './partHelpers';
+import { useSaveEntry } from './useSaveEntry';
 
 const PhotoLink: React.FC<{ path: string; label: string }> = ({ path, label }) => {
   const [busy, setBusy] = useState(false);
@@ -60,10 +61,10 @@ const TalkCard: React.FC<{ talk: SafetyTalk; detail: SafetyDayDetail; roster: Ro
 };
 
 /** Toolbox talk (FR-DSF-003): topic, presenter, time, attendees from the roster (or visitors) and the attendance photo. */
-export const ToolboxPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWorker[]; editable: boolean; seePeople: boolean }> = ({ detail, roster, editable, seePeople }) => {
+export const ToolboxPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWorker[]; editable: boolean; seePeople: boolean; start?: StartSafetyDay }> = ({ detail, roster, editable, seePeople, start }) => {
   const { t } = useTranslation('safety');
-  const { toast } = useToast();
   const m = useSafetyMutations();
+  const { save: saveEntry, saving } = useSaveEntry(detail.day.id, start);
   const [topic, setTopic] = useState('');
   const [presenter, setPresenter] = useState('');
   const [time, setTime] = useState('07:00');
@@ -80,14 +81,13 @@ export const ToolboxPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
   const ok = heldAt && topic.trim() && presenter.trim() && /^\d{2}:\d{2}$/.test(time) && attendees.length > 0;
 
   const save = async () => {
-    try {
-      await m.saveTalk.mutateAsync({ dayId: detail.day.id, topic, presenter, heldAt: heldAt!, attendees, requestId: requestId.current });
-      requestId.current = crypto.randomUUID();   // the next talk is a new request
-      setTopic(''); setPresenter(''); setPicked([]); setVisitor('');
-    } catch (err) { const { headline, detail: d } = classifyMutationError(err); toast(headline, d, 'warning'); }
+    const saved = await saveEntry(t('toolbox.saved', 'Toolbox talk saved'), ({ id }) => m.saveTalk.mutateAsync({ dayId: id, topic, presenter, heldAt: heldAt!, attendees, requestId: requestId.current }));
+    if (!saved) return;
+    requestId.current = crypto.randomUUID();   // the next talk is a new request
+    setTopic(''); setPresenter(''); setPicked([]); setVisitor('');
   };
   return (
-    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('toolbox.title', 'Toolbox talk')} data-testid="safety-toolbox">
+    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('toolbox.title', 'Toolbox talk')} headingId={PART_HEADING.toolbox} data-testid="safety-toolbox">
       {detail.talks.length === 0 && <p className="text-muted-foreground">{t('toolbox.none', 'No toolbox talk recorded')}</p>}
       <ul className="divide-y divide-border">{detail.talks.map((x) => <TalkCard key={x.id} talk={x} detail={detail} roster={roster} editable={editable} seePeople={seePeople} />)}</ul>
       {editable && (
@@ -110,7 +110,7 @@ export const ToolboxPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
             <Button
               type="submit"
               variant="primary"
-              disabled={!ok || m.saveTalk.isPending}
+              disabled={!ok || saving || m.saveTalk.isPending}
               data-testid="safety-talk-save"
               aria-describedby={needsAttendee ? saveRuleId : undefined}
             >

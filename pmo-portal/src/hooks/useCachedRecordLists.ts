@@ -125,7 +125,7 @@ export interface CachedRecordLists {
  * cache WITHOUT ever triggering a list fetch. A list an index page already loaded is used as-is; a
  * cold deep link keeps its parent until the page's own detail query resolves, then shows the record name.
  */
-export function useCachedRecordLists(pathname: string): CachedRecordLists {
+export function useCachedRecordLists(pathname: string, search = ''): CachedRecordLists {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const has = Boolean(orgId);
@@ -146,7 +146,9 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
   const sdDetail = detailPrefix === '/safety-days/' && has && detailRoute
     ? (qc.getQueryState<{ day?: { work_order_id?: string } } | null>(detailRoute.key)?.data ?? undefined)
     : undefined;
-  const sdWorkOrderId = typeof sdDetail?.day?.work_order_id === 'string'
+  // A day that is not started has no record: its address names the work order (#3858).
+  const newDayWorkOrderId = pathname === '/safety-days/new' ? new URLSearchParams(search).get('workOrder') : null;
+  const sdWorkOrderId = newDayWorkOrderId ? newDayWorkOrderId : typeof sdDetail?.day?.work_order_id === 'string'
     ? sdDetail.day.work_order_id
     : typeof taskDetail?.work_order_id === 'string' ? taskDetail.work_order_id : undefined;
   const sdWorkOrder = sdWorkOrderId && orgId
@@ -216,7 +218,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
       workOrders: (at('/safety-days/') || at('/tasks/')) && sdWorkOrderState.data
         ? [sdWorkOrderState.data]
         : one(undefined, at('/work-orders/')) as RecordLists['workOrders'],
-      safetyDays: at('/safety-days/') && sdWorkOrderId && detail.data
+      safetyDays: newDayWorkOrderId ? [{ id: 'new', work_order_id: newDayWorkOrderId }] : at('/safety-days/') && sdWorkOrderId && detail.data
         ? [{ id: (detail.data as { day: { id: string } }).day.id, work_order_id: sdWorkOrderId }]
         : undefined,
       opportunities: [...(pipeline.data?.projects ?? []), ...(lostDeals.data ?? [])],
@@ -267,6 +269,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
     sdWorkOrderState.data,
     taskMeetingState.data,
     sdWorkOrderId,
+    newDayWorkOrderId,
     projects.data, projects.settled,
     procurements.data, procurements.settled,
     pipeline.data, pipeline.settled,

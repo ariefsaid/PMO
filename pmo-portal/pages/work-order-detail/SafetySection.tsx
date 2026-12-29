@@ -5,23 +5,25 @@ import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { DateField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useAuth } from '@/src/auth/useAuth';
 import { AuthContext } from '@/src/auth/AuthContext';
-import { useSafetyMutations, useSafetyWorkOrderDays } from '@/src/hooks/useSafetyDays';
+import { useSafetyWorkOrderDays } from '@/src/hooks/useSafetyDays';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay } from '@/src/lib/format';
 import { SAFETY_PART_LABEL } from '@/src/lib/safetyDay';
 import type { SafetyWorkOrderDay } from '@/src/lib/db/safetyDays';
 import { useAreaHelp } from './useAreaHelp';
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** The saved day, or the page of a day that is not started. Opening either saves nothing (#3858). */
+const dayHref = (workOrderId: string, date: string, dayId: string | null | undefined) =>
+  dayId ? `/safety-days/${dayId}` : `/safety-days/new?${new URLSearchParams({ workOrder: workOrderId, date })}`;
 
 /**
  * Daily safety records on the work-order page (#2596, FR-DSF-008). Shown only once the organisation has switched safety
@@ -43,20 +45,14 @@ const SafetySectionGate: React.FC<{ workOrderId: string; projectManagerId: strin
 const SafetySectionBody: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = ({ workOrderId, projectManagerId, status }) => {
   const { t } = useTranslation('safety');
   const navigate = useNavigate();
-  const { toast } = useToast();
   const { realRole } = useEffectiveRole();
   const userId = useAuth().currentUser?.id ?? null;
   const mayEnter = can('create', 'safetyDay', { realRole, currentUserId: userId, record: { project_manager_id: projectManagerId } });
   const today = useOrgToday();
   const days = useSafetyWorkOrderDays(workOrderId, addDays(today, -29), today, true);
-  const m = useSafetyMutations();
   const [date, setDate] = useState(today);
 
-  const open = async (row: { work_date: string; day_id: string | null }) => {
-    if (row.day_id) { navigate(`/safety-days/${row.day_id}`); return; }
-    try { navigate(`/safety-days/${await m.createDay.mutateAsync({ workOrderId, workDate: row.work_date })}`); }
-    catch (err) { const { headline, detail } = classifyMutationError(err); toast(headline, detail, 'warning'); }
-  };
+  const open = (row: { work_date: string; day_id: string | null }) => navigate(dayHref(workOrderId, row.work_date, row.day_id));
   const partLabel = (p: string) => t(`parts.${p}`, SAFETY_PART_LABEL[p as keyof typeof SAFETY_PART_LABEL] ?? p);
   const state = (r: SafetyWorkOrderDay) => {
     if (r.complete) return <StatusPill variant="won">{t('day.complete', 'Complete')}</StatusPill>;
@@ -76,9 +72,9 @@ const SafetySectionBody: React.FC<{ workOrderId: string; projectManagerId: strin
       actions={<Link to="/safety" className="shrink-0 whitespace-nowrap text-control text-primary-text hover:underline">{t('section.summary', 'Monthly summary')}</Link>}
     >
       {mayEnter && status === 'Issued' && (
-        <form noValidate className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (date > today) { focusFirstInvalid(); return; } void open({ work_date: date, day_id: days.data?.find((d) => d.work_date === date)?.day_id ?? null }); }}>
+        <form noValidate className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (date > today) { focusFirstInvalid(); return; } open({ work_date: date, day_id: days.data?.find((d) => d.work_date === date)?.day_id ?? null }); }}>
           <DateField label={t('day.date', 'Date')} value={date} onChange={setDate} max={today} error={date > today ? t('day.dateFuture', 'The date cannot be after today.') : undefined} />
-          <Button type="submit" variant="primary" disabled={!date || m.createDay.isPending} data-testid="safety-new-day">{t('day.record', 'Record safety day')}</Button>
+          <Button type="submit" variant="primary" disabled={!date} data-testid="safety-new-day">{t('day.record', 'Record safety day')}</Button>
         </form>
       )}
       {days.isPending ? <ListState variant="loading" rows={3} />
@@ -93,8 +89,8 @@ const SafetySectionBody: React.FC<{ workOrderId: string; projectManagerId: strin
                   {state(r)}
                   {r.workers_present > 0 && <span className="text-muted-foreground">{t('day.present', { defaultValue: '{{count}} present', count: r.workers_present })}</span>}
                 </span>
-                {(r.day_id || mayEnter) && (
-                  <Button variant="outline" size="sm" onClick={() => void open(r)}>{r.day_id ? t('day.open', 'Open') : t('day.recordShort', 'Record')}</Button>
+                {(r.day_id || (mayEnter && status === 'Issued')) && (
+                  <Button variant="outline" size="sm" onClick={() => open(r)}>{r.day_id ? t('day.open', 'Open') : t('day.recordShort', 'Record')}</Button>
                 )}
               </li>
             ))}
@@ -106,7 +102,7 @@ const SafetySectionBody: React.FC<{ workOrderId: string; projectManagerId: strin
 
 /**
  * Safety today, one line under the work-order header (walk finding: the record was eight screens down).
- * Same switch and the same open/create path as the section below; renders nothing while safety records are off.
+ * Same switch and the same way in as the section below; renders nothing while safety records are off.
  */
 export const SafetyTodayLink: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = (props) => {
   const auth = useContext(AuthContext);
@@ -121,30 +117,23 @@ const SafetyTodayGate: React.FC<{ workOrderId: string; projectManagerId: string 
 
 const SafetyTodayBody: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = ({ workOrderId, projectManagerId, status }) => {
   const { t } = useTranslation('safety');
-  const navigate = useNavigate();
-  const { toast } = useToast();
   const { realRole } = useEffectiveRole();
   const userId = useAuth().currentUser?.id ?? null;
   const mayEnter = can('create', 'safetyDay', { realRole, currentUserId: userId, record: { project_manager_id: projectManagerId } });
   const todayIso = useOrgToday();
   const days = useSafetyWorkOrderDays(workOrderId, todayIso, todayIso, true);
-  const m = useSafetyMutations();
   const row = days.data?.find((d) => d.work_date === todayIso) ?? null;
   if (!row?.day_id && !(mayEnter && status === 'Issued')) return null;
-  const go = async () => {
-    if (row?.day_id) { navigate(`/safety-days/${row.day_id}`); return; }
-    try { navigate(`/safety-days/${await m.createDay.mutateAsync({ workOrderId, workDate: todayIso })}`); }
-    catch (err) { const { headline, detail } = classifyMutationError(err); toast(headline, detail, 'warning'); }
-  };
-  const state = !row?.day_id ? t('today.none', 'Not started') : row.status === 'locked' ? t('day.locked', 'Locked') : t('day.draft', 'Draft');
+  // Nothing is claimed about the day until it is read.
+  const state = !days.data ? null : !row?.day_id ? t('today.none', 'Not started') : row.status === 'locked' ? t('day.locked', 'Locked') : t('day.draft', 'Draft');
   const title = t('today.title', "Safety today");
-  // One muted link as the record-header picture draws it. The link still opens today's record or starts it.
   return (
     <div className="mt-3" data-testid="safety-today">
-      <button type="button" onClick={() => void go()} data-testid="safety-today-open" aria-label={`${title}: ${state}`}
-        className="inline-flex min-h-8 items-center gap-1 rounded-sm text-control text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-        {title}<span aria-hidden="true">›</span>
-      </button>
+      <Link to={dayHref(workOrderId, todayIso, row?.day_id)} data-testid="safety-today-open" aria-label={state ? `${title}: ${state}` : title}
+        className="inline-flex min-h-8 items-center gap-2 rounded-sm text-control font-medium text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11">
+        <span>{title} <span aria-hidden="true">›</span></span>
+        {state && <StatusPill variant={row?.status === 'locked' ? 'won' : 'open'}>{state}</StatusPill>}
+      </Link>
     </div>
   );
 };

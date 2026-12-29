@@ -23,7 +23,7 @@ export interface SafetyDay {
 export interface SafetyFitnessCheck { id: string; worker_id: string | null; visitor_name: string | null; check_type_id: string | null; result: 'fit' | 'not_fit' | 'not_checked'; note: string | null }
 export interface SafetyTalk { id: string; topic: string; presenter: string; held_at: string; attendees: { id: string; worker_id: string | null; visitor_name: string | null }[]; photos: SafetyPhoto[] }
 export interface SafetyPhoto { id: string; file_path: string }
-export interface SafetyChecklistAnswer { id: string; label: string; position: number; answer: 'yes' | 'no' | 'not_applicable' | null; note: string | null }
+export interface SafetyChecklistAnswer { id: string; /** The list entry this question was copied from. */ item_id?: string | null; label: string; position: number; answer: 'yes' | 'no' | 'not_applicable' | null; note: string | null }
 export interface SafetyPermit { id: string; permit_number: string; type_id: string | null; valid_from: string; valid_to: string; issued_by: string | null; state: 'open' | 'closed' }
 export interface SafetyOfficerEntry { id: string; body: string; near_misses: number; observations: number; incident_id: string | null; author_id: string; created_at: string }
 export interface SafetyDayDetail {
@@ -113,7 +113,7 @@ export async function getDay(id: string): Promise<SafetyDayDetail | null> {
     fetchAllPages((f, t) => supabase.from('safety_toolbox_talks').select('id, topic, presenter, held_at').eq('day_id', id).order('held_at').order('id').range(f, t)),
     fetchAllPages((f, t) => supabase.from('safety_toolbox_attendees').select('id, talk_id, worker_id, visitor_name').eq('day_id', id).order('id').range(f, t)),
     fetchAllPages((f, t) => supabase.from('safety_toolbox_photos').select('id, talk_id, file_path').eq('day_id', id).order('created_at').order('id').range(f, t)),
-    fetchAllPages((f, t) => supabase.from('safety_checklist_answers').select('id, label, position, answer, note').eq('day_id', id).order('position').order('id').range(f, t)),
+    fetchAllPages((f, t) => supabase.from('safety_checklist_answers').select('id, item_id, label, position, answer, note').eq('day_id', id).order('position').order('id').range(f, t)),
     fetchAllPages((f, t) => supabase.from('safety_permits').select('id, permit_number, type_id, valid_from, valid_to, issued_by, state').eq('day_id', id).order('valid_from').order('id').range(f, t)),
     fetchAllPages((f, t) => supabase.from('safety_officer_entries').select('id, body, near_misses, observations, incident_id, author_id, created_at').eq('day_id', id).order('created_at').order('id').range(f, t)),
   ]);
