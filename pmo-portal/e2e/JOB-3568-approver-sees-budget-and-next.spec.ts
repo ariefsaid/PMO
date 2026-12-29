@@ -88,6 +88,8 @@ test('#3568 the page reads the ordering roles once, sends as many requests for 2
   let sent: string[] = [];
   page.on('request', (request) => { if (request.method() !== 'OPTIONS' && /\/rest\/v1\//.test(request.url())) sent.push(new URL(request.url()).pathname.replace(/.*\/rest\/v1\//, '')); });
   const load = async (count: number) => {
+    // The menu keeps its own badge count for three minutes, so a second load would send one request less for a reason that is not the queue.
+    await page.evaluate(() => sessionStorage.removeItem('waiting-for-you-count'));
     sent = [];
     await page.goto('/approvals?scope=procurement');
     await expect(rows(page)).toHaveCount(count, { timeout: 20_000 });
