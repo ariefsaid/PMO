@@ -6,7 +6,7 @@
 -- AC-CMR-005 the mutation check: without the condition of 3121 (the 2901 body) the manpower counts of a role without the right change.
 begin;
 create extension if not exists pgtap;
-select plan(41);
+select plan(47);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('31210000-0000-0000-0000-00000000000a', 'CMR Org', 'IDR', 'UTC', true);
@@ -108,6 +108,10 @@ insert into expiry_documents (id, org_id, subject_kind, person_id, type_id, issu
 select is(pg_temp.sees('a1'), 'done|1/1|1|1,1', 'AC-CMR-006 a later fit result clears the person');
 update expiry_documents set issued_on = current_date - 200, expires_on = current_date + 900 where id = '31210000-0000-0000-0000-0000000000f2';
 select is(pg_temp.sees('a1'), 'missing|0/1|0|0,2', 'AC-CMR-006 an earlier fit result with a later expiry date does not');
+update expiry_documents set issued_on = current_date - 100 where id = '31210000-0000-0000-0000-0000000000f2';
+select is(pg_temp.sees('a1'), 'missing|0/1|0|0,2', 'AC-CMR-006 on the same day the unfit result decides');
+update expiry_documents set issued_on = null where id = '31210000-0000-0000-0000-0000000000f2';
+select is(pg_temp.sees('a1'), 'missing|0/1|0|0,2', 'AC-CMR-006 a fit result without an issue date does not outrank it');
 delete from expiry_documents where id = '31210000-0000-0000-0000-0000000000f2';
 update expiry_documents set medical_status = 'fit' where type_id = '31210000-0000-0000-0000-0000000000b1';
 
@@ -116,11 +120,15 @@ create function pg_temp.due_lines(p_user text) returns text language sql as $$
   select pg_temp.val(p_user, 'select count(*) from person_clearance_due()') $$;
 update organizations set clearance_checklist_enabled = true where id = '31210000-0000-0000-0000-00000000000a';
 update people set created_at = now() - interval '60 days', created_by = '31210000-0000-0000-0000-0000000000a4' where org_id = '31210000-0000-0000-0000-00000000000a';
-update clearance_items set target_days = 5 where org_id = '31210000-0000-0000-0000-00000000000a';
-update clearance_items set target_set_at = now() - interval '60 days' where org_id = '31210000-0000-0000-0000-00000000000a';
+alter table clearance_items disable trigger clearance_items_z_target_stamp_trg;   -- a target that was set 90 days ago
+update clearance_items set target_days = 5, target_set_at = now() - interval '90 days' where org_id = '31210000-0000-0000-0000-00000000000a';
+alter table clearance_items enable trigger clearance_items_z_target_stamp_trg;
 select is(pg_temp.due_lines('a2'), '1', 'AC-CMR-007 HR Officer: one line, for the person without a result');
 select is(pg_temp.due_lines('a4'), '0', 'AC-CMR-007 Project Manager: no line for either person');
 select is(pg_temp.due_lines('a7'), '0', 'AC-CMR-007 Executive: no line for either person');
+
+select is(pg_temp.val('a2', 'select count(*) from clearance_documents_done()'), '2', 'AC-CMR-007 HR Officer: the medical document and the site pass are named');
+select is(pg_temp.val('a4', 'select count(*) from clearance_documents_done()'), '1', 'AC-CMR-007 Project Manager: only the site pass is named');
 
 -- AC-CMR-008 the overdue notice goes to people with the right: the Project Manager who added the person is not told.
 select is(notify_overdue_clearance_items(), 1, 'AC-CMR-008 one overdue medical item is reported');
@@ -128,6 +136,9 @@ select is((select count(*)::int from notifications where org_id = '31210000-0000
   'AC-CMR-008 not to the creator without the medical right');
 select is((select count(*)::int from notifications where org_id = '31210000-0000-0000-0000-00000000000a' and owner_id = '31210000-0000-0000-0000-0000000000a1'), 1,
   'AC-CMR-008 but to the Admin');
+
+select is(pg_temp.val('a1', 'select count(*) from person_clearance_overdue_notices'), '1', 'AC-CMR-008 the Admin reads the record of the notice');
+select is(pg_temp.val('a4', 'select count(*) from person_clearance_overdue_notices'), '0', 'AC-CMR-008 the Project Manager does not');
 
 -- AC-CMR-009 the link itself: only an Admin, and only a type of the same organisation.
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values

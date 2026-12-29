@@ -2,9 +2,9 @@
 -- §1 The latest medical result decides, by its issue date. An unfit result is not done, on the checklist and in the cleared count.
 -- §2 The cleared count reads a medical document only for a reader of medical documents (1535), so the manpower counts of 1741 agree
 --    with the checklist that the same person sees.
--- §3 A reader without that right gets no due line for a medical item.
--- §4 The overdue notice of a medical item goes only to people with that right.
--- Every function is restated from its latest definition (2901). No grant and no policy changes. Other documents count as before.
+-- §3 A reader without that right gets no due line for a medical item, and clearance_documents_done() does not name its documents.
+-- §4 The overdue notice of a medical item goes only to people with that right, and so does the row that records the notice.
+-- Every function is restated from its latest definition (2900 and 2901). No grant changes, and one read policy gets narrower. Other documents count as before.
 -- Proven by supabase/tests/3121_clearance_summary_medical_right.test.sql.
 -- ── REVERSE: supabase/migrations/rollback/3121_clearance_summary_medical_right_down.sql ─────────────────
 
@@ -47,8 +47,10 @@ create or replace function public.person_clearance_items(p_person uuid)
     left join lateral (
       select d.issued_on, d.expires_on, d.medical_status from public.expiry_documents d
        where i.document_type_id is not null and d.person_id = p.id and d.type_id = i.document_type_id and d.archived_at is null
-       -- 3121: the latest medical result decides; any other document still counts by its latest date.
-       order by case when d.is_medical then coalesce(d.issued_on, d.created_at::date) end desc nulls last, d.expires_on desc, d.created_at desc limit 1) doc on true
+       -- 3121: the latest medical result decides, and on the same day the unfit one. A fit result without an issue date
+       -- never outranks a dated one. Any other document still counts by its latest date.   mut:unfit_tie
+       order by case when d.medical_status = 'unfit' then coalesce(d.issued_on, d.created_at::date) when d.is_medical then d.issued_on end desc nulls last,
+                (d.medical_status = 'unfit') desc nulls last, d.expires_on desc, d.created_at desc limit 1) doc on true
    order by i.sort_order, lower(i.name), i.id
 $$;
 
@@ -75,13 +77,33 @@ create or replace function public.person_clearance_summary()
                       select d.expires_on, d.medical_status from public.expiry_documents d
                        where d.person_id = p.id and d.type_id = r.document_type_id and d.archived_at is null
                          and (not d.is_medical or (select public.actor_may_see_medical_documents()))                       -- mut:medical_right
-                       order by case when d.is_medical then coalesce(d.issued_on, d.created_at::date) end desc nulls last, d.expires_on desc, d.created_at desc limit 1) doc
+                       order by case when d.medical_status = 'unfit' then coalesce(d.issued_on, d.created_at::date) when d.is_medical then d.issued_on end desc nulls last,
+                (d.medical_status = 'unfit') desc nulls last, d.expires_on desc, d.created_at desc limit 1) doc
                       where doc.expires_on >= ctx.today and doc.medical_status is distinct from 'unfit'))                  -- mut:unfit_summary
            )::integer as satisfied_count
       from ctx join public.people p on p.org_id = ctx.org_id and p.archived_at is null
   )
   select person_id, required_count, satisfied_count, (required_count > 0 and satisfied_count = required_count) from per
 $$;
+
+-- ── which documents are there ──
+-- drops: clearance_documents_done() | "or (select public.actor_has_person_documents_access()));" | The same line continues with the medical rule.
+create or replace function public.clearance_documents_done() returns table (person_id uuid, type_id uuid)
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  -- The caller's org, role, id and document right are read once (scalar sub-selects), not per document row.
+  return query
+  select distinct x.person_id, x.type_id
+    from public.people p
+    join public.expiry_documents x on x.person_id = p.id and x.archived_at is null and x.expires_on is not null
+   where (select public.is_active_member())
+     and p.org_id = (select public.auth_org_id())
+     and ((select public.auth_role()) in ('Admin', 'Project Manager', 'Finance', 'Executive')                  -- mut:reader
+          or p.manager_id = (select auth.uid()) or p.profile_id = (select auth.uid())
+          or (select public.actor_has_person_documents_access()))
+     and (not x.is_medical or (select public.actor_may_see_medical_documents()));                               -- mut:medical_done
+end $$;
 
 -- ── the due list ──
 create or replace function public.person_clearance_due()
@@ -160,3 +182,11 @@ begin
   end loop;
   return v_n;
 end; $$;
+
+-- The row that records a notice shows that no result existed on the target day.
+alter policy person_clearance_overdue_notices_select on public.person_clearance_overdue_notices using (
+  org_id = (select public.auth_org_id()) and (select public.is_active_member())
+  and (select public.auth_role()) in ('Admin','Project Manager','Finance','Executive')
+  and ((select public.actor_may_see_medical_documents())
+       or not exists (select 1 from public.clearance_items i join public.document_types dt on dt.id = i.document_type_id
+                       where i.id = item_id and dt.is_medical)));                                                         -- mut:medical_marker

@@ -1,4 +1,4 @@
--- 3121_clearance_summary_medical_right_down.sql — reverse of 3121: the four functions as 2901 left them.
+-- 3121_clearance_summary_medical_right_down.sql — reverse of 3121: the functions as 2900 and 2901 left them, and the read policy of 1831.
 create or replace function public.person_clearance_items(p_person uuid)
   returns table (item_id uuid, name text, is_required boolean, sort_order integer, done_on date, expires_on date, note text, state text,
                  document_type_id uuid, document_type_name text, expected_on date, reference text, file_path text)
@@ -128,3 +128,23 @@ begin
   end loop;
   return v_n;
 end; $$;
+
+create or replace function public.clearance_documents_done() returns table (person_id uuid, type_id uuid)
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  -- The caller's org, role, id and document right are read once (scalar sub-selects), not per document row.
+  return query
+  select distinct x.person_id, x.type_id
+    from public.people p
+    join public.expiry_documents x on x.person_id = p.id and x.archived_at is null and x.expires_on is not null
+   where (select public.is_active_member())
+     and p.org_id = (select public.auth_org_id())
+     and ((select public.auth_role()) in ('Admin', 'Project Manager', 'Finance', 'Executive')                  -- mut:reader
+          or p.manager_id = (select auth.uid()) or p.profile_id = (select auth.uid())
+          or (select public.actor_has_person_documents_access()));
+end $$;
+
+alter policy person_clearance_overdue_notices_select on public.person_clearance_overdue_notices using (
+  org_id = (select public.auth_org_id()) and (select public.is_active_member())
+  and (select public.auth_role()) in ('Admin','Project Manager','Finance','Executive'));
