@@ -78,6 +78,10 @@ To record the same date on several open items, tick them (or **Select all open i
   run out keeps the person **Not cleared** until it is renewed.
 - Where an item takes its dates from a document, its row says **From the … document**, or **No …
   document yet** with **Add the document** beside it.
+- Where an item is linked to a **medical** document type, the latest result decides. An **unfit** result
+  shows **Not done**, and the person is not cleared, even while its date is still valid.
+- Only people who may see medical documents see a medical item as done. Everyone else sees **Not done**
+  and gets no due date for it, so the checklist does not reveal a medical result.
 - An item past its due day says **Overdue · due …** in the person's checklist, so a mobilisation that
   is running late is visible before the person travels.
 
