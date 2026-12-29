@@ -1412,6 +1412,7 @@
       "errTarget": "Use a whole number of days from 1 to 365, or leave it blank.",
       "required": "Required to be cleared",
       "heading": "Checklist items",
+      "openCount": "Checklist items ({{total}})",
       "manage": "Set the checklist items",
       "add": "Add item",
       "loadError": "The checklist items could not be loaded.",
@@ -1435,7 +1436,8 @@
       "heading": "Who is cleared",
       "loadError": "The people could not be loaded.",
       "emptyTitle": "No people in the register",
-      "emptySub": "Add people under People first; then their checklist appears here.",
+      "emptySub": "Add people under People first. Then their checklist appears here.",
+      "openPeople": "Open People",
       "progress": "{{done}} of {{total}} required",
       "overdue": "Overdue: {{count}}"
     },
@@ -1480,7 +1482,7 @@
       "openDocument": "Open the document",
       "addDocument": "Add the document",
       "fromDocument": "From the {{type}} document",
-      "noDocument": "No {{type}} document yet. Add it on the person’s record.",
+      "noDocument": "No {{type}} document yet.",
       "open": "Open checklist",
       "progress": "{{done}} of {{count}} done",
       "status": "Status",
@@ -1497,6 +1499,7 @@
       "select": "Select {{name}}",
       "selectAll": "Select all open items",
       "recordSelected": "Record {{count}} selected",
+      "selectedCount": "{{total}} selected",
       "recordMany": "Record {{count}} items"
     },
     "state": {

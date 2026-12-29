@@ -142,6 +142,7 @@ const ROUTES: Array<[path: string, expected: { route: string; module: string; na
   ['/crews', { route: '/crews', module: 'crews', nav_group: 'hr', page_type: 'list' }],
   ['/leave', { route: '/leave', module: 'leave', nav_group: 'hr', page_type: 'list' }],
   ['/people', { route: '/people', module: 'people', nav_group: 'hr', page_type: 'list' }],
+  ['/people/pe1', { route: '/people/:personId', module: 'people', nav_group: 'hr', page_type: 'record' }],
   ['/clearance', { route: '/clearance', module: 'clearance', nav_group: 'hr', page_type: 'list' }],
   ['/clearance/pe1', { route: '/clearance/:personId', module: 'clearance', nav_group: 'hr', page_type: 'record' }],
   ['/expiring-documents', { route: '/expiring-documents', module: 'expiring-documents', nav_group: 'hr', page_type: 'list' }],

@@ -81,7 +81,7 @@ function detailKeyFor(pathname: string, orgId: string | undefined, actorId: stri
     ['/material-requests/', 'material-requests'],
     ['/tasks/', 'tasks'],
     ['/imprest/', 'imprest-float'],
-    ['/equipment/people/', 'people'],
+    ['/people/', 'people'],
     ['/site-reports/', 'daily-site-report'],
   ];
   for (const [prefix, key] of routes) {
@@ -237,7 +237,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
       userViews: one(userViews.data?.map((v) => ({ id: v.id, name: v.name })), at('/views/')),
       stockDocuments: one(undefined, at('/stock/documents/')) as RecordLists['stockDocuments'],
       materialRequests: one(undefined, at('/material-requests/')) as RecordLists['materialRequests'],
-      people: one(undefined, at('/equipment/people/')) as RecordLists['people'],
+      people: one(undefined, at('/people/')) as RecordLists['people'],
       tasks: one(undefined, at('/tasks/')) as RecordLists['tasks'],
       // The report page's own by-id read names the crumb: the work order label.
       siteReports: (() => {

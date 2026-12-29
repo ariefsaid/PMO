@@ -172,7 +172,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/site-reports/:reportId', data: ({ reportId }, { orgId, client }) => {
             if (reportId) void client.prefetchQuery(siteReportQuery(orgId, reportId));
         } },
-    { path: '/equipment/people/:personId', data: ({ personId }, { orgId, client }) => {
+    { path: '/people/:personId', data: ({ personId }, { orgId, client }) => {
             if (!personId) return;
             void client.prefetchQuery(personQuery(orgId, personId));
             void client.prefetchQuery(subjectDocumentsQuery(orgId, 'person', personId));
@@ -206,6 +206,12 @@ export function preloadForPath(pathname: string, context?: RouteDataContext): vo
 const SalesDetailRedirect: React.FC = () => {
   const { opportunityId = '' } = useParams<{ opportunityId: string }>();
   return <Navigate to={`/projects/${opportunityId}`} replace />;
+};
+
+const PersonAddressRedirect: React.FC = () => {
+  const { personId } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: `/people/${personId}`, search, hash }} replace />;
 };
 
 // 2895: the billing board and billing plan gate on billingWork, so the Billing Officer job role reaches them without the rest of Finance.
@@ -369,6 +375,7 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/quantity-changes/:requestId', element: <QuantityChangeDetailPage /> },
   // #3275: the HR group — the people register, crews and clearance.
   { path: '/people', element: <PeoplePage /> },
+  { path: '/people/:personId', element: <PersonDetailPage /> },
   // #2528: crews, the roster per work order and the daily attendance tick.
   { path: '/crews', element: <CrewsPage /> },
   { path: '/clearance', element: <ClearancePage /> },
@@ -378,7 +385,8 @@ export const appRouteConfig: RouteObject[] = [
   // #2584: subcontractor progress certificates and the subcontractor rate card (gated by the procurement plan switch).
   { path: '/subcontract-certificates', element: gated('procurement', <SubcontractCertificatesPage />) },
   { path: '/subcontract-certificates/:certificateId', element: gated('procurement', <SubcontractCertificateDetailPage />) },
-  { path: '/equipment/people/:personId', element: <PersonDetailPage /> },
+  // #3856: a person's page moved from Equipment to People; the old address (saved links, notifications) keeps working.
+  { path: '/equipment/people/:personId', element: <PersonAddressRedirect /> },
   { path: '/reports', element: <FinanceLegacyRedirect to="/finance/reports" /> },
   { path: '/administration', element: <AdministrationEntryRedirect /> },
   { path: '/administration/users', element: <AdministrationPage /> },

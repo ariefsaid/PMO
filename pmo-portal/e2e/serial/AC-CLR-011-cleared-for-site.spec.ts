@@ -53,7 +53,11 @@ test('AC-CLR-011: an Admin defines an item (the checklist is on for everyone, #2
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
   await page.goto('/clearance');
-  await expect(page.getByText(itemName)).toBeVisible();
+  await page.getByRole('button', { name: /^Checklist items/ }).click();
+  const items = page.getByRole('dialog', { name: 'Checklist items' });
+  await expect(items.getByText(itemName)).toBeVisible();
+  await items.getByRole('button', { name: 'Close' }).click();
+  await expect(items).toHaveCount(0);
 
   await page.getByRole('link', { name: new RegExp(personName) }).click();
   await expect(page.getByText('Not cleared').first()).toBeVisible();

@@ -561,7 +561,7 @@ export interface RecordLists {
   imprestFloats?: { id: string; name: string }[];
   /** #1519: equipment assets resolve from the cached asset list; the label is the asset name. */
   equipmentAssets?: { id: string; name: string; code?: string | null }[];
-  /** A person's record (`/equipment/people/:id`) resolves from the page's own by-id read; the label is the name. */
+  /** A person's record (`/people/:id`) resolves from the page's own by-id read; the label is the name. */
   people?: { id: string; name: string }[];
   /** I3: user views — the record "name" is view.name, resolved from the useUserViews() cache. */
   userViews?: { id: string; name: string }[];
@@ -703,7 +703,7 @@ export function recordLabelForPath(
     return asset?.code || asset?.name;
   }
 
-  const personId = idFrom('/equipment/people');
+  const personId = idFrom('/people');
   if (personId) return lists.people?.find((p) => p.id === personId)?.name;
 
   const imprestFloatId = idFrom('/imprest');

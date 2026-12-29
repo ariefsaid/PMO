@@ -31,7 +31,7 @@ test('an HR officer filters expiring documents by subject', async ({ page }) => 
     await page.getByRole('menuitem', { name: 'Remove filter' }).click();
     await expect(person).toBeVisible();
     await person.getByRole('link', { name: `Open the record of ${run} person` }).click();
-    await expect(page).toHaveURL(new RegExp(`/equipment/people/${personId}$`));
+    await expect(page).toHaveURL(new RegExp(`/people/${personId}$`));
   } finally {
     if (documentId) ok('document cleanup', await db.from('expiry_documents').delete().eq('id', documentId));
     if (personId) ok('person cleanup', await db.from('people').delete().eq('id', personId));

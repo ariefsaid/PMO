@@ -2214,7 +2214,7 @@
       "status": "measured"
     },
     {
-      "route": "/equipment/people/:personId",
+      "route": "/people/:personId",
       "role": "pm",
       "first": 5,
       "total": 14,
@@ -2342,7 +2342,7 @@
       "status": "measured"
     },
     {
-      "route": "/equipment/people/:personId",
+      "route": "/people/:personId",
       "role": "finance",
       "first": 11,
       "total": 14,
@@ -2382,7 +2382,7 @@
       "status": "measured"
     },
     {
-      "route": "/equipment/people/:personId",
+      "route": "/people/:personId",
       "role": "executive",
       "first": 12,
       "total": 14,
@@ -2502,7 +2502,7 @@
       "status": "measured"
     },
     {
-      "route": "/equipment/people/:personId",
+      "route": "/people/:personId",
       "role": "admin",
       "first": 12,
       "total": 14,

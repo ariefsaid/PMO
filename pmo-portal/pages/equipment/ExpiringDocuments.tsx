@@ -75,7 +75,7 @@ const ExpiringDocumentsPage: React.FC = () => {
     ],
   }];
 
-  const recordPath = (d: ExpiringDocumentRow) => d.subject_kind === 'person' ? `/equipment/people/${d.subject_id}` : `/equipment/assets/${d.subject_id}`;
+  const recordPath = (d: ExpiringDocumentRow) => d.subject_kind === 'person' ? `/people/${d.subject_id}` : `/equipment/assets/${d.subject_id}`;
   // The single most urgent row of the screen carries the exception colour; the rest state their age in plain text.
   const mostUrgent = rows.reduce<ExpiringDocumentRow | null>((worst, d) => (worst === null || d.days_left < worst.days_left ? d : worst), null);
   const columns: Column<ExpiringDocumentRow>[] = [

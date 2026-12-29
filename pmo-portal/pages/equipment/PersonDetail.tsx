@@ -29,7 +29,7 @@ const PersonDetail: React.FC = () => {
   const showClearance = clearanceOn && mayViewClearance;
   const checklist = usePersonChecklist(personId, showClearance);
   // The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (map #3277 rule 9).
-  const back = <BackBar phoneOnly label={t('equipment:people.title', 'People')} onBack={() => navigate('/equipment/people')} />;
+  const back = <BackBar phoneOnly label={t('equipment:people.title', 'People')} onBack={() => navigate('/people')} />;
   if (q.isPending) return <>{back}<ListState variant="loading" rows={3} /></>;
   if (q.isError) return <>{back}<ListState variant="error" title={t('equipment:people.error', 'This person could not be loaded.')}
     sub={t('equipment:expiry.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} /></>;
@@ -38,8 +38,8 @@ const PersonDetail: React.FC = () => {
     action={{ label: t('equipment:people.openExpiring', 'Open expiring documents'), onClick: () => navigate('/equipment/expiring') }} /></>;
   return (
     <RecordShell
-      trail={[{ label: t('equipment:people.title', 'People'), href: '/equipment/people' }, { label: q.data.name }]}
-      back={{ label: t('equipment:people.title', 'People'), onBack: () => navigate('/equipment/people') }}
+      trail={[{ label: t('equipment:people.title', 'People'), href: '/people' }, { label: q.data.name }]}
+      back={{ label: t('equipment:people.title', 'People'), onBack: () => navigate('/people') }}
       items={[]} value="" onChange={() => undefined}
       ariaLabel={t('equipment:people.sections', 'Person sections')} idBase="equipment-person"
       /* One header: name, the on-record state, the code; Mark as left is a record action in the menu. */
