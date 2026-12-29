@@ -17,6 +17,11 @@
 // commit's own tree is the tree asked about, which covers ci.yml itself. A pull_request run executes
 // its merge ref's workflow, whose base nothing afterwards can confirm, so it never vouches.
 // --exclude-run keeps a re-run of this run from trusting its own earlier attempt.
+//   node scripts/ci-tree-proof.mjs dev-push --before <sha> --tree <sha>
+//        → {"mode":"full"|"narrowed"|"tested","reason":"…"}: what a push to dev still has to run (#3252).
+//        "tested" trusts a green pull_request run of the merged PR head on this very tree. It says only
+//        "do not repeat the narrowed run"; it proves no lane. The daily full run (scripts/ci-daily.sh)
+//        is what makes that safe, so without a recent one the answer is "full". So is any API error.
 //   node scripts/ci-tree-proof.mjs --self-test
 //
 // env: GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_API_URL. Any API error means "no proof":
@@ -66,6 +71,49 @@ export function decide(tree, lanes, artifactsByName, runs, { repo, heads, exclud
   return out;
 }
 
+export const DAILY_PREFIX = 'ci/dev-daily-';
+export const DAILY_MAX_AGE_HOURS = 36;
+// What the module graph and the PR's selection cannot vouch for: the workflow, the packages, the test setup.
+const RUN_ALL = [/^\.github\/workflows\/ci\.yml$/, /(^|\/)package(-lock)?\.json$/, /^pmo-portal\/(vite|vitest|playwright)[^/]*\.config\.[cm]?[jt]s$/, /^pmo-portal\/test\/setup\.ts$/, /^scripts\/ci-(test-scope|tree-proof)\.mjs$/];
+
+/** paths: changed since the previous dev head (null = unknown). dailyRuns: dispatched ci.yml runs. prRuns: runs that named this tree. */
+export function devPushMode({ paths, dailyRuns = [], prRuns = [], repo, heads, now }) {
+  if (!paths) return { mode: 'full', reason: 'Everything runs: the previous dev head is unknown.' };
+  const config = paths.find((p) => RUN_ALL.some((re) => re.test(p)));
+  if (config) return { mode: 'full', reason: `Everything runs: ${config} changed.` };
+  const daily = dailyRuns.find((run) => run.head_branch?.startsWith(DAILY_PREFIX) && run.status === 'completed'
+    && ['success', 'failure'].includes(run.conclusion) && now - Date.parse(run.updated_at) <= DAILY_MAX_AGE_HOURS * 3_600_000);
+  if (!daily) return { mode: 'full', reason: `Everything runs: no daily full run ended in the last ${DAILY_MAX_AGE_HOURS} hours (scripts/ci-daily.sh).` };
+  const pr = prRuns.find((run) => ownRunOfThisHistory(run, { repo, heads }) && run.event === 'pull_request' && run.status === 'completed' && run.conclusion === 'success');
+  if (pr) return { mode: 'tested', reason: `Nothing runs again: this tree passed in ${pr.html_url}. Last daily full run: ${daily.html_url}.` };
+  return { mode: 'narrowed', reason: `The tests that this merge can affect run: no green pull request run of this exact tree. Last daily full run: ${daily.html_url}.` };
+}
+
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
+// HEAD and its parents, each with its own tree.
+const headsOfHistory = () => new Map(git('rev-list', '--parents', '-n1', 'HEAD').split(/\s+/).map((c) => [c, git('rev-parse', `${c}^{tree}`)]));
+
+async function devPush(argv) {
+  const get = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : undefined);
+  const [before, tree] = [get('--before'), get('--tree')];
+  const repo = process.env.GITHUB_REPOSITORY;
+  try {
+    if (!TREE.test(tree)) throw new Error('tree must be a 40-hex git tree id');
+    let paths = null;
+    if (TREE.test(before ?? '') && !/^0+$/.test(before)) {
+      git('merge-base', '--is-ancestor', before, 'HEAD'); // throws after a forced push: everything runs
+      paths = git('diff', '--name-only', '--no-renames', before, 'HEAD').split('\n').filter(Boolean);
+    }
+    const { workflow_runs: dailyRuns = [] } = await gh(`/repos/${repo}/actions/workflows/ci.yml/runs?event=workflow_dispatch&status=completed&per_page=50`);
+    const { artifacts = [] } = await gh(`/repos/${repo}/actions/artifacts?name=pr-tree-${tree}&per_page=30`);
+    const ids = [...new Set(artifacts.filter((a) => !a.expired && a.workflow_run?.id).map((a) => a.workflow_run.id))];
+    const prRuns = await Promise.all(ids.map((id) => gh(`/repos/${repo}/actions/runs/${id}`)));
+    console.log(JSON.stringify(devPushMode({ paths, dailyRuns, prRuns, repo, heads: headsOfHistory(), now: Date.now() })));
+  } catch (e) {
+    console.log(JSON.stringify({ mode: 'full', reason: `Everything runs: ${String(e.message).split('\n')[0]}` }));
+  }
+}
+
 async function gh(pathname) {
   const base = process.env.GITHUB_API_URL || 'https://api.github.com';
   const res = await fetch(`${base}${pathname}`, {
@@ -82,9 +130,7 @@ async function lookup(argv) {
   const excludeRun = get('--exclude-run') ? Number(get('--exclude-run')) : undefined;
   const repo = process.env.GITHUB_REPOSITORY;
   lanes.forEach((l) => artifactNames(tree, l)); // validate before any network call
-  const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
-  // HEAD and its parents, each with its own tree.
-  const heads = new Map(git('rev-list', '--parents', '-n1', 'HEAD').split(/\s+/).map((c) => [c, git('rev-parse', `${c}^{tree}`)]));
+  const heads = headsOfHistory();
   try {
     const artifactsByName = {};
     const runs = {};
@@ -177,6 +223,25 @@ async function selfTest() {
     assert.deepEqual(decideH(tree, ['unit'], a, { 7: run(7) }, { repo, excludeRun: 7 }), {});
     assert.equal(decideH(tree, ['unit'], a, { 7: run(7) }, { repo, excludeRun: 8 }).unit.runId, 7);
   });
+  const now = Date.parse('2026-12-30T12:00:00Z');
+  const dailyRun = (extra = {}) => ({ head_branch: `${DAILY_PREFIX}2026-12-30`, status: 'completed', conclusion: 'success', updated_at: '2026-12-30T02:00:00Z', html_url: 'u/daily', ...extra });
+  const prRun = (extra = {}) => run(9, { event: 'pull_request', status: 'completed', conclusion: 'success', ...extra });
+  const mode = (o = {}) => devPushMode({ paths: ['pmo-portal/src/a.ts'], dailyRuns: [dailyRun()], prRuns: [prRun()], repo, heads, now, ...o }).mode;
+  test('push to dev: a green PR run of this tree and a recent daily run: nothing repeats', () => {
+    assert.equal(mode(), 'tested');
+    assert.equal(mode({ dailyRuns: [dailyRun({ conclusion: 'failure' })] }), 'tested', 'a red daily run still ran everything');
+  });
+  test('push to dev: no green PR run of this tree on a merged head: the affected tests run', () => {
+    for (const bad of [{ conclusion: 'failure' }, { status: 'in_progress', conclusion: null }, { event: 'push' }, { head_sha: 'f'.repeat(40) }, { head_repository: { full_name: 'fork/r' } }, { path: '.github/workflows/other.yml' }]) {
+      assert.equal(mode({ prRuns: [prRun(bad)] }), 'narrowed', JSON.stringify(bad));
+    }
+    assert.equal(mode({ prRuns: [] }), 'narrowed');
+  });
+  test('push to dev: no recent daily run, or a change the selection cannot see: everything runs', () => {
+    for (const dailyRuns of [[], [dailyRun({ updated_at: '2026-12-28T23:59:00Z' })], [dailyRun({ conclusion: 'cancelled' })], [dailyRun({ head_branch: 'batch/x' })]]) assert.equal(mode({ dailyRuns }), 'full');
+    for (const p of ['.github/workflows/ci.yml', 'pmo-portal/package-lock.json', 'pmo-portal/vite.config.ts', 'pmo-portal/playwright.config.ts', 'pmo-portal/test/setup.ts', 'scripts/ci-tree-proof.mjs']) assert.equal(mode({ paths: [p] }), 'full', p);
+    assert.equal(mode({ paths: null }), 'full');
+  });
   test('bad tree ids and lane names are refused', () => {
     assert.throws(() => artifactNames('HEAD', 'unit'), /tree/);
     assert.throws(() => artifactNames(tree, 'browser'), /unknown lane/);
@@ -186,8 +251,9 @@ async function selfTest() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--self-test')) await selfTest();
   else if (process.argv[2] === 'lookup') await lookup(process.argv.slice(3));
+  else if (process.argv[2] === 'dev-push') await devPush(process.argv.slice(3));
   else {
-    console.error('usage: ci-tree-proof.mjs lookup --tree <sha> --lanes a,b [--exclude-run id] | --self-test');
+    console.error('usage: ci-tree-proof.mjs dev-push --before <sha> --tree <sha> | lookup --tree <sha> --lanes a,b [--exclude-run id] | --self-test');
     process.exit(2);
   }
 }

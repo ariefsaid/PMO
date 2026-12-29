@@ -21,6 +21,19 @@ the result separately from affected checks. Never use the updated `origin/dev` a
 base for post-merge affected proof: that would compare dev with itself and select no checks.
 Run new journeys before dev and the integrated suite after the merge.
 
+What CI runs, and when (owner, 30 Dec 2026):
+
+| Moment | What runs |
+|---|---|
+| Pull request to `dev` | The tests that the change can affect. No browser tests. |
+| Merge to `dev` | Nothing again when the pull request passed on the same code. Otherwise the tests that the merge can affect. |
+| Once a day on `dev` | Everything, browser and serial tests included: `scripts/ci-daily.sh`. A red goes into the next batch. |
+| Pull request to `main` | Everything. |
+
+The next merge to `dev` runs everything when no daily run ended in the last 36 hours, or when it changes
+the CI file, the packages or the test setup. The daily schedule starts when `.github/workflows/dev-daily.yml`
+is on `main`. Until then, start `scripts/ci-daily.sh` by hand.
+
 1. **Every round shows every red.** Each CI step runs after an earlier red. Let the CI round finish,
    diagnose the complete failure list, then fix it in one push. An independent browser run does
    not delay CI disposition or a CI-green dev merge.

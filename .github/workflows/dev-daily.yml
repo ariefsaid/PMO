@@ -1,0 +1,32 @@
+# Starts the daily full run of dev (#3252): see scripts/ci-daily.sh. GitHub reads a schedule only from
+# the default branch (main), so this file works after it is released; the script itself comes from dev.
+name: dev-daily
+
+on:
+  schedule:
+    # 19:00 UTC is 02:00 in Jakarta.
+    - cron: '0 19 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write # one branch per day, never merged
+  actions: write # dispatch ci.yml on that branch
+
+concurrency:
+  group: dev-daily
+  cancel-in-progress: false
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - run: scripts/ci-daily.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
