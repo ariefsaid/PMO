@@ -2,10 +2,11 @@
 -- AC-CMR-001 what each role reads while the document is live: the person's checklist, the list and the manpower need counts.
 -- AC-CMR-002 the same after the document expires. AC-CMR-003 the checklist carries the date and the state only.
 -- AC-CMR-004 a non-medical document and a read without a signed-in person answer as before.
+-- AC-CMR-006 unfit is not done. AC-CMR-007 the due list. AC-CMR-008 the overdue notice. AC-CMR-009 who may link what.
 -- AC-CMR-005 the mutation check: without the condition of 3121 (the 2901 body) the manpower counts of a role without the right change.
 begin;
 create extension if not exists pgtap;
-select plan(26);
+select plan(41);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('31210000-0000-0000-0000-00000000000a', 'CMR Org', 'IDR', 'UTC', true);
@@ -29,7 +30,7 @@ insert into document_types (id, org_id, name, applies_to, is_medical) values
   ('31210000-0000-0000-0000-0000000000b1', '31210000-0000-0000-0000-00000000000a', 'Medical check', 'person', true),
   ('31210000-0000-0000-0000-0000000000b2', '31210000-0000-0000-0000-00000000000a', 'Site pass', 'person', false);
 insert into expiry_documents (org_id, subject_kind, person_id, type_id, issued_on, expires_on, medical_status) values
-  ('31210000-0000-0000-0000-00000000000a', 'person', '31210000-0000-0000-0000-0000000000c1', '31210000-0000-0000-0000-0000000000b1', current_date - 100, current_date + 400, 'unfit'),
+  ('31210000-0000-0000-0000-00000000000a', 'person', '31210000-0000-0000-0000-0000000000c1', '31210000-0000-0000-0000-0000000000b1', current_date - 100, current_date + 400, 'fit'),
   ('31210000-0000-0000-0000-00000000000a', 'person', '31210000-0000-0000-0000-0000000000c1', '31210000-0000-0000-0000-0000000000b2', current_date - 100, current_date + 400, null);
 insert into projects (id, org_id, name, status) values
   ('31210000-0000-0000-0000-0000000000d1', '31210000-0000-0000-0000-00000000000a', 'CMR Site', 'Ongoing Project');
@@ -93,6 +94,51 @@ do $$ begin execute (select def from bare); end $$;
 select is(pg_temp.sees('a4'), 'missing|0/1|0|1,1', 'AC-CMR-005 on the old body the Project Manager line above would fail');
 do $$ begin execute (select def from kept); end $$;
 select is(pg_temp.sees('a4'), 'missing|0/1|0|0,2', 'AC-CMR-005 and it holds again with the condition back');
+
+-- AC-CMR-006 an unfit result blocks clearance, for every reader and in the need count.
+update expiry_documents set medical_status = 'unfit' where type_id = '31210000-0000-0000-0000-0000000000b1';
+select is(pg_temp.sees('a1'), 'missing|0/1|0|0,2', 'AC-CMR-006 Admin: an unfit result in date is not done and not cleared');
+select is(pg_temp.sees('a2'), 'missing|0/1|0|0,2', 'AC-CMR-006 HR Officer: an unfit result in date is not done and not cleared');
+select is(pg_temp.sees('a4'), 'missing|0/1|0|0,2', 'AC-CMR-006 Project Manager: the same line as for a fit result');
+select is(pg_temp.val('a2', $$select (done_on is null and expires_on is not null)::text from person_clearance_items('31210000-0000-0000-0000-0000000000c1')$$),
+  'true', 'AC-CMR-006 the checklist shows no done date and still points at the document');
+-- The latest issued result decides, whatever its expiry date.
+insert into expiry_documents (id, org_id, subject_kind, person_id, type_id, issued_on, expires_on, medical_status) values
+  ('31210000-0000-0000-0000-0000000000f2', '31210000-0000-0000-0000-00000000000a', 'person', '31210000-0000-0000-0000-0000000000c1', '31210000-0000-0000-0000-0000000000b1', current_date - 10, current_date + 90, 'fit');
+select is(pg_temp.sees('a1'), 'done|1/1|1|1,1', 'AC-CMR-006 a later fit result clears the person');
+update expiry_documents set issued_on = current_date - 200, expires_on = current_date + 900 where id = '31210000-0000-0000-0000-0000000000f2';
+select is(pg_temp.sees('a1'), 'missing|0/1|0|0,2', 'AC-CMR-006 an earlier fit result with a later expiry date does not');
+delete from expiry_documents where id = '31210000-0000-0000-0000-0000000000f2';
+update expiry_documents set medical_status = 'fit' where type_id = '31210000-0000-0000-0000-0000000000b1';
+
+-- AC-CMR-007 the due list says nothing about a medical item to a reader without the right.
+create function pg_temp.due_lines(p_user text) returns text language sql as $$
+  select pg_temp.val(p_user, 'select count(*) from person_clearance_due()') $$;
+update organizations set clearance_checklist_enabled = true where id = '31210000-0000-0000-0000-00000000000a';
+update people set created_at = now() - interval '60 days', created_by = '31210000-0000-0000-0000-0000000000a4' where org_id = '31210000-0000-0000-0000-00000000000a';
+update clearance_items set target_days = 5 where org_id = '31210000-0000-0000-0000-00000000000a';
+update clearance_items set target_set_at = now() - interval '60 days' where org_id = '31210000-0000-0000-0000-00000000000a';
+select is(pg_temp.due_lines('a2'), '1', 'AC-CMR-007 HR Officer: one line, for the person without a result');
+select is(pg_temp.due_lines('a4'), '0', 'AC-CMR-007 Project Manager: no line for either person');
+select is(pg_temp.due_lines('a7'), '0', 'AC-CMR-007 Executive: no line for either person');
+
+-- AC-CMR-008 the overdue notice goes to people with the right: the Project Manager who added the person is not told.
+select is(notify_overdue_clearance_items(), 1, 'AC-CMR-008 one overdue medical item is reported');
+select is((select count(*)::int from notifications where org_id = '31210000-0000-0000-0000-00000000000a' and owner_id = '31210000-0000-0000-0000-0000000000a4'), 0,
+  'AC-CMR-008 not to the creator without the medical right');
+select is((select count(*)::int from notifications where org_id = '31210000-0000-0000-0000-00000000000a' and owner_id = '31210000-0000-0000-0000-0000000000a1'), 1,
+  'AC-CMR-008 but to the Admin');
+
+-- AC-CMR-009 the link itself: only an Admin, and only a type of the same organisation.
+insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
+  ('31210000-0000-0000-0000-00000000000b', 'CMR Other', 'IDR', 'UTC', true);
+insert into document_types (id, org_id, name, applies_to, is_medical) values
+  ('31210000-0000-0000-0000-0000000000b9', '31210000-0000-0000-0000-00000000000b', 'Other medical', 'person', true);
+select throws_like($$select pg_temp.val('a1', $q$with i as (insert into clearance_items (name, document_type_id) values ('Foreign', '31210000-0000-0000-0000-0000000000b9') returning 1) select '1' from i$q$)$$,
+  '%CLR_DOC_TYPE%', 'AC-CMR-009 a type of another organisation is refused');
+select throws_ok($$select pg_temp.val('a2', $q$with i as (insert into clearance_items (name, document_type_id) values ('By HR', '31210000-0000-0000-0000-0000000000b1') returning 1) select '1' from i$q$)$$,
+  '42501', null, 'AC-CMR-009 an HR Officer cannot link an item');
+select is((select count(*)::int from clearance_items where org_id = '31210000-0000-0000-0000-00000000000a'), 1, 'AC-CMR-009 no other item was made');
 
 -- AC-CMR-002 after the document expires
 update expiry_documents set expires_on = current_date - 1 where type_id = '31210000-0000-0000-0000-0000000000b1';
