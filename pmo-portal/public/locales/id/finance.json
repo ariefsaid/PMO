@@ -271,7 +271,8 @@
     "groupStatus": "Kelompokkan menurut: Status",
     "overdueContext": "lewat jatuh tempo",
     "dueSoonContext": "belum dibayar",
-    "receivedContext": "pembayaran tercatat"
+    "receivedContext": "pembayaran tercatat",
+    "nothingLastMonth": "bulan lalu tidak ada"
   },
   "invoices": {
     "clearProject": "Hapus filter proyek"

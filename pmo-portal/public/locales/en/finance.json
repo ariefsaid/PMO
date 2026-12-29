@@ -268,7 +268,8 @@
     "groupStatus": "Group: Status",
     "overdueContext": "past their due date",
     "dueSoonContext": "due within 30 days",
-    "receivedContext": "payments this month"
+    "receivedContext": "payments this month",
+    "nothingLastMonth": "nothing received last month"
   },
   "invoices": {
     "clearProject": "Clear project filter"
