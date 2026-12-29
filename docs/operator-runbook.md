@@ -4,6 +4,8 @@ This page is the public-safe inventory of rare, platform-level operator powers a
 
 For client data seeding and day-to-day agent operations through the PMO CLI, follow the [PMO agent operator runbook](runbooks/pmo-cli.md).
 
+To provision a brand-new ERP for a client (company, chart of accounts, taxes, fiscal years and the service user's roles), follow [Set up a brand-new ERP](runbooks/erp-new-site-setup.md).
+
 > **Operator = cross-org, platform-level, rare → guarded RPC + runbook.**  
 > **Org-admin = within-org, routine → UI.**
 
