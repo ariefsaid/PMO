@@ -123,6 +123,15 @@ describe('consumable plan section (#2577)', () => {
     expect(within(group).getAllByRole('listitem')).toHaveLength(5);
   });
 
+  it('#3853 keeps the place the link row goes to, also while loading and after a failed read', () => {
+    for (const state of [q(plan()), q(undefined, { isPending: true }), q(undefined, { isError: true })]) {
+      h.plan = state;
+      const { unmount } = renderSection();
+      expect(screen.getByRole('heading', { name: 'Consumables' })).toHaveAttribute('id', 'wo-material-consumables');
+      unmount();
+    }
+  });
+
   it('#3853 with every contract line covered there is no line about missing standards', () => {
     renderSection();
     expect(screen.queryByTestId('consumable-no-standard')).toBeNull();

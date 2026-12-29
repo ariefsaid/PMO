@@ -23,6 +23,7 @@ import { computeConsumablePlan, diffPlan, remainingQuantity } from '@/src/lib/co
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatQuantity, isPositiveDecimal, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { MATERIAL_SECTION } from './materialSections';
 import { planAwaitsApproval, usePlanApprover } from './planApproval';
 
 interface Props {
@@ -82,9 +83,9 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
     return diffPlan(plan.data.lines.map((l) => ({ itemId: l.itemId, generatedQty: l.generatedQty, adjustedQty: l.adjustedQty })), next.items);
   }, [plan.data, inputs.data]);
 
-  if (plan.isPending) return <RecordSection title={title}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
+  if (plan.isPending) return <RecordSection title={title} headingId={MATERIAL_SECTION.consumables}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
   if (plan.isError || !plan.data) {
-    return <RecordSection title={title}><ListState variant="error" title={t('plan.error', 'The consumable plan could not be loaded.')} onRetry={() => void plan.refetch()} /></RecordSection>;
+    return <RecordSection title={title} headingId={MATERIAL_SECTION.consumables}><ListState variant="error" title={t('plan.error', 'The consumable plan could not be loaded.')} onRetry={() => void plan.refetch()} /></RecordSection>;
   }
   const p = plan.data;
   const hasPlan = p.lines.length > 0 || p.generatedAt !== null;
@@ -157,6 +158,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
   return (
     <RecordSection
       title={title}
+      headingId={MATERIAL_SECTION.consumables}
       data-testid="consumable-plan"
       actions={<span className="flex flex-wrap gap-2">
         {canAdjust && <Button variant="outline" size="sm" onClick={() => setEditing({ line: null })}>{t('plan.addItem', 'Add item')}</Button>}

@@ -10,6 +10,7 @@ import {
 import { AssetSearchField } from '@/src/components/equipment/AssetSearchField';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { WorkOrderEquipmentRow } from '@/src/lib/db/equipment';
+import { MATERIAL_SECTION } from './materialSections';
 import { clientPassBadgeVariant, clientPassLabel } from '../equipment/clientPass';
 
 /**
@@ -27,7 +28,7 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
   const q = useWorkOrderEquipment(workOrderId);
   const assign = useAssignEquipmentToWorkOrder();
   const unassign = useUnassignEquipmentFromWorkOrder();
-  const headingId = React.useId();
+  const headingId = MATERIAL_SECTION.equipment;
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

@@ -55,6 +55,7 @@ import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
 import { AreaHelpButton, AreaHelpProvider, AreaNotes } from './work-order-detail/AreaHelp';
 import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
 import { PlanFiguresProvider } from './work-order-detail/PlanFiguresProvider';
+import { MATERIAL_SECTION } from './work-order-detail/materialSections';
 import { WorkOrderCancellation } from './work-order-detail/WorkOrderCancellation';
 import { WorkOrderHistoryDrawer } from './work-order-detail/WorkOrderHistoryDrawer';
 
@@ -98,6 +99,7 @@ const SurveySection = lazySection(() => import('./work-order-detail/SurveySectio
 const QuantityChangesSection = lazySection(() => import('./work-order-detail/QuantityChangesSection').then((module) => ({ default: module.QuantityChangesSection })));
 const ConsumablePlanSection = lazySection(() => import('./work-order-detail/ConsumablePlanSection').then((module) => ({ default: module.ConsumablePlanSection })));
 const InspectionsSection = lazySection(() => import('./work-order-detail/InspectionsSection').then((module) => ({ default: module.InspectionsSection })));
+const MaterialIndex = lazySection(() => import('./work-order-detail/MaterialIndex').then((module) => ({ default: module.MaterialIndex })));
 const ClientMaterialSection = lazySection(() => import('./work-order-detail/ClientMaterialSection').then((module) => ({ default: module.ClientMaterialSection })));
 const WorkOrderEquipmentSection = lazySection(() => import('./work-order-detail/WorkOrderEquipmentSection').then((module) => ({ default: module.WorkOrderEquipmentSection })));
 const IncidentsList = lazySection(() => import('./incidents/IncidentsList').then((module) => ({ default: module.IncidentsList })));
@@ -596,20 +598,22 @@ const WorkOrderDetail: React.FC = () => {
           </>}
           {area === 'material' && <>
             <WorkOrderUsageWarningBanner workOrderId={row.id} />
+            <MaterialIndex workOrderId={row.id} showStock={stockOn} showClient={may('view', 'clientRequisition')} />
             {/* #2885: quantities for the stock roles, who have no Contract area; value shows only where the server sends it. */}
             {/* What is on site for it, framed like its siblings: the table flush to the panel, a message or link on the inset. */}
             {stockOn && (
               <RecordSection title={t('stock:siteWork.balance.open', 'Stock for this work order')} actions={<span className="flex flex-wrap gap-x-4 gap-y-2">
                   <Link to={`/work-orders/${encodeURIComponent(row.id)}/material-completion`} className="text-control text-primary-text hover:underline">{t('stock:materialCompletion.title', 'Material completion')}</Link>
                   <Link to="/stock" className="text-control text-primary-text hover:underline">{t('stockOpen', 'Open stock')}</Link>
-                </span>} flush data-testid="wo-stock"
+                </span>} flush headingId={MATERIAL_SECTION.stock} data-testid="wo-stock"
                 bodyClassName="pb-[var(--panel-inset)] [&>section>p]:px-[var(--panel-inset)]">
                 <WorkOrderStockBalance workOrderId={row.id} currency={row.currency} />
               </RecordSection>
             )}
             {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project} />}
             <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
-            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} siteWarehouseId={row.site_warehouse_id ?? null} />}
+            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} siteWarehouseId={row.site_warehouse_id ?? null}
+              markedRequisitionId={new URLSearchParams(location.search).get('csr')} />}
           </>}
           {area === 'checks' && checksReady && <>
             <InspectionsSection workOrderId={row.id} currency={row.currency} />
