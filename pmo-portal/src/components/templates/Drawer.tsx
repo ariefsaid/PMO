@@ -46,8 +46,9 @@ export interface DrawerProps {
    * EntityFormModal's discard-dialog pattern.
    */
   nestedOpen?: boolean;
-  /** Desktop width preset: 'sm' = --drawer-width (default) | 'lg' = min(560px, 92vw). Drawers fill phones. */
-  width?: 'sm' | 'lg';
+  /** Desktop width preset: 'sm' = --drawer-width (default) | 'lg' = min(560px, 92vw) | 'xl' = min(1200px, 96vw),
+   *  for a table of many columns. Drawers fill phones. */
+  width?: 'sm' | 'lg' | 'xl';
   /** Optional border-top footer slot for secondary entry points. */
   footer?: React.ReactNode;
   /** Where focus lands when the drawer opens (default: the first tabbable). A caller returning from a flow that
@@ -182,7 +183,7 @@ export const Drawer: React.FC<DrawerProps> = ({
                 : cn(
                   'drawer-sheet flex h-full flex-col border-l border-border bg-popover outline-none',
                   'max-md:w-full',
-                  width === 'lg' ? 'md:w-[min(560px,92vw)]' : 'md:w-[min(420px,92vw)]',
+                  { sm: 'md:w-[min(420px,92vw)]', lg: 'md:w-[min(560px,92vw)]', xl: 'md:w-[min(1200px,96vw)]' }[width],
                 ),
             )}
           >
