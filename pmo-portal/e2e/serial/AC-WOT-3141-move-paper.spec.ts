@@ -1,5 +1,8 @@
 // @e2e-isolation: serial — sets the organisation-wide handover scope and proof timing, which every stock journey reads; both are restored in finally.
-/** #3141 — with proof before posting and handover proof on issues, a storekeeper attaches the signed paper on the move form and posts the move in one go. */
+/**
+ * #3141 — with proof before posting and handover proof on issues, a storekeeper attaches the signed paper on the move form and posts the move in one go.
+ * #3860 — the same storekeeper finds Count stock on the Stock page, is offered issued work orders only, and names the work item of an item held under two.
+ */
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { need, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
@@ -23,7 +26,7 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
   let originalSettings: { stock_handover_scope: string; stock_proof_timing: string; stock_wo_transfers: boolean } | null = null;
   let siteId = '';
   let itemId = '';
-  let workItemId = '';
+  const workItemIds: string[] = [];
   let unitId = '';
   const woIds: string[] = [];
   try {
@@ -31,27 +34,31 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
     if (project.error) throw project.error;
     originalSettings = need('stock settings', await service.from('organizations').select('stock_handover_scope, stock_proof_timing, stock_wo_transfers').eq('id', project.data.org_id).single());
     expect((await admin.rpc('set_stock_handover_scope', { p_scope: 'transfers' })).error).toBeNull();
-    const mkWo = async (tag: string) => {
+    const mkWo = async (tag: string, status: 'Issued' | 'Draft' | 'Closed' = 'Issued') => {
       const id = randomUUID();
-      const wo = await service.from('work_orders').insert({ id, org_id: project.data.org_id, project_id: SEED_PROJECT_ID, title: `Paper ${tag} ${sfx}`, wo_number: `WO-${tag}${sfx}`,
-        status: 'Issued', issued_at: new Date().toISOString(), order_value: 10000, tax_treatment: 'exclusive', tax_amount: 0, currency: project.data.currency });
+      const wo = await service.from('work_orders').insert({ id, org_id: project.data.org_id, project_id: SEED_PROJECT_ID, title: `Paper ${tag} ${sfx}`, wo_number: status === 'Draft' ? null : `WO-${tag}${sfx}`,
+        status, issued_at: status === 'Draft' ? null : new Date().toISOString(), closed_at: status === 'Closed' ? new Date().toISOString() : null, order_value: 10000, tax_treatment: 'exclusive', tax_amount: 0, currency: project.data.currency });
       if (wo.error) throw wo.error;
       woIds.push(id);
-      return { id, label: `WO-${tag}${sfx} - Paper ${tag} ${sfx}` };
+      return { id, label: `WO-${tag}${sfx} - Paper ${tag} ${sfx}`, option: `WO-${tag}${sfx} · Paper ${tag} ${sfx}` };
     };
     const a = await mkWo('A');
     const b = await mkWo('B');
+    await mkWo('C', 'Closed');
+    await mkWo('D', 'Draft');
     const item = await makeItem(admin, sfx, 'P');
     itemId = item.id;
     const work = await makeWorkItem(admin, sfx);
-    workItemId = work.id;
+    const second = await makeWorkItem(admin, `${sfx}B`);
+    workItemIds.push(work.id, second.id);
     const unit = await admin.from('stock_units').select('id').eq('code', `E2E-U${sfx}`).single();
     if (unit.error) throw unit.error;
     unitId = unit.data.id;
     siteId = need('site', await admin.from('stock_warehouses').insert({ code: `E2E-WP${sfx}`, name: `Paper site ${sfx}`, kind: 'site', project_id: SEED_PROJECT_ID }).select('id,code,name').single()).id;
     const site = need('site row', await admin.from('stock_warehouses').select('code,name').eq('id', siteId).single());
     await postReceive(admin, siteId, item.id, '10', '25');
-    const issue = await admin.rpc('create_stock_document', { p_header: { kind: 'issue', warehouse_id: siteId, project_id: SEED_PROJECT_ID }, p_lines: [{ item_id: item.id, quantity: '6', boq_item_id: work.id }], p_post: true });
+    const issue = await admin.rpc('create_stock_document', { p_header: { kind: 'issue', warehouse_id: siteId, project_id: SEED_PROJECT_ID },
+      p_lines: [{ item_id: item.id, quantity: '5', boq_item_id: work.id }, { item_id: item.id, quantity: '1', boq_item_id: second.id }], p_post: true });
     if (issue.error) throw issue.error;
     const attr = await admin.rpc('set_cost_attribution', { p_source: 'stock_document', p_ids: [issue.data], p_work_order_id: a.id, p_discipline_id: null });
     if (attr.error) throw attr.error;
@@ -63,13 +70,25 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
     await keeperOf(admin, siteId, storekeeper.id);
 
     await storekeeper.signIn(page);
+    // The count is a button on the Stock page, not an entry in its More menu.
+    await page.goto('/stock');
+    await page.getByRole('link', { name: 'Count stock' }).click();
+    await expect(page).toHaveURL(/\/stock\/new\/count$/);
+
     await page.goto('/stock/work-order-transfer');
     await chooseOption(page, page, /^Project/, SEED_PROJECT_NAME, SEED_PROJECT_NAME, SEED_PROJECT_NAME);
-    await pickComboboxOption(page, page, /From work order/, exactly(a.label));
-    await pickComboboxOption(page, page, /To work order/, exactly(b.label));
+    // Issued orders are offered; the closed one and the draft are not.
+    await page.getByRole('combobox', { name: /From work order/ }).click();
+    await expect(page.getByRole('option', { name: exactly(a.option) })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('option', { name: exactly(`Paper C ${sfx}`) })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: exactly(`Paper D ${sfx}`) })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await pickComboboxOption(page, page, /From work order/, exactly(a.option));
+    await pickComboboxOption(page, page, /To work order/, exactly(b.option));
     await pickComboboxOption(page, page, /Where the material is/, exactly(site.name));
     await chooseOption(page, page, /Item 1/, `${item.name} · ${item.code}`, item.code, item.code);
     await page.getByRole('textbox', { name: /Quantity 1/ }).fill('4');
+    await pickComboboxOption(page, page, /Work item 1/, exactly(second.item_code), second.item_code);
     await page.getByLabel('Signed handover paper').setInputFiles(photo('signed.jpg'));
     await page.getByRole('button', { name: 'Move to the other work order' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Move to the other work order' }).click();
@@ -100,6 +119,8 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
     expect(transfer.number).toMatch(/^WOT-/);
     const issueHalf = need('issue half', await service.from('stock_documents').select('id, status').eq('wo_transfer_id', transferId).eq('kind', 'issue').single());
     expect(issueHalf.status).toBe('Posted');
+    const issuedLines = need('issue lines', await service.from('stock_document_lines').select('boq_item_id').eq('document_id', issueHalf.id));
+    expect(issuedLines.map((line) => line.boq_item_id)).toEqual([second.id]);
     const files = await service.from('stock_document_files').select('id, file_path').eq('document_id', issueHalf.id);
     if (files.error) throw files.error;
     expect(files.data).toHaveLength(1);
@@ -126,7 +147,7 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
         delete from stock_warehouses where id = '${siteId}';`);
     }
     if (woIds.length) sqlAsOwner(`delete from work_orders where id in (${woIds.map((id) => `'${id}'`).join(',')});`);
-    if (workItemId) sqlAsOwner(`delete from boq_items where id = '${workItemId}';`);
+    if (workItemIds.length) sqlAsOwner(`delete from boq_items where id in (${workItemIds.map((id) => `'${id}'`).join(',')});`);
     if (itemId) sqlAsOwner(`delete from stock_items where id = '${itemId}';`);
     if (unitId) sqlAsOwner(`delete from stock_units where id = '${unitId}';`);
     if (originalSettings) {
