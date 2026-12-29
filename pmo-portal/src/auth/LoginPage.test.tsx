@@ -215,6 +215,48 @@ describe('LoginPage', () => {
     );
   });
 
+  it('a refused sign-in shows its standard message', async () => {
+    const alerts: string[] = [];
+    for (const message of ['Invalid login credentials', 'User is banned']) {
+      auth.signInWithPassword.mockResolvedValueOnce({ error: { message } });
+      const { unmount } = renderLogin();
+      await signInWithPassword();
+      alerts.push((await screen.findByRole('alert')).outerHTML);
+      unmount();
+    }
+    expect(alerts[0]).toContain('The email or password is not right. Check both and try again.');
+    expect(alerts[1]).toBe(alerts[0]);
+  });
+
+  it('a magic-link request shows its standard notice', async () => {
+    const notices: string[] = [];
+    for (const error of [
+      null, { message: 'Signups not allowed for otp' }, { message: 'User is banned' },
+      { message: 'For security purposes, you can only request this once every 60 seconds' }, { message: 'Email rate limit exceeded' },
+    ]) {
+      auth.signInWithOtp.mockResolvedValueOnce({ error });
+      const { unmount } = renderLogin();
+      await userEvent.type(screen.getByLabelText(/email/i), 'person@example.test');
+      await userEvent.click(screen.getByRole('button', { name: /email me a magic link/i }));
+      notices.push((await screen.findByRole('status')).outerHTML);
+      expect(screen.queryByRole('alert')).toBeNull();
+      unmount();
+    }
+    expect(notices[0]).toContain('Check your email. If an account exists for that address, a sign-in link is on its way. Wait a minute before you ask again.');
+    expect(new Set(notices).size).toBe(1);
+    // The failure is still counted as before.
+    expect(trackHelpers.trackAuthLoginFailed).toHaveBeenCalledWith('magic_link', 'auth_error');
+  });
+
+  it('a magic-link request that fails for another reason still shows an alert', async () => {
+    auth.signInWithOtp.mockResolvedValueOnce({ error: { message: 'Failed to fetch' } });
+    renderLogin();
+    await userEvent.type(screen.getByLabelText(/email/i), 'person@example.test');
+    await userEvent.click(screen.getByRole('button', { name: /email me a magic link/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in did not complete. Check your connection and try again.');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   // --- Design token / a11y assertions (reskin) ---
 
   it('renders the Sign In button as the primary action with role=button (AC-AUTH-RESKIN-001)', () => {
@@ -449,7 +491,9 @@ describe('LoginPage', () => {
     const footer = screen.getByRole('contentinfo');
     expect(within(footer).getByRole('link', { name: /^terms$/i })).toHaveAttribute('href', '/terms');
     expect(within(footer).getByRole('link', { name: /^privacy$/i })).toHaveAttribute('href', '/privacy');
-    const help = within(footer).getByRole('link', { name: /contact support via whatsapp/i });
+    const help = within(footer).getByRole('link', { name: 'Help, contact support via WhatsApp' });
+    // WCAG 2.5.3: the spoken name starts with the word on the screen, so "click Help" finds the link.
+    expect(help).toHaveTextContent(/^Help$/);
     expect(help).toHaveAttribute('href', 'https://wa.me/6281234567890');
     expect(help).toHaveAttribute('target', '_blank');
     expect(help).toHaveAttribute('rel', 'noopener noreferrer');
@@ -512,7 +556,7 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText(/password/i), 'Passw0rd!dev');
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
     await userEvent.click(await screen.findByRole('button', { name: /resend confirmation/i }));
-    await waitFor(() => expect(screen.getByText(/too many|rate limit|try again/i)).toBeInTheDocument());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests. Try again in a minute.');
     expect(screen.getByRole('button', { name: /resend confirmation/i })).toBeDisabled();
   });
 });
@@ -605,6 +649,7 @@ describe('C4: the sign-in page reads in Indonesian, and a service message is re-
     expect(screen.getByRole('button', { name: 'Masuk' })).toBeInTheDocument();
     expect(screen.getByText('Masukkan email di atas untuk memakai tautan masuk.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ketentuan' })).toHaveAttribute('href', '/terms');
+    expect(screen.getByRole('link', { name: 'Bantuan, hubungi dukungan lewat WhatsApp' })).toHaveTextContent(/^Bantuan$/);
     // The English source must not leak beside the Indonesian copy.
     expect(screen.queryByText(/Sign in to your account/)).toBeNull();
     expect(screen.queryByText(/Continue with Microsoft/)).toBeNull();

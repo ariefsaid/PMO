@@ -25,7 +25,7 @@ export type ServiceMessageKind =
 /** Which kind of service message this is; anything unrecognised is `unknown`. */
 export function serviceMessageKind(message: string): ServiceMessageKind {
   const m = message.toLowerCase();
-  if (/invalid login credentials|invalid credentials|bad credentials|incorrect/.test(m)) {
+  if (/invalid login credentials|invalid credentials|bad credentials|incorrect|user is banned/.test(m)) {
     return 'invalid_credentials';
   }
   if (/email not confirmed|not confirmed/.test(m)) return 'email_not_confirmed';
