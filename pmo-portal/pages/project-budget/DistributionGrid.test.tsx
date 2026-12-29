@@ -234,7 +234,7 @@ describe('DistributionGrid (#1472 B1)', () => {
       projectEnd: '2027-12-31',
       fiscalYears: [years[0], years[2]],
     });
-    expect(screen.getByRole('status')).toHaveTextContent(/does not cover|missing fiscal-year coverage/i);
+    expect(screen.getByRole('status')).toHaveTextContent('The fiscal years do not cover the project dates. Check the project start and end dates');
     expect(screen.queryByRole('button', { name: 'Preview distribution' })).not.toBeInTheDocument();
   });
 
