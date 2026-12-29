@@ -1,5 +1,5 @@
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -30,8 +30,11 @@ import { formatQuantity, isPositiveDecimal, readQuantity } from '@/src/lib/stock
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { NO_QUALITY, qualityProblem, qualityWire, type QualityProblem, type QualityValue } from '@/src/lib/receiptQuality';
 import { OrderReceivingLines } from './OrderReceivingLines';
+import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+const MaterialForm = lazyWithPreload(() => import('./MaterialForm')); // read only when a missing item is added
 type ReceiptRow = { key: string; count: ReceiptCount; line: ReceiptCount['lines'][number]; first: boolean };
 const RECEIPT_VARIANT = { posted: 'won', approved: 'open', waiting: 'warn', reversed: 'neutral' } as const;
 const orderOption = (row: ReceivingOrderChoice): ComboboxOption => ({
@@ -119,6 +122,9 @@ export default function OrderReceiving() {
   const [confirm, setConfirm] = useState(false);
   const [decision, setDecision] = useState<{ count: ReceiptCount; reverse: boolean } | null>(null);
   const [reason, setReason] = useState('');
+  // #2793: the order line whose missing item is being added, and the name that was searched for.
+  const [newItem, setNewItem] = useState<{ line: string; name: string } | null>(null);
+  const tagsEnabled = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown') === 'pmo';
   const changeOrder = (id: string, option?: ComboboxOption) => {
     setPicked(option ? { orgId: user?.org_id, option } : null);
     setSearch(id ? { order: id } : {});
@@ -233,7 +239,9 @@ export default function OrderReceiving() {
         <OrderReceivingLines lines={data.lines} purchaser={data.purchaser} quantities={quantities} disabled={busy || viewOnly}
           errors={qtyErrors} onChange={(id, q) => { setQuantities((old) => ({ ...old, [id]: q })); setQtyErrors((old) => { const { [id]: _gone, ...rest } = old; return rest; }); }} checks={checks} onCheck={(id, v) => setChecks((old) => ({ ...old, [id]: v }))} problems={problems}
           mapping={(line) => editable
-            ? <ItemPicker id={`mapping-${line.id}`} hideLabel label={`${t('receiving.stockItem')} · ${line.name}`} value={line.stock_item_id} onChange={(id) => void run(() => repository.map(line.id, id))} />
+            ? <ItemPicker id={`mapping-${line.id}`} hideLabel label={`${t('receiving.stockItem')} · ${line.name}`} value={line.stock_item_id} onChange={(id) => void run(() => repository.map(line.id, id))}
+                mayAddMaterial={may('create', 'stockItem', { record: { viewOnly } })} onAddNew={(name) => setNewItem({ line: line.id, name })}
+                requestContext={named ? t('form.itemRequestContextOrder', 'Receive against order {{number}}', { number: named.label }) : t('form.itemRequestContext', 'Receive goods')} />
             : line.stock_name && <span className="text-control text-muted-foreground">{line.stock_name}</span>}
           rowMenu={editable ? (line) => line.stock_item_id && !data.requests.some((r) => r.lines.some((l) => l.item_id === line.id))
             ? [{ label: t('receiving.clearMapping'), onClick: () => void run(() => repository.map(line.id, null)), disabled: busy }] : undefined : undefined} />
@@ -252,6 +260,10 @@ export default function OrderReceiving() {
             </div>; }} />
         </section>}
     <FieldError>{error}</FieldError><p role="status" className="text-control">{message}</p>
+    {newItem && <Suspense fallback={null}>
+      <MaterialForm initialName={newItem.name} tagsEnabled={tagsEnabled} onClose={() => setNewItem(null)}
+        onDone={(_isEdit, createdId) => { const { line } = newItem; setNewItem(null); if (createdId) void run(() => repository.map(line, createdId)); }} />
+    </Suspense>}
     <ConfirmDialog open={confirm} title={t('receiving.confirm')} description={t('receiving.confirmBody')} confirmLabel={t('receiving.record')} cancelLabel={t('receiving.cancel')} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); void post(); }} />
     <ConfirmDialog open={!!decision} title={t(decision?.reverse ? 'receiving.reverse' : 'receiving.approve')} description={<TextField id="receipt-decision-reason" label={t('receiving.reason')} value={reason} onChange={setReason} />} confirmLabel={t('receiving.confirmAction')} cancelLabel={t('receiving.cancel')} confirmDisabled={!reason.trim() || busy} onCancel={() => setDecision(null)} onConfirm={() => { if (!decision) return; const d = decision; setDecision(null); void run(() => d.reverse ? repository.reverse(d.count.id, reason) : repository.approve(d.count.id, reason)); }} />
   </div>;
