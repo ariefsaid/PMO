@@ -77,7 +77,7 @@ const fullTask: TaskWithRefs = {
   crew_tool_report_id: null,
   procurement_id: null,
   expense_claim_id: null,
-  material_request_id: null, expiry_document_id: null,
+  material_request_id: null, expiry_document_id: null, work_order_check: false,
   closed_by_record_type: null,
   closed_by_record_status: null,
   closed_by_record_at: null,
