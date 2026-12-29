@@ -24,7 +24,7 @@ function throwWrite(error: { message: string; code?: string }): never {
 
 /** The groups of one project, newest-last. RLS scopes the org; org_id is never sent. */
 export async function listTaskGroups(projectId: string): Promise<TaskGroupRow[]> {
-  const data = await fetchAllPages((from, to) => supabase
+  return fetchAllPages((from, to) => supabase
     .from('task_groups')
     .select('*')
     .eq('project_id', projectId)
@@ -32,7 +32,6 @@ export async function listTaskGroups(projectId: string): Promise<TaskGroupRow[]>
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
     .range(from, to));
-  return data as TaskGroupRow[];
 }
 
 export async function createTaskGroup(input: TaskGroupInput, projectId: string): Promise<void> {
