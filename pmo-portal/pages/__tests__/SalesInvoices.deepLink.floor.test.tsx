@@ -10,6 +10,8 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   revenueMode: 'native' as 'native' | 'erp',
   getInvoice: vi.fn(),
   refetch: vi.fn(),
@@ -66,7 +68,7 @@ vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD', useOrgCurrencyState: () => ({ currency: 'USD', isResolved: true, isError: false }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: [{ value: 'project-1', label: 'Northwind Build', contractualName: 'Northwind Build', sub: 'NW-1', clientId: 'cust-1', subjectToVat: false, taxRate: null, archived: false, customerContractRef: null }], isPending: false, isError: false, refetch: vi.fn() }),
-  useClientCompanyOptions: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions, isPending: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [], isPending: false }) }));

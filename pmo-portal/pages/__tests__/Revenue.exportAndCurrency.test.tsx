@@ -21,6 +21,8 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 const hoisted = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   payments: [] as Array<Record<string, unknown>>,
   invoices: [] as Array<Record<string, unknown>>,
   incidents: [] as Array<Record<string, unknown>>,
@@ -69,7 +71,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
 
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: hoisted.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
   useProjectOptions: () => ({ data: [] }),
 }));

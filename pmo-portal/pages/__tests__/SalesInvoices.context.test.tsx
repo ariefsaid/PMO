@@ -12,6 +12,8 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 
 /** #2564: the receivables phone cards and record drawer keep the project, project manager and delivery context. */
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [{ value: 'cust-1', label: 'Northwind Services' }],
   invoices: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   orgDay: { day: '2026-10-18' as string | null, isPending: false, isError: false, retry: vi.fn() },
   mode: 'erp' as 'erp' | 'native',
@@ -40,7 +42,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-finance', org_id: 'org-1' }, role: 'Finance' }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [{ value: 'cust-1', label: 'Northwind Services' }], isPending: false, isError: false, refetch: vi.fn() }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions, isPending: false, isError: false, refetch: vi.fn() }),
   useInvoiceProjectOptions: () => ({ data: h.projects, isPending: false, isError: h.projectsError, refetch: h.retryProjects }),
 }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => h.orgDay }));

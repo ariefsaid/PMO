@@ -31,7 +31,9 @@ interface Intent {
   idempotencyKey: string;
 }
 
-const { revenue } = vi.hoisted(() => ({
+const { revenue, customerOptions } = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }],
   revenue: {
     listInvoices: vi.fn(async () => []),
     createInvoice: vi.fn(async (_input: InvoiceBody, _intent?: Intent) => ({
@@ -46,7 +48,7 @@ vi.mock('@/src/lib/repositories', async (orig) => {
 });
 
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }] }),
+  useClientCompanyOptions: () => ({ data: customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
 }));
 
