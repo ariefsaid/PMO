@@ -49,7 +49,8 @@ async function readText(url: string, signal: AbortSignal): Promise<string> {
   const response = await fetch(url, { signal, credentials: 'omit' });
   if (!response.ok) throw new PreviewFailure('unavailable');
   const reader = response.body?.getReader();
-  if (!reader) return '';
+  // No body means nothing was read. An empty preview would say that the file is empty.
+  if (!reader) throw new PreviewFailure('unavailable');
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (let part = await reader.read(); !part.done; part = await reader.read()) {

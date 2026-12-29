@@ -121,6 +121,13 @@ describe('#1588 storageTarget reads plain text and CSV as text', () => {
     expect(await make('a.csv').target.load(signal)).toEqual({ mode: 'text', text });
   });
 
+  it('an answer without a body is unavailable, and an empty file is empty text', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null)));
+    await expect(make('a.txt').target.load(signal)).rejects.toMatchObject({ kind: 'unavailable' });
+    serve('');
+    expect(await make('a.txt').target.load(signal)).toEqual({ mode: 'text', text: '' });
+  });
+
   it('an expired link or a network failure is an unavailable preview', async () => {
     serve('{"error":"expired"}', { status: 400 });
     await expect(make('a.txt').target.load(signal)).rejects.toMatchObject({ kind: 'unavailable' });
