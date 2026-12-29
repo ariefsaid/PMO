@@ -22,6 +22,12 @@ export interface ExpiringDocumentRow {
   days_left: number;
   medical_status: 'fit' | 'unfit' | null;
   location_note: string | null;
+  /** #3850: the one open task that follows this document, read in the same request (all null when there is none, or when the caller may not read it). */
+  task_id?: string | null;
+  task_name?: string | null;
+  task_status?: string | null;
+  task_assignee_name?: string | null;
+  task_end_date?: string | null;
 }
 
 export const EXPIRY_WINDOW_DAYS = 30;

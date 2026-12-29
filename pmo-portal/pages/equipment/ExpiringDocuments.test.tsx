@@ -17,6 +17,14 @@ vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.mayEdi
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/components/blocks/Toast', async (orig) => ({ ...(await orig<typeof import('@/src/components/blocks/Toast')>()), useToast: () => ({ toast: vi.fn() }) }));
 
+vi.mock('@/src/components/tasks/FollowUpTaskButton', () => ({
+  // The real button hides itself without the right to create a task (its own test proves that); the stub follows the same flag.
+  FollowUpTaskButton: (p: { type: string; recordId: string; defaultName: string; actionLabel?: string; actionAriaLabel?: string; choose?: { endDate: string | null }; lookup?: boolean }) => !h.mayEdit ? null : (
+    <button type="button" data-testid="follow-up" data-type={p.type} data-record={p.recordId} data-name={p.defaultName} data-end={p.choose?.endDate ?? ''} data-lookup={String(p.lookup)}
+      aria-label={p.actionAriaLabel}>{p.actionLabel}</button>
+  ),
+}));
+
 import ExpiringDocumentsPage from './ExpiringDocuments';
 
 const row = (over: Record<string, unknown> = {}) => ({
@@ -144,6 +152,61 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
     h.q.isError = true;
     renderPage();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});
+
+describe('Task column (#3850)', () => {
+  beforeEach(() => { h.subjectError = false; h.subjectMissing = false; h.subjectPending = false; h.mayEdit = true; h.q = { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; });
+  const withTask = { task_id: 't1', task_name: 'Renew Work permit · Person One', task_status: 'In Progress', task_assignee_name: 'Officer One', task_end_date: '2026-12-20' };
+
+  it('a row with no open task offers one create button, named for the document, and no link', () => {
+    h.q.data = [row({ days_left: 4 })];
+    renderPage();
+    const b = screen.getByRole('button', { name: 'Create task to renew Work permit of Person One' });
+    expect(b).toHaveTextContent('Create task');
+    expect(b).toHaveAttribute('data-type', 'expiry_document');
+    expect(b).toHaveAttribute('data-record', 'd1');
+    expect(b).toHaveAttribute('data-name', 'Renew Work permit · Person One');
+    expect(b).toHaveAttribute('data-lookup', 'false');
+    expect(screen.queryByRole('link', { name: /Open task/ })).toBeNull();
+  });
+
+  it('the end date defaults to the expiry date, and to today when already expired', () => {
+    h.q.data = [row({ id: 'due', days_left: 4, expires_on: '2026-12-20' }), row({ id: 'gone', days_left: -3, expires_on: '2026-12-10' })];
+    renderPage();
+    const ends = screen.getAllByTestId('follow-up').map((b) => b.getAttribute('data-end'));
+    expect(ends).toContain('2026-12-20');
+    expect(ends).toContain('2026-12-13');
+  });
+
+  it('a row with an open task shows its status, assignee and end date as a link, and no create button', () => {
+    h.q.data = [row(withTask)];
+    renderPage();
+    const link = screen.getByRole('link', { name: 'Open task: Renew Work permit · Person One' });
+    expect(link).toHaveAttribute('href', '/tasks/t1');
+    expect(screen.getByText('In progress')).toBeInTheDocument();
+    expect(screen.getByText(/Officer One/)).toBeInTheDocument();
+    expect(screen.queryByTestId('follow-up')).toBeNull();
+  });
+
+  it('a row whose last task is Done (no open task in the read) offers the button again', () => {
+    h.q.data = [row({ task_id: null, task_status: null })];
+    renderPage();
+    expect(screen.getByTestId('follow-up')).toBeInTheDocument();
+  });
+
+  it('without the right to create a task there is no button, but an existing task still shows as a link', () => {
+    h.mayEdit = false;
+    h.q.data = [row(), row({ id: 'd2', subject_name: 'Person Two', ...withTask })];
+    renderPage();
+    expect(screen.queryByTestId('follow-up')).toBeNull();
+    expect(screen.getByRole('link', { name: /Open task:/ })).toBeInTheDocument();
+  });
+
+  it('draws no Task column when nothing expires', () => {
+    h.q.data = [];
+    renderPage();
+    expect(screen.queryByRole('columnheader', { name: 'Task' })).toBeNull();
   });
 });
 

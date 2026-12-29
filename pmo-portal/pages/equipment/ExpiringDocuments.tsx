@@ -7,6 +7,8 @@ import { cn } from '@/src/lib/ui/cn';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
+import { openTaskPath } from '@/src/components/tasks/recordPaths';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -18,6 +20,12 @@ import RecordRenewalAction from './RecordRenewalAction';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 import { type Column } from '@/src/components/templates/table';
+
+const DAY_MS = 86_400_000;
+/** The default end date of a follow-up task: the expiry date, or today when the document has already expired.
+ *  Today comes from the row's own days left, so it is the organisation's day and no second clock is read. */
+const taskEndDate = (d: ExpiringDocumentRow): string =>
+  d.days_left < 0 ? new Date(Date.parse(`${d.expires_on}T00:00:00Z`) - d.days_left * DAY_MS).toISOString().slice(0, 10) : d.expires_on;
 
 /** The loading panel sits below a long list. Plain focus would scroll the list to its end while the form opens on top. */
 const focusInPlace = (el: HTMLButtonElement | null) => el?.focus({ preventScroll: true });
@@ -94,6 +102,18 @@ const ExpiringDocumentsPage: React.FC = () => {
     { key: 'left', header: t('equipment:expiry.left', 'Days left'), align: 'num',
       cell: (d) => <span className={cn('whitespace-nowrap tabular-nums', d.id === mostUrgent?.id && 'text-destructive-text')}>
         {d.days_left < 0 ? t('equipment:expiry.expired', 'Expired {{count}} days ago', { count: -d.days_left }) : d.days_left}</span> },
+    { key: 'task', header: t('equipment:expiry.task', 'Task'),
+      cell: (d) => d.task_id
+        ? <Link to={openTaskPath({ id: d.task_id })} className="flex flex-col gap-0.5 no-underline"
+            aria-label={t('equipment:expiry.openTask', 'Open task: {{name}}', { name: d.task_name ?? '' })}>
+            <span><StatusPill record="task" state={d.task_status ?? 'To Do'} /></span>
+            <span className="text-muted-foreground">{[d.task_assignee_name, d.task_end_date ? formatDay(d.task_end_date) : null].filter(Boolean).join(' · ')}</span>
+          </Link>
+        : <FollowUpTaskButton type="expiry_document" recordId={d.id} projectId={null} lookup={false}
+            defaultName={t('equipment:expiry.taskName', 'Renew {{type}} · {{subject}}', { type: d.type_name, subject: d.subject_name })}
+            choose={{ endDate: taskEndDate(d) }}
+            actionLabel={t('equipment:expiry.createTask', 'Create task')}
+            actionAriaLabel={t('equipment:expiry.createTaskLabel', 'Create task to renew {{type}} of {{name}}', { type: d.type_name, name: d.subject_name })} /> },
     { key: 'where', header: t('equipment:expiry.location', 'Kept at'), cell: (d) => (d.location_note ? <span>{d.location_note}</span> : null) },
     { key: 'actions', kind: 'actions', header: <span className="sr-only">{t('equipment:expiryEdit.actions', 'Actions')}</span>,
       cell: (d) => mayRenew(d)
