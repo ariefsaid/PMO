@@ -14,8 +14,8 @@ import { formatQuantity, formatStockValue } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 /**
- * Material completion of one work order (1124d): per material what was issued, returned, moved in and out, the counted difference and the balance,
- * with totals. Read-only, one database read that also carries the issued-ahead-of-progress warning above it (#3344); print it to PDF and attach it
+ * Material completion of one work order (1124d), read as one sum (#3848): issued, minus used, plus returned, plus or minus the count difference,
+ * equals left, with totals. Moves are not part of the sum, so they stand under the material name. Read-only, one database read that also carries the issued-ahead-of-progress warning above it (#3344); print it to PDF and attach it
  * to the close-out item as its document. Cost figures show only when the database sent them (roles without cost access never receive them).
  */
 const WorkOrderMaterialCompletion: React.FC = () => {
@@ -64,16 +64,23 @@ const WorkOrderMaterialCompletion: React.FC = () => {
   const num = (v: string) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(v, loc)}</span>;
   const money = (v: string | undefined) => (v === undefined ? '' : <span className="whitespace-nowrap tabular-nums">{formatStockValue(v, currency, loc)}</span>);
   const title = t('materialCompletion.title');
+  // The sign stays on the line of its word, so a wrapped header still reads as a step of the sum.
+  const step = (sign: string, key: string) => `${sign}\u00a0${t(`materialCompletion.${key}`)}`;
+  const unitAndMoves = (r: Pick<MaterialCompletionRow, 'unitCode' | 'movedIn' | 'movedOut'>) => (
+    <span className="block text-sm font-normal text-muted-foreground">
+      {[r.unitCode,
+        Number(r.movedIn) !== 0 && `${t('materialCompletion.movedIn')} ${formatQuantity(r.movedIn, loc)}`,
+        Number(r.movedOut) !== 0 && `${t('materialCompletion.movedOut')} ${formatQuantity(r.movedOut, loc)}`,
+      ].filter(Boolean).join(' · ')}
+    </span>
+  );
   const columns: PrintTableColumn<MaterialCompletionRow>[] = [
-    { key: 'item', header: t('materialCompletion.item'), render: (r) => <span><span className="font-mono font-medium">{r.itemCode}</span> {r.itemName}</span> },
-    { key: 'unit', header: t('materialCompletion.unit'), width: '60px', render: (r) => <span className="text-muted-foreground">{r.unitCode}</span> },
+    { key: 'item', header: t('materialCompletion.item'), render: (r) => <span><span className="font-mono font-medium">{r.itemCode}</span> {r.itemName}{unitAndMoves(r)}</span> },
     { key: 'issued', header: t('materialCompletion.issued'), align: 'right', render: (r) => num(r.issued) },
-    { key: 'used', header: t('materialCompletion.used'), align: 'right', render: (r) => num(r.used) },
-    { key: 'returned', header: t('materialCompletion.returned'), align: 'right', render: (r) => num(r.returned) },
-    { key: 'movedIn', header: t('materialCompletion.movedIn'), align: 'right', render: (r) => num(r.movedIn) },
-    { key: 'movedOut', header: t('materialCompletion.movedOut'), align: 'right', render: (r) => num(r.movedOut) },
-    { key: 'counted', header: t('materialCompletion.counted'), align: 'right', render: (r) => num(r.countedDifference) },
-    { key: 'balance', header: t('materialCompletion.balance'), align: 'right', render: (r) => <span className="font-semibold">{num(r.balance)}</span> },
+    { key: 'used', header: step('−', 'used'), align: 'right', render: (r) => num(r.used) },
+    { key: 'returned', header: step('+', 'returned'), align: 'right', render: (r) => num(r.returned) },
+    { key: 'counted', header: step('±', 'counted'), align: 'right', render: (r) => num(r.countedDifference) },
+    { key: 'balance', header: step('=', 'balance'), align: 'right', render: (r) => <span className="font-semibold">{num(r.balance)}</span> },
     ...(showValue ? [
       { key: 'issuedValue', header: t('materialCompletion.issuedValue'), align: 'right' as const, render: (r: MaterialCompletionRow) => money(r.issuedValue) },
       { key: 'balanceValue', header: t('materialCompletion.balanceValue'), align: 'right' as const, render: (r: MaterialCompletionRow) => money(r.balanceValue) },
@@ -89,26 +96,27 @@ const WorkOrderMaterialCompletion: React.FC = () => {
           banner={<div className="print:hidden"><MaterialProgressBanner progress={data.progress} /></div>}
         >
         <div className="p-3 print:p-0">
-        <PrintDocument>
+        {/* Wide enough for every column at 1280 with the menu open. */}
+        <PrintDocument className="max-w-5xl! print:max-w-none!">
           <PrintHeader orgName={orgName} documentTitle={title} documentNumber={row.wo_number ?? ''} metaItems={[
             { label: t('materialCompletion.workOrder'), value: row.title ?? '' },
           ]} />
           {data.rows.length === 0
             ? <p className="py-6 text-sm text-muted-foreground">{t('materialCompletion.empty')}</p>
             : <PrintTable<MaterialCompletionRow> columns={columns} data={data.rows} keyExtractor={(r) => r.itemId}
+              className="[&_td]:px-2 [&_th]:px-2"
+              rowNote={(r) => (Number(r.balance) < 0 ? t('materialCompletion.negativeLeft') : null)}
               footer={<>
                 {data.totals.map((x, i) => (
                   <tr key={x.unitCode} className="break-inside-avoid" data-testid="material-completion-total">
-                    <th scope="row" className="py-2 px-3 text-left text-sm font-semibold">{i === 0 ? t('materialCompletion.totals') : ''}</th>
-                    <td className="py-2 px-3 text-sm text-muted-foreground">{x.unitCode}</td>
+                    <th scope="row" className="py-2 px-3 text-left text-sm font-semibold">{i === 0 ? t('materialCompletion.totals') : ''}{unitAndMoves(x)}</th>
                     <td className="py-2 px-3 text-sm text-right">{num(x.issued)}</td><td className="py-2 px-3 text-sm text-right">{num(x.used)}</td><td className="py-2 px-3 text-sm text-right">{num(x.returned)}</td>
-                    <td className="py-2 px-3 text-sm text-right">{num(x.movedIn)}</td><td className="py-2 px-3 text-sm text-right">{num(x.movedOut)}</td>
                     <td className="py-2 px-3 text-sm text-right">{num(x.countedDifference)}</td><td className="py-2 px-3 text-sm text-right font-semibold">{num(x.balance)}</td>
                     {showValue && <><td /><td /></>}
                   </tr>))}
                 {data.valueTotals && (
                   <tr className="border-t border-border break-inside-avoid" data-testid="material-completion-value-totals">
-                    <th scope="row" colSpan={9} className="py-2 px-3 text-left text-sm font-semibold">{t('materialCompletion.valueTotal')}</th>
+                    <th scope="row" colSpan={6} className="py-2 px-3 text-left text-sm font-semibold">{t('materialCompletion.valueTotal')}</th>
                     <td className="py-2 px-3 text-sm text-right font-semibold">{money(data.valueTotals.issued)}</td>
                     <td className="py-2 px-3 text-sm text-right font-semibold">{money(data.valueTotals.balance)}</td>
                   </tr>)}
