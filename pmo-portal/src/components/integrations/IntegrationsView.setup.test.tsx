@@ -228,6 +228,8 @@ describe('ERP domain setup actions', () => {
     erpSetup.getErpSetup.mockRejectedValueOnce(new Error('private checklist detail'));
     wrapWithRole('Admin',<IntegrationsView/>);
     const unavailable=await screen.findByText('ERP setup unavailable');
+    // The ghost button's 8px inset and 1px clear border hang outside, so the word starts on the text edge.
+    expect(within(unavailable.closest('[role=status]') as HTMLElement).getByRole('button',{name:'Retry'})).toHaveClass('px-2','-ml-2.25');
     expect(within(unavailable.closest('section')!).getByRole('link',{name:'Open accounting setup'})).toHaveAttribute('href','/administration/accounting#budget-account-map');
     fireEvent.click(within(unavailable.closest('section')!).getByRole('button',{name:'Retry'}));
     expect(await screen.findByRole('button',{name:'Choose information to keep updated'})).toBeInTheDocument();
