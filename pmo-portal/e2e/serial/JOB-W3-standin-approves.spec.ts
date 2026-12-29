@@ -1,14 +1,20 @@
-// @e2e-isolation: serial — sets the org-wide material-request approval chain (an engineer step, then construction) and a stand-in, which every material-request journey reads; both are cleared after each run.
+// @e2e-isolation: serial — sets the org-wide material-request approval chain (an engineer step, then construction) and a stand-in, which every material-request journey reads; the prior chain is put back and the stand-ins are cleared after each run.
 /** JOB-W3 — three approvers and a stand-in: a request waits on its engineer step, the person the engineer named as stand-in approves it, the
  *  request moves on to construction, and the history shows the stand-in approved for the engineer. */
 import { test, expect } from '@playwright/test';
-import { need, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
+import { need, ORG_ID, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { inDays, orgToday } from '../support/jobJourney';
 import { clearStandIns, mrqSetup, submittedRequest } from '../support/mrqJobFixture';
+import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
 import { roleJobUser } from '../support/roleJobUser';
 import { userClient } from '../support/stockFixture';
 
 test.setTimeout(180_000);
+
+// The chain is org-wide and its Engineer-level step gives every Engineer the Approvals inbox (#3336): put the prior chain back, an empty one too.
+let restoreChain: (() => Promise<void>) | undefined;
+test.beforeEach(async () => { restoreChain = await captureMaterialRequestApproval(await userClient('admin@acme.test'), ORG_ID); });
+test.afterEach(async () => { await restoreChain?.(); restoreChain = undefined; });
 
 test.afterEach(async () => { await clearStandIns(await userClient('admin@acme.test')); });
 

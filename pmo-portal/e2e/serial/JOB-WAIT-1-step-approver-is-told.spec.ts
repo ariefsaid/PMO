@@ -1,11 +1,19 @@
-// @e2e-isolation: serial — replaces the organisation's material-request approval chain for the run (an org-global singleton) and puts it back in finally.
+// @e2e-isolation: serial — replaces the organisation's material-request approval chain for the run (an org-global singleton) and puts it back in afterEach.
 // JOB-WAIT-1 (step-1 approver of a material request): what waits for me is on my home, in my menu with a count, and in the approvals inbox, and they are the same number.
 import { test, expect } from '@playwright/test';
 import { signIn } from '../helpers';
+import { userClient } from '../support/stockFixture';
+import { ORG_ID } from '../support/jobFixtures';
+import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
 import { submittedOverPlanRequest, type WaitingFixture } from '../support/waitingFixture';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 test.setTimeout(180_000);
+
+// The chain is org-wide and its Engineer-level step gives every Engineer the Approvals inbox (#3336): put the prior chain back, an empty one too.
+let restoreChain: (() => Promise<void>) | undefined;
+test.beforeEach(async () => { restoreChain = await captureMaterialRequestApproval(await userClient('admin@acme.test'), ORG_ID); });
+test.afterEach(async () => { await restoreChain?.(); restoreChain = undefined; });
 
 test('JOB-WAIT-1 an Engineer who approves the first step finds the request on their home, in the menu with a count, and in the inbox', async ({ page }) => {
   let fx: WaitingFixture | null = null;

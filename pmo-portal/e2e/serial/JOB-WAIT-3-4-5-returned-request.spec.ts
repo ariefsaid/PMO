@@ -1,14 +1,21 @@
-// @e2e-isolation: serial — replaces the organisation's material-request approval chain for the run (an org-global singleton) and puts it back in finally.
+// @e2e-isolation: serial — replaces the organisation's material-request approval chain for the run (an org-global singleton) and puts it back in afterEach.
 // JOB-WAIT-3 / JOB-WAIT-4 / JOB-WAIT-5 (the person who made a request): it says who it waits for; when it is returned they are told with the reason;
 // and when they open it again the over-plan reason they typed is there beside the reason it came back.
 // JOB-WAIT-3 also reads the seeded prior-week Submitted timesheet as its requester (read-only) to prove the same sentence names the actual eligible actor/role.
 import { test, expect } from '@playwright/test';
 import { signIn } from '../helpers';
 import { userClient } from '../support/stockFixture';
+import { ORG_ID } from '../support/jobFixtures';
+import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
 import { submittedOverPlanRequest, type WaitingFixture } from '../support/waitingFixture';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 test.setTimeout(240_000);
+
+// The chain is org-wide and decides who has the Approvals inbox (#3336): put the prior chain back, an empty one too.
+let restoreChain: (() => Promise<void>) | undefined;
+test.beforeEach(async () => { restoreChain = await captureMaterialRequestApproval(await userClient('admin@acme.test'), ORG_ID); });
+test.afterEach(async () => { await restoreChain?.(); restoreChain = undefined; });
 
 test('JOB-WAIT-3/4/5 a request names who it waits for, a return tells the requester why, and editing it keeps what was typed', async ({ page }) => {
   let fx: WaitingFixture | null = null;
