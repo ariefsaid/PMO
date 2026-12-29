@@ -44449,6 +44449,16 @@
     },
     {
       "schema": "public",
+      "name": "capture_revision_witness",
+      "arguments": "p_org uuid, p_revision text",
+      "argumentNames": [
+        "p_org",
+        "p_revision"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "capture_source_evidence",
       "arguments": "p_org uuid, p_binding uuid, p_source_ids uuid[]",
       "argumentNames": [
@@ -56647,11 +56657,13 @@
     {
       "schema": "public",
       "name": "purchase_capture_ledger_page",
-      "arguments": "p_cursor uuid DEFAULT NULL::uuid, p_limit integer DEFAULT 500, p_project_id uuid DEFAULT NULL::uuid",
+      "arguments": "p_cursor uuid DEFAULT NULL::uuid, p_limit integer DEFAULT 500, p_project_id uuid DEFAULT NULL::uuid, p_revision text DEFAULT NULL::text, p_witness text DEFAULT NULL::text",
       "argumentNames": [
         "p_cursor",
         "p_limit",
-        "p_project_id"
+        "p_project_id",
+        "p_revision",
+        "p_witness"
       ],
       "execute": true
     },

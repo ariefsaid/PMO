@@ -32543,6 +32543,10 @@ export type Database = {
         Returns: Json
       }
       capture_revision: { Args: { p_org: string }; Returns: string }
+      capture_revision_witness: {
+        Args: { p_org: string; p_revision: string }
+        Returns: string
+      }
       capture_source_evidence: {
         Args: { p_binding: string; p_org: string; p_source_ids: string[] }
         Returns: Json
@@ -39019,7 +39023,13 @@ export type Database = {
       }
       purchase_capture_feed_health: { Args: never; Returns: Json }
       purchase_capture_ledger_page: {
-        Args: { p_cursor?: string; p_limit?: number; p_project_id?: string }
+        Args: {
+          p_cursor?: string
+          p_limit?: number
+          p_project_id?: string
+          p_revision?: string
+          p_witness?: string
+        }
         Returns: Json
       }
       purchase_capture_source_page: {
