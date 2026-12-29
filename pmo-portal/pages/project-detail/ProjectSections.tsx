@@ -14,6 +14,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { seesEveryProjectBudget } from '@/src/auth/policy';
 import { usePermission } from '@/src/auth/usePermission';
 import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
@@ -43,7 +44,7 @@ function useLens(): Lens {
   const { realRole } = useEffectiveRole();
   // A Project Manager on a project not their own reads it like a role with no money (DD-R1125-14).
   if (!React.useContext(ProjectMoneyScopeContext)) return 'delivery';
-  if (realRole === 'Admin' || realRole === 'Executive' || realRole === 'Finance') return 'money';
+  if (seesEveryProjectBudget(realRole)) return 'money';
   if (realRole === 'Project Manager') return 'money';
   return 'delivery';
 }
