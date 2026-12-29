@@ -55,6 +55,7 @@
     "required": "This is required.",
     "ruleLegend": "Rule",
     "save": "Save rule",
+    "splitRestates": "This change also applies to past months, back to the date the rule applies from. To change only future cost, keep this split, use End rule, and add a new rule that starts the day after.",
     "targetsLegend": "Goes to",
     "to": "Applies until (optional)",
     "total": "Percentages must total 100.",
@@ -78,6 +79,9 @@
     "party": "party {{name}}",
     "range": "{{from}} to {{to}}",
     "targets": "Goes to",
+    "tie": "\"{{first}}\" and \"{{second}}\" match the same account ({{account}}) with an equal score. Only one of them applies there. Narrow one of them by cost centre or party, or change the dates.",
+    "tieMark": "Overlaps",
+    "tieUnchecked": "This rule could not be checked for overlap with other rules.",
     "version": "Version"
   },
   "preview": {

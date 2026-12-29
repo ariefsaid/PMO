@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const rpc = vi.hoisted(() => vi.fn());
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc } }));
+const { rpc, from } = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc, from } }));
 
 import {
   endCostAttributionRule,
   listCostAttributionRules,
+  listRuleAccounts,
   previewCostAttribution,
   saveCostAttributionRule,
 } from './costAttribution';
@@ -46,5 +47,21 @@ describe('costAttribution repository (#1271, AC-7)', () => {
     expect(rpc).toHaveBeenCalledWith('end_cost_attribution_rule', {
       p_rule_key: 'k', p_effective_to: '2025-06-30', p_expected_version: 2,
     });
+  });
+
+  it('reads the whole account tree in pages, past the row cap (#1362)', async () => {
+    const all = Array.from({ length: 1001 }, (_, i) => ({ id: String(i).padStart(5, '0'), company: 'C', erp_name: `A${i}`, is_group: false, lft: i, rgt: i }));
+    from.mockImplementation(() => {
+      let after = '';
+      const page = {
+        select: () => page,
+        order: () => page,
+        gt: (_column: string, id: string) => { after = id; return page; },
+        limit: async (n: number) => ({ data: all.filter((row) => row.id > after).slice(0, n), error: null }),
+      };
+      return page;
+    });
+    expect(await listRuleAccounts()).toEqual(all);
+    expect(from).toHaveBeenCalledWith('erp_account_mirror');
   });
 });

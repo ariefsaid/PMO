@@ -8,6 +8,7 @@
  */
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
+import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Json } from '@/src/lib/supabase/database.types';
 
 export interface CostAttributionTarget {
@@ -62,6 +63,16 @@ export interface CostAttributionPreviewRow {
   line_count: number;
 }
 
+/** One account or group of the ERP account tree as last synced; a group holds every account inside its `lft`–`rgt`. */
+export interface RuleAccount {
+  id: string;
+  company: string;
+  erp_name: string;
+  is_group: boolean;
+  lft: number;
+  rgt: number;
+}
+
 async function call<T>(operation: () => PromiseLike<{ data: T | null; error: unknown }>): Promise<T | null> {
   const { data, error } = await operation();
   if (error) throw toAppError(error);
@@ -81,6 +92,14 @@ export async function listCostAttributionRules(): Promise<CostAttributionRule[]>
   // the current rules); the flag is now stated literally instead of pretending to be a supported mode.
   const rows = await call(() => supabase.rpc('list_cost_attribution_rules', { p_include_history: false }));
   return (rows ?? []).map((row) => ({ ...row, targets: readTargets(row.targets) }));
+}
+
+/** The account tree the rules match against (#1362). RLS returns it to Admin, Finance and Executive; others get no rows. */
+export function listRuleAccounts(): Promise<RuleAccount[]> {
+  return fetchAllRowsByKeyset<RuleAccount>((afterId, limit) => {
+    const page = supabase.from('erp_account_mirror').select('id,company,erp_name,is_group,lft,rgt').order('id', { ascending: true });
+    return (afterId === null ? page : page.gt('id', afterId)).limit(limit);
+  });
 }
 
 export async function previewCostAttribution(draft: CostAttributionDraft): Promise<CostAttributionPreviewRow[]> {
