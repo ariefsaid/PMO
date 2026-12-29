@@ -664,19 +664,11 @@
   },
   "procurementBulk": {
     "approveN": "Approve {{count}}",
-    "clear": "Clear",
     "confirmDescription": "Each purchase is approved separately. If one cannot be approved, the others can still be completed.",
     "confirmMore": "{{count}} more selected",
     "confirmTitleMany": "Approve {{count}} purchase requests?",
     "confirmTitleOne": "Approve 1 purchase request?",
-    "groupLabel": "Bulk approve purchases",
     "rowSelect": "Select {{title}}",
-    "scopeAll": "All {{count}} purchase requests in this queue can be approved.",
-    "scopeOne": "The 1 purchase request in this queue can be approved.",
-    "scopeSome": "{{eligible}} of {{total}} purchase requests in this queue can be approved.",
-    "select": "Select purchases",
-    "selectAll": "Select all purchase requests",
-    "selectedCount": "{{count}} selected",
     "toast": {
       "allOk": {
         "detail": "{{count}} approved",
@@ -707,11 +699,13 @@
         "po_has_submitted_bill": "This purchase order has a submitted bill in the ERP.",
         "revision_not_issued": "This purchase order revision has not been issued yet.",
         "po_not_found": "The purchase order could not be found.",
-        "below-received": "Quantity cannot be reduced below the quantity already received or billed."
+        "below-received": "Quantity cannot be reduced below the quantity already received or billed.",
+        "ledger-date": "Posted in the ledger on {{ledger}}, not {{sent}}."
       },
       "next": {
         "pending": "Odoo has not confirmed it yet. PMO checks again by itself; there is nothing to do.",
         "held": "PMO cannot tell whether Odoo already made it. An Admin or Finance user checks Odoo and decides.",
+        "ledger-date": "Odoo already has it, so do not record it again. An Admin or Finance user checks the date in Odoo and decides.",
         "attention": "Odoo shows a different total than PMO sent. Check the bill in Odoo before paying it.",
         "approval": "An approver in Odoo has to approve the order. Nothing to do in PMO.",
         "refused": "Check what you entered, then record it again."

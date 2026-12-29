@@ -20,6 +20,7 @@ import { AppError } from '../../appError.ts';
 import { mirrorMoney } from '../erpnext/moneyShape.ts';
 import type { OdooCall } from './client.ts';
 import { ODOO_TIER, toAdapterError } from './connectAdapter.ts';
+import { dayOf, holdOnClosedBillDate, holdOnOtherLedgerDate, paymentLedgerDate } from './ledgerDate.ts';
 import { externalIdentifier, odooExternalRef, parseOdooExternalRef } from './purchase/anchors.ts';
 import { nextStep } from './purchase/nextStep.ts';
 import { poReviseRecoveryDecision, purchaseOrderReviseKey } from '../purchaseOrderRevise.ts';
@@ -349,8 +350,8 @@ async function pushReceipt(deps: OdooProcurementDeps, command: AdapterCommand): 
 
 export const billKey = (record: PmoRecord): string => `bill:${record.id}`;
 
-interface BillRow { name: string; state: string; move_type: string; amount_total?: number | string; amount_residual?: number | string; ref?: unknown; invoice_date?: unknown; currency_id?: unknown; write_date: string }
-const BILL_FIELDS = ['name', 'state', 'move_type', 'amount_total', 'amount_residual', 'ref', 'invoice_date', 'currency_id', 'write_date'];
+interface BillRow { name: string; state: string; move_type: string; amount_total?: number | string; amount_residual?: number | string; ref?: unknown; invoice_date?: unknown; date?: unknown; company_id?: unknown; currency_id?: unknown; write_date: string }
+const BILL_FIELDS = ['name', 'state', 'move_type', 'amount_total', 'amount_residual', 'ref', 'invoice_date', 'date', 'company_id', 'currency_id', 'write_date'];
 
 const readBill = async (call: OdooCall, id: number): Promise<BillRow> =>
   (await call<BillRow[]>('account.move', 'read', { ids: [id], fields: BILL_FIELDS }))[0] ?? refuse('bill-missing');
@@ -367,7 +368,9 @@ async function settleBill(call: OdooCall, id: number, record: PmoRecord, expect:
   }
   if (step !== 'adopt') return refuse(`bill-${move.state}`);
   const taxLines = await call<Array<{ balance?: number | string }>>('account.move.line', 'search_read', { domain: [['move_id', '=', id], ['tax_line_id', '!=', false]], fields: ['balance'] });
-  const productLines = await call<Array<{ analytic_distribution?: unknown }>>('account.move.line', 'search_read', { domain: [['move_id', '=', id], ['display_type', '=', 'product']], fields: ['analytic_distribution'] });
+  const productLines = await call<Array<{ analytic_distribution?: unknown; tax_ids?: unknown }>>('account.move.line', 'search_read', { domain: [['move_id', '=', id], ['display_type', '=', 'product']], fields: ['analytic_distribution', 'tax_ids'] });
+  const taxed = taxLines.length > 0 || productLines.some((line) => Array.isArray(line.tax_ids) && line.tax_ids.length > 0);
+  await holdOnClosedBillDate(call, dayOf(record.invoiceDate) ?? dayOf(move.invoice_date), move, taxed);
   return { externalRecordId: odooExternalRef(ANCHORED_MODEL.bill, id), canonical: readBackBill(String(record.id), { move, taxLines, productLines }, expect) };
 }
 
@@ -419,8 +422,8 @@ export interface PaymentFacts {
   companyCurrencyId: number;
 }
 
-interface PaymentRow { name: string; state: string; payment_type: string; partner_type: string; amount: number | string; move_id: unknown; reconciled_bill_ids?: unknown; write_date: string }
-const PAYMENT_FIELDS = ['name', 'state', 'payment_type', 'partner_type', 'amount', 'move_id', 'reconciled_bill_ids', 'write_date'];
+interface PaymentRow { name: string; state: string; payment_type: string; partner_type: string; amount: number | string; date?: unknown; move_id: unknown; reconciled_bill_ids?: unknown; write_date: string }
+const PAYMENT_FIELDS = ['name', 'state', 'payment_type', 'partner_type', 'amount', 'date', 'move_id', 'reconciled_bill_ids', 'write_date'];
 
 const readPayment = async (call: OdooCall, id: number): Promise<PaymentRow> =>
   (await call<PaymentRow[]>(PAYMENT_MODEL, 'read', { ids: [id], fields: PAYMENT_FIELDS }))[0] ?? refuse('payment-missing');
@@ -467,9 +470,10 @@ const paymentObserved = (p: PaymentRow, billId: number): string =>
 /**
  * Complete the payment Odoo already holds: post a draft, reconcile a posted one, adopt a reconciled one, hold anything else; then
  * read it and its bill back. Never creates. A payment that is not an outbound supplier payment of the entered amount is not ours to
- * adopt (the anchor is a memo anyone can edit), so it is refused before it is touched.
+ * adopt (the anchor is a memo anyone can edit), so it is refused before it is touched. A ledger date other than the one sent holds the
+ * command (#2290), judged once the payment is whole in Odoo; `dateAccepted`: a person has named this very payment.
  */
-async function settlePayment(call: OdooCall, id: number, record: PmoRecord, billRef: string): Promise<CommandResult> {
+async function settlePayment(call: OdooCall, id: number, record: PmoRecord, billRef: string, dateAccepted = false): Promise<CommandResult> {
   const billId = parseOdooExternalRef(ANCHORED_MODEL.bill, billRef) ?? refuse('payment-bill-required');
   let payment = await readPayment(call, id);
   if (payment.payment_type !== 'outbound' || payment.partner_type !== 'supplier') refuse('payment-not-outbound');
@@ -477,11 +481,13 @@ async function settlePayment(call: OdooCall, id: number, record: PmoRecord, bill
   for (let transitions = 0; transitions < 3; transitions++) {
     const step = nextStep('payment', { state: paymentObserved(payment, billId), anchor: 'ours' });
     if (step === 'adopt') {
+      const ledgerDate = await paymentLedgerDate(call, payment);
+      if (!dateAccepted) holdOnOtherLedgerDate(dayOf(record.date), ledgerDate);
       const [bill] = await call<Array<{ amount_residual: number | string }>>('account.move', 'read', { ids: [billId], fields: ['amount_residual'] });
       return {
         externalRecordId: odooExternalRef(PAYMENT_MODEL, id),
         canonical: {
-          id: String(record.id), pay_number: payment.name, reference_number: null, amount: mirrorMoney(payment.amount),
+          id: String(record.id), pay_number: payment.name, reference_number: null, ...(ledgerDate ? { odoo_ledger_date: ledgerDate } : {}), amount: mirrorMoney(payment.amount),
           erp_docstatus: 1, erp_modified: payment.write_date, erp_amended_from: null,
           odoo_bill_residual: bill ? mirrorMoney(bill.amount_residual) : null,   // Odoo's, for the sweep and the screens; the bill mirror is the feed's (P7)
         },
@@ -516,7 +522,7 @@ export async function recoverPayment(
     }
     const billId = parseOdooExternalRef(ANCHORED_MODEL.bill, billRef) ?? refuse('payment-bill-required');
     if (!reconciledBills(await readPayment(call, id)).includes(billId)) refuse('adopted-payment-not-reconciled');
-    return settlePayment(call, id, record, billRef);
+    return settlePayment(call, id, record, billRef, true);
   }
   // A person confirmed nothing exists in Odoo: look for our exact memo only, never a look-alike.
   const hit = await probeOdooByAnchor(call, 'payment', paymentKey(record), resolution?.absentConfirmed ? undefined : composite);

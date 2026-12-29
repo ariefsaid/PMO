@@ -9,6 +9,7 @@ import { Card } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
 import { KPITileError } from '@/src/components/blocks/figures/KPITile';
 import { usePermission } from '@/src/auth/usePermission';
+import { APPROVER_ROLES } from '@/src/auth/policy';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useTimesheetsAwaitingApproval, useReopenableApprovedTimesheets } from '@/src/hooks/useTimesheetApproval';
 import { useAuth } from '@/src/auth/useAuth';
@@ -258,7 +259,7 @@ const ApprovalsPageBody: React.FC = () => {
 
   const canApproveProcurement = may('transition', 'procurement');
   const hasTimesheetRole = may('transition', 'approval');
-  const canApproveExpenses = ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole ?? '');
+  const canApproveExpenses = Boolean(realRole && APPROVER_ROLES.includes(realRole));
   const canApproveInvoices = may('approve', 'salesInvoice');
 
   const procQuery = useProcurements({ status: 'Requested', enabled: canApproveProcurement });

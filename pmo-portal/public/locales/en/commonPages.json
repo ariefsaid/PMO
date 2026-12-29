@@ -1140,13 +1140,6 @@
     "projectDetailsAndActions": "Project details and actions",
     "overdueTargetDateWithYear": "Target {{date}}, {{year}}"
   },
-  "uxs18": {
-    "bulk": {
-      "scopeAll": "All {{count}} timesheets in this queue can be approved together.",
-      "scopeOne": "The 1 timesheet in this queue can be approved.",
-      "scopeSome": "{{eligible}} of {{total}} timesheets in this queue can be approved together."
-    }
-  },
   "uxs31": {
     "projectNumberPattern": {
       "preview": "Preview:",

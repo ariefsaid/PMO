@@ -1180,8 +1180,6 @@
     "pages/timesheets/TimesheetWeekActions.test.tsx": 724,
     "pages/timesheets/__tests__/ApprovalsQueue.classify.test.tsx": 1466,
     "pages/timesheets/__tests__/ApprovalsQueue.decisions.test.tsx": 4077,
-    "pages/timesheets/__tests__/ApprovalsQueue.disclosure.test.tsx": 491,
-    "pages/timesheets/__tests__/ApprovalsQueue.expand-bulk.test.tsx": 2853,
     "pages/timesheets/__tests__/ApprovalsQueue.loading.test.tsx": 471,
     "pages/timesheets/__tests__/ApprovalsQueue.projectLink.test.tsx": 631,
     "pages/timesheets/__tests__/ApprovalsQueue.rbac.test.tsx": 236,
