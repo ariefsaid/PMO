@@ -76,7 +76,7 @@ test('JOB-3201 a session that ended while the person was away goes to sign-in, a
       const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k))!;
       return JSON.parse(localStorage.getItem(key)!).access_token as string;
     });
-    ok('end the session elsewhere', { ...(await service.auth.admin.signOut(token, 'global')), data: null });
+    expect((await service.auth.admin.signOut(token, 'global')).error).toBeNull();
     await page.context().setOffline(false);
     await expect(page).toHaveURL(/\/login$/, { timeout: 20_000 });
     expect(await page.evaluate((key) => localStorage.getItem(key), COPY)).toBeNull();
