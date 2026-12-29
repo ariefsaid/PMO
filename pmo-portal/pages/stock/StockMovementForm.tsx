@@ -80,6 +80,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const twoStep = useIsTwoStep(); // #2690: a two-step organisation sends a transfer instead of posting it
 
   const warehouses = useStockWarehouses(false);
+  const everyWarehouse = useStockWarehouses(true); // the same read, archived kept: material may have been issued from one since archived
   const items = useStockItems(false);
   const units = useStockUnits(true);
   // Only a receipt prices its lines (a zero-cost tag fixes the cost), and only an issue or a return picks a project.
@@ -246,6 +247,11 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
     if (input) setConfirming(true); else focusFirstInvalid();
   }
   const placeName = (id: string) => { const w = (warehouses.data ?? []).find((x) => x.id === id); return w ? `${w.name} · ${w.code}` : ''; };
+  // #2656: a return follows the warehouse its material was issued from; when the two differ, the form and the confirm dialog say so.
+  const sourceOf = (l: LineState) => pickedSources[l.sourceLineId] ?? (chosenSources.data ?? []).find((r) => r.id === l.sourceLineId);
+  const otherSources = kind === 'return' && warehouseId ? [...new Set(lines.map((l) => sourceOf(l)?.document.warehouse_id).filter((id): id is string => Boolean(id) && id !== warehouseId))] : [];
+  const issuedFrom = (id: string) => { const w = (everyWarehouse.data ?? []).find((x) => x.id === id); return w ? `${w.name} · ${w.code}` : t('warehouseField.unlisted', 'Location not in this list'); };
+  const warehouseDiffers = otherSources.length ? t('form.returnWarehouseDiffers', { from: otherSources.map(issuedFrom).join(', '), to: issuedFrom(warehouseId) }) : null;
   const summary = lines.map((l) => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
     const check = needsCheck(l) ? ` (${t('quality.summary', { passed: typedQuantityText(l.quality.passed), rejected: typedQuantityText(l.quality.rejected) })})` : '';
@@ -344,15 +350,18 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
           <div data-testid="stock-movement-header">
           <FormSection legend={t('form.sections.where')}>
             <FormGrid className={kind === 'receive' || (kind === 'issue' && !needsProject) ? 'sm:max-w-[40%] sm:grid-cols-[minmax(0,1fr)]!' : undefined}>
-              <WarehouseField
-                label={kind === 'transfer' ? t('form.fromWarehouse') : t('form.warehouse')}
-                required
-                value={warehouseId}
-                onChange={(v) => { setWarehouseId(v); if (v && v === toWarehouseId) setToWarehouseId(''); }}
-                warehouses={usable}
-                placeholder={t('form.warehousePlaceholder')}
-                error={fieldErrors.warehouse}
-              />
+              <div className="min-w-0">
+                <WarehouseField
+                  label={kind === 'transfer' ? t('form.fromWarehouse') : t('form.warehouse')}
+                  required
+                  value={warehouseId}
+                  onChange={(v) => { setWarehouseId(v); if (v && v === toWarehouseId) setToWarehouseId(''); }}
+                  warehouses={usable}
+                  placeholder={t('form.warehousePlaceholder')}
+                  error={fieldErrors.warehouse}
+                />
+                {warehouseDiffers && <p role="status" className="mt-1 text-control" data-testid="return-warehouse-differs">{warehouseDiffers}</p>}
+              </div>
               {kind === 'transfer' && (
                 <WarehouseField
                   label={t('form.toWarehouse')}
@@ -392,7 +401,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
             {linesSettled && <div className="space-y-4">
               {lines.map((l, idx) => {
                 const n = lines.length > 1 ? ` ${idx + 1}` : '';
-                const src = pickedSources[l.sourceLineId] ?? (chosenSources.data ?? []).find((r) => r.id === l.sourceLineId);
+                const src = sourceOf(l);
                 return (
                   <FormLine key={l.key} surface="card" className="relative">
                     <FormGrid className="grid-cols-2 gap-x-3 sm:gap-x-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]!">
@@ -404,7 +413,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                           value={l.sourceLineId}
                           disabled={!projectId}
                           stale={staleSource(l.sourceLineId)}
-                          onChange={(v, s) => { setPickedSources((m) => ({ ...m, [v]: s })); setLine(l.key, { sourceLineId: v, itemId: s.item_id }); if (!warehouseId) setWarehouseId(s.document.warehouse_id); if (s.document.work_order_id && !attribution.workOrderId) setAttribution({ ...attribution, workOrderId: s.document.work_order_id }); }}
+                          onChange={(v, s) => { setPickedSources((m) => ({ ...m, [v]: s })); setLine(l.key, { sourceLineId: v, itemId: s.item_id }); setWarehouseId(s.document.warehouse_id); if (s.document.work_order_id && !attribution.workOrderId) setAttribution({ ...attribution, workOrderId: s.document.work_order_id }); }}
                           error={fieldErrors[`source${l.key}`]}
                         /></div>
                       ) : (
@@ -499,7 +508,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
       <ConfirmDialog
         open={confirming}
         title={t(`form.confirmPost.title.${kind}`)}
-        description={<><span className="block">{t(`form.confirmPost.where.${kind}`, { from: placeName(warehouseId), to: placeName(toWarehouseId) })}</span><ul className="mt-2 list-disc pl-5">{summary.map((x, i) => <li key={i}>{x}</li>)}</ul><span className="mt-2 block">{t('form.confirmPost.undo')}</span></>}
+        description={<><span className="block">{t(`form.confirmPost.where.${kind}`, { from: placeName(warehouseId), to: placeName(toWarehouseId) })}</span>{warehouseDiffers && <span className="mt-2 block">{warehouseDiffers}</span>}<ul className="mt-2 list-disc pl-5">{summary.map((x, i) => <li key={i}>{x}</li>)}</ul><span className="mt-2 block">{t('form.confirmPost.undo')}</span></>}
         confirmLabel={t('form.confirmPost.confirm')}
         loading={create.isPending}
         onConfirm={() => { setConfirming(false); void submit(); }}
