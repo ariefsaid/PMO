@@ -474,7 +474,6 @@
     "countRange": "Enter a whole number from 1 to 500.",
     "saved": "Head count saved",
     "approvedToast": "Head count approved",
-    "sod": "You entered this head count, so someone else approves it.",
     "clearTitle": "Clear this head count?",
     "clearBody": "The number for this class and day is removed. You can enter it again.",
     "clearConfirm": "Clear head count",

@@ -13,7 +13,7 @@ import { instantMicros } from '@/src/lib/instantMicros';
  * The database derives, freezes and approves; this module only carries the request. org_id is never sent (RLS and
  * triggers stamp it); no quantity or amount is ever sent (the server derives them, FR-SPC-005). A refusal keeps its
  * Postgres code (`42501` not allowed or a separation-of-duties refusal, `23514` rule, `23505` already certified or
- * billed, `SC001` the cap) so `certificateErrorKey` can name it.
+ * billed, `SC001` the cap) and its details so `useCertificateErrorText` can name it.
  */
 
 export type CertificateStatus = 'draft' | 'submitted' | 'returned' | 'approved' | 'billed' | 'cancelled';

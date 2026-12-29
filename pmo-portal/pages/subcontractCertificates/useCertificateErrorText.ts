@@ -1,9 +1,13 @@
 import { useTranslation } from 'react-i18next';
+import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { certificateErrorMessage, type CertificateErrorKey } from '@/src/lib/subcontracts/certificateErrors';
 
 export function useCertificateErrorText() {
   const { t } = useTranslation('subcontractCertificates');
-  return (err: unknown) => certificateErrorMessage(err, (key: CertificateErrorKey) => t(`subcontractCertificates:errors.${key}`, errorDefaults[key]));
+  const refusal = useRefusalText();
+  return (err: unknown) => (parseRefusal(err)
+    ? refusalLine(refusal(err))
+    : certificateErrorMessage(err, (key: CertificateErrorKey) => t(`subcontractCertificates:errors.${key}`, errorDefaults[key])));
 }
 
 const errorDefaults: Record<CertificateErrorKey, string> = {
