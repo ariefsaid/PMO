@@ -24,12 +24,12 @@ export function useSubjectDocuments(kind: SubjectKind, subjectId: string) {
     enabled: Boolean(orgId && subjectId),
   });
 }
-export function useDocumentTypes(kind: SubjectKind) {
+export function useDocumentTypes(kind: SubjectKind, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
     queryKey: ['document-types', orgId, kind],
     queryFn: () => repositories.documentExpiry.listTypes(kind),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
   });
 }
 export function usePerson(personId: string) {
@@ -40,11 +40,11 @@ export function usePerson(personId: string) {
   });
 }
 
-/** Create, edit and archive; each refreshes the subject card and the expiry list. */
+/** Create, edit and archive; each refreshes the subject card and the expiry list, and the clearance checklist that reads its dates from the document. */
 export function useExpiryDocumentMutations(kind: SubjectKind, subjectId: string) {
   const qc = useQueryClient();
   const repo = repositories.documentExpiry;
-  const refresh = () => qc.invalidateQueries({ queryKey: ['document-expiry'] });
+  const refresh = () => Promise.all([['document-expiry'], ['clearance']].map((queryKey) => qc.invalidateQueries({ queryKey })));
   const create = useMutation({
     mutationFn: async (v: Omit<CreateExpiryDocumentInput, 'subject_kind' | 'subject_id' | 'attachment_path'> & { file: File | null }) => {
       const path = v.file ? await repo.uploadAttachment(kind, subjectId, v.file) : null;

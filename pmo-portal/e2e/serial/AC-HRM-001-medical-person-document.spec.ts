@@ -20,7 +20,7 @@ test('AC-HRM-001 HR Officer records a person’s medical clearance and expiry on
     }
     await actor.signIn(page);
     await installJobTap(page);
-    await page.goto(`/equipment/people/${personId}`);
+    await page.goto(`/people/${personId}`);
     await page.getByRole('button', { name: 'Add document', exact: true }).click();
     await expectJobEvents(page, 'CF-HR-2', ['user_job_started']);
     const dialog = page.getByRole('dialog', { name: 'Add document' });
@@ -42,6 +42,58 @@ test('AC-HRM-001 HR Officer records a person’s medical clearance and expiry on
       await expect(page.getByRole('listitem').filter({ hasText: `${run} ${name}` }).getByText('Done', { exact: true })).toBeVisible();
     }
     await expect(page.getByRole('listitem').filter({ hasText: `${run} induction` }).getByText('Not done', { exact: true })).toBeVisible();
+  } finally {
+    if (personId) { ok('checklist state cleanup', await svc.from('person_clearances').delete().eq('person_id', personId)); ok('documents cleanup', await svc.from('expiry_documents').delete().eq('person_id', personId)); ok('person cleanup', await svc.from('people').delete().eq('id', personId)); }
+    if (itemIds.length) ok('checklist items cleanup', await svc.from('clearance_items').delete().in('id', itemIds));
+    if (typeId) ok('type cleanup', await svc.from('document_types').delete().eq('id', typeId).eq('org_id', ORG_ID));
+    await actor.cleanup();
+  }
+});
+
+test('#3856 HR Officer clears one person and enters the medical date once, on the checklist', async ({ page }) => {
+  const svc = serviceClient('3856-clear-once');
+  const run = runId('clearonce');
+  const actor = await roleJobUser(svc, 'hr_officer', run);
+  const admin = await userClient('admin@acme.test');
+  let personId = ''; let typeId = ''; const itemIds: string[] = [];
+  try {
+    typeId = need('medical type', await admin.from('document_types').insert({ name: `${run} check`, applies_to: 'person', is_medical: true }).select('id').single()).id;
+    personId = need('person', await admin.from('people').insert({ code: run, name: `${run} person`, kind: 'own' }).select('id').single()).id;
+    for (const [name, documentType] of [[`${run} induction`, null], [`${run} toolbox`, null], [`${run} medical`, typeId]] as const) {
+      itemIds.push(need('checklist item', await admin.from('clearance_items').insert({ name, is_required: true, document_type_id: documentType }).select('id').single()).id);
+    }
+    await actor.signIn(page);
+    // An old saved link still lands on the person, now under People.
+    await page.goto(`/equipment/people/${personId}`);
+    await page.waitForURL((url) => url.pathname === `/people/${personId}`);
+    await page.getByRole('link', { name: 'Open checklist', exact: true }).click();
+    await expect(page.getByText('Not cleared', { exact: true })).toBeVisible();
+
+    // The open items in one go, from the box that shows its words.
+    await page.getByText('Select all open items', { exact: true }).click();
+    await page.getByRole('button', { name: 'Record 2 selected' }).click();
+    const bulk = page.getByRole('dialog');
+    await bulk.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(bulk).toHaveCount(0);
+
+    // The medical date once, without leaving the checklist.
+    await page.getByRole('button', { name: `Add the document ${run} check` }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add document' });
+    await dialog.getByLabel('Medical status').selectOption('fit');
+    await dialog.getByLabel('Expiry date').fill('2028-12-31');
+    await dialog.getByRole('button', { name: 'Save document', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const medical = page.getByRole('listitem').filter({ hasText: `${run} medical` });
+    await expect(medical.getByText('Done', { exact: true })).toBeVisible();
+    await expect(medical.getByText(/Expires 31 Dec 2028/)).toBeVisible();
+    await expect(page.getByText('Cleared', { exact: true })).toBeVisible();
+    await expect(page.getByText('Fit', { exact: true })).toHaveCount(0);
+
+    // The same date shows on the person's own documents.
+    await medical.getByRole('link', { name: `Open the document ${run} check` }).click();
+    await expect(page.getByRole('row').filter({ hasText: `${run} check` }).getByText('31 Dec 2028')).toBeVisible();
+    const stored = need('one medical record', await svc.from('expiry_documents').select('expires_on').eq('person_id', personId));
+    expect(stored).toEqual([{ expires_on: '2028-12-31' }]);
   } finally {
     if (personId) { ok('checklist state cleanup', await svc.from('person_clearances').delete().eq('person_id', personId)); ok('documents cleanup', await svc.from('expiry_documents').delete().eq('person_id', personId)); ok('person cleanup', await svc.from('people').delete().eq('id', personId)); }
     if (itemIds.length) ok('checklist items cleanup', await svc.from('clearance_items').delete().in('id', itemIds));

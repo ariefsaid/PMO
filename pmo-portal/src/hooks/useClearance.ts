@@ -10,8 +10,8 @@ import type { ClearanceItemInput, ClearanceStateInput } from '@/src/lib/reposito
 /** Cleared-for-site checklist (#2707) over the repository seam; every key carries org_id (tenant scope). */
 const KEY = 'clearance';
 
-export function useClearanceItems() {
-  return useOrgQuery([KEY, 'items'], () => clearanceRepository.items());
+export function useClearanceItems(on = true) {
+  return useOrgQuery([KEY, 'items'], () => clearanceRepository.items(), { enabled: on });
 }
 /**
  * The list's two batch reads for the people on the page (#2800, #3757): their summary rows, and their due rows with the

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
-  enabled: vi.fn(), checklist: vi.fn(), summary: vi.fn(), due: vi.fn(), saveState: vi.fn(), saveStates: vi.fn(), uploadFile: vi.fn(), fileUrl: vi.fn(), items: vi.fn(), people: vi.fn(), canEdit: true,
+  enabled: vi.fn(), checklist: vi.fn(), summary: vi.fn(), due: vi.fn(), saveState: vi.fn(), saveStates: vi.fn(), uploadFile: vi.fn(), fileUrl: vi.fn(), items: vi.fn(), people: vi.fn(), canEdit: true, types: vi.fn(), createDocument: vi.fn(), mayAddMedical: true,
 }));
 vi.mock('@/src/lib/repositories/clearance', () => ({
   clearanceRepository: { enabled: h.enabled, checklist: h.checklist, summary: h.summary, due: h.due, saveState: h.saveState, saveStates: h.saveStates, uploadFile: h.uploadFile, fileUrl: h.fileUrl, clearState: vi.fn(), items: h.items, setEnabled: vi.fn(), createItem: vi.fn(), updateItem: vi.fn() },
@@ -14,7 +14,7 @@ vi.mock('@/src/lib/repositories/clearance', () => ({
 vi.mock('@/src/lib/repositories/orgSwitches', async (orig) => ({ ...(await orig<typeof import('@/src/lib/repositories/orgSwitches')>()), orgSwitchRepository: { read: () => h.enabled(), write: vi.fn() } }));
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
-    documentExpiry: { getPerson: vi.fn().mockResolvedValue({ id: 'p1', name: 'Test Person', code: 'P-0001' }) },
+    documentExpiry: { getPerson: vi.fn().mockResolvedValue({ id: 'p1', name: 'Test Person', code: 'P-0001' }), listTypes: h.types, create: h.createDocument },
     people: {
       list: h.people,
       // The register asks the server for one page (#3757).
@@ -26,13 +26,14 @@ vi.mock('@/src/lib/repositories', () => ({
   },
 }));
 vi.mock('@/src/auth/usePermission', () => ({
-  usePermission: () => () => h.canEdit,
+  usePermission: () => (_action: string, _entity: string, ctx?: { record?: { medical?: boolean } }) => h.canEdit && (h.mayAddMedical || ctx?.record?.medical !== true),
   CanWrite: ({ children }: { children: React.ReactNode }) => (h.canEdit ? <>{children}</> : null),
 }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'o' } }) }));
 
 import PersonClearance from './PersonClearance';
-import Clearance from './Clearance';
+import Clearance, { ChecklistItemsButton } from './Clearance';
 
 const row = (o: Record<string, unknown>) => ({ item_id: 'i1', name: 'Item A', is_required: true, sort_order: 1, done_on: null, expires_on: null, note: null, state: 'missing', expected_on: null, reference: null, file_path: null, ...o });
 const renderAt = (ui: React.ReactNode, path = '/administration/clearance/p1') => render(
@@ -42,7 +43,9 @@ const renderAt = (ui: React.ReactNode, path = '/administration/clearance/p1') =>
 );
 
 beforeEach(() => {
-  vi.clearAllMocks(); h.canEdit = true;
+  vi.clearAllMocks(); h.canEdit = true; h.mayAddMedical = true;
+  h.types.mockResolvedValue([{ id: 't2', name: 'Medical check', applies_to: 'person', is_medical: true }]);
+  h.createDocument.mockResolvedValue({});
   h.enabled.mockResolvedValue(true);
   h.summary.mockResolvedValue([{ person_id: 'p1', required_count: 1, satisfied_count: 0, cleared: false }]);
   h.items.mockResolvedValue([]);
@@ -51,12 +54,12 @@ beforeEach(() => {
 });
 
 describe('AC-CLR-009 the person checklist', () => {
-  it('explains the read-only checklist once at the top of the checklist card', async () => {
+  it('explains the read-only checklist once inside the checklist items panel', async () => {
     h.canEdit = false;
-    renderAt(<Clearance />, '/administration/clearance');
-    const note = await screen.findByText('Only an Admin can change this.');
+    renderAt(<ChecklistItemsButton />, '/administration/clearance');
+    await userEvent.click(await screen.findByRole('button', { name: /Checklist items/ }));
+    const note = within(await screen.findByRole('dialog', { name: 'Checklist items' })).getByText('Only an Admin can change this.');
     expect(note).toHaveAttribute('data-slot', 'settings-readonly-notice');
-    expect(note.closest('[role=region]')).toHaveAttribute('aria-labelledby', 'clearance-items-heading');
   });
   it('pages the clearance register in groups of 50 and keeps the page in the address', async () => {
     h.people.mockResolvedValue(Array.from({ length: 55 }, (_, i) => ({ id: `p${i + 1}`, name: `Person ${i + 1}`, code: `P${i + 1}` })));
@@ -111,13 +114,13 @@ describe('AC-CLR-009 the person checklist', () => {
   it('fix/walk-people item 8: a linked item points at the person\'s document instead of asking for the date again', async () => {
     h.checklist.mockResolvedValue([
       row({ item_id: 'i1', name: 'Licence valid', document_type_id: 't1', document_type_name: 'Licence', expires_on: '2027-03-01', state: 'done' }),
-      row({ item_id: 'i2', name: 'Forklift licence', document_type_id: 't2', document_type_name: 'Forklift', state: 'missing' }),
+      row({ item_id: 'i2', name: 'Medical check', document_type_id: 't2', document_type_name: 'Medical check', state: 'missing' }),
     ]);
     renderAt(<PersonClearance />);
     expect(await screen.findByText('From the Licence document')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open the document Licence' })).toHaveAttribute('href', '/equipment/people/p1');
-    expect(screen.getByText(/No Forklift document yet/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add the document Forklift' })).toHaveAttribute('href', '/equipment/people/p1');
+    expect(screen.getByRole('link', { name: 'Open the document Licence' })).toHaveAttribute('href', '/people/p1');
+    expect(screen.getByText('No Medical check document yet.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Add the document Medical check' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Record|^Edit/ })).toBeNull();
   });
   it('fix/walk-people item 8: the date done starts as today, and Remove lives inside the edit dialog, not beside Edit', async () => {
@@ -242,6 +245,68 @@ describe('#3159 several items in one action', () => {
   });
 });
 
+describe('#3856 the medical date is entered once, on the checklist', () => {
+  const medical = (o: Record<string, unknown> = {}) => row({ item_id: 'i2', name: 'Medical check', document_type_id: 't2', document_type_name: 'Medical check', ...o });
+
+  it('adds the medical document in place, and the row then shows its expiry and Done, never fit or unfit', async () => {
+    let saved = false;
+    h.checklist.mockImplementation(async () => [saved ? medical({ state: 'done', done_on: '2026-03-15', expires_on: '2027-03-14' }) : medical()]);
+    h.createDocument.mockImplementation(async () => { saved = true; return {}; });
+    renderAt(<PersonClearance />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add the document Medical check' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add document' });
+    expect(within(dialog).getByText('Test Person')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Document type/)).toHaveValue('Medical check');
+    expect(within(dialog).getByLabelText(/Document type/)).toHaveAttribute('readonly');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Medical status/), 'fit');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Expiry date/ }), '2027-03-14');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save document' }));
+    await waitFor(() => expect(h.createDocument).toHaveBeenCalledWith(expect.objectContaining({ subject_kind: 'person', subject_id: 'p1', type_id: 't2', medical_status: 'fit', expires_on: '2027-03-14' })));
+    expect(await screen.findByText('Done')).toBeInTheDocument();
+    expect(screen.getByText(/Expires 14 Mar 2027/)).toBeInTheDocument();
+    expect(screen.queryByText(/fit/i)).toBeNull();
+    expect(h.saveState).not.toHaveBeenCalled();
+  });
+
+  it('a role without the medical right keeps the row as Not done and the link to the person, with no dialog button', async () => {
+    h.mayAddMedical = false;
+    h.checklist.mockResolvedValue([medical()]);
+    renderAt(<PersonClearance />);
+    expect(await screen.findByRole('link', { name: 'Add the document Medical check' })).toHaveAttribute('href', '/people/p1');
+    expect(screen.getByText('Not done')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add the document/ })).toBeNull();
+  });
+
+  it('asks for no document types when no item takes its dates from a document', async () => {
+    h.checklist.mockResolvedValue([row({})]);
+    renderAt(<PersonClearance />);
+    await screen.findByText('Item A');
+    expect(h.types).not.toHaveBeenCalled();
+  });
+});
+
+describe('#3856 the select all box and the phone bar', () => {
+  const two = () => h.checklist.mockResolvedValue([row({ item_id: 'i1', name: 'Item A' }), row({ item_id: 'i2', name: 'Item B' })]);
+  it('shows its words beside the box', async () => {
+    two();
+    renderAt(<PersonClearance />);
+    expect(await screen.findByText('Select all open items')).toBeVisible();
+  });
+  it('on a phone the selection bar stays at the foot with the count, and the header says how many are done', async () => {
+    const wide = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(), onchange: null })) as never;
+    try {
+      two();
+      renderAt(<PersonClearance />);
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Select all open items' }));
+      const record = screen.getByRole('button', { name: 'Record 2 selected' });
+      const bar = record.closest('[data-mobile-action-bar]') as HTMLElement;
+      expect(within(bar).getByText('2 selected')).toBeInTheDocument();
+      expect(screen.getByText('0 of 2 done')).toBeInTheDocument();
+    } finally { window.matchMedia = wide; }
+  });
+});
+
 describe('#3120 waiting state and the client reference', () => {
   it('AC-CLR-021 an item can be saved as waiting with an expected date and the client reference, no done date', async () => {
     h.checklist.mockResolvedValue([row({})]);
@@ -333,7 +398,8 @@ describe('AC-CLR-009 the Clearance section', () => {
     expect(await screen.findByText('The clearance checklist is not turned on')).toBeInTheDocument();
   });
   it('shows the generic empty guidance, with no item names, when enabled and no items exist', async () => {
-    renderAt(<Clearance />, '/administration/clearance');
+    renderAt(<ChecklistItemsButton />, '/administration/clearance');
+    await userEvent.click(await screen.findByRole('button', { name: /Checklist items/ }));
     expect(await screen.findByText('No checklist items yet')).toBeInTheDocument();
   });
 
