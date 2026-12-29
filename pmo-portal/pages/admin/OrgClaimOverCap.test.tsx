@@ -11,9 +11,11 @@ import en from '@/public/locales/en/administration.json';
 import id from '@/public/locales/id/administration.json';
 
 const h = vi.hoisted(() => ({ canManage: true, get: vi.fn(), set: vi.fn() }));
-vi.mock('@/src/lib/repositories/claimOverCap', () => ({ claimOverCapRepository: { get: h.get, set: h.set } }));
+vi.mock('@/src/lib/repositories/claimOverCap', () => ({ claimOverCapRepository: { set: h.set } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'fixture-admin', org_id: 'fixture-org' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
+vi.mock('@/src/lib/db/orgSettingsBatch', async (original) => ({ ...(await original<typeof import('@/src/lib/db/orgSettingsBatch')>()),
+  readOrgColumnsStrict: async () => ({ data: { claim_quantity_over_cap: await h.get() }, error: null }) }));
 import OrgClaimOverCap from './OrgClaimOverCap';
 
 beforeEach(() => {

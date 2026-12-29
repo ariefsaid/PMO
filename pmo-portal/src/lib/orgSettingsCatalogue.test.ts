@@ -13,6 +13,8 @@ import siteReportEn from '@/public/locales/en/siteReport.json';
 import siteReportId from '@/public/locales/id/siteReport.json';
 import emailNotificationsEn from '@/public/locales/en/emailNotifications.json';
 import emailNotificationsId from '@/public/locales/id/emailNotifications.json';
+import administrationEn from '@/public/locales/en/administration.json';
+import administrationId from '@/public/locales/id/administration.json';
 import workInHandEn from '@/public/locales/en/workInHand.json';
 import workInHandId from '@/public/locales/id/workInHand.json';
 
@@ -137,6 +139,7 @@ describe('organisation settings catalogue (#2746)', () => {
       workOrderChecklist: billingStepsEn.settings.workOrderChecklist,
       qsReportRevenue: { name: siteReportEn.revenue.qsAccess, summary: siteReportEn.revenue.qsAccessHelp },
       workInHandCapacity: workInHandEn.setting,
+      claimOverCap: { name: administrationEn.admin.claimOverCap.title, summary: administrationEn.admin.claimOverCap.summary },
       pcmScheduledReports: { name: emailNotificationsEn.scheduled.pcmSettingName, summary: emailNotificationsEn.scheduled.pcmSettingSummary },
     };
     const itemsId: Record<string, { name: string; summary: string }> = {
@@ -144,6 +147,7 @@ describe('organisation settings catalogue (#2746)', () => {
       workOrderChecklist: billingStepsId.settings.workOrderChecklist,
       qsReportRevenue: { name: siteReportId.revenue.qsAccess, summary: siteReportId.revenue.qsAccessHelp },
       workInHandCapacity: workInHandId.setting,
+      claimOverCap: { name: administrationId.admin.claimOverCap.title, summary: administrationId.admin.claimOverCap.summary },
       pcmScheduledReports: { name: emailNotificationsId.scheduled.pcmSettingName, summary: emailNotificationsId.scheduled.pcmSettingSummary },
     };
     for (const key of orgSettingKeys) {
