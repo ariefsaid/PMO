@@ -9,12 +9,19 @@ import { componentSourceRevision } from './componentRevision.mjs';
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const root = resolve(scriptDirectory, '../../../..');
 const appDirectory = join(root, 'pmo-portal');
+// App.tsx declares the public routes; appRoutes.tsx holds the signed-in route table.
 const appFile = join(appDirectory, 'App.tsx');
+const routeTableIndex = process.argv.indexOf('--route-table');
+const routeTableFile = routeTableIndex === -1
+  ? join(appDirectory, 'appRoutes.tsx')
+  : resolve(process.argv[routeTableIndex + 1] ?? '');
 const navigationFile = join(appDirectory, 'src/components/shell/navRegistry.ts');
 const rolesFile = join(appDirectory, 'types.ts');
 
 const readSource = (path) => ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const appSource = readSource(appFile);
+const routeTableSource = readSource(routeTableFile);
+const repoPath = (path) => path.replace(`${root}/`, '');
 const navSource = readSource(navigationFile);
 const rolesSource = readSource(rolesFile);
 
@@ -177,7 +184,7 @@ function routePath(node) {
 
 function collectAppRoutes() {
   const routes = [];
-  const routeArray = declarationInitializer(appSource, 'appRouteConfig');
+  const routeArray = declarationInitializer(routeTableSource, 'appRouteConfig');
   for (const node of arrayElements(routeArray)) {
     if (!ts.isObjectLiteralExpression(node)) continue;
     const path = routePath(node);
@@ -189,9 +196,12 @@ function collectAppRoutes() {
       source: 'authenticated-route-table',
       component,
       redirect,
-      sourceLine: lineOf(appSource, node),
-      sourceFile: 'pmo-portal/App.tsx',
+      sourceLine: lineOf(routeTableSource, node),
+      file: routeTableFile,
     });
+  }
+  if (routes.length === 0) {
+    throw new Error(`No signed-in route found: ${repoPath(routeTableFile)} has no routes in appRouteConfig. If the route table moved, update routeTableFile in inventory.mjs.`);
   }
 
   for (const statement of appSource.statements) {
@@ -210,7 +220,7 @@ function collectAppRoutes() {
               component,
               redirect,
               sourceLine: lineOf(appSource, node),
-              sourceFile: 'pmo-portal/App.tsx',
+              file: appFile,
             });
             if (path === '/*') return;
           }
@@ -302,7 +312,6 @@ function getImportModules(source) {
   return modules;
 }
 
-const appImports = getImportModules(appSource);
 function dynamicImports(source) {
   const imports = [];
   const visit = (node) => {
@@ -316,23 +325,31 @@ function dynamicImports(source) {
   return [...new Set(imports)];
 }
 
-const appLazyComponentModules = new Map();
-for (const statement of appSource.statements) {
-  if (!ts.isVariableStatement(statement)) continue;
-  for (const declaration of statement.declarationList.declarations) {
-    if (!ts.isIdentifier(declaration.name) || !declaration.initializer || !ts.isCallExpression(declaration.initializer)) continue;
-    const callName = ts.isIdentifier(declaration.initializer.expression)
-      ? declaration.initializer.expression.text
-      : ts.isPropertyAccessExpression(declaration.initializer.expression)
-        ? declaration.initializer.expression.name.text
-        : '';
-    if (callName !== 'lazy') continue;
-    const modulePath = dynamicImports(declaration.initializer)[0];
-    if (modulePath) appLazyComponentModules.set(declaration.name.text, modulePath);
+function lazyComponentModules(source) {
+  const modules = new Map();
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || !declaration.initializer || !ts.isCallExpression(declaration.initializer)) continue;
+      const callName = ts.isIdentifier(declaration.initializer.expression)
+        ? declaration.initializer.expression.text
+        : ts.isPropertyAccessExpression(declaration.initializer.expression)
+          ? declaration.initializer.expression.name.text
+          : '';
+      if (callName !== 'lazy') continue;
+      const modulePath = dynamicImports(declaration.initializer)[0];
+      if (modulePath) modules.set(declaration.name.text, modulePath);
+    }
   }
+  return modules;
 }
 
-function resolveModuleFile(specifier, importer = appFile) {
+const routeSources = new Map([[appFile, appSource], [routeTableFile, routeTableSource]].map(([file, source]) => [
+  file,
+  { imports: getImportModules(source), lazyModules: lazyComponentModules(source) },
+]));
+
+function resolveModuleFile(specifier, importer) {
   if (!specifier) return null;
   let base;
   if (specifier.startsWith('@/')) base = join(appDirectory, specifier.slice(2));
@@ -360,8 +377,7 @@ function importFootprint(moduleFile) {
 }
 
 function gitBlob(path) {
-  const repoPath = path.replace(`${root}/`, '');
-  try { return execFileSync('git', ['rev-parse', `HEAD:${repoPath}`], { cwd: root, encoding: 'utf8' }).trim(); } catch { return 'unknown'; }
+  try { return execFileSync('git', ['rev-parse', `HEAD:${repoPath(path)}`], { cwd: root, encoding: 'utf8' }).trim(); } catch { return 'unknown'; }
 }
 
 function fileRevision(path) {
@@ -383,11 +399,11 @@ function lazyModuleForExport(exportName, lazyModuleFile) {
   return null;
 }
 
-function sourceModuleForComponent(component) {
-  const inlineLazyModule = appLazyComponentModules.get(component);
-  if (inlineLazyModule) return resolveModuleFile(inlineLazyModule, appFile);
-  const importerSpecifier = appImports.get(component);
-  const importerFile = resolveModuleFile(importerSpecifier, appFile);
+function sourceModuleForComponent({ component, file }) {
+  const { imports, lazyModules } = routeSources.get(file);
+  const inlineLazyModule = lazyModules.get(component);
+  if (inlineLazyModule) return resolveModuleFile(inlineLazyModule, file);
+  const importerFile = resolveModuleFile(imports.get(component), file);
   return lazyModuleForExport(component, importerFile) ?? importerFile;
 }
 
@@ -407,7 +423,7 @@ const routeRecords = rawRoutes.map((route) => {
   const adminSection = adminSectionFor(path);
   const module = moduleFor(path, navigation);
   const roles = routeIsRedirect ? ['not_applicable (redirect)'] : rolesForRoute(route, navigation, adminSection);
-  const componentFile = sourceModuleForComponent(route.component);
+  const componentFile = sourceModuleForComponent(route);
   const imports = importFootprint(componentFile);
   const routeKind = route.path === '/*' ? 'shell_entry' : routeIsRedirect ? 'redirect' : path.startsWith('/administration/') ? 'administration_section_route' : 'page';
   const sharedComponentId = !routeIsRedirect && route.path !== '/*' && (componentRouteCounts.get(route.component) ?? 0) > 1
@@ -424,11 +440,11 @@ const routeRecords = rawRoutes.map((route) => {
     moduleLabel: module.label,
     navigationGroup: module.group,
     source: route.source,
-    sourceFile: route.sourceFile,
+    sourceFile: repoPath(route.file),
     sourceLine: route.sourceLine,
-    sourceRevision: gitBlob(appFile),
-    componentRevision: componentFile ? fileRevision(componentFile) : fileRevision(appFile),
-    componentRevisionSource: componentFile ? componentFile.replace(`${root}/`, '') : 'pmo-portal/App.tsx (component source unresolved)',
+    sourceRevision: gitBlob(route.file),
+    componentRevision: fileRevision(componentFile ?? route.file),
+    componentRevisionSource: componentFile ? componentFile.replace(`${root}/`, '') : `${repoPath(route.file)} (component source unresolved)`,
     roles,
     roleEvidenceSource: route.source === 'public-router' ? 'outer router declaration; runtime gate not exercised' : adminSection ? `administration audience category: ${adminSection.audienceCategory}` : navigation.entries.length ? `navigation audience candidate; route policy not runtime checked` : 'unknown',
     entryPoint: routeEntryPoint(route, navigation, adminSection),
@@ -447,7 +463,7 @@ const routeRecords = rawRoutes.map((route) => {
     sharedComponentId,
     sharedPackageConsumers: imports.packageConsumers,
     affectedLazyImports: imports.lazyImports,
-    lazyImportReview: componentFile ? 'actual direct or App.tsx lazy component source revision; production manifest still needs #3526 reconciliation' : 'unknown',
+    lazyImportReview: componentFile ? 'actual direct or route-file lazy component source revision; production manifest still needs #3526 reconciliation' : 'unknown',
     matching3526Evidence: { status: 'not matched', ticket: 3526, route: path, roles, evidence: null },
     status: routeIsRedirect || route.path === '/*' ? 'not_a_surface' : 'untested',
     unknowns: routeIsRedirect || route.path === '/*' ? [] : [
@@ -674,9 +690,9 @@ const coverageByRole = Object.fromEntries([...new Set(coverage.entries.map(({ ro
 const report = {
   generatedAt: new Date().toISOString(),
   build: coverage.build,
-  sourceRevision: gitBlob(appFile),
+  sourceRevision: gitBlob(routeTableFile),
   navigationRevision: gitBlob(navigationFile),
-  routeSource: 'pmo-portal/App.tsx appRouteConfig and createAppRouter public route declarations',
+  routeSource: 'pmo-portal/appRoutes.tsx appRouteConfig and pmo-portal/App.tsx createAppRouter public route declarations',
   navigationSource: 'pmo-portal/src/components/shell/navRegistry.ts NAV_REGISTRY and ADMINISTRATION_ENTRIES',
   evidenceFields: coverage.requiredEvidenceFields,
   routeCounts: {
