@@ -34,7 +34,7 @@ export interface AgeingStripProps {
   flush?: boolean;
   /** Compact legend for a list frame. */
   compact?: boolean;
-  /** Show the age amounts as joined cells with the chart below. */
+  /** Show the age amounts as joined cells with the chart below. The host panel has a 12px side inset (`px-3`): the cells span it, so their text starts on the heading edge. */
   band?: boolean;
   /** Show the age amounts as bordered cells (label above, amount below) with the chart under them: the Finance hub's look. A word in a label never breaks. */
   cells?: boolean;
@@ -127,7 +127,7 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, caption
           <div key={currency} className="mb-4 min-w-0 last:mb-0">
             {/* One currency needs no name above its bar; the name is what tells a mixed chart's bars apart. */}
             {currencies.length > 1 && <div className="mb-1 text-control font-medium text-muted-foreground">{currency}</div>}
-            {band && <div data-testid={`ageing-legend-${currency}`}><ListFigureBand className="mb-2 rounded-md border border-border" items={bucketKeys.map((key, index) => {
+            {band && <div data-testid={`ageing-legend-${currency}`}><ListFigureBand className="-mx-3 mb-2 border-t border-border" items={bucketKeys.map((key, index) => {
               const amount = amounts[index] ?? 0;
               const unknown = unknownCounts[currency]?.[key] ?? 0;
               const noDueDateCount = kind === 'receivables' && key === 'noDueDate' ? noDueDateCounts[currency] ?? 0 : 0;
@@ -135,7 +135,7 @@ export const AgeingStrip: React.FC<AgeingStripProps> = ({ kind, heading, caption
               return {
                 key,
                 testId: `ageing-bucket-${currency}-${key}`,
-                label: <span className="flex items-center gap-2"><span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: bucketColors[key] }} />{labels[key]}</span>,
+                label: <span className="flex items-center gap-2">{labels[key]}<span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: bucketColors[key] }} /></span>,
                 value: unknown > 0 && amount === 0 ? unknownLabel : <CardAmount cents={amount} currency={currency} />,
                 sub: <>{unknown > 0 && amount !== 0 && t('financeHub:hub.fix.ageing.plusUnknown', { defaultValue: '+ {{label}}', label: unknownLabel })}{noDueDateCount > 0 && <> {t('finance:area.ageingNoDueDateCount', { count: noDueDateCount, defaultValue_one: '{{count}} invoice', defaultValue_other: '{{count}} invoices' })}</>}</>,
               };

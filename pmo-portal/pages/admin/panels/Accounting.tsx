@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -17,7 +18,7 @@ import OrgDownPaymentItem from '../OrgDownPaymentItem';
 import AccountingStatus from '../AccountingStatus';
 import type { PanelProps } from './types';
 
-const AccountingLater = lazy(() => import('./AccountingLater'));
+const AccountingLater = lazyWithPreload(() => import('./AccountingLater'));
 
 /**
  * Administration › Accounting setup. Its own chunk (#3243): opening this section no longer downloads

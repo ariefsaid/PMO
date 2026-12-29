@@ -391,14 +391,13 @@ describe('Companies create / edit form (AC-CO-003 / AC-CO-004)', () => {
     );
   });
 
-  it('AC-CO-003: a create rejected by RLS (42501) surfaces a classified warning toast', async () => {
+  it('AC-CO-003: a create rejected by RLS (42501) shows the classified reason in the form', async () => {
     mutations.create.mutateAsync.mockRejectedValue(new AppError('not permitted', '42501'));
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /New company/i }));
     await userEvent.type(screen.getByLabelText(/Company name/i), 'Blocked Co');
     await userEvent.click(screen.getByRole('button', { name: /^Create company$/i }));
-    const toast = await findToastAnnouncement('alert', /don't have permission/i);
-    expect(toast).toHaveTextContent(/don't have permission/i);
+    expect(await within(screen.getByRole('dialog')).findByText(/don't have permission/i)).toBeInTheDocument();
   });
 
   it('AC-CO-004: Edit pre-fills the row and submits an update', async () => {

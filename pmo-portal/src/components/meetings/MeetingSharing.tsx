@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { personOption } from '@/src/lib/personLabel';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { rowActionName } from '@/src/lib/ui/rowActionName';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -135,6 +136,7 @@ const MeetingSharing: React.FC<MeetingSharingProps> = ({
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={rowActionName(t('meetingDetail.share.revoke', 'Revoke'), grant.user?.full_name)}
                       data-testid={`grant-revoke-${grant.id}`}
                       onClick={() => void revokeGrant.mutateAsync(grant.id).catch(onError)}
                     >

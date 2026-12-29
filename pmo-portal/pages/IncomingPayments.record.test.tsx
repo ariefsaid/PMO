@@ -9,6 +9,8 @@ import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   one: { data: null as unknown, isPending: false, isError: false, refetch: vi.fn() },
   list: vi.fn(), invoices: vi.fn(), numbers: vi.fn(),
 }));
@@ -20,7 +22,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   useSalesInvoiceNumbers: (ids: string[]) => { h.numbers(ids); return new Map([['si-1', 'INV-1']]); },
   useRevenueMutations: () => { throw new Error('the record page needs no mutations'); },
 }));
-vi.mock('@/src/hooks/useFkOptions', () => ({ useClientCompanyOptions: () => ({ data: [] }), useInvoiceProjectOptions: () => { throw new Error('list read'); } }));
+vi.mock('@/src/hooks/useFkOptions', () => ({ useClientCompanyOptions: () => ({ data: h.customerOptions }), useInvoiceProjectOptions: () => { throw new Error('list read'); } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u', org_id: 'org-1' }, role: 'Finance' }) }));
 vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => ({ data: [], isError: false }) }));
 

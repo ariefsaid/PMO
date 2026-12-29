@@ -67,7 +67,7 @@ describe('CompanyFormModal — PGA02-001 partial save reporting', () => {
     expect(note).toHaveTextContent(/client-number segment/i);
     // …the modal stays open so the failed part can be retried…
     expect(screen.getByRole('button', { name: /^Save company$/i })).toBeInTheDocument();
-    // …and the page still receives the segment error for its toast + save_failed telemetry,
+    // …and the page still receives the segment error for its save_failed telemetry,
     // while the in-dialog note carries the persistent PARTIAL truth.
     expect(onError).toHaveBeenCalledTimes(1);
   });

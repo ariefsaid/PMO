@@ -18,15 +18,16 @@ export interface HelpPopoverProps {
 /** A `?` button whose popover holds the explanation. Focus, Escape, outside-press and placement come from Base UI. */
 export const HelpPopover: React.FC<HelpPopoverProps> = ({ subject, ariaLabel, children, className, side }) => {
   const { t } = useTranslation('dashboard');
+  const name = ariaLabel ?? t('helpPopover.label', 'About {{subject}}', { subject });
   return (
     <Popover>
       <PopoverTrigger
-        aria-label={ariaLabel ?? t('helpPopover.label', 'About {{subject}}', { subject })}
+        aria-label={name}
         className={cn('touch-target grid size-6 shrink-0 cursor-help place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5', className)}
       >
         <Icon name="help" />
       </PopoverTrigger>
-      <PopoverContent align="start" side={side} className="max-w-[min(20rem,calc(100vw-2rem))] text-control leading-snug">{children}</PopoverContent>
+      <PopoverContent aria-label={name} align="start" side={side} className="max-w-[min(20rem,calc(100vw-2rem))] text-control leading-snug">{children}</PopoverContent>
     </Popover>
   );
 };
@@ -34,13 +35,16 @@ export const HelpPopover: React.FC<HelpPopoverProps> = ({ subject, ariaLabel, ch
 const textHelpClass = 'touch-target inline-flex min-w-0 cursor-help text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
 
 /** An existing value or label that reveals its explanation when pressed. */
-export const TextHelp: React.FC<{ content: React.ReactNode; children: React.ReactNode; /** Told when the popover opens or closes. */ onOpenChange?: (open: boolean) => void }> = ({ content, children, onOpenChange }) => (
+export const TextHelp: React.FC<{ content: React.ReactNode; children: React.ReactNode; /** Told when the popover opens or closes. */ onOpenChange?: (open: boolean) => void }> = ({ content, children, onOpenChange }) => {
+  const triggerId = React.useId();
+  return (
   <MenuOnDemand aria-haspopup="dialog" data-slot="popover-trigger" className={textHelpClass} menu={(ref) => (
     <Popover onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}>
-      <PopoverTrigger ref={ref} onClick={(event) => event.stopPropagation()} className={textHelpClass}>{children}</PopoverTrigger>
-      <PopoverContent align="start" className="max-w-[min(20rem,calc(100vw-2rem))] text-control leading-snug">{content}</PopoverContent>
+      <PopoverTrigger id={triggerId} ref={ref} onClick={(event) => event.stopPropagation()} className={textHelpClass}>{children}</PopoverTrigger>
+      <PopoverContent aria-labelledby={triggerId} align="start" className="max-w-[min(20rem,calc(100vw-2rem))] text-control leading-snug">{content}</PopoverContent>
     </Popover>
   )}>
     {children}
   </MenuOnDemand>
-);
+  );
+};

@@ -471,7 +471,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                       </div>
                     )}
                     {lines.length > 1 && (
-                      <Button type="button" variant="ghost" size="sm" className="absolute end-2 top-1.5 max-sm:min-h-11" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                      <Button type="button" variant="ghost" size="sm" className="absolute end-2 top-1.5 max-sm:min-h-11" aria-label={`${t('form.removeLine')}${n}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
                         <Icon name="trash" />
                         {t('form.removeLine')}
                       </Button>

@@ -204,7 +204,6 @@
     "secondApprover": "Second person approved",
     "receivedByClient": "Delivered to client {{date}}",
     "notReceivedByClient": "Not delivered yet",
-    "paid": "Paid {{date}}",
     "paymentDateUnavailable": "Payment date not available",
     "paidAmountUnavailable": "Not available in this view",
     "paidAmount": "Amount paid",
@@ -268,7 +267,8 @@
     "groupStatus": "Group: Status",
     "overdueContext": "past their due date",
     "dueSoonContext": "due within 30 days",
-    "receivedContext": "payments this month"
+    "receivedContext": "payments this month",
+    "nothingLastMonth": "nothing received last month"
   },
   "invoices": {
     "clearProject": "Clear project filter"

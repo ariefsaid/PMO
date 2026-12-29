@@ -27,6 +27,8 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   invoices: [] as SalesInvoiceRow[],
   payments: [] as IncomingPaymentRow[],
   role: 'Finance' as 'Finance' | 'Project Manager',
@@ -61,7 +63,7 @@ vi.mock('@/src/hooks/useOdooRevenue', async (orig) => ({ ...(await orig<Record<s
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-20', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn(async () => ({ data: [], error: null })) }),
-  useClientCompanyOptions: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions, isPending: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [], isPending: false }) }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [] }) }));

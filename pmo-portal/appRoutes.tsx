@@ -27,6 +27,7 @@ import { ExecutiveDashboard,
   normalizePath, namespacesForPath } from './routePreload';
 import type { ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
 import React, { Suspense } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { Navigate, matchPath, useLocation, useNavigate, useParams, useRoutes, type RouteObject } from 'react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -238,7 +239,7 @@ const WorkInHandAccessRoute: React.FC<{ children: React.ReactNode }> = ({ childr
   return <>{children}</>;
 };
 
-const AdministrationSettingsFrame = React.lazy(() => import('./pages/Administration').then(({ AdministrationAllSettingsFrame }) => ({ default: AdministrationAllSettingsFrame })));
+const AdministrationSettingsFrame = lazyWithPreload(() => import('./pages/Administration').then(({ AdministrationAllSettingsFrame }) => ({ default: AdministrationAllSettingsFrame })));
 const InAdministration: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <AdministrationSettingsFrame section={null}>{children}</AdministrationSettingsFrame>
 );

@@ -12,6 +12,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { rowActionName } from '@/src/lib/ui/rowActionName';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, FieldError } from '@/src/components/blocks/form';
 import { DateField, SelectField, TextField, type SelectOption } from '@/src/components/blocks/fields';
@@ -445,7 +446,7 @@ const PanelEditorForm: React.FC<PanelEditorFormProps> = ({
                 />
                 <button
                   type="button"
-                  aria-label={t('viewBuilder.removeFilter', 'Remove filter')}
+                  aria-label={rowActionName(`${t('viewBuilder.removeFilter', 'Remove filter')} ${idx + 1}`, f.column)}
                   onClick={() => removeFilter(idx)}
                   className="self-end pb-0.5 text-[12px] text-destructive hover:underline"
                 >

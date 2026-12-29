@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(18);
+select plan(21);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('26800000-0000-0000-0000-0000000000a2', 'CBS Org B', 'IDR', 'UTC');
@@ -490,13 +490,82 @@ begin
   return jsonb_build_object('sources', v_sources, 'failed', v_failed, 'counts', v_counts);
 end $$;
 
+-- 3378: the project manager's Home read is limited by the work it does, not by the clock, so a busy machine cannot turn it red.
+-- The same read runs before and after 10,000 invoices arrive on 500 projects of another manager. Its work must stay the same.
+-- invoice_rows counts sales_invoices rows touched anywhere in the call. blocks is the EXPLAIN buffer count of the whole call.
+-- MUTATION NOTE: remove "join owned p on p.id = si.project_id" from owned_invoices in my_home_needs:
+-- 'S23 PM snapshot does not touch the invoices of other managers' must go red. The row counter control must stay green.
+create function pg_temp.invoice_rows_touched() returns bigint language sql volatile as $$
+  select coalesce(sum(coalesce(seq_tup_read,0) + coalesce(idx_tup_fetch,0)),0)::bigint
+  from pg_stat_xact_user_tables where schemaname='public' and relname='sales_invoices' $$;
+create function pg_temp.work_of(p_sql text, out invoice_rows bigint, out blocks bigint) language plpgsql volatile as $$
+declare plan_json json; rows_before bigint;
+begin
+  execute p_sql;   -- warm run: catalogue reads and plan building stay out of the measured run
+  rows_before:=pg_temp.invoice_rows_touched();
+  execute 'explain (analyze, buffers, format json) '||p_sql into plan_json;
+  invoice_rows:=pg_temp.invoice_rows_touched()-rows_before;
+  blocks:=(plan_json->0->'Plan'->>'Shared Hit Blocks')::bigint+(plan_json->0->'Plan'->>'Shared Read Blocks')::bigint;
+end $$;
+create temp table s23_work(step text primary key, invoice_rows bigint, blocks bigint);
+grant all on s23_work to authenticated;
+grant execute on function pg_temp.invoice_rows_touched(), pg_temp.work_of(text) to authenticated;
+
+-- The other manager's projects and the 20 invoices of the measured manager exist in both runs. Only the 10,000 invoices are new.
+set local session_replication_role=replica;
+insert into projects(id,org_id,pmo_project_number,name,status,currency,contract_value,tax_treatment,tax_amount,tax_rate,
+                     tax_base_numerator,tax_base_denominator,subject_to_vat,client_id,project_manager_id)
+select md5('s23-work-project-'||n)::uuid,'00000000-0000-0000-0000-000000000001','S23-WORK-'||n,'S23 work '||n,'Ongoing Project','IDR',90000000,
+       'exclusive',0,null,1,1,false,'26800000-0000-0000-0000-0000000000cc','26800000-0000-0000-0000-0000000000b5'
+from generate_series(1,500) n;
+insert into sales_invoices(id,org_id,project_id,status,pmo_native,tax_treatment,tax_amount,amount,currency,native_lines)
+select md5('s23-work-own-'||n)::uuid,'00000000-0000-0000-0000-000000000001','26800000-0000-0000-0000-0000000000c1',
+       'Paid',true,'exclusive',0,100,'IDR','[]'::jsonb
+from generate_series(1,20) n;
+set local session_replication_role=origin;
+-- Fresh statistics make the planner choose the same way on a new CI database and on a used one.
+analyze public.projects; analyze public.sales_invoices;
+select set_config('request.jwt.claims','{"sub":"26800000-0000-0000-0000-0000000000b4","role":"authenticated"}',true);
+set local role authenticated;
+insert into s23_work select 'before',w.* from pg_temp.work_of('select public.my_home_needs()') w;
+reset role;
+
+set local session_replication_role=replica;
+insert into sales_invoices(id,org_id,project_id,status,pmo_native,tax_treatment,tax_amount,amount,currency,native_lines)
+select md5('s23-work-other-'||n)::uuid,'00000000-0000-0000-0000-000000000001',md5('s23-work-project-'||(n%500+1))::uuid,
+       'Paid',true,'exclusive',0,100,'IDR','[]'::jsonb
+from generate_series(1,10000) n;
+set local session_replication_role=origin;
+analyze public.sales_invoices;
+set local role authenticated;
+insert into s23_work select 'after',w.* from pg_temp.work_of('select public.my_home_needs()') w;
+insert into s23_work select 'unscoped',w.* from pg_temp.work_of('select sum(net + recovery) from public.sales_invoice_work_billed') w;
+reset role;
+
+select diag(format('S23 work, %s: %s invoice rows, %s blocks',step,invoice_rows,blocks)) from s23_work order by step;
+select cmp_ok((select invoice_rows from s23_work where step='unscoped'),'>=',10000::bigint,
+  'S23 the row counter sees a read of every invoice in the organization');
+select cmp_ok((select invoice_rows from s23_work where step='after'),'>=',20::bigint,
+  'S23 PM snapshot reads the invoices of the manager''s own project');
+select cmp_ok((select a.invoice_rows-b.invoice_rows from s23_work a, s23_work b where a.step='after' and b.step='before'),'<',1000::bigint,
+  'S23 PM snapshot does not touch the invoices of other managers');
+select cmp_ok((select a.blocks-b.blocks from s23_work a, s23_work b where a.step='after' and b.step='before'),'<',10000::bigint,
+  'S23 PM snapshot adds less than one block of work for each invoice of other managers');
+
+-- Take the volume away again, so every check below sees the original records.
+set local session_replication_role=replica;
+delete from sales_invoices where id in (select md5('s23-work-own-'||n)::uuid from generate_series(1,20) n
+  union all select md5('s23-work-other-'||n)::uuid from generate_series(1,10000) n);
+delete from projects where id in (select md5('s23-work-project-'||n)::uuid from generate_series(1,500) n);
+set local session_replication_role=origin;
+analyze public.projects; analyze public.sales_invoices;
+
 select set_config('request.jwt.claims','{"sub":"26800000-0000-0000-0000-0000000000b4","role":"authenticated"}',true);
 set local role authenticated;
 create function pg_temp.check_home() returns setof text language plpgsql as $$
-declare t timestamptz; result jsonb;
+declare result jsonb;
 begin
- t:=clock_timestamp(); result:=public.my_home_needs();
- return next ok(clock_timestamp()-t < interval '1800 milliseconds','S23 live PM snapshot completes within 1800ms');
+ result:=public.my_home_needs();
  return next is(jsonb_array_length(result->'sources'->'billingSteps'),1,'S23 owner receives the waiting billing step');
  return next is(result,public.s23_previous_home(),'S23 complete snapshot equals previous body with live stages and attachment');
 end $$;

@@ -1,5 +1,6 @@
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { Dialog } from '@base-ui/react/dialog';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -21,7 +22,7 @@ import { AppError } from '@/src/lib/appError';
 import type { ViewerState } from './viewerContext';
 import type { DocumentViewTarget } from './types';
 
-const DocumentViewerBody = lazy(() => import('./DocumentViewerBody').then((module) => ({ default: module.DocumentViewerBody })));
+const DocumentViewerBody = lazyWithPreload(() => import('./DocumentViewerBody').then((module) => ({ default: module.DocumentViewerBody })));
 
 /** The authorized download and its failure line. One instance per open document; the line is shown in the body. */
 function useDownload(target: DocumentViewTarget, t: TFunction) {

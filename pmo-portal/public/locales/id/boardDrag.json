@@ -44,7 +44,21 @@
     "saving": "Menyimpan…",
     "moveTo": "Pindah ke",
     "winTitle": "Menang — isi detail kontrak",
-    "confirm": "Konfirmasi"
+    "confirm": "Konfirmasi",
+    "error": {
+      "illegalMove": "Proyek ini tidak dapat dipindah ke status itu dari status saat ini. Muat ulang halaman ini untuk melihat statusnya.",
+      "notFound": "Proyek ini tidak ditemukan. Muat ulang halaman ini.",
+      "pipelineOff": "Pipeline penjualan tidak aktif untuk organisasi Anda, sehingga status ini tidak tersedia. Hubungi Admin.",
+      "reasonRequired": "Alasan wajib diisi saat peluang kalah atau ditolak.",
+      "noteRequired": "Isi catatan jika alasannya Lainnya.",
+      "noteTooLong": "Persingkat catatan menjadi maksimal 500 karakter.",
+      "winDetails": "Isi referensi kontrak klien dan tanggal kontrak untuk memenangkan proyek ini.",
+      "earlierStageDate": "Tahap sebelumnya bertanggal setelah {{date}}. Ubah tanggal tahap itu dahulu.",
+      "contractDateAfter": "Tanggal kontrak setelah {{date}}. Perbaiki tanggal kontrak dahulu.",
+      "permission": "Anda tidak memiliki izin untuk mengubah status proyek ini.",
+      "timeout": "Kami tidak dapat memastikan apakah status tersimpan. Muat ulang halaman ini untuk memeriksanya.",
+      "generic": "Status tidak berubah. Muat ulang halaman ini dan coba lagi."
+    }
   },
   "column": {
     "empty": "Tidak ada item"

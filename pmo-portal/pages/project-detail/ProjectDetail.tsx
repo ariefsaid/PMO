@@ -5,6 +5,7 @@ import { ProjectStatementCatalogueProvider } from './ProjectStatementCatalogue';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { pickClassification } from '@/src/lib/projectClassification';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FigureContent, ProgressBar, TaxBasisLabel } from '@/src/components/blocks/figures';
@@ -48,11 +49,11 @@ import { ProjectActivityDrawer } from './lazyProjectChunks';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
-const DealBand = React.lazy(() => import('../sales/DealBand'));
-const StageHistory = React.lazy(() => import('./StageHistory'));
-const ProjectFormModal = React.lazy(() => import('../../components/ProjectFormModal'));
-const ProjectDetailRail = React.lazy(() => import('./ProjectDetailRail'));
-const ProjectPerformancePrefetch = React.lazy(() => import('./ProjectPerformance').then((m) => ({ default: m.ProjectPerformancePrefetch })));
+const DealBand = lazyWithPreload(() => import('../sales/DealBand'));
+const StageHistory = lazyWithPreload(() => import('./StageHistory'));
+const ProjectFormModal = lazyWithPreload(() => import('../../components/ProjectFormModal'));
+const ProjectDetailRail = lazyWithPreload(() => import('./ProjectDetailRail'));
+const ProjectPerformancePrefetch = lazyWithPreload(() => import('./ProjectPerformance').then((m) => ({ default: m.ProjectPerformancePrefetch })));
 
 /** Start the visible Orders table read while its panel chunk loads. */
 const ProjectOrdersReadAhead: React.FC<{ projectId: string }> = ({ projectId }) => {

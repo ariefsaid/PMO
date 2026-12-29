@@ -6,7 +6,7 @@ const r = JSON.parse(readFileSync('public/locales/id/finance.json', 'utf8')).rec
 const fill = (s: string) => s.replace('{{date}}', '16 Jan 2027').replace('{{delta}}', 'US$0').replace('{{percent}}', '12');
 
 describe('Indonesian receivables captions', () => {
-  it.each(['overdueContext', 'nextDue', 'vsLastMonth', 'dueSoonContext', 'receivedContext', 'overduePercent'])('%s has six words or fewer and fits a phone tile', (key) => {
+  it.each(['overdueContext', 'nextDue', 'vsLastMonth', 'dueSoonContext', 'receivedContext', 'nothingLastMonth', 'overduePercent'])('%s has six words or fewer and fits a phone tile', (key) => {
     const caption = fill(r[key]);
     expect(caption.split(/\s+/).length).toBeLessThanOrEqual(6);
     expect(caption.length).toBeLessThanOrEqual(21);

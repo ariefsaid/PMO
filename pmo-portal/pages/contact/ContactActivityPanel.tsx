@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { rowActionName } from '@/src/lib/ui/rowActionName';
 import type { TFunction } from 'i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormPanel } from '@/src/components/blocks/form';
@@ -212,7 +213,7 @@ export const ContactActivityPanel: React.FC<ContactActivityPanelProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={t('contactDetail.activity.editAction', 'Edit activity')}
+                        aria-label={rowActionName(t('contactDetail.activity.editAction', 'Edit activity'), a.subject?.trim() || a.body?.trim() || kindLabel(a.kind, t), formatOccurred(a.occurred_at))}
                         onClick={() => setEditingActivity(a)}
                       >
                         <Icon name="pencil" />
@@ -222,7 +223,7 @@ export const ContactActivityPanel: React.FC<ContactActivityPanelProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={t('contactDetail.activity.deleteAction', 'Delete activity')}
+                        aria-label={rowActionName(t('contactDetail.activity.deleteAction', 'Delete activity'), a.subject?.trim() || a.body?.trim() || kindLabel(a.kind, t), formatOccurred(a.occurred_at))}
                         onClick={() => setDeletingActivityId(a.id)}
                       >
                         <Icon name="trash" />

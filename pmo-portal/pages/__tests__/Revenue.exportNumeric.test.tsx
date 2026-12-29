@@ -34,6 +34,8 @@ vi.mock('@/src/components/templates/table/DataTable', async (orig) => {
 });
 
 const state = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [],
   payments: [] as Array<Record<string, unknown>>,
   invoices: [] as Array<Record<string, unknown>>,
 }));
@@ -53,7 +55,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: () => ({ data: state.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/auth/useAuth', () => ({

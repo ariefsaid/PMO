@@ -104,7 +104,7 @@ describe('form bar: the receive form as the approved picture draws it', () => {
     renderReceive();
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
-    const remove = screen.getAllByRole('button', { name: 'Remove line' })[0];
+    const remove = screen.getByRole('button', { name: 'Remove line 1' });
     expect(remove.className).toMatch(/(^|\s)absolute(\s|$)/);
     expect(remove.className).toContain('end-2');
     expect(remove.className).not.toContain('sm:absolute');

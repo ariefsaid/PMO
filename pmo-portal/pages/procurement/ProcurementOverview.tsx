@@ -73,7 +73,7 @@ export const ProcurementOverview: React.FC<{ p: ProcurementDetail; detailRows: D
           <CardDescription>{t('recordFrame.lines', 'Items, quantities and amounts.')}</CardDescription>
         </CardHeader>
         {p.items.length === 0 ? <div className="px-4"><ListState variant="empty" quiet title={t('overview.noLines', 'No line items yet.')} /></div> : (
-          <Table>
+          <Table scrollLabel={t('overview.linesTable', 'Line items table')}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('overview.item', 'Item')}</TableHead>

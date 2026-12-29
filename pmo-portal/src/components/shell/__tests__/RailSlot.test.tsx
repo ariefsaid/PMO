@@ -30,14 +30,15 @@ const SRC = resolve(__dirname, '../../..');
 const specifiers = (rel: string) =>
   [...readFileSync(resolve(SRC, rel), 'utf8').matchAll(/^\s*(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1]);
 
-function held() {
+/** `downloads`: how many imports in a row fail once `fail` is called. A stale chunk fails its two retries too (#3332). */
+function held(downloads = 1) {
   let release!: () => void;
   let fail!: (error: Error) => void;
   const gate = new Promise<void>((res, rej) => { release = res; fail = rej; });
   let calls = 0;
   const source = lazyWithPreload(async () => {
     calls += 1;
-    if (calls === 1) await gate;
+    if (calls <= downloads) await gate;
     const m = await import('../Rail');
     return { default: m.Rail };
   });
@@ -155,10 +156,12 @@ describe('a failed rail import recovers (#3526)', () => {
   });
 
   async function failFirst(message: string) {
-    const h = held();
+    const h = held(message === STALE ? 3 : 1);
     const view = shell(h.source);
     await act(async () => { h.fail(new Error(message)); await new Promise((r) => setTimeout(r, 5)); });
-    return { ...h, ...view, dialog: screen.getByRole('dialog') };
+    const dialog = screen.getByRole('dialog');
+    await within(dialog).findByRole('alert', undefined, { timeout: 3_000 });
+    return { ...h, ...view, dialog };
   }
 
   it('Try again reloads the tab once for a stale chunk, and only on the press', async () => {
@@ -167,7 +170,7 @@ describe('a failed rail import recovers (#3526)', () => {
     await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(reload).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem(CHUNK_RELOAD_SESSION_KEY)).toBe('1');
-    expect(calls()).toBe(1);
+    expect(calls()).toBe(3);
   });
 
   it('after the one reload was used, a stale chunk retries in place and never reloads again', async () => {
@@ -176,7 +179,7 @@ describe('a failed rail import recovers (#3526)', () => {
     await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(reload).not.toHaveBeenCalled();
     expect((await within(dialog).findAllByRole('link')).length).toBeGreaterThan(0);
-    expect(calls()).toBe(2);
+    expect(calls()).toBe(4);
   });
 
   it('an unrelated failure retries in place and never reloads', async () => {

@@ -125,6 +125,14 @@ describe('SubcontractLinesSection', () => {
     expect(screen.getByTestId('subcontract-bill-lines-total')).toHaveTextContent(formatCurrency(10400000, 'IDR').replace(/\s/g, ' '));
   });
 
+  it('#2085 each variation button names its BoQ line', async () => {
+    h.position.data = [...TWO, row({ boq_item_id: 'e3', item_code: 'L3', description: 'Rebar' })];
+    renderSection();
+    const names = (action: string) => screen.getAllByRole('button', { name: new RegExp(`^${action}`) }).map((b) => b.getAttribute('aria-label'));
+    expect(names('Pre-work')).toEqual(['Pre-work: L1, Concrete', 'Pre-work: L2, Concrete', 'Pre-work: L3, Rebar']);
+    expect(names('Post-work')).toEqual(['Post-work: L1, Concrete', 'Post-work: L3, Rebar']);
+  });
+
   it('FR-SCA-050 loading shows a skeleton and no figures', () => {
     h.position = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
     renderSection();

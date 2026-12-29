@@ -28,6 +28,7 @@ import {
   findValidatedJournal,
   WRITE_WITHOUT_ANSWER,
 } from './confirmedAction.ts';
+import { RunTimedOutError, stopIfTimedOut } from './runTimeLimit.ts';
 import type { HandlerDeps, PersistenceRuntime } from './handlerTypes.ts';
 
 /** Hard cap on tool-use rounds per run. D7. */
@@ -152,6 +153,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
       } finally {
         if (timeoutId !== undefined) clearTimeout(timeoutId);
       }
+      stopIfTimedOut(deps.signal); // the catch above also swallows the time limit; an unchecked draft is not an answer
       if (checkResp) {
         const checked = checkResp.finish_reason === 'stop' ? checkResp.message.content : null;
         if (typeof checked === 'string' && checked.trim()) finalText = checked;
@@ -208,6 +210,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
 
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+      stopIfTimedOut(deps.signal);
       // FR-AGP-014: heartbeat once per model turn (round), before the model call.
       if (persist) await heartbeat(persist.deps, runId, `round-${round}`);
 
@@ -233,6 +236,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
 
       // One usage ledger entry per resolved model invocation, independent of persistence.
       await recordModelUsage(resp, modelMs, modelMessages);
+      stopIfTimedOut(deps.signal); // after the usage row: these tokens are spent
 
       // A final stop draft is checked before it reaches the user. Tool commentary and truncated
       // responses retain their existing path; the check is a single tools-disabled call.
@@ -300,6 +304,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
         for (const tc of toolCalls) {
           yield emit('status', { payload: { kind: 'step', label: stepLabel(tc.function.name, parseArgs(tc.function.arguments), lang) } });
         }
+        stopIfTimedOut(deps.signal);
         const settled = await Promise.all(
           toolCalls.map(async (tc) => {
             const input = parseArgs(tc.function.arguments);
@@ -385,6 +390,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
       // existing `status` channel (mirrors {kind:'question'}) and is NEVER persisted
       // (withPersistence skips it) — it must not reappear on a durable-resume reload.
       yield emit('status', { payload: { kind: 'step', label: stepLabel(toolName, toolInput, lang) } });
+      stopIfTimedOut(deps.signal);
 
       // ── A4: compose_view dispatch branch (ADR-0041 model-calling-action seam) ──
       // Divergence 1: only reachable when allowCompose (main pass).
@@ -400,6 +406,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
           { jwt: '', userId: deps.userId, orgId, supabase: deps.supabase as unknown as import('../../../pmo-portal/src/lib/agent/runtime/port.ts').SupabaseLike },
           { modelClient: deps.modelClient, model: deps.model },
         ));
+        stopIfTimedOut(deps.signal); // runComposeView returns the time limit as a compose failure
 
         if ('error' in out) {
           // Compose failed — emit user-facing assistant error (FR-CV-006)
@@ -525,6 +532,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
           proposalArgs = prepared.value;
           proposalSummary = prepared.summary;
         }
+        stopIfTimedOut(deps.signal);
         // Prepared actions execute the resolved request; only the catalog's explicitly low-materiality entry can auto-approve.
         const requiresApproval = action.prepare && action.name !== 'act' ? true : resolveNeedsApproval(action, proposalArgs, deputyCtx);
         if (requiresApproval) {
@@ -598,6 +606,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
         }
 
         const journaled = findValidatedJournal(persist, toolName, proposalArgs);
+        stopIfTimedOut(deps.signal); // last check before the change; once it starts, it finishes and is recorded
         let toolResult: unknown;
         if (journaled) {
           toolResult = journaled.payload;
@@ -652,6 +661,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
     // Item 2: EXCEPT when the step cap was reached because the model never recovered
     // from malformed tool-call JSON — that terminates as errored/MALFORMED_TOOL_CALL,
     // a distinct code from both the graceful step-cap completion and UPSTREAM_ERROR.
+    stopIfTimedOut(deps.signal);
     if (lastRoundMalformed) {
       yield statusEvent('errored', { error: 'MALFORMED_TOOL_CALL' });
       return;
@@ -689,12 +699,18 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
         yield emit('assistant', { text: synthResp.message.content });
       }
     } catch (err) {
+      stopIfTimedOut(deps.signal);
       // Server-side log only (never echoed to the client — NFR-AR-SEC-005); include the error to make
       // a prod synthesis failure diagnosable.
       console.error('[agent-chat] SYNTHESIS_FAILED', { errorCode: 'SYNTHESIS_FAILED' }, err);
     }
     yield statusEvent('completed', {}, 'reached step limit');
   } catch (err) {
+    // ── Time limit (#2314): the one terminal event of a stopped run.
+    if (err instanceof RunTimedOutError) {
+      yield statusEvent('errored', { error: 'TIMED_OUT' });
+      return;
+    }
     // ── Upstream error → scrub, never echo raw error (AC-AR-005, NFR-AR-SEC-005)
     console.error('[agent-chat] UPSTREAM_ERROR', {
       errorCode: 'UPSTREAM_ERROR',
