@@ -23,6 +23,7 @@ import { stockSiteWorkRepository } from '@/src/lib/repositories/stockSiteWork';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { StockError } from '@/src/components/stock/StockError';
+import { useGateRoles } from '@/src/hooks/useGateRoles';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
@@ -309,6 +310,9 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
     return Boolean(line.itemId && line.counted.trim()) && (!COUNTED.test(count)
       || (item && wholeByUnit.get(item.unit_id) && !isWholeQuantity(count)));
   });
+  // Who posts a difference is asked of the gate that shows Post (#3852).
+  const posters = useGateRoles()('post', 'stockDocument', { kind });
+  const anotherPerson = t('count.anotherPerson', { who: posters });
   const canTryCountPost = selfPostable || countHasFormatError;
   const busy = m.create.isPending || m.saveDraft.isPending || m.post.isPending;
   const heading = draft ? draft.number : t(`kinds.${kind}`);
@@ -334,7 +338,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
                   : systemOf(line.itemId) === '0' && !line.unitCost.trim() && !line.costOnFile
                     && (kind === 'count' ? COUNTED.test(readQuantity(line.counted)) && /[1-9]/.test(readQuantity(line.counted)) : line.direction === 'in')
                     ? t('form.receiveBar.enterUnitCost') : undefined).find(Boolean);
-  const countBarReason = countMissingReason ?? (!canTryCountPost ? t('count.anotherPerson') : undefined);
+  const countBarReason = countMissingReason ?? (!canTryCountPost ? anotherPerson : undefined);
 
 
   const setLine = useCallback((key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l))), []);
@@ -545,7 +549,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
             </CardPad>
           </Card>
 
-          {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts')}</StatusNotice>}
+          {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts', { who: posters })}</StatusNotice>}
 
           {(kind === 'adjustment' || hasDifference) && (
             <TextField label={kind === 'count' ? t('count.reasonForDifference') : t('count.reason')} required value={reason} onChange={setReason} error={errors.reason}
@@ -569,7 +573,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
 
           <StockError error={submitError} />
 
-          {canAuthor && !selfPostable && !countHasFormatError && countBarReason !== t('count.anotherPerson') && <p className="text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
+          {canAuthor && !selfPostable && !countHasFormatError && countBarReason !== anotherPerson && <p className="text-sm text-muted-foreground">{anotherPerson}</p>}
       </div>
           <FormBar placement="card"
             submitLabel={kind !== 'count' ? t('count.saveDraft') : canAuthor && linesSettled && canTryCountPost && !countMissingReason ? t('count.postCount', { count: lines.length }) : t('count.post')}

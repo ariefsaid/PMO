@@ -184,9 +184,9 @@ describe('StockCount', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
   });
 
-  it('JOB-1122-11 a new count says before saving that a Project Manager posts any difference, not the keeper', async () => {
+  it('JOB-1122-11 a new count says before saving which roles post a difference, from the posting rule', async () => {
     renderAt('/stock/new/count', 'Engineer');
-    expect(await screen.findByTestId('stock-count-who-posts')).toHaveTextContent(/Project Manager or above posts it, not you/);
+    expect(await screen.findByTestId('stock-count-who-posts')).toHaveTextContent('someone else posts it: Material Coordinator, Finance, Project Manager, Executive or Admin.');
   });
 
   it('C16 an opened draft says it is being edited, and a new sheet does not', async () => {
@@ -282,7 +282,7 @@ describe('StockCount', () => {
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /Cable 4mm · CAB/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
-    expect(await screen.findByText(/Another person must post this/)).toBeInTheDocument();
+    expect(await screen.findByText('Another person must post this, not its author: Material Coordinator, Finance, Project Manager, Executive or Admin.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Post count/ })).toBeDisabled();
     fireEvent.submit(screen.getByTestId('stock-count-form'));
     expect(documents.create).not.toHaveBeenCalled();

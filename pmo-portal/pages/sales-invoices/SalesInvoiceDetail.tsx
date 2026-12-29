@@ -19,6 +19,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { RecordActivity } from '@/src/components/blocks/RecordActivity';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { invoiceTimelineSteps } from './invoiceTimeline';
+import { useGateRoles } from '@/src/hooks/useGateRoles';
 import { usePermission } from '@/src/auth/usePermission';
 import { invoiceApproverNames, invoiceWaitingForText, useInvoiceApprovalRoute } from '@/src/hooks/useInvoiceApprovalRoute';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
@@ -127,7 +128,8 @@ export function SalesInvoiceDetail({ viewTarget, routeInvoiceId = null, isPendin
     && may('download_pdf', 'salesInvoice', { record: { status: viewTarget.status, erp_docstatus: viewTarget.erp_docstatus } });
   // FR-WAIT-006: a native Draft waits on its one approval step (Draft → Unpaid); the note subscribes only then.
   const isWaitingApproval = Boolean(viewTarget?.pmo_native && viewTarget?.status === 'Draft');
-  // The held line shows in every state. The data names no holder for an issued invoice, so it says so and gives the next step.
+  // The held line shows in every state. An invoice with a next step is held by the roles the step's own gate lets act (#3852).
+  const gateRoles = useGateRoles();
   let holderProps: RecordHolderLineProps | null = null;
   if (viewTarget && !isWaitingApproval) {
     const none = t('finance:invoice.holder.none', 'No holder is named.');
@@ -136,11 +138,17 @@ export function SalesInvoiceDetail({ viewTarget, routeInvoiceId = null, isPendin
       const received = `${t('uxs17.receivedByClient', 'Received by client')} · ${t('uxs17.receivedDateSummary', 'Client receipt was recorded for {{date}}.', { date: formatDayYear(viewTarget.received_date) })}`;
       holderProps = viewTarget.status === 'Paid'
         ? { unavailable: `${received} ${none}` }
-        : { unavailable: `${received} ${none}`, next: t('finance:invoice.holder.nextPayment', 'wait for payment.') };
+        : { holder: gateRoles('create', 'incomingPayment', {}, { holder: true }), next: `${t('finance:invoice.holder.nextPayment', 'wait for payment.')} ${received}` };
     } else if (deliveryStep && viewTarget.status !== 'Paid') {
-      holderProps = { unavailable: none, next: `${t('uxs17.readyToSend', 'Ready to send')} · ${t('uxs17.manualHandoffHelp', 'Download the PDF and send it to your client yourself.')}` };
+      holderProps = { holder: gateRoles('record_received_date', 'salesInvoice', {}, { holder: true }), next: `${t('uxs17.readyToSend', 'Ready to send')} · ${t('uxs17.manualHandoffHelp', 'Download the PDF and send it to your client yourself.')}` };
     } else if (viewTarget.status === 'Paid') holderProps = {};
-    else holderProps = { unavailable: none };
+    else if (viewTarget.status === 'Submitted' || viewTarget.status === 'Unpaid') {
+      holderProps = viewTarget.received_date || recordPrimaryAction?.key === 'recordPayment'
+        ? { holder: gateRoles('create', 'incomingPayment', {}, { holder: true }), next: t('finance:invoice.holder.nextPayment', 'wait for payment.') }
+        : { holder: gateRoles('record_received_date', 'salesInvoice', {}, { holder: true }), next: t('finance:invoice.holder.nextDelivery', 'record the delivery to the client.') };
+    } else if (viewTarget.status === 'Draft' && recordPrimaryAction?.key === 'approve') {
+      holderProps = { holder: gateRoles('submit_sales_invoice', 'salesInvoice', { author_id: viewTarget.author_user_id, author_ids: viewTarget.author_user_ids }, { holder: true }), next: t('finance:invoice.waiting.next', 'approve it.') };
+    } else holderProps = { unavailable: none };
   }
   const invoiceTitleLabel = viewTargetNumber
     ? t('financeCopy.invoiceRecordTitle', 'Invoice {{number}}', { number: '' }).trim()
