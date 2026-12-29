@@ -10,7 +10,9 @@ test('AC-RR-009 project administrator schedules a progress email', async ({ page
   const manager = await createJobRoleUser(db, org.id, 'project_manager');
   try {
     await reporting.signIn(page);
-    await page.goto('/administration/scheduled-reports');
+    // The menu is the way in: this person has no other Administration section.
+    await page.getByRole('link', { name: 'Administration', exact: true }).click();
+    await expect(page).toHaveURL(/\/administration\/scheduled-reports$/);
     await expect(page.getByRole('heading', { name: 'Scheduled reports', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Add a scheduled report' }).click();
     const form = page.getByRole('form', { name: 'Scheduled report' });

@@ -33,7 +33,12 @@ test('AC-VBJR-002 an equipment officer records a rental bill and a buyer reads i
     const asset = need('rented asset', await db.from('equipment_assets').insert({ org_id: orgId, code: `000-${tag}`.slice(0, 40), name: 'Crane', default_unit: 'hours', ownership: 'rented' }).select('id').single());
     ok('rental term', await db.from('equipment_rental_terms').insert({ org_id: orgId, asset_id: asset.id, vendor_id: vendor.id, rate: 30000, basis: 'month', currency: 'IDR', rented_from: '2026-09-01', rented_to: '2026-09-30' }));
 
+    // The officer finds the rental somebody else raised in their own list, and nobody else's ordinary purchase.
+    ok('ordinary purchase', await db.from('procurements').insert({ org_id: orgId, title: `Ordinary ${tag}`, status: 'Ordered', requested_by_id: adminId }));
     await officer.signIn(page);
+    await page.goto('/procurement');
+    await expect(page.getByText(tag, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(`Ordinary ${tag}`)).toHaveCount(0);
     await page.goto(`/procurement/${purchase.id}`);
     await openPurchaseMenu(page);
     await page.getByRole('menuitem', { name: 'Supplier invoice', exact: true }).click();
