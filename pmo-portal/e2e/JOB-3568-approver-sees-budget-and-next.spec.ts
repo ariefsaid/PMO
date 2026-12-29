@@ -96,6 +96,8 @@ test('#3568 the page reads the ordering roles once, sends as many requests for 2
     await expect(rows(page)).toHaveCount(count, { timeout: 20_000 });
     await expect(rows(page).first().getByTestId('queue-row-goes-to')).toHaveText('Goes to Buyer');
     await expect(page.getByTestId('decision-bar').getByRole('button', { name: APPROVE })).toBeEnabled();
+    // The menu reads its badge and the bell after the queue is shown, so a quiet moment before them is not the end.
+    await expect.poll(() => ['notifications', 'rpc/my_waiting_for_you_count'].filter((path) => !sent.includes(path)), { timeout: 20_000 }).toEqual([]);
     await page.waitForLoadState('networkidle');
     return [...sent].sort();
   };

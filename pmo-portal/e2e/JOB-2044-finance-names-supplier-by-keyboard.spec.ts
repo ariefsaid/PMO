@@ -77,7 +77,9 @@ test('JOB-2044 Finance reads a notice, names the missing supplier and mentions a
 
     await test.step('a colleague is picked from the mention list with the arrow keys', async () => {
       await page.goto(`/projects/${ids.project}/activity`);
-      const box = page.getByRole('textbox', { name: 'Add a comment' });
+      // The project page behind the drawer has a comment box of its own, which arrives later.
+      const drawer = page.getByRole('dialog');
+      const box = drawer.getByRole('textbox', { name: 'Add a comment' });
       await box.focus();
       await page.keyboard.type(`${run} @${colleague.full_name.split(' ')[0]}`);
       const option = page.getByRole('listbox', { name: 'Mention a colleague' }).getByRole('option', { name: colleague.full_name });
@@ -86,7 +88,7 @@ test('JOB-2044 Finance reads a notice, names the missing supplier and mentions a
       await page.keyboard.press('Enter');
       await expect(box).toHaveValue(`${run} @${colleague.full_name} `);
       await expect(box).toBeFocused();
-      await page.getByRole('button', { name: 'Post comment' }).press('Enter');
+      await drawer.getByRole('button', { name: 'Post comment' }).press('Enter');
       await expect(box).toHaveValue('', { timeout: 20_000 });
       const comment = must('saved comment', await db.from('comments').select('body, mentions').eq('entity_id', ids.project).single());
       expect(comment.mentions).toEqual([PM_ID]);
