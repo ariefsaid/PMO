@@ -88,5 +88,12 @@
   "updateNamed": "Perbarui {{item}}",
   "emptyShort": "Belum ada langkah penagihan.",
   "openTemplates": "Buka templat penagihan",
+  "applyTemplate": "Terapkan templat",
+  "applyTemplateTitle": "Terapkan templat penagihan",
+  "applyTemplateSubmit": "Terapkan templat",
+  "applyTemplatePick": "Templat",
+  "applyTemplateChoose": "Pilih templat",
+  "applyTemplateNone": "Belum ada templat.",
+  "applyTemplateHelp": "Langkahnya disalin ke perintah kerja ini. Langkah pertama dimulai hari ini.",
   "personUnnamed": "Orang tanpa nama"
 }

@@ -72,6 +72,8 @@ export interface BillingStagesRepository {
   /** Adds a step to one work order's own checklist after the given position (null = database-resolved end); migration 2181. */
   addWorkOrderStep(workOrderId: string, afterPosition: number | null, step: StepInput): Promise<string>;
   saveWorkOrderChecklistAsTemplate(workOrderId: string, name: string): Promise<string>;
+  /** Copies a template onto an issued work order that has no steps; migration 3145. */
+  applyStepTemplateToWorkOrder(workOrderId: string, templateId: string): Promise<number>;
   workOrderChecklistEnabled(): Promise<boolean>;
   setWorkOrderChecklistEnabled(enabled: boolean): Promise<void>;
   attachWorkOrderStepDocument(stepId: string, slotId: string | null, documentId: string): Promise<void>;

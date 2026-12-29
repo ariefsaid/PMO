@@ -31682,6 +31682,10 @@ export type Database = {
       }
       agent_dispatch_tick: { Args: never; Returns: undefined }
       api_client_request_guard: { Args: never; Returns: undefined }
+      apply_billing_step_template_to_work_order: {
+        Args: { p_template: string; p_work_order: string }
+        Returns: number
+      }
       apply_connect_bring_in: {
         Args: {
           p_ext: string
@@ -33055,6 +33059,15 @@ export type Database = {
       contract_rate_line_write: {
         Args: { p_action: string; p_line: Json }
         Returns: Json
+      }
+      copy_billing_step_template_to_work_order: {
+        Args: {
+          p_org: string
+          p_project: string
+          p_template: string
+          p_work_order: string
+        }
+        Returns: number
       }
       copy_work_order_evidence_to_claim: {
         Args: { p_claim_id: string; p_work_order_id: string }

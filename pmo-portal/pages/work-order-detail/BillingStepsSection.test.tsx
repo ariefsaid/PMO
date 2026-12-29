@@ -24,6 +24,8 @@ const h = vi.hoisted(() => ({
   add: vi.fn(),
   saveAsTemplate: vi.fn(),
   save: vi.fn(),
+  applyTemplate: vi.fn(),
+  templates: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
   checklistEnabled: true,
   registerReads: [] as boolean[], namedReads: [] as Array<{ ids: string[]; enabled: boolean }>,
   docsError: false, usersError: false, retry: vi.fn(),
@@ -38,7 +40,9 @@ vi.mock('@/src/hooks/useBillingSteps', () => ({
     assign: { mutateAsync: h.assign, isPending: false }, attach: { mutateAsync: h.attach, isPending: false },
     markEvidence: { mutateAsync: h.markEvidence, isPending: false },
     add: { mutateAsync: h.add, isPending: false }, saveAsTemplate: { mutateAsync: h.saveAsTemplate, isPending: false },
+    applyTemplate: { mutateAsync: h.applyTemplate, isPending: false },
   }),
+  useStepTemplates: () => h.templates,
   useStepTemplateMutations: () => ({
     save: { mutateAsync: h.save, isPending: false }, saveWorkOrder: { mutateAsync: h.saveAsTemplate, isPending: false },
     archive: { mutateAsync: vi.fn(), isPending: false },
@@ -59,7 +63,7 @@ vi.mock('@/src/hooks/useUsers', () => ({
 vi.mock('@/src/hooks/useOrgRoleNames', () => ({ useBuiltInRoleName: () => (k: string) => `role:${k}` }));
 vi.mock('@/src/lib/refusals', () => ({
   useRefusalLine: () => (e: unknown) => `refused: ${(e as Error).message}`,
-  useRefusalText: () => (e: unknown) => ({ known: false, headline: `refused: ${(e as Error).message}`, detail: '' }),
+  useRefusalText: () => (e: unknown) => ({ known: (e as Error).message.startsWith('WBS_HAS_STEPS'), headline: `refused: ${(e as Error).message}`, detail: '' }),
 }));
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import { BillingStepsSection } from './BillingStepsSection';
@@ -86,8 +90,62 @@ function renderIt(props: Partial<React.ComponentProps<typeof BillingStepsSection
 beforeEach(() => {
   h.registerReads.length = 0; h.namedReads.length = 0;
   h.effectiveRole=null; h.role = 'Finance'; h.key = 'billing_officer'; h.steps = steps(); h.checklistEnabled = true; h.state = { isError: false, refetch: vi.fn() };
-  for (const f of [h.complete, h.skip, h.assign, h.attach, h.markEvidence, h.add, h.saveAsTemplate, h.save]) f.mockReset().mockResolvedValue(undefined);
+  for (const f of [h.complete, h.skip, h.assign, h.attach, h.markEvidence, h.add, h.saveAsTemplate, h.save, h.applyTemplate]) f.mockReset().mockResolvedValue(undefined);
 
+});
+
+describe('#3514 a template applied to a work order that has no steps', () => {
+  const TEMPLATES = [{ id: 't1', name: 'Standard billing', steps: [{ name: 'Step one' }, { name: 'Step two' }] }, { id: 't2', name: 'Short billing', steps: [{ name: 'Only step' }] }];
+  beforeEach(() => { h.steps = []; h.templates = { data: TEMPLATES, isPending: false, isError: false, refetch: vi.fn() }; });
+  const open = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(within(screen.getByTestId('wo-billing-steps-empty')).getByRole('button', { name: 'Apply a template' }));
+    return screen.getByRole('dialog', { name: 'Apply a billing template' });
+  };
+
+  it('stands beside the link to the templates and copies the chosen template onto this order', async () => {
+    const user = renderIt();
+    expect(within(screen.getByTestId('wo-billing-steps-empty')).getByRole('button', { name: 'Open billing templates' })).toBeInTheDocument();
+    const dialog = await open(user);
+    const submit = within(dialog).getByRole('button', { name: 'Apply template' });
+    expect(submit).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Template'), { target: { value: 't2' } });
+    await user.click(submit);
+    expect(h.applyTemplate).toHaveBeenCalledWith({ workOrderId: 'w1', templateId: 't2' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('keeps the dialog open and says why when the database refuses', async () => {
+    h.applyTemplate.mockRejectedValue(new AppError('WBS_HAS_STEPS: this work order already has billing steps', '55000'));
+    const user = renderIt();
+    const dialog = await open(user);
+    fireEvent.change(within(dialog).getByLabelText('Template'), { target: { value: 't1' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Apply template' }));
+    expect(await within(dialog).findByText(/refused: WBS_HAS_STEPS/)).toBeInTheDocument();
+  });
+
+  it('says so when the organisation has no template, and offers a retry when the templates do not load', async () => {
+    h.templates = { ...h.templates, data: [] };
+    const user = renderIt();
+    const dialog = await open(user);
+    expect(dialog).toHaveTextContent('No templates yet.');
+    expect(within(dialog).getByRole('button', { name: 'Apply template' })).toBeDisabled();
+    cleanup();
+    h.templates = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
+    const again = renderIt();
+    await again.click(within(await open(again)).getByRole('button', { name: /retry|try again/i }));
+    expect(h.templates.refetch).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a person who does not administer templates', () => { h.role = 'Project Manager'; h.key = 'project_manager'; }, 'Issued'],
+    ['a person viewing as another role', () => { h.role = 'Admin'; h.key = 'administrator'; h.effectiveRole = 'Finance'; }, 'Issued'],
+    ['a work order that is closed', () => {}, 'Closed'],
+    ['a work order that already has steps', () => { h.steps = steps(); }, 'Issued'],
+  ])('is not offered to %s', (_who, arrange, status) => {
+    arrange();
+    renderIt({ status });
+    expect(screen.queryByRole('button', { name: 'Apply a template' })).toBeNull();
+  });
 });
 
 describe('BillingStepsSection', () => {

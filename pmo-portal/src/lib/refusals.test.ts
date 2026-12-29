@@ -23,6 +23,13 @@ const t = ((key: string, opts?: Record<string, unknown>) => {
   return raw.replace(/\{\{(\w+)\}\}/g, (_m, k: string) => String(opts?.[k] ?? ''));
 }) as unknown as TFunction;
 
+describe('#3514 the refusals of a template applied to a work order', () => {
+  it.each(['WBS_APPLY_ROLE', 'WBS_HAS_STEPS', 'WBS_APPLY_EMPTY'])('%s has a plain sentence in English and Indonesian', (code) => {
+    expect(refusalText({ code: '55000', message: `${code}: x` }, tReal).known).toBe(true);
+    expect(idRefusals).toHaveProperty(code);
+  });
+});
+
 describe('AC-CHR-008 the change-request refusals', () => {
   it('has an English sentence for every new code', () => {
     for (const code of ['QCR_NOT_APPROVER', 'QCR_SOD_AUTHOR', 'QCR_APPROVER_ROLE_UNKNOWN', 'QCR_APPROVER_ROLE_LIGHT', 'QCR_APPROVER_ROLE_CANNOT_READ']) {
