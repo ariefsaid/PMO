@@ -424,6 +424,12 @@ insert into procurements (id, org_id, title, status, total_value, project_id, cu
 insert into payments (id, org_id, procurement_id, status, date, amount, currency) values
   ('27890000-0000-0000-0000-0000000bb0e1','27890000-0000-0000-0000-00000000000b','27890000-0000-0000-0000-0000000bb0f1','Paid','2026-10-10',400,'USD');
 
+-- Fresh statistics for the fixture before the parity runs (#3254). Without them the planner keeps whatever the shared database
+-- last recorded, often 0 ledger rows after an earlier file rolled back, and the attribution engine takes about 190 ms a call, not 10.
+analyze public.projects, public.erp_gl_entry_mirror, public.erp_account_mirror, public.cost_attribution_rules,
+  public.cost_attribution_rule_targets, public.erp_actuals_snapshot, public.equipment_usage_entries,
+  public.erp_capture_invoice_assignments, public.budget_category_account_map;
+
 -- ── helpers ──────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.as_user(p_sub uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_sub, 'role', 'authenticated')::text, true) $$;
