@@ -51,6 +51,14 @@ describe('component gallery page (#2494)', () => {
     expect(i18next.language).toBe('en');
   }, 60_000);
 
+  it('lets every sample area scroll sideways, so a long sample is not cut on a phone', async () => {
+    draw();
+    await act(async () => {});
+    const areas = [...document.querySelectorAll('[data-gallery-sample]')];
+    expect(areas.length).toBeGreaterThanOrEqual(PARTS.length);
+    expect(areas.filter((area) => !area.classList.contains('overflow-x-auto'))).toEqual([]);
+  }, 60_000);
+
   it('shows the long text or the long amount in every part that draws text', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     draw();
