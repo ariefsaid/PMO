@@ -60,8 +60,8 @@ draft. Everyone can read stock.
   (client-supplied) tag. Enter 0 as the unit cost.
 - **"This tag cannot be changed after stock has moved."** — an item's tag is fixed once it has
   movements. Create a new item with the right tag instead.
-- **"Attach the required paper before posting this transfer."** — upload the delivery note or
-  photo, then post again.
+- **"Attach the required paper before posting this stock document."** — the draft is saved and the
+  **Attachments** section opens. Upload the delivery note or photo, then post again.
 - **"Hanya Admin yang dapat memberi tanggal lebih dari 31 hari ke belakang, dan tidak ada yang
   dapat memakai tanggal di masa depan."** — correct the date, or ask an Admin for an older one.
 - **A count or adjustment refuses to post for its author** — another eligible person (Project
@@ -135,7 +135,7 @@ oleh orang yang menulis drafnya. Semua orang dapat membaca stok.
   klien) organisasi Anda. Isi 0 sebagai biaya satuannya.
 - **"Label ini tidak dapat diubah setelah stok bergerak."** — label sebuah barang terkunci setelah
   ada pergerakan. Buat barang baru dengan label yang benar.
-- **"Lampirkan dokumen yang diwajibkan sebelum memposting transfer ini."** — unggah surat jalan
+- **"Lampirkan dokumen yang diwajibkan sebelum memposting dokumen stok ini."** — unggah surat jalan
   atau fotonya, lalu posting lagi.
 - **"Hanya Admin yang dapat memberi tanggal lebih dari 31 hari ke belakang, dan tidak ada yang
   dapat memakai tanggal di masa depan."** — perbaiki tanggalnya, atau minta Admin untuk tanggal
