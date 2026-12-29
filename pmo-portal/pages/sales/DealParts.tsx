@@ -10,7 +10,7 @@ import { DateField } from '@/src/components/blocks/fields';
 import { FieldError } from '@/src/components/blocks/form';
 import { LostReasonFields } from '@/components/project-status/LostReasonFields';
 import { lostReasonLabel, lostReasonValid } from '@/src/lib/lostReasons';
-import { formatCurrency, formatDecisionDateNumeric } from '@/src/lib/format';
+import { formatDecisionDateNumeric, formatTableMoney } from '@/src/lib/format';
 import { formatPercent, weightedValue } from '../../components/salesPipeline';
 import type { DealActions } from './useDealActions';
 import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
@@ -56,9 +56,9 @@ function useDealFigures(d: DealActions, onEditValue?: () => void): Fig[] {
   };
   const contractValue = p.contract_value ?? d.cached?.contract_value;
   const value: Fig = {
-    key: 'value', label: d.isTerminal ? t('projectDetail.pipeline.stat.value', 'Value') : t('projectDetail.header.estimatedValue', 'Estimated value'), value: !onEditValue ? (contractValue == null ? '—' : formatCurrency(contractValue, p.currency)) : (
+    key: 'value', label: d.isTerminal ? t('projectDetail.pipeline.stat.value', 'Value') : t('projectDetail.header.estimatedValue', 'Estimated value'), value: !onEditValue ? (contractValue == null ? '—' : formatTableMoney(contractValue, p.currency)) : (
       <span className="inline-flex flex-wrap items-baseline gap-x-2">
-        {contractValue == null ? <span className="font-normal text-muted-foreground">{t('projectDetail.pipeline.valueEmpty', 'Not entered')}</span> : formatCurrency(contractValue, p.currency)}
+        {contractValue == null ? <span className="font-normal text-muted-foreground">{t('projectDetail.pipeline.valueEmpty', 'Not entered')}</span> : formatTableMoney(contractValue, p.currency)}
         <button type="button" onClick={onEditValue} className="touch-target text-control font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {contractValue == null ? t('projectDetail.pipeline.enterEstimate', 'Enter estimate') : t('projectDetail.pipeline.editValue', 'Edit value')}
         </button>
@@ -83,7 +83,7 @@ function useDealFigures(d: DealActions, onEditValue?: () => void): Fig[] {
     ...(d.canSeeMoney ? [value] : []),
     { key: 'go', label: t('projectDetail.pipeline.goProbability', '% Go'), value: gate(prob('go')) },
     { key: 'get', label: t('projectDetail.pipeline.getProbability', '% Get'), value: gate(prob('get')) },
-    ...(d.canSeeMoney ? [{ key: 'weighted', label: t('projectDetail.pipeline.stat.weighted', 'Weighted'), value: gate(d.cached && d.cached.contract_value != null && (d.cached.go_probability ?? d.cached.win_probability) != null ? formatCurrency(weightedValue(d.cached), p.currency) : '—') }] : []),
+    ...(d.canSeeMoney ? [{ key: 'weighted', label: t('projectDetail.pipeline.stat.weighted', 'Weighted'), value: gate(d.cached && d.cached.contract_value != null && (d.cached.go_probability ?? d.cached.win_probability) != null ? formatTableMoney(weightedValue(d.cached), p.currency) : '—') }] : []),
     owner,
   ];
 }
@@ -148,7 +148,7 @@ export const DealActionsZone: React.FC<{ d: DealActions; children?: React.ReactN
       <div className="text-control font-semibold text-muted-foreground">{t('projectDetail.pipeline.recordWonHeading', 'Record the won project')}</div>
       <div className="text-control text-foreground">
         <Trans i18nKey="projectDetail.pipeline.bookingOnWin" t={t} defaults="Booking <1>{{amount}}</1> <3></3> to contract value on win"
-          values={{ amount: p.contract_value == null ? '—' : formatCurrency(p.contract_value, p.currency) }}
+          values={{ amount: p.contract_value == null ? '—' : formatTableMoney(p.contract_value, p.currency) }}
           components={{ 1: <strong className="font-semibold tabular" />, 3: <TaxBasisLabel treatment={p.tax_treatment} taxRate={p.tax_rate} taxBaseNumerator={p.tax_base_numerator} taxBaseDenominator={p.tax_base_denominator} /> }} />
       </div>
       <div className="flex flex-col gap-1">
