@@ -267,7 +267,8 @@ async function upsertIncomingPaymentMirror(ctx: ReadModelWriterCtx, canonical: P
       org_id: ctx.orgId,
       customer_id: customerId,
       sales_invoice_id: salesInvoiceId,
-      date: record.date ?? null,
+      // #2290: the day Odoo's ledger holds it on, when an Odoo canonical names one; ERPNext's never does.
+      date: (canonical.odoo_ledger_date as string | undefined) ?? record.date ?? null,
       // #1275: the stated tax article is a create-only PMO fact (never in `patch`: a later ERP amendment must not clear it).
       ...(record.withholding_article === 'pph23' || record.withholding_article === 'pph4_2' ? { withholding_article: record.withholding_article } : {}),
       // A same-key recovery may be retried under a different Finance JWT after Odoo committed. The
