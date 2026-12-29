@@ -25,6 +25,7 @@ scripts/test-box.sh <branch> unit [vitest files...]   # whole suite if no files
 scripts/test-box.sh <branch> db   [pgTAP files...]    # reset + test in one lock hold; all files if none
 scripts/test-box.sh <branch> e2e  [playwright args]   # e2e-local.sh --reset, built app, 4 workers; your E2E_* vars pass through
 scripts/test-box.sh <branch> run  <command...>        # anything else, from the repo root
+scripts/test-box.sh follow <id>                       # follow a run again, to its exit code
 ```
 
 e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-script-tests.mjs`.
@@ -43,8 +44,13 @@ e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-scr
   start`/`stop`/`db reset` on a box? Take the same exclusive hold:
   `scripts/lib/net-lock.sh x supabase db reset`.
 - **A run is detached on the box.** Its log and exit code stay in `~/.tb/` there. A dropped
-  connection or a sleeping Mac does not end it: the script reconnects and carries on. Stopping the
-  script stops the run.
+  connection or a sleeping Mac does not end it: the script reconnects and carries on.
+- **The local script can end before the run.** It prints the run id and the log path when it starts. A
+  stop signal (TERM), such as the 2-hour limit on an agent's background command, ends only the local script. Run `scripts/test-box.sh follow <id>` to pick the run up again. It prints the log
+  from the first line and exits with the run's exit code. The box keeps these files for three days.
+- **To stop a run on purpose**, press Ctrl-C in the script. If the script has already ended, run
+  `follow <id>` and press Ctrl-C there. An agent without a keyboard runs
+  `ssh contabo-test 'kill -- -$(cat ~/.tb/<id>.pid)'`. The slot frees when the run ends.
 - **Use the script, not a copy.** A copied wrapper misses fixes; call the repo's `scripts/test-box.sh`
   (it pipes `scripts/test-box-remote.sh` to the box).
 - **`scripts/prove.sh --box` runs only the browser journeys the diff reaches.** CI runs the unit, script and pgTAP suites split across machines; the box ran the same unit suite in one slot for 118 minutes (10 Dec).
@@ -54,7 +60,6 @@ e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-scr
   Ask the owner.
 - **Never** open ports, change the firewall, or put secrets or a `.env` with real keys on the box. The local
   stack's keys are the public demo keys. Need a system package? Ask the owner.
-- Cancelled a run? The box ends it within about five minutes (dead-connection check) and frees its slot.
 
 ## Locks (Mac and box)
 
