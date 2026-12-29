@@ -7,6 +7,7 @@ import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { formatDay, formatNumberExact, formatTableMoney, formatUtcMonthYear } from '@/src/lib/format';
 import type { ProgressClaimWithInvoice } from '@/src/lib/db/progressBilling';
 import { claimNet } from '@/src/lib/progressBilling';
@@ -197,6 +198,7 @@ export const WorkOrdersOrderlessInvoices: React.FC<{
   openInvoiceDrawer: (invoice: InvoiceWithWorkOrder) => void;
 }> = ({ orderlessInvoices, currency, invoicesRead, openInvoiceDrawer }) => {
   const { t } = useTranslation('project');
+  const hold = useHeldFailure(invoicesRead.isError, invoicesRead.isPending);
   const orderlessColumns: Column<InvoiceWithWorkOrder>[] = [
     { key: 'invoice', header: t('projectDetail.cascade.invoiceNumber', 'Invoice'), kind: 'text', minSize: 150, rowHeader: true,
       cell: (invoice) => <span className="font-medium">{invoice.si_number ?? t('projectDetail.cascade.invoiceDraft', 'Invoice draft')}</span>,
@@ -227,15 +229,10 @@ export const WorkOrdersOrderlessInvoices: React.FC<{
     <section className="panel-card min-w-0" role="region" aria-label={t('projectDetail.workOrders.billing.orderlessHeading', 'Invoices without a customer order')} data-testid="orderless-invoices">
       <CardHead>{t('projectDetail.workOrders.billing.orderlessHeading', 'Invoices without a customer order')}</CardHead>
       <CardPad className="pt-0">
-        {invoicesRead.isPending ? (
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
-            <span>{t('projectDetail.cascade.invoiceLoading', 'Invoice figures are loading.')}</span>
-          </p>
-        ) : invoicesRead.isError ? (
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="alert">
-            <span>{t('projectDetail.cascade.invoiceError', 'Invoice figures could not be loaded.')}</span>
-            <button type="button" className="touch-target min-h-8 rounded-sm text-primary-text underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" onClick={() => void invoicesRead.refetch()}>{t('common.retry', 'Retry')}</button>
-          </p>
+        {hold.pending ? (
+          <ListState variant="loading" rows={2} section={t('projectDetail.workOrders.billing.orderlessHeading', 'Invoices without a customer order')} loadingLabel={t('projectDetail.cascade.invoiceLoading', 'Invoice figures are loading.')} />
+        ) : hold.failed ? (
+          <ListState variant="error" quiet title={t('projectDetail.cascade.invoiceError', 'Invoice figures could not be loaded.')} retrying={hold.retrying} onRetry={() => void invoicesRead.refetch()} />
         ) : <>
           {orderlessInvoices.some((invoice) => invoice.status !== 'Draft' && invoice.status !== 'Cancelled' && (invoice.amount === null || invoice.erp_outstanding_amount === null)) && <p className="mb-2 text-sm text-muted-foreground" role="status">
             {t('projectDetail.workOrders.billing.orderlessFiguresIncomplete', 'Paid and unpaid amounts will appear once the accounting system reports an invoice balance.')}

@@ -709,6 +709,30 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     expect(within(section).getByText('Invoice figures could not be loaded.')).toBeInTheDocument();
     expect(within(section).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
+
+  it('#3630 keeps the section on a project with customer orders while the invoices read is held', () => {
+    h.invoices = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    renderTab();
+    const section = screen.getByRole('region', { name: 'Invoices without a customer order' });
+    expect(within(section).getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('#3630 keeps the section on a project with customer orders when the invoices read fails, and Retry reads the invoices only', async () => {
+    h.invoices = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
+    renderTab();
+    const section = screen.getByRole('region', { name: 'Invoices without a customer order' });
+    expect(within(section).getByText('Invoice figures could not be loaded.')).toBeInTheDocument();
+    await userEvent.click(within(section).getByRole('button', { name: 'Retry' }));
+    expect(h.invoices.refetch).toHaveBeenCalledTimes(1);
+    expect(h.list.refetch).not.toHaveBeenCalled();
+  });
+
+  it('#3630 draws no section when the invoices are read and each one has a customer order', () => {
+    h.invoices = { data: [], isPending: false, isError: false, refetch: vi.fn() };
+    renderTab();
+    expect(screen.queryByRole('region', { name: 'Invoices without a customer order' })).not.toBeInTheDocument();
+  });
 });
 
 describe('WorkOrdersTab — a claim is billed in PMO when no ERP owns revenue (#2465, AC-PBL-NAT-004)', () => {

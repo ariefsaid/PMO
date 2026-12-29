@@ -987,7 +987,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
       </section>}
 
 
-      {canViewBilling && (orderlessInvoices.length > 0 || ((!customerOrders.length && !draftOrders.length) && !invoiceReadReady)) && <WorkOrdersOrderlessInvoices
+      {canViewBilling && (orderlessInvoices.length > 0 || !invoiceReadReady) && <WorkOrdersOrderlessInvoices
         orderlessInvoices={orderlessInvoices}
         currency={currency}
         invoicesRead={invoicesQuery}
