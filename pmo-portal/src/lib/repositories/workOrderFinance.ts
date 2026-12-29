@@ -140,6 +140,11 @@ async function loadMany(ids: readonly string[]): Promise<Record<string, ProjectP
 }
 
 export const workOrderFinanceRepository = {
+  /** The project's cost records as the money read returns them; none when the database refuses the caller. */
+  projectCostLines: (projectId: string): Promise<CostAmountLine[]> => wrap(() => listProjectCostAmounts(projectId).catch((err) => {
+    if (isRefused(err)) return [];
+    throw err;
+  })),
   projectsPlanVsActual: (ids: readonly string[]) => wrap(() => loadMany(ids)),
   dashboardCosts: (projectIds: readonly string[] | null) => wrap(async () => {
     try {
