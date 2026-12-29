@@ -18,12 +18,12 @@ count with no difference at all can be posted by its own author.
 
 ## Where to find it
 
-**Stock → Documents**, then **New document → Stock count** (or **Adjustment**). A saved draft reopens
-from its document page with **Edit draft**.
+**Stock → On hand**, then **Count stock**. You can also use **Stock → Documents**, then **New document →
+Stock count** (or **Adjustment**). A saved draft reopens from its document page with **Edit draft**.
 
 ## Steps
 
-1. Open **Stock → Documents** and choose **New document → Stock count**.
+1. Open **Stock → On hand** and choose **Count stock**.
 2. Choose the **Warehouse** you are counting.
 3. On a site, yard or staging location that belongs to a project you may also pick a **Work order**
    (counts only; an adjustment has none). This is optional: the
@@ -108,12 +108,13 @@ diposting oleh pembuatnya sendiri.
 
 ## Di mana menemukannya
 
-**Stok → Dokumen**, lalu **Dokumen baru → Stok opname** (atau **Penyesuaian**). Draf tersimpan
-dibuka lagi dari halaman dokumennya dengan **Ubah draf**.
+**Stok → Persediaan**, lalu **Hitung stok**. Anda juga dapat memakai **Stok → Dokumen**, lalu **Dokumen
+baru → Stok opname** (atau **Penyesuaian**). Draf tersimpan dibuka lagi dari halaman dokumennya dengan
+**Ubah draf**.
 
 ## Langkah-langkah
 
-1. Buka **Stok → Dokumen** dan pilih **Dokumen baru → Stok opname**.
+1. Buka **Stok → Persediaan** dan pilih **Hitung stok**.
 2. Pilih **Gudang** yang Anda hitung.
 3. Di lokasi proyek, halaman proyek, atau area penyiapan, Anda juga boleh memilih **Perintah
    kerja**. Ini opsional: selisih hitungan dibebankan ke perintah kerja itu. Biarkan *Lokasi saja

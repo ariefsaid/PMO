@@ -23,6 +23,8 @@ export interface ListFilterDef {
   kind: ListFilterKind;
   /** A select's choices; omit for a text or date field. */
   options?: FilterOption[];
+  /** The search box text of a select's choices; the shared "Search…" when omitted. */
+  placeholder?: string;
   /** A select whose choices are read only when its editor opens; `options` may hold the chosen one for its chip label. */
   loadOptions?: FilterField<string>['loadOptions'];
   /** Resolves a stored value the loader has not returned yet. */
@@ -56,7 +58,7 @@ function listFilterFields(defs: readonly ListFilterDef[], t: TFunction): FilterF
       };
     }
     return {
-      id: def.key, label: def.label, type: 'select',
+      id: def.key, label: def.label, type: 'select', placeholder: def.placeholder,
       options: def.options ?? [],
       loadOptions: def.loadOptions,
       resolveValues: def.resolveValues,
