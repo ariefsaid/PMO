@@ -375,3 +375,34 @@ describe('AC-A11Y-FORM-003: a form whose first field is a picker opens on the pi
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'ERP item' })).toHaveFocus());
   });
 });
+
+describe('#3570: a refused save goes to the first invalid field without help from the form', () => {
+  /** A form that checks its own values and only marks the fields: no summary, no focus call. */
+  const MarkedOnly: React.FC<{ refuse?: boolean }> = ({ refuse }) => {
+    const [bad, setBad] = useState(false);
+    const [saveError, setSaveError] = useState<{ headline: string } | null>(null);
+    return (
+      <EntityFormModal open appValidates title="New item" submitLabel="Create" onClose={() => {}} submitError={saveError}
+        onSubmit={(e) => { e.preventDefault(); if (refuse) void Promise.resolve().then(() => { setBad(true); setSaveError({ headline: 'The code is already used.' }); }); else setBad(true); }}>
+        <TextField id="m-name" label="Name" value="Cable" onChange={() => {}} />
+        <TextField id="m-code" label="Code" value="C-1" onChange={() => {}} error={bad ? 'Already used' : undefined} />
+        <TextField id="m-unit" label="Unit" value="" onChange={() => {}} error={bad ? 'Choose a unit' : undefined} />
+      </EntityFormModal>
+    );
+  };
+
+  it('moves focus to the first field the form marked', async () => {
+    const user = userEvent.setup();
+    render(<MarkedOnly />);
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(screen.getByLabelText('Code')).toHaveFocus());
+  });
+
+  it('moves focus to the marked field when the server refused the save, and keeps the reason on screen', async () => {
+    const user = userEvent.setup();
+    render(<MarkedOnly refuse />);
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    expect(await screen.findByTestId('entity-modal-save-error')).toHaveTextContent('The code is already used.');
+    await waitFor(() => expect(screen.getByLabelText('Code')).toHaveFocus());
+  });
+});
