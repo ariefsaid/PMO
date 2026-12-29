@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, UNSAFE_ViewTransitionContext } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => {
@@ -55,5 +55,21 @@ describe('Companies page render cost', () => {
     await userEvent.click(screen.getByRole('button', { name: /new company/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(h.cells).toEqual([]);
+  });
+
+  it('#2148: while a company opens, only its own row out of 200 carries a transition name', () => {
+    const place = (pathname: string) => ({ pathname, search: '', hash: '', state: null, key: 'k' });
+    render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/companies']}>
+          <UNSAFE_ViewTransitionContext.Provider value={{ isTransitioning: true, flushSync: true, currentLocation: place('/companies'), nextLocation: place('/companies/c7') }}>
+            <Companies />
+          </UNSAFE_ViewTransitionContext.Provider>
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+    const named = [...document.querySelectorAll<HTMLElement>('[style]')]
+      .filter((element) => (element.style as unknown as Record<string, string>).viewTransitionName);
+    expect(named.map((element) => element.textContent)).toEqual(['Company 7']);
   });
 });

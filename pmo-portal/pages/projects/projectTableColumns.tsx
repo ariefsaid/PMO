@@ -7,6 +7,7 @@ import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
 import { withCurrencyColumn } from '@/src/components/export/withCurrencyColumn';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import { RecordTransitionName } from '@/src/components/blocks/RecordTransitionName';
 import { formatCurrency } from '@/src/lib/format';
 import { deriveCollectionActual, formatExactMoney, projectBudgetUsedPercent } from '@/src/lib/projectFinances';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -214,7 +215,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         return (
           <div className="flex min-w-0 items-start gap-2.5">
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Link
+              <RecordTransitionName record={`/projects/${p.id}`}><Link
                 to={`/projects/${p.id}`}
                 data-list-return-focus={`projects:${p.id}`}
                 onPointerEnter={() => onPrefetch?.(p.id)}
@@ -237,7 +238,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
                 aria-describedby={projectDisplayName(p) !== p.name ? `project-legal-${p.id}` : undefined}
               >
                 {projectDisplayName(p)}
-              </Link>
+              </Link></RecordTransitionName>
               {projectDisplayName(p) !== p.name && <span id={`project-legal-${p.id}`} className="sr-only">{p.name}</span>}
             </div>
           </div>

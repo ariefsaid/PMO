@@ -15,6 +15,7 @@ import { menuItemClass, menuItemDanger } from '@/src/lib/ui/menuStyles';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Figure } from '@/src/components/blocks/figures';
 import { MobileActionBar } from './MobileActionBar';
+import { RecordTransitionName } from '@/src/components/blocks/RecordTransitionName';
 
 export type { RecordMenuItem };
 
@@ -58,6 +59,8 @@ export interface RecordHeaderProps {
   iconVariant?: 'primary' | 'quiet';
   /** The record's title (an h1; 24px on a page). */
   name: React.ReactNode;
+  /** The record's address (`/projects/<id>`): its name moves here from the list row that opened it (#2148). */
+  recordPath?: string;
   /** Record number shown between the title and its status. */
   recordNumber?: React.ReactNode;
   /** 2 when the page already carries its own h1 above (a record whose number is the page title). */
@@ -144,6 +147,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   iconColor,
   iconVariant,
   name,
+  recordPath,
   recordNumber,
   headingLevel = 1,
   status,
@@ -240,7 +244,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
               ? 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline sm:flex sm:flex-nowrap'
               : 'flex flex-nowrap items-baseline',
           )}>
-            <Heading
+            <RecordTransitionName record={recordPath}><Heading
               className={cn(
               'min-w-0 text-page font-semibold max-sm:whitespace-normal max-sm:break-words',
               statusBelowMetaOnMobile
@@ -248,7 +252,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
                 : 'flex-[0_1_auto] truncate',
               clampNameOnMobile && 'max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:leading-7',
               !isDrawer && 'sm:truncate',
-            )}>{clampNameOnMobile && !desktop ? <button type="button" title={typeof name === 'string' ? name : undefined} aria-expanded={nameOpen} onClick={() => setNameOpen((open) => !open)} className={cn('max-w-full text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', !nameOpen && 'line-clamp-2')}>{name}</button> : name}</Heading>
+            )}>{clampNameOnMobile && !desktop ? <button type="button" title={typeof name === 'string' ? name : undefined} aria-expanded={nameOpen} onClick={() => setNameOpen((open) => !open)} className={cn('max-w-full text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', !nameOpen && 'line-clamp-2')}>{name}</button> : name}</Heading></RecordTransitionName>
             {recordNumber != null && <span className="record-id shrink-0 text-sm text-muted-foreground">{recordNumber}</span>}
             {status != null && status !== false && <span className={cn(
               // The pill is never cut: its words wrap before they would ellipsize.

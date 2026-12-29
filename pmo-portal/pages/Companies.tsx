@@ -13,6 +13,7 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
+import { RecordTransitionName } from '@/src/components/blocks/RecordTransitionName';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -183,7 +184,7 @@ const Companies: React.FC = () => {
           || (c.short_name?.trim() && c.short_name.trim() !== c.name ? c.name : c.address?.trim() || c.vendor_code?.trim() || c.client_number_segment?.trim());
         return (
           <div className="min-w-0" title={c.name}>
-            <span className="block truncate font-semibold">{companyDisplayName(c)}</span>
+            <RecordTransitionName record={`/companies/${c.id}`}><span className="block truncate font-semibold">{companyDisplayName(c)}</span></RecordTransitionName>
             {detail && <span className="block truncate text-xs font-normal text-muted-foreground">{detail}</span>}
           </div>
         );

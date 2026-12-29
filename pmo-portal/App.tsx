@@ -14,6 +14,7 @@ import { RouterProvider } from 'react-router/dom';
 import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/src/lib/queryClient';
 import { NavigationFeedback } from './src/components/shell/NavigationFeedback';
+import { RecordTransitionDirection } from '@/src/components/blocks/RecordTransitionName';
 import { LoadingFallback } from './components/LoadingFallback';
 import { DEFAULT_NS } from '@/src/lib/i18n';
 import { RouteCatalogues } from '@/src/lib/i18n/RouteCatalogues';
@@ -582,6 +583,7 @@ const RouteLayout = () => {
   const router = React.useContext(AppRouterContext);
   return <AnalyticsProvider>
     {router && <NavigationFeedback router={router} />}
+    <RecordTransitionDirection />
     <Outlet />
   </AnalyticsProvider>;
 };

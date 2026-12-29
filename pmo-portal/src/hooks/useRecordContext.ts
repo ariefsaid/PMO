@@ -1,5 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
+import { preloadRecordPage, recordTransitionOptions } from '@/src/lib/recordTransition';
 
 type RecordContextState = {
   recordContext?: {
@@ -14,19 +16,25 @@ export function useRecordContext(basePath: string, recordId?: string) {
 
   const openRecord = useCallback((id: string) => {
     const listPath = `${location.pathname}${location.search}${location.hash}`;
-    navigate(`${basePath}/${encodeURIComponent(id)}${location.search}`, {
+    const target = `${basePath}/${encodeURIComponent(id)}${location.search}`;
+    navigate(target, {
       state: { recordContext: { listPath } } satisfies RecordContextState,
+      ...recordTransitionOptions(location.pathname, target),
     });
   }, [basePath, location.hash, location.pathname, location.search, navigate]);
 
   const closeRecord = useCallback(() => {
     const listPath = (location.state as RecordContextState | null)?.recordContext?.listPath;
     if (listPath?.startsWith('/') && !listPath.startsWith('//')) {
-      navigate(listPath, { replace: true });
+      navigate(listPath, { replace: true, ...recordTransitionOptions(location.pathname, listPath) });
       return;
     }
     navigate(`${basePath}${location.search}`, { replace: true });
-  }, [basePath, location.search, location.state, navigate]);
+  }, [basePath, location.pathname, location.search, location.state, navigate]);
+
+  useEffect(() => {
+    if (!recordId) return afterPaintIdle(() => preloadRecordPage(basePath));
+  }, [basePath, recordId]);
 
   return { recordId, openRecord, closeRecord };
 }

@@ -1,5 +1,6 @@
 import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload';
 import { preloadNamespaces } from '@/src/lib/i18n';
+import { registerRecordPages } from '@/src/lib/recordTransition';
 import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorPreload';
 import { preloadAdministrationSection } from './pages/admin/panels';
 import { OverviewContent, PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
@@ -112,6 +113,7 @@ export const StockOpeningHistoryPage = lazyWithPreload(() => import('./pages/sto
 
 interface PreloadableRouteChunk {
   preload: () => Promise<unknown>;
+  isLoaded?: () => boolean;
 }
 
 /** The lazy chunks the contract deep-link tab pulls in one go (see lazyProjectChunks). */
@@ -397,3 +399,12 @@ export function preloadForPath(pathname: string): void {
   if (rule.path === '/administration/scheduled-reports') preloadAdministrationSection('scheduled-reports');
   if (rule.path === '/administration/:section') preloadAdministrationSection(normalizePath(pathname).split('/')[2]);
 }
+
+// #2148: a list-to-record transition runs only for a page whose code is here.
+registerRecordPages({
+  isLoaded: (path) => {
+    const chunks = preloadsForPath(path);
+    return chunks.length > 0 && chunks.every((chunk) => chunk.isLoaded?.() === true);
+  },
+  preload: (path) => { for (const chunk of preloadsForPath(path)) chunk.preload().catch(() => undefined); },
+});

@@ -21,6 +21,15 @@ describe('lazyWithPreload', () => {
     void first;
   });
 
+  it('says when the module is here (#2148)', async () => {
+    const Lazy = lazyWithPreload(factory);
+    expect(Lazy.isLoaded()).toBe(false);
+    const loading = Lazy.preload();
+    expect(Lazy.isLoaded()).toBe(false);
+    await loading;
+    expect(Lazy.isLoaded()).toBe(true);
+  });
+
   it('rendering after preload() reuses the in-flight import — no second import', async () => {
     const Lazy = lazyWithPreload(factory);
     void Lazy.preload();

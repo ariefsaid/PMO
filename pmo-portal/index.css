@@ -1108,6 +1108,19 @@
   .icon-swap-out { display: none; }
 }
 
+/* Record transition (#2148): the clicked row's name moves into the record title while the page cross-fades. The router can
+   also start one for another Back; only a move between a list and its record (data-record-transition) is animated. */
+::view-transition { pointer-events: none; }
+html:not([data-record-transition])::view-transition-group(*), html:not([data-record-transition])::view-transition-old(*), html:not([data-record-transition])::view-transition-new(*) { animation: none; }
+html[data-record-transition]::view-transition-group(*), html[data-record-transition]::view-transition-image-pair(*), html[data-record-transition]::view-transition-old(*), html[data-record-transition]::view-transition-new(*) { animation-duration: var(--motion-drawer-in); animation-timing-function: var(--ease-out); }
+html[data-record-transition=return]::view-transition-group(*), html[data-record-transition=return]::view-transition-image-pair(*), html[data-record-transition=return]::view-transition-old(*), html[data-record-transition=return]::view-transition-new(*) { animation-duration: var(--motion-drawer-out); }
+/* The name keeps its proportions while its height changes; the page itself (root) keeps the browser's own fit. */
+::view-transition-old(*), ::view-transition-new(*) { width: auto; height: 100%; }
+::view-transition-old(root), ::view-transition-new(root) { width: 100%; height: auto; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
 /* Palette rows: drop the 300ms tap delay; grow padding (not visual weight) so
    the row clears the 44px touch target on a coarse pointer. */
 .cmdk-row { touch-action: manipulation; }

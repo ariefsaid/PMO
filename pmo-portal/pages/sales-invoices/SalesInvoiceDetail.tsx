@@ -191,6 +191,7 @@ export function SalesInvoiceDetail({ viewTarget, routeInvoiceId = null, isPendin
                   <span style={{ whiteSpace: 'nowrap' }}>{viewTargetNumber}</span>
                 </>
               ) : invoiceDisplayLabel(viewTarget)}
+              recordPath={`/sales-invoices/${viewTarget.id}`}
               status={<span className="inline-flex flex-wrap items-center gap-x-2">
                 {receiptAwaitingOdoo && !isPaid
                   ? <StatusPill variant="progress">{t('finance:receivables.statusReceiptAwaitingOdoo', 'Receipt sent, awaiting Odoo')}</StatusPill>

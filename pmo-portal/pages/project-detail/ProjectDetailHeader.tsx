@@ -823,6 +823,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         icon={compact ? null : (projectDisplayName(project).trim().charAt(0) || '•').toUpperCase()}
         iconColor={projectIconColor()}
         name={<span title={project.name}>{projectDisplayName(project)}</span>}
+        recordPath={`/projects/${project.id}`}
         recordNumber={compact ? undefined : project.code}
         // On a phone the pill shares the identity row, as in the approved picture.
         status={compact && phone ? undefined : statusWithHealth}

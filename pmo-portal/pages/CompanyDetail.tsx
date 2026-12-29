@@ -270,6 +270,7 @@ const CompanyDetail: React.FC = () => {
           ...(company.payment_terms_days != null ? [{ label: t('companies.form.paymentTermsDays.label', 'Payment terms (days)'), value: String(company.payment_terms_days) }] : []),
         ]}
         name={companyDisplayName(company)}
+        recordPath={`/companies/${company.id}`}
         icon={(companyDisplayName(company).trim().charAt(0) || '•').toUpperCase()}
         status={<StatusPill variant={companyTypeVariant(company.type)}>{typeLabels(t)[company.type]}</StatusPill>}
         primaryAction={canEdit ? (

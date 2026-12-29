@@ -1,3 +1,5 @@
+import { RecordTransitionName } from '@/src/components/blocks/RecordTransitionName';
+import { recordTransitionOptions } from '@/src/lib/recordTransition';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import { parsePageParam } from '@/src/hooks/usePageParam';
@@ -565,8 +567,10 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     query.delete('open');
     const queryString = query.toString();
     const listPath = `${location.pathname}${queryString ? `?${queryString}` : ''}${location.hash}`;
-    navigate(`/sales-invoices/${encodeURIComponent(panelInvoice.id)}${queryString ? `?${queryString}` : ''}`, {
+    const target = `/sales-invoices/${encodeURIComponent(panelInvoice.id)}${queryString ? `?${queryString}` : ''}`;
+    navigate(target, {
       state: { recordContext: { listPath } },
+      ...recordTransitionOptions(location.pathname, target),
     });
   };
 
@@ -845,7 +849,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           rowLabel={embedded ? (inv) => t('table.openRow', 'Open {{name}}', { name: invoiceNumber(inv) ?? inv.customer_name ?? invoiceDisplayLabel(inv) }) : undefined}
           mobileCardTitle={embedded ? (inv) => <span className="flex min-w-0 flex-col gap-0.5">
             <span className="min-w-0 truncate text-control font-semibold">{inv.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')}</span>
-            <span className="min-w-0 truncate record-id">{invoiceNumber(inv) ?? t('financeCopy.draftInvoiceLabel', 'Draft · {{customer}}', { customer: inv.customer_name ?? '—' })}</span>
+            <RecordTransitionName record={`/sales-invoices/${inv.id}`}><span className="min-w-0 truncate record-id">{invoiceNumber(inv) ?? t('financeCopy.draftInvoiceLabel', 'Draft · {{customer}}', { customer: inv.customer_name ?? '—' })}</span></RecordTransitionName>
           </span> : undefined}
           mobileCardDetails={embedded ? mobileCardDetails : undefined}
           selection={embedded ? {

@@ -54,6 +54,8 @@ export type PreloadableLazy<T extends React.ComponentType<any>> =
   React.LazyExoticComponent<T> & {
     /** Start (or join) the module's import. Safe to call any number of times. */
     preload: () => Promise<ModuleWithDefault<T>>;
+    /** The module is here, so a render of it does not suspend. */
+    isLoaded: () => boolean;
   };
 
 export function lazyWithPreload<T extends React.ComponentType<any>>(
@@ -83,6 +85,7 @@ export function lazyWithPreload<T extends React.ComponentType<any>>(
     return module ? ({ then: (resolve: (value: ModuleWithDefault<T>) => void) => resolve(module) } as Promise<ModuleWithDefault<T>>) : load();
   }) as PreloadableLazy<T>;
   component.preload = load;
+  component.isLoaded = () => loaded !== null;
   return component;
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

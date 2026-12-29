@@ -13,6 +13,8 @@ import {
   type ListReturnNavigation,
 } from '@/src/lib/listReturnContext';
 import type { ListName } from '@/src/lib/listWorkingSet';
+import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
+import { preloadRecordPage, recordTransitionOptions } from '@/src/lib/recordTransition';
 import { MAIN_SCROLL_CLASS } from '@/src/components/shell/AppShell';
 
 export { LIST_ENTRY_SCROLL_STATE_KEY };
@@ -136,12 +138,13 @@ function markScrollConsumed(locationKey: string): void {
  */
 export function useReturnNavigate(): (target: string | ListReturnNavigation) => void {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   return useCallback(
     (target: string | ListReturnNavigation) => {
-      if (typeof target === 'string') navigate(target);
-      else navigate(target.path, { state: target.state });
+      if (typeof target === 'string') navigate(target, recordTransitionOptions(pathname, target));
+      else navigate(target.path, { state: target.state, ...recordTransitionOptions(pathname, target.path) });
     },
-    [navigate],
+    [navigate, pathname],
   );
 }
 
@@ -189,7 +192,7 @@ export function useListReturn({
       const context = createListReturnContext(list, listReturnPath(path, list), offset, focused);
       if (!context) return false;
       if (offset !== undefined) saveEntryScroll(location.key, path, offset, context.focusTarget);
-      navigate(destination, { state: withListReturnContext(location.state, context) });
+      navigate(destination, { state: withListReturnContext(location.state, context), ...recordTransitionOptions(path, destination) });
       return true;
     },
     [list, location.key, location.state, navigate, path],
@@ -200,11 +203,16 @@ export function useListReturn({
       const { path: destination, state } = listReturnNavigation(location.state, owner);
       // Push (the web norm) rather than replace, so a following browser Back reaches the detail
       // entry instead of appearing to do nothing; the clean state restores the list position.
-      navigate(destination, { state });
+      navigate(destination, { state, ...recordTransitionOptions(path, destination) });
       return destination;
     },
-    [list, location.state, navigate],
+    [list, location.state, navigate, path],
   );
+
+  const listReady = contentReady && location.pathname === listIndexPath(list);
+  useEffect(() => {
+    if (listReady) return afterPaintIdle(() => preloadRecordPage(listIndexPath(list)));
+  }, [listReady, list]);
 
   useEffect(() => {
     if (!contentReady || location.pathname !== listIndexPath(list)) return;

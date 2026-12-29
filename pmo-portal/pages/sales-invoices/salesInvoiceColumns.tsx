@@ -1,3 +1,4 @@
+import { RecordTransitionName } from '@/src/components/blocks/RecordTransitionName';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import React from 'react';
 import { Link, type Location } from 'react-router';
@@ -89,7 +90,7 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
           {/* Rule 13 (one-type): embedded, the client column is the row's one medium name, so the
               number (or the draft stand-in) renders as the record-id role — regular, muted —
               matching the phone card. Only the non-embedded primary cell keeps the medium ink. */}
-          {embedded ? <span className="min-w-0 whitespace-normal break-all record-id">{draftLabel ?? number ?? '—'}</span> : <Link
+          {embedded ? <RecordTransitionName record={`/sales-invoices/${inv.id}`}><span className="min-w-0 whitespace-normal break-all record-id">{draftLabel ?? number ?? '—'}</span></RecordTransitionName> : <Link
             to={`/sales-invoices/${encodeURIComponent(inv.id)}${location.search}`}
             state={{ recordContext: { listPath: `${location.pathname}${location.search}${location.hash}` } }}
             className={draftLabel ? 'truncate text-control font-semibold text-foreground underline-offset-2 hover:underline focus-visible:underline' : 'truncate record-id font-semibold text-foreground underline-offset-2 hover:underline focus-visible:underline'}
