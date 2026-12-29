@@ -31,3 +31,20 @@ describe('getVisibleOrganizationId failure posture', () => {
     await expect(getVisibleOrganizationId('nope')).rejects.toMatchObject({ code: 'no-org' });
   });
 });
+
+// A setting reader passes null: only "no organisation" becomes null, so the reader can show its own default.
+describe('getVisibleOrganizationId(null) for setting readers', () => {
+  beforeEach(() => limit.mockReset());
+
+  it('returns null when no organisation is readable', async () => {
+    limit.mockResolvedValue({ data: [], error: null });
+    await expect(getVisibleOrganizationId(null)).resolves.toBeNull();
+  });
+
+  it('still throws when the read fails, and when two organisations are readable', async () => {
+    limit.mockResolvedValue({ data: null, error: { message: 'boom', code: 'XX000' } });
+    await expect(getVisibleOrganizationId(null)).rejects.toMatchObject({ message: 'boom', code: 'XX000' });
+    limit.mockResolvedValue({ data: [{ id: 'a' }, { id: 'b' }], error: null });
+    await expect(getVisibleOrganizationId(null)).rejects.toMatchObject({ code: 'no-org' });
+  });
+});

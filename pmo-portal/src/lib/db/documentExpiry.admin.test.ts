@@ -44,6 +44,16 @@ describe('warning days (#2614)', () => {
     h.result = { data: [], error: null };
     await expect(getDocumentWarningDays()).resolves.toEqual(DEFAULT_WARNING_DAYS);
   });
+  it('reads the days of the one organisation the shared resolver finds', async () => {
+    h.result = { data: [{ id: 'org-1', document_warning_days: [45, 10] }], error: null };
+    await getDocumentWarningDays();
+    expect(h.calls.filter((c) => c.op === 'select').map((c) => c.arg)).toEqual(['id', 'document_warning_days']);
+    expect(h.calls.filter((c) => c.op === 'eq')).toEqual([{ table: 'organizations', op: 'eq', arg: 'id' }]);
+  });
+  it('shows a failed read as the database error, never as the default', async () => {
+    h.result = { data: null, error: { message: 'boom', code: 'XX000' } };
+    await expect(getDocumentWarningDays()).rejects.toMatchObject({ message: 'boom', code: 'XX000' });
+  });
   it('calls the setter RPC with the days', async () => {
     await setDocumentWarningDays([30, 7]);
     expect(h.rpc).toHaveBeenCalledWith('set_document_warning_days', { p_days: [30, 7] });

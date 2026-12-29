@@ -9,8 +9,9 @@ const h = vi.hoisted(() => {
   const queue: Array<{ data: unknown; error: unknown }> = [];
   const rpc = vi.fn((_name: string, _args: unknown) => Promise.resolve(queue.shift() ?? { data: null, error: null }));
   const select = vi.fn(() => Promise.resolve(queue.shift() ?? { data: null, error: null }));
-  const from = vi.fn(() => ({ select: () => ({ limit: select }) }));
-  return { rpc, from, queue };
+  const eq = vi.fn((_column: string, _value: unknown) => ({ limit: select }));
+  const from = vi.fn(() => ({ select: () => ({ limit: select, eq }) }));
+  return { rpc, from, eq, queue };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 
@@ -18,7 +19,7 @@ import {
   decideSecondRecord, enterSecondRecords, getAttendanceTimeRoles, getReportDayHours, saveAttendanceTimeRoles, standingTotal,
 } from './attendanceSecondRecords';
 
-beforeEach(() => { h.rpc.mockClear(); h.queue.length = 0; });
+beforeEach(() => { h.rpc.mockClear(); h.eq.mockClear(); h.queue.length = 0; });
 
 describe('getReportDayHours', () => {
   it('reads the per-worker rows and the viewer flags', async () => {
@@ -70,9 +71,21 @@ describe('writes', () => {
 });
 
 describe('time roles setting', () => {
-  it('reads both lists', async () => {
+  it('reads both lists of the one organisation the shared resolver finds', async () => {
+    h.queue.push({ error: null, data: [{ id: 'org-1' }] });
     h.queue.push({ error: null, data: [{ attendance_second_record_roles: ['quantity_surveyor'], attendance_decider_roles: [] }] });
     expect(await getAttendanceTimeRoles()).toEqual({ secondRecordRoles: ['quantity_surveyor'], deciderRoles: [] });
+    expect(h.eq).toHaveBeenCalledWith('id', 'org-1');
+  });
+  it('shows two empty lists when no organisation is readable', async () => {
+    h.queue.push({ error: null, data: [] });
+    expect(await getAttendanceTimeRoles()).toEqual({ secondRecordRoles: [], deciderRoles: [] });
+  });
+  it('shows a failed read as the database error, never as empty lists', async () => {
+    h.queue.push({ error: { message: 'boom', code: 'XX000' }, data: null });
+    await expect(getAttendanceTimeRoles()).rejects.toMatchObject({ message: 'boom', code: 'XX000' });
+    h.queue.push({ error: null, data: [{ id: 'org-1' }] }, { error: { message: 'boom', code: 'XX000' }, data: null });
+    await expect(getAttendanceTimeRoles()).rejects.toMatchObject({ message: 'boom', code: 'XX000' });
   });
   it('saves through the Admin RPC', async () => {
     h.queue.push({ error: null, data: null });
