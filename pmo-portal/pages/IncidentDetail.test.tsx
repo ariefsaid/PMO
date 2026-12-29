@@ -6,6 +6,7 @@ import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
+import { formatDateTime } from '@/src/lib/format';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 
 // ── The single-incident hook + mutations are mocked; the page is the unit. ──
@@ -152,7 +153,7 @@ describe('IncidentDetail', () => {
   it('AC-INC-002: renders the record header with the incident type, severity + status pills, and its fields', () => {
     renderPage();
     const header = screen.getByTestId('record-header');
-    expect(within(header).getByText('Near Miss')).toBeInTheDocument();
+    expect(within(header).getByRole('heading', { name: 'Near Miss · Trip hazard near the scaffold' })).toBeInTheDocument();
     // Severity + workflow-status pills both surface in the header.
     expect(within(header).getByText('High')).toBeInTheDocument();
     expect(within(header).getByText('Open')).toBeInTheDocument();
@@ -444,6 +445,25 @@ describe('IncidentDetail record header', () => {
     detailState.data = { ...incident, assignee_id: null };
     renderPage('Engineer');
     expect(within(screen.getByTestId('record-header')).getByTestId('record-holder-line')).toHaveTextContent(/Nobody is in charge yet\. Next: the person in charge starts looking into it\. Only .*Admin.* can do this\./);
+  });
+
+  it('#3861 names the issue by its type and the first line of what was reported, in the title and in both dialogs', async () => {
+    detailState.data = { ...incident, description: '\n  Trip hazard near the scaffold\nSecond line' };
+    const view = renderPage('Admin');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Near Miss · Trip hazard near the scaffold');
+    await userEvent.click(screen.getByTestId('incident-advance'));
+    expect(await screen.findByText('Start investigating Near Miss · Trip hazard near the scaffold?')).toBeInTheDocument();
+    view.unmount();
+    detailState.data = { ...incident, status: 'Investigating' };
+    renderPage('Admin');
+    await userEvent.click(screen.getByTestId('incident-advance'));
+    expect(await screen.findByText('Close Near Miss · Trip hazard near the scaffold?')).toBeInTheDocument();
+  });
+
+  it('#3861 shows the time an issue was closed, not only the day', () => {
+    detailState.data = { ...incident, status: 'Closed', closed_at: '2026-03-20T09:41:00Z' };
+    renderPage('Admin');
+    expect(screen.getByText('Closed on').parentElement).toHaveTextContent(formatDateTime(new Date('2026-03-20T09:41:00Z')));
   });
 
   it('says nobody holds a closed issue', () => {

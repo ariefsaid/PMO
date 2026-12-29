@@ -23,6 +23,7 @@ import { useIssueClosingReportSettings } from '@/src/hooks/useIssueClosingReport
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { trackFilterApplied } from '@/src/lib/analytics';
 import { INCIDENTS_PAGE_SIZE, type IncidentRow } from '@/src/lib/db/incidents';
+import { incidentSubject } from '@/src/lib/incidents/subject';
 import { NEXT_STATUS, transitionCopy as getTransitionCopy, type AdvanceStatus } from '@/src/lib/incidents/transitions';
 import { needsCloseProof } from '@/src/lib/incidents/overdue';
 import { IncidentFormModal } from '@/components/IncidentFormModal';
@@ -396,7 +397,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
         tone="default"
         title={
           transitionTarget && transitionCopy
-            ? transitionCopy.title(transitionTarget.incident.type)
+            ? transitionCopy.title(incidentSubject(t(`type.${transitionTarget.incident.type}`, transitionTarget.incident.type), transitionTarget.incident.description))
             : t('transition.advance', 'Advance incident?')
         }
         description={transitionCopy?.body ?? ''}
