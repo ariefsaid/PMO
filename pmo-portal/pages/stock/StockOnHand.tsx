@@ -374,7 +374,7 @@ const StockOnHand: React.FC = () => {
       // Three buttons do not fit beside the title at 390 px; they go under it.
       headerActionBesideOnPhone={false}
       primaryAction={canMove && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:gap-1">
           {/* Receiving goods is what a keeper does first in the day, so it leads; counting has its own button, the other movements sit in the menu. */}
           <Link to="/stock/new/receive" className={buttonClasses('primary')}>
             <Icon name="plus" />{t('onHand.receiveGoods')}

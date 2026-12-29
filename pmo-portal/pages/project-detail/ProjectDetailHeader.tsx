@@ -428,7 +428,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // an overflow-hidden box, so the dot of whichever item starts a line falls in the clipped gutter.
   const identityItem = 'relative min-w-0 break-words pl-4 before:absolute before:left-[5px] before:text-muted-foreground before:content-["·"]';
   const identityLine = customerValue ? (
-    <span data-testid="project-identity-line" className="block min-w-0 overflow-hidden text-control text-muted-foreground">
+    <span data-testid="project-identity-line" className="-my-1 block min-w-0 overflow-hidden py-1 text-control text-muted-foreground">
       <span className="-ml-4 flex min-w-0 flex-wrap items-baseline">
         {customerValue && (
           <span title={customerName ?? undefined} className={identityItem}>

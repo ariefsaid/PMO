@@ -519,7 +519,7 @@ export const CrewTools: React.FC = () => {
       <section>
         <CardHead>
           {t('crewTools:openReports', 'Open reports')}
-          {reportRows.length > 0 && <StatusPill variant="overdue">{String(reportRows.length)}</StatusPill>}
+          {reportRows.length > 0 && <span className="text-control font-medium tabular-nums text-destructive-text">{reportRows.length}</span>}
         </CardHead>
           {reports.isPending ? <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad> : reports.isError ? (
             <CardPad><ListState variant="error" title={t('crewTools:reportsError', 'The open reports could not be loaded.')} onRetry={() => void reports.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>

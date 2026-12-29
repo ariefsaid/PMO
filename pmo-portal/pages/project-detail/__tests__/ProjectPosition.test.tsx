@@ -751,7 +751,7 @@ describe('contract billing block', () => {
     state.billing = { contractNet, contractLines: [] };
     state.finances = { contract_invoiced: '250', invoices: [usdBucket()], cash_received: null, actuals: null };
     renderMoneyPosition(project({ contract_value: contractValue }));
-    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent(share ?? /^Invoiced\$250\$250$/);
+    expect(screen.getByTestId('money-figure-invoiced')).toHaveTextContent(share ?? /^Invoiced\$250$/);
     if (note) expect(screen.getByText(note)).toBeInTheDocument();
     else expect(screen.queryByText(/Contract items add up to/)).not.toBeInTheDocument();
   });

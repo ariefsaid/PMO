@@ -4,6 +4,10 @@ import { chooseOption } from '../helpers';
 
 export const whLabel = (w: { code: string; name: string }) => `${w.name} · ${w.code}`;
 
+/** Narrows the stock page to one warehouse. Its filter offers each store as its name, then its type and code (#3860). */
+export const filterWarehouse = (page: Page, wh: { code: string; name: string }) =>
+  addBuilderFilter(page, 'Warehouse', { option: new RegExp(`${wh.name}.*${wh.code}`) });
+
 export async function chooseItem(page: Page, code: string) {
   await page.getByRole('combobox', { name: /^Item/ }).click();
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(code);
@@ -34,7 +38,7 @@ export async function postTransfer(page: Page, from: { code: string; name: strin
 /** The on-hand figure of one item in one warehouse, read from the stock page's own cell. */
 export async function expectOnHand(page: Page, wh: { code: string; name: string }, itemCode: string, qty: string) {
   await page.goto('/stock');
-  await addBuilderFilter(page, 'Warehouse', { option: whLabel(wh) });
+  await filterWarehouse(page, wh);
   await expect(await onHandCell(page, itemCode)).toHaveText(new RegExp(`^${qty}\\s+\\S+$`), { timeout: 20_000 });
 }
 

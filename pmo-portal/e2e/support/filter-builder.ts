@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 /** Projects filter builder (#1983): Add filter, field, condition, then the value the field takes. */
 export async function addBuilderFilter(
-  page: Page, field: string, opts: { operator?: string; option?: string; text?: string } = {},
+  page: Page, field: string, opts: { operator?: string; option?: string | RegExp; text?: string } = {},
 ) {
   await page.getByRole('button', { name: 'Add filter', exact: true }).click();
   const dialog = page.getByRole('dialog');
