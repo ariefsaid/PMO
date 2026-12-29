@@ -63,7 +63,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
       </p>}
       {note && <span className="text-control text-muted-foreground">{note}</span>}
       {pageCount > 1 && (
-        <nav aria-label={t('pagination.label', 'Pagination')} className="flex items-center sm:gap-1">
+        <nav aria-label={t('pagination.label', 'Pagination')} className={cn('flex items-center sm:gap-1', fixedSize && 'ml-auto')}>
           <Button variant="ghost" size="sm" className={`${cell} ${page <= 1 ? dead : ''}`} disabled={pagination.disabled || page <= 1}
             aria-label={t('pagination.previousAria', 'Previous page')} onClick={() => onPageChange(page - 1)}>
             <Icon name="chev" aria-hidden className="size-3.5 rotate-180" />
