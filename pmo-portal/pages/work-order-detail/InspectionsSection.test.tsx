@@ -138,6 +138,53 @@ describe('InspectionsSection', () => {
     render(<InspectionsSection workOrderId="wo" />);
     expect(within(screen.getByTestId('inspection-cost')).getByRole('link').getAttribute('href')).toBe('/procurement/p1');
   });
+  it('#3854 the inspector who raised the purchase opens it from the inspection; another engineer does not', () => {
+    h.role = 'Engineer';
+    h.list.data = [
+      insp({ id: 'mine', status: 'purchase_raised', procurement_id: 'p1', purchase_raised_by: 'me' }),
+      insp({ id: 'theirs', status: 'purchase_raised', procurement_id: 'p2', purchase_raised_by: 'other' }),
+    ];
+    render(<InspectionsSection workOrderId="wo" />);
+    expect(within(screen.getByTestId('inspection-mine')).getByRole('link')).toHaveAttribute('href', '/procurement/p1');
+    expect(within(screen.getByTestId('inspection-theirs')).queryByRole('link')).toBeNull();
+  });
+  const invited = (extra: Record<string, unknown> = {}) => insp({ status: 'invited', procurement_id: 'p1', invited_on: '2026-12-03', invited_who: 'Test Lab', invited_how: 'Email', ...extra });
+  it('#3854 a recorded invitation shows its date, who and how, also after the test was executed', () => {
+    h.list.data = [invited(), invited({ id: 'i2', status: 'executed', invited_who: null, invited_how: null })];
+    render(<InspectionsSection workOrderId="wo" />);
+    expect(within(screen.getByTestId('inspection-i1')).getByTestId('inspection-invitation')).toHaveTextContent(/^Invited Dec 3, 2026 · Test Lab · Email$/);
+    expect(within(screen.getByTestId('inspection-i2')).getByTestId('inspection-invitation')).toHaveTextContent(/^Invited Dec 3, 2026$/);
+    expect(within(screen.getByTestId('inspection-i2')).queryByRole('button', { name: 'Correct invitation' })).toBeNull();
+  });
+  it('#3854 who was invited and how can be corrected; the recorded date is sent back unchanged', async () => {
+    h.list.data = [invited()];
+    render(<InspectionsSection workOrderId="wo" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Correct invitation' }));
+    const form = screen.getByRole('form', { name: 'Correct invitation' });
+    expect(within(form).getByLabelText('How')).toHaveValue('Email');
+    await userEvent.clear(within(form).getByLabelText('Who was invited'));
+    await userEvent.type(within(form).getByLabelText('Who was invited'), 'Second Lab');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save correction' }));
+    expect(h.mutations.invite.mutateAsync).toHaveBeenCalledWith({ id: 'i1', on: '2026-12-03', who: 'Second Lab', how: 'Email' });
+    expect(screen.queryByRole('form', { name: 'Correct invitation' })).toBeNull();
+  });
+  it('#3854 a refused correction keeps what was typed and says why', async () => {
+    h.mutations.invite.mutateAsync.mockRejectedValue(new Error('refused'));
+    h.list.data = [invited()];
+    render(<InspectionsSection workOrderId="wo" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Correct invitation' }));
+    await userEvent.type(screen.getByLabelText('How'), ' and phone');
+    await userEvent.click(screen.getByRole('button', { name: 'Save correction' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByLabelText('How')).toHaveValue('Email and phone');
+  });
+  it('#3854 a reader who may not record the steps is not offered the correction', () => {
+    h.role = 'Executive';
+    h.list.data = [invited()];
+    render(<InspectionsSection workOrderId="wo" />);
+    expect(screen.getByTestId('inspection-invitation')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Correct invitation' })).toBeNull();
+  });
   it('FR-TPI-006 an Engineer is not offered Raise purchase or Waive', () => {
     h.role = 'Engineer';
     h.list.data = [insp({ id: 'i1' })];

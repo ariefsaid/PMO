@@ -42,6 +42,7 @@ const InspectionCard: React.FC<CardProps> = ({ inspection: i, costs, costsUnavai
   const [on, setOn] = useState(today);
   const [who, setWho] = useState('');
   const [how, setHow] = useState('');
+  const [correction, setCorrection] = useState<{ who: string; how: string } | null>(null);
   const [result, setResult] = useState<InspectionResult | ''>('');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -51,7 +52,8 @@ const InspectionCard: React.FC<CardProps> = ({ inspection: i, costs, costsUnavai
   const mayWaive = can('waive', 'thirdPartyInspection', ctx);
   const mayCancel = can('cancel', 'thirdPartyInspection', ctx);
   const mayOrder = useMayOrderPurchases();
-  const mayOpenPurchase = can('view', 'procurement') || mayOrder;
+  // #3854: whoever raised the purchase is its requester, so they open it from here too.
+  const mayOpenPurchase = can('view', 'procurement') || mayOrder || (Boolean(currentUser?.id) && i.purchase_raised_by === currentUser?.id);
   const mayAttach = can('create', 'thirdPartyInspection'); // the same roles; a reported inspection still takes a new file (FR-TPI-015)
   const fail = (e: unknown) => { const r = refusal(e, { context: { suppressCapture: true } }); setErr(r.detail || r.headline); };
   const run = (p: Promise<unknown>) => { setErr(null); p.catch(fail); };
@@ -93,6 +95,9 @@ const InspectionCard: React.FC<CardProps> = ({ inspection: i, costs, costsUnavai
         {i.test_kind ? ` · ${i.test_kind}` : ''}
         {i.required_for.length > 0 && ` · ${t('inspections.requiredFor', 'Required for {{gates}}', { gates: i.required_for.map((g) => t(`inspections.gate.${g}`, g)).join(', ') })}`}
       </p>
+      {i.invited_on && <p className="text-control text-muted-foreground" data-testid="inspection-invitation">
+        {[t('inspections.invitedLine', 'Invited {{date}}', { date: formatDateOnly(i.invited_on) }), i.invited_who, i.invited_how].filter(Boolean).join(' · ')}
+      </p>}
       {i.waiver_reason && <p className="text-control text-muted-foreground">{t('inspections.waiverReason', 'Waiver reason: {{reason}}', { reason: i.waiver_reason })}</p>}
       {i.cancel_reason && <p className="text-control text-muted-foreground">{t('inspections.cancelReason', 'Cancelled: {{reason}}', { reason: i.cancel_reason })}</p>}
       {costsUnavailable ? null : i.procurement_id
@@ -138,6 +143,22 @@ const InspectionCard: React.FC<CardProps> = ({ inspection: i, costs, costsUnavai
             onClick={() => run(m.invite.mutateAsync({ id: i.id, on, who: who || null, how: how || null }))}>{t('inspections.recordInvitation', 'Record invitation')}</Button>
         </div>
       )}
+      {/* #3854: the database keeps the recorded date fixed, so only who and how are corrected. */}
+      {i.status === 'invited' && mayAdvance && i.invited_on && (correction ? (
+        <form className="flex flex-wrap items-end gap-2" aria-label={t('inspections.correctInvitation', 'Correct invitation')}
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(m.invite.mutateAsync({ id: i.id, on: i.invited_on as string, who: correction.who.trim() || null, how: correction.how.trim() || null }).then(() => setCorrection(null)));
+          }}>
+          <TextField label={t('inspections.invitedWho', 'Who was invited')} value={correction.who} onChange={(v) => setCorrection({ ...correction, who: v })} />
+          <TextField label={t('inspections.invitedHow', 'How')} value={correction.how} onChange={(v) => setCorrection({ ...correction, how: v })} />
+          <Button type="submit" size="sm" variant="outline" disabled={m.invite.isPending}>{t('inspections.saveCorrection', 'Save correction')}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setCorrection(null)}>{t('inspections.dismiss', 'Close')}</Button>
+        </form>
+      ) : (
+        <div><Button type="button" size="sm" variant="outline" onClick={() => setCorrection({ who: i.invited_who ?? '', how: i.invited_how ?? '' })}>
+          {t('inspections.correctInvitation', 'Correct invitation')}</Button></div>
+      ))}
       {i.status === 'invited' && mayAdvance && (
         <div className="flex flex-wrap items-end gap-2">
           <DateField label={t('inspections.executedOn', 'Execution date')} value={on} onChange={setOn} />
