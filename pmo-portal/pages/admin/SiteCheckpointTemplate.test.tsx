@@ -1,5 +1,5 @@
-import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
@@ -87,4 +87,58 @@ it('#3797 sends the ids of the checkpoints it opened, so a colleague\'s save is 
   } finally {
     h.data = previous;
   }
+});
+
+describe('#2750 a background refetch never discards typed checkpoints', () => {
+  const standalone = () => <ToastProvider><SiteCheckpointTemplate /></ToastProvider>;
+  const saved = h.data;
+  beforeEach(() => { h.allowed = true; h.failed = false; h.save.mockReset().mockResolvedValue(undefined); });
+  afterEach(() => { h.data = saved; });
+
+  it('keeps typed edits when the refetch brings a colleague\'s list', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(view());
+    await user.type(screen.getByLabelText('Name'), ' up');
+    await user.clear(screen.getByLabelText('Grace (minutes)'));
+    await user.type(screen.getByLabelText('Grace (minutes)'), '15');
+    h.data = [{ ...saved[0], name: 'Colleague' }, { ...saved[0], name: 'Second', marks_work_start: false }];
+    rerender(view());
+    expect(screen.getByLabelText('Name')).toHaveValue('Start up');
+    expect(screen.getByLabelText('Grace (minutes)')).toHaveValue('15');
+    expect(screen.getByRole('button', { name: 'Reload saved values' })).toBeVisible();
+  });
+
+  it('keeps what was typed while a save was running', async () => {
+    const user = userEvent.setup();
+    let finish = () => {};
+    h.save.mockReturnValue(new Promise<void>((resolve) => { finish = () => resolve(); }));
+    const { rerender } = render(standalone());
+    await user.type(screen.getByLabelText('Name'), ' up');
+    await user.click(screen.getByRole('button', { name: 'Save checkpoints' }));
+    await user.type(screen.getByLabelText('Name'), ' late');
+    h.data = [{ ...saved[0], name: 'Start up' }];
+    rerender(standalone());
+    await act(async () => finish());
+    expect(screen.getByLabelText('Name')).toHaveValue('Start up late');
+  });
+
+  it('moves and removes with the same controls and stops at 12 checkpoints', async () => {
+    const user = userEvent.setup();
+    render(standalone());
+    const item = (n: number) => within(screen.getByTestId(`checkpoint-item-${n}`));
+    const add = screen.getByRole('button', { name: 'Add checkpoint' });
+    await user.click(add);
+    await user.type(item(1).getByLabelText('Name'), 'Lunch');
+    expect(item(0).getByRole('button', { name: 'Move up' })).toBeDisabled();
+    expect(item(1).getByRole('button', { name: 'Move down' })).toBeDisabled();
+    await user.click(item(0).getByRole('button', { name: 'Move down' }));
+    expect(item(0).getByLabelText('Name')).toHaveValue('Lunch');
+    await user.click(item(1).getByRole('button', { name: 'Move up' }));
+    expect(item(0).getByLabelText('Name')).toHaveValue('Start');
+    await user.click(item(0).getByRole('button', { name: 'Remove' }));
+    expect(item(0).getByLabelText('Name')).toHaveValue('Lunch');
+    for (let n = 1; n < 12; n += 1) await user.click(add);
+    expect(screen.getAllByLabelText('Name')).toHaveLength(12);
+    expect(add).toBeDisabled();
+  });
 });
