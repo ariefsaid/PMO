@@ -15,7 +15,8 @@ async function expectCardsFit(page: Page, selector: string) {
   const cards = page.locator(selector);
   await expect(cards.first()).toBeVisible({ timeout: 20_000 });
   const clipped = await cards.evaluateAll((els) => els.flatMap((el) => {
-    const parts = [el, ...el.querySelectorAll('*')];
+    // Screen-reader text is a deliberate 1 px box, so it is not a visible figure that can be cut off.
+    const parts = [el, ...el.querySelectorAll('*:not(.sr-only, .sr-only *)')];
     return parts.filter((part) => part.scrollWidth > part.clientWidth).map((part) => `${(part.textContent ?? '').trim().slice(0, 40)} ${part.scrollWidth}>${part.clientWidth}`);
   }));
   expect(clipped).toEqual([]);
