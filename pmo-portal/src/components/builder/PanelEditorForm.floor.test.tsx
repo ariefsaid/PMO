@@ -47,12 +47,23 @@ describe('PanelEditorForm floor', () => {
     await user.selectOptions(screen.getByLabelText('Filter column'), 'status');
     await user.selectOptions(screen.getByLabelText('Filter operator'), 'eq');
     await user.type(screen.getByLabelText('Filter value'), 'Active');
-    await user.click(screen.getByRole('button', { name: 'Remove filter' }));
+    await user.click(screen.getByRole('button', { name: 'Remove filter 1: status' }));
 
     expect(screen.queryByLabelText('Filter value')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /add panel|confirm/i }));
     const submitted = onConfirm.mock.calls[0][0] as { querySpec: Record<string, unknown> };
     expect(submitted.querySpec).not.toHaveProperty('filters');
+  });
+
+  it('#2085 each Remove filter button names its filter row', async () => {
+    const user = userEvent.setup();
+    openForm();
+    await startDataTable(user);
+    await user.click(screen.getByRole('button', { name: /add filter/i }));
+    await user.click(screen.getByRole('button', { name: /add filter/i }));
+    await user.selectOptions(screen.getAllByLabelText('Filter column')[0], 'status');
+    expect(screen.getAllByRole('button', { name: /^Remove filter/ }).map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Remove filter 1: status', 'Remove filter 2']);
   });
 
   it('floor: an aggregate uses the chosen column and alias', async () => {

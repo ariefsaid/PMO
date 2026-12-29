@@ -52,6 +52,14 @@ describe('EmployeeLinkConfirm', () => {
     expect(screen.getByRole('button', { name: /confirm/i })).toBeInTheDocument();
   });
 
+  it('#2085 each Confirm button names its employee, also when two share a name', () => {
+    const twin = { ...LINK, id: 'emp-2', employee_number: 'HR-EMP-00088' };
+    render(<EmployeeLinkConfirm links={[LINK, twin]} canConfirm onConfirm={() => {}} />);
+    const buttons = screen.getAllByRole('button', { name: /^Confirm/ });
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Confirm: Jane Doe, HR-EMP-00087', 'Confirm: Jane Doe, HR-EMP-00088']);
+    expect(buttons[0]).toHaveTextContent(/^Confirm$/);
+  });
+
   it('AC-TSP-092(ux): a non-Admin (canConfirm=false) sees the proposed link but NO Confirm affordance', () => {
     render(<EmployeeLinkConfirm links={[LINK]} canConfirm={false} onConfirm={() => {}} />);
     expect(screen.getByText('Jane Doe')).toBeInTheDocument();
@@ -212,7 +220,7 @@ describe('EmployeeLinkConfirm deliberate alternate identity (AC-S30-001/002)', (
     expect(screen.getByText(/Hours would be attributed to/)).toHaveTextContent(/Casey Reviewer/);
     expect(onConfirm).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm: / }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Synthetic ERP Worker');
     expect(dialog).toHaveTextContent('Casey Reviewer');
@@ -252,7 +260,7 @@ describe('EmployeeLinkConfirm deliberate alternate identity (AC-S30-001/002)', (
 
     await chooseProfile(user, 'Casey Reviewer · candidate-b@example.test');
     expect(onConfirm).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm: / }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Synthetic ERP Worker');
     expect(dialog).toHaveTextContent('Casey Reviewer');
@@ -281,7 +289,7 @@ describe('EmployeeLinkConfirm deliberate alternate identity (AC-S30-001/002)', (
     );
 
     await chooseProfile(user, 'Casey Reviewer · candidate-a@example.test');
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm: / }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm link' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't confirm this employee link/i);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -290,7 +298,7 @@ describe('EmployeeLinkConfirm deliberate alternate identity (AC-S30-001/002)', (
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('combobox', { name: 'PMO user to attribute hours to' })).toHaveTextContent('candidate-a@example.test');
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm: / }));
 
     const retry = within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm link' });
     await user.click(retry);
@@ -311,7 +319,7 @@ describe('EmployeeLinkConfirm deliberate alternate identity (AC-S30-001/002)', (
         onConfirm={() => {}}
       />,
     );
-    expect(screen.queryByRole('button', { name: /^Confirm$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Confirm: / })).not.toBeInTheDocument();
     expect(screen.getByText(/no active PMO profiles are available/i)).toBeInTheDocument();
   });
 
@@ -333,7 +341,7 @@ describe('EmployeeLinkConfirm deliberate alternate identity (AC-S30-001/002)', (
     );
 
     expect(screen.queryByRole('combobox', { name: 'PMO user to attribute hours to' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Confirm$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Confirm: / })).not.toBeInTheDocument();
     expect(screen.getByText(/this link cannot be confirmed/i)).toBeInTheDocument();
     expect(onConfirm).not.toHaveBeenCalled();
   });
@@ -351,7 +359,7 @@ describe('EmployeeLinkConfirm deliberate alternate identity (AC-S30-001/002)', (
     );
 
     await chooseProfile(user, 'Casey Reviewer · candidate-a@example.test');
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm: / }));
     view.rerender(
       <EmployeeLinkConfirmWithOptions
         links={[unlinked]}
@@ -386,7 +394,7 @@ describe('EmployeeLinkConfirm deliberate alternate identity (AC-S30-001/002)', (
     );
 
     await chooseProfile(user, 'Casey Reviewer · candidate-a@example.test');
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm: / }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm link' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't confirm this employee link/i);
 
@@ -395,7 +403,7 @@ describe('EmployeeLinkConfirm deliberate alternate identity (AC-S30-001/002)', (
 
     // Choosing a different profile is a new decision: the old failure must not still be on screen.
     await chooseProfile(user, 'Casey Reviewer · candidate-b@example.test');
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm: / }));
     const reopened = screen.getByRole('dialog');
     expect(within(reopened).queryByRole('alert')).not.toBeInTheDocument();
 
@@ -420,7 +428,7 @@ describe('EmployeeLinkConfirm deliberate alternate identity (AC-S30-001/002)', (
     );
 
     await chooseProfile(user, 'Casey Reviewer · candidate-a@example.test');
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm: / }));
     const dialog = screen.getByRole('dialog');
     view.rerender(
       <EmployeeLinkConfirmWithOptions
@@ -533,7 +541,7 @@ describe('EmployeeLinkConfirm — the destination identity comes from the caller
     await chooseProfile(user, 'Rina · rina@example.test');
     expect(screen.getByText(/Hours would be attributed to/)).toHaveTextContent('Rina · rina@example.test');
 
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm: / }));
     const dialog = screen.getByRole('dialog');
     // The identity is stated in full (never chiselled back to "Rina") and its email is not repeated.
     expect(dialog).toHaveTextContent("Attribute Synthetic ERP Worker's hours to Rina · rina@example.test?");
@@ -561,7 +569,7 @@ describe('EmployeeLinkConfirm — the destination identity comes from the caller
     );
 
     await chooseProfile(user, 'blank-name@example.test');
-    await user.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    await user.click(screen.getByRole('button', { name: /^Confirm: / }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent("Attribute Synthetic ERP Worker's hours to blank-name@example.test?");
     expect(dialog).not.toHaveTextContent('blank-name@example.test (blank-name@example.test)');
