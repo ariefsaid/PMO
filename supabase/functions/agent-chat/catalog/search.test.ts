@@ -240,3 +240,10 @@ Deno.test('the shipped guide index tags stock pages with the stock plan key', ()
   const off = findCatalog({ query: 'warehouse transfer receive issue stock', lang: 'en', kind: 'guide' }, { role: 'Admin', switches: { stock: false } });
   assert(!off.results.some((r) => r.kind === 'guide' && r.path.startsWith('stock/')), 'shipped stock guide hidden with stock off');
 });
+
+Deno.test('the shipped guide answers how to add and find a project document, in both languages', () => {
+  const ask = (query: string, lang: 'en' | 'id') => findCatalog({ query, lang, kind: 'guide' }, { role: 'Engineer', switches: null })
+    .results.some((r) => r.kind === 'guide' && r.path === 'projects/project-documents.md');
+  assert(ask('add document project register', 'en'), 'the English page is found');
+  assert(ask('tambah dokumen proyek register', 'id'), 'the Indonesian page is found');
+});
