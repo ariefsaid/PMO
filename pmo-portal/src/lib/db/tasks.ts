@@ -12,12 +12,14 @@ export type TaskStatus = Enums<'task_status'>;
 export type TaskPriority = Enums<'task_priority'>;
 export type TaskDependencyRow = Tables<'task_dependencies'>;
 
-type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order' | 'expiry_document_id';
+type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order' | 'expiry_document_id' | 'work_order_check';
 
 /** The project tab shares task components with full reads but omits three source fields. */
 export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
   /** Manual position (3045). Only the project tab reads it; null or absent = not placed by hand. */
   sort_order?: number | null;
+  /** #3847: the task is a check before its work order is issued. */
+  work_order_check?: boolean;
   assignee: { id: string; full_name: string } | null;
   task_group?: Pick<Tables<'task_groups'>, 'milestone_id' | 'archived_at'> | null;
   /** The task_dependencies rows where this task depends on another (task_id = this row). */
@@ -62,6 +64,8 @@ export interface TaskInput {
   meeting_id?: string | null;
   /** #2531: optional work order of the task's own project (managers only; the DB refuses any other). */
   work_order_id?: string | null;
+  /** #3847: true makes the task a check before its work order is issued; it never blocks the issue. */
+  work_order_check?: boolean;
   /** #2531: when true the task cannot be set Done until a proof attachment exists (enforced in the DB). */
   proof_required?: boolean;
   /** #2587: at most ONE record link (the DB refuses two, or one the caller cannot read). */
@@ -91,6 +95,8 @@ export interface TaskPatch {
   priority?: TaskPriority | null;
   /** #2531: link / clear (null) the work order. Clear it before moving a task to another project. */
   work_order_id?: string | null;
+  /** #3847: mark / unmark the task as a check before its work order is issued. */
+  work_order_check?: boolean;
   /** #2531: require / stop requiring proof of completion. Never changes the task's status. */
   proof_required?: boolean;
   /** #2587: set / change / clear (null) the record link. The close columns are never client-writable. */
@@ -410,6 +416,7 @@ export async function createTask(input: TaskInput): Promise<TaskRow> {
       meeting_id: input.meeting_id ?? null, // 0206: the /action seam (PMO-native, like milestone_id)
       // #2531: PMO-native structure fields, sent only when stated so every other creator's payload is unchanged.
       ...(input.work_order_id ? { work_order_id: input.work_order_id } : {}),
+      ...(input.work_order_check ? { work_order_check: true } : {}),
       ...(input.proof_required ? { proof_required: true } : {}),
       ...(input.task_group_id ? { task_group_id: input.task_group_id } : {}), // #2679, managers only (DB-enforced)
       // #2587: a record link, only when stated.
@@ -501,6 +508,7 @@ export async function createTaskTree(
     description: r.description || null,
     priority: r.priority ?? null,
     ...(r.work_order_id ? { work_order_id: r.work_order_id } : {}),
+    ...(r.work_order_check ? { work_order_check: true } : {}),
     ...(r.proof_required ? { proof_required: true } : {}),
     ...(r.task_group_id ? { task_group_id: r.task_group_id } : {}),
   })));
@@ -546,6 +554,7 @@ export async function updateTask(id: string, patch: TaskPatch, projectId?: strin
   if (patch.description !== undefined) next.description = patch.description || null; // OD-INT-9: "" → null
   if (patch.priority !== undefined) next.priority = patch.priority; // null clears
   if (patch.work_order_id !== undefined) next.work_order_id = patch.work_order_id; // null clears (#2531)
+  if (patch.work_order_check !== undefined) next.work_order_check = patch.work_order_check; // #3847
   if (patch.proof_required !== undefined) next.proof_required = patch.proof_required; // #2531
   if (patch.procurement_id !== undefined) next.procurement_id = patch.procurement_id; // null clears (#2587)
   if (patch.expense_claim_id !== undefined) next.expense_claim_id = patch.expense_claim_id;

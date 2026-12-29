@@ -54,6 +54,7 @@
     "required": "Require proof of completion",
     "workOrder": "Work order",
     "noWorkOrder": "No work order",
+    "workOrderCheck": "Check before the work order is issued",
     "workOrderLoadingLink": "Loading work order…",
     "workOrderLoadFailedLink": "Work order could not be loaded",
     "workOrderUnavailableLink": "Linked work order unavailable",
