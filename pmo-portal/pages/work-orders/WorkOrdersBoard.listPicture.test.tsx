@@ -205,14 +205,16 @@ describe('Still missing, as the picture draws it', () => {
     const cell = screen.getByTestId('wo-missing-wo-1');
     expect(cell.textContent).toBe('2 late1 open');
   });
-  it('shows the phone card with no project line and the missing figure on one line', () => {
+  it('#2061 shows the phone card with no project line, and the missing figure in the drawer it opens', async () => {
     const old = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     try {
       render(<MemoryRouter><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
       const card = within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0];
       expect(card).not.toHaveTextContent('Tower A');
-      expect(card).toHaveTextContent('2 late · 1 open');
+      expect(card).not.toHaveTextContent('2 late');
+      await userEvent.click(within(card).getByRole('button', { name: /Open WO-1/ }));
+      expect(await screen.findByRole('dialog')).toHaveTextContent(/2 late·1 billing step open/);
     } finally { window.matchMedia = old; }
   });
 });
@@ -248,16 +250,16 @@ describe('rows and strip as the picture draws them', () => {
     for (const tile of tiles) expect(tile).toHaveTextContent(/of 3(?! work)/);
     expect(screen.getByTestId('work-orders-tile-late')).toHaveTextContent('of 3 work orders');
   });
-  it('puts the status pill at the right of the title on the phone card and left-aligns the progress figure', () => {
+  it('puts the status pill on the title line of the phone card and the progress on the line below', () => {
     const old = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     try {
       render(<MemoryRouter><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
       const card = within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0];
-      const head = within(card).getByTestId('wo-card-head');
+      const head = card.querySelector('[data-card-line="1"]');
       expect(head).toHaveTextContent('Bridge work');
       expect(head).toHaveTextContent('Draft');
-      expect(within(card).getByTestId('wo-progress-wo-1')).toHaveClass('justify-start');
+      expect(card.querySelector('[data-card-line="2"]')).toContainElement(within(card).getByTestId('wo-progress-wo-1'));
     } finally { window.matchMedia = old; }
   });
   it('right-aligns the count on the phone and keeps the figure strip after the list', () => {
