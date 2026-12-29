@@ -147,6 +147,54 @@ the Admin activates. This pair is built once and reused for M365, ClickUp, and E
 > quietly deleted. Mutation-check the replacement: a disabled entitlement or a non-member must still be
 > rejected.
 
+> **⚑⚑⚑ AMENDMENT 2026-12-29 (owner ruling of 2026-10-14, #1017) — the organisation that owns the
+> credential also activates the integration.**
+>
+> The rule of 2026-07-24 stands: *whoever owns the credential owns the activation switch.* It was
+> applied only to a vendor-owned app registration. An organisation can now register the app in its own
+> Microsoft tenant ([ADR-0064](0064-entra-app-registration-topology.md) Option B). It then owns the
+> credential, so its own Admin activates the integration. The PMO operator has no step in that setup.
+>
+> **What the code does today:**
+>
+> | Step | Who acts | What happens | Where |
+> |---|---|---|---|
+> | Entitlement | Nobody, when the plan includes it | The global switch is read first, then an override for the organisation, then its plan. Growth, Pro and Enterprise include `m365_integration`. An organisation with no assigned plan resolves to Enterprise. | `supabase/migrations/0531_plan_catalogue.sql`, `0816_m365_entitlement_resolved.sql`, `2781_feature_resolution_set.sql` |
+> | App registration | The organisation's Admin | The Admin enters the tenant ID, the client ID and the secret. Microsoft must accept them before they are stored. The secret is held in Vault and is never returned to the browser. | `pmo-portal/src/components/integrations/M365AppRegistrationCard.tsx`, `supabase/functions/m365-token-custody/orgApp.ts`, `supabase/migrations/0817_m365_org_app_registration.sql`, `1122_m365_org_app_status.sql` |
+> | Organisation approval | The Admin opens it, and a Microsoft administrator accepts it | PMO builds Microsoft's approval address from the organisation's own app. PMO stores no approval state. | `pmo-portal/src/components/integrations/M365OrgApprovalCard.tsx`, `supabase/functions/m365-token-custody/orgApproval.ts` |
+> | Personal connection | Each active member | The member signs in with their own Microsoft account. The returned token must come from the organisation's own tenant. | `pmo-portal/src/components/integrations/M365ConnectionCard.tsx`, `supabase/functions/m365-token-custody/initiate.ts`, `callback.ts` |
+>
+> **Which app is used.** `resolveOrgApp` in `orgApp.ts` picks the app for connect, callback, refresh,
+> revoke and approval. The organisation's own app wins. Without one, the deployment's app is used when
+> it is configured. Without either, the request is refused with `M365_APP_NOT_CONFIGURED`. This builds
+> the per-organisation tenant seam that the 2026-07-30 amendment asked for.
+>
+> **Who may save or remove the app.** The edge function and the database functions both accept an
+> active Admin of the organisation or a platform operator. The edge function always takes the
+> organisation from the caller's own profile, so an operator cannot act for another organisation there.
+> The screen offers the controls to an Admin only.
+>
+> **Changing the app.** A new tenant ID or client ID deletes the organisation's personal connections,
+> and so does removing the app. The old app issued their tokens. A new secret alone keeps the
+> connections (`supabase/migrations/0818_m365_org_app_change_clears_connections.sql`).
+>
+> **What stays with the platform:**
+>
+> - The plan, the override for one organisation and the global switch are commercial controls. Only an
+>   operator can change them. They are not setup steps.
+> - The deployment holds one connection redirect URI, one token encryption key and one site address.
+>   They are set once for each deployment and serve every organisation on it.
+> - When an organisation uses the deployment's app, the platform owns that credential and sets it.
+> - **Continue with Microsoft** on the sign-in page uses the Supabase `azure` provider, which takes one
+>   app for each deployment. The setup card does not configure it.
+> - Creating record folders needs a separate write grant on one SharePoint site
+>   ([ADR-0089](0089-m365-record-folder-write-capability.md)). The setup card does not make that grant.
+>
+> The setup steps are in [the Option B runbook](../runbooks/entra-option-b-setup.md). Proof:
+> `supabase/functions/m365-token-custody/orgAppServed.test.ts`,
+> `supabase/tests/m365_org_app_custody.test.sql`, `supabase/tests/m365_entitlement_resolved.test.sql` and
+> `supabase/tests/m365_org_app_change_clears_connections.test.sql`.
+
 **4. The agent tier extends to M365 unchanged (RLS-as-ceiling).** A Teams-invoked LLM assistant and
 Teams actionable-approval cards are new *entry points* to the existing agent + RPC layer, not new
 authority. Approvals call the existing server-enforced SoD RPCs (ADR-0019); the Teams bot runs under the

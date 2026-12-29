@@ -51,6 +51,26 @@ connects their own Microsoft 365 account under **My integrations**.
 3. Sign in to Microsoft when the window opens and approve the access PMO asks for.
 4. Your card then reads **Connected. You can disconnect any time.**
 
+## Set up Microsoft 365 for the organisation
+
+An Admin does this once, with the help of your Microsoft administrator.
+
+1. In Microsoft Entra, register a single-tenant app for PMO and create a client secret.
+2. In **Administration → Organization integrations**, find **Microsoft 365 app** and choose **Set up**,
+   then **Use our own app registration**.
+3. Enter **Directory (tenant) ID**, **Application (client) ID** and **Client secret**. Choose **Save
+   app**. Microsoft checks the values before PMO saves them.
+4. Copy the **Connection redirect URI** from the card and add it to the app in Microsoft Entra.
+5. On the **Microsoft 365** card, choose **Approve in Microsoft 365**. Your Microsoft administrator
+   signs in and accepts.
+6. Ask each person to connect their own account under **My integrations**.
+
+To replace a secret, choose **Manage**, then **Edit app**. Everyone stays connected. If you change the
+app's IDs or remove the app, everyone has to reconnect.
+
+If the card says **Microsoft rejected the app credentials. Check them and try again.**, the client ID
+or the secret is wrong, or the secret has expired. Nothing was saved.
+
 ## What the result looks like
 
 - A connected service shows **Connected**, who connected it, and the day. If the connection later
@@ -143,6 +163,27 @@ orang menghubungkan akun Microsoft 365-nya sendiri di **Integrasi saya**.
 2. Di **Microsoft 365**, pilih **Hubungkan Microsoft 365**.
 3. Masuk ke Microsoft saat jendelanya terbuka dan setujui akses yang diminta PMO.
 4. Kartu Anda lalu berbunyi **Terhubung. Anda dapat memutuskan koneksi kapan saja.**
+
+## Menyiapkan Microsoft 365 untuk organisasi
+
+Admin melakukannya satu kali, dengan bantuan administrator Microsoft Anda.
+
+1. Di Microsoft Entra, daftarkan aplikasi untuk PMO yang hanya berlaku di organisasi Anda (satu tenant),
+   lalu buat rahasia klien.
+2. Di **Administrasi → Integrasi organisasi**, cari **Aplikasi Microsoft 365** dan pilih **Atur**, lalu
+   **Pakai pendaftaran aplikasi kami sendiri**.
+3. Isi **ID direktori (tenant)**, **ID aplikasi (klien)** dan **Rahasia klien**. Pilih **Simpan
+   aplikasi**. Microsoft memeriksa nilainya sebelum PMO menyimpannya.
+4. Salin **URI pengalihan koneksi** dari kartu itu dan tambahkan ke aplikasi di Microsoft Entra.
+5. Di kartu **Microsoft 365**, pilih **Setujui di Microsoft 365**. Administrator Microsoft Anda masuk
+   dan menyetujuinya.
+6. Minta setiap orang menghubungkan akunnya sendiri di **Integrasi saya**.
+
+Untuk mengganti rahasia, pilih **Kelola**, lalu **Ubah aplikasi**. Semua orang tetap terhubung. Bila Anda
+mengubah ID aplikasi atau menghapus aplikasinya, semua orang harus menghubungkan ulang.
+
+Bila kartunya berbunyi **Microsoft menolak kredensial aplikasi. Periksa dan coba lagi.**, ID aplikasi atau
+rahasianya salah, atau rahasianya sudah kedaluwarsa. Tidak ada yang disimpan.
 
 ## Hasilnya seperti apa
 
