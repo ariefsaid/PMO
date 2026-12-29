@@ -23,6 +23,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   usePriorRequests: () => ({ data: undefined, isPending: false, isError: false }),
   useLinePlans: () => ({ data: [{ itemId: 'i1', planQty: 10, priorQty: 4 }], isPending: false, isError: false }),
 }));
+vi.mock('@/src/hooks/useUsageStandards', () => ({ useConsumablePlan: () => ({ data: undefined, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
   useLiveSections: () => ({ data: [], isPending: false, isError: false }),
   useSectionLinePlans: () => ({ data: [], isPending: false, isError: false }),

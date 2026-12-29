@@ -60,6 +60,7 @@ describe('#3097 the machines on a work order', () => {
   it('AC-WOEQ-004 a machine on the order shows with the client reference and pass status', () => {
     h.rows = { ...h.rows, data: { rows: [row()], truncated: false } };
     mount();
+    expect(screen.getByRole('heading', { name: 'Equipment on this work order' })).toHaveAttribute('id', 'wo-material-equipment'); // #3853: the tab's link row lands here
     const list = screen.getByRole('list', { name: 'Equipment on this work order' });
     expect(within(list).getByText('Excavator · EX-1')).toBeInTheDocument();
     expect(within(list).getByText('CL-77')).toBeInTheDocument();

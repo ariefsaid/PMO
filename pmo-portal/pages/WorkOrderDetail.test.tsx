@@ -125,8 +125,12 @@ vi.mock('./project-detail/tabs/TasksTab', () => { listModuleLoads.push('tasks');
 vi.mock('./incidents/IncidentsList', () => { listModuleLoads.push('issues'); return ({ IncidentsList: (p: { scope?: { projectId?: string; workOrderId?: string }; embedded?: boolean }) => <div data-testid="wo-issues-tab-stub">{`${p.scope?.projectId ?? ''}|${p.scope?.workOrderId ?? ''}|${String(Boolean(p.embedded))}`}</div> }); });
 
 vi.mock('./work-order-detail/ClientMaterialSection', () => ({
-  ClientMaterialSection: ({ workOrderId }: { workOrderId: string }) =>
-    <div data-testid="client-material-stub" data-wo={workOrderId} />,
+  ClientMaterialSection: ({ workOrderId, markedRequisitionId }: { workOrderId: string; markedRequisitionId?: string | null }) =>
+    <div data-testid="client-material-stub" data-wo={workOrderId} data-marked={markedRequisitionId ?? undefined} />,
+}));
+// #3853: the counts have their own test (MaterialIndex.test.tsx); this page owns the gates it is given.
+vi.mock('./work-order-detail/MaterialIndex', () => ({
+  MaterialIndex: (p: { workOrderId: string; showStock: boolean; showClient: boolean }) => <div data-testid="material-index-stub">{`${p.workOrderId}|${p.showStock}|${p.showClient}`}</div>,
 }));
 vi.mock('./work-order-detail/WorkOrderEquipmentSection', () => ({
   WorkOrderEquipmentSection: (p: { workOrderId: string; workOrderStatus: string }) =>
@@ -944,6 +948,22 @@ describe('WorkOrderDetail', () => {
     h.canBilling = false;
     await renderPage('material');
     expect(screen.queryByTestId('client-material-stub')).toBeNull();
+  });
+  it('#3853 the Material tab opens with links to the sections this person sees, before the sections themselves', async () => {
+    h.stock = true;
+    const { unmount } = await renderPage('material');
+    const index = await screen.findByTestId('material-index-stub');
+    expect(index.textContent).toBe('w1|true|true');
+    expect(document.getElementById('wo-material-stock')).toHaveTextContent('Stock for this work order');
+    expect(index.compareDocumentPosition(screen.getByTestId('wo-stock')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+    h.stock = false;
+    await renderPage('material');
+    expect((await screen.findByTestId('material-index-stub')).textContent).toBe('w1|false|true');
+  });
+  it('#3853 the link of a pickup task marks its client requisition', async () => {
+    await renderEntry('/work-orders/w1/material?csr=r7');
+    expect(screen.getByTestId('client-material-stub').dataset.marked).toBe('r7');
   });
   it('AC-WOC-003 a Draft shows its checks before issue; an issued work order does not', async () => {
     const { unmount } = await renderPage();

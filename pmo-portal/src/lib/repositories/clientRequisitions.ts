@@ -8,11 +8,12 @@ import { wrap } from './repositoryErrors';
 
 export type {
   ClientRequisitionStatus, ClientRequisitionRow, ClientRequisitionLineInput, ClientRequisitionPickup, ClientRequisitionEvent,
-  ClientRequisitionLineRow, ContractLineChoice, WorkOrderClientMaterial,
+  ClientRequisitionLineRow, ContractLineChoice, PickupTaskRequisition, WorkOrderClientMaterial,
 } from '@/src/lib/db/clientRequisitions';
 
 export const clientRequisitionRepository = {
   forWorkOrder: (workOrderId: string) => wrap(() => dal.getWorkOrderClientMaterial(workOrderId)),
+  forPickupTask: (taskId: string, workOrderId: string) => wrap(() => dal.getPickupTaskRequisition(taskId, workOrderId)),
   searchContractLines: (input: Parameters<typeof dal.searchContractLines>[0]) => wrap(() => dal.searchContractLines(input)),
   contractLineById: (workOrderId: string, allocationId: string) => wrap(() => dal.getContractLineById(workOrderId, allocationId)),
   searchPickupStorekeepers: (input: Parameters<typeof dal.searchPickupStorekeepers>[0]) =>

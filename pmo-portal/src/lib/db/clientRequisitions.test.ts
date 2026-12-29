@@ -78,6 +78,29 @@ describe('contract-line picker reads', () => {
   });
 });
 
+describe('#3853 the pickup task and its request', () => {
+  it('finds the request of a pickup task inside its work order, one row', async () => {
+    h.queue.push({ data: [{ id: 'r1', number: 'CSR-1', work_order_id: 'wo1', client_reference: 'CL-1', status: 'open' }], error: null });
+    await expect(clientRequisitionRepository.forPickupTask('t1', 'wo1'))
+      .resolves.toEqual({ id: 'r1', number: 'CSR-1', workOrderId: 'wo1', clientReference: 'CL-1', status: 'open' });
+    expect(h.calls.from).toEqual(['client_requisitions']);
+    expect(h.calls.eq).toEqual([['work_order_id', 'wo1'], ['pickup_task_id', 't1']]);
+    expect(h.calls.limit).toEqual([[1]]);
+  });
+
+  it('a task that is no pickup has no request', async () => {
+    h.queue.push({ data: [], error: null });
+    await expect(clientRequisitionRepository.forPickupTask('t2', 'wo1')).resolves.toBeNull();
+  });
+
+  it('the scheduled task carries the work order and what to collect when they are given', async () => {
+    h.queue.push({ data: null, error: null });
+    await clientRequisitionRepository.schedulePickup({ requisitionId: 'r1', projectId: 'p1', number: 'CSR-1', workOrderNumber: 'WO-42', workOrderId: 'wo1',
+      date: '2026-12-20', assigneeId: 'u1', taskName: 'Collect client material CSR-1 · WO-42', description: 'Collect 40 KG Cement (CEM)' });
+    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ name: 'Collect client material CSR-1 · WO-42', work_order_id: 'wo1', description: 'Collect 40 KG Cement (CEM)' }));
+  });
+});
+
 describe('writes carry the call, never org_id, project or cost', () => {
   it('FR-CSR-001/005 create sends the work order, lines and the client request id only', async () => {
     h.queue.push({ data: 'r1', error: null });

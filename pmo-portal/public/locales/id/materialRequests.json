@@ -190,7 +190,10 @@
       "ask": "Minta Engineer menyusun rencana pekerjaan ini dari standar pemakaian.",
       "label": "Belum ada rencana",
       "link": "Susun rencana dari standar pemakaian",
-      "reason": "Mengapa Anda membutuhkan ini tanpa rencana?"
+      "reason": "Mengapa Anda membutuhkan ini tanpa rencana?",
+      "viewPlan": "Lihat rencana",
+      "waiting": "Menunggu persetujuan",
+      "waitingHint": "Rencana sudah dibuat dan menunggu persetujuan {{approver}}. Sampai disetujui, beri alasan permintaan ini."
     },
     "retry": "Coba lagi",
     "restored": "Permintaan Anda yang belum disimpan dari {{time}} dipulihkan.",
@@ -206,6 +209,9 @@
     },
     "priorNeeded": "Dibutuhkan pada {{date}}",
     "priorSentLabel": "Stok yang sudah dikirim ke $t(common:terms.clientWorkOrder) ini",
+    "prior": {
+      "counted": "Dihitung: permintaan menunggu atau disetujui, dan stok yang sudah dipindahkan ke lokasi proyek. Draf, ditolak dan dibatalkan tidak dihitung."
+    },
     "itemsCount_one": "{{count}} baris",
     "lineNumber": "Baris {{n}}"
   },

@@ -23,6 +23,8 @@ import { computeConsumablePlan, diffPlan, remainingQuantity } from '@/src/lib/co
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatQuantity, isPositiveDecimal, unitCostFieldText, readQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { MATERIAL_SECTION } from './materialSections';
+import { planAwaitsApproval, usePlanApprover } from './planApproval';
 
 interface Props {
   workOrderId: string;
@@ -56,6 +58,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
   const { toast } = useToast();
   const plan = useConsumablePlan(workOrderId);
   const m = useConsumablePlanMutations(workOrderId);
+  const approverOf = usePlanApprover();
   const open = workOrderStatus === 'Draft' || workOrderStatus === 'Issued';
   const ctx = { record: { ...(project ?? {}), viewOnly: realRole !== effectiveRole } };
   const canGenerate = open && Boolean(project) && may('generate', 'consumablePlan', ctx);
@@ -80,31 +83,42 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
     return diffPlan(plan.data.lines.map((l) => ({ itemId: l.itemId, generatedQty: l.generatedQty, adjustedQty: l.adjustedQty })), next.items);
   }, [plan.data, inputs.data]);
 
-  if (plan.isPending) return <RecordSection title={title}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
+  if (plan.isPending) return <RecordSection title={title} headingId={MATERIAL_SECTION.consumables}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
   if (plan.isError || !plan.data) {
-    return <RecordSection title={title}><ListState variant="error" title={t('plan.error', 'The consumable plan could not be loaded.')} onRetry={() => void plan.refetch()} /></RecordSection>;
+    return <RecordSection title={title} headingId={MATERIAL_SECTION.consumables}><ListState variant="error" title={t('plan.error', 'The consumable plan could not be loaded.')} onRetry={() => void plan.refetch()} /></RecordSection>;
   }
   const p = plan.data;
   const hasPlan = p.lines.length > 0 || p.generatedAt !== null;
   const approvalCtx = { currentUserId, record: { ...(project ?? {}), viewOnly: realRole !== effectiveRole,
     author_id: p.approval.authorId, author_is_pcm: p.approval.authorIsPcm } };
   const canApprove = open && hasPlan && !p.outOfDate && !p.approval.approved && may('approve', 'consumablePlan', approvalCtx);
-  const approvalRoute = p.approval.authorIsPcm
-    ? t('plan.approval.pcmAuthorRoute', 'an Admin or this project’s Project Manager')
-    : t('plan.approval.pcmRoute', 'a Project Control Manager');
   const approvalMessage = p.approval.approved
     ? t('plan.approval.approvedMessage', 'Approved for material requests.')
     : p.approval.authorId === null
       ? t('plan.approval.unknownAuthor', 'This older plan needs to be edited or regenerated before it can be approved.')
       : p.approval.approvedBy
         ? t('plan.approval.stale', 'The inputs changed since approval. Regenerate and request approval again.')
-        : t('plan.approval.waiting', 'Waiting for {{approver}}.', { approver: approvalRoute });
+        : t('plan.approval.waiting', 'Waiting for {{approver}}.', { approver: approverOf(p.approval.authorIsPcm) });
+  const noStandardToggle = (count: number) => t('plan.noStandardToggle', { count, defaultValue_one: '{{count}} contract line without a usage standard', defaultValue_other: '{{count}} contract lines without a usage standard' });
   const itemName = (id: string) => [...p.lines, ...p.unplanned].find((x) => x.itemId === id);
 
+  /** What the first plan holds and who approves it. The plain message stands when the new plan could not be read back. */
+  const generatedToast = () => {
+    const made = m.latestPlan();
+    if (!made) { toast(t('plan.generated', 'Plan generated'), undefined, 'success'); return; }
+    const approver = approverOf(made.approval.authorIsPcm);
+    const gaps = made.noStandard.length;
+    const next = planAwaitsApproval(made)
+      ? gaps > 0
+        ? t('plan.generatedGaps', { count: gaps, approver, defaultValue_one: '{{count}} contract line has no standard yet. The plan waits for {{approver}}.', defaultValue_other: '{{count}} contract lines have no standard yet. The plan waits for {{approver}}.' })
+        : t('plan.approval.waiting', 'Waiting for {{approver}}.', { approver })
+      : gaps > 0 ? noStandardToggle(gaps) : undefined;
+    toast(t('plan.generatedCounts', { count: made.lines.filter((l) => isPositiveDecimal(l.plannedQty)).length, defaultValue_one: 'Plan made: {{count}} item has a quantity', defaultValue_other: 'Plan made: {{count}} items have a quantity' }), next, 'success');
+  };
   const confirmGenerate = async () => {
     try {
       await m.generate.mutateAsync();
-      toast(hasPlan ? t('plan.regenerated', 'Plan regenerated') : t('plan.generated', 'Plan generated'), undefined, 'success');
+      if (hasPlan) toast(t('plan.regenerated', 'Plan regenerated'), undefined, 'success'); else generatedToast();
       setPreviewing(false); setError(null);
     } catch (err) { setError(refusal(err)); }
   };
@@ -144,6 +158,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
   return (
     <RecordSection
       title={title}
+      headingId={MATERIAL_SECTION.consumables}
       data-testid="consumable-plan"
       actions={<span className="flex flex-wrap gap-2">
         {canAdjust && <Button variant="outline" size="sm" onClick={() => setEditing({ line: null })}>{t('plan.addItem', 'Add item')}</Button>}
@@ -196,13 +211,15 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
           detail: may('view', 'materialRequest', ctx) ? <RequestDetails workOrderId={workOrderId} itemId={line.itemId} unit={line.unitCode} /> : t('plan.activityUnavailable', 'Request details are unavailable.'),
         }))} />}
       {p.noStandard.length > 0 && (
-        <div className="mt-4 border-t border-border pt-4" data-testid="consumable-no-standard">
-          <h3 className="text-control font-medium">{t('plan.noStandardTitle', 'No standard for these contract lines')}</h3>
-          <p className="text-control text-muted-foreground">{t('plan.noStandardHelp', 'A gap in the standards, not a need of zero.')}</p>
-          <ul className="mt-1 text-control tabular-nums">
+        <details className="mt-4 border-t border-border pt-2 text-control" data-testid="consumable-no-standard">
+          <summary className="min-h-11 cursor-pointer py-2.5">
+            <span className="font-medium text-primary-text">{noStandardToggle(p.noStandard.length)}</span>
+            <span className="text-muted-foreground sm:float-right">{' '}{t('plan.noStandardHelp', 'A gap in the standards, not a need of zero.')}</span>
+          </summary>
+          <ul className="mt-1 tabular-nums">
             {p.noStandard.map((n) => <li key={n.boqItemId}>{t('plan.noStandardLine', '{{code}}: {{description}} ({{qty}} {{unit}})', { code: n.itemCode, description: n.description, qty: qty(n.quantity), unit: n.unit })}</li>)}
           </ul>
-        </div>
+        </details>
       )}
       <ConfirmDialog
         open={previewing}

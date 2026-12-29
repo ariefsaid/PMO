@@ -26,6 +26,7 @@ import { statusLabel } from '@/src/lib/status/statusMap';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { TaskRecordBody } from '@/src/components/tasks/TaskRecordBody';
 import TaskFormModal from '@/pages/project-detail/tabs/TaskFormModal';
+import { ClientPickupPanel } from './task-detail/ClientPickupPanel';
 import { TaskDetailHeader } from './task-detail/TaskDetailHeader';
 
 interface ReturnState {
@@ -321,6 +322,7 @@ const TaskDetail: React.FC = () => {
           relatedError={projectId ? relatedTasksQuery.isError : false}
           onRetryRelated={() => void relatedTasksQuery.refetch()}
         />
+        {workOrderId && <ClientPickupPanel taskId={task.id} workOrderId={workOrderId} />}
       </RecordShell>
 
       {editing && canEdit && (
