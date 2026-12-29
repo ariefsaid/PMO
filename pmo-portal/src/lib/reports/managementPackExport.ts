@@ -1,5 +1,5 @@
 import type { CellValue, ExportTable } from '@/src/lib/export';
-import { fromCents, selectBilledWorkInPeriod, selectBilledWorkOpening, unpricedIn, type ManagementPack, type PackRow } from './managementPack';
+import { fromCents, rowInvoiced, rowInvoicedToDate, selectBilledWorkInPeriod, selectBilledWorkOpening, unpricedIn, type ManagementPack, type PackRow } from './managementPack';
 
 /** Translated column titles and cell words — the page passes `t()` results; this module stays pure. */
 export interface ManagementPackExportLabels {
@@ -47,8 +47,8 @@ export function buildManagementPackExport(pack: ManagementPack, l: ManagementPac
     row.months.forEach((m) => {
       body.push([
         m.month.slice(0, 7), row.projectNumber ?? '', rowName(row, l), row.clientName ?? '', row.currency,
-        l.taxBasisValue, money(m.planned), money(m.recognised), money(m.invoiced), '', '', money(m.recognisedToDate),
-        money(m.invoicedToDate), money(m.unbilled), money(m.leftToBill),
+        l.taxBasisValue, money(m.planned), money(m.recognised), money(rowInvoiced(row, m)), '', '', money(m.recognisedToDate),
+        money(rowInvoicedToDate(row, m)), money(m.unbilled), money(m.leftToBill),
         m.basis === 'progress' ? l.basisProgress : m.basis === 'earned' ? l.basisEarned : l.basisInvoiced,
       ]);
     });

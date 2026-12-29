@@ -167,15 +167,11 @@ test('JOB-2482 an unknown invoiced or budget-used figure shows as unknown, never
   }, page);
 });
 
-// Known fault found while writing #2482: with the same invoice, these two project rows print zero while the total beside
-// them says unknown. The facts of an invoice with no amount carry no project, so the correction needs a database change.
-// Each test asserts the correct result. `test.fail()` comes after the page has loaded, so a broken fixture still fails
-// the run, and the correction turns the test red until the marker is removed.
+// #3876: with the same invoice, each project row says unknown, as the total beside it does.
 test('JOB-2482 the Reports project row shows an unknown invoiced figure as unknown', async ({ page }) => {
   await withProject(UNKNOWN, async () => {
     const { row } = await reports(page);
     await expect(row).toBeVisible();
-    test.fail(true, '#2482: the project row prints 0 for an invoice with no amount');
     await expect(row).toHaveText(/^—/);
   }, page);
 });
@@ -185,7 +181,6 @@ test('JOB-2482 the home project list shows an unknown billed figure as unknown',
     await home(page);
     const billed = await portfolioBilled(page);
     await expect(billed).toBeVisible();
-    test.fail(true, '#2482: the project row prints 0 for an invoice with no amount');
     await expect(billed).toHaveText(/^—/);
   }, page);
 });

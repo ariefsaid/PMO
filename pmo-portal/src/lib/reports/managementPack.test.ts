@@ -6,6 +6,8 @@ import {
   mulDivRound,
   pctOf,
   plannedForMonth,
+  rowInvoiced,
+  rowInvoicedToDate,
   selectBilledWorkByMonth,
   selectBilledWorkCumulative,
   selectBilledWorkInPeriod,
@@ -561,5 +563,49 @@ describe('3019: manager name and invoice counts pass through the pack', () => {
   });
   it('leaves invoiceCounts undefined when the facts carry none', () => {
     expect(buildManagementPack({ ...base, projects: [] } as never).invoiceCounts).toBeUndefined();
+  });
+});
+
+describe('#3876 a project row with an invoice that has no amount yet is unknown, never zero', () => {
+  const unpriced = (project_id: string | null, currency: string, month: string) => ({ project_id, currency, month, invoice_count: 1 });
+  const read = (pack: ReturnType<typeof buildManagementPack>, key: string) => {
+    const row = pack.rows.find((r) => r.key === key)!;
+    return { invoiced: row.months.map((m) => rowInvoiced(row, m)), toDate: row.months.map((m) => rowInvoicedToDate(row, m)) };
+  };
+
+  it('two projects at once: the unknown month and every later one are unknown; the other project keeps its figure', () => {
+    const pack = buildManagementPack(facts({
+      projects: [P1, { ...P2, currency: 'IDR' }],
+      invoiced: [inv('p1', 'IDR', '2026-01-01', 100), inv('p2', 'IDR', '2026-02-01', 300)],
+      unpriced_by_project: [unpriced('p1', 'IDR', '2026-02-01')],
+    }));
+    expect(read(pack, 'p1|IDR|contract')).toEqual({ invoiced: [c(100), null, 0, 0], toDate: [c(100), null, null, null] });
+    expect(read(pack, 'p2|IDR|contract')).toEqual({ invoiced: [0, c(300), 0, 0], toDate: [0, c(300), c(300), c(300)] });
+  });
+
+  it('an invoice with no amount before the range makes every to-date figure unknown, and no month of the range', () => {
+    const pack = buildManagementPack(facts({ unpriced_by_project: [unpriced('p1', 'IDR', '2025-11-01')] }));
+    expect(read(pack, 'p1|IDR|contract')).toEqual({ invoiced: [0, 0, 0, 0], toDate: [null, null, null, null] });
+  });
+
+  it('a project with no invoice stays at zero, and a credit note lowers a known figure', () => {
+    expect(read(buildManagementPack(facts()), 'p1|IDR|contract').toDate).toEqual([0, 0, 0, 0]);
+    const credited = buildManagementPack(facts({ invoiced: [inv('p1', 'IDR', '2026-01-01', 300), inv('p1', 'IDR', '2026-02-01', -50)], unpriced_by_project: [] }));
+    expect(read(credited, 'p1|IDR|contract').toDate).toEqual([c(300), c(250), c(250), c(250)]);
+  });
+
+  it('a credit note with no amount yet makes the figure unknown too', () => {
+    const pack = buildManagementPack(facts({ invoiced: [inv('p1', 'IDR', '2026-01-01', 300)], unpriced_by_project: [unpriced('p1', 'IDR', '2026-04-01')] }));
+    expect(read(pack, 'p1|IDR|contract').toDate).toEqual([c(300), c(300), c(300), null]);
+  });
+
+  it('only the row of the same currency is unknown, and the row without a project follows the same rule', () => {
+    const pack = buildManagementPack(facts({
+      invoiced: [inv('p1', 'IDR', '2026-01-01', 100), inv('p1', 'USD', '2026-01-01', 7), inv(null, 'IDR', '2026-01-01', 9)],
+      unpriced_by_project: [unpriced('p1', 'USD', '2026-04-01'), unpriced(null, 'IDR', '2026-04-01')],
+    }));
+    expect(read(pack, 'p1|IDR|contract').toDate[3]).toBe(c(100));
+    expect(read(pack, 'p1|USD|otherCurrency').toDate[3]).toBeNull();
+    expect(read(pack, '|IDR|unassigned').toDate[3]).toBeNull();
   });
 });
