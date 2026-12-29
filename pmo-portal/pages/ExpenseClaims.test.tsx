@@ -293,6 +293,23 @@ describe('ExpenseClaims page', () => {
     }
   });
 
+  it.each([
+    ['one page', 3, 'Showing 1 to 3 of 3'],
+    ['more than one page', 201, 'Showing 1 to 3 of 201'],
+  ])('#2401 says how many expenses there are once, at the foot of the list: %s', (_case, total, foot) => {
+    h.list.data = { rows: ['c1', 'c2', 'c3'].map((id) => ({ ...ROW, id })), truncated: total > 3 };
+    (h.list as { total?: number }).total = total;
+    try {
+      renderPage();
+      expect(screen.getByText(foot)).toBeInTheDocument();
+      expect(screen.getAllByText(/^Showing /)).toHaveLength(1);
+      expect(screen.queryByText(`${total} expenses`)).toBeNull();
+      expect(screen.getByRole('tab', { name: 'All expenses' })).toBeInTheDocument();
+    } finally {
+      delete (h.list as { total?: number }).total;
+    }
+  });
+
   it('AC-S12 readiness disclosure moves with the new full-page create route', async () => {
     renderRoutedPage();
     await userEvent.click(screen.getByRole('link', { name: 'New claim' }));
