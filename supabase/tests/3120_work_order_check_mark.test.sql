@@ -5,7 +5,7 @@
 -- 'an assignee may not change the mark' goes red.
 begin;
 create extension if not exists pgtap;
-select plan(15);
+select plan(17);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('31200000-0000-0000-0000-000000000001', 'Check Mark Org (3120)', 'IDR', 'UTC', true),
@@ -42,6 +42,9 @@ select lives_ok($$select apply_task_template('31200000-0000-0000-0000-0000000000
 select is((select work_order_check from tasks where name = 'Pour the slab' and work_order_id = '31200000-0000-0000-0000-0000000000c1'), false,
   'a template applied by hand makes work tasks');
 
+insert into tasks (id, project_id, name, status) values
+  ('31200000-0000-0000-0000-0000000000e3', '31200000-0000-0000-0000-0000000000b1', 'Made by the manager', 'To Do');
+
 -- The planner makes a work task on the Draft, then marks it.
 set local request.jwt.claims = '{"sub":"31200000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into tasks (id, project_id, work_order_id, name, status, assignee_id) values
@@ -54,6 +57,10 @@ select lives_ok($$update tasks set work_order_check = true, work_order_id = '312
   'a planner links and marks their own task in one save');
 select throws_ok($$update tasks set work_order_check = true where name = 'Pour the slab' and work_order_id = '31200000-0000-0000-0000-0000000000c1'$$,
   '42501', null, 'a planner may not change the mark on a task someone else made');
+select throws_ok($$update tasks set work_order_check = true, work_order_id = '31200000-0000-0000-0000-0000000000c1' where id = '31200000-0000-0000-0000-0000000000e3'$$,
+  '42501', null, 'nor link and mark such a task in one save');
+select lives_ok($$update tasks set work_order_id = '31200000-0000-0000-0000-0000000000c1' where id = '31200000-0000-0000-0000-0000000000e3'$$,
+  'but may still link it, as before');
 
 set local request.jwt.claims = '{"sub":"31200000-0000-0000-0000-0000000000a3","role":"authenticated"}';
 select throws_ok($$update tasks set work_order_check = false where id = '31200000-0000-0000-0000-0000000000e1'$$,
