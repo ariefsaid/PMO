@@ -135,15 +135,21 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
   const contextKey = JSON.stringify([versionId, editorIdentity, projectStart, projectEnd, calendarKey, sourceKey]);
 
   const resolved = useMemo(() => {
+    const none = (error: string) => ({ categories: [] as CategoryTotal[], years: [] as FiscalYearSpan[], error });
+    if (!projectStart) return none(t('projectDetail.budget.distributionNoStart', 'Add a project start date before distributing this budget.'));
+    if (!fiscalYears) return none(t('projectDetail.budget.distributionNoCalendar', 'The fiscal years could not be read. Reload the page and try again.'));
+    let years: FiscalYearSpan[];
     try {
-      if (!projectStart) throw new Error('Add a project start date before distributing this budget.');
-      if (!fiscalYears) throw new Error('The current fiscal-year calendar is unavailable.');
-      const years = yearsInSpan(projectStart, projectEnd, fiscalYears);
-      return { categories: categoryTotals(lines), years, error: null };
-    } catch (cause) {
-      return { categories: [] as CategoryTotal[], years: [] as FiscalYearSpan[], error: cause instanceof Error ? cause.message : String(cause) };
+      years = yearsInSpan(projectStart, projectEnd, fiscalYears);
+    } catch {
+      return none(t('projectDetail.budget.distributionSpan', 'The fiscal years do not cover the project dates. Check the project start and end dates, or ask an administrator to correct the fiscal years.'));
     }
-  }, [fiscalYears, lines, projectEnd, projectStart]);
+    try {
+      return { categories: categoryTotals(lines), years, error: null };
+    } catch {
+      return none(t('projectDetail.budget.distributionAmount', 'A budget line has an amount that cannot be distributed. Correct the amount and try again.'));
+    }
+  }, [fiscalYears, lines, projectEnd, projectStart, t]);
 
   useEffect(() => {
     if (priorContext.current === null) {
@@ -286,7 +292,7 @@ const DistributionGrid: React.FC<DistributionGridProps> = ({
         validationSummaryRef.current?.focus();
         return;
       }
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(t('projectDetail.budget.distributionPreviewFailed', 'The preview could not be made. Check the values and try again.'));
     }
   };
 

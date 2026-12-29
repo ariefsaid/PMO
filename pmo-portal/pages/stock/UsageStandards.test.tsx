@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import i18n from '@/src/lib/i18n';
+import stockId from '@/public/locales/id/stock.json';
 
 const q = (data: unknown, over: Record<string, unknown> = {}) => ({ data, isPending: false, isError: false, refetch: vi.fn(), ...over });
 const h = vi.hoisted(() => ({
@@ -62,6 +63,16 @@ describe('usage standards screen (#2577)', () => {
     expect(within(row).getByText(/0\.05 KG/)).toBeInTheDocument();
     expect(within(row).getByText('10%')).toBeInTheDocument();
     expect(within(row).getByText('3 lines')).toBeInTheDocument();
+  });
+
+  it('#2445 prints the unit in the language of the screen, in the list', async () => {
+    i18n.addResourceBundle('id', 'stock', stockId, true, true);
+    await i18n.changeLanguage('id');
+    onTestFinished(async () => { await i18n.changeLanguage('en'); });
+    h.units = q([{ id: 'u1', code: 'bag' }]);
+    renderPage();
+    expect(screen.getByText(/0,05 sak|0\.05 sak/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/\bbag\b/);
   });
 
   it('FR-CUS-004 a standard that matches no live line says so (the symptom of a mistyped work unit)', () => {

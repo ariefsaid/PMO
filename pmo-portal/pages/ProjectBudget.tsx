@@ -72,6 +72,7 @@ const BudgetPasteRowsDialog = lazyWithPreload(() => import('./project-budget/Bud
 const BudgetModeSwitchDialog = lazyWithPreload(() => import('./project-budget/BudgetModeSwitchDialog'));
 const DistributionGrid = lazyWithPreload(() => import('./project-budget/DistributionGrid'));
 const BudgetOdooActuals = lazyWithPreload(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooActuals })));
+const BudgetSpendingRecords = lazyWithPreload(() => import('./project-detail/budget/BudgetSpendingRecords').then((m) => ({ default: m.BudgetSpendingRecords })));
 const BudgetOdooCategoryLines = lazyWithPreload(() => import('./project-detail/budget/BudgetOdooActuals').then((m) => ({ default: m.BudgetOdooCategoryLines })));
 // ---------------------------------------------------------------------------
 // Main page component (NFR-BV-UI-001)
@@ -1243,9 +1244,11 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           {selectedCategory.used !== null && <div className="flex flex-col items-start gap-1.5"><Tooltip content={categoryUtilizationFormula}><span tabIndex={0} className="text-sm font-medium">{t('projectDetail.budget.percentUsed', '% used')}</span></Tooltip><ProgressBar value={Math.round(selectedCategory.used)} showValue aria-label={t('projectDetail.budget.percentUsedFor', '{{category}} percent used', { category: budgetCategoryLabel(selectedCategory.category, t) })} /></div>}
           <section aria-labelledby="budget-records-heading" className="space-y-2">
             <h2 id="budget-records-heading" className="text-sm font-semibold">{t('projectDetail.budget.recordsBehindSpending', 'Records behind the spending')}</h2>
-            <React.Suspense fallback={<ListState variant="loading" rows={2} />}><BudgetOdooCategoryLines projectId={projectId} category={selectedCategory.category} fallback={
-              <p className="text-sm text-muted-foreground">{t('projectDetail.budget.ledgerRowsUnavailable', 'Transaction-level ledger records are unavailable in the project finance summary.')}</p>
-            } /></React.Suspense>
+            <React.Suspense fallback={<ListState variant="loading" rows={2} />}><BudgetOdooCategoryLines projectId={projectId} category={selectedCategory.category} fallback={null} />
+              {canSeeActuals
+                ? <BudgetSpendingRecords projectId={projectId} category={selectedCategory.category} ledgerBasis={position.ledgerBasis} spent={selectedCategory.spent} currency={spendCurrency} />
+                : !odooActuals.onLedger && <p className="text-sm text-muted-foreground">{t('projectDetail.budget.ledgerRowsUnavailable', 'Transaction-level ledger records are unavailable in the project finance summary.')}</p>}
+            </React.Suspense>
           </section>
           <section aria-labelledby="budget-category-lines-heading" className="space-y-2">
             <h2 id="budget-category-lines-heading" className="text-sm font-semibold">{t('projectDetail.budget.budgetLineItems', 'Budget line items')}</h2>

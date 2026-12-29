@@ -4,6 +4,7 @@ import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useWorkOrderMovements, useWorkOrderReturnSources, useWorkOrderStockBalance } from '@/src/hooks/useStockSiteWork';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -112,7 +113,7 @@ const ReturnLeftoverForm: React.FC<{ workOrderId: string; rows: WorkOrderStockRo
           {candidates.map((row) => (
             <TextField key={keyOf(row)} id={`return-${row.itemId}-${row.warehouseId}`}
               label={`${t('siteWork.balance.returnQty')} · ${row.itemName} · ${row.warehouseCode}`}
-              helper={t('siteWork.balance.returnAvailable', { qty: formatQuantity(available(row), loc), unit: row.unitCode })}
+              helper={t('siteWork.balance.returnAvailable', { qty: formatQuantity(available(row), loc), unit: stockUnitCode(row.unitCode, t) })}
               inputMode="decimal" autoComplete="off" value={quantities[keyOf(row)] ?? ''} error={errors[keyOf(row)]}
               onChange={(value) => {
                 setQuantities((current) => ({ ...current, [keyOf(row)]: value }));
@@ -142,7 +143,7 @@ const MovementDetails: React.FC<{ workOrderId: string; row: WorkOrderStockRow }>
   if (query.isError || !query.data) return <span role="status">{t('siteWork.balance.activityUnavailable')}</span>;
   if (query.data.length === 0) return <span role="status">{t('siteWork.balance.activityEmpty')}</span>;
   return <div><p className="text-muted-foreground">{t('siteWork.balance.activityCoverage')}</p>
-    <ul>{(all ? query.data : query.data.slice(0, 4)).map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentNumber} · {t(`siteWork.balance.movementKind.${line.kind}`, line.kind)} · {formatSignedQuantity(line.quantity, getNumberLocale())} {row.unitCode}</li>)}</ul>
+    <ul>{(all ? query.data : query.data.slice(0, 4)).map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentNumber} · {t(`siteWork.balance.movementKind.${line.kind}`, line.kind)} · {formatSignedQuantity(line.quantity, getNumberLocale())} {stockUnitCode(row.unitCode, t)}</li>)}</ul>
     {query.data.length > 4 && !all && <button type="button" className="min-h-11 text-primary-text underline" onClick={() => setAll(true)}>{t('siteWork.balance.showAllActivity')}</button>}
   </div>;
 };
@@ -185,7 +186,7 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
   const showValue = maySeePrices && rows.some((r) => r.onSiteValue !== undefined);
   const loc = getNumberLocale();
   // Show the unit with the item on desktop; phone cards keep it beside each quantity.
-  const qty = (v: string, unit?: string) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(v, loc)}{unit ? <> <span className="text-muted-foreground">{unit}</span></> : null}</span>;
+  const qty = (v: string, unit?: string) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(v, loc)}{unit ? <> <span className="text-muted-foreground">{stockUnitCode(unit, t)}</span></> : null}</span>;
   const outstandingFor = (r: WorkOrderStockRow) => {
     if (client.isPending || client.isError) return '—';
     const key = itemKey(r.itemId, r.unitCode);
@@ -198,7 +199,7 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
   const money = (r: WorkOrderStockRow, v: string | undefined) => v === undefined ? t('siteWork.balance.noValue')
     : r.zeroCost ? t('siteWork.balance.zeroCost') : <span className="whitespace-nowrap tabular-nums">{formatStockValue(v, currency, loc)}</span>;
   const columns: Column<WorkOrderStockRow>[] = [
-    { key: 'item', header: t('siteWork.balance.item'), kind: 'primary', size: 240, cell: (r) => r.itemName, secondaryCell: (r) => <><span>{r.unitCode}</span>{r.tagName && <span className="block">{r.tagName}</span>}</>, primaryTitle: (r) => r.itemName },
+    { key: 'item', header: t('siteWork.balance.item'), kind: 'primary', size: 240, cell: (r) => r.itemName, secondaryCell: (r) => <><span>{stockUnitCode(r.unitCode, t)}</span>{r.tagName && <span className="block">{r.tagName}</span>}</>, primaryTitle: (r) => r.itemName },
     { key: 'location', header: t('siteWork.balance.location'), size: 88, minSize: 72, cell: (r) => r.warehouseCode },
     { key: 'received', header: t('siteWork.balance.received'), align: 'num', size: 88, minSize: 72, cell: (r) => movement(r, r.receivedQty) },
     { key: 'movedOut', header: t('siteWork.balance.movedOut'), align: 'num', size: 120, minSize: 72, cell: (r) => movement(r, r.movedOutQty) },
@@ -248,9 +249,9 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
       )}
       {ownership === 'pmo' && !q.isLoading && !hold.failed && ledgerRows.length > 0 && <ExpandableBreakdown
         title={t('siteWork.balance.activity')} itemLabel={t('siteWork.balance.item')} quantityLabel={t('siteWork.balance.onSite')}
-        categoryQuantity={<BreakdownQuantity rows={ledgerRows.map((row) => ({ unit: row.unitCode, value: row.onSiteQty }))} />}
+        categoryQuantity={<BreakdownQuantity rows={ledgerRows.map((row) => ({ unit: stockUnitCode(row.unitCode, t), value: row.onSiteQty }))} />}
         showAllLabel={t('siteWork.balance.showAllActivity')} testId="wo-stock-breakdown"
-        items={ledgerRows.map((row) => ({ key: `${row.itemId}:${row.unitCode}:${row.warehouseId}`, label: `${row.itemName} · ${row.warehouseCode} (${row.unitCode})`,
+        items={ledgerRows.map((row) => ({ key: `${row.itemId}:${row.unitCode}:${row.warehouseId}`, label: `${row.itemName} · ${row.warehouseCode} (${stockUnitCode(row.unitCode, t)})`,
           quantity: qty(row.onSiteQty, row.unitCode), detail: may('view', 'stockDocument') ? <MovementDetails workOrderId={workOrderId} row={row} /> : t('siteWork.balance.activityUnavailable') }))} />}
       {canReturn && (
         <p className="px-[var(--table-cell-inset)]">

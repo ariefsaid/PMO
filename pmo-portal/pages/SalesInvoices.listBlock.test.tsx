@@ -117,7 +117,7 @@ describe('a Billing Officer runs the invoices list', () => {
     mount('/sales-invoices', true);
     await userEvent.type(screen.getByLabelText('Search sales invoices'), 'acme');
     expect(screen.queryByTestId('list-page-count')).toBeNull();
-    await waitFor(() => expect(screen.getByText(/Showing 1 to 1 of 1/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Showing 1 to 1 of 1/)).toBeInTheDocument(), { timeout: 5_000 }); // the search settles into the address first (#2078)
   });
   it('finds an invoice and shows only what is still unpaid', async () => {
     mount();

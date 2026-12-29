@@ -70,6 +70,7 @@ vi.mock('@/src/hooks/useBudget', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => state.procurements }));
+vi.mock('@/src/hooks/useBudgetSpendingRecords', () => ({ useBudgetSpendingRecords: () => ({ records: [], time: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => state.position }));
 vi.mock('@/src/hooks/useBudgetUsed', () => ({ useBudgetUsed: () => state.budgetUsed }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [], isPending: false }) }));

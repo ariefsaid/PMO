@@ -64,7 +64,7 @@ const OverAllowanceNotice: React.FC<{ projectId: string; on: string; lines: Stoc
   return (
     <StatusNotice tone="warning" role="status" className="space-y-1">
       {over.map((a) => (
-        <p key={a.id}>{t('issueOverAllowance', { workItem: a.boqItemCode, used: formatQuantity(a.netToDate, loc), planned: formatQuantity(a.plannedQuantity, loc), unit: a.unitCode })}</p>
+        <p key={a.id}>{t('issueOverAllowance', { workItem: a.boqItemCode, used: formatQuantity(a.netToDate, loc), planned: formatQuantity(a.plannedQuantity, loc), unit: stockUnitCode(a.unitCode, t) })}</p>
       ))}
     </StatusNotice>
   );

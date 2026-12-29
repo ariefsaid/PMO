@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { stockUnitCode, stockUnitName } from '@/src/lib/i18n/stockUnitLabel';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -71,7 +72,7 @@ const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean;
   );
   const unitError = units.isError ? readError(t('setup.form.item.unitLoadError'), units.refetch) : undefined;
   const tagError = tagsEnabled && tagQuery.isError ? readError(t('siteWork.tags.loadError'), tagQuery.refetch) : undefined;
-  const unitOptions = (units.data ?? []).map((u) => ({ value: u.id, label: `${u.name} (${u.code})` }));
+  const unitOptions = (units.data ?? []).map((u) => ({ value: u.id, label: `${stockUnitName(u, t)} (${stockUnitCode(u.code, t)})` }));
   const unitsEmpty = units.isSuccess && unitOptions.length === 0;
 
   const nearDuplicates = useMemo(
