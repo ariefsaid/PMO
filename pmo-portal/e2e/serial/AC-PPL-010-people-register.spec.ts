@@ -66,7 +66,7 @@ test('AC-PPL-010: an Admin creates a person document type and warning days, then
   await typeForm.getByRole('button', { name: 'Save document type' }).click();
   await expect(typeForm).toHaveCount(0);
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
   await page.reload();
   await expect(warningDays).toHaveValue('10, 3');
   // The list is a table when the pane is wide and cards when it is narrow: either way the type is one row or one card.

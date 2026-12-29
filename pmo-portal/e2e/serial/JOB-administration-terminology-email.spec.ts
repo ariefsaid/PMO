@@ -23,7 +23,7 @@ test('an Admin saves and reads back terminology and email event settings', async
     await row.getByLabel('Singular').fill(singular);
     await row.getByLabel('Plural').fill(plural);
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('button', { name: 'Save changes' })).not.toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).not.toBeVisible();
     await expect(page.getByText('Changes saved').first()).toBeVisible();
     await page.goto('/administration/email-notifications');
     const approval = page.getByRole('switch', { name: 'Approval requests' });
@@ -31,7 +31,7 @@ test('an Admin saves and reads back terminology and email event settings', async
     const original = await approval.getAttribute('aria-checked');
     await approval.click();
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('button', { name: 'Save changes' })).not.toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).not.toBeVisible();
     await expect(page.getByText('Changes saved').first()).toBeVisible();
     await page.reload();
     await expect(approval).toHaveAttribute('aria-checked', original === 'true' ? 'false' : 'true');
