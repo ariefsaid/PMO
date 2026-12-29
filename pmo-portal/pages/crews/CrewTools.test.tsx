@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setActiveLocale, resetActiveLocale } from '@/src/lib/locale/activeLocale';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
+  crews: [{ id: 'c1', code: 'C1', name: 'Crew one', field_controller_id: 'u1' }] as unknown[],
   report: vi.fn().mockResolvedValue('r1'), close: vi.fn().mockResolvedValue(undefined), correct: vi.fn().mockResolvedValue(undefined),
   allow: { report: true, manage: true, close: true, configure: false } as Record<string, boolean>,
   lines: [] as unknown[], reports: [] as unknown[], kit: [] as unknown[],
@@ -17,7 +18,8 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users }));
 vi.mock('@/src/hooks/useCrews', () => ({
-  useCrews: () => ({ data: [{ id: 'c1', code: 'C1', name: 'Crew one', field_controller_id: 'u1' }], isPending: false, isError: false }),
+  useCrews: () => ({ data: h.crews, isPending: false, isError: false }),
+  useCrewAvailability: () => ({ data: {}, isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useCrewTools', () => ({
   useToolLines: () => ({ data: h.lines, isPending: false, isError: false }),
@@ -144,6 +146,65 @@ describe('crew tools screen', () => {
     const row = screen.getByRole('row', { name: /Hammer x1/ });
     expect(row).toHaveTextContent('Replace: Hammer x1 (Crew one)');
     expect(row).toHaveTextContent('In progress');
+  });
+  describe('#3857 whose crew, and the next step on each open report', () => {
+    const report = { id: 'r1', line_id: 'l1', line_name: 'Hammer', crew_id: 'c1', kind: 'lost', qty: 1, note: null, status: 'open', resolution: null,
+      task_id: 't1', assignee_id: 'u2', task_name: 'Replace hammer', task_status: 'To Do', reported_by: 'u1', reported_on: '2026-12-01', due_on: '2026-12-04' };
+    const own = h.crews;
+    const show = () => render(<ToastProvider><CrewTools /></ToastProvider>);
+    beforeEach(() => {
+      h.allow = { report: true, manage: false, close: false, configure: false };
+      h.users = { data: [{ id: 'u2', full_name: 'Dewi Hartono', email: null, status: 'active' }], isPending: false, isError: false, refetch: vi.fn() };
+    });
+    afterEach(() => { h.crews = own; });
+    it('opens on the person\'s own crew and marks it', () => {
+      h.crews = [{ id: 'c0', code: 'C0', name: 'Alpha Crew', field_controller_id: null }, ...own];
+      show();
+      expect(screen.getByRole('combobox', { name: 'Crew' })).toHaveTextContent('Crew one · C1');
+      expect(screen.getByText('Your crew')).toBeInTheDocument();
+      expect(screen.queryByText(/No crew is yours yet/)).toBeNull();
+    });
+    it('says which crew it shows when no crew is the person\'s own', () => {
+      h.crews = [{ id: 'c0', code: 'C0', name: 'Alpha Crew', field_controller_id: null }];
+      show();
+      expect(screen.getByText('No crew is yours yet. Showing Alpha Crew.')).toBeInTheDocument();
+      expect(screen.queryByText('Your crew')).toBeNull();
+    });
+    it('puts the open reports, with their number, above the tools', () => {
+      h.reports = [report];
+      show();
+      const reports = screen.getByRole('heading', { name: /^Open reports/ });
+      expect(reports).toHaveTextContent('1');
+      expect(reports.compareDocumentPosition(screen.getByRole('heading', { name: 'Tools of Crew one' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    const step = (over: object) => { h.reports = [{ ...report, ...over }]; show(); return within(screen.getByRole('row', { name: /Hammer x1/ })).getAllByRole('cell').at(-1)!; };
+    it.each([
+      ['who has the task', {}, 'With Dewi Hartono'],
+      ['that no task was made', { task_id: null, task_name: null, task_status: null, assignee_id: null }, 'No task was made. Ask a Project Manager.'],
+      ['that nobody has the task', { assignee_id: null }, 'Nobody has this task yet. Ask a Project Manager.'],
+      ['that the task is hidden from the reader, not missing', { task_name: null, task_status: null, assignee_id: null }, 'You cannot see this task. Ask a Project Manager.'],
+      ['that someone has it when the name is not readable', { assignee_id: 'gone' }, 'Someone has this task'],
+    ])('the Actions cell says %s', (_what, over, text) => { expect(step(over)).toHaveTextContent(text); });
+    it('keeps Close and Correct beside the next step for those who hold the right', () => {
+      h.allow.close = true; h.allow.manage = true;
+      const cell = step({});
+      expect(cell).toHaveTextContent('With Dewi Hartono');
+      expect(within(cell).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+      expect(within(cell).getByRole('button', { name: 'Correct' })).toBeInTheDocument();
+    });
+    it('on a phone, each report and tool is a card with its next step', () => {
+      const real = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ ...real?.(query), matches: /max-width/.test(query), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })) as never;
+      try {
+        h.reports = [report];
+        show();
+        const card = screen.getByText('Hammer x1').closest('li')!;
+        for (const text of ['Lost', 'Replace hammer', 'To do', 'Overdue', 'With Dewi Hartono']) expect(card).toHaveTextContent(text);
+        expect(within(card).getByRole('button', { name: 'Photos' })).toBeInTheDocument();
+        const tool = screen.getByText('3 usable of 6').closest('li')!;
+        expect(within(tool).getByRole('button', { name: 'Report a problem' })).toHaveClass('max-sm:min-h-11');
+      } finally { window.matchMedia = real; }
+    });
   });
   describe('tool count is read in the viewer convention', () => {
     const big = { ...hammer, held_qty: 5000, damaged_qty: 0, lost_qty: 0, usable_qty: 5000 };

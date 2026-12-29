@@ -12,6 +12,7 @@ import { Combobox, NumberField, SelectField, TextArea, TextField, personOption }
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
@@ -131,7 +132,7 @@ const LineModal: React.FC<{ crewId: string; line: ToolLineRow | null; onClose: (
         <TextField label={t('crewTools:serial', 'Serial number')} code value={serial} onChange={setSerial} helper={t('crewTools:serialHelp', 'A tool with a serial number counts as 1.')} />
         <NumberField label={t('crewTools:held', 'Held')} required value={serial.trim() ? '1' : held} onChange={setHeld} inputMode="numeric" disabled={Boolean(serial.trim())} error={heldError} />
         {line && (
-          <CrewChoice label={t('crewTools:crew', 'Crew')} value={crew} onChange={setCrew} crews={crews.data ?? []} />
+          <CrewChoice label={t('crewTools:crew', 'Crew')} value={crew} onChange={setCrew} crews={crews.data ?? []} availableOn="today" />
         )}
         <TextField label={t('crewTools:note', 'Note')} value={note} onChange={setNote} fullWidth />
       </FormGrid>
@@ -409,6 +410,7 @@ export const CrewTools: React.FC = () => {
     setCrewId((crewRows.find((c) => c.field_controller_id === currentUser?.id) ?? crewRows[0]).id);
   }, [crewId, crewRows, currentUser?.id]);
   const crew = crewRows.find((c) => c.id === crewId) ?? null;
+  const isMine = (c: { field_controller_id: string | null } | null) => Boolean(currentUser?.id) && c?.field_controller_id === currentUser?.id;
   const lines = useToolLines(crewId);
   const reports = useOpenToolReports(crewId);
 
@@ -456,6 +458,30 @@ export const CrewTools: React.FC = () => {
       default: return t('crewTools:taskStatus.todo', 'To do');
     }
   };
+  /** What happens next on a report: who has the task, or why nobody has. The cell is never empty. */
+  const nextStep = (r: ToolReportRow) => {
+    const warn = (text: string) => <span className="text-warning-foreground">{text}</span>;
+    if (!r.task_id) return warn(t('crewTools:step.noTask', 'No task was made. Ask a Project Manager.'));
+    if (!r.task_name) return warn(t('crewTools:step.hidden', 'You cannot see this task. Ask a Project Manager.'));
+    if (!r.assignee_id) return warn(t('crewTools:step.nobody', 'Nobody has this task yet. Ask a Project Manager.'));
+    const name = users.data?.find((u) => u.id === r.assignee_id)?.full_name;
+    return <span className="text-muted-foreground">{name ? t('crewTools:step.with', 'With {{name}}', { name })
+      : users.isPending ? t('crewTools:nameLoading', 'Loading name…') : t('crewTools:step.someone', 'Someone has this task')}</span>;
+  };
+  const kindLabel = (r: ToolReportRow) => (r.kind === 'damaged' ? t('crewTools:kindDamaged', 'Damaged') : t('crewTools:kindLost', 'Lost'));
+  const replacementCell = (r: ToolReportRow) => (r.task_name
+    ? (<span className="flex flex-wrap items-center gap-2">{r.task_name}<StatusPill variant={TASK_PILL[r.task_status ?? ''] ?? 'open'}>{taskStatusLabel(r.task_status)}</StatusPill></span>)
+    : <span className="text-muted-foreground">{t('crewTools:noReplacement', 'No task')}</span>);
+  const dueCell = (r: ToolReportRow) => (<span>{formatDay(r.due_on)}{overdue.has(r.id) && <StatusPill variant="overdue" className="ml-2">{t('crewTools:overdue', 'Overdue')}</StatusPill>}</span>);
+  const actionsCell = (r: ToolReportRow) => (
+    <span className="flex flex-wrap items-center gap-2 whitespace-normal">
+      {nextStep(r)}
+      {canCloseReport(r) && <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => setClosing(r)}>{t('crewTools:close', 'Close')}</Button>}
+      {canManage && <Button variant="ghost" size="sm" className="max-sm:min-h-11" onClick={() => setCorrecting(r)}>{t('crewTools:correct', 'Correct')}</Button>}
+    </span>
+  );
+  const reportButton = (l: ToolLineRow) => (canReportHere && l.usable_qty > 0
+    ? <Button variant="outline" size="sm" className="whitespace-nowrap max-sm:min-h-11" onClick={() => openReport(l)}>{t('crewTools:reportProblem', 'Report a problem')}</Button> : null);
   const lineColumns: Column<ToolLineRow>[] = [
     { key: 'name', header: t('crewTools:name', 'Tool'), kind: 'primary', rowHeader: true,
       cell: (l) => <span>{l.name}{(l.code || l.serial) && <span className="ml-2 record-id text-muted-foreground">{l.serial ?? l.code}</span>}</span> },
@@ -464,27 +490,16 @@ export const CrewTools: React.FC = () => {
     { key: 'lost', header: t('crewTools:lost', 'Lost'), align: 'num', cell: (l) => l.lost_qty },
     { key: 'usable', header: t('crewTools:usable', 'Usable'), align: 'num', cell: (l) => <strong>{l.usable_qty}</strong> },
     { key: 'report', header: t('crewTools:reportColumn', 'Report'),
-      cell: (l) => (canReportHere && l.usable_qty > 0
-        ? <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => openReport(l)}>{t('crewTools:reportProblem', 'Report a problem')}</Button> : null) },
+      cell: reportButton },
   ];
   const reportColumns: Column<ToolReportRow>[] = [
     { key: 'tool', header: t('crewTools:name', 'Tool'), kind: 'primary', rowHeader: true, cell: (r) => `${r.line_name} x${r.qty}` },
-    { key: 'kind', header: t('crewTools:kindColumn', 'Type'), cell: (r) => (r.kind === 'damaged' ? t('crewTools:kindDamaged', 'Damaged') : t('crewTools:kindLost', 'Lost')) },
-    { key: 'replacement', header: t('crewTools:replacement', 'Replacement'),
-      cell: (r) => (r.task_name
-        ? (<span className="flex flex-wrap items-center gap-2">{r.task_name}<StatusPill variant={TASK_PILL[r.task_status ?? ''] ?? 'open'}>{taskStatusLabel(r.task_status)}</StatusPill></span>)
-        : <span className="text-muted-foreground">{t('crewTools:noReplacement', 'No task')}</span>) },
-    { key: 'due', header: t('crewTools:due', 'Due'),
-      cell: (r) => (<span>{formatDay(r.due_on)}{overdue.has(r.id) && <StatusPill variant="overdue" className="ml-2">{t('crewTools:overdue', 'Overdue')}</StatusPill>}</span>) },
+    { key: 'kind', header: t('crewTools:kindColumn', 'Type'), cell: kindLabel },
+    { key: 'replacement', header: t('crewTools:replacement', 'Replacement'), cell: replacementCell },
+    { key: 'due', header: t('crewTools:due', 'Due'), cell: dueCell },
     { key: 'by', header: t('crewTools:reportedBy', 'Reported by'), cell: (r) => nameOf(r.reported_by) },
     { key: 'photos', header: t('crewTools:photos', 'Photos'), cell: (r) => <ReportPhotos reportId={r.id} /> },
-    { key: 'act', header: t('crewTools:actions', 'Actions'),
-      cell: (r) => (
-        <span className="flex gap-2">
-          {canCloseReport(r) && <Button variant="outline" size="sm" onClick={() => setClosing(r)}>{t('crewTools:close', 'Close')}</Button>}
-          {canManage && <Button variant="ghost" size="sm" onClick={() => setCorrecting(r)}>{t('crewTools:correct', 'Correct')}</Button>}
-        </span>
-      ) },
+    { key: 'act', header: t('crewTools:actions', 'Actions'), minSize: 200, cell: actionsCell },
   ];
 
   if (crews.isPending) return <ListState variant="loading" shape="table" rows={4} />;
@@ -493,11 +508,36 @@ export const CrewTools: React.FC = () => {
 
   return (
     <div className="py-4">
+      {crew && crew === crewRows[0] && !crewRows.some(isMine) && (
+        <StatusNotice tone="neutral" role="status" className="mb-3 max-w-sm">{t('crewTools:noOwnCrew', 'No crew is yours yet. Showing {{crew}}.', { crew: crew.name })}</StatusNotice>
+      )}
       <div className="mb-4 max-w-sm">
-        <CrewChoice label={t('crewTools:crew', 'Crew')} value={crewId ?? ''} onChange={setCrewId} crews={crewRows} />
+        <CrewChoice label={t('crewTools:crew', 'Crew')} value={crewId ?? ''} onChange={setCrewId} crews={crewRows} availableOn="today"
+          valueTag={isMine(crew) ? <StatusPill variant="open">{t('crewTools:yourCrew', 'Your crew')}</StatusPill> : undefined} />
       </div>
       {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}
       <section>
+        <CardHead>
+          {t('crewTools:openReports', 'Open reports')}
+          {reportRows.length > 0 && <StatusPill variant="overdue">{String(reportRows.length)}</StatusPill>}
+        </CardHead>
+          {reports.isPending ? <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad> : reports.isError ? (
+            <CardPad><ListState variant="error" title={t('crewTools:reportsError', 'The open reports could not be loaded.')} onRetry={() => void reports.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
+          ) : (
+            <DataTable<ToolReportRow> embedded rows={reportRows} columns={reportColumns} rowKey={(r) => r.id} tableId="crew-tool-reports-table"
+              mobileCardTitle={(r) => <span className="flex items-start justify-between gap-2"><span>{r.line_name} x{r.qty}</span><StatusPill variant="neutral">{kindLabel(r)}</StatusPill></span>}
+              mobileCardDetails={(r) => (
+                <div className="space-y-1">
+                  <div className="text-muted-foreground">{replacementCell(r)}</div>
+                  <div>{t('crewTools:due', 'Due')} {dueCell(r)}</div>
+                  <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground">{t('crewTools:reportedBy', 'Reported by')} {nameOf(r.reported_by)}<span aria-hidden="true">·</span><ReportPhotos reportId={r.id} /></div>
+                  {actionsCell(r)}
+                </div>
+              )}
+              state={reportRows.length === 0 ? 'empty' : undefined} emptyTitle={t('crewTools:noReports', 'Nothing damaged or lost right now')} />
+          )}
+      </section>
+      <section className="mt-4 border-t border-border pt-4">
         <CardHead actions={canManage ? (
           <span className="flex gap-2">
             <Button variant="outline" size="sm" onClick={applyStandardKit} disabled={applyKit.isPending || (kitItems.data?.length ?? 0) === 0}>{t('crewTools:kitApply', 'Add standard kit')}</Button>
@@ -509,19 +549,16 @@ export const CrewTools: React.FC = () => {
             <CardPad><ListState variant="error" title={t('crewTools:linesError', "This crew's tools could not be loaded.")} onRetry={() => void lines.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
           ) : (
             <DataTable<ToolLineRow> embedded rows={lineRows} columns={lineColumns} rowKey={(l) => l.id} tableId="crew-tools-table"
+              mobileCardDetails={(l) => (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">{t('crewTools:usableOf', '{{usable}} usable of {{held}}', { usable: l.usable_qty, held: l.held_qty })}</span>
+                  {reportButton(l)}
+                </div>
+              )}
               rowMenu={(l) => (canManage
                 ? [{ label: t('crewTools:edit', 'Edit'), onClick: () => setEditing(l) }, { label: t('crewTools:archive', 'Archive'), onClick: () => setArchiving(l) }] : [])}
               state={lineRows.length === 0 ? 'empty' : undefined} emptyTitle={t('crewTools:noTools', 'No tools registered for this crew')}
               emptyAction={canManage ? { label: t('crewTools:add', 'Add tool'), onClick: () => setEditing('new') } : undefined} emptyActionVariant="outline" />
-          )}
-      </section>
-      <section className="mt-4 border-t border-border pt-4">
-        <CardHead>{t('crewTools:openReports', 'Open reports')}</CardHead>
-          {reports.isPending ? <CardPad><ListState variant="loading" shape="table" rows={2} /></CardPad> : reports.isError ? (
-            <CardPad><ListState variant="error" title={t('crewTools:reportsError', 'The open reports could not be loaded.')} onRetry={() => void reports.refetch()} retryLabel={t('crewTools:retry', 'Retry')} /></CardPad>
-          ) : (
-            <DataTable<ToolReportRow> embedded rows={reportRows} columns={reportColumns} rowKey={(r) => r.id} tableId="crew-tool-reports-table"
-              state={reportRows.length === 0 ? 'empty' : undefined} emptyTitle={t('crewTools:noReports', 'Nothing damaged or lost right now')} />
           )}
       </section>
       {canConfigure && <KitCard />}
