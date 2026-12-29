@@ -14,6 +14,8 @@ import {
   updateTask,
   moveTaskBranch,
   reorderTasks,
+  setProjectBaseline,
+  clearProjectBaseline,
   updateTaskStatus,
   deleteTask,
   archiveTask,
@@ -47,6 +49,8 @@ export const taskRepository: TaskRepository = {
   update: (id, patch, projectId) =>
     wrap(() => (projectId === undefined ? updateTask(id, patch) : updateTask(id, patch, projectId))),
   reorder: (ids) => wrap(() => reorderTasks(ids)),
+  setBaseline: (projectId) => wrap(() => setProjectBaseline(projectId)),
+  clearBaseline: (projectId) => wrap(() => clearProjectBaseline(projectId)),
   moveBranch: (id, patch) => wrap(() => moveTaskBranch(id, patch)),
   updateStatus: (id, status, projectId) =>
     wrap(() => (projectId === undefined ? updateTaskStatus(id, status) : updateTaskStatus(id, status, projectId))),

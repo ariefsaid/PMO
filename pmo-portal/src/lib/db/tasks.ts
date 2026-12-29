@@ -13,7 +13,9 @@ export type TaskStatus = Enums<'task_status'>;
 export type TaskPriority = Enums<'task_priority'>;
 export type TaskDependencyRow = Tables<'task_dependencies'>;
 
-type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order' | 'expiry_document_id' | 'work_order_check';
+/** #1574: optional in the tab's shape: the timeline and the record read them, the other lists do not. */
+type BaselineColumns = 'baseline_start' | 'baseline_end' | 'baseline_set_at' | 'baseline_set_by' | 'percent_complete';
+type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order' | 'expiry_document_id' | 'work_order_check' | BaselineColumns;
 
 /** The project tab shares task components with full reads but omits three source fields. */
 export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
@@ -21,6 +23,13 @@ export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
   sort_order?: number | null;
   /** #3847: the task is a check before its work order is issued. */
   work_order_check?: boolean;
+  /** #1574: the planned dates, saved for a whole project by setProjectBaseline. */
+  baseline_start?: string | null;
+  baseline_end?: string | null;
+  baseline_set_at?: string | null;
+  baseline_author?: { full_name: string } | null;
+  /** #1574: 0 to 100, typed by a person. Null = none typed. */
+  percent_complete?: number | null;
   assignee: { id: string; full_name: string } | null;
   task_group?: Pick<Tables<'task_groups'>, 'milestone_id' | 'archived_at'> | null;
   /** The task_dependencies rows where this task depends on another (task_id = this row). */
@@ -100,6 +109,8 @@ export interface TaskPatch {
   work_order_check?: boolean;
   /** #2531: require / stop requiring proof of completion. Never changes the task's status. */
   proof_required?: boolean;
+  /** #1574: 0 to 100; null clears it. The database sets 100 with Done and refuses one on a task with subtasks. */
+  percent_complete?: number | null;
   /** #2587: set / change / clear (null) the record link. The close columns are never client-writable. */
   procurement_id?: string | null;
   expense_claim_id?: string | null;
@@ -528,6 +539,20 @@ export async function moveTaskBranch(id: string, patch: Pick<TaskPatch, 'parent_
   if (error) throwWrite(error);
 }
 
+/** #1574: saves the current dates of every dated task of the project as its plan, in one call. Returns how many. */
+export async function setProjectBaseline(projectId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('set_project_baseline', { p_project: projectId });
+  if (error) throwWrite(error);
+  return data ?? 0;
+}
+
+/** #1574: removes the plan from every task of the project. The tasks and their dates stay. */
+export async function clearProjectBaseline(projectId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('clear_project_baseline', { p_project: projectId });
+  if (error) throwWrite(error);
+  return data ?? 0;
+}
+
 /** QA PMO-009: the manual order of a project's tasks, written in one all-or-nothing request. */
 export async function reorderTasks(ids: string[]): Promise<void> {
   const { error } = await supabase.rpc('reorder_tasks', { p_ids: ids });
@@ -555,6 +580,7 @@ export async function updateTask(id: string, patch: TaskPatch, projectId?: strin
   if (patch.work_order_id !== undefined) next.work_order_id = patch.work_order_id; // null clears (#2531)
   if (patch.work_order_check !== undefined) next.work_order_check = patch.work_order_check; // #3847
   if (patch.proof_required !== undefined) next.proof_required = patch.proof_required; // #2531
+  if (patch.percent_complete !== undefined) next.percent_complete = patch.percent_complete; // #1574: null clears
   if (patch.procurement_id !== undefined) next.procurement_id = patch.procurement_id; // null clears (#2587)
   if (patch.expense_claim_id !== undefined) next.expense_claim_id = patch.expense_claim_id;
   if (patch.material_request_id !== undefined) next.material_request_id = patch.material_request_id;

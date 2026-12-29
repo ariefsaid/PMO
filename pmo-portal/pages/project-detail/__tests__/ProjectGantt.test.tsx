@@ -25,7 +25,7 @@ function makeTask(
     tombstoned_at: null,
     work_order_id: null,
     proof_required: false, section_id: null, task_group_id: null,
-    procurement_id: null, expense_claim_id: null, material_request_id: null, expiry_document_id: null, work_order_check: false,
+    procurement_id: null, expense_claim_id: null, material_request_id: null, expiry_document_id: null, work_order_check: false, baseline_start: null, baseline_end: null, baseline_set_at: null, baseline_set_by: null, percent_complete: null,
     closed_by_record_type: null, closed_by_record_status: null, closed_by_record_at: null,
     crew_tool_report_id: null,
     meeting_id: null,

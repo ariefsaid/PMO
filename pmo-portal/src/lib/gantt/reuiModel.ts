@@ -9,6 +9,7 @@ import type { TaskPatch, ProjectTabTask } from '@/src/lib/db/tasks';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
 import type { GanttEvent, GanttResource } from '@/src/components/reui/gantt/gantt-types';
 import { buildRollups, type TaskRollup } from '@/src/lib/tasks/taskTree';
+import { planOf, taskVariance } from '@/src/lib/tasks/taskBaseline';
 
 export const DAY_MS = 86_400_000;
 
@@ -25,6 +26,8 @@ export interface ReuiGanttModel {
   rollups: Map<string, TaskRollup>;
   /** Summary-bar progress per parent row (a phase's own %, else done subtasks over subtasks). */
   summaryPct: Map<string, number>;
+  /** #1574: whole days between the current end and the baseline end, per row (task, parent, group, phase). Empty while the baseline is off. */
+  variance: Map<string, number>;
   /** Bars drawn (tasks only, not milestone diamonds). */
   barCount: number;
   edgeCount: number;
@@ -56,7 +59,7 @@ export function buildReuiGanttModel(
   milestones: MilestoneWithProgress[],
   labels: { ungrouped: string; milestoneTarget: string; dependsOn: (names: string[]) => string },
   canReschedule: (task: ProjectTabTask) => boolean = () => false,
-  opts: { allTasks?: ProjectTabTask[]; taskGroups?: { id: string; name: string; milestone_id: string | null }[] } = {},
+  opts: { allTasks?: ProjectTabTask[]; taskGroups?: { id: string; name: string; milestone_id: string | null }[]; showBaseline?: boolean } = {},
 ): ReuiGanttModel {
   const visible = tasks.filter((t) => t.archived_at == null);
   const rollups = buildRollups(opts.allTasks ?? tasks);
@@ -72,6 +75,13 @@ export function buildReuiGanttModel(
   const drawn = new Map(dated.map((t) => [t.id, t.name]));
   const undated: { id: string; name: string }[] = [];
   const summaryPct = new Map<string, number>();
+  const variance = new Map<string, number>();
+  /** The band of a summary row, from the plans of the leaves under it; also records the row's variance. */
+  const summaryBand = (rowId: string, plan: TaskRollup['plan']): Pick<GanttResource, 'baselineStart' | 'baselineEnd'> => {
+    if (!opts.showBaseline || !plan) return {};
+    if (plan.varianceDays !== null) variance.set(rowId, plan.varianceDays);
+    return { baselineStart: parseDay(plan.start), baselineEnd: new Date(parseDay(plan.end).getTime() + DAY_MS) };
+  };
 
   let edgeCount = 0;
   let hiddenEdgeCount = 0;
@@ -99,6 +109,11 @@ export function buildReuiGanttModel(
       return t.status !== 'Done' && !!predEnd && toDay(start) < predEnd;
     });
     if (late.length) clashes.push({ id: t.id, name: t.name, predecessors: late });
+    const planned = opts.showBaseline && t.baseline_start && t.baseline_end;
+    const days = planned ? taskVariance(t) : null;
+    if (days !== null) variance.set(t.id, days);
+    // A one-date task is a point, and so is its plan.
+    const point = end.getTime() === start.getTime() && t.baseline_start === t.baseline_end;
     return {
       id: t.id,
       title: t.name,
@@ -107,7 +122,8 @@ export function buildReuiGanttModel(
       allDay: true,
       resourceId: t.id,
       color: STATUS_COLOR[t.status] ?? STATUS_COLOR['To Do'],
-      progress: t.status === 'Done' ? 100 : undefined,
+      progress: t.status === 'Done' ? 100 : t.percent_complete ?? undefined,
+      ...(planned ? { baselineStart: parseDay(t.baseline_start!), baselineEnd: new Date(parseDay(t.baseline_end!).getTime() + (point ? 0 : DAY_MS)) } : {}),
       readOnly: !canReschedule(t),
       dependencies: dependencies.length ? dependencies : undefined,
       // The relationship is never arrow-only: the bar's accessible name says it too (AC-GANTT-008).
@@ -125,7 +141,7 @@ export function buildReuiGanttModel(
       if (!children.length) { undated.push({ id: t.id, name: t.name }); return null; }
       const r = rollups.get(t.id);
       if (r) summaryPct.set(t.id, r.pct);
-      return { id: t.id, title: t.name, scheduleMode: 'single', children };
+      return { id: t.id, title: t.name, scheduleMode: 'single', children, ...summaryBand(t.id, r?.plan) };
     }
     if (!drawn.has(t.id)) { undated.push({ id: t.id, name: t.name }); return null; }
     return { id: t.id, title: t.name, scheduleMode: 'single' };
@@ -140,6 +156,19 @@ export function buildReuiGanttModel(
     if (g && groupIds.has(g)) return `group:${g}`;
     return t.milestone_id && milestoneIds.has(t.milestone_id) ? `milestone:${t.milestone_id}` : 'milestone:none';
   };
+  // A phase and a group compare all their leaves, over the whole project, so a filter never changes the figure.
+  const all = (opts.allTasks ?? tasks).filter((t) => t.archived_at == null);
+  const allById = new Map(all.map((t) => [t.id, t]));
+  const leavesByPlace = new Map<string, ProjectTabTask[]>();
+  for (const leaf of opts.showBaseline ? all : []) {
+    if (rollups.has(leaf.id)) continue;
+    let root = leaf;
+    for (const seen = new Set([leaf.id]); root.parent_task_id && allById.has(root.parent_task_id) && !seen.has(root.parent_task_id); seen.add(root.id)) root = allById.get(root.parent_task_id)!;
+    const place = placeOf(root);
+    const linked = groups.find((g) => `group:${g.id}` === place)?.milestone_id;
+    for (const key of linked && milestoneIds.has(linked) ? [place, `milestone:${linked}`] : [place]) leavesByPlace.set(key, [...(leavesByPlace.get(key) ?? []), leaf]);
+  }
+  const placeBand = (rowId: string) => summaryBand(rowId, planOf(leavesByPlace.get(rowId) ?? []));
   const byPlace = new Map<string, GanttResource[]>();
   for (const r of roots) {
     const n = node(r, new Set());
@@ -147,7 +176,7 @@ export function buildReuiGanttModel(
   }
   const groupRow = (g: { id: string; name: string }): GanttResource | null => {
     const children = byPlace.get(`group:${g.id}`) ?? [];
-    return children.length ? { id: `group:${g.id}`, title: g.name, children } : null;
+    return children.length ? { id: `group:${g.id}`, title: g.name, children, ...placeBand(`group:${g.id}`) } : null;
   };
 
   const resources: GanttResource[] = [];
@@ -173,7 +202,7 @@ export function buildReuiGanttModel(
     children.push(...(byPlace.get(`milestone:${m.id}`) ?? []));
     if (children.length) {
       summaryPct.set(`milestone:${m.id}`, m.effective_pct);
-      resources.push({ id: `milestone:${m.id}`, title: m.name, children });
+      resources.push({ id: `milestone:${m.id}`, title: m.name, children, ...placeBand(`milestone:${m.id}`) });
     }
   }
   for (const g of groups) if (!g.milestone_id || !milestoneIds.has(g.milestone_id)) { const row = groupRow(g); if (row) resources.push(row); }
@@ -186,6 +215,7 @@ export function buildReuiGanttModel(
     undated,
     rollups,
     summaryPct,
+    variance,
     barCount: dated.length,
     edgeCount,
     hiddenEdgeCount,

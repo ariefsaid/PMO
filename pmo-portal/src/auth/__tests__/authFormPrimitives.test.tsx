@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AuthInput, ErrorBanner } from '../authFormPrimitives';
+import { AuthInput, ErrorBanner, SuccessNotice } from '../authFormPrimitives';
 
 describe('authFormPrimitives: ErrorBanner contrast', () => {
   it('uses the accessible destructive text token on its tinted background', () => {
@@ -10,6 +10,16 @@ describe('authFormPrimitives: ErrorBanner contrast', () => {
 
     const message = screen.getByText('This link is invalid or expired.');
     expect(message).toHaveClass('text-destructive-text');
+    expect(message).not.toHaveAttribute('style');
+  });
+});
+
+describe('authFormPrimitives: SuccessNotice contrast (#2090)', () => {
+  it('uses the success text token, so the notice follows the theme', () => {
+    render(<SuccessNotice>Check your email.</SuccessNotice>);
+
+    const message = screen.getByText('Check your email.');
+    expect(message).toHaveClass('text-success-text');
     expect(message).not.toHaveAttribute('style');
   });
 });

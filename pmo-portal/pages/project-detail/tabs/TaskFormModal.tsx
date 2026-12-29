@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError, FormSection, FormGrid, useEntityForm } from '@/src/components/blocks/form';
-import { TextField, TextArea, SelectField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { TextField, TextArea, SelectField, NumberField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useTranslation } from 'react-i18next';
@@ -49,7 +49,15 @@ export interface FormValues {
   end_date: string;
   description: string;
   priority: string;
+  percent_complete: string;
 }
+
+/** #1574: null for a blank field, NaN for anything but a whole number from 0 to 100. */
+const parsePercent = (typed: string): number | null => {
+  const text = typed.trim();
+  if (!text) return null;
+  return /^\d{1,3}$/.test(text) && Number(text) <= 100 ? Number(text) : NaN;
+};
 
 const validate = (v: FormValues, t: TFunction): Partial<Record<keyof FormValues, string>> => {
   const errors: Partial<Record<keyof FormValues, string>> = {};
@@ -58,6 +66,8 @@ const validate = (v: FormValues, t: TFunction): Partial<Record<keyof FormValues,
   // #3484: same rule as the database check on tasks (end_date >= start_date when both are set).
   if (v.start_date && v.end_date && v.end_date < v.start_date)
     errors.end_date = t('projectDetail.tasks.form.errors.dueBeforeStart', 'Due date must be on or after the start date.');
+  if (Number.isNaN(parsePercent(v.percent_complete)))
+    errors.percent_complete = t('projectDetail.baseline.percentError', 'Enter a whole number from 0 to 100.');
   return errors;
 };
 
@@ -101,6 +111,8 @@ interface TaskFormModalProps {
   canRequireProof?: boolean;
   /** #3847: may the viewer mark a work-order task as a check before issue (false where a connected system owns the task fields). */
   canMarkCheck?: boolean;
+  /** #1574: may the viewer type how much of this task is complete (whoever may set its status). */
+  canSetPercent?: boolean;
   /** #3847: may the viewer add a dependency to a NEW task (the database refuses other creators one). */
   canSetDependencies?: boolean;
   /** FR-CUA-070 breadth (review fix #4): the edit-modal save is an external write origin — its
@@ -132,6 +144,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   canLinkWorkOrder = false,
   canRequireProof = false,
   canMarkCheck = false,
+  canSetPercent = false,
   canSetDependencies = false,
   pendingPushState = IDLE_PENDING_PUSH,
   onClose,
@@ -196,6 +209,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
       end_date: task?.end_date ?? '',
       description: task?.description ?? '',
       priority: task?.priority ?? '',
+      percent_complete: task?.status === 'Done' ? '100' : task?.percent_complete?.toString() ?? '',
     },
     validate: validateWithT,
     idPrefix: 'task-form',
@@ -216,6 +230,9 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   const endField = form.fieldProps('end_date');
   const descriptionField = form.fieldProps('description');
   const priorityField = form.fieldProps('priority');
+  const percentField = form.fieldProps('percent_complete');
+  const showPercent = isEdit && canSetPercent && !isParent;
+  const isDone = statusField.value === 'Done';
 
   const roleLabel = usePersonRoleLabel();
   // A person who has left is not offered, but the task's current assignee stays visible, marked inactive.
@@ -249,6 +266,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
 
   const errorSummary = [
     form.errors.name ? { fieldId: nameField.id, message: form.errors.name } : null,
+    form.errors.percent_complete ? { fieldId: percentField.id, message: form.errors.percent_complete } : null,
     form.errors.end_date ? { fieldId: endField.id, message: form.errors.end_date } : null,
   ].filter((e): e is { fieldId: string; message: string } => e !== null);
 
@@ -295,6 +313,9 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
               ...(canStructure && taskGroupId !== initialTaskGroupId ? { task_group_id: taskGroupId } : {}),
               ...((canStructure || canLinkWorkOrder) && workOrderId !== initialWorkOrderId ? { work_order_id: workOrderId } : {}),
               ...(showCheck && check !== initialCheck ? { work_order_check: check } : {}),
+              // Done sets 100 in the database, so the percent is sent only for another status.
+              ...(showPercent && values.status !== 'Done' && parsePercent(values.percent_complete) !== (task.status === 'Done' ? null : task.percent_complete ?? null)
+                ? { percent_complete: parsePercent(values.percent_complete) } : {}),
               ...(canStructure && proofRequired !== initialProofRequired ? { proof_required: proofRequired } : {}),
             },
             delta,
@@ -392,11 +413,26 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
               label={t('projectDetail.tasks.form.status', 'Status')}
               required
               value={statusField.value}
-              onChange={(v) => statusField.onChange(v as TaskStatus)}
+              onChange={(v) => {
+                // #1574: Done is 100; leaving Done takes that 100 away again.
+                if (v === 'Done') percentField.onChange('100');
+                else if (isDone) percentField.onChange('');
+                statusField.onChange(v as TaskStatus);
+              }}
               onBlur={statusField.onBlur}
               options={STATUS_OPTIONS}
             />
   </>}
+          {showPercent && <NumberField
+            id={percentField.id}
+            label={t('projectDetail.baseline.percentComplete', 'Percent complete')}
+            value={percentField.value}
+            onChange={percentField.onChange}
+            onBlur={percentField.onBlur}
+            error={percentField.error}
+            suffix="%"
+            disabled={isDone}
+          />}
           {/* OD-INT-9 — Priority. Nullable column: the leading "No priority" option (value="")
               maps to null and stays selectable so an existing priority can be cleared. */}
           <SelectField
@@ -409,7 +445,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
           />
           {isParent ? (
             <p className="col-span-full text-sm text-muted-foreground" data-testid="task-form-rollup-note">
-              {t('projectDetail.tasks.subtasks.rollupNote', 'Status and dates come from its subtasks.')}
+              {t('projectDetail.tasks.subtasks.rollupNote', 'Status, dates and percent complete come from its subtasks.')}
             </p>
           ) : <>
           <DateField

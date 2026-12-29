@@ -36898,6 +36898,41 @@
           "ordinal": 33,
           "description": "True = a check before the work order is issued. It never blocks the issue.",
           "select": true
+        },
+        {
+          "name": "baseline_start",
+          "udt_name": "date",
+          "ordinal": 34,
+          "description": "The planned start, saved by set_project_baseline. A change of start_date never moves it.",
+          "select": true
+        },
+        {
+          "name": "baseline_end",
+          "udt_name": "date",
+          "ordinal": 35,
+          "description": "The planned end, saved by set_project_baseline. A change of end_date never moves it.",
+          "select": true
+        },
+        {
+          "name": "baseline_set_at",
+          "udt_name": "timestamptz",
+          "ordinal": 36,
+          "description": "When the baseline was saved. The database stamps it.",
+          "select": true
+        },
+        {
+          "name": "baseline_set_by",
+          "udt_name": "uuid",
+          "ordinal": 37,
+          "description": "Who saved the baseline. The database stamps it.",
+          "select": true
+        },
+        {
+          "name": "percent_complete",
+          "udt_name": "int2",
+          "ordinal": 38,
+          "description": "Whole number from 0 to 100, typed by a person. Null = none typed: the task counts 100 when Done and 0 otherwise. A task with subtasks stores none.",
+          "select": true
         }
       ]
     },
@@ -44912,6 +44947,22 @@
     },
     {
       "schema": "public",
+      "name": "clear_parent_percent_complete",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "clear_project_baseline",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "clear_shared_cost_split",
       "arguments": "p_project_id uuid",
       "argumentNames": [
@@ -50110,6 +50161,13 @@
     },
     {
       "schema": "public",
+      "name": "guard_task_baseline",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "guard_task_done_needs_proof",
       "arguments": "",
       "argumentNames": null,
@@ -52518,6 +52576,15 @@
         "p_profile"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "may_write_project_baseline",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -55760,6 +55827,31 @@
         "consumption_variance",
         "risk_eligible",
         "at_risk"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_budget_positions_with_actuals",
+      "arguments": "p_project_ids uuid[], p_by_category boolean",
+      "argumentNames": [
+        "p_project_ids",
+        "p_by_category",
+        "project_id",
+        "ledger_basis",
+        "currency",
+        "budget_currency",
+        "active_budget_amount",
+        "spent",
+        "open_commitment",
+        "consumption",
+        "complete",
+        "used_ratio",
+        "used_percent",
+        "consumption_variance",
+        "risk_eligible",
+        "at_risk",
+        "actuals_by_category"
       ],
       "execute": true
     },
@@ -60160,6 +60252,15 @@
     },
     {
       "schema": "public",
+      "name": "set_project_baseline",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_project_billing_terms",
       "arguments": "p_project uuid, p_stages jsonb, p_day integer, p_warn_days integer, p_pct numeric, p_expected_stage_ids uuid[] DEFAULT NULL::uuid[]",
       "argumentNames": [
@@ -61403,6 +61504,13 @@
       "arguments": "",
       "argumentNames": null,
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "stamp_task_percent_complete",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
     },
     {
       "schema": "public",

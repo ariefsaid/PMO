@@ -198,6 +198,8 @@ export interface ListPageProps {
   embeddedExportToHeader?: boolean;
   /** Place an embedded export in the parent's existing phone Options panel. */
   embeddedExportToOptions?: boolean;
+  /** Controls of the layout on screen, right after the layout switch (in Options on a narrow screen). */
+  layoutControls?: React.ReactNode;
   /** Optional secondary header controls (e.g. Work in hand link, Add group menu) before Export & import. */
   headerSecondaryActions?: React.ReactNode;
   /** Optional summary strip above the toolbar; clicking a figure applies a filter. */
@@ -335,6 +337,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   exportImport,
   embeddedExportToHeader = false,
   embeddedExportToOptions = false,
+  layoutControls,
   headerSecondaryActions,
   summary,
   summaryPortal = false,
@@ -675,6 +678,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 />
               </div>
             )}
+            {layoutControls}
             {(headerSecondaryActions || localExport || embeddedExportToOptions || showColumns) && (
               <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
                 {headerSecondaryActions}
@@ -744,8 +748,9 @@ export const ListPage: React.FC<ListPageProps> = ({
               {/* An embedded list without a parent header target keeps its export menu here. */}
               {hideHeader && !parentExportTarget && exportImportMenu}
               {((layoutSwitch && !layoutInHeader) || toolbarCount != null) && (
-                <div className="ms-auto flex shrink-0 items-center gap-x-2">
+                <div className={cn('ms-auto flex items-center gap-x-2', layoutControls ? 'max-w-full flex-wrap justify-end gap-y-2' : 'shrink-0')}>
                   {!layoutInHeader && layoutSwitch}
+                  {layoutControls}
                   {toolbarCount != null && <span data-testid="list-page-count" className="text-control text-muted-foreground tabular-nums">{toolbarCount}</span>}
                 </div>
               )}

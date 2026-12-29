@@ -69,7 +69,9 @@ const TaskDetail: React.FC = () => {
 
   // Only the edit form lists these, so they are read when it opens (#3757).
   const relatedTasksQuery = useRelatedTasks(task);
-  const projectTasksQuery = useTasks(projectId, { enabled: editing });
+  // #1574: a parent's schedule is counted over its whole branch, and the related read holds only direct subtasks.
+  const hasSubtasks = (relatedTasksQuery.data ?? []).some((x) => x.parent_task_id === task?.id && x.archived_at == null);
+  const projectTasksQuery = useTasks(projectId, { enabled: editing || hasSubtasks });
   const { data: milestones } = useMilestones(projectId, editing);
   const { data: taskGroups } = useTaskGroups(projectId, editing);
   const workOrdersQuery = useProjectWorkOrders(projectId, editing);
@@ -308,6 +310,8 @@ const TaskDetail: React.FC = () => {
         <TaskRecordBody
           task={task}
           allTasks={relatedTasks}
+          rollupTasks={projectTasksQuery.data ?? relatedTasks}
+          rollupPending={!!projectId && !projectTasksQuery.data}
           externallyOwned={externallyOwned}
           pendingPush={pendingPush}
           sourceIssueId={sourceIssueId}
@@ -341,6 +345,7 @@ const TaskDetail: React.FC = () => {
           canStructure={canStructure}
           canLinkWorkOrder={canLinkWorkOrder}
           canMarkCheck={!externallyOwned}
+          canSetPercent={canSetStatus && !externallyOwned}
           pendingPushState={pendingPush}
           onClose={() => setEditing(false)}
           onCreate={async (input, subtasks) => {
