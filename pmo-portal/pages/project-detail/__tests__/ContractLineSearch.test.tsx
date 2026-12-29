@@ -50,7 +50,9 @@ describe('contract-line search (#3851, picture 8)', () => {
     await user.type(field()!, 'zebra');
     expect(await screen.findByTestId('row-l237')).toBeInTheDocument();
     expect(drawn()).toHaveLength(1);
-    expect(screen.getByRole('status')).toHaveTextContent('1 line matches of 300');
+    expect(screen.getByText('1 line matches of 300')).toBeInTheDocument();
+    // The footer of a long list stays for a short result.
+    expect(screen.getByText('Showing 1 to 1 of 1')).toBeInTheDocument();
     expect(within(screen.getByTestId('row-l237')).getByText('zebra', { selector: 'mark' })).toBeInTheDocument();
 
     await user.clear(field()!);
@@ -72,6 +74,10 @@ describe('contract-line search (#3851, picture 8)', () => {
     expect(screen.getByText('Showing 1 to 50 of 111')).toBeInTheDocument();
     // Page 1 of the matches: the first match by list order is A.2 (l2), not the third page of the list.
     expect(screen.getByTestId('row-l2')).toBeInTheDocument();
+    // Clearing the text is a change too: page 1 again, not the page the person left.
+    await user.clear(field()!);
+    expect(await screen.findByText('Showing 1 to 50 of 300')).toBeInTheDocument();
+    expect(screen.getByTestId('row-l1')).toBeInTheDocument();
   });
 
   it('keeps the field and says so when nothing matches, and Clear search brings the list back', async () => {

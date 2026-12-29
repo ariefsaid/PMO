@@ -44,7 +44,7 @@ export function ContractLineSearch<T>({ rows, fields, children }: {
 }) {
   const { t } = useTranslation();
   const search = useLocalSearch(rows, fields);
-  const paging = useLocalPages(search.matches.length, search.applied);
+  const paging = useLocalPages(search.matches.length, search.applied, rows.length);
   const highlight = useMemo<Highlight>(() => ({ code: search.highlightCode, text: search.highlightText }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the highlight changes only with the applied text
     [search.applied]);

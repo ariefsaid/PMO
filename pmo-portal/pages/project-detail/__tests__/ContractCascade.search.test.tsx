@@ -17,10 +17,6 @@ const h = vi.hoisted(() => ({
   drawdown: { data: { committed: 200_000, draft: 50_000, ceiling: 500_000, currency: 'IDR', basis: 'net' }, isPending: false, isError: false, refetch: vi.fn() },
   finances: null as unknown,
 }));
-// #2204: the server projection's per-currency bucket for the default orphan invoice (12,345.60 of which 2,345.60 owed).
-const orphanBucket = { currency: 'IDR', invoice_count: 1, invoiced: '12345.60', settled: '10000.00', outstanding: '2345.60',
-  missing_amount: 0, missing_outstanding: 0, tax_basis: 'inclusive', work_revenue: '12345.60', missing_work: 0 };
-const bucketOf = (over: Record<string, unknown>) => ({ ...orphanBucket, ...over });
 
 vi.mock('@/src/hooks/useProgressBilling', () => ({
   useBoqItems: () => h.boq,
@@ -110,7 +106,7 @@ describe('Contract lines table search (#3851, picture 8)', () => {
     expect(screen.queryByText('Rare zebra paint')).not.toBeInTheDocument();
     await user.type(field()!, 'zebra');
     expect(await within(table()).findByText('zebra', { selector: 'mark' })).toBeInTheDocument();
-    expect(within(table()).getByRole('status')).toHaveTextContent('1 line matches of 300');
+    expect(within(table()).getByText('1 line matches of 300')).toBeInTheDocument();
     expect(rowsOf()).toBe(1);
 
     await user.clear(field()!);

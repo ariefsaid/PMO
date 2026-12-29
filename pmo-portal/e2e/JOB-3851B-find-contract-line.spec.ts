@@ -32,7 +32,7 @@ test('JOB-3851B the project control manager finds one contract line by words amo
 
     await pcm.signIn(page);
     await page.goto(`/projects/${projectId}/contract`);
-    await page.getByRole('button', { name: 'Edit contract lines' }).click();
+    await page.getByRole('button', { name: 'Edit lines' }).click();
     const lineWindow = page.getByRole('dialog', { name: 'Bill of quantities' });
     await expect(lineWindow).toBeVisible({ timeout: 60_000 });
 

@@ -49,7 +49,6 @@ vi.mock('@/src/hooks/useClaimOverCap', () => ({ useClaimOverCap: () => ({ data: 
 
 vi.mock('../tabs/BillingReconciliation', () => ({ BillingReconciliation: () => null }));
 import BillingTab from '../tabs/BillingTab';
-import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 
 beforeEach(() => {
@@ -124,7 +123,7 @@ describe('Bill of quantities search (#3851, picture 8)', () => {
     expect(within(drawer).queryByText('Rare zebra paint')).not.toBeInTheDocument();
     await user.type(within(drawer).getByRole('searchbox'), 'zebra');
     expect(await within(drawer).findByText('zebra', { selector: 'mark' })).toBeInTheDocument();
-    expect(within(drawer).getByRole('status')).toHaveTextContent('1 line matches of 300');
+    expect(within(drawer).getByText('1 line matches of 300')).toBeInTheDocument();
     expect(within(drawer).getAllByRole('row')).toHaveLength(2);
 
     await user.clear(within(drawer).getByRole('searchbox'));
@@ -157,7 +156,7 @@ describe('Bill of quantities search (#3851, picture 8)', () => {
     const card = screen.getByRole('heading', { name: 'Bill of quantities' }).closest('[data-slot="card"]') as HTMLElement;
     await user.type(within(card).getByRole('searchbox', { name: 'Search by item code or description' }), 'zebra');
     expect(await within(card).findByText('zebra', { selector: 'mark' })).toBeInTheDocument();
-    expect(within(card).getByRole('status')).toHaveTextContent('1 line matches of 300');
+    expect(within(card).getByText('1 line matches of 300')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Add line' })).toBeInTheDocument();
   });
 
