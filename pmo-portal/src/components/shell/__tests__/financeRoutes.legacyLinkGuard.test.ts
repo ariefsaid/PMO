@@ -56,6 +56,9 @@ const ALLOWED: Record<string, { re: RegExp; why: string }[]> = {
   'pmo-portal/src/auth/policy.ts': [
     { re: /\/\/ \/incoming-payments render /, why: 'comment only — no navigation' },
   ],
+  'pmo-portal/src/lib/listReturnContext.ts': [
+    { re: /receivables: \/\^\\\/sales-invoices\\\/\[\^\/\]\+\$\/u,/, why: 'recognises the real invoice record route for the list return, never navigation' },
+  ],
   'pmo-portal/src/components/shell/navRegistry.ts': [
     // Deep-link route matching: legacy addresses still resolve (via the redirect) so their
     // breadcrumb title and i18n key must stay registered.
