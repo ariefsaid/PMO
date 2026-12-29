@@ -5,7 +5,6 @@ import { need, ok, runId, serviceClient } from './support/jobFixtures';
 
 /**
  * #3864 — Finance opens a purchase with a bill and a part payment: Unpaid reads "with tax" and shows the sum behind it.
- * NOT RUN when written. The column names below are the ones the purchase page reads; the test box run confirms them.
  */
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(180_000);
@@ -25,7 +24,7 @@ test('AC-3864 Unpaid is the amount with tax after a part payment', async ({ page
       org_id: orgId, procurement_id: purchase.id, vi_number: `VI-${tag}`, amount: 2_100_000, currency: 'IDR', tax_treatment: 'exclusive', tax_amount: 231_000, invoice_date: '2026-12-28', status: 'Received',
     }).select('id').single());
     ok('payment', await db.from('payments').insert({
-      org_id: orgId, procurement_id: purchase.id, invoice_id: bill.id, amount: 1_000_000, status: 'Paid', payment_date: '2026-12-29',
+      org_id: orgId, procurement_id: purchase.id, invoice_id: bill.id, amount: 1_000_000, status: 'Paid', date: '2026-12-29',
     }));
 
     await finance.signIn(page);

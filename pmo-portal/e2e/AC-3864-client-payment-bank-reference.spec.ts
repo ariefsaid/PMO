@@ -6,7 +6,6 @@ import { need, ok, runId, serviceClient } from './support/jobFixtures';
 /**
  * #3864 — Finance records a client payment: the button is off until an amount is set, choosing an invoice fills the
  * amounts, clearing the amount turns it off again with its reason, and a bank reference shows in the payments list.
- * NOT RUN when written (no browser test in the build). The test box runs it.
  */
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(180_000);
@@ -22,7 +21,7 @@ test('AC-3864 a Finance login records a client payment with a bank reference', a
     const client = need('client', await db.from('companies').insert({ org_id: orgId, name: `${tag} Client`, type: 'Client' }).select('id').single());
     ok('invoice', await db.from('sales_invoices').insert({
       org_id: orgId, customer_id: client.id, invoice_date: '2026-07-01', amount: 500_000, tax_amount: 0, tax_treatment: 'inclusive',
-      currency: 'IDR', status: 'Unpaid', pmo_native: true, native_lines: [{ d: tag }], erp_outstanding_amount: 500_000, si_number: `SI-${tag}`,
+      currency: 'IDR', status: 'Unpaid', pmo_native: true, native_lines: [{ d: tag }], erp_outstanding_amount: 500_000, pmo_number: `SI-${tag}`,
     }));
 
     await finance.signIn(page);

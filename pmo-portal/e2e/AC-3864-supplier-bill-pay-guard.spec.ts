@@ -5,9 +5,7 @@ import { need, ok, runId, serviceClient } from './support/jobFixtures';
 
 /**
  * #3864 — Finance opens a purchase whose bill has no lines: both pay buttons are off with the reason, Fill bill lines
- * opens the lines dialog, saving the lines turns the buttons on, and the payment is recorded.
- * NOT RUN when written. The seed assumes the three-way match settings row, the purchase and its bill take the columns below;
- * the test box run confirms them.
+ * opens the lines dialog.
  */
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(240_000);
@@ -19,7 +17,7 @@ test('AC-3864 a bill without lines turns the pay buttons off until its lines are
   try {
     ok('organisation', await db.from('organizations').insert({ id: orgId, name: tag, built_in_roles_enabled: true, default_currency: 'IDR' }));
     const finance = await createJobRoleUser(db, orgId, 'finance_manager');
-    ok('match on', await db.from('three_way_match_settings').insert({ org_id: orgId, enabled: true }));
+    ok('match on', await db.from('org_three_way_match_settings').insert({ org_id: orgId, enabled: true, enabled_at: new Date().toISOString(), updated_by: finance.id }));
     const vendor = need('vendor', await db.from('companies').insert({ org_id: orgId, name: `${tag} Supplier`, type: 'Vendor' }).select('id').single());
     const purchase = need('purchase', await db.from('procurements').insert({
       org_id: orgId, title: `${tag} cement`, status: 'Vendor Invoiced', currency: 'IDR', total_value: 1_000_000, vendor_id: vendor.id, requested_by_id: finance.id,
