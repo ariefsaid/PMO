@@ -71,8 +71,15 @@
     "col": {
       "line": "Contract line",
       "accepted": "Accepted",
-      "percent": "Complete"
+      "percent": "Complete",
+      "rate": "Rate ({{currency}})",
+      "value": "Line value"
     },
+    "rateUnavailable": "Rate unavailable",
+    "noRate": "No rate",
+    "openRates": "Open in the rate list",
+    "areaRate": "Area rate",
+    "contractRate": "Contract rate",
     "progressCurve": {
       "title": "Progress curve",
       "emptyTitle": "No dated progress plan yet",

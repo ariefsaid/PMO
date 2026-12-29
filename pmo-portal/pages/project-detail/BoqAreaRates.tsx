@@ -52,7 +52,7 @@ const BoqAreaRates: React.FC<Props> = ({ boqItemId, catalogueItemId, currency })
   const dirty = useRef(new Set<string>());
   const save = useMutation({
     mutationFn: (v: { areaId: string; rate: string | null }) => workOrderListRepository.setAreaRate(boqItemId, v.areaId, v.rate),
-    onSuccess: (_, variables) => { dirty.current.delete(variables.areaId); return qc.invalidateQueries({ queryKey: key }); },
+    onSuccess: (_, variables) => { dirty.current.delete(variables.areaId); void qc.invalidateQueries({ queryKey: ['work-order-lines', orgId] }); return qc.invalidateQueries({ queryKey: key }); },
   });
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});

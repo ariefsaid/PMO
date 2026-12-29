@@ -36,7 +36,7 @@ import { useCostDisciplines, useWorkOrderCostLines, useWorkOrderCostMoney, useWo
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
 import { useWorkOrderCategoryRollup } from '@/src/hooks/useWorkOrderCostCategoryMaps';
 import { PERFORMANCE_SETTINGS_KEY } from '@/src/hooks/useWorkOrderPerformance';
-import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, workOrderIssuesQuery } from '@/src/hooks/useWorkOrderRecord';
+import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, useWorkOrderScopeRates, workOrderIssuesQuery } from '@/src/hooks/useWorkOrderRecord';
 import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { deriveScopeProgress } from '@/src/lib/workOrderProgress';
@@ -230,6 +230,8 @@ const WorkOrderDetail: React.FC = () => {
   const billing = useWorkOrderBilling(projectId, canBilling && Boolean(wo.data) && area === 'billing', id);
   const billedMonths = useWorkOrderBilledMonths(id, canBilling && area === 'billing');
   const maySeePrices = useMaySeePrices();
+  // #3191: read only for a person who sees prices; the database returns no rate to anyone else.
+  const scopeRates = useWorkOrderScopeRates(id, wo.data?.area_id, maySeePrices && Boolean(wo.data) && area === 'scope');
   const canPlanView = may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
   const performanceRight = may('view', 'workOrderPerformance');
   // The optimistic module value cannot decide which sections a one-shot bundle must include.
@@ -543,7 +545,8 @@ const WorkOrderDetail: React.FC = () => {
             </WhenNearViewport>
             <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} responsiblePerson={row.responsible_person} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
-              onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
+              onRetry={() => { void allocations.refetch(); void bastList.refetch(); }}
+              prices={maySeePrices ? { currency: row.currency ?? '', rates: scopeRates.data, pending: scopeRates.isPending, error: scopeRates.isError } : null} />
             {/* The scope section above reads the same data and owns its error and Retry; the curve waits for it. */}
             {!(allocations.isError || boq.isError || bastList.isError) && <ProgressCurveSection
               startDate={row.start_date}
