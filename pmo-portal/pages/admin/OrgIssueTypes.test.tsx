@@ -12,6 +12,7 @@ vi.mock('@/src/lib/repositories', () => ({
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u', org_id: 'o' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
+import { AppError } from '@/src/lib/appError';
 import OrgIssueTypes from './OrgIssueTypes';
 
 const many = [
@@ -291,4 +292,32 @@ it('requires a successful refresh after a partial save encounters a read error',
   await act(async () => { await client.refetchQueries({ queryKey: ['incident-types', 'o'] }); });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
   expect(h.rename).toHaveBeenCalledTimes(1);
+});
+
+describe('a refused duplicate is recognised by its code, not by its English sentence', () => {
+  const refuse = async (error: unknown) => {
+    h.add.mockRejectedValue(error);
+    renderCard();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/New issue type|Jenis isu baru/), 'Civil{Enter}');
+  };
+
+  it('says the type is already in the list, in Indonesian too', async () => {
+    const { default: i18n } = await import('i18next');
+    const [administration, ui] = await Promise.all([import('@/public/locales/id/administration.json'), import('@/public/locales/id/ui.json')]);
+    i18n.addResourceBundle('id', 'administration', administration.default, true, true);
+    i18n.addResourceBundle('id', 'ui', ui.default, true, true);
+    await i18n.changeLanguage('id');
+    try {
+      await refuse(new AppError('a reworded sentence', '23505'));
+      expect(await screen.findByText('Jenis itu sudah ada di daftar')).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+  it('does not call another refusal a duplicate because its sentence has that word', async () => {
+    await refuse(new AppError('cannot duplicate a locked list', 'P0001'));
+    expect(await screen.findByText('cannot duplicate a locked list')).toBeInTheDocument();
+    expect(screen.queryByText('That type is already in the list')).toBeNull();
+  });
 });
