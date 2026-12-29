@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asOfForMonth, monthEndOf, shiftMonth } from '@/src/lib/dailyTarget';
+import { asOfForMonth } from '@/src/lib/dailyTarget';
 import { monthEnd as planMonthEnd, monthStart as planMonthStart } from '@/src/lib/db/equipmentPlans';
 import { issuedWithinMonthWindow, monthWindowExclusiveEnd, monthWindowFromParams } from '@/src/lib/finance/invoicePeriod';
-import { monthRange, monthStartOf } from '@/src/lib/revenuePlan';
+import { monthRange, monthStart, shiftMonth } from '@/src/lib/reports/months';
 import { defaultMonthRange, monthRangeDates } from '@/src/lib/stockFormat';
 import { compileQuerySpec } from '@/src/lib/viewspec/compiler';
 
@@ -23,7 +23,7 @@ describe.each(['UTC', 'Asia/Jakarta', 'Pacific/Kiritimati', 'America/Los_Angeles
   beforeEach(() => { process.env.TZ = timezone; });
 
   it('revenue plan: the month of a day and the options around it', () => {
-    expect(monthStartOf('2026-12-31')).toBe('2026-12-01');
+    expect(monthStart('2026-12-31')).toBe('2026-12-01');
     expect(monthRange('2027-01-31', 2, 1)).toEqual(['2026-11-01', '2026-12-01', '2027-01-01', '2027-02-01']);
     expect(monthRange('2026-06-15', 6, 18)).toHaveLength(25);
   });
@@ -31,8 +31,8 @@ describe.each(['UTC', 'Asia/Jakarta', 'Pacific/Kiritimati', 'America/Los_Angeles
   it('daily target: steps from the last day of a month and ends a past month', () => {
     expect(shiftMonth('2026-01-31', 1)).toBe('2026-02-01');
     expect(shiftMonth('2027-01-01', -1)).toBe('2026-12-01');
-    expect(monthEndOf('2028-02-15')).toBe('2028-02-29');
-    expect(monthEndOf('2026-12-01')).toBe('2026-12-31');
+    expect(asOfForMonth('2028-02-15', '2028-12-01')).toBe('2028-02-29');
+    expect(asOfForMonth('2026-12-01', '2027-01-01')).toBe('2026-12-31');
     expect(asOfForMonth('2026-02-01', '2026-12-01')).toBe('2026-02-28');
   });
 
@@ -83,7 +83,7 @@ describe('a value that is not a month keeps each caller\'s own answer', () => {
     expect(monthRangeDates('', '')).toEqual({ from: '-01', to: '-NaN' });
   });
   it('the daily target month end throws', () => {
-    expect(() => monthEndOf('not-a-date')).toThrow(RangeError);
+    expect(() => asOfForMonth('a-wrong-date', 'b')).toThrow(RangeError);
   });
   it('an invoice window is refused before 1900 and for a wrong month', () => {
     for (const month of ['', '2026-00', '2026-13', '2026-1', '2026-01-01', '1899-12']) expect(monthWindowFromParams('2026-01', month)).toBeNull();

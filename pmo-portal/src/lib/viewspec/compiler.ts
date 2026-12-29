@@ -33,27 +33,9 @@ import type {
   TokenValue,
 } from './types.ts';
 import { validatePrimitive } from './registry.ts';
+import { monthEnd, monthStart } from '../reports/months.ts';
 
 // ── Token resolution (FR-VC-035) ──────────────────────────────────────────────
-
-/**
- * Returns the YYYY-MM-DD string for the first day of the month of the given date.
- * Deterministic given a fixed clock (testable with vi.setSystemTime).
- */
-function startOfMonth(d: Date): string {
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`;
-}
-
-/**
- * Returns the YYYY-MM-DD string for the last day of the month of the given date.
- */
-function endOfMonth(d: Date): string {
-  const year = d.getUTCFullYear();
-  const month = d.getUTCMonth() + 1; // 1-based
-  // Day 0 of next month = last day of this month
-  const last = new Date(Date.UTC(year, month, 0));
-  return `${last.getUTCFullYear()}-${String(last.getUTCMonth() + 1).padStart(2, '0')}-${String(last.getUTCDate()).padStart(2, '0')}`;
-}
 
 /**
  * Returns today as YYYY-MM-DD (UTC) — deterministic under vi.setSystemTime.
@@ -99,9 +81,9 @@ function resolveValue(
       case '$today':
         return todayISO();
       case '$start_of_month':
-        return startOfMonth(now);
+        return monthStart(now.toISOString());
       case '$end_of_month':
-        return endOfMonth(now);
+        return monthEnd(monthStart(now.toISOString()));
     }
   }
 
