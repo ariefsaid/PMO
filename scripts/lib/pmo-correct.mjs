@@ -80,7 +80,7 @@ const POINTERS = {
   code: 'a project code is its identity; change it in the app', client: 'change the client in the app', client_id: 'change the client in the app',
   end_client: 'change the end customer in the app', end_client_id: 'change the end customer in the app',
   currency: 'a project keeps its currency; change it in the app',
-  archived_at: 'archive and restore records in the app',
+  archived_at: 'archive a project with `pmo archive project`; restore it in the app',
 };
 
 /** Repeatable `field=value` flags → { field: 'value' }. Usage errors (exit 2). */
