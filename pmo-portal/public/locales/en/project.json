@@ -1424,6 +1424,11 @@
         "moveDown": "Move down",
         "moveUp": "Move up"
       },
+      "menu": {
+        "reasonOthers": "Edit is for tasks you created.",
+        "reasonApp": "This task was created by the app.",
+        "reasonExternal": "This task is owned by ClickUp. Change it there."
+      },
       "toast": {
         "moved": "Task moved",
         "createdWithoutDependencies": "Task created, but not every dependency was saved",

@@ -1424,6 +1424,11 @@
         "moveDown": "Turunkan",
         "moveUp": "Naikkan"
       },
+      "menu": {
+        "reasonOthers": "Ubah hanya untuk tugas buatan Anda.",
+        "reasonApp": "Tugas ini dibuat otomatis oleh aplikasi.",
+        "reasonExternal": "Tugas ini dimiliki ClickUp. Ubah di sana."
+      },
       "toast": {
         "moved": "Tugas dipindahkan",
         "createdWithoutDependencies": "Tugas dibuat, tetapi tidak semua dependensi tersimpan",
