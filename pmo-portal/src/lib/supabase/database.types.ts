@@ -38537,6 +38537,26 @@ export type Database = {
           used_ratio: string
         }[]
       }
+      project_budget_positions_with_actuals: {
+        Args: { p_by_category: boolean; p_project_ids: string[] }
+        Returns: {
+          active_budget_amount: string
+          actuals_by_category: Json
+          at_risk: boolean
+          budget_currency: string
+          complete: boolean
+          consumption: string
+          consumption_variance: string
+          currency: string
+          ledger_basis: string
+          open_commitment: string
+          project_id: string
+          risk_eligible: boolean
+          spent: string
+          used_percent: string
+          used_ratio: string
+        }[]
+      }
       project_committed_spend: {
         Args: { p_project_id: string }
         Returns: {
