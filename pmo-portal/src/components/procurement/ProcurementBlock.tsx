@@ -735,7 +735,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         lead: () => <RecordHeaderIcon variant="quiet"><Icon name="procurement" /></RecordHeaderIcon>,
         cell: (row) => (
           <TwoLineCell
-            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="max-w-full line-clamp-2 text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
+            // #2135: the title line clips, so it gets 4px of room each way (taken back by the margin) for the button's 24px hit area.
+            className="[&>span:first-child]:-my-1 [&>span:first-child]:py-1"
+            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="hit-target max-w-full text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"><span className="line-clamp-2">{row.title}</span></button>}
             subtitle={purchaseSubtitle(row, !projectId)}
           />
         ),

@@ -39,7 +39,7 @@
       "required": "{{label}} is required.",
       "positive": "{{label}} must be greater than 0 with no more than 2 decimal places.",
       "nonnegative": "{{label}} cannot be negative and must have no more than 2 decimal places.",
-      "format": "{{label}} must use \"{{group}}\" to group thousands and \"{{decimal}}\" for decimals — for example {{example}}.",
+      "format": "{{label}} must use “{{group}}” to group thousands and “{{decimal}}” for decimals — for example {{example}}.",
       "quantityLabel": "Quantity",
       "unitPriceLabel": "Unit price"
     },

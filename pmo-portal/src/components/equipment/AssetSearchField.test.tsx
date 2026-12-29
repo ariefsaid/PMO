@@ -192,7 +192,7 @@ describe('AssetSearchField (ux3551)', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Machine' }));
     await user.type(await searchBox(), 'zzz');
-    expect(await screen.findByText(/No machine matches "zzz"/)).toBeInTheDocument();
+    expect(await screen.findByText(/No machine matches “zzz”/)).toBeInTheDocument();
   });
 
   it('announces the number of results politely', async () => {

@@ -85,7 +85,7 @@ describe('Combobox: open + load + select', () => {
     expect(await screen.findByText(/Nothing is available to select yet.*ask an administrator to add an option/i)).toBeInTheDocument();
     const search = await screen.findByRole('combobox', { name: /^(search|cari) /i });
     await userEvent.type(search, 'Northwind');
-    expect(await screen.findByText(/No supplier matches "Northwind"\. Try a different search\./i)).toBeInTheDocument();
+    expect(await screen.findByText(/No supplier matches “Northwind”\. Try a different search\./i)).toBeInTheDocument();
   });
 });
 

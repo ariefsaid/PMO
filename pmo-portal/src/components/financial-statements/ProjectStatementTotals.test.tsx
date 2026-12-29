@@ -51,12 +51,12 @@ describe('ProjectStatementTotals (AC-008)', () => {
     const headers = within(table).getAllByRole('columnheader');
     expect(headers.map((header) => header.textContent)).toEqual([
       labels.amounts,
-      'CurrentCurrent · 1 Jan 2025 – 31 Jan 2025 · IDR',
-      'PreviousPrevious · 1 Jan 2024 – 31 Jan 2024 · IDR',
+      'Current1 Jan 2025 – 31 Jan 2025Current · 1 Jan 2025 – 31 Jan 2025 · IDR',
+      'Previous1 Jan 2024 – 31 Jan 2024Previous · 1 Jan 2024 – 31 Jan 2024 · IDR',
     ]);
-    expect(headers[1]?.querySelector('[data-period-caption="mobile"]')).toHaveTextContent('Current');
+    expect(headers[1]?.querySelector('[data-period-caption="mobile"]')).toHaveTextContent('1 Jan 2025 – 31 Jan 2025');
     expect(headers[1]?.querySelector('[data-period-caption="desktop"]')).toHaveTextContent('Current · 1 Jan 2025 – 31 Jan 2025 · IDR');
-    expect(headers[2]?.querySelector('[data-period-caption="mobile"]')).toHaveTextContent('Previous');
+    expect(headers[2]?.querySelector('[data-period-caption="mobile"]')).toHaveTextContent('1 Jan 2024 – 31 Jan 2024');
     expect(headers[2]?.querySelector('[data-period-caption="desktop"]')).toHaveTextContent('Previous · 1 Jan 2024 – 31 Jan 2024 · IDR');
     expect(within(table).getAllByRole('row').slice(1).map((row) => row.querySelector('td')?.textContent))
       .toEqual(['Income', 'Expense', 'Net']);

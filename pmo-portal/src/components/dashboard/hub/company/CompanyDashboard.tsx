@@ -324,7 +324,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       margin?.amounts ? moneyTile(margin, { caption: '' }) : null,
     ]).filter((tile) => tile !== null);
 
-  const linkClass = 'inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  const linkClass = 'hit-target inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   const cardLink = (to: string, label: string) => <Link to={to} className={linkClass}><span>{label}</span><Icon name="chev" className="size-4" /></Link>;
   const refreshAction = (
     <div className="flex flex-wrap items-end gap-2">
@@ -501,7 +501,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           {marginStatus.error
             ? <>{label}: <button type="button" className="font-medium text-primary-text hover:underline" onClick={() => marginStatus.retry?.()}>{t('common:retry', 'Retry')}</button></>
             : marginStatus.pending || !value ? <>{label}: …</>
-              : <Link to={margin?.href ?? '/finance'} title={helpText['billed-margin']} className="hover:underline">{label}: <span className="font-medium text-foreground" title={value.primaryExact}>{value.primaryValue}</span></Link>}
+              : <Link to={margin?.href ?? '/finance'} title={helpText['billed-margin']} className="hit-target inline-block hover:underline">{label}: <span className="font-medium text-foreground" title={value.primaryExact}>{value.primaryValue}</span></Link>}
         </span>
       );
     })() : undefined;
